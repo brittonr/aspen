@@ -1,4 +1,4 @@
-pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::error::Result<()> {
+pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::failures::Result<()> {
     let super::command::live::ImportWorkflow {
         root,
         request,
@@ -24,8 +24,8 @@ pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::erro
     let response_control_value = super::io::read_preserves_file(&response_control)?;
     let response_send_receipt_value = super::io::read_preserves_file(&response_send_receipt)?;
     let response_receive_receipt_value = super::io::read_preserves_file(&response_receive_receipt)?;
-    let imported = molten::retention::import_remote_gc_clearance_live_workflow(
-        molten::retention::RemoteGcClearanceLiveImportWorkflowInput {
+    let imported = molten::custody::import_remote_gc_clearance_live_workflow(
+        molten::custody::RemoteGcClearanceLiveImportWorkflowInput {
             root: &root,
             request_value: &request_value,
             response_value: &response_value,
@@ -59,10 +59,10 @@ pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::erro
     Ok(())
 }
 
-pub(crate) fn loopback(args: super::command::live::Loopback) -> molten::error::Result<()> {
+pub(crate) fn loopback(args: super::command::live::Loopback) -> molten::failures::Result<()> {
     let runtime = runtime()?;
-    let live = runtime.block_on(molten::retention::run_remote_gc_clearance_live_loopback(
-        molten::retention::RemoteGcClearanceLiveLoopbackInput {
+    let live = runtime.block_on(molten::custody::run_remote_gc_clearance_live_loopback(
+        molten::custody::RemoteGcClearanceLiveLoopbackInput {
             root: &args.root,
             requester_node_root: &args.requester_node_root,
             peer_node_root: &args.peer_node_root,
@@ -114,7 +114,7 @@ pub(crate) fn loopback(args: super::command::live::Loopback) -> molten::error::R
 }
 
 struct Summary<'a> {
-    value: &'a dyn molten::retention::ArtifactValue,
+    value: &'a dyn molten::custody::ArtifactValue,
     workflow_ref: &'a str,
     decision: &'a str,
     request_ref: &'a str,
@@ -124,14 +124,14 @@ struct Summary<'a> {
     diagnostics: usize,
 }
 
-fn runtime() -> molten::error::Result<tokio::runtime::Runtime> {
+fn runtime() -> molten::failures::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)
+        .map_err(molten::failures::Failure::from)
 }
 
-fn emit_summary(path: Option<&std::path::PathBuf>, summary: Summary<'_>) -> molten::error::Result<()> {
+fn emit_summary(path: Option<&std::path::PathBuf>, summary: Summary<'_>) -> molten::failures::Result<()> {
     let is_written_to_file = super::io::write_optional_preserves(path, summary.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -151,10 +151,10 @@ fn emit_summary(path: Option<&std::path::PathBuf>, summary: Summary<'_>) -> molt
 
 fn write_optional_value(
     path: Option<&std::path::PathBuf>,
-    value: &dyn molten::retention::ArtifactValue,
-) -> molten::error::Result<()> {
+    value: &dyn molten::custody::ArtifactValue,
+) -> molten::failures::Result<()> {
     if let Some(path) = path {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&value.io_value()?)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&value.io_value()?)?)?;
     }
     Ok(())
 }

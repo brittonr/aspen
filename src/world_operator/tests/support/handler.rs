@@ -4,7 +4,7 @@ use super::super::super::*;
 use super::request::STALE_GENERATION;
 use super::request::operation_kinds;
 use super::request::reference;
-use crate::error::Result;
+use crate::failures::Result;
 
 pub(crate) const EXPECTED_PUBLISHED_RECORDS: usize = 4;
 

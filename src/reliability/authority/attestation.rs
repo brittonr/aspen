@@ -34,7 +34,7 @@ pub fn sign_probe(
     grant: &super::VerifiedGrant,
     challenge: &Challenge,
     state: ProbeState,
-) -> crate::error::Result<SignedProbe> {
+) -> crate::failures::Result<SignedProbe> {
     if key.public().to_string() != grant.probe_public_key() {
         return Err(super::denied("probe signer not bound to verified grant"));
     }
@@ -52,7 +52,7 @@ pub fn verify_probe(
     grant: &super::VerifiedGrant,
     signed: &SignedProbe,
     challenge: &Challenge,
-) -> crate::error::Result<ProbeState> {
+) -> crate::failures::Result<ProbeState> {
     validate(grant, challenge, &signed.state)?;
     verify_peer_probe(grant.probe_public_key(), signed, challenge)
 }
@@ -64,7 +64,7 @@ pub fn verify_peer_probe(
     public_key: &str,
     signed: &SignedProbe,
     challenge: &Challenge,
-) -> crate::error::Result<ProbeState> {
+) -> crate::failures::Result<ProbeState> {
     if challenge.nonce == [0; 32] || &signed.challenge != challenge {
         return Err(super::denied("peer probe challenge replay or identity mismatch"));
     }
@@ -72,7 +72,7 @@ pub fn verify_peer_probe(
     Ok(signed.state.clone())
 }
 
-fn validate(grant: &super::VerifiedGrant, challenge: &Challenge, state: &ProbeState) -> crate::error::Result<()> {
+fn validate(grant: &super::VerifiedGrant, challenge: &Challenge, state: &ProbeState) -> crate::failures::Result<()> {
     let g = grant.grant();
     if challenge.nonce == [0; 32]
         || challenge.node_id != g.node_id

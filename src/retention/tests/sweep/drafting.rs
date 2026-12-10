@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn gc_plan_lists_gates_and_avoids_receipts_or_tombstones() {
@@ -50,7 +50,7 @@ fn gc_plan_rejects_requester_evidence_mismatch() {
     let mut mismatched_evidence = fixture.evidence.clone();
     mismatched_evidence.requester_ref = Some(fake_ref("wrong-plan-requester"));
     let evidence_value = destructive_evidence_value(&mismatched_evidence).expect("mismatched evidence value");
-    let evidence_value = crate::preserves_rail::packed_from_iovalue(&evidence_value).expect("packed evidence value");
+    let evidence_value = crate::codec::packed_from_iovalue(&evidence_value).expect("packed evidence value");
     let index = reference_index_for_object(ReferenceIndexForObjectInput {
         root: &root,
         object_ref: &fixture.object_ref,

@@ -5,7 +5,7 @@ mod queued;
 mod replay;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn time_profile() -> crate::fabric_time::AdmittedTimeProfile {

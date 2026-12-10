@@ -43,11 +43,11 @@ fn product_receipts_validate_only_untampered_actual_execution() {
         })
         .expect("tampered receipt")
     };
-    let text = crate::preserves_rail::to_text(&artifact).expect("observation text");
-    let flipped = crate::preserves_rail::parse_text(&text.replacen("#t", "#f", 1)).expect("flipped check");
+    let text = crate::codec::to_text(&artifact).expect("observation text");
+    let flipped = crate::codec::parse_text(&text.replacen("#t", "#f", 1)).expect("flipped check");
     assert!(validate(&source, &rewrite(flipped), &subject).is_err(), "failed invariant accepted");
     let relabelled =
-        crate::preserves_rail::parse_text(&text.replace(scenario.id(), Scenario::DurableCorruptSnapshotDenied.id()))
+        crate::codec::parse_text(&text.replace(scenario.id(), Scenario::DurableCorruptSnapshotDenied.id()))
             .expect("relabelled observation");
     assert!(validate(&source, &rewrite(relabelled), &subject).is_err(), "scenario relabel accepted");
     let empty_checks = products::observation(scenario, &products::Evidence::default());
@@ -64,7 +64,7 @@ fn product_receipts_validate_only_untampered_actual_execution() {
     .expect("environment rewrite");
     assert!(validate(&source, &rebound, &environment).is_err(), "environment promotion accepted");
     let harness_plan = execution_value(&subject, scenario, &source.binding_ref, ExecutionArtifacts {
-        validation: crate::preserves_rail::record("qualification-test-source-fixture-v1", Vec::new()),
+        validation: crate::codec::record("qualification-test-source-fixture-v1", Vec::new()),
         suite: fixture(Scenario::GrantedSend).expect("harness suite"),
         artifact,
     })

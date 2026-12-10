@@ -17,7 +17,7 @@ fn readonly_list_view_search_match_catalog_core_and_bind_receipts() {
     let searched = call(&registry, None, &search);
     assert_eq!((searched.decision.as_str(), searched.catalog_receipt_ref.is_some()), ("pass", true));
     assert!(to_text(&searched.response_value).contains(&doc.artifact_ref));
-    let receipt = crate::catalog_mcp::parse_mcp_receipt(&searched.receipt_value).expect("mcp receipt");
+    let receipt = crate::inventory_api::parse_mcp_receipt(&searched.receipt_value).expect("mcp receipt");
     assert_eq!(receipt.tool, "catalog.search");
 }
 
@@ -25,10 +25,10 @@ fn readonly_list_view_search_match_catalog_core_and_bind_receipts() {
 fn chunk_store_tool_exposes_readonly_status_when_chunk_root_supplied() {
     let registry = temp_dir("catalog-mcp-chunk-registry");
     let chunks = temp_dir("catalog-mcp-chunks");
-    let put = crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("chunk put");
-    crate::chunk_store::pin_manifest(&chunks, &put.manifest_ref).expect("pin manifest");
+    let put = crate::blocks::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("chunk put");
+    crate::blocks::pin_manifest(&chunks, &put.manifest_ref).expect("pin manifest");
     let chunk_request = request("catalog.chunk_store", Vec::new());
-    let status = crate::catalog_mcp::call_with_chunk_store(&registry, None, Some(&chunks), &chunk_request)
+    let status = crate::inventory_api::call_with_chunk_store(&registry, None, Some(&chunks), &chunk_request)
         .expect("chunk MCP call");
     assert_eq!((status.decision.as_str(), status.catalog_receipt_ref.is_some()), ("pass", true));
     let response_text = to_text(&status.response_value);
@@ -49,7 +49,7 @@ fn unison_named_tools_search_schema_effect_and_receipts() {
     let registry = temp_dir("catalog-mcp-unison-tools");
     let (schema_ref, effect_ref) = (test_ref("schema-ref"), test_ref("effect-ref"));
     let base = install_fixture(&registry, "schema", parse_text("<schema \"alias\">"), &[], &[]);
-    let doc = crate::artifacts::install_artifact(&registry, &crate::artifacts::ArtifactInstallInput {
+    let doc = crate::objects::install_artifact(&registry, &crate::objects::ArtifactInstallInput {
         kind: "doc".to_string(),
         payload: parse_text("<doc \"alias-visible\">"),
         schema_refs: vec![schema_ref.clone()],
@@ -79,14 +79,14 @@ fn impact_query_tool_links_refs_redacts_hidden_and_denies_unison_compat_mutation
     let base = install_fixture(&registry, "schema", parse_text("<schema \"impact\">"), &[], &[]);
     let doc_deps = std::slice::from_ref(&base.artifact_ref);
     let doc = install_fixture(&registry, "doc", parse_text("<doc \"impact-doc\">"), doc_deps, &[]);
-    let transitive = record("transitive", vec![crate::preserves_rail::bool_value(true)]);
+    let transitive = record("transitive", vec![crate::codec::bool_value(true)]);
     let impact =
         call(&registry, None, &request("impact_query", vec![arg("reference", &base.artifact_ref), transitive]));
     assert_eq!(impact.decision, "pass");
     let impact_text = to_text(&impact.response_value);
     assert!(impact_text.contains("impact-query"));
     assert!(impact_text.contains(&doc.artifact_ref));
-    let impact_receipt = crate::catalog_mcp::parse_mcp_receipt(&impact.receipt_value).expect("impact MCP receipt");
+    let impact_receipt = crate::inventory_api::parse_mcp_receipt(&impact.receipt_value).expect("impact MCP receipt");
     assert!(impact_receipt.catalog_receipt_ref.is_some());
     let hidden_args = vec![
         arg("reference", &base.artifact_ref),
@@ -107,8 +107,8 @@ fn provenance_named_tools_search_trust_state_and_decision() {
     let root = temp_dir("catalog-mcp-provenance");
     let (registry, ledger_root) = (root.join("registry"), root.join("ledger"));
     let artifact_ref = test_ref("provenance-artifact");
-    let provenance_record = crate::provenance::synthetic_reviewed_record(&artifact_ref).expect("record");
-    let evaluation = crate::provenance::evaluate(&crate::provenance::EvaluationInput {
+    let provenance_record = crate::lineage_meta::synthetic_reviewed_record(&artifact_ref).expect("record");
+    let evaluation = crate::lineage_meta::evaluate(&crate::lineage_meta::EvaluationInput {
         operation: "install",
         profile: "node-control",
         artifact_ref: &artifact_ref,
@@ -117,8 +117,8 @@ fn provenance_named_tools_search_trust_state_and_decision() {
         prior_diagnostics: &[],
     })
     .expect("evaluate provenance");
-    crate::ledger::import_artifact(&ledger_root, &provenance_record).expect("import provenance record");
-    crate::ledger::import_artifact(&ledger_root, &evaluation.receipt_value).expect("import provenance receipt");
+    crate::journal::import_artifact(&ledger_root, &provenance_record).expect("import provenance record");
+    crate::journal::import_artifact(&ledger_root, &evaluation.receipt_value).expect("import provenance receipt");
     let listed = call(&registry, Some(&ledger_root), &request("list_provenance", vec![arg("trust-state", "reviewed")]));
     assert_eq!(listed.decision, "pass");
     assert!(to_text(&listed.response_value).contains("provenance:record"));

@@ -3,8 +3,8 @@ mod subscriber;
 use molten_core::world_faults::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const WORLD_FAULT_RECEIPT_RECORD: &str = "molten-world-fault-conformance-receipt-v2";
 
@@ -47,7 +47,7 @@ pub fn canonical_world_fault_receipt(
             sequence(receipt.non_claims.iter().map(|non_claim| string(non_claim.as_str())).collect()),
         ),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_FAULT_RECEIPT_BYTES {
         return Err(Failure::invalid_harness("world fault receipt exceeds its canonical byte bound"));
     }
@@ -269,7 +269,7 @@ fn boolean(value: bool) -> IOValue {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn field(label: &'static str, value: IOValue) -> IOValue {
@@ -277,13 +277,13 @@ fn field(label: &'static str, value: IOValue) -> IOValue {
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

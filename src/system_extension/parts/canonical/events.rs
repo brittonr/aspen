@@ -18,14 +18,14 @@ pub(crate) fn callback_event_value(input: CallbackEventInput<'_>) -> preserves::
         logical_tick,
         deadline_tick,
     } = input;
-    crate::preserves_rail::record("system-extension-callback-event-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
-        field("callback", crate::preserves_rail::string(callback.as_str())),
-        field("generation", crate::preserves_rail::u64_value(generation)),
-        field("sequence", crate::preserves_rail::u64_value(sequence)),
+    crate::codec::record("system-extension-callback-event-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
+        field("callback", crate::codec::string(callback.as_str())),
+        field("generation", crate::codec::u64_value(generation)),
+        field("sequence", crate::codec::u64_value(sequence)),
         field("payload-ref", optional_string(payload_ref)),
-        field("logical-tick", crate::preserves_rail::u64_value(logical_tick)),
-        field("deadline-tick", crate::preserves_rail::u64_value(deadline_tick)),
+        field("logical-tick", crate::codec::u64_value(logical_tick)),
+        field("deadline-tick", crate::codec::u64_value(deadline_tick)),
     ])
 }
 

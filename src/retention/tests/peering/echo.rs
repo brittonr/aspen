@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn remote_clearance_live_loopback_imports_peer_clearance_for_destructive_admission() {
@@ -12,12 +12,12 @@ fn remote_clearance_live_loopback_imports_peer_clearance_for_destructive_admissi
     let peer_node_root = temp_dir("retention-live-peer-node");
     let requester_node_id = "retention-live-requester";
     let peer_node_id = "retention-live-peer";
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &requester_node_root,
         node_id: requester_node_id,
     })
     .expect("init requester node");
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &peer_node_root,
         node_id: peer_node_id,
     })
@@ -33,7 +33,7 @@ fn remote_clearance_live_loopback_imports_peer_clearance_for_destructive_admissi
             peer_node_root: &peer_node_root,
             requester_node_id,
             peer_node_id,
-            topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
             request_sequence: 1,
             response_sequence: 1,
             requester_ref: &case.requester,
@@ -83,14 +83,14 @@ fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: &str) -> Li
     let policy_refs = vec![fake_ref(&format!("{label}-node-policy"))];
     let resource_refs = vec![fake_ref(&format!("{label}-node-resource"))];
     let evidence_refs = vec![fake_ref(&format!("{label}-node-evidence"))];
-    let ticket = crate::node_daemon::export_control_live_ticket(&crate::node_daemon::ControlLiveTicketExportInput {
+    let ticket = crate::daemon_core::export_control_live_ticket(&crate::daemon_core::ControlLiveTicketExportInput {
         state_root: root,
-        topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+        topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })
     .expect("export live ticket");
-    let admission = crate::node_daemon::admit_control_live_peer(&crate::node_daemon::ControlLivePeerAdmitInput {
+    let admission = crate::daemon_core::admit_control_live_peer(&crate::daemon_core::ControlLivePeerAdmitInput {
         state_root: root,
         ticket_value: &ticket.value,
         peer_id,
@@ -104,7 +104,7 @@ fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: &str) -> Li
     let operations = vec!["gate".to_string()];
     let revocation_refs = Vec::new();
     let authority_value =
-        crate::node_daemon::control_authority_grant_value(&crate::node_daemon::ControlAuthorityGrantInput {
+        crate::daemon_core::control_authority_grant_value(&crate::daemon_core::ControlAuthorityGrantInput {
             peer_id,
             node_id: &ticket.node_id,
             operations: &operations,
@@ -118,7 +118,7 @@ fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: &str) -> Li
         })
         .expect("authority grant value");
     let authority =
-        crate::node_daemon::import_control_authority_grant(root, &authority_value).expect("import authority grant");
+        crate::daemon_core::import_control_authority_grant(root, &authority_value).expect("import authority grant");
     LiveDirectionRefs {
         peer_bootstrap_refs: vec![admission.admission_ref],
         authority_refs: vec![authority.grant_ref],

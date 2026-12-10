@@ -20,7 +20,7 @@ pub(super) fn observe(
     signing: &mut dyn super::SigningPort,
     placement: &crate::fabric_membership::persistence::Redb,
     input: Input<'_>,
-) -> crate::error::Result<Observation> {
+) -> crate::failures::Result<Observation> {
     let Input {
         configuration,
         input_ref,
@@ -63,7 +63,7 @@ pub(super) fn observe(
     // Current verifies operator policy, expiry, revocations and exact holder invocation here.
     signing.prepare(&owner.actor_admission_preview(&actor_key_ref, input_ref, logical_tick)?)?;
     let authority_ref = owner.actor_authorize(&actor_key_ref, input_ref, logical_tick)?;
-    crate::preserves_rail::ContentRef::parse(&authority_ref)?;
+    crate::codec::ContentRef::parse(&authority_ref)?;
     Ok(Observation {
         instance,
         assignment,
@@ -76,7 +76,7 @@ impl Observation {
     pub(super) fn host(&self, configuration: &super::Configuration) -> crate::addressable_actor::HostBindingFacts {
         let profile_ref = identify_addressable_actor_profile(&configuration.profile);
         let native = &self.instance;
-        let is_authorized = crate::preserves_rail::ContentRef::parse(&self.authority_ref).is_ok();
+        let is_authorized = crate::codec::ContentRef::parse(&self.authority_ref).is_ok();
         crate::addressable_actor::HostBindingFacts {
             schema: ACTOR_HOST_BINDING_SCHEMA.to_string(),
             actor_key_ref: identify_actor_key(&configuration.actor_key),

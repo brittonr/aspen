@@ -1,13 +1,13 @@
 pub(super) fn nickel_policy_source(
-    policy: &crate::runtime::AdmissionPolicy,
+    policy: &crate::engine::AdmissionPolicy,
     policy_ref: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let mut source = String::from("{\n");
     source.push_str(&format!(
         "  schema_version = {},\n",
-        nickel_string(crate::preserves_rail::HARNESS_POLICY_NICKEL_STATIC_SCHEMA)
+        nickel_string(crate::codec::HARNESS_POLICY_NICKEL_STATIC_SCHEMA)
     ));
-    source.push_str(&format!("  policy_schema = {},\n", nickel_string(crate::preserves_rail::HARNESS_POLICY_SCHEMA)));
+    source.push_str(&format!("  policy_schema = {},\n", nickel_string(crate::codec::HARNESS_POLICY_SCHEMA)));
     source.push_str(&format!("  policy_ref = {},\n", nickel_string(policy_ref)));
     source.push_str("  deny_rules = [\n");
     for rule in policy.deny_rules() {
@@ -15,7 +15,7 @@ pub(super) fn nickel_policy_source(
         source.push_str(&format!("      actor = {},\n", nickel_optional_string(rule.actor.as_deref())));
         source.push_str(&format!(
             "      action = {},\n",
-            nickel_optional_string(rule.action.as_ref().map(crate::runtime::AdmissionAction::as_str))
+            nickel_optional_string(rule.action.as_ref().map(crate::engine::AdmissionAction::as_str))
         ));
         source.push_str(&format!("      target = {},\n", nickel_optional_string(rule.target.as_deref())));
         source.push_str(&format!("      value = {},\n", nickel_optional_runtime_value(rule.value.as_ref())?));
@@ -31,11 +31,11 @@ fn nickel_optional_string(value: Option<&str>) -> String {
 }
 
 fn nickel_optional_runtime_value(
-    value: Option<&crate::harness::nucleus::RuntimeValue>,
-) -> crate::error::Result<String> {
+    value: Option<&crate::testbed::nucleus::RuntimeValue>,
+) -> crate::failures::Result<String> {
     match value {
         Some(value) => {
-            let text = crate::preserves_rail::to_text(&crate::runtime::runtime_value_iovalue(value)?)?;
+            let text = crate::codec::to_text(&crate::engine::runtime_value_iovalue(value)?)?;
             let value_ref = value.value_ref();
             Ok(format!("{{ preserves = {}, ref = {} }}", nickel_string(&text), nickel_string(value_ref)))
         }
@@ -62,20 +62,20 @@ pub(super) fn nickel_string(value: &str) -> String {
 }
 
 // r[impl molten.nickel_toolchain.boundary]
-pub(super) fn nickel_export_json(source: &str) -> crate::error::Result<String> {
+pub(super) fn nickel_export_json(source: &str) -> crate::failures::Result<String> {
     let mut context = nickel_lang::Context::new();
     let expression = context.eval_deep_for_export(source).map_err(nickel_error)?;
     context.expr_to_json(&expression).map_err(nickel_error)
 }
 
-fn nickel_error(error: nickel_lang::Error) -> crate::error::Failure {
+fn nickel_error(error: nickel_lang::Error) -> crate::failures::Failure {
     let mut message = Vec::new();
     if error.format(&mut message, nickel_lang::ErrorFormat::Text).is_ok() {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "Nickel static policy normalization failed: {}",
             String::from_utf8_lossy(&message).trim()
         ))
     } else {
-        crate::error::Failure::invalid_harness(format!("Nickel static policy normalization failed: {error:?}"))
+        crate::failures::Failure::invalid_harness(format!("Nickel static policy normalization failed: {error:?}"))
     }
 }

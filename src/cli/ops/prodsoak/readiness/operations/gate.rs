@@ -43,26 +43,24 @@ pub(in super::super) fn release_candidate_gate(args: ops::ReleaseCandidateGateAr
     let export_verify_evidence = borrow_candidate_evidence_bindings(&export_verify_bindings);
     let pilot_decision_evidence = borrow_candidate_evidence_bindings(&pilot_decision_bindings);
     Ok(Emission {
-        value: molten::prod_readiness::release_candidate_gate_value(
-            &molten::prod_readiness::ReleaseCandidateGateInput {
-                decision: &decision,
-                candidate: &candidate,
-                source_ref: &source_ref,
-                rust_validation_evidence: &rust_validation_evidence,
-                nextest_evidence: &nextest_evidence,
-                nix_check_evidence: &nix_check_evidence,
-                cairn_validation_evidence: &cairn_validation_evidence,
-                octet_evidence: &octet_evidence,
-                dogfood_evidence: &dogfood_evidence,
-                bundle_verify_evidence: &bundle_verify_evidence,
-                promotion_evidence: &promotion_evidence,
-                export_verify_evidence: &export_verify_evidence,
-                source_gate_status: &source_gate_status,
-                source_gate_caveats: &source_gate_caveats,
-                pilot_decision_evidence: &pilot_decision_evidence,
-                diagnostics: &diagnostics,
-            },
-        )?,
+        value: molten::launch::release_candidate_gate_value(&molten::launch::ReleaseCandidateGateInput {
+            decision: &decision,
+            candidate: &candidate,
+            source_ref: &source_ref,
+            rust_validation_evidence: &rust_validation_evidence,
+            nextest_evidence: &nextest_evidence,
+            nix_check_evidence: &nix_check_evidence,
+            cairn_validation_evidence: &cairn_validation_evidence,
+            octet_evidence: &octet_evidence,
+            dogfood_evidence: &dogfood_evidence,
+            bundle_verify_evidence: &bundle_verify_evidence,
+            promotion_evidence: &promotion_evidence,
+            export_verify_evidence: &export_verify_evidence,
+            source_gate_status: &source_gate_status,
+            source_gate_caveats: &source_gate_caveats,
+            pilot_decision_evidence: &pilot_decision_evidence,
+            diagnostics: &diagnostics,
+        })?,
         out,
         kind: "release-candidate-gate",
         subject: candidate,
@@ -84,12 +82,12 @@ fn parse_candidate_evidence_bindings(
         .into_iter()
         .map(|value| {
             let Some((artifact_ref, source_ref)) = value.split_once(BINDING_SEPARATOR) else {
-                return Err(molten::error::Failure::invalid_harness(format!(
+                return Err(molten::failures::Failure::invalid_harness(format!(
                     "production readiness {label} binding must use ARTIFACT_REF@SOURCE_REF"
                 )));
             };
             if artifact_ref.trim().is_empty() || source_ref.trim().is_empty() {
-                return Err(molten::error::Failure::invalid_harness(format!(
+                return Err(molten::failures::Failure::invalid_harness(format!(
                     "production readiness {label} binding members must not be empty"
                 )));
             }
@@ -103,10 +101,10 @@ fn parse_candidate_evidence_bindings(
 
 fn borrow_candidate_evidence_bindings(
     bindings: &[OwnedCandidateEvidenceBinding],
-) -> Vec<molten::prod_readiness::CandidateEvidenceBinding<'_>> {
+) -> Vec<molten::launch::CandidateEvidenceBinding<'_>> {
     bindings
         .iter()
-        .map(|binding| molten::prod_readiness::CandidateEvidenceBinding {
+        .map(|binding| molten::launch::CandidateEvidenceBinding {
             artifact_ref: &binding.artifact_ref,
             source_ref: &binding.source_ref,
         })

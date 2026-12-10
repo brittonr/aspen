@@ -12,7 +12,7 @@ struct PlannedArtifact {
 pub(super) fn run_fixture(
     selection: molten::fabric_time::Selection,
     out: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let run = molten::fabric_time::run_executable(selection)?;
     let plan = plan_fixture_artifacts(&run)?;
     write_artifacts(&out, &plan)?;
@@ -29,16 +29,16 @@ pub(super) fn run_fixture(
     Ok(())
 }
 
-pub(super) fn show(report: std::path::PathBuf) -> molten::error::Result<()> {
-    let metadata = std::fs::metadata(&report).map_err(molten::error::Failure::from)?;
+pub(super) fn show(report: std::path::PathBuf) -> molten::failures::Result<()> {
+    let metadata = std::fs::metadata(&report).map_err(molten::failures::Failure::from)?;
     if metadata.len() > MAX_REPORT_ARTIFACT_BYTES {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-time report is {} bytes; maximum is {MAX_REPORT_ARTIFACT_BYTES}",
             metadata.len()
         )));
     }
-    let source = std::fs::read_to_string(&report).map_err(molten::error::Failure::from)?;
-    let value = molten::preserves_rail::parse_text(&source)?;
+    let source = std::fs::read_to_string(&report).map_err(molten::failures::Failure::from)?;
+    let value = molten::codec::parse_text(&source)?;
     let readback = molten::fabric_time::parse_run_readback(&value)?;
     println!(
         "fabric-time report ok profile={} generation={} final-ticks={} timers={} scheduler={} entropy={} deadline-lease={} faults={} live-clock={} conformance={} report={}",
@@ -57,14 +57,14 @@ pub(super) fn show(report: std::path::PathBuf) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::error::Result<Vec<PlannedArtifact>> {
+fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifact_count = run
         .events
         .len()
         .checked_add(FIXED_ARTIFACT_COUNT)
-        .ok_or_else(|| molten::error::Failure::invalid_harness("fabric-time artifact count overflow"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("fabric-time artifact count overflow"))?;
     if artifact_count > MAX_ARTIFACTS {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-time artifact count {artifact_count} exceeds {MAX_ARTIFACTS}"
         )));
     }
@@ -85,19 +85,19 @@ fn plan_fixture_artifacts(run: &molten::fabric_time::ExecutableRun) -> molten::e
 fn planned(
     relative_path: impl Into<std::path::PathBuf>,
     value: &preserves::IOValue,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     Ok(PlannedArtifact {
         relative_path: relative_path.into(),
-        content: molten::preserves_rail::to_text(value)?,
+        content: molten::codec::to_text(value)?,
     })
 }
 
-fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::error::Result<()> {
+fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
     let mut paths = std::collections::BTreeSet::new();
     for artifact in artifacts {
         validate_relative_artifact_path(&artifact.relative_path)?;
         if !paths.insert(artifact.relative_path.clone()) {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "duplicate fabric-time artifact path {}",
                 artifact.relative_path.display()
             )));
@@ -106,9 +106,9 @@ fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::error::Resul
     Ok(())
 }
 
-fn validate_relative_artifact_path(path: &std::path::Path) -> molten::error::Result<()> {
+fn validate_relative_artifact_path(path: &std::path::Path) -> molten::failures::Result<()> {
     if path.as_os_str().is_empty() || path.is_absolute() {
-        return Err(molten::error::Failure::invalid_harness(
+        return Err(molten::failures::Failure::invalid_harness(
             "fabric-time artifact path must be non-empty and relative",
         ));
     }
@@ -118,7 +118,7 @@ fn validate_relative_artifact_path(path: &std::path::Path) -> molten::error::Res
             std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)
         )
     }) {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-time artifact path escapes output root: {}",
             path.display()
         )));
@@ -126,14 +126,14 @@ fn validate_relative_artifact_path(path: &std::path::Path) -> molten::error::Res
     Ok(())
 }
 
-fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::error::Result<()> {
-    std::fs::create_dir_all(root).map_err(molten::error::Failure::from)?;
+fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
+    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
     for artifact in artifacts {
         let path = root.join(&artifact.relative_path);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
         }
-        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::error::Failure::from)?;
+        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
     }
     Ok(())
 }

@@ -16,15 +16,15 @@ const POLICY: &str = "blake3:6d9a5a7e7b7f33c443f8edbe8c9f74af78e90ce8bf93517ff34
 const SCHEMA: &str = "blake3:6e82bd173a8cf71cf65f7382b18a79987c49ba105d18ebd044ff045c77da664e";
 
 fn text(source: &str) -> IoValue {
-    crate::preserves_rail::parse_text(source).expect("text")
+    crate::codec::parse_text(source).expect("text")
 }
 
 fn shell(value: &PackedValue) -> IoValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("IOValue")
+    crate::codec::iovalue_from_packed(value).expect("IOValue")
 }
 
 fn fixture_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 /// The text form of a redaction marker with the default redaction policy.
@@ -68,7 +68,7 @@ fn facade_redaction_matches_the_pre_extraction_text_and_bytes() {
         let profile = profile_label.map(fixture_ref);
         let value = text(source);
         let redacted = redacted_value(&value, profile.as_deref()).expect("redacted value");
-        assert_eq!(crate::preserves_rail::canonical_hash(&redacted).expect("hash"), output_ref, "{source}");
+        assert_eq!(crate::codec::canonical_hash(&redacted).expect("hash"), output_ref, "{source}");
         let rendered = redacted_text(&value, profile.as_deref()).expect("redacted text");
         assert_eq!(rendered, marker_text(reason, commitment, path, receipt), "{source}");
     }

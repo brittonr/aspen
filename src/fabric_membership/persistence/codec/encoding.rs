@@ -1,29 +1,27 @@
 use super::*;
 
 pub(super) fn assignment_value(assignment: &crate::fabric_membership::RoleAssignment) -> Value {
-    crate::preserves_rail::record(ASSIGNMENT_RECORD, vec![
-        crate::preserves_rail::string(&assignment.schema),
-        crate::preserves_rail::string(&assignment.assignment_id),
-        crate::preserves_rail::string(&assignment.extension_id),
-        crate::preserves_rail::string(&assignment.service_id),
-        crate::preserves_rail::string(&assignment.role_id),
-        crate::preserves_rail::string(&assignment.role_kind),
-        crate::preserves_rail::string(&assignment.node_id),
-        crate::preserves_rail::u64_value(assignment.service_generation),
-        crate::preserves_rail::u64_value(assignment.assignment_epoch),
-        crate::preserves_rail::u64_value(assignment.fencing_token),
-        crate::preserves_rail::string(&assignment.fencing_profile_ref),
-        crate::preserves_rail::string(&assignment.resource_reservation_ref),
-        crate::preserves_rail::string(&assignment.placement_plan_ref),
-        crate::preserves_rail::string(&assignment.authority_ref),
+    crate::codec::record(ASSIGNMENT_RECORD, vec![
+        crate::codec::string(&assignment.schema),
+        crate::codec::string(&assignment.assignment_id),
+        crate::codec::string(&assignment.extension_id),
+        crate::codec::string(&assignment.service_id),
+        crate::codec::string(&assignment.role_id),
+        crate::codec::string(&assignment.role_kind),
+        crate::codec::string(&assignment.node_id),
+        crate::codec::u64_value(assignment.service_generation),
+        crate::codec::u64_value(assignment.assignment_epoch),
+        crate::codec::u64_value(assignment.fencing_token),
+        crate::codec::string(&assignment.fencing_profile_ref),
+        crate::codec::string(&assignment.resource_reservation_ref),
+        crate::codec::string(&assignment.placement_plan_ref),
+        crate::codec::string(&assignment.authority_ref),
         optional_text(assignment.durable_state_ref.as_deref()),
         optional_text(assignment.predecessor_assignment_ref.as_deref()),
-        crate::preserves_rail::sequence(
-            assignment.predecessor_epoch.into_iter().map(crate::preserves_rail::u64_value).collect(),
-        ),
-        crate::preserves_rail::string(assignment.state.as_str()),
-        crate::preserves_rail::bool_value(assignment.uncertain_old_owner),
-        crate::preserves_rail::sequence(assignment.transition_refs.iter().map(crate::preserves_rail::string).collect()),
+        crate::codec::sequence(assignment.predecessor_epoch.into_iter().map(crate::codec::u64_value).collect()),
+        crate::codec::string(assignment.state.as_str()),
+        crate::codec::bool_value(assignment.uncertain_old_owner),
+        crate::codec::sequence(assignment.transition_refs.iter().map(crate::codec::string).collect()),
     ])
 }
 
@@ -64,7 +62,7 @@ pub(super) fn fields(value: &Value, label: &str, count: usize) -> crate::fabric:
     let values = value
         .collect_simple_record(label, Some(count))
         .ok_or_else(|| invalid(format!("expected {label}")))?;
-    Ok(values.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(values.fields_iter().map(crate::codec::value_to_iovalue).collect())
 }
 
 fn items(value: &Value, maximum: usize) -> crate::fabric::FabricPortResult<Vec<Value>> {
@@ -72,7 +70,7 @@ fn items(value: &Value, maximum: usize) -> crate::fabric::FabricPortResult<Vec<V
     if values.len() > maximum {
         return Err(invalid("assignment sequence exceeds bound"));
     }
-    Ok(values.iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(values.iter().map(crate::codec::value_to_iovalue).collect())
 }
 
 pub(super) fn text(value: &Value) -> crate::fabric::FabricPortResult<String> {
@@ -90,7 +88,7 @@ fn integer(value: &Value) -> crate::fabric::FabricPortResult<u64> {
 }
 
 fn optional_text(value: Option<&str>) -> Value {
-    crate::preserves_rail::sequence(value.into_iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(value.into_iter().map(crate::codec::string).collect())
 }
 
 fn decode_optional_text(value: &Value) -> crate::fabric::FabricPortResult<Option<String>> {
@@ -169,9 +167,9 @@ pub(super) fn intent_reference(
     current: &crate::fabric_membership::RoleAssignment,
     transition: &crate::fabric_membership::AssignmentTransition,
 ) -> crate::fabric::FabricPortResult<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-assignment-owner-intent-v1", vec![
+    crate::codec::canonical_hash(&crate::codec::record("fabric-assignment-owner-intent-v1", vec![
         assignment_value(current),
-        crate::preserves_rail::string(transition.kind.as_str()),
+        crate::codec::string(transition.kind.as_str()),
         assignment_value(&transition.next),
     ]))
     .map_err(crate::fabric::FabricPortError::from)
@@ -189,17 +187,17 @@ pub(super) fn encode_state(
     pending: Option<(&crate::fabric_membership::AssignmentTransition, &str)>,
 ) -> crate::fabric::FabricPortResult<Vec<u8>> {
     let pending = pending.map(|(transition, intent_ref)| {
-        crate::preserves_rail::record("pending-assignment-intent-v1", vec![
-            crate::preserves_rail::string(transition.kind.as_str()),
+        crate::codec::record("pending-assignment-intent-v1", vec![
+            crate::codec::string(transition.kind.as_str()),
             assignment_value(&transition.next),
-            crate::preserves_rail::string(intent_ref),
+            crate::codec::string(intent_ref),
         ])
     });
-    let value = crate::preserves_rail::record("fabric-assignment-owner-state-v1", vec![
+    let value = crate::codec::record("fabric-assignment-owner-state-v1", vec![
         assignment_value(assignment),
-        crate::preserves_rail::sequence(pending.into_iter().collect()),
+        crate::codec::sequence(pending.into_iter().collect()),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
+    let bytes = crate::codec::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("assignment record exceeds 4 MiB bound"));
     }
@@ -210,7 +208,7 @@ pub(in super::super) fn decode_record(bytes: &[u8]) -> crate::fabric::FabricPort
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("assignment record exceeds 4 MiB bound"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
+    let value = crate::codec::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
     let values = fields(&value, "fabric-assignment-owner-state-v1", 2)?;
     let assignment = decode_assignment(&values[0])?;
     let pending = items(&values[1], 1)?;

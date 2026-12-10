@@ -1,7 +1,7 @@
 use super::*;
 
 fn values(items: &[u64]) -> IoValue {
-    crate::preserves_rail::sequence(items.iter().copied().map(crate::preserves_rail::u64_value).collect())
+    crate::codec::sequence(items.iter().copied().map(crate::codec::u64_value).collect())
 }
 
 fn edge(from: &str, port: &str, to: &str, input: &str) -> IoValue {

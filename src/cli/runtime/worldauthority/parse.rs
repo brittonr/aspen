@@ -128,7 +128,7 @@ mod tests {
         assert!(encode_receipt(&weakened).is_err());
 
         let (_, bytes) = encode_receipt(&receipt).expect("canonical denial receipt");
-        molten::preserves_rail::strict_canonical_decode(&bytes).expect("strict canonical Preserves receipt");
+        molten::codec::strict_canonical_decode(&bytes).expect("strict canonical Preserves receipt");
         assert!(!contains_bytes(&bytes, b"artifact/root"));
         assert!(!contains_bytes(&bytes, b"secret="));
         assert!(!contains_bytes(&bytes, b"bearer-token="));

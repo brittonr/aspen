@@ -141,10 +141,12 @@ impl NativeHostJournal for Durable {
 }
 
 // r[impl molten.system_extension.native_host.durability]
-pub fn canonical_instance_record(record_input: &NativeInstanceRecord) -> crate::error::Result<CanonicalInstanceRecord> {
+pub fn canonical_instance_record(
+    record_input: &NativeInstanceRecord,
+) -> crate::failures::Result<CanonicalInstanceRecord> {
     let value = instance_value(record_input);
-    let record_ref = crate::preserves_rail::canonical_hash(&value)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let record_ref = crate::codec::canonical_hash(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalInstanceRecord {
         record_ref,
         record: record_input.clone(),
@@ -154,22 +156,22 @@ pub fn canonical_instance_record(record_input: &NativeInstanceRecord) -> crate::
 }
 
 // r[impl molten.system_extension.native_host.durability]
-pub fn decode_instance_record(bytes: &[u8]) -> crate::error::Result<NativeInstanceRecord> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(&decoded.value, INSTANCE_RECORD, INSTANCE_FIELD_COUNT)?;
-    let schema = crate::preserves_rail::required_string_field(&fields[0], "native instance schema")?;
+pub fn decode_instance_record(bytes: &[u8]) -> crate::failures::Result<NativeInstanceRecord> {
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, INSTANCE_RECORD, INSTANCE_FIELD_COUNT)?;
+    let schema = crate::codec::required_string_field(&fields[0], "native instance schema")?;
     if schema != NATIVE_INSTANCE_STATE_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness("native instance schema mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("native instance schema mismatch"));
     }
     Ok(NativeInstanceRecord {
         schema,
-        instance_id: crate::preserves_rail::required_string_field(&fields[1], "native instance id")?,
-        extension_id: crate::preserves_rail::required_string_field(&fields[2], "native extension id")?,
-        service_id: crate::preserves_rail::required_string_field(&fields[3], "native service id")?,
-        manifest_ref: crate::preserves_rail::required_content_ref_string(&fields[4], "native manifest ref")?,
-        executable_ref: crate::preserves_rail::required_content_ref_string(&fields[5], "native executable ref")?,
-        profile_ref: crate::preserves_rail::required_content_ref_string(&fields[6], "native profile ref")?,
-        state_schema_ref: crate::preserves_rail::required_content_ref_string(&fields[7], "native state schema ref")?,
+        instance_id: crate::codec::required_string_field(&fields[1], "native instance id")?,
+        extension_id: crate::codec::required_string_field(&fields[2], "native extension id")?,
+        service_id: crate::codec::required_string_field(&fields[3], "native service id")?,
+        manifest_ref: crate::codec::required_content_ref_string(&fields[4], "native manifest ref")?,
+        executable_ref: crate::codec::required_content_ref_string(&fields[5], "native executable ref")?,
+        profile_ref: crate::codec::required_content_ref_string(&fields[6], "native profile ref")?,
+        state_schema_ref: crate::codec::required_content_ref_string(&fields[7], "native state schema ref")?,
         lifecycle: parse_lifecycle(&fields[8])?,
         usage: parse_usage(&fields[9])?,
         callback_sequence: required_u64(&fields[10], "native callback sequence")?,
@@ -185,80 +187,80 @@ pub fn decode_instance_record(bytes: &[u8]) -> crate::error::Result<NativeInstan
 }
 
 fn instance_value(instance: &NativeInstanceRecord) -> preserves::IOValue {
-    crate::preserves_rail::record(INSTANCE_RECORD, vec![
-        crate::preserves_rail::string(&instance.schema),
-        crate::preserves_rail::string(&instance.instance_id),
-        crate::preserves_rail::string(&instance.extension_id),
-        crate::preserves_rail::string(&instance.service_id),
-        crate::preserves_rail::string(&instance.manifest_ref),
-        crate::preserves_rail::string(&instance.executable_ref),
-        crate::preserves_rail::string(&instance.profile_ref),
-        crate::preserves_rail::string(&instance.state_schema_ref),
+    crate::codec::record(INSTANCE_RECORD, vec![
+        crate::codec::string(&instance.schema),
+        crate::codec::string(&instance.instance_id),
+        crate::codec::string(&instance.extension_id),
+        crate::codec::string(&instance.service_id),
+        crate::codec::string(&instance.manifest_ref),
+        crate::codec::string(&instance.executable_ref),
+        crate::codec::string(&instance.profile_ref),
+        crate::codec::string(&instance.state_schema_ref),
         lifecycle_value(&instance.lifecycle),
         usage_value(instance.usage),
-        crate::preserves_rail::u64_value(instance.callback_sequence),
-        crate::preserves_rail::u64_value(instance.event_sequence),
+        crate::codec::u64_value(instance.callback_sequence),
+        crate::codec::u64_value(instance.event_sequence),
         optional_ref_value(instance.state_ref.as_deref()),
         optional_ref_value(instance.checkpoint_ref.as_deref()),
-        crate::preserves_rail::sequence(instance.unresolved.iter().map(operation_value).collect()),
-        crate::preserves_rail::sequence(instance.completed_operations.iter().map(operation_value).collect()),
+        crate::codec::sequence(instance.unresolved.iter().map(operation_value).collect()),
+        crate::codec::sequence(instance.completed_operations.iter().map(operation_value).collect()),
         ref_sequence(&instance.completed_operation_refs),
         ref_sequence(&instance.evidence_refs),
-        crate::preserves_rail::bool_value(instance.is_accepting_ingress),
+        crate::codec::bool_value(instance.is_accepting_ingress),
     ])
 }
 
 fn lifecycle_value(state: &LifecycleState) -> preserves::IOValue {
-    crate::preserves_rail::record(LIFECYCLE_RECORD, vec![
-        crate::preserves_rail::u64_value(state.generation.get()),
-        crate::preserves_rail::u64_value(state.incarnation.get()),
-        crate::preserves_rail::string(state.phase.as_str()),
-        crate::preserves_rail::u64_value(state.restart_attempts),
-        crate::preserves_rail::string(state.health.as_str()),
+    crate::codec::record(LIFECYCLE_RECORD, vec![
+        crate::codec::u64_value(state.generation.get()),
+        crate::codec::u64_value(state.incarnation.get()),
+        crate::codec::string(state.phase.as_str()),
+        crate::codec::u64_value(state.restart_attempts),
+        crate::codec::string(state.health.as_str()),
         optional_ref_value(state.checkpoint_ref.as_deref()),
     ])
 }
 
 fn usage_value(usage: ResourceUsage) -> preserves::IOValue {
-    crate::preserves_rail::record(USAGE_RECORD, vec![
-        crate::preserves_rail::u64_value(usage.concurrent_callbacks),
-        crate::preserves_rail::u64_value(usage.queued_events),
-        crate::preserves_rail::u64_value(usage.inflight_bytes),
-        crate::preserves_rail::u64_value(usage.open_streams),
-        crate::preserves_rail::u64_value(usage.timers),
-        crate::preserves_rail::u64_value(usage.effect_requests),
+    crate::codec::record(USAGE_RECORD, vec![
+        crate::codec::u64_value(usage.concurrent_callbacks),
+        crate::codec::u64_value(usage.queued_events),
+        crate::codec::u64_value(usage.inflight_bytes),
+        crate::codec::u64_value(usage.open_streams),
+        crate::codec::u64_value(usage.timers),
+        crate::codec::u64_value(usage.effect_requests),
     ])
 }
 
 fn operation_value(operation: &NativeOperationRecord) -> preserves::IOValue {
-    crate::preserves_rail::record(OPERATION_RECORD, vec![
-        crate::preserves_rail::string(&operation.schema),
-        crate::preserves_rail::string(&operation.operation_ref),
-        crate::preserves_rail::string(&operation.parent_ref),
-        crate::preserves_rail::string(operation.kind.as_str()),
-        crate::preserves_rail::u64_value(operation.generation.get()),
-        crate::preserves_rail::string(operation.state.as_str()),
+    crate::codec::record(OPERATION_RECORD, vec![
+        crate::codec::string(&operation.schema),
+        crate::codec::string(&operation.operation_ref),
+        crate::codec::string(&operation.parent_ref),
+        crate::codec::string(operation.kind.as_str()),
+        crate::codec::u64_value(operation.generation.get()),
+        crate::codec::string(operation.state.as_str()),
         optional_ref_value(operation.terminal_ref.as_deref()),
-        crate::preserves_rail::bool_value(operation.is_retry_permitted),
+        crate::codec::bool_value(operation.is_retry_permitted),
     ])
 }
 
-fn parse_lifecycle(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<LifecycleState> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, LIFECYCLE_RECORD, LIFECYCLE_FIELD_COUNT)?;
+fn parse_lifecycle(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<LifecycleState> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, LIFECYCLE_RECORD, LIFECYCLE_FIELD_COUNT)?;
     Ok(LifecycleState {
         generation: crate::system_extension::Generation::new(required_u64(&fields[0], "lifecycle generation")?),
         incarnation: crate::system_extension::Incarnation::new(required_u64(&fields[1], "lifecycle incarnation")?),
-        phase: parse_phase(&crate::preserves_rail::required_string_field(&fields[2], "lifecycle phase")?)?,
+        phase: parse_phase(&crate::codec::required_string_field(&fields[2], "lifecycle phase")?)?,
         restart_attempts: required_u64(&fields[3], "lifecycle restart attempts")?,
-        health: parse_health(&crate::preserves_rail::required_string_field(&fields[4], "lifecycle health")?)?,
+        health: parse_health(&crate::codec::required_string_field(&fields[4], "lifecycle health")?)?,
         checkpoint_ref: parse_optional_ref(&fields[5], "lifecycle checkpoint ref")?,
     })
 }
 
-fn parse_usage(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<ResourceUsage> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, USAGE_RECORD, USAGE_FIELD_COUNT)?;
+fn parse_usage(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<ResourceUsage> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, USAGE_RECORD, USAGE_FIELD_COUNT)?;
     Ok(ResourceUsage {
         concurrent_callbacks: required_u64(&fields[0], "usage callbacks")?,
         queued_events: required_u64(&fields[1], "usage queue")?,
@@ -269,8 +271,10 @@ fn parse_usage(value: &preserves::Value<preserves::IOValue>) -> crate::error::Re
     })
 }
 
-fn parse_operations(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Vec<NativeOperationRecord>> {
-    let values = crate::preserves_rail::required_sequence_field(value, "native operations")?;
+fn parse_operations(
+    value: &preserves::Value<preserves::IOValue>,
+) -> crate::failures::Result<Vec<NativeOperationRecord>> {
+    let values = crate::codec::required_sequence_field(value, "native operations")?;
     require_item_bound(values.len(), "native operations")?;
     values.iter().map(parse_operation).collect()
 }

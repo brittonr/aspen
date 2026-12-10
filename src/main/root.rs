@@ -33,8 +33,8 @@ pub(crate) struct RetentionEvidenceArgs {
 }
 
 impl RetentionEvidenceArgs {
-    pub(crate) fn into_retention_evidence(self) -> molten::retention::DestructiveEvidence {
-        molten::retention::DestructiveEvidence {
+    pub(crate) fn into_retention_evidence(self) -> molten::custody::DestructiveEvidence {
+        molten::custody::DestructiveEvidence {
             requester_ref: self.requester_ref,
             policy_refs: self.policy_refs,
             authority_refs: self.authority_refs,
@@ -49,7 +49,7 @@ impl RetentionEvidenceArgs {
         }
     }
 }
-pub(crate) fn run() -> molten::error::Result<()> {
+pub(crate) fn run() -> molten::failures::Result<()> {
     let cli = <command::Cli as clap::Parser>::parse();
     match cli.command {
         None => {
@@ -99,11 +99,11 @@ pub(crate) fn run() -> molten::error::Result<()> {
     }
 }
 
-pub(crate) fn run_runtime_command(command: command::Runtime) -> molten::error::Result<()> {
+pub(crate) fn run_runtime_command(command: command::Runtime) -> molten::failures::Result<()> {
     match command {
         command::Runtime::Config { config } => {
-            let source = std::fs::read_to_string(&config).map_err(molten::error::Failure::from)?;
-            let startup = molten::runtime::RuntimeStartupConfig::from_nickel_export_json(&source)?;
+            let source = std::fs::read_to_string(&config).map_err(molten::failures::Failure::from)?;
+            let startup = molten::engine::RuntimeStartupConfig::from_nickel_export_json(&source)?;
             println!(
                 "runtime config ok source=nickel actors={} subscriptions={}",
                 startup.actors.len(),
@@ -114,7 +114,7 @@ pub(crate) fn run_runtime_command(command: command::Runtime) -> molten::error::R
     }
 }
 
-pub(crate) fn run_test_command(command: command::Test) -> molten::error::Result<()> {
+pub(crate) fn run_test_command(command: command::Test) -> molten::failures::Result<()> {
     match command {
         #[cfg(feature = "chaoscontrol-conformance")]
         command::Test::Chaoscontrol { command } => crate::cli_chaoscontrol::run(command),

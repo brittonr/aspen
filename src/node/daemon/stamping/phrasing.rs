@@ -1,6 +1,6 @@
 //! Receipt summaries for supervisors, control, and current runs.
 
-pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Ok(policy) = super::supervision::parse_control_supervisor_policy(value) {
         return Ok(Some(format!(
             "node control supervisor policy ref={} restarts={} stale_lock_recovery={}",
@@ -40,7 +40,7 @@ pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::error::Re
     Ok(None)
 }
 
-pub(super) fn control_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn control_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-queue-receipt-v1", Some(9)) {
         return Ok(Some(format!(
             "node control queue decision={} phase={} request={}",
@@ -77,13 +77,9 @@ pub(super) fn control_summary(value: &preserves::IOValue) -> crate::error::Resul
     Ok(None)
 }
 
-pub(super) fn run_state_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn run_state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-lock-v2", Some(7)) {
-        super::guards::require_schema(
-            &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LOCK_SCHEMA_V2,
-            "node control lock",
-        )?;
+        super::guards::require_schema(&fields[0], crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2, "node control lock")?;
         return Ok(Some(format!(
             "node control lock startup={} owner={} run={}",
             super::fields::record_string(&fields[2], "startup")?,
@@ -91,13 +87,13 @@ pub(super) fn run_state_summary(value: &preserves::IOValue) -> crate::error::Res
             super::fields::record_string(&fields[6], "run")?
         )));
     }
-    if let Ok(binding) = crate::node_runtime::parse_node_run_binding(value) {
+    if let Ok(binding) = crate::kernel::parse_node_run_binding(value) {
         return Ok(Some(format!(
             "node control run binding run={} startup={}",
             binding.run_ref, binding.startup_receipt_ref
         )));
     }
-    if let Ok(observation) = crate::node_runtime::parse_node_run_shutdown_observation(value) {
+    if let Ok(observation) = crate::kernel::parse_node_run_shutdown_observation(value) {
         return Ok(Some(format!(
             "node control run shutdown observation run={} startup={} shutdown={}",
             observation.run_ref, observation.startup_receipt_ref, observation.shutdown_receipt_ref

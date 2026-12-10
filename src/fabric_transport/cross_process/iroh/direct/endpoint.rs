@@ -21,7 +21,7 @@ pub(super) fn validate_request(
     protocol: &ProtocolDescriptor,
 ) -> crate::fabric::FabricPortResult<()> {
     for reference in [&request.request_ref, &request.operation_ref, &request.resource_ref] {
-        crate::preserves_rail::validate_content_ref(reference).map_err(port_error)?;
+        crate::codec::validate_content_ref(reference).map_err(port_error)?;
     }
     if request.generation != protocol.generation {
         return Err(crate::fabric::FabricPortError::malformed("direct request generation mismatch"));
@@ -61,7 +61,7 @@ pub(in super::super) async fn bind_endpoint(
     capability: EndpointCapability,
     alpn: &[u8],
     bounds: &DirectStreamBounds,
-) -> crate::error::Result<iroh::Endpoint> {
+) -> crate::failures::Result<iroh::Endpoint> {
     let window = iroh::endpoint::VarInt::from_u64(bounds.max_frame_bytes * 2 + 512).map_err(error)?;
     let config = iroh::endpoint::QuicTransportConfig::builder()
         .max_concurrent_bidi_streams(1_u8.into())
@@ -114,13 +114,13 @@ pub(super) fn finish_session(
     apply_session(state, command).map_err(|terminal| crate::fabric::FabricPortError::transport(terminal.as_str()))?;
     apply_session(state, CrossProcessSessionCommand::BeginCleanup)
         .map_err(|terminal| crate::fabric::FabricPortError::transport(terminal.as_str()))?;
-    let value = crate::preserves_rail::record("fabric-direct-stream-cleanup-v1", vec![
-        crate::preserves_rail::string(&request.request_ref),
-        crate::preserves_rail::string(contract),
-        crate::preserves_rail::string(terminal.as_str()),
-        crate::preserves_rail::string("local-connection-close-observed"),
+    let value = crate::codec::record("fabric-direct-stream-cleanup-v1", vec![
+        crate::codec::string(&request.request_ref),
+        crate::codec::string(contract),
+        crate::codec::string(terminal.as_str()),
+        crate::codec::string("local-connection-close-observed"),
     ]);
-    let cleanup_evidence_ref = crate::preserves_rail::canonical_hash(&value).map_err(port_error)?;
+    let cleanup_evidence_ref = crate::codec::canonical_hash(&value).map_err(port_error)?;
     apply_session(state, CrossProcessSessionCommand::CompleteCleanup { cleanup_evidence_ref })
         .map_err(|terminal| crate::fabric::FabricPortError::transport(terminal.as_str()))
 }

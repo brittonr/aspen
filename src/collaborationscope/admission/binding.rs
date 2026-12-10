@@ -33,7 +33,7 @@ impl Installation {
     pub fn from_host<E: crate::system_extension::SystemExtensionExecutor>(
         host: &crate::system_extension::Dispatcher<E>,
         group: &crate::fabric_consistency::Group,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let manifest = host.manifest().manifest();
         if manifest.extension_id != EXTENSION_ID
             || manifest.state_schema != SCHEMA
@@ -85,7 +85,7 @@ impl Installation {
     pub fn validate_replica(
         &self,
         replica: &crate::fabric_consistency::raft::ReplicaState,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if replica.profile.service_generation != self.generation
             || replica.profile.group_binding_ref != self.group
             || replica.lifecycle != crate::fabric_consistency::raft::ReplicaLifecycle::Running
@@ -98,7 +98,7 @@ impl Installation {
 
     /// Validate locally received quorum evidence without consuming it or creating authority.
     /// Callers must not accept a wire projection as a control-port observation.
-    pub fn observe_currentness(&self, source: &CurrentInput<'_>) -> crate::error::Result<Currentness> {
+    pub fn observe_currentness(&self, source: &CurrentInput<'_>) -> crate::failures::Result<Currentness> {
         self.validate_replica(source.replica)?;
         if source.time_profile.profile_id != self.time_profile {
             return Err(denied(Denial::Domain));
@@ -153,7 +153,7 @@ impl Installation {
     }
 
     /// Consume locally received quorum evidence at the protected admission boundary.
-    pub fn current_scope(&mut self, source: &CurrentInput<'_>) -> crate::error::Result<CurrentState> {
+    pub fn current_scope(&mut self, source: &CurrentInput<'_>) -> crate::failures::Result<CurrentState> {
         let currentness = self.observe_currentness(source)?;
         if self.consumed_reads.len() >= MAX_OPERATIONS {
             return Err(denied(Denial::Bound));
@@ -168,12 +168,12 @@ impl Installation {
     }
 
     pub fn status_value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("collaboration-installation-v1", vec![
-            crate::preserves_rail::string(&self.service),
-            crate::preserves_rail::string(&self.manifest),
-            crate::preserves_rail::u64_value(self.generation),
-            crate::preserves_rail::u64_value(self.max_bytes),
-            crate::preserves_rail::sequence(self.bindings.iter().map(crate::preserves_rail::string).collect()),
+        crate::codec::record("collaboration-installation-v1", vec![
+            crate::codec::string(&self.service),
+            crate::codec::string(&self.manifest),
+            crate::codec::u64_value(self.generation),
+            crate::codec::u64_value(self.max_bytes),
+            crate::codec::sequence(self.bindings.iter().map(crate::codec::string).collect()),
         ])
     }
 }

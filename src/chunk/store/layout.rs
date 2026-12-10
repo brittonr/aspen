@@ -1,15 +1,15 @@
 //! On-disk layout of a chunk root: directories, content-addressed file names, and immutable writes.
 
-pub(super) fn path(path: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn path(path: &str) -> crate::failures::Result<crate::local_store::Locator> {
     crate::local_store::Locator::parse(path)
 }
 
-pub(super) fn ensure_iroh_dirs(root: &crate::blocks::CapabilityChunkRoot) -> crate::error::Result<()> {
+pub(super) fn ensure_iroh_dirs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<()> {
     root.root().create_dir_all(&path("blobs")?)?;
     root.root().create_dir_all(&path("tickets")?)
 }
 
-pub(super) fn ensure_dirs(root: &crate::blocks::CapabilityChunkRoot) -> crate::error::Result<()> {
+pub(super) fn ensure_dirs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<()> {
     root.root().create_dir_all(&path("chunks")?)?;
     root.root().create_dir_all(&path("manifests")?)?;
     root.root().create_dir_all(&path("metadata")?)?;
@@ -17,37 +17,37 @@ pub(super) fn ensure_dirs(root: &crate::blocks::CapabilityChunkRoot) -> crate::e
     root.root().create_dir_all(&path("pins/chunks")?)
 }
 
-pub(super) fn chunk_path(chunk_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn chunk_path(chunk_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("chunks")?.join(&filename_for_ref(chunk_ref)?)
 }
 
-pub(super) fn iroh_blob_path(blob_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn iroh_blob_path(blob_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("blobs")?.join(&filename_for_ref(blob_ref)?)
 }
 
-pub(super) fn iroh_ticket_path(manifest_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn iroh_ticket_path(manifest_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("tickets")?.join(&filename_for_ref(manifest_ref)?)
 }
 
-pub(super) fn manifest_path(manifest_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn manifest_path(manifest_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("manifests")?.join(&filename_for_ref(manifest_ref)?)
 }
 
-pub(super) fn metadata_path(metadata_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn metadata_path(metadata_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("metadata")?.join(&filename_for_ref(metadata_ref)?)
 }
 
-pub(super) fn manifest_pin_path(manifest_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn manifest_pin_path(manifest_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("pins/manifests")?.join(&filename_for_ref(manifest_ref)?)
 }
 
-pub(super) fn chunk_pin_path(chunk_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn chunk_pin_path(chunk_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     path("pins/chunks")?.join(&filename_for_ref(chunk_ref)?)
 }
 
-pub(super) fn filename_for_ref(reference: &str) -> crate::error::Result<String> {
-    let hex = crate::preserves_rail::content_ref_hex(reference).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("unsupported chunk-store ref {reference}: {error}"))
+pub(super) fn filename_for_ref(reference: &str) -> crate::failures::Result<String> {
+    let hex = crate::codec::content_ref_hex(reference).map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("unsupported chunk-store ref {reference}: {error}"))
     })?;
     Ok(format!("blake3_{hex}.bin"))
 }
@@ -55,20 +55,20 @@ pub(super) fn filename_for_ref(reference: &str) -> crate::error::Result<String> 
 // r[impl molten.runtime_spine.canonical_content_refs.filename_readback]
 fn ref_from_filename(filename: &str) -> Option<String> {
     let hex = filename.strip_prefix("blake3_").and_then(|value| value.strip_suffix(".bin"))?;
-    crate::preserves_rail::content_ref_from_hex(hex).ok()
+    crate::codec::content_ref_from_hex(hex).ok()
 }
 
 pub(super) fn refs_from_dir(
     root: &crate::blocks::CapabilityChunkRoot,
     dir: &crate::local_store::Locator,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     if !root.root().try_exists(dir)? {
         return Ok(Vec::new());
     }
     let mut refs = Vec::new();
     for entry in root.root().list_entries(dir)? {
         if entry.kind != crate::local_store::MemberKind::File {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "chunk store directory entry {} must be a regular file, got {:?}",
                 entry.path.display(),
                 entry.kind
@@ -89,14 +89,14 @@ pub(super) fn refs_from_dir(
 pub(super) fn pinned_refs(
     root: &crate::blocks::CapabilityChunkRoot,
     dir: &crate::local_store::Locator,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     if !root.root().try_exists(dir)? {
         return Ok(Vec::new());
     }
     let mut refs = Vec::new();
     for entry in root.root().list_entries(dir)? {
         if entry.kind != crate::local_store::MemberKind::File {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "chunk pin entry {} must be a regular file, got {:?}",
                 entry.path.display(),
                 entry.kind
@@ -127,12 +127,12 @@ pub(super) struct ImmutableWrite<'a> {
 /// receipted, and any other existing bytes must parse to `expected_ref`.
 pub(super) fn write_immutable_bytes(
     write: &ImmutableWrite<'_>,
-    parser: fn(&[u8]) -> crate::error::Result<preserves::IOValue>,
-) -> crate::error::Result<crate::local_store::ContentMember> {
+    parser: fn(&[u8]) -> crate::failures::Result<preserves::IOValue>,
+) -> crate::failures::Result<crate::local_store::ContentMember> {
     store_member(write, |existing| {
-        let existing_ref = crate::preserves_rail::canonical_hash(&parser(existing)?)?;
+        let existing_ref = crate::codec::canonical_hash(&parser(existing)?)?;
         if existing_ref != write.expected_ref {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "immutable content path for {} contains corrupted bytes hashing to {existing_ref}",
                 write.expected_ref
             )));
@@ -144,11 +144,11 @@ pub(super) fn write_immutable_bytes(
 /// Stores a raw blob member under the same rules, verifying existing bytes by their blob hash.
 pub(super) fn write_immutable_blob(
     write: &ImmutableWrite<'_>,
-) -> crate::error::Result<crate::local_store::ContentMember> {
+) -> crate::failures::Result<crate::local_store::ContentMember> {
     store_member(write, |existing| {
         let existing_ref = crate::blocks::integrity::hash_blob_bytes(existing);
         if existing_ref != write.expected_ref {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "immutable blob path for {} contains corrupted bytes hashing to {existing_ref}",
                 write.expected_ref
             )));
@@ -163,8 +163,8 @@ pub(super) fn write_immutable_blob(
 // r[impl molten.chunk_store.torn_member_repair]
 pub(super) fn store_member(
     write: &ImmutableWrite<'_>,
-    verify: impl FnOnce(&[u8]) -> crate::error::Result<()>,
-) -> crate::error::Result<crate::local_store::ContentMember> {
+    verify: impl FnOnce(&[u8]) -> crate::failures::Result<()>,
+) -> crate::failures::Result<crate::local_store::ContentMember> {
     let member = write.root.root().publish_content_member(write.path, write.bytes, verify)?;
     if let crate::local_store::ContentMember::RepairedTorn { torn_len } = member {
         crate::blocks::registry::receipt(write.receipt_root, &torn_repair_receipt_value(write, torn_len))?;
@@ -179,7 +179,7 @@ pub(super) fn store_member(
 pub(super) fn needs_chunk_copy(
     root: &crate::blocks::CapabilityChunkRoot,
     chunk: &crate::blocks::ChunkRef,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let path = chunk_path(&chunk.chunk_ref)?;
     if !root.root().try_exists(&path)? {
         return Ok(true);
@@ -195,12 +195,10 @@ fn torn_repair_receipt_value(write: &ImmutableWrite<'_>, torn_len: u64) -> prese
         chunk_refs: &[],
         checks: vec![("torn-prefix-detected", "pass"), ("synchronized-replacement", "pass")],
         details: vec![
-            crate::preserves_rail::record("member", vec![crate::preserves_rail::string(write.expected_ref)]),
-            crate::preserves_rail::record("path", vec![crate::preserves_rail::string(write.path.display())]),
-            crate::preserves_rail::record("torn-length", vec![crate::preserves_rail::u64_value(torn_len)]),
-            crate::preserves_rail::record("expected-length", vec![crate::preserves_rail::u64_value(
-                write.bytes.len() as u64
-            )]),
+            crate::codec::record("member", vec![crate::codec::string(write.expected_ref)]),
+            crate::codec::record("path", vec![crate::codec::string(write.path.display())]),
+            crate::codec::record("torn-length", vec![crate::codec::u64_value(torn_len)]),
+            crate::codec::record("expected-length", vec![crate::codec::u64_value(write.bytes.len() as u64)]),
         ],
     })
 }

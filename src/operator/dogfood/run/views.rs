@@ -74,7 +74,7 @@ impl<'a> LocalRunState<'a> {
         })
     }
 
-    fn record_install(&mut self, startup_ref: &str) -> Result<crate::artifacts::ArtifactInstall> {
+    fn record_install(&mut self, startup_ref: &str) -> Result<crate::objects::ArtifactInstall> {
         record_install_step(InstallStepInput {
             registry_root: &self.registry_root,
             startup_ref,
@@ -137,7 +137,7 @@ impl<'a> LocalRunState<'a> {
 
     fn record_catalog(
         &mut self,
-        installed: &crate::artifacts::ArtifactInstall,
+        installed: &crate::objects::ArtifactInstall,
         remote_gate_value: &IoValue,
     ) -> Result<()> {
         let mcp_receipt_ref = record_catalog_step(CatalogStepInput {
@@ -170,7 +170,7 @@ impl<'a> LocalRunState<'a> {
     fn finish(
         self,
         start: &StartSteps,
-        installed: &crate::artifacts::ArtifactInstall,
+        installed: &crate::objects::ArtifactInstall,
         job: &JobRun,
         retention_gc: &GcRun,
     ) -> Result<LocalNodeDogfoodRun> {

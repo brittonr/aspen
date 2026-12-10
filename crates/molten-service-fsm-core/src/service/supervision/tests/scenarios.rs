@@ -4,7 +4,7 @@ use super::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 #[test]
 // r[verify molten.sam_service_supervision.spec.supervision]

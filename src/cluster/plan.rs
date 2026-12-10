@@ -46,23 +46,23 @@ pub fn manifest_path(state_root: &std::path::Path) -> std::path::PathBuf {
     state_root.join(CLUSTER_MANIFEST_FILE)
 }
 
-pub fn plan(state_root: &std::path::Path, node_names: &[String]) -> crate::error::Result<Plan> {
+pub fn plan(state_root: &std::path::Path, node_names: &[String]) -> crate::failures::Result<Plan> {
     validate_state_root(state_root)?;
     if node_names.len() > MAX_CLUSTER_MANIFEST_NODES {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster node count {} exceeds bound {MAX_CLUSTER_MANIFEST_NODES}",
             node_names.len()
         )));
     }
     if node_names.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("cluster requires at least one --node"));
+        return Err(crate::failures::Failure::invalid_harness("cluster requires at least one --node"));
     }
     let mut seen_node_ids = std::collections::BTreeSet::new();
     let mut nodes = Vec::with_capacity(node_names.len());
     for node_name in node_names {
         let node = plan_node(state_root, node_name)?;
         if !seen_node_ids.insert(node.node_id.clone()) {
-            return Err(crate::error::Failure::invalid_harness(format!("duplicate cluster node {}", node.node_id)));
+            return Err(crate::failures::Failure::invalid_harness(format!("duplicate cluster node {}", node.node_id)));
         }
         nodes.push(node);
     }
@@ -82,16 +82,16 @@ pub fn render_manifest(plan: &Plan) -> String {
     rendered
 }
 
-pub fn parse_manifest(source: &str) -> crate::error::Result<Vec<String>> {
+pub fn parse_manifest(source: &str) -> crate::failures::Result<Vec<String>> {
     if source.len() > MAX_CLUSTER_MANIFEST_BYTES {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster manifest exceeds byte bound {MAX_CLUSTER_MANIFEST_BYTES}"
         )));
     }
     let mut lines = source.lines();
-    let header = lines.next().ok_or_else(|| crate::error::Failure::invalid_harness("cluster manifest is empty"))?;
+    let header = lines.next().ok_or_else(|| crate::failures::Failure::invalid_harness("cluster manifest is empty"))?;
     if header != CLUSTER_MANIFEST_HEADER {
-        return Err(crate::error::Failure::invalid_harness("cluster manifest has unsupported header"));
+        return Err(crate::failures::Failure::invalid_harness("cluster manifest has unsupported header"));
     }
     let mut nodes = Vec::new();
     for line in lines {
@@ -100,26 +100,26 @@ pub fn parse_manifest(source: &str) -> crate::error::Result<Vec<String>> {
         }
     }
     if nodes.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("cluster manifest has no nodes"));
+        return Err(crate::failures::Failure::invalid_harness("cluster manifest has no nodes"));
     }
     Ok(nodes)
 }
 
-fn validate_state_root(state_root: &std::path::Path) -> crate::error::Result<()> {
+fn validate_state_root(state_root: &std::path::Path) -> crate::failures::Result<()> {
     if state_root.as_os_str().is_empty() {
-        return Err(crate::error::Failure::invalid_harness("cluster requires explicit state root"));
+        return Err(crate::failures::Failure::invalid_harness("cluster requires explicit state root"));
     }
     if state_root == std::path::Path::new(CURRENT_DIR_COMPONENT)
         || state_root == std::path::Path::new(PARENT_DIR_COMPONENT)
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cluster state root must not be ambient current or parent directory",
         ));
     }
     Ok(())
 }
 
-fn plan_node(state_root: &std::path::Path, requested_node: &str) -> crate::error::Result<NodePlan> {
+fn plan_node(state_root: &std::path::Path, requested_node: &str) -> crate::failures::Result<NodePlan> {
     let path_component = node_path_component(requested_node)?;
     let node_id = if requested_node.starts_with(NODE_ID_PREFIX) {
         requested_node.to_string()
@@ -134,22 +134,24 @@ fn plan_node(state_root: &std::path::Path, requested_node: &str) -> crate::error
     })
 }
 
-fn node_path_component(requested_node: &str) -> crate::error::Result<String> {
+fn node_path_component(requested_node: &str) -> crate::failures::Result<String> {
     if requested_node.is_empty() || requested_node.trim() != requested_node {
-        return Err(crate::error::Failure::invalid_harness("cluster node name must be non-empty and unpadded"));
+        return Err(crate::failures::Failure::invalid_harness("cluster node name must be non-empty and unpadded"));
     }
     let component = requested_node.strip_prefix(NODE_ID_PREFIX).unwrap_or(requested_node);
     if component.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("cluster node path component must be non-empty"));
+        return Err(crate::failures::Failure::invalid_harness("cluster node path component must be non-empty"));
     }
     if component == CURRENT_DIR_COMPONENT || component == PARENT_DIR_COMPONENT {
-        return Err(crate::error::Failure::invalid_harness("cluster node path component must not be relative syntax"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "cluster node path component must not be relative syntax",
+        ));
     }
     if component.contains(NODE_ID_SEPARATOR) {
-        return Err(crate::error::Failure::invalid_harness("cluster node path component must not contain ':'"));
+        return Err(crate::failures::Failure::invalid_harness("cluster node path component must not contain ':'"));
     }
     if !component.chars().all(is_safe_node_path_character) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cluster node path component must contain only ASCII letters, digits, '-' or '_'",
         ));
     }
@@ -206,13 +208,13 @@ pub struct LifecycleRunReceipt {
 
 // r[impl molten.testing.cluster_lifecycle_receipt.run_receipt]
 // r[impl molten.testing.cluster_lifecycle_receipt.fail_closed_validation]
-pub fn build_lifecycle_run_receipt(input: &LifecycleRunInput) -> crate::error::Result<LifecycleRunReceipt> {
+pub fn build_lifecycle_run_receipt(input: &LifecycleRunInput) -> crate::failures::Result<LifecycleRunReceipt> {
     let mut diagnostics = lifecycle_run_diagnostics(input)?;
     diagnostics.sort();
     diagnostics.dedup();
     let decision = lifecycle_decision(&diagnostics).to_string();
     let value = lifecycle_run_value(input, &decision, &diagnostics)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(LifecycleRunReceipt {
         decision,
         diagnostics,
@@ -223,7 +225,9 @@ pub fn build_lifecycle_run_receipt(input: &LifecycleRunInput) -> crate::error::R
 
 // r[impl molten.testing.cluster_lifecycle_summary_drift.receipt_summary]
 // r[impl molten.testing.cluster_lifecycle_summary_drift.negatives]
-pub fn lifecycle_drift_summary(input: &LifecycleRunInput) -> crate::error::Result<crate::drift_core::EvidenceSummary> {
+pub fn lifecycle_drift_summary(
+    input: &LifecycleRunInput,
+) -> crate::failures::Result<crate::drift_core::EvidenceSummary> {
     let mut fields = Vec::new();
     push_lifecycle_summary_field(&mut fields, "workflow-id", &input.workflow_id, false)?;
     push_lifecycle_summary_field(&mut fields, "manifest", &input.manifest_ref, true)?;

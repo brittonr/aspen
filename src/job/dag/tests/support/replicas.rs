@@ -4,18 +4,18 @@
 use super::*;
 
 struct CopyArtifacts {
-    base: crate::artifacts::ArtifactInstall,
-    source_stage: crate::artifacts::ArtifactInstall,
-    stage: crate::artifacts::ArtifactInstall,
+    base: crate::objects::ArtifactInstall,
+    source_stage: crate::objects::ArtifactInstall,
+    stage: crate::objects::ArtifactInstall,
 }
 
 pub(crate) struct CopyCase {
     pub(crate) root: std::path::PathBuf,
     pub(crate) source: std::path::PathBuf,
     pub(crate) target: std::path::PathBuf,
-    pub(crate) base: crate::artifacts::ArtifactInstall,
-    pub(crate) source_stage: crate::artifacts::ArtifactInstall,
-    pub(crate) stage: crate::artifacts::ArtifactInstall,
+    pub(crate) base: crate::objects::ArtifactInstall,
+    pub(crate) source_stage: crate::objects::ArtifactInstall,
+    pub(crate) stage: crate::objects::ArtifactInstall,
     pub(crate) installed_job: JobInstall,
     pub(crate) request: IoValue,
 }
@@ -32,7 +32,7 @@ fn copy_artifacts(source: &FilePath) -> CopyArtifacts {
     let base = install_case_artifact(
         source,
         "schema",
-        crate::preserves_rail::record("schema", vec![crate::preserves_rail::string("base")]),
+        crate::codec::record("schema", vec![crate::codec::string("base")]),
         Vec::new(),
         "install base",
     );
@@ -72,9 +72,9 @@ pub(crate) fn copy_case() -> CopyCase {
         stage_artifact_ref: Some(&source_stage.artifact_ref),
         input_ports: &[],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("source", vec![crate::preserves_rail::record("values", vec![
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::string("x")]),
-        ])]),
+        config: crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(
+            vec![crate::codec::string("x")],
+        )])]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
@@ -86,7 +86,7 @@ pub(crate) fn copy_case() -> CopyCase {
         stage_artifact_ref: Some(&stage.artifact_ref),
         input_ports: &["in".to_string()],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("op", vec![crate::preserves_rail::string("identity")]),
+        config: crate::codec::record("op", vec![crate::codec::string("identity")]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
@@ -131,7 +131,7 @@ pub(crate) fn assert_copy(case: &CopyCase) -> String {
     assert_eq!(denied.decision, "deny");
     assert!(denied.installed_refs.is_empty());
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("missing provenance")));
-    assert!(crate::artifacts::list_artifacts(&case.target, None).expect("target artifacts").is_empty());
+    assert!(crate::objects::list_artifacts(&case.target, None).expect("target artifacts").is_empty());
     let sync_provenance = reviewed_provenance_values(&[
         case.base.artifact_ref.clone(),
         case.source_stage.artifact_ref.clone(),
@@ -150,7 +150,7 @@ pub(crate) fn assert_copy(case: &CopyCase) -> String {
     assert!(synced.installed_refs.contains(&case.source_stage.artifact_ref));
     assert!(synced.installed_refs.contains(&case.stage.artifact_ref));
     assert_eq!(
-        crate::artifacts::read_artifact(&case.target, &case.base.artifact_ref).expect("target base").value,
+        crate::objects::read_artifact(&case.target, &case.base.artifact_ref).expect("target base").value,
         case.base.artifact.value
     );
     let second = sync_loopback(SyncLoopbackInput {
@@ -163,12 +163,8 @@ pub(crate) fn assert_copy(case: &CopyCase) -> String {
     .expect("sync no-op");
     assert!(second.installed_refs.is_empty());
     assert!(second.already_present_refs.contains(&case.base.artifact_ref));
-    assert!(
-        crate::preserves_rail::to_text(&second.receipt_value)
-            .expect("receipt text")
-            .contains("no-execution")
-    );
-    crate::preserves_rail::canonical_hash(&synced.receipt_value).expect("sync receipt ref")
+    assert!(crate::codec::to_text(&second.receipt_value).expect("receipt text").contains("no-execution"));
+    crate::codec::canonical_hash(&synced.receipt_value).expect("sync receipt ref")
 }
 
 pub(crate) fn passing_flow(case: &CopyCase, sync_ref: String) -> CopyFlow {
@@ -187,12 +183,8 @@ pub(crate) fn passing_flow(case: &CopyCase, sync_ref: String) -> CopyFlow {
     .expect("admission request");
     let admission = admission_loopback(&case.target, &admission_request).expect("admission loopback");
     assert_eq!(admission.plan.decision, "pass");
-    assert!(
-        crate::preserves_rail::to_text(&admission.receipt_value)
-            .expect("admission receipt")
-            .contains("no-execution")
-    );
-    let admission_ref = crate::preserves_rail::canonical_hash(&admission.receipt_value).expect("admission ref");
+    assert!(crate::codec::to_text(&admission.receipt_value).expect("admission receipt").contains("no-execution"));
+    let admission_ref = crate::codec::canonical_hash(&admission.receipt_value).expect("admission ref");
     CopyFlow {
         sync_ref,
         source_gate_ref,

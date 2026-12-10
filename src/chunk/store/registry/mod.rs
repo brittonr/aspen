@@ -24,7 +24,7 @@ pub(super) fn deny_unsupported_transform(
     operation: &str,
     manifest: &crate::blocks::ChunkManifest,
     chunk_refs: &[String],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(message) = crate::blocks::wire::policy::unsupported_transform_message(manifest) else {
         return Ok(());
     };
@@ -36,28 +36,33 @@ pub(super) fn deny_unsupported_transform(
         vec![("transform-mode", "fail"), ("deny-unsupported-transform", "pass")],
     );
     receipt(root, &receipt_value)?;
-    Err(crate::error::Failure::invalid_harness(message))
+    Err(crate::failures::Failure::invalid_harness(message))
 }
 
 pub(super) fn receipt(
     root: &crate::blocks::CapabilityChunkRoot,
     receipt_value: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let db = ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(index_error)?;
     receipt_in_tx(&write_txn, receipt_value)?;
     write_txn.commit().map_err(index_error)
 }
 
-fn receipt_in_tx(write_txn: &redb::WriteTransaction, receipt_value: &preserves::IOValue) -> crate::error::Result<()> {
+fn receipt_in_tx(
+    write_txn: &redb::WriteTransaction,
+    receipt_value: &preserves::IOValue,
+) -> crate::failures::Result<()> {
     let parsed = crate::blocks::parse_receipt_value(receipt_value, None)?;
-    let receipt_bytes = crate::preserves_rail::canonical_bytes(receipt_value)?;
+    let receipt_bytes = crate::codec::canonical_bytes(receipt_value)?;
     let mut receipts = write_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
     receipts.insert(parsed.receipt_ref.as_str(), receipt_bytes.as_slice()).map_err(index_error)?;
     Ok(())
 }
 
-pub(super) fn ensure_index_tables(root: &crate::blocks::CapabilityChunkRoot) -> crate::error::Result<redb::Database> {
+pub(super) fn ensure_index_tables(
+    root: &crate::blocks::CapabilityChunkRoot,
+) -> crate::failures::Result<redb::Database> {
     let database_file = root.root().open_database_file(&crate::blocks::layout::path(INDEX_FILE)?)?;
     let db = redb::Database::builder().create_file(database_file).map_err(index_error)?;
     let write_txn = db.begin_write().map_err(index_error)?;
@@ -73,7 +78,7 @@ pub(super) fn ensure_index_tables(root: &crate::blocks::CapabilityChunkRoot) -> 
     Ok(db)
 }
 
-fn clear_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> crate::error::Result<()> {
+fn clear_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> crate::failures::Result<()> {
     {
         let mut table = write_txn.open_table(INDEX_MANIFESTS).map_err(index_error)?;
         let keys = table_keys(&table)?;
@@ -112,7 +117,7 @@ fn clear_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> crate::error:
     Ok(())
 }
 
-fn table_keys(table: &redb::Table<'_, &str, &[u8]>) -> crate::error::Result<Vec<String>> {
+fn table_keys(table: &redb::Table<'_, &str, &[u8]>) -> crate::failures::Result<Vec<String>> {
     table
         .iter()
         .map_err(index_error)?
@@ -120,7 +125,7 @@ fn table_keys(table: &redb::Table<'_, &str, &[u8]>) -> crate::error::Result<Vec<
         .collect()
 }
 
-fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> crate::error::Result<Vec<String>> {
+fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> crate::failures::Result<Vec<String>> {
     table
         .iter()
         .map_err(index_error)?
@@ -132,6 +137,6 @@ fn pin_key(kind: &str, reference: &str) -> String {
     format!("{kind}:{reference}")
 }
 
-pub(super) fn index_error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("chunk store redb index error: {error}"))
+pub(super) fn index_error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("chunk store redb index error: {error}"))
 }

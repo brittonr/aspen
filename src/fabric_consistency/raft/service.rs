@@ -21,7 +21,7 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
         plan: ReplicaStartPlan,
         mut ports: P,
         inbox: tokio::sync::mpsc::Receiver<ReplicaEvent>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         ports.validate_start(&plan)?;
         let mut evidence = ReplicaLedger::new(&plan)?;
         let startup = execute_scoped_replica_start(&plan, &mut ports).await;
@@ -31,10 +31,12 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
                 (executed.next, executed.observations)
             }
             ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-                return Err(crate::error::Failure::invalid_harness(format!("live Raft startup denied: {diagnostic}")));
+                return Err(crate::failures::Failure::invalid_harness(format!(
+                    "live Raft startup denied: {diagnostic}"
+                )));
             }
             ReplicaExecutionOutcome::Failed(failed) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "live Raft startup effect {} failed: {}",
                     failed.failed_kind.as_str(),
                     failed.diagnostic
@@ -81,7 +83,7 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
         &self.evidence
     }
 
-    pub fn aggregate_health_evidence(&self) -> crate::error::Result<ReplicaAggregateHealth> {
+    pub fn aggregate_health_evidence(&self) -> crate::failures::Result<ReplicaAggregateHealth> {
         self.evidence.aggregate_health(&self.state, self.production_admitted)
     }
 
@@ -100,22 +102,22 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
         outcome
     }
 
-    pub async fn run_next(&mut self, timeout: std::time::Duration) -> crate::error::Result<ReplicaExecutionOutcome> {
+    pub async fn run_next(&mut self, timeout: std::time::Duration) -> crate::failures::Result<ReplicaExecutionOutcome> {
         if timeout.is_zero() {
-            return Err(crate::error::Failure::invalid_harness("live Raft inbox timeout must be positive"));
+            return Err(crate::failures::Failure::invalid_harness("live Raft inbox timeout must be positive"));
         }
         let event = tokio::time::timeout(timeout, self.receive_event())
             .await
-            .map_err(|_| crate::error::Failure::invalid_harness("live Raft inbox receive timed out"))??;
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Raft inbox receive timed out"))??;
         Ok(self.handle_event(event).await)
     }
 
     /// Receiving is cancel-safe; once selected, callers must finish handling it.
-    pub async fn receive_event(&mut self) -> crate::error::Result<ReplicaEvent> {
+    pub async fn receive_event(&mut self) -> crate::failures::Result<ReplicaEvent> {
         self.inbox
             .recv()
             .await
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft inbox closed"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft inbox closed"))
     }
 
     pub async fn accept_one(
@@ -123,7 +125,7 @@ impl<P: BoundLiveReplicaEffectPorts> ScopedLiveReplica<P> {
         listener: &mut crate::fabric_transport::Listener,
         session_ref: &str,
         timeout: std::time::Duration,
-    ) -> crate::error::Result<ReplicaIngressExecution> {
+    ) -> crate::failures::Result<ReplicaIngressExecution> {
         let received = receive_replica_event(listener, session_ref, timeout).await?;
         let execution = self.handle_event(received.event).await;
         Ok(ReplicaIngressExecution {

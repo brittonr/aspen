@@ -17,7 +17,7 @@ fn lock_acquire_issues_a_commit_bound_fencing_token_and_contention_is_denied() {
         ),
     );
     assert_eq!(acquired.receipt.decision, "pass");
-    assert_eq!(acquired.receipt.transition_kind, crate::receipt::TRANSITION_KIND_ADVANCE);
+    assert_eq!(acquired.receipt.transition_kind, crate::voucher::TRANSITION_KIND_ADVANCE);
     let token = acquired.token.expect("fencing token");
     assert_eq!(acquired.raft_commit_ref.as_deref(), Some(token.commit_receipt_ref.as_str()));
     let lock = &runtime.state.locks["resource:a"];
@@ -29,7 +29,7 @@ fn lock_acquire_issues_a_commit_bound_fencing_token_and_contention_is_denied() {
         &super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:a", "other", 2, None),
     );
     assert_eq!(contended.receipt.decision, "deny");
-    assert_eq!(contended.receipt.transition_kind, crate::receipt::TRANSITION_KIND_DENY_PRESERVE);
+    assert_eq!(contended.receipt.transition_kind, crate::voucher::TRANSITION_KIND_DENY_PRESERVE);
     assert!(contended.receipt.diagnostics[0].contains("already held by holder until clock tick 30"));
     assert_eq!(runtime.state.locks["resource:a"].token, token.token);
 }
@@ -144,13 +144,13 @@ fn duplicate_operations_replay_and_conflicting_duplicates_are_denied_without_adv
     let acquire =
         super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:c", "holder", 1, None);
     let first = super::harness::applied(&mut runtime, &acquire);
-    let state_ref = crate::snapshot::snapshot_from_state(&runtime.state).expect("snapshot").state_ref;
+    let state_ref = crate::capture::snapshot_from_state(&runtime.state).expect("snapshot").state_ref;
     let replay = super::harness::applied(&mut runtime, &acquire);
-    assert_eq!(replay.receipt.transition_kind, crate::receipt::TRANSITION_KIND_DUPLICATE_REPLAY);
+    assert_eq!(replay.receipt.transition_kind, crate::voucher::TRANSITION_KIND_DUPLICATE_REPLAY);
     assert_eq!(replay.receipt.prior_receipt_ref.as_deref(), Some(first.receipt.receipt_ref.as_str()));
-    let mut conflicting = crate::request::parse_coordination_request(&acquire).expect("parse");
+    let mut conflicting = crate::petition::parse_coordination_request(&acquire).expect("parse");
     conflicting.key = "resource:other".into();
-    let conflicting = crate::request::coordination_request_value(&crate::request::CoordinationRequestInput {
+    let conflicting = crate::petition::coordination_request_value(&crate::petition::CoordinationRequestInput {
         service: conflicting.service,
         operation: conflicting.operation,
         key: conflicting.key,
@@ -164,8 +164,8 @@ fn duplicate_operations_replay_and_conflicting_duplicates_are_denied_without_adv
     })
     .expect("conflicting request");
     let denied = super::harness::applied(&mut runtime, &conflicting);
-    assert_eq!(denied.receipt.transition_kind, crate::receipt::TRANSITION_KIND_CONFLICTING_DUPLICATE);
-    assert_eq!(crate::snapshot::snapshot_from_state(&runtime.state).expect("snapshot").state_ref, state_ref);
+    assert_eq!(denied.receipt.transition_kind, crate::voucher::TRANSITION_KIND_CONFLICTING_DUPLICATE);
+    assert_eq!(crate::capture::snapshot_from_state(&runtime.state).expect("snapshot").state_ref, state_ref);
 }
 
 // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
@@ -180,7 +180,7 @@ fn a_failing_clock_port_returns_its_error_and_records_nothing() {
         super::harness::request(crate::vocab::SERVICE_LOCK, crate::vocab::OP_ACQUIRE, "resource:d", "holder", 1, None);
     assert_eq!(
         super::harness::apply(&mut runtime, &acquire),
-        Err(crate::runtime::RuntimeError::Clock("test clock unavailable"))
+        Err(crate::machine::RuntimeError::Clock("test clock unavailable"))
     );
     assert!(runtime.receipts.is_empty());
     assert!(runtime.applied_operations.is_empty());

@@ -52,16 +52,16 @@ fn gate_decision(
 ) -> String {
     let gate = {
         let _built = crate::quality::manifest_override::pin(built);
-        crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("pinned gate fixture")
+        crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("pinned gate fixture")
     };
     let _validated = crate::quality::manifest_override::pin(validated);
-    let input = crate::octet_gate::OctetSourceGateValidationInput {
+    let input = crate::quality::OctetSourceGateValidationInput {
         consumer: "job-remote-admission".to_string(),
         subject_ref: test_ref("pinned-gate-job"),
         receipt_value: Some(gate),
         source_scope: Vec::new(),
     };
-    crate::octet_gate::validate_octet_source_gate(&input).expect("pinned gate validation").decision
+    crate::quality::validate_octet_source_gate(&input).expect("pinned gate validation").decision
 }
 
 #[test]
@@ -73,12 +73,12 @@ fn pinned_manifest_binds_gate_fixture_and_validation() {
 
 #[test]
 fn dropped_pin_restores_live_workspace() {
-    let live = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("live gate fixture");
+    let live = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("live gate fixture");
     let moved = {
         let _moved = crate::quality::manifest_override::pin(MOVED_WORKSPACE);
-        crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("moved gate fixture")
+        crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("moved gate fixture")
     };
-    let restored = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("restored gate fixture");
+    let restored = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("restored gate fixture");
     assert_ne!(moved, live);
     assert_eq!(restored, live);
 }

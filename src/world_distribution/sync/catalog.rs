@@ -13,8 +13,8 @@ use molten_core::world_distribution::WorldDagProjectionInput;
 use molten_core::world_distribution::WorldRootObject;
 use molten_core::world_distribution::project_world_dag;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::world_commit::WorldCommitPublicationPort;
 use crate::world_commit::WorldImmutableObjectPort;
 use crate::world_commit::parse_canonical_world_commit_with_ref;

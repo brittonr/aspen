@@ -13,13 +13,13 @@ fn fixture() -> Fixture {
     let issuer = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([71; 32]);
     let holder = basalt::ucan::Ed25519InMemorySigner::from_seed_bytes([73; 32]);
     let audience = basalt::ucan::AudienceDid::from(basalt::ucan::TokenSigner::issuer(&holder).expect("holder DID"));
-    let bundle = crate::preserves_rail::content_ref_from_bytes(b"admitted closure");
+    let bundle = crate::codec::content_ref_from_bytes(b"admitted closure");
     let request = crate::node_service_hosting::OperationRequest {
         operation: "install".into(),
         subject: "group-a".into(),
         logical_tick: 5,
-        state_ref: crate::preserves_rail::content_ref_from_bytes(b"state"),
-        input_ref: crate::preserves_rail::content_ref_from_bytes(b"actual install payload"),
+        state_ref: crate::codec::content_ref_from_bytes(b"state"),
+        input_ref: crate::codec::content_ref_from_bytes(b"actual install payload"),
     };
     let capabilities = basalt::ucan::CapabilitySet::new(vec![
         basalt::ucan::CapabilityDocument::new(super::resource(&bundle), request.operation.clone()).expect("capability"),
@@ -66,7 +66,7 @@ fn verify(
     f: &Fixture,
     request: &crate::node_service_hosting::OperationRequest,
     bundle: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     super::boundaries::verify(&f.trust, &f.credential, super::boundaries::Verification {
         root: &f.root,
         now: 150,
@@ -85,14 +85,14 @@ fn signed_invocation_rejects_every_binding_substitution_and_persists_replay() {
     variants[0].operation = "supervise".into();
     variants[1].subject = "group-b".into();
     variants[2].logical_tick += 1;
-    variants[3].state_ref = crate::preserves_rail::content_ref_from_bytes(b"other state");
-    variants[4].input_ref = crate::preserves_rail::content_ref_from_bytes(b"other payload");
+    variants[3].state_ref = crate::codec::content_ref_from_bytes(b"other state");
+    variants[4].input_ref = crate::codec::content_ref_from_bytes(b"other payload");
     for request in variants {
         assert!(verify(&f, &request, &f.bundle).is_err());
     }
-    assert!(verify(&f, &f.request, &crate::preserves_rail::content_ref_from_bytes(b"other closure")).is_err());
+    assert!(verify(&f, &f.request, &crate::codec::content_ref_from_bytes(b"other closure")).is_err());
     let receipt = verify(&f, &f.request, &f.bundle).expect("genuine signed authority");
-    crate::preserves_rail::ContentRef::parse(&receipt).expect("canonical receipt reference");
+    crate::codec::ContentRef::parse(&receipt).expect("canonical receipt reference");
     f.root = crate::node_state::DirectoryRoot::open_existing(f.temporary.path()).expect("restart capability root");
     assert!(verify(&f, &f.request, &f.bundle).is_err(), "replay must survive reopening the authority root");
 }

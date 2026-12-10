@@ -34,12 +34,12 @@ pub trait ChainArtifactStore {
 /// A refusal of a chain operation: either the kernel's own refusal or the store's failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChainError<E> {
-    Evidence(crate::error::EvidenceError),
+    Evidence(crate::denial::EvidenceError),
     Store(E),
 }
 
-impl<E> From<crate::error::EvidenceError> for ChainError<E> {
-    fn from(error: crate::error::EvidenceError) -> Self {
+impl<E> From<crate::denial::EvidenceError> for ChainError<E> {
+    fn from(error: crate::denial::EvidenceError) -> Self {
         Self::Evidence(error)
     }
 }
@@ -82,7 +82,7 @@ pub(super) fn import_expecting<S: ChainArtifactStore>(
     if imported_ref == expected_ref {
         return Ok(());
     }
-    Err(ChainError::Evidence(crate::error::EvidenceError::invalid(format!(
+    Err(ChainError::Evidence(crate::denial::EvidenceError::invalid(format!(
         "imported {what} ref mismatch: got {imported_ref}, expected {expected_ref}"
     ))))
 }

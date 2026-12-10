@@ -1,32 +1,32 @@
 pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type SignReceiptInput<'a> = crate::evidence::SignReceiptInput<'a>;
-pub(super) type SignedReceiptKeyInput<'a> = crate::evidence::SignedReceiptKeyInput<'a>;
-pub(super) type SignedReceiptKeyRevocationInput<'a> = crate::evidence::SignedReceiptKeyRevocationInput<'a>;
+pub(super) type SignReceiptInput<'a> = crate::proofs::SignReceiptInput<'a>;
+pub(super) type SignedReceiptKeyInput<'a> = crate::proofs::SignedReceiptKeyInput<'a>;
+pub(super) type SignedReceiptKeyRevocationInput<'a> = crate::proofs::SignedReceiptKeyRevocationInput<'a>;
 
 use super::*;
 
 pub(super) fn parse_signed_receipt_key(value: &IoValue) -> Result<SignedReceiptKey> {
-    crate::evidence::parse_signed_receipt_key(value)
+    crate::proofs::parse_signed_receipt_key(value)
 }
 
 pub(super) fn parse_signed_receipt_key_revocation(value: &IoValue) -> Result<SignedReceiptKeyRevocation> {
-    crate::evidence::parse_signed_receipt_key_revocation(value)
+    crate::proofs::parse_signed_receipt_key_revocation(value)
 }
 
 pub(super) fn sign_receipt(input: &SignReceiptInput<'_>) -> Result<IoValue> {
-    crate::evidence::sign_receipt(input)
+    crate::proofs::sign_receipt(input)
 }
 
 pub(super) fn signed_receipt_key_value(input: &SignedReceiptKeyInput<'_>) -> Result<IoValue> {
-    crate::evidence::signed_receipt_key_value(input)
+    crate::proofs::signed_receipt_key_value(input)
 }
 
 pub(super) fn signed_receipt_key_revocation_value(input: &SignedReceiptKeyRevocationInput<'_>) -> Result<IoValue> {
-    crate::evidence::signed_receipt_key_revocation_value(input)
+    crate::proofs::signed_receipt_key_revocation_value(input)
 }
 
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 #[test]
@@ -35,14 +35,14 @@ fn local_node_dogfood_runs_and_gates_release() {
     let run = run_local_node_dogfood(&LocalNodeDogfoodInput { state_root: &root }).expect("dogfood run");
     assert_eq!(run.decision, "pass", "{}", to_text(&run.report_value).expect("report text"));
     let release_gate_ref = run.release_gate_ref.as_deref().expect("release gate ref");
-    crate::preserves_rail::validate_content_ref(release_gate_ref).expect("release gate ref is canonical");
-    assert_eq!(crate::ledger::artifact_kind(&run.workflow_value), "operator-workflow");
-    assert_eq!(crate::ledger::artifact_kind(&run.report_value), "dogfood-report");
+    crate::codec::validate_content_ref(release_gate_ref).expect("release gate ref is canonical");
+    assert_eq!(crate::journal::artifact_kind(&run.workflow_value), "operator-workflow");
+    assert_eq!(crate::journal::artifact_kind(&run.report_value), "dogfood-report");
     assert_eq!(
-        crate::ledger::artifact_kind(run.release_gate_value.as_ref().expect("release gate")),
+        crate::journal::artifact_kind(run.release_gate_value.as_ref().expect("release gate")),
         "release-gate-receipt"
     );
-    let entries = crate::ledger::list_artifacts(&root.join("ledger")).expect("ledger entries");
+    let entries = crate::journal::list_artifacts(&root.join("ledger")).expect("ledger entries");
     assert!(entries.iter().any(|entry| entry.artifact_kind == "dogfood-report"));
     assert!(entries.iter().any(|entry| entry.artifact_kind == "operator-checkpoint"));
     assert!(entries.iter().any(|entry| entry.artifact_kind == "retention-gc-audit"));
@@ -56,7 +56,7 @@ fn local_node_dogfood_runs_and_gates_release() {
     assert!(workflow.steps.iter().any(|step| step.name == "search-retention-gc-catalog"));
     assert!(workflow.steps.iter().any(|step| step.name == "index-replay-evidence"));
     assert_eq!(
-        crate::ledger::artifact_kind(run.replay_index_value.as_ref().expect("replay index")),
+        crate::journal::artifact_kind(run.replay_index_value.as_ref().expect("replay index")),
         "deterministic-replay-index"
     );
     let release_text = to_text(run.release_gate_value.as_ref().expect("release gate text")).expect("release text");
@@ -90,23 +90,22 @@ fn dogfood_binds_only_labelled_fixture_gate_that_real_consumers_deny() {
     ];
     assert!(registries.iter().all(|registry| registry.exists()));
     for registry in &registries {
-        let gates = crate::artifacts::list_artifacts(registry, Some("octet-gate-receipt")).expect("list gates");
+        let gates = crate::objects::list_artifacts(registry, Some("octet-gate-receipt")).expect("list gates");
         assert!(gates.is_empty(), "dogfood installs no Octet gate receipt into {}", registry.display());
     }
 
     let fixture = dogfood_fixture_gate().expect("dogfood fixture gate");
     for consumer in ["node-startup", "job-remote-admission", "upgrade-plan"] {
-        let validation =
-            crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
-                consumer: consumer.to_string(),
-                subject_ref: dogfood_ref("fixture-subject").expect("subject"),
-                receipt_value: Some(fixture.value().clone()),
-                source_scope: Vec::new(),
-            })
-            .expect("validate fixture");
+        let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+            consumer: consumer.to_string(),
+            subject_ref: dogfood_ref("fixture-subject").expect("subject"),
+            receipt_value: Some(fixture.value().clone()),
+            source_scope: Vec::new(),
+        })
+        .expect("validate fixture");
         assert_eq!(validation.decision, "deny", "{consumer}");
     }
-    crate::octet_gate::validate_produced_octet_gate_receipt(fixture.value())
+    crate::quality::validate_produced_octet_gate_receipt(fixture.value())
         .expect_err("produced-gate validation rejects the dogfood fixture");
 }
 
@@ -160,7 +159,7 @@ pub(super) fn build_nix_case() -> NixCase {
     })
     .expect("nix evidence");
     let parsed = parse_nix_dogfood_evidence(&evidence).expect("parse nix evidence");
-    assert_eq!(crate::ledger::artifact_kind(&evidence), "nix-dogfood-release-evidence");
+    assert_eq!(crate::journal::artifact_kind(&evidence), "nix-dogfood-release-evidence");
     assert_eq!(parsed.release_gate_ref, run.release_gate_ref.clone().expect("release ref"));
     assert_eq!(parsed.replay_verify_ref, run.replay_verify_ref.clone().expect("replay verify ref"));
     assert_eq!(parsed.replay_index_ref, run.replay_index_ref.clone().expect("replay index ref"));
@@ -170,7 +169,7 @@ pub(super) fn build_nix_case() -> NixCase {
     })
     .expect("verify nix evidence");
     assert_eq!(receipt.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&receipt.value), "nix-dogfood-release-verify-receipt");
+    assert_eq!(crate::journal::artifact_kind(&receipt.value), "nix-dogfood-release-verify-receipt");
     assert_tampered_replay_denies(&output_root, &run, &evidence);
     write_bundle_inputs(&output_root, &evidence, &receipt);
     let bundle = release_evidence_bundle_value(&ReleaseEvidenceBundleInput {
@@ -178,14 +177,14 @@ pub(super) fn build_nix_case() -> NixCase {
     })
     .expect("release bundle");
     let parsed_bundle = parse_release_evidence_bundle(&bundle).expect("parse release bundle");
-    assert_eq!(crate::ledger::artifact_kind(&bundle), "release-evidence-bundle");
+    assert_eq!(crate::journal::artifact_kind(&bundle), "release-evidence-bundle");
     assert!(parsed_bundle.schema_ref.starts_with("blake3:"));
     assert_eq!(parsed_bundle.report_ref, parsed.report_ref);
     assert_eq!(parsed_bundle.replay_verify_ref, parsed.replay_verify_ref);
     assert_eq!(parsed_bundle.replay_index_ref, parsed.replay_index_ref);
     let bundle_verify = unsigned_bundle_verify(&output_root, &bundle);
     assert_eq!(bundle_verify.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&bundle_verify.value), "release-evidence-bundle-verify-receipt");
+    assert_eq!(crate::journal::artifact_kind(&bundle_verify.value), "release-evidence-bundle-verify-receipt");
     NixCase {
         root,
         output_root,

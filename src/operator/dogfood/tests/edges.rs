@@ -11,7 +11,7 @@ fn octet_gate_receipt_binds_the_candidate_source_closure() {
     };
     let clean = verify(&fixture.octet, &fixture.corpus);
     assert_eq!(clean.decision, "pass", "{:?}", clean.diagnostics);
-    crate::preserves_rail::validate_content_ref(&clean.validation_ref).expect("validation ref");
+    crate::codec::validate_content_ref(&clean.validation_ref).expect("validation ref");
 
     fixture.write("src/main.rs", "fn main() { changed_after_gate(); }\n");
     let changed = verify(&fixture.octet, &fixture.corpus);
@@ -68,13 +68,13 @@ fn octet_placeholder_and_fixture_gates_deny() {
     assert_eq!(placeholder.decision, "deny");
     assert!(has_diagnostic(&placeholder.diagnostics, "octet-gate-receipt-"));
 
-    let gate = crate::octet_gate::UnqualifiedFixtureGate::new("dogfood:local-node").expect("fixture");
-    let gate = verify(crate::preserves_rail::to_text(gate.value()).expect("text").as_bytes());
+    let gate = crate::quality::UnqualifiedFixtureGate::new("dogfood:local-node").expect("fixture");
+    let gate = verify(crate::codec::to_text(gate.value()).expect("text").as_bytes());
     assert_eq!(gate.decision, "deny");
     assert!(has_diagnostic(&gate.diagnostics, "octet-gate-receipt-denied"));
 
-    let unbound = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("unbound gate");
-    let unbound = verify(crate::preserves_rail::to_text(&unbound).expect("text").as_bytes());
+    let unbound = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("unbound gate");
+    let unbound = verify(crate::codec::to_text(&unbound).expect("text").as_bytes());
     assert_eq!(unbound.decision, "deny", "a gate that binds no candidate corpus cannot promote it");
     assert!(has_diagnostic(&unbound.diagnostics, "octet-object-corpus-mismatch"));
 

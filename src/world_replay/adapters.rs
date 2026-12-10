@@ -5,8 +5,8 @@ use preserves::IOValue;
 use super::CanonicalWorldReplayRecord;
 use super::WORLD_TRANSITION_TRACE_RECORD;
 use super::WorldReplayMemberPayload;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 // r[impl molten.world_replay.capsule]
 // r[impl molten.world_commit.replay_sealed_observation_and_full_comparison]
@@ -72,7 +72,7 @@ pub fn world_replay_content_manifest_member(
     if !issues.is_empty() {
         return Err(Failure::invalid_harness(format!("world replay content manifest denied: {issues:?}")));
     }
-    let observed_ref = crate::preserves_rail::content_ref_from_bytes(canonical_manifest_bytes);
+    let observed_ref = crate::codec::content_ref_from_bytes(canonical_manifest_bytes);
     if observed_ref != descriptor.manifest_ref {
         return Err(Failure::invalid_harness("world replay content manifest bytes do not match the manifest identity"));
     }
@@ -89,8 +89,8 @@ pub fn world_replay_content_manifest_member(
 pub fn world_replay_sealed_reproduction_member(
     bundle_value: &IOValue,
 ) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
-    let bundle = crate::harness::parse_repro_bundle(bundle_value)?;
-    if bundle.kind != crate::harness::ReproBundleKind::Report {
+    let bundle = crate::testbed::parse_repro_bundle(bundle_value)?;
+    if bundle.kind != crate::testbed::ReproBundleKind::Report {
         return Err(Failure::invalid_harness("failure reproduction bundles cannot satisfy a world replay capsule"));
     }
     if bundle.loss_classification.as_deref() == Some("diagnostic-only") {
@@ -106,8 +106,8 @@ pub fn world_replay_sealed_reproduction_member(
     } else {
         WorldReplayMemberProtection::Public
     };
-    let bytes = crate::preserves_rail::canonical_bytes(bundle_value)?;
-    let object_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = crate::codec::canonical_bytes(bundle_value)?;
+    let object_ref = crate::codec::content_ref_from_bytes(&bytes);
     if object_ref != bundle.bundle_ref {
         return Err(Failure::invalid_harness("sealed reproduction bundle identity does not match canonical bytes"));
     }
@@ -125,7 +125,7 @@ pub fn world_replay_raw_member(
     protection: WorldReplayMemberProtection,
     bytes: Vec<u8>,
 ) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
-    let object_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let object_ref = crate::codec::content_ref_from_bytes(&bytes);
     member_payload(object_ref, roles, WorldReplayMemberCodec::RawBytesV1, protection, bytes)
 }
 
@@ -136,7 +136,7 @@ fn member_payload(
     protection: WorldReplayMemberProtection,
     bytes: Vec<u8>,
 ) -> Result<(WorldReplayCapsuleMember, WorldReplayMemberPayload)> {
-    crate::preserves_rail::validate_content_ref(&object_ref)
+    crate::codec::validate_content_ref(&object_ref)
         .map_err(|_| Failure::invalid_harness("world replay adapter produced a noncanonical object ref"))?;
     if bytes.is_empty() {
         return Err(Failure::invalid_harness("world replay capsule member bytes must not be empty"));

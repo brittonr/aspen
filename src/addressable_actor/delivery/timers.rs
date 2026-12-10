@@ -36,7 +36,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         &mut self,
         host: &crate::system_extension::Dispatcher<E>,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.clock_anchor = self.clock.now_ticks().map_err(super::problem)?;
         self.logical_anchor = logical_tick;
         self.context = Some(crate::fabric_time::ExtensionTimeContext::from_host(host));
@@ -44,7 +44,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         Ok(())
     }
 
-    pub(super) fn restore(&mut self, state: &DeliveryState) -> crate::error::Result<()> {
+    pub(super) fn restore(&mut self, state: &DeliveryState) -> crate::failures::Result<()> {
         for active in state.in_flight.values() {
             let token = &active.token;
             self.apply(&DeliveryTimerIntent {
@@ -67,7 +67,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         Ok(())
     }
 
-    pub(super) fn poll_due(&mut self) -> crate::error::Result<Vec<DeliveryTimerIntent>> {
+    pub(super) fn poll_due(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
         let now = self.clock.now_ticks().map_err(super::problem)?;
         let mut due = Vec::with_capacity(self.scheduled.len());
         for scheduled in self.scheduled.values_mut() {
@@ -88,7 +88,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         Ok(due)
     }
 
-    pub(super) fn await_next(&mut self) -> crate::error::Result<Vec<DeliveryTimerIntent>> {
+    pub(super) fn await_next(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
         let Some(deadline) = self.scheduled.values().map(|entry| entry.timer.next_deadline_ticks).min() else {
             return Ok(Vec::new());
         };
@@ -99,7 +99,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Scheduler<C> {
         self.poll_due()
     }
 
-    fn apply(&mut self, intent: &DeliveryTimerIntent) -> crate::error::Result<()> {
+    fn apply(&mut self, intent: &DeliveryTimerIntent) -> crate::failures::Result<()> {
         use DeliveryTimerIntentKind::*;
         if matches!(intent.kind, CancelLeaseExpiry | CancelDeadLetterRetention) {
             let scheduled_kind = if intent.kind == CancelLeaseExpiry {
@@ -213,8 +213,8 @@ mod tests {
     fn intent(index: u64) -> DeliveryTimerIntent {
         DeliveryTimerIntent {
             kind: DeliveryTimerIntentKind::ScheduleLeaseExpiry,
-            timer_id: crate::preserves_rail::content_ref_from_bytes(&index.to_le_bytes()),
-            item_ref: crate::preserves_rail::content_ref_from_bytes(b"request"),
+            timer_id: crate::codec::content_ref_from_bytes(&index.to_le_bytes()),
+            item_ref: crate::codec::content_ref_from_bytes(b"request"),
             delivery_id: Some(format!("delivery-{index}")),
             deadline_tick: 5,
             service_generation: 1,
@@ -240,7 +240,7 @@ mod tests {
         timers.apply_timer_intents(std::slice::from_ref(&scheduled)).expect("schedule");
         let mut cancel = scheduled;
         cancel.kind = DeliveryTimerIntentKind::CancelLeaseExpiry;
-        cancel.timer_id = crate::preserves_rail::content_ref_from_bytes(b"cancel-id");
+        cancel.timer_id = crate::codec::content_ref_from_bytes(b"cancel-id");
         assert!(timers.apply_timer_intents(&[cancel]).expect("cancel").failed_timer_refs.is_empty());
         assert!(timers.await_next().expect("cancelled queue").is_empty());
     }

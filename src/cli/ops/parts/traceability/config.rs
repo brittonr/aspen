@@ -2,9 +2,9 @@ use super::*;
 
 pub(super) fn read_source_pin_records(
     root: &std::path::Path,
-) -> Outcome<Vec<molten::project_config_portability::SourcePinRecord>> {
-    let cargo_lock = std::fs::read_to_string(root.join("Cargo.lock")).map_err(molten::error::Failure::from)?;
-    let flake = std::fs::read_to_string(root.join("flake.nix")).map_err(molten::error::Failure::from)?;
+) -> Outcome<Vec<molten::config_portability_core::SourcePinRecord>> {
+    let cargo_lock = std::fs::read_to_string(root.join("Cargo.lock")).map_err(molten::failures::Failure::from)?;
+    let flake = std::fs::read_to_string(root.join("flake.nix")).map_err(molten::failures::Failure::from)?;
     let cargo_revisions = cargo_private_revisions(&cargo_lock);
     let nix_revisions = nix_private_revisions(&flake);
     let mut dependencies = std::collections::BTreeSet::new();
@@ -12,7 +12,7 @@ pub(super) fn read_source_pin_records(
     dependencies.extend(nix_revisions.keys().cloned());
     Ok(dependencies
         .into_iter()
-        .map(|dependency| molten::project_config_portability::SourcePinRecord {
+        .map(|dependency| molten::config_portability_core::SourcePinRecord {
             cargo_revision: cargo_revisions.get(&dependency).cloned().unwrap_or_else(|| "missing".to_string()),
             nix_revision: nix_revisions.get(&dependency).cloned().unwrap_or_else(|| "missing".to_string()),
             dependency,
@@ -61,7 +61,7 @@ fn parse_source_dependency_revision(source: &str) -> Option<(String, String)> {
     Some((dependency.to_string(), revision))
 }
 
-pub(super) fn render_config_lint_summary(report: &molten::project_config_portability::Report) -> String {
+pub(super) fn render_config_lint_summary(report: &molten::config_portability_core::Report) -> String {
     let diagnostics = if report.diagnostics.is_empty() {
         "none".to_string()
     } else {
@@ -78,36 +78,36 @@ pub(super) fn render_config_lint_summary(report: &molten::project_config_portabi
 
 pub(super) fn run_effective_config(input: EffectiveConfigCommandInput) -> Outcome<()> {
     let sources = parse_effective_config_fields(input.fields)?;
-    let readback = molten::project_effective_config::build_readback(&molten::project_effective_config::Input {
+    let readback = molten::effective_config_core::build_readback(&molten::effective_config_core::Input {
         profile_refs: input.profile_refs,
         sources,
         release_mode: input.release_mode,
         diagnostics: Vec::new(),
     })?;
     write_optional_preserves(input.out.as_ref(), &readback.value)?;
-    write_optional_text(input.summary_out.as_ref(), &molten::project_effective_config::explain(&readback)?)?;
+    write_optional_text(input.summary_out.as_ref(), &molten::effective_config_core::explain(&readback)?)?;
     eprintln!("effective-config ref={} decision={}", readback.fingerprint_ref, readback.decision);
     if readback.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "effective config denied: {}",
             readback.diagnostics.join(DIAGNOSTIC_JOIN_SEPARATOR)
         )))
     }
 }
 
-fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::project_effective_config::SourceInput>> {
+fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::effective_config_core::SourceInput>> {
     let mut output = Vec::with_capacity(fields.len());
     for field in fields {
         let parts = field.split(EFFECTIVE_CONFIG_FIELD_SEPARATOR).map(str::to_string).collect::<Vec<_>>();
         if parts.len() != EFFECTIVE_CONFIG_FIELD_PARTS {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "effective config field must have {EFFECTIVE_CONFIG_FIELD_PARTS} pipe-delimited parts"
             )));
         }
         if parts.iter().take(EFFECTIVE_CONFIG_FIELD_PARTS - 1).any(|part| part.trim().is_empty()) {
-            return Err(molten::error::Failure::invalid_harness("effective config field parts must not be empty"));
+            return Err(molten::failures::Failure::invalid_harness("effective config field parts must not be empty"));
         }
         let caveats = if parts[4].trim().is_empty() {
             Vec::new()
@@ -119,7 +119,7 @@ fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::pro
                 .map(str::to_string)
                 .collect()
         };
-        output.push(molten::project_effective_config::SourceInput {
+        output.push(molten::effective_config_core::SourceInput {
             field: parts[0].clone(),
             value: parts[1].clone(),
             source_class: parts[2].clone(),
@@ -136,10 +136,10 @@ fn parse_effective_config_fields(fields: Vec<String>) -> Outcome<Vec<molten::pro
 }
 
 pub(super) fn run_context_profile(input: ContextProfileCommandInput) -> Outcome<()> {
-    let profile = molten::operator_context_profile::Input {
+    let profile = molten::context_profile_core::Input {
         profile_id: input.profile_id,
         profile_tier: input.profile_tier,
-        refs: molten::operator_context_profile::RefSet {
+        refs: molten::context_profile_core::RefSet {
             policy_refs: input.policy_refs,
             capability_refs: Vec::new(),
             authority_refs: input.authority_refs,
@@ -151,7 +151,7 @@ pub(super) fn run_context_profile(input: ContextProfileCommandInput) -> Outcome<
         allowed_operations: input.allowed_operations,
         caveats: vec!["CLI context profile expansion is evidence-only".to_string()],
     };
-    let requirements = molten::operator_context_profile::OperationRequirements {
+    let requirements = molten::context_profile_core::OperationRequirements {
         operation: input.operation,
         require_policy: input.require_policy,
         require_authority: input.require_authority,
@@ -159,28 +159,28 @@ pub(super) fn run_context_profile(input: ContextProfileCommandInput) -> Outcome<
         require_evidence: input.require_evidence,
         require_retention: input.require_retention,
     };
-    let overrides = molten::operator_context_profile::OverrideInput {
+    let overrides = molten::context_profile_core::OverrideInput {
         policy_refs: Vec::new(),
         authority_refs: input.override_authority_refs,
         resource_refs: Vec::new(),
         evidence_refs: input.override_evidence_refs,
         retention_refs: Vec::new(),
     };
-    let expansion = molten::operator_context_profile::expand(&profile, &requirements, &overrides)?;
+    let expansion = molten::context_profile_core::expand(&profile, &requirements, &overrides)?;
     write_optional_preserves(input.out.as_ref(), &expansion.value)?;
     write_optional_text(input.summary_out.as_ref(), &render_context_profile_summary(&expansion))?;
     eprintln!("context-profile expansion={} decision={}", expansion.expansion_ref, expansion.decision);
     if expansion.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "context profile expansion denied: {}",
             expansion.diagnostics.join(DIAGNOSTIC_JOIN_SEPARATOR)
         )))
     }
 }
 
-fn render_context_profile_summary(expansion: &molten::operator_context_profile::Expansion) -> String {
+fn render_context_profile_summary(expansion: &molten::context_profile_core::Expansion) -> String {
     let diagnostics = if expansion.diagnostics.is_empty() {
         "none".to_string()
     } else {
@@ -192,9 +192,7 @@ fn render_context_profile_summary(expansion: &molten::operator_context_profile::
     )
 }
 
-pub(super) fn collect_spec_sources(
-    root: &std::path::Path,
-) -> Outcome<Vec<molten::requirement_traceability::SpecSource>> {
+pub(super) fn collect_spec_sources(root: &std::path::Path) -> Outcome<Vec<molten::trace_core::SpecSource>> {
     let mut sources = Vec::new();
     collect_specs_under(&root.join(".cairn/specs"), false, &mut sources)?;
     collect_specs_under(&root.join(".cairn/changes"), true, &mut sources)?;
@@ -202,19 +200,19 @@ pub(super) fn collect_spec_sources(
 }
 
 pub(super) fn raw_file_ref(path: &std::path::Path) -> Outcome<String> {
-    let bytes = std::fs::read(path).map_err(molten::error::Failure::from)?;
-    Ok(molten::preserves_rail::content_ref_from_bytes(&bytes))
+    let bytes = std::fs::read(path).map_err(molten::failures::Failure::from)?;
+    Ok(molten::codec::content_ref_from_bytes(&bytes))
 }
 
-pub(super) fn parse_junit_counts(text: &str) -> Outcome<molten::testing_hardening::CiTestCounts> {
+pub(super) fn parse_junit_counts(text: &str) -> Outcome<molten::hardening_core::CiTestCounts> {
     let total = junit_attribute(text, JUNIT_TESTS_ATTRIBUTE)?;
     let failures = junit_optional_attribute(text, JUNIT_FAILURES_ATTRIBUTE)?;
     let errors = junit_optional_attribute(text, JUNIT_ERRORS_ATTRIBUTE)?;
     let skipped = junit_optional_attribute(text, JUNIT_SKIPPED_ATTRIBUTE)?;
     let failed = failures
         .checked_add(errors)
-        .ok_or_else(|| molten::error::Failure::invalid_harness("JUnit failure/error count overflow"))?;
-    Ok(molten::testing_hardening::CiTestCounts {
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("JUnit failure/error count overflow"))?;
+    Ok(molten::hardening_core::CiTestCounts {
         total,
         passed: junit_passed_count(total, failed, skipped)?,
         failed,
@@ -226,7 +224,7 @@ fn junit_passed_count(total: u64, failed: u64, skipped: u64) -> Outcome<u64> {
     total
         .checked_sub(failed)
         .and_then(|count| count.checked_sub(skipped))
-        .ok_or_else(|| molten::error::Failure::invalid_harness("JUnit passed count underflow"))
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("JUnit passed count underflow"))
 }
 
 fn junit_optional_attribute(text: &str, name: &str) -> Outcome<u64> {
@@ -238,7 +236,7 @@ fn junit_optional_attribute(text: &str, name: &str) -> Outcome<u64> {
 
 fn junit_attribute(text: &str, name: &str) -> Outcome<u64> {
     let Some(value) = junit_attribute_value(text, name)? else {
-        return Err(molten::error::Failure::invalid_harness(format!("JUnit missing {name} attribute")));
+        return Err(molten::failures::Failure::invalid_harness(format!("JUnit missing {name} attribute")));
     };
     parse_junit_attribute_value(value, name)
 }
@@ -251,7 +249,7 @@ fn junit_attribute_value<'a>(text: &'a str, name: &str) -> Outcome<Option<&'a st
     };
     let rest = &text[start_index..];
     let Some(end_index) = rest.find(JUNIT_QUOTE) else {
-        return Err(molten::error::Failure::invalid_harness(format!("JUnit unterminated {name} attribute")));
+        return Err(molten::failures::Failure::invalid_harness(format!("JUnit unterminated {name} attribute")));
     };
     Ok(Some(&rest[..end_index]))
 }
@@ -259,5 +257,5 @@ fn junit_attribute_value<'a>(text: &'a str, name: &str) -> Outcome<Option<&'a st
 fn parse_junit_attribute_value(value: &str, name: &str) -> Outcome<u64> {
     value
         .parse::<u64>()
-        .map_err(|error| molten::error::Failure::invalid_harness(format!("JUnit invalid {name} count: {error}")))
+        .map_err(|error| molten::failures::Failure::invalid_harness(format!("JUnit invalid {name} count: {error}")))
 }

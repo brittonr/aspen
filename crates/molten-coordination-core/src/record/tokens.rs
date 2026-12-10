@@ -21,10 +21,10 @@ pub fn fencing_token_value(
     token: u64,
     lease_epoch: u64,
     commit_receipt_ref: &str,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::validate::validate_key(key)?;
-    crate::validate::validate_session(owner)?;
-    crate::refs::validate_ref(commit_receipt_ref, "coordination token commit receipt ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::checks::validate_key(key)?;
+    crate::checks::validate_session(owner)?;
+    crate::refcheck::validate_ref(commit_receipt_ref, "coordination token commit receipt ref")?;
     Ok(molten_preserves_core::build::record("fencing-token-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_FENCING_TOKEN_SCHEMA),
         molten_preserves_core::build::record("key", vec![molten_preserves_core::build::string(key)]),
@@ -36,7 +36,7 @@ pub fn fencing_token_value(
     ]))
 }
 
-pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) -> crate::error::Result<FencingToken> {
+pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) -> crate::denial::Result<FencingToken> {
     let fields = crate::values::simple_record(value, "fencing-token-v1", 7)?;
     crate::values::require_schema(
         &fields[0],
@@ -68,10 +68,10 @@ pub fn parse_fencing_token(value: &molten_preserves_core::model::PackedValue) ->
 /// Issues the claimed fencing token bound to `commit_receipt_ref` and inserts the lock or election
 /// entry carrying exactly that token's `token_ref`.
 pub fn bind_token_claim(
-    state: &mut crate::state::CoordinationState,
-    claim: &crate::state::CoordinationTokenClaim,
+    state: &mut crate::committed::CoordinationState,
+    claim: &crate::committed::CoordinationTokenClaim,
     commit_receipt_ref: &str,
-) -> crate::error::Result<FencingToken> {
+) -> crate::denial::Result<FencingToken> {
     let value = fencing_token_value(&claim.key, &claim.owner, claim.token, claim.lease_epoch, commit_receipt_ref)?;
     let token = parse_fencing_token(&value)?;
     install_token_claim(state, claim, &token.token_ref)?;
@@ -83,23 +83,23 @@ pub fn bind_token_claim(
 /// fencing token bound to the claim's control-plane commit receipt. Only lock and election claims
 /// issue tokens, and a claim never displaces a current holder.
 pub fn install_token_claim(
-    state: &mut crate::state::CoordinationState,
-    claim: &crate::state::CoordinationTokenClaim,
+    state: &mut crate::committed::CoordinationState,
+    claim: &crate::committed::CoordinationTokenClaim,
     token_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     let is_displaced = match claim.service.as_str() {
         crate::vocab::SERVICE_LOCK => state.locks.insert(claim.key.clone(), lock_entry(claim, token_ref)).is_some(),
         crate::vocab::SERVICE_ELECTION => {
             state.elections.insert(claim.key.clone(), election_entry(claim, token_ref)).is_some()
         }
         other => {
-            return Err(crate::error::CoordinationError::NoFencingToken {
+            return Err(crate::denial::CoordinationError::NoFencingToken {
                 service: other.to_owned(),
             });
         }
     };
     if is_displaced {
-        return Err(crate::error::CoordinationError::DisplacedHolder {
+        return Err(crate::denial::CoordinationError::DisplacedHolder {
             service: claim.service.clone(),
             key: claim.key.clone(),
         });
@@ -107,8 +107,8 @@ pub fn install_token_claim(
     Ok(())
 }
 
-fn lock_entry(claim: &crate::state::CoordinationTokenClaim, token_ref: &str) -> crate::state::LockState {
-    crate::state::LockState {
+fn lock_entry(claim: &crate::committed::CoordinationTokenClaim, token_ref: &str) -> crate::committed::LockState {
+    crate::committed::LockState {
         owner: claim.owner.clone(),
         token: claim.token,
         token_ref: token_ref.to_owned(),
@@ -117,8 +117,11 @@ fn lock_entry(claim: &crate::state::CoordinationTokenClaim, token_ref: &str) -> 
     }
 }
 
-fn election_entry(claim: &crate::state::CoordinationTokenClaim, token_ref: &str) -> crate::state::ElectionState {
-    crate::state::ElectionState {
+fn election_entry(
+    claim: &crate::committed::CoordinationTokenClaim,
+    token_ref: &str,
+) -> crate::committed::ElectionState {
+    crate::committed::ElectionState {
         leader: claim.owner.clone(),
         token: claim.token,
         token_ref: token_ref.to_owned(),

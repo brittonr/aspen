@@ -181,7 +181,7 @@ fn definition_ref(value: &impl serde::Serialize) -> super::Result<String> {
     let mut definition = serde_json::to_value(value)?;
     definition.as_object_mut().ok_or("mechanism definition object")?.remove("profile_ref");
     let projected = molten::live_reliability::checker::canonical_value(&definition)?;
-    Ok(molten::preserves_rail::canonical_hash(&molten::preserves_rail::record(
+    Ok(molten::codec::canonical_hash(&molten::codec::record(
         "molten.experimental.mechanism-definition.v1",
         vec![projected],
     ))?)

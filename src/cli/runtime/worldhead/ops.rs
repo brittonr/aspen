@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-pub(super) use molten::error::Failure;
-pub(super) use molten::error::Result;
+pub(super) use molten::failures::Failure;
+pub(super) use molten::failures::Result;
 pub(super) use molten::world_head::LocalWorldHeadSigningAdapter;
 pub(super) use molten::world_head::LocalWorldHeadStore;
 pub(super) use molten::world_head::WorldHeadConflictPort;

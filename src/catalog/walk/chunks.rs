@@ -4,17 +4,17 @@
 use super::reach::*;
 use super::*;
 
-type ChunkRef = crate::chunk_store::ChunkRef;
+type ChunkRef = crate::blocks::ChunkRef;
 type Set<T> = std::collections::BTreeSet<T>;
 
 pub(crate) fn chunk_store(chunk_root: &Path, input: &ChunkStoreInput) -> Result<QueryResult> {
-    molten_catalog_upgrades_core::catalog::validate_visibility(&input.visibility)?;
-    let hidden = molten_catalog_upgrades_core::catalog::hidden_set(&input.visibility);
+    molten_catalog_upgrades_core::inventory::validate_visibility(&input.visibility)?;
+    let hidden = molten_catalog_upgrades_core::inventory::hidden_set(&input.visibility);
     let scan = StoreScan::new(chunk_root, hidden)?.scan()?;
     let mut items = Vec::new();
     crate::bounded::push(&mut items, scan.status_value()?, MAX_CATALOG_ITEMS, "chunk catalog items")?;
     let query =
-        molten_catalog_upgrades_core::catalog::chunk_store_query(&scan.visible_manifest_refs, &input.visibility)?;
+        molten_catalog_upgrades_core::inventory::chunk_store_query(&scan.visible_manifest_refs, &input.visibility)?;
     for item in scan.manifest_items {
         crate::bounded::push(&mut items, item, MAX_CATALOG_ITEMS, "chunk catalog items")?;
     }
@@ -53,7 +53,7 @@ impl<'a> StoreScan<'a> {
         Ok(Self {
             chunk_root,
             hidden,
-            available_chunk_refs: crate::chunk_store::list_chunk_refs(chunk_root)?.into_iter().collect(),
+            available_chunk_refs: crate::blocks::list_chunk_refs(chunk_root)?.into_iter().collect(),
             visible_manifest_refs: Vec::new(),
             manifest_items: Vec::new(),
             total_chunk_refs: 0,
@@ -66,14 +66,14 @@ impl<'a> StoreScan<'a> {
     }
 
     fn scan(mut self) -> Result<Self> {
-        for manifest_ref in crate::chunk_store::list_manifest_refs(self.chunk_root)? {
+        for manifest_ref in crate::blocks::list_manifest_refs(self.chunk_root)? {
             self.add_manifest(manifest_ref)?;
         }
         Ok(self)
     }
 
     fn status_value(&self) -> Result<Packed> {
-        Ok(molten_catalog_upgrades_core::catalog::chunk_store_status_value(&ChunkStoreStatusInput {
+        Ok(molten_catalog_upgrades_core::inventory::chunk_store_status_value(&ChunkStoreStatusInput {
             manifest_refs: &self.visible_manifest_refs,
             total_chunk_refs: self.total_chunk_refs,
             unique_chunks: self.visible_unique_chunks.len(),
@@ -89,18 +89,18 @@ impl<'a> StoreScan<'a> {
         if self.hidden.contains(&manifest_ref) {
             return Ok(());
         }
-        let manifest = crate::chunk_store::read_manifest(self.chunk_root, &manifest_ref)?;
+        let manifest = crate::blocks::read_manifest(self.chunk_root, &manifest_ref)?;
         if self.hidden.contains(&manifest.root_ref) {
             return Ok(());
         }
         let label = "chunk catalog manifest refs";
         crate::bounded::push(&mut self.visible_manifest_refs, manifest_ref.clone(), MAX_CATALOG_REFS, label)?;
-        let is_manifest_pinned = crate::chunk_store::manifest_is_pinned(self.chunk_root, &manifest_ref)?;
+        let is_manifest_pinned = crate::blocks::manifest_is_pinned(self.chunk_root, &manifest_ref)?;
         if is_manifest_pinned {
             self.visible_manifest_pins = increment(self.visible_manifest_pins, "chunk catalog pins")?;
         }
         let stats = self.add_chunks(&manifest.chunks)?;
-        let item = molten_catalog_upgrades_core::catalog::chunk_manifest_value(&ChunkManifestInput {
+        let item = molten_catalog_upgrades_core::inventory::chunk_manifest_value(&ChunkManifestInput {
             manifest_ref: &manifest.manifest_ref,
             object_kind: &manifest.object_kind,
             root_ref: &manifest.root_ref,
@@ -157,7 +157,7 @@ impl<'a> StoreScan<'a> {
     }
 
     fn add_pin(&mut self, chunk: &ChunkRef, stats: &mut ManifestScan) -> Result<()> {
-        if crate::chunk_store::chunk_is_pinned(self.chunk_root, &chunk.chunk_ref)? {
+        if crate::blocks::chunk_is_pinned(self.chunk_root, &chunk.chunk_ref)? {
             stats.chunk_pins = increment(stats.chunk_pins, "chunk catalog chunk pins")?;
             let pins = &mut self.visible_chunk_pins;
             insert_bounded(pins, chunk.chunk_ref.clone(), MAX_CATALOG_REFS, "chunk catalog pinned chunks")?;

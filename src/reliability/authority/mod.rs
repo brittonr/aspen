@@ -26,7 +26,7 @@ pub(crate) fn sign_invocation<T: serde::Serialize>(
     unsigned_request: &T,
     nonce: [u8; 32],
     fence_term: u64,
-) -> crate::error::Result<SignedInvocation> {
+) -> crate::failures::Result<SignedInvocation> {
     client::sign_invocation(key, client_scope_ref, unsigned_request, nonce, fence_term)
 }
 pub use client::sign_request;
@@ -49,8 +49,8 @@ pub use storage::load_probe_key;
 pub use storage::provision;
 pub use storage::wall_clock_ms;
 
-fn denied(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn denied(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 #[cfg(test)]

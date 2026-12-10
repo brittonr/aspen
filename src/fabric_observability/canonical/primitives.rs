@@ -69,7 +69,7 @@ fn issue_code(issue: &ObservabilityIssue) -> &'static str {
     }
 }
 
-pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::error::Result<Artifact<T>> {
+pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::failures::Result<Artifact<T>> {
     let artifact_ref = hash(&value)?;
     Ok(Artifact {
         artifact,
@@ -78,7 +78,7 @@ pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::erro
     })
 }
 
-pub(super) fn require_valid(label: &str, issues: &[ObservabilityIssue]) -> crate::error::Result<()> {
+pub(super) fn require_valid(label: &str, issues: &[ObservabilityIssue]) -> crate::failures::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
@@ -86,8 +86,8 @@ pub(super) fn require_valid(label: &str, issues: &[ObservabilityIssue]) -> crate
     }
 }
 
-pub(super) fn validation_error(label: &str, issues: &[ObservabilityIssue]) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
+pub(super) fn validation_error(label: &str, issues: &[ObservabilityIssue]) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }
 
 pub(super) fn checks(names: &[&str]) -> preserves::IOValue {
@@ -127,11 +127,11 @@ pub(super) fn i64_value(value: i64) -> preserves::IOValue {
 }
 
 pub(super) fn bool_value(value: bool) -> preserves::IOValue {
-    crate::preserves_rail::bool_value(value)
+    crate::codec::bool_value(value)
 }
 
-fn hash(value: &preserves::IOValue) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+fn hash(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -139,17 +139,17 @@ pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 pub(super) fn u64_value(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }

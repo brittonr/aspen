@@ -1,8 +1,8 @@
 type PreservesValue = preserves::IOValue;
 type EventBoundary = super::schema::EventBoundary;
-type Divergence = crate::error::HarnessDivergence;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
+type Divergence = crate::failures::HarnessDivergence;
+type MoltenError = crate::failures::Failure;
+type Result<T> = crate::failures::Result<T>;
 
 #[path = "replay/compare.rs"]
 mod compare;
@@ -55,7 +55,7 @@ pub fn validate_report_value(report_value: &PreservesValue) -> Result<ReportVali
         return Err(MoltenError::invalid_harness("effect log does not match observed effect request/response records"));
     }
     let event_count: u64 = report.observations.iter().map(|observation| observation.events.len() as u64).sum();
-    let report_bytes = crate::preserves_rail::canonical_bytes(report_value)?.len() as u64;
+    let report_bytes = crate::codec::canonical_bytes(report_value)?.len() as u64;
     let usage = &report.budget.usage;
     let limits = &report.budget.limits;
     if usage.steps != report.observations.len() as u64 {

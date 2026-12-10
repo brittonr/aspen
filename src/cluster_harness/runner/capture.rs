@@ -5,7 +5,7 @@ pub(super) fn finalize_child_execution(
     node: &crate::cluster::NodePlan,
     phase: &str,
     observation: ChildProcessObservation,
-) -> crate::error::Result<ChildExecution> {
+) -> crate::failures::Result<ChildExecution> {
     let log = format!(
         "phase={phase}\nnode={}\nsuccess={}\ntimed_out={}\norphaned={}\nexit_code={}\nstdout:\n{}\nstderr:\n{}",
         node.node_id,
@@ -18,9 +18,9 @@ pub(super) fn finalize_child_execution(
     );
     let log_path = input.output_directory.join(format!("logs/{phase}-{}.log", node.path_component));
     if let Some(parent) = log_path.parent() {
-        std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     }
-    std::fs::write(&log_path, &log).map_err(crate::error::Failure::from)?;
+    std::fs::write(&log_path, &log).map_err(crate::failures::Failure::from)?;
     let diagnostic_log_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &log);
     let command_profile_ref = content_ref_for_text(COMMAND_PROFILE_DOMAIN, &format!("{phase}:{}", node.node_id));
     let value = child_process_value(&ChildProcessInput {
@@ -33,7 +33,7 @@ pub(super) fn finalize_child_execution(
         orphaned: observation.orphaned,
         succeeded: observation.succeeded,
     })?;
-    let process_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let process_ref = crate::codec::canonical_hash(&value)?;
     let diagnostic = if observation.succeeded {
         None
     } else {
@@ -62,7 +62,7 @@ pub(super) fn capture_node_artifacts(
     node: &crate::cluster::NodePlan,
     artifacts: &mut impl crate::bounded::VecSink<PreparedArtifact>,
     child_receipt_refs: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<NodeArtifacts> {
+) -> crate::failures::Result<NodeArtifacts> {
     let mut observed = NodeArtifacts::default();
     for (file, assign) in [
         ("config.preserves", NodeArtifactField::Config),
@@ -80,8 +80,8 @@ pub(super) fn capture_node_artifacts(
             continue;
         }
         let value = read_preserves_path(&source)?;
-        let reference = crate::preserves_rail::canonical_hash(&value)?;
-        let kind = crate::ledger::artifact_kind(&value);
+        let reference = crate::codec::canonical_hash(&value)?;
+        let kind = crate::journal::artifact_kind(&value);
         let relative = format!("children/receipts/{}/{file}", node.path_component);
         push_artifact(artifacts, &relative, kind, value)?;
         child_receipt_refs.push_item(reference.clone());
@@ -150,7 +150,7 @@ pub(super) struct LifecycleArtifactsInput<'a> {
 
 pub(super) fn build_lifecycle_artifacts(
     input: LifecycleArtifactsInput<'_>,
-) -> crate::error::Result<LifecycleArtifacts> {
+) -> crate::failures::Result<LifecycleArtifacts> {
     let LifecycleArtifactsInput {
         fixture_ref,
         node_ids,
@@ -206,9 +206,9 @@ pub(super) fn build_lifecycle_artifacts(
         };
         (lifecycle, summary)
     };
-    let lifecycle_ref = crate::preserves_rail::canonical_hash(&lifecycle_value)?;
+    let lifecycle_ref = crate::codec::canonical_hash(&lifecycle_value)?;
     let drift_value = drift_summary_value(&drift_summary)?;
-    let drift_ref = crate::preserves_rail::canonical_hash(&drift_value)?;
+    let drift_ref = crate::codec::canonical_hash(&drift_value)?;
     Ok(LifecycleArtifacts {
         lifecycle_ref,
         lifecycle_value,
@@ -221,7 +221,7 @@ pub(super) fn lifecycle_node_summaries(
     fixture_ref: &str,
     node_ids: &[String],
     nodes: &[NodeArtifacts],
-) -> crate::error::Result<Vec<crate::cluster::LifecycleNodeSummary>> {
+) -> crate::failures::Result<Vec<crate::cluster::LifecycleNodeSummary>> {
     node_ids
         .iter()
         .zip(nodes)
@@ -229,7 +229,7 @@ pub(super) fn lifecycle_node_summaries(
             let config_ref = node
                 .config_ref
                 .clone()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("complete cluster node has no config ref"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("complete cluster node has no config ref"))?;
             Ok(crate::cluster::LifecycleNodeSummary {
                 node_id: node_id.clone(),
                 manifest_ref: fixture_ref.to_string(),
@@ -245,7 +245,7 @@ pub(super) fn lifecycle_node_summaries(
                 already_running_ref: None,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()
+        .collect::<crate::failures::Result<Vec<_>>>()
 }
 
 pub(super) struct CleanupObservation {
@@ -254,7 +254,7 @@ pub(super) struct CleanupObservation {
     pub(super) succeeded: bool,
 }
 
-pub(super) fn cleanup_state_roots(plan: &crate::cluster::Plan) -> crate::error::Result<CleanupObservation> {
+pub(super) fn cleanup_state_roots(plan: &crate::cluster::Plan) -> crate::failures::Result<CleanupObservation> {
     let mut ticket_paths = Vec::new();
     for node in &plan.nodes {
         collect_ticket_paths(&node.state_root, &node.state_root, &mut ticket_paths)?;

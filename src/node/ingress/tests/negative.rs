@@ -84,7 +84,7 @@ fn conflicting_control_result_request_ref_preserves_historical_dispatch() {
     assert_ne!(wrong.request_ref, case.envelope.request.request_ref);
     let wrong_status = status_local_node_with_request(&case.reopen(), &wrong).expect("actual other request result");
     let wrong_control =
-        crate::node_runtime::parse_control_receipt(&wrong_status.control_receipt_value).expect("other control result");
+        crate::kernel::parse_control_receipt(&wrong_status.control_receipt_value).expect("other control result");
     assert_eq!(wrong_control.request_ref, wrong.request_ref);
     super::super::super::storage::write_preserves(
         &case.reopen(),

@@ -53,9 +53,7 @@ fn lower_graph_instances(dto: &JobGraphExport) -> Result<Vec<IoValue>> {
         nodes.push(selected_node_value(
             &instance.id,
             &instance.operation,
-            crate::preserves_rail::sequence(
-                instance.values.iter().copied().map(crate::preserves_rail::u64_value).collect(),
-            ),
+            crate::codec::sequence(instance.values.iter().copied().map(crate::codec::u64_value).collect()),
         )?);
     }
     Ok(nodes)
@@ -136,8 +134,8 @@ fn graph_lowering_provenance(
         limiter_ref,
     } = sources;
     let lowerer_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-nickel-lowerer-v1", vec![
-            crate::preserves_rail::string(concat!(
+        crate::codec::canonical_hash(&crate::codec::record("job-nickel-lowerer-v1", vec![crate::codec::string(
+            concat!(
                 include_str!("lower.rs"),
                 include_str!("model.rs"),
                 include_str!("inputs.rs"),
@@ -147,20 +145,20 @@ fn graph_lowering_provenance(
                 include_str!("../selected/registry.rs"),
                 include_str!("../selected/registry/admission.rs"),
                 include_str!("../selected/routing.rs")
-            )),
-        ]))?;
+            ),
+        )]))?;
     let origins = serde_json::to_string(origins).map_err(|error| MoltenError::invalid_harness(error.to_string()))?;
-    Ok(crate::preserves_rail::record("job-nickel-lowering-v1", vec![
-        crate::preserves_rail::string("molten.job-nickel-lowering.v1"),
-        crate::preserves_rail::string(SELECTED_SEQUENCE_PROFILE),
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(source))?),
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(export))?),
-        crate::preserves_rail::string(evaluator_ref),
-        crate::preserves_rail::string(limiter_ref),
-        crate::preserves_rail::string(lowerer_ref),
-        crate::preserves_rail::string(&dag.job_ref),
-        crate::preserves_rail::string(origins),
-        crate::preserves_rail::string(
+    Ok(crate::codec::record("job-nickel-lowering-v1", vec![
+        crate::codec::string("molten.job-nickel-lowering.v1"),
+        crate::codec::string(SELECTED_SEQUENCE_PROFILE),
+        crate::codec::string(crate::codec::canonical_hash(&crate::codec::string(source))?),
+        crate::codec::string(crate::codec::canonical_hash(&crate::codec::string(export))?),
+        crate::codec::string(evaluator_ref),
+        crate::codec::string(limiter_ref),
+        crate::codec::string(lowerer_ref),
+        crate::codec::string(&dag.job_ref),
+        crate::codec::string(origins),
+        crate::codec::string(
             "bounded captured authoring; origins are author declarations; source locations unavailable; not execution authority",
         ),
     ]))

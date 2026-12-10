@@ -22,7 +22,7 @@ impl Receipt {
     }
 }
 
-pub fn validate_receipt(receipt: &Receipt) -> crate::error::Result<()> {
+pub fn validate_receipt(receipt: &Receipt) -> crate::failures::Result<()> {
     // r[impl molten.filesystem_materialization.receipt]
     if receipt.decision != DECISION_PASS || !receipt.diagnostics.is_empty() {
         return Err(invalid("materialization receipt is not a passing receipt"));
@@ -31,9 +31,9 @@ pub fn validate_receipt(receipt: &Receipt) -> crate::error::Result<()> {
         return Err(invalid("materialization receipt destination authority is unsupported"));
     }
     validate_profile(&receipt.profile)?;
-    crate::preserves_rail::validate_content_ref(&receipt.plan_ref)?;
-    crate::preserves_rail::validate_content_ref(&receipt.receipt_ref)?;
-    if crate::preserves_rail::canonical_hash(&receipt.plan_value)? != receipt.plan_ref {
+    crate::codec::validate_content_ref(&receipt.plan_ref)?;
+    crate::codec::validate_content_ref(&receipt.receipt_ref)?;
+    if crate::codec::canonical_hash(&receipt.plan_value)? != receipt.plan_ref {
         return Err(invalid("materialization receipt embedded plan identity mismatch"));
     }
     let embedded_plan = parse_plan_value(&receipt.plan_value)?;
@@ -56,7 +56,7 @@ pub fn validate_receipt(receipt: &Receipt) -> crate::error::Result<()> {
     let mut previous = None;
     for (path, reference) in &receipt.member_refs {
         Path::parse_within(path, HARD_MAX_MATERIALIZATION_PATH_BYTES)?;
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
         if previous.as_ref().is_some_and(|previous: &&String| *previous >= path) {
             return Err(invalid("materialization receipt members are not uniquely sorted"));
         }
@@ -82,13 +82,13 @@ pub fn validate_receipt(receipt: &Receipt) -> crate::error::Result<()> {
     if expected_value != receipt.value {
         return Err(invalid("materialization receipt fields do not match canonical value"));
     }
-    if crate::preserves_rail::canonical_hash(&receipt.value)? != receipt.receipt_ref {
+    if crate::codec::canonical_hash(&receipt.value)? != receipt.receipt_ref {
         return Err(invalid("materialization receipt identity mismatch"));
     }
     Ok(())
 }
 
-pub fn parse_receipt(value: &preserves::IOValue) -> crate::error::Result<Receipt> {
+pub fn parse_receipt(value: &preserves::IOValue) -> crate::failures::Result<Receipt> {
     let record = value
         .collect_simple_record("filesystem-materialization-receipt-v1", Some(MATERIALIZATION_RECEIPT_FIELD_COUNT))
         .ok_or_else(|| invalid("expected filesystem materialization receipt"))?;
@@ -119,7 +119,7 @@ pub fn parse_receipt(value: &preserves::IOValue) -> crate::error::Result<Receipt
         return Err(invalid("materialization receipt plan field count changed after parsing"));
     };
     let plan_ref = required_preserves_string(plan_ref_field, "materialization receipt plan ref")?;
-    let plan_value = crate::preserves_rail::value_to_iovalue(plan_value_field);
+    let plan_value = crate::codec::value_to_iovalue(plan_value_field);
     let replacement = parse_replacement_policy(&required_named_string(replacement_field, "replacement")?)?;
     let destination_authority = required_named_string(destination_field, "destination-authority")?;
     let member_refs = parse_receipt_member_refs(members_field)?;
@@ -134,7 +134,7 @@ pub fn parse_receipt(value: &preserves::IOValue) -> crate::error::Result<Receipt
     let diagnostics = parse_named_string_sequence(diagnostics_field, "diagnostics")?;
     let non_claims = parse_named_string_sequence(non_claims_field, "non-claims")?;
     let receipt = Receipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         profile,
         plan_ref,
@@ -152,7 +152,7 @@ pub fn parse_receipt(value: &preserves::IOValue) -> crate::error::Result<Receipt
     Ok(receipt)
 }
 
-pub(super) fn parse_plan_value(value: &preserves::IOValue) -> crate::error::Result<Plan> {
+pub(super) fn parse_plan_value(value: &preserves::IOValue) -> crate::failures::Result<Plan> {
     let record = value
         .collect_simple_record("filesystem-materialization-plan-v1", Some(MATERIALIZATION_PLAN_FIELD_COUNT))
         .ok_or_else(|| invalid("expected filesystem materialization plan"))?;
@@ -209,7 +209,9 @@ pub(super) fn parse_plan_value(value: &preserves::IOValue) -> crate::error::Resu
     Ok(plan)
 }
 
-fn parse_plan_members(members_field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Vec<MemberInput>> {
+fn parse_plan_members(
+    members_field: &preserves::Value<preserves::IOValue>,
+) -> crate::failures::Result<Vec<MemberInput>> {
     let member_fields = required_record_fields(members_field, "members", 1)?;
     let member_values = member_fields[0]
         .collect_sequence()
@@ -219,7 +221,7 @@ fn parse_plan_members(members_field: &preserves::Value<preserves::IOValue>) -> c
     }
     let mut inputs = Vec::with_capacity(member_values.len());
     for member_value in member_values.iter() {
-        let member_value = crate::preserves_rail::value_to_iovalue(member_value);
+        let member_value = crate::codec::value_to_iovalue(member_value);
         let member = member_value
             .collect_simple_record("member", Some(MATERIALIZATION_PLAN_MEMBER_FIELD_COUNT))
             .ok_or_else(|| invalid("expected materialization plan member"))?;
@@ -248,8 +250,8 @@ pub(super) fn required_record_fields(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     arity: usize,
-) -> crate::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+) -> crate::failures::Result<Vec<preserves::Value<preserves::IOValue>>> {
+    let value = crate::codec::value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(arity))
         .ok_or_else(|| invalid(format!("expected {label} record")))?;
@@ -259,26 +261,29 @@ pub(super) fn required_record_fields(
 pub(super) fn required_preserves_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| invalid(format!("expected string for {label}")))
 }
 
-fn required_preserves_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<u64> {
+fn required_preserves_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| invalid(format!("expected u64 for {label}")))?
         .map_err(|error| invalid(format!("u64 out of range for {label}: {error}")))
 }
 
-fn required_preserves_usize(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<usize> {
+fn required_preserves_usize(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> crate::failures::Result<usize> {
     let value = required_preserves_u64(value, label)?;
     usize::try_from(value).map_err(|_| invalid(format!("u64 does not fit usize for {label}")))
 }
 
-fn required_named_string(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<String> {
+fn required_named_string(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::failures::Result<String> {
     let fields = required_record_fields(value, label, 1)?;
     required_preserves_string(&fields[0], label)
 }
@@ -286,7 +291,7 @@ fn required_named_string(value: &preserves::Value<preserves::IOValue>, label: &s
 fn parse_named_string_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let fields = required_record_fields(value, label, 1)?;
     let entries = fields[0]
         .collect_sequence()

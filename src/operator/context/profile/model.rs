@@ -1,8 +1,8 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type Result<T> = crate::error::Result<T>;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 
 pub(super) const CONTEXT_PROFILE_SCHEMA: &str = "molten.operator.context-profile.v1";
@@ -96,7 +96,7 @@ pub fn build_artifact(input: &Input) -> Result<Artifact> {
         DECISION_DENY
     };
     let value = value(input, decision, &diagnostics)?;
-    let profile_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let profile_ref = crate::codec::canonical_hash(&value)?;
     Ok(Artifact {
         decision: decision.to_string(),
         diagnostics,
@@ -131,7 +131,7 @@ pub fn expand(profile: &Input, requirements: &OperationRequirements, overrides: 
         decision,
         diagnostics: &diagnostics,
     })?;
-    let expansion_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let expansion_ref = crate::codec::canonical_hash(&value)?;
     Ok(Expansion {
         decision: decision.to_string(),
         diagnostics,

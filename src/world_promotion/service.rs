@@ -3,8 +3,8 @@ use transactional_reconciliation_core::QuarantineStatus;
 
 use super::recovery::record_uncertain_attempt;
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub struct WorldPromotionPorts<'a, C, T, R> {
     pub current: &'a mut C,

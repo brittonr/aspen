@@ -5,7 +5,7 @@ type Record = molten_fastpath_core::acceleration::accept::AcceptanceRecord;
 type Persisted = molten_fastpath_core::acceleration::accept::PersistedAcceptance;
 type Command = molten_fastpath_core::acceleration::charter::BoundCommand;
 
-pub type FastPathSendFuture<'a> = std::pin::Pin<Box<dyn Future<Output = crate::error::Result<()>> + 'a>>;
+pub type FastPathSendFuture<'a> = std::pin::Pin<Box<dyn Future<Output = crate::failures::Result<()>> + 'a>>;
 
 /// The fast-path wire as the service sees it.
 pub trait FastPathTransport {
@@ -13,7 +13,7 @@ pub trait FastPathTransport {
 
     /// The next delivered frame, if one is already queued. An error is a failed transport: the
     /// supervisor stops the shell and the service falls back to the original path.
-    fn receive_frame(&mut self) -> crate::error::Result<Option<super::FastPathFrame>>;
+    fn receive_frame(&mut self) -> crate::failures::Result<Option<super::FastPathFrame>>;
 }
 
 /// Everything an admitted fast path binds; a service that is not admitted touches none of it.
@@ -38,14 +38,14 @@ pub struct RedbAcceptance {
 }
 
 impl RedbAcceptance {
-    pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<Self> {
+    pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<Self> {
         Ok(Self {
             table: crate::fabric_consistency::raft::FastAcceptanceTable::open(storage)?,
         })
     }
 
     /// The installed view and its durable records, each with the command it accepted.
-    pub fn restore(&self) -> crate::error::Result<(u64, Vec<(Persisted, Command)>)> {
+    pub fn restore(&self) -> crate::failures::Result<(u64, Vec<(Persisted, Command)>)> {
         let loaded = self.table.load()?;
         let records = loaded
             .records
@@ -55,18 +55,18 @@ impl RedbAcceptance {
                 let command = record.command.clone();
                 Ok((Persisted { record, durability_ref }, command))
             })
-            .collect::<crate::error::Result<_>>()?;
+            .collect::<crate::failures::Result<_>>()?;
         Ok((loaded.view, records))
     }
 }
 
 impl super::AcceptanceDurability for RedbAcceptance {
-    fn persist(&mut self, record: &Record) -> crate::error::Result<String> {
+    fn persist(&mut self, record: &Record) -> crate::failures::Result<String> {
         let bytes = super::record_bytes(record)?;
         self.table.append(record.acceleration_view, &bytes)
     }
 
-    fn install(&mut self, view: u64) -> crate::error::Result<()> {
+    fn install(&mut self, view: u64) -> crate::failures::Result<()> {
         self.table.install(view)
     }
 }
@@ -165,7 +165,7 @@ impl FastPathTransport for IrohFastPath {
         })
     }
 
-    fn receive_frame(&mut self) -> crate::error::Result<Option<super::FastPathFrame>> {
+    fn receive_frame(&mut self) -> crate::failures::Result<Option<super::FastPathFrame>> {
         let Some(received) = self.inbound.try_next() else {
             return Ok(None);
         };

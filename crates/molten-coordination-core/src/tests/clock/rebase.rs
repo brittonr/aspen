@@ -3,23 +3,23 @@
 
 fn next_clock(ticks: u64) -> super::harness::TestClock {
     super::harness::TestClock {
-        time_basis_ref: crate::fixture::fixture_ref("kernel-next-basis"),
+        time_basis_ref: crate::scripted::fixture_ref("kernel-next-basis"),
         ticks,
         fails: false,
     }
 }
 
-fn admitted(clock: super::harness::TestClock) -> crate::clock::AdmittedClock<super::harness::TestClock> {
-    crate::clock::AdmittedClock { clock, admission: () }
+fn admitted(clock: super::harness::TestClock) -> crate::regime::AdmittedClock<super::harness::TestClock> {
+    crate::regime::AdmittedClock { clock, admission: () }
 }
 
 fn transition(
     runtime: &mut super::harness::TestRuntime,
     clock: super::harness::TestClock,
     authority: &[String],
-    reading: crate::time::SharedClockReading,
-) -> Result<(), crate::runtime::RuntimeError<&'static str>> {
-    crate::clock::commit_clock_transition(
+    reading: crate::chronology::SharedClockReading,
+) -> Result<(), crate::machine::RuntimeError<&'static str>> {
+    crate::regime::commit_clock_transition(
         runtime,
         admitted(clock),
         authority,
@@ -45,12 +45,12 @@ fn a_committed_basis_change_reanchors_the_remaining_ttl_and_installs_the_clock()
         ),
     )
     .token;
-    let authority = vec![crate::fixture::fixture_ref("kernel-clock-authority")];
-    let reading = crate::time::SharedClockReading {
+    let authority = vec![crate::scripted::fixture_ref("kernel-clock-authority")];
+    let reading = crate::chronology::SharedClockReading {
         retiring_ticks: 120,
         next_ticks: 7,
     };
-    let committed = crate::clock::commit_clock_transition(
+    let committed = crate::regime::commit_clock_transition(
         &mut runtime,
         admitted(next_clock(7)),
         &authority,
@@ -59,8 +59,8 @@ fn a_committed_basis_change_reanchors_the_remaining_ttl_and_installs_the_clock()
     )
     .expect("transition");
     assert_eq!(committed.from.ticks, 120);
-    assert_eq!(committed.to.time_basis_ref, crate::fixture::fixture_ref("kernel-next-basis"));
-    assert_eq!(runtime.clock().time_basis_ref, crate::fixture::fixture_ref("kernel-next-basis"));
+    assert_eq!(committed.to.time_basis_ref, crate::scripted::fixture_ref("kernel-next-basis"));
+    assert_eq!(runtime.clock().time_basis_ref, crate::scripted::fixture_ref("kernel-next-basis"));
     assert_eq!(runtime.state.time_ticks, 7);
     let lock = &runtime.state.locks["resource:t"];
     assert_eq!(lock.lease_expires_at, 7 + 30);
@@ -77,23 +77,23 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
     );
     let before = runtime.state.clone();
     assert_eq!(before.time_ticks, 100);
-    let authority = vec![crate::fixture::fixture_ref("kernel-clock-authority")];
+    let authority = vec![crate::scripted::fixture_ref("kernel-clock-authority")];
     let mut was_read = false;
-    let same_basis = crate::clock::commit_clock_transition(
+    let same_basis = crate::regime::commit_clock_transition(
         &mut runtime,
         admitted(super::harness::TestClock::at(5)),
         &authority,
         |_, _, _| {
             was_read = true;
-            Ok(crate::time::SharedClockReading {
+            Ok(crate::chronology::SharedClockReading {
                 retiring_ticks: 100,
                 next_ticks: 5,
             })
         },
         &super::harness::NoPayloadScreen,
     );
-    assert!(matches!(same_basis, Err(crate::runtime::RuntimeError::Coordination(_))));
-    let no_authority = crate::clock::commit_clock_transition(
+    assert!(matches!(same_basis, Err(crate::machine::RuntimeError::Coordination(_))));
+    let no_authority = crate::regime::commit_clock_transition(
         &mut runtime,
         admitted(next_clock(5)),
         &[],
@@ -103,20 +103,20 @@ fn refused_basis_changes_never_read_the_clock_or_change_the_runtime() {
         },
         &super::harness::NoPayloadScreen,
     );
-    assert!(matches!(no_authority, Err(crate::runtime::RuntimeError::Coordination(_))));
+    assert!(matches!(no_authority, Err(crate::machine::RuntimeError::Coordination(_))));
     assert!(!was_read);
-    let regressing = crate::time::SharedClockReading {
+    let regressing = crate::chronology::SharedClockReading {
         retiring_ticks: 99,
         next_ticks: 5,
     };
     assert!(transition(&mut runtime, next_clock(5), &authority, regressing).is_err());
-    let failing = crate::clock::commit_clock_transition(
+    let failing = crate::regime::commit_clock_transition(
         &mut runtime,
         admitted(next_clock(5)),
         &authority,
         |_, _, _| Err("no reading"),
         &super::harness::NoPayloadScreen,
     );
-    assert!(matches!(failing, Err(crate::runtime::RuntimeError::Clock("no reading"))));
+    assert!(matches!(failing, Err(crate::machine::RuntimeError::Clock("no reading"))));
     assert_eq!(runtime.state, before);
 }

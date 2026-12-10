@@ -5,7 +5,7 @@ mod authorization;
 type PathBuf = std::path::PathBuf;
 
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 #[test]
@@ -39,8 +39,8 @@ fn preview_and_apply_create_new_artifact_without_mutating_old_payload() {
     assert_eq!(applied.installed.len(), 1);
     let new_ref = &applied.installed[0].new_artifact_ref;
     assert_ne!(&installed.artifact_ref, new_ref);
-    assert_eq!(crate::artifacts::read_payload(&root, &installed.artifact_ref).expect("old payload"), payload);
-    let new_payload = crate::artifacts::read_payload(&root, new_ref).expect("new payload");
+    assert_eq!(crate::objects::read_payload(&root, &installed.artifact_ref).expect("old payload"), payload);
+    let new_payload = crate::objects::read_payload(&root, new_ref).expect("new payload");
     assert!(to_text(&new_payload).expect("render new").contains("new"));
     assert!(!to_text(&new_payload).expect("render new again").contains("old"));
 }
@@ -88,7 +88,7 @@ fn hegel_preview_apply_consistency_and_path_stability(tc: hegel::TestCase) {
     assert_eq!(first.diffs[0].new_payload_ref, second.diffs[0].new_payload_ref);
     let applied = apply(&root, &input).expect("apply");
     assert_ne!(installed.artifact_ref, applied.installed[0].new_artifact_ref);
-    assert_eq!(crate::artifacts::read_payload(&root, &installed.artifact_ref).expect("old payload"), payload);
+    assert_eq!(crate::objects::read_payload(&root, &installed.artifact_ref).expect("old payload"), payload);
 }
 
 fn query(pattern: RewritePattern) -> RewriteQueryInput {
@@ -123,8 +123,8 @@ fn install_fixture(
     kind: &str,
     payload: IoValue,
     dependency_refs: &[String],
-) -> crate::artifacts::ArtifactInstall {
-    crate::artifacts::install_artifact(root, &crate::artifacts::ArtifactInstallInput {
+) -> crate::objects::ArtifactInstall {
+    crate::objects::install_artifact(root, &crate::objects::ArtifactInstallInput {
         kind: kind.to_string(),
         payload,
         schema_refs: vec![test_ref("schema")],

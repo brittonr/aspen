@@ -158,14 +158,14 @@ pub(super) fn assert_reconcile_pass(
     .expect("reconcile");
     assert_eq!(reconciled.decision, "pass");
     assert_eq!(
-        crate::ledger::artifact_kind(&reconciled.receipt_value),
+        crate::journal::artifact_kind(&reconciled.receipt_value),
         "node-control-live-workflow-bundle-reconcile-receipt"
     );
     assert_eq!(reconciled.ingress_receipt_ref.as_deref(), Some(delivery.delivered.ingress_receipt_ref.as_str()));
     assert_eq!(reconciled.control_receipt_ref.as_deref(), Some(delivery.control_receipt_ref.as_str()));
     assert!(super::super::issuance::parse_control_authority_grant(&reconciled.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&reconciled.receipt_value)
+        crate::codec::to_text(&reconciled.receipt_value)
             .expect("reconcile text")
             .contains("reconcile-receipt-is-not-authority")
     );

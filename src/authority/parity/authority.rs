@@ -55,19 +55,19 @@ fn admission(context: &IoValue, principal: &str, capability: &str, keys: &[Strin
     crate::delegation::admit_authority(input).expect("admission").receipt.value
 }
 
-fn bound_assertion(authority_ref: &str) -> crate::runtime::RuntimeAssertion {
-    crate::runtime::RuntimeAssertion {
+fn bound_assertion(authority_ref: &str) -> crate::engine::RuntimeAssertion {
+    crate::engine::RuntimeAssertion {
         actor: "authority".to_string(),
-        value: crate::runtime::runtime_value(&crate::preserves_rail::record("authority-bound-assertion", vec![
-            crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(authority_ref)]),
-            crate::preserves_rail::record("value", vec![crate::preserves_rail::string("visible")]),
+        value: crate::engine::runtime_value(&crate::codec::record("authority-bound-assertion", vec![
+            crate::codec::record("authority", vec![crate::codec::string(authority_ref)]),
+            crate::codec::record("value", vec![crate::codec::string("visible")]),
         ]))
         .expect("assertion value"),
         facet: None,
     }
 }
 
-fn cases() -> crate::error::Result<Vec<(&'static str, IoValue)>> {
+fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
     let subject = r("principal");
     let keys = rs(&["key-a", "key-b"]);
     let context = context(&subject, Some(2));
@@ -130,7 +130,7 @@ fn cases() -> crate::error::Result<Vec<(&'static str, IoValue)>> {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn records_keep_pre_extraction_identities() -> crate::error::Result<()> {
+fn records_keep_pre_extraction_identities() -> crate::failures::Result<()> {
     super::check(cases()?, goldens::EXPECTED);
     Ok(())
 }

@@ -68,15 +68,15 @@ fn evidence(voters: usize) -> molten_fastpath_core::acceleration::blueprint::Evi
 
 /// The enabled experimental descriptor over the live engine, voters, and placement of `state`,
 /// under the loopback harness selection on the loopback experimental environment.
-pub(super) fn descriptor(state: &State) -> crate::error::Result<Descriptor> {
+pub(super) fn descriptor(state: &State) -> crate::failures::Result<Descriptor> {
     let voters = state.membership.voter_count().ok_or_else(|| {
-        crate::error::Failure::invalid_harness("fast-path child replica has no admitted static voter count")
+        crate::failures::Failure::invalid_harness("fast-path child replica has no admitted static voter count")
     })?;
     let decision = crate::fabric_consistency::raft::production_admission_decision_for(voters)?;
     let implementation = crate::fabric_consistency::raft::voter_count_implementation_profile(voters).to_owned();
     let replicas: std::collections::BTreeSet<String> = state.membership.voters.iter().cloned().collect();
     let fanout = u32::try_from(replicas.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path child voter count exceeds its bound"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path child voter count exceeds its bound"))?;
     Ok(Blueprint {
         schema: molten_fastpath_core::acceleration::blueprint::ACCELERATION_DESCRIPTOR_SCHEMA.to_owned(),
         identity: molten_fastpath_core::acceleration::blueprint::ProfileIdentity {
@@ -187,7 +187,7 @@ pub(super) fn admit(descriptor: &Descriptor, state: &State) -> Decision {
 
 /// The decision and descriptor a child starts its service under: the admitted loopback harness,
 /// or the same descriptor disabled, which composite admission turns into a fallback to base.
-pub(super) fn decision(state: &State, is_enabled: bool) -> crate::error::Result<(Decision, Descriptor)> {
+pub(super) fn decision(state: &State, is_enabled: bool) -> crate::failures::Result<(Decision, Descriptor)> {
     let mut descriptor = descriptor(state)?;
     if !is_enabled {
         descriptor.enablement = molten_fastpath_core::acceleration::blueprint::EnablementPosture::Disabled;
@@ -199,7 +199,7 @@ pub(super) fn decision(state: &State, is_enabled: bool) -> crate::error::Result<
         Decision::BaseOnly | Decision::Denied(_) => false,
     };
     if !is_expected {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "fast-path child admission did not resolve as scripted: {decision:?}"
         )));
     }
@@ -256,7 +256,7 @@ pub(super) fn request_ref(session: &str, sequence: u64) -> String {
 /// would make it.
 pub(super) fn base_proposal(
     submission: &Submission,
-) -> crate::error::Result<crate::fabric_consistency::fastpath::shell::BaseProposal> {
+) -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::BaseProposal> {
     Ok(crate::fabric_consistency::fastpath::shell::BaseProposal {
         request_ref: crate::fabric_consistency::fastpath::shell::request_ref(&submission.operation)?,
         command_ref: submission.operation.command_ref.clone(),

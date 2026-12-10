@@ -51,7 +51,7 @@ pub(in crate::fabric_consistency::raft) async fn build_node(
     node_id: &str,
     listener: crate::fabric_transport::Listener,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let root = crate::test_support::process_workspace(&format!("live-cluster-{node_id}"))?;
     let start = NodeStart {
         workspace: Some(root.clone()),
@@ -66,7 +66,7 @@ pub(in crate::fabric_consistency::raft) async fn build_node_at_root(
     listener: crate::fabric_transport::Listener,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let start = NodeStart::at_root(NodeStartupMode::Fresh);
     build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
 }
@@ -77,7 +77,7 @@ pub(in crate::fabric_consistency::raft) async fn recover_node_at_root(
     listener: crate::fabric_transport::Listener,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let start = NodeStart::at_root(NodeStartupMode::Recover);
     build_node_with_root(group, node_id, listener, endpoints, durability_root, start).await
 }
@@ -91,7 +91,7 @@ pub(in crate::fabric_consistency::raft) async fn build_fastpath_node_at_root(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
     is_recover: bool,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let mode = if is_recover {
         NodeStartupMode::Recover
     } else {
@@ -112,7 +112,7 @@ async fn build_node_with_root(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
     start: NodeStart<'_>,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let startup_mode = start.mode;
     let protocol_ref = super::super::tests::test_ref("live-cluster-protocol");
     let timer = timer_profile();
@@ -174,7 +174,7 @@ fn transport_for(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     protocol_ref: String,
     explicit: Option<&ExplicitNodeTransport>,
-) -> crate::error::Result<(ReplicaTransportPort, String)> {
+) -> crate::failures::Result<(ReplicaTransportPort, String)> {
     // Each node dials as its own admitted peer (the deterministic test peer, or the explicit cohort
     // member's own dialing key), so listeners bind its envelopes to `node_id`.
     let client_input = |endpoint: &crate::fabric_transport::Endpoint| match explicit {
@@ -194,7 +194,7 @@ fn transport_for(
         .values()
         .next()
         .map(|input| input.session_ref.clone())
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live test node has no peers"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live test node has no peers"))?;
     let send_timeout = explicit.map_or_else(timeout, |explicit| explicit.send_timeout);
     Ok((ReplicaTransportPort::new(protocol_ref, peers, send_timeout)?, session_ref))
 }
@@ -204,7 +204,7 @@ fn durability_for_root(
     (durable_log_ref, snapshot_store_ref): (String, String),
     root: &std::path::Path,
     max_log_records: u64,
-) -> crate::error::Result<RedbReplicaPort> {
+) -> crate::failures::Result<RedbReplicaPort> {
     let mut profile =
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb).profile;
     profile.max_log_records = max_log_records;
@@ -223,12 +223,12 @@ fn application_for(
     durability_root: &std::path::Path,
     startup_mode: NodeStartupMode,
     is_fastpath: bool,
-) -> crate::error::Result<AdmittedReplicaPort<ApplicationHandler>> {
+) -> crate::failures::Result<AdmittedReplicaPort<ApplicationHandler>> {
     let mut handler = ApplicationHandler::default();
     let schema = if group.extension_id == crate::collaboration_scope::EXTENSION_ID {
         let values_root = durability_root
             .parent()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("collaboration fixture values root missing"))?
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("collaboration fixture values root missing"))?
             .join("collaboration-values");
         let store_root = durability_root.join("collaboration");
         handler.collaboration = Some(match startup_mode {
@@ -262,7 +262,7 @@ fn application_for(
 fn control_for(
     group: &crate::fabric_consistency::Group,
     supervision_ref: String,
-) -> crate::error::Result<(ChannelReplicaPort, tokio::sync::mpsc::Receiver<ReplicaObservation>)> {
+) -> crate::failures::Result<(ChannelReplicaPort, tokio::sync::mpsc::Receiver<ReplicaObservation>)> {
     let (sender, receiver) = tokio::sync::mpsc::channel(LIVE_CONTROL_OBSERVATION_CAPACITY);
     let port = ChannelReplicaPort::new(
         ReplicaConfig {
@@ -283,7 +283,7 @@ pub(in crate::fabric_consistency::raft) async fn close_node(node: Node) {
 /// Close a node and return its listener cleanup; a missing listener or failed drain is an error.
 pub(in crate::fabric_consistency::raft) async fn try_close_node(
     node: Node,
-) -> crate::error::Result<crate::fabric_transport::ListenerCleanup> {
+) -> crate::failures::Result<crate::fabric_transport::ListenerCleanup> {
     let Node {
         service,
         listener,
@@ -294,7 +294,7 @@ pub(in crate::fabric_consistency::raft) async fn try_close_node(
     } = node;
     drop(service);
     listener
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live node listener is absent"))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live node listener is absent"))?
         .drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest)
         .await
 }

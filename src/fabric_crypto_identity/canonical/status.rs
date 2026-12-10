@@ -5,30 +5,30 @@ use super::*;
 /// unchanged.
 // r[impl molten.crypto_identity.redaction]
 // r[impl molten.crypto_identity.status_handle_reference]
-pub fn status(input: &AdapterDiagnosticInput) -> crate::error::Result<StatusReadback> {
+pub fn status(input: &AdapterDiagnosticInput) -> crate::failures::Result<StatusReadback> {
     let status = redact_adapter_status(input).map_err(|issues| validation_error("crypto status", &issues))?;
     let (record, schema) = match status.handle_ref {
         Some(_) => (CRYPTO_STATUS_HANDLE_RECORD, CRYPTO_STATUS_HANDLE_SCHEMA),
         None => (CRYPTO_STATUS_RECORD, CRYPTO_STATUS_SCHEMA),
     };
     let mut fields = vec![
-        crate::preserves_rail::string(schema),
-        field("profile-ref", crate::preserves_rail::string(&status.profile_ref)),
-        field("purpose", crate::preserves_rail::string(status.purpose.as_str())),
+        crate::codec::string(schema),
+        field("profile-ref", crate::codec::string(&status.profile_ref)),
+        field("purpose", crate::codec::string(status.purpose.as_str())),
         field("generation", optional_u64(status.generation)),
         field("currentness", optional_string(status.currentness.map(KeyCurrentness::as_str))),
-        field("permission-status", crate::preserves_rail::string(status.permission_status.as_str())),
-        field("backend-class", crate::preserves_rail::string(status.backend_class.as_str())),
+        field("permission-status", crate::codec::string(status.permission_status.as_str())),
+        field("backend-class", crate::codec::string(status.backend_class.as_str())),
         field("public-key-ref", optional_string(status.public_key_ref.as_deref())),
     ];
     if let Some(handle_ref) = status.handle_ref.as_deref() {
-        fields.push(field("handle-ref", crate::preserves_rail::string(handle_ref)));
+        fields.push(field("handle-ref", crate::codec::string(handle_ref)));
     }
     fields.extend([
         field("receipt-refs", strings_value(status.receipt_refs.iter().map(String::as_str))),
-        field("backend-locator-redacted", crate::preserves_rail::bool_value(status.has_redacted_backend_locator)),
-        field("raw-error-redacted", crate::preserves_rail::bool_value(status.has_redacted_error)),
-        field("bearer-token-redacted", crate::preserves_rail::bool_value(status.has_redacted_bearer_token)),
+        field("backend-locator-redacted", crate::codec::bool_value(status.has_redacted_backend_locator)),
+        field("raw-error-redacted", crate::codec::bool_value(status.has_redacted_error)),
+        field("bearer-token-redacted", crate::codec::bool_value(status.has_redacted_bearer_token)),
         checks(&[
             "private-key-excluded",
             "backend-locator-excluded",
@@ -36,8 +36,8 @@ pub fn status(input: &AdapterDiagnosticInput) -> crate::error::Result<StatusRead
             "public-status-bounded",
         ]),
     ]);
-    let value = crate::preserves_rail::record(record, fields);
-    let status_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let value = crate::codec::record(record, fields);
+    let status_ref = crate::codec::canonical_hash(&value)?;
     Ok(StatusReadback {
         status,
         status_ref,
@@ -102,36 +102,34 @@ pub(super) fn issue_label(issue: &CryptoIdentityIssue) -> &'static str {
     }
 }
 
-pub(super) fn validation_error<T: std::fmt::Debug>(label: &str, issues: &[T]) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label} validation failed: {issues:?}"))
+pub(super) fn validation_error<T: std::fmt::Debug>(label: &str, issues: &[T]) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label} validation failed: {issues:?}"))
 }
 
 pub(super) fn field(name: &str, value: preserves::IOValue) -> preserves::IOValue {
-    crate::preserves_rail::record("field", vec![crate::preserves_rail::string(name), value])
+    crate::codec::record("field", vec![crate::codec::string(name), value])
 }
 
 pub(super) fn strings_value<'a>(values: impl IntoIterator<Item = &'a str>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.into_iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.into_iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
     value.map_or_else(
-        || crate::preserves_rail::sequence(Vec::new()),
-        |value| crate::preserves_rail::sequence(vec![crate::preserves_rail::string(value)]),
+        || crate::codec::sequence(Vec::new()),
+        |value| crate::codec::sequence(vec![crate::codec::string(value)]),
     )
 }
 
 pub(super) fn optional_u64(value: Option<u64>) -> preserves::IOValue {
     value.map_or_else(
-        || crate::preserves_rail::sequence(Vec::new()),
-        |value| crate::preserves_rail::sequence(vec![crate::preserves_rail::u64_value(value)]),
+        || crate::codec::sequence(Vec::new()),
+        |value| crate::codec::sequence(vec![crate::codec::u64_value(value)]),
     )
 }
 
 pub(super) fn bytes_value(bytes: &[u8]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(
-        bytes.iter().map(|byte| crate::preserves_rail::u64_value(u64::from(*byte))).collect(),
-    )
+    crate::codec::sequence(bytes.iter().map(|byte| crate::codec::u64_value(u64::from(*byte))).collect())
 }
 
 pub(super) fn checks(values: &[&str]) -> preserves::IOValue {

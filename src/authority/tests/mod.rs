@@ -68,12 +68,10 @@ fn scoped_context(subject: &str, key_refs: &[String], not_before: Option<u64>, e
 }
 
 fn receipt_diagnostics(admission: &Admission) -> String {
-    crate::preserves_rail::to_text(&admission.receipt.value).expect("receipt text")
+    crate::codec::to_text(&admission.receipt.value).expect("receipt text")
 }
 
 fn ref_for(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("authority-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("test ref")
+    crate::codec::canonical_hash(&crate::codec::record("authority-test-ref", vec![crate::codec::string(label)]))
+        .expect("test ref")
 }

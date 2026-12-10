@@ -6,15 +6,15 @@ const DIAGNOSTICS: &str = "retention live workflow diagnostics";
 
 /// The parsed control-plane evidence of one direction.
 struct Direction {
-    control: crate::node_runtime::ControlRequest,
+    control: crate::kernel::ControlRequest,
     control_ref: String,
-    send: crate::node_daemon::ControlLiveSendReceipt,
+    send: crate::daemon_core::ControlLiveSendReceipt,
     receive: super::evidence::NodeLiveTransportReceipt,
 }
 
 pub fn import_remote_gc_clearance_live_workflow(
     input: ImportInput<'_>,
-) -> crate::error::Result<super::inputs::RemoteGcClearanceLiveImportWorkflow> {
+) -> crate::failures::Result<super::inputs::RemoteGcClearanceLiveImportWorkflow> {
     let retention_root = super::super::stockroom::open_capability_retention_root(input.root)?;
     super::super::stockroom::ensure_store(&retention_root)?;
     super::admit::validate_import(&input)?;
@@ -63,13 +63,13 @@ pub fn import_remote_gc_clearance_live_workflow(
 
 /// Parses both directions in the order the evidence was always read: both controls, both control
 /// refs, both send receipts, then both receive receipts.
-fn directions(input: &ImportInput<'_>) -> crate::error::Result<(Direction, Direction)> {
-    let request_control = crate::node_runtime::parse_control_request(input.request_control_value)?;
-    let response_control = crate::node_runtime::parse_control_request(input.response_control_value)?;
-    let request_control_ref = crate::preserves_rail::canonical_hash(input.request_control_value)?;
-    let response_control_ref = crate::preserves_rail::canonical_hash(input.response_control_value)?;
-    let request_send = crate::node_daemon::parse_control_live_send_receipt(input.request_send_receipt_value)?;
-    let response_send = crate::node_daemon::parse_control_live_send_receipt(input.response_send_receipt_value)?;
+fn directions(input: &ImportInput<'_>) -> crate::failures::Result<(Direction, Direction)> {
+    let request_control = crate::kernel::parse_control_request(input.request_control_value)?;
+    let response_control = crate::kernel::parse_control_request(input.response_control_value)?;
+    let request_control_ref = crate::codec::canonical_hash(input.request_control_value)?;
+    let response_control_ref = crate::codec::canonical_hash(input.response_control_value)?;
+    let request_send = crate::daemon_core::parse_control_live_send_receipt(input.request_send_receipt_value)?;
+    let response_send = crate::daemon_core::parse_control_live_send_receipt(input.response_send_receipt_value)?;
     let request_receive = super::evidence::parse_receipt(input.request_receive_receipt_value)?;
     let response_receive = super::evidence::parse_receipt(input.response_receive_receipt_value)?;
     Ok((
@@ -93,7 +93,7 @@ fn live_diagnostics(
     request_ref: &str,
     response_ref: &str,
     [outbound, inbound]: [&Direction; 2],
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let phases = [
         ("request", outbound, request_ref, None, input.request_ingress_ref),
@@ -117,7 +117,7 @@ fn live_diagnostics(
     Ok(diagnostics)
 }
 
-fn push_all(diagnostics: &mut impl crate::bounded::VecSink<String>, notes: Vec<String>) -> crate::error::Result<()> {
+fn push_all(diagnostics: &mut impl crate::bounded::VecSink<String>, notes: Vec<String>) -> crate::failures::Result<()> {
     Ok(molten_retention_core::guard::extend_bounded(
         diagnostics,
         notes,

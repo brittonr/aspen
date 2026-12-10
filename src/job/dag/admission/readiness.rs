@@ -197,7 +197,7 @@ pub(super) fn admission_roots(
 
 /// The closure roots of the selected stages in the capability-scoped target registry.
 pub(super) fn admission_roots_with_root(
-    target_registry: &crate::artifacts::CapabilityArtifactRoot,
+    target_registry: &crate::objects::CapabilityArtifactRoot,
     dag: &super::JobDag,
     selected: &super::OrderedSet<String>,
 ) -> super::Result<Vec<String>> {
@@ -215,7 +215,7 @@ fn target_closure_state(
         Ok(roots) => roots,
         Err(error) => return Ok((false, Vec::new(), vec![format!("target closure roots denied: {error}")])),
     };
-    let closure = match crate::artifacts::dependency_closure(target_registry, &roots) {
+    let closure = match crate::objects::dependency_closure(target_registry, &roots) {
         Ok(closure) => closure,
         Err(error) => return Ok((false, Vec::new(), vec![format!("target closure computation failed: {error}")])),
     };
@@ -232,7 +232,7 @@ fn target_closure_state(
 }
 
 fn target_closure_artifact_diagnostic(target_registry: &super::FilePath, artifact_ref: &str) -> Option<String> {
-    match crate::artifacts::read_artifact(target_registry, artifact_ref) {
+    match crate::objects::read_artifact(target_registry, artifact_ref) {
         Ok(artifact) if artifact.artifact_ref == artifact_ref => None,
         Ok(artifact) => Some(format!("target artifact key {artifact_ref} contains envelope {}", artifact.artifact_ref)),
         Err(error) => Some(format!("target artifact {artifact_ref} unreadable: {error}")),

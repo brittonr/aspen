@@ -5,7 +5,7 @@ pub(super) fn test_ref(label: &str) -> String {
 }
 
 pub(super) fn clean_source_gate() -> (String, IoValue) {
-    let value = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate fixture");
+    let value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate fixture");
     let reference = canonical_hash(&value).expect("octet gate ref");
     (reference, value)
 }
@@ -55,7 +55,7 @@ fn node_config_requires_explicit_state_and_adapters() {
     let value = test_node_config_value(&adapters);
     let config = parse_node_config(&value).expect("parse config");
     assert_eq!(config.adapters[0].name, "ledger");
-    assert_eq!(crate::ledger::artifact_kind(&value), "node-config");
+    assert_eq!(crate::journal::artifact_kind(&value), "node-config");
     let identity_ref = test_ref("node-id");
     let state_root_ref = test_ref("state-root");
     assert!(
@@ -130,7 +130,7 @@ fn startup_receipt_binds_config_identity_and_adapter_receipts() {
     assert_eq!(receipt.source_gate_receipt_refs, vec![test_ref("octet-gate-receipt")]);
     assert_eq!(receipt.source_gate_validation_refs, vec![test_ref("octet-source-gate-validation")]);
     assert_eq!(receipt.profile_metadata_refs, profile_metadata_refs);
-    assert_eq!(crate::ledger::artifact_kind(&receipt_value), "node-startup-receipt");
+    assert_eq!(crate::journal::artifact_kind(&receipt_value), "node-startup-receipt");
 }
 
 #[test]
@@ -148,10 +148,10 @@ fn adapter_lifecycle_receipts_cover_verify_deny_and_shutdown_decisions() {
             diagnostics: &[],
         })
         .expect("adapter lifecycle receipt");
-        let text = crate::preserves_rail::to_text(&receipt).expect("receipt text");
+        let text = crate::codec::to_text(&receipt).expect("receipt text");
         assert!(text.contains(operation));
         assert!(text.contains(decision));
-        assert_eq!(crate::ledger::artifact_kind(&receipt), "node-adapter-receipt");
+        assert_eq!(crate::journal::artifact_kind(&receipt), "node-adapter-receipt");
     }
 }
 
@@ -193,8 +193,8 @@ fn control_request_and_receipt_bind_authority_resource_and_subreceipts() {
     assert_eq!(request.operation, "install");
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.request_ref, request.request_ref);
-    assert_eq!(crate::ledger::artifact_kind(&request_value), "node-control-request");
-    assert_eq!(crate::ledger::artifact_kind(&receipt_value), "node-control-receipt");
+    assert_eq!(crate::journal::artifact_kind(&request_value), "node-control-request");
+    assert_eq!(crate::journal::artifact_kind(&receipt_value), "node-control-receipt");
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn control_denial_is_canonical_when_authority_or_resource_evidence_is_missing() 
         control_deny_receipt_value(&request, &test_ref("startup"), "missing authority/resource evidence")
             .expect("deny receipt");
     let receipt = parse_control_receipt(&receipt_value).expect("parse receipt");
-    let text = crate::preserves_rail::to_text(&receipt_value).expect("receipt text");
+    let text = crate::codec::to_text(&receipt_value).expect("receipt text");
 
     assert_eq!(receipt.decision, "deny");
     assert!(text.contains("authority-gated"));
@@ -262,12 +262,12 @@ fn shutdown_receipt_binds_drain_index_and_adapter_close_evidence() {
     })
     .expect("shutdown receipt");
     let receipt = parse_node_shutdown_receipt(&receipt_value).expect("parse shutdown receipt");
-    let text = crate::preserves_rail::to_text(&receipt_value).expect("shutdown text");
+    let text = crate::codec::to_text(&receipt_value).expect("shutdown text");
 
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.adapters, vec![adapter]);
     assert_eq!(receipt.drained_job_refs, drained);
     assert_eq!(receipt.index_receipt_refs, index);
     assert!(text.contains("graceful-shutdown"));
-    assert_eq!(crate::ledger::artifact_kind(&receipt_value), "node-shutdown-receipt");
+    assert_eq!(crate::journal::artifact_kind(&receipt_value), "node-shutdown-receipt");
 }

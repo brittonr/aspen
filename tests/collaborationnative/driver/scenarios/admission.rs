@@ -52,10 +52,10 @@ pub(super) fn run(
         actor,
         work_ref: session.work.presentation.work_ref,
         next_tick: tick + 2,
-        value: molten::preserves_rail::record("collaboration-native-scope-authority-failure-observation-v1", vec![
-            molten::preserves_rail::string(label),
-            molten::preserves_rail::string(current_trust),
-            molten::preserves_rail::string(detail),
+        value: molten::codec::record("collaboration-native-scope-authority-failure-observation-v1", vec![
+            molten::codec::string(label),
+            molten::codec::string(current_trust),
+            molten::codec::string(detail),
             session.intent.observation.value(),
             live,
             reopened,

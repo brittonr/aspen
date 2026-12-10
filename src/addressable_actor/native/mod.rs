@@ -67,7 +67,7 @@ pub struct Consumer<'a, C: crate::fabric_time::TimerClockAdapter> {
 
 /// Credential transport only. Current retains all signature, policy, revocation and replay checks.
 pub trait SigningPort {
-    fn prepare(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::error::Result<()>;
+    fn prepare(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::failures::Result<()>;
 }
 
 pub fn prepare(
@@ -75,12 +75,12 @@ pub fn prepare(
     owner: &crate::node_service_host::installed::Owner,
     input: crate::node_service_hosting::native::actor::Input<'_>,
     logical_tick: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     signing.prepare(&owner.actor_preview(input, logical_tick)?)
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 fn port_error(error: impl std::fmt::Debug, unknown: bool) -> super::PortError {

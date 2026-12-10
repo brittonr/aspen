@@ -1,11 +1,11 @@
 //! The deterministic local plugin fixture: install an executor artifact, run one complete receipt
 //! trace through the kernel, import every receipt into the ledger, and report it.
 
-use molten_catalog_upgrades_core::plugin::*;
+use molten_catalog_upgrades_core::extension::*;
 use molten_catalog_upgrades_core::*;
 use molten_preserves_core::model::*;
 
-use crate::error::*;
+use crate::failures::*;
 
 type IoValue = preserves::IOValue;
 
@@ -48,17 +48,15 @@ pub(super) fn seed_refs() -> SeedRefs {
         authority_ref: fixture_seed_ref("authority"),
         executor_ref: fixture_seed_ref("executor-preflight"),
         effect_receipt_ref: fixture_seed_ref("effect-receipt"),
-        call_ref: plugin::storage_read_hostcall_ref(),
+        call_ref: extension::storage_read_hostcall_ref(),
     }
 }
 
 /// Installs a reviewed executor artifact with `payload` and returns the manifest that declares it.
 pub(super) fn executor_manifest(registry: &std::path::Path, seed: &SeedRefs, payload: &str) -> Result<PackedValue> {
-    let installed = crate::artifacts::install_artifact(registry, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: "plugin-executor".to_string(),
-        payload: crate::preserves_rail::record("reviewed-plugin-executor", vec![crate::preserves_rail::string(
-            payload,
-        )]),
+        payload: crate::codec::record("reviewed-plugin-executor", vec![crate::codec::string(payload)]),
         schema_refs: vec![seed.schema_ref.clone()],
         dependency_refs: Vec::new(),
         effect_manifest_ref: Some(seed.effect_manifest_ref.clone()),
@@ -68,10 +66,10 @@ pub(super) fn executor_manifest(registry: &std::path::Path, seed: &SeedRefs, pay
         capability_refs: vec![seed.authority_ref.clone()],
     })?;
     let callbacks = ["init", "start", "health", "stop", "remove"].map(str::to_owned);
-    Ok(plugin::plugin_manifest_value(&plugin::PluginManifestInput {
+    Ok(extension::plugin_manifest_value(&extension::PluginManifestInput {
         plugin_id: "plugin:minimal",
         artifact_ref: &installed.artifact_ref,
-        abi: plugin::PLUGIN_HOST_ABI_VERSION,
+        abi: extension::PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &callbacks,
         effect_manifest_refs: core::slice::from_ref(&seed.effect_manifest_ref),
         hostcall_refs: core::slice::from_ref(&seed.call_ref),
@@ -89,14 +87,14 @@ pub fn minimal_plugin_fixture(root: &std::path::Path) -> Result<PluginFixtureRun
     let registry = root.join("registry");
     let seed = seed_refs();
     let manifest_value = executor_manifest(&registry, &seed, "minimal")?;
-    let manifest = plugin::parse_plugin_manifest(&manifest_value)?;
+    let manifest = extension::parse_plugin_manifest(&manifest_value)?;
     let trace = super::stages::run(&registry, &manifest, &manifest_value, &seed)?;
-    let lifecycle = plugin::evaluate_plugin_lifecycle_state(&trace.complete_trace_input(&manifest))?;
+    let lifecycle = extension::evaluate_plugin_lifecycle_state(&trace.complete_trace_input(&manifest))?;
     let evidence_values = trace.evidence(&manifest_value)?;
     for value in &evidence_values {
-        crate::ledger::import_artifact(&root.join("ledger"), value)?;
+        crate::journal::import_artifact(&root.join("ledger"), value)?;
     }
-    let report = plugin::plugin_fixture_report_value(&trace.report_input(&manifest.manifest_ref))?;
+    let report = extension::plugin_fixture_report_value(&trace.report_input(&manifest.manifest_ref))?;
     Ok(PluginFixtureRun {
         decision: trace.decision(&lifecycle.decision),
         manifest_ref: manifest.manifest_ref,
@@ -108,7 +106,7 @@ pub fn minimal_plugin_fixture(root: &std::path::Path) -> Result<PluginFixtureRun
         stop_receipt_ref: trace.life.stop.receipt_ref,
         removal_receipt_ref: trace.removal.receipt_ref,
         upgrade_receipt_ref: trace.upgrade.receipt_ref,
-        report_value: crate::preserves_rail::iovalue_from_packed(&report)?,
+        report_value: crate::codec::iovalue_from_packed(&report)?,
         evidence_values,
     })
 }

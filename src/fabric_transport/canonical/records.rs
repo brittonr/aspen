@@ -56,10 +56,10 @@ pub struct StatusReadback {
 // r[impl molten.fabric_transport.port_contract]
 // r[impl molten.fabric_transport.live_sim_parity]
 // r[impl molten.fabric_transport.failure_semantics]
-pub fn profile(profile: &TransportProfile) -> crate::error::Result<Profile> {
+pub fn profile(profile: &TransportProfile) -> crate::failures::Result<Profile> {
     validate_transport_profile(profile).map_err(|issues| validation_error("transport profile", &issues))?;
     let value = profile_value(profile);
-    let profile_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let profile_ref = crate::codec::canonical_hash(&value)?;
     Ok(Profile {
         profile: profile.clone(),
         profile_ref,
@@ -123,10 +123,10 @@ pub fn fabric_transport_port_descriptor(profile: &Profile) -> crate::fabric::Fab
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_transport.evidence]
 // r[impl molten.fabric_transport.failure_semantics]
-pub fn transition(profile: &Profile, transition: TransportTransition) -> crate::error::Result<Transition> {
+pub fn transition(profile: &Profile, transition: TransportTransition) -> crate::failures::Result<Transition> {
     validate_transport_profile(&profile.profile).map_err(|issues| validation_error("transport profile", &issues))?;
     if transition.events.is_empty() || transition.events.len() > MAX_CANONICAL_TRANSPORT_EVENTS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "transport transition event count {} outside canonical bound",
             transition.events.len()
         )));
@@ -140,12 +140,12 @@ pub fn transition(profile: &Profile, transition: TransportTransition) -> crate::
         events.push(self::event(event)?);
     }
     let event_refs = events.iter().map(|event| event.event_ref.as_str());
-    let value = crate::preserves_rail::record(TRANSPORT_TRANSITION_RECORD, vec![
-        crate::preserves_rail::string(TRANSPORT_EVENT_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("decision", crate::preserves_rail::string(transition.decision.as_str())),
+    let value = crate::codec::record(TRANSPORT_TRANSITION_RECORD, vec![
+        crate::codec::string(TRANSPORT_EVENT_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("decision", crate::codec::string(transition.decision.as_str())),
         field("event-refs", strings_value(event_refs)),
-        field("automatic-retry-count", crate::preserves_rail::u64_value(transition.automatic_retry_count)),
+        field("automatic-retry-count", crate::codec::u64_value(transition.automatic_retry_count)),
         field("active-protocols", count_value(transition.next.protocols.len())?),
         field("known-sessions", count_value(transition.next.sessions.len())?),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
@@ -157,7 +157,7 @@ pub fn transition(profile: &Profile, transition: TransportTransition) -> crate::
             "automatic-retries-disabled",
         ]),
     ]);
-    let transition_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let transition_ref = crate::codec::canonical_hash(&value)?;
     Ok(Transition {
         transition_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -173,10 +173,10 @@ pub fn status_readback(
     profile: &Profile,
     state: &TransportState,
     latest_evidence_ref: Option<&str>,
-) -> crate::error::Result<StatusReadback> {
+) -> crate::failures::Result<StatusReadback> {
     validate_transport_profile(&profile.profile).map_err(|issues| validation_error("transport profile", &issues))?;
     if let Some(reference) = latest_evidence_ref {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     let active_protocols = count(
         state
@@ -204,19 +204,19 @@ pub fn status_readback(
     let inflight_bytes = state.sessions.values().try_fold(0_u64, |total, session| {
         total
             .checked_add(session.inflight_bytes)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("transport status inflight-byte overflow"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("transport status inflight-byte overflow"))
     })?;
-    let value = crate::preserves_rail::record(TRANSPORT_STATUS_RECORD, vec![
-        crate::preserves_rail::string(TRANSPORT_STATUS_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("adapter-kind", crate::preserves_rail::string(profile.profile.adapter_kind.as_str())),
-        field("active-protocols", crate::preserves_rail::u64_value(active_protocols)),
-        field("draining-protocols", crate::preserves_rail::u64_value(draining_protocols)),
-        field("active-sessions", crate::preserves_rail::u64_value(active_sessions)),
-        field("active-streams", crate::preserves_rail::u64_value(active_streams)),
-        field("inflight-bytes", crate::preserves_rail::u64_value(inflight_bytes)),
-        field("failures", crate::preserves_rail::u64_value(state.counters.failures)),
-        field("cancellations", crate::preserves_rail::u64_value(state.counters.cancellations)),
+    let value = crate::codec::record(TRANSPORT_STATUS_RECORD, vec![
+        crate::codec::string(TRANSPORT_STATUS_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("adapter-kind", crate::codec::string(profile.profile.adapter_kind.as_str())),
+        field("active-protocols", crate::codec::u64_value(active_protocols)),
+        field("draining-protocols", crate::codec::u64_value(draining_protocols)),
+        field("active-sessions", crate::codec::u64_value(active_sessions)),
+        field("active-streams", crate::codec::u64_value(active_streams)),
+        field("inflight-bytes", crate::codec::u64_value(inflight_bytes)),
+        field("failures", crate::codec::u64_value(state.counters.failures)),
+        field("cancellations", crate::codec::u64_value(state.counters.cancellations)),
         field("latest-evidence-ref", optional_string(latest_evidence_ref)),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
@@ -226,7 +226,7 @@ pub fn status_readback(
             "transport-identity-is-not-authority",
         ]),
     ]);
-    let status_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let status_ref = crate::codec::canonical_hash(&value)?;
     Ok(StatusReadback {
         profile_ref: profile.profile_ref.clone(),
         adapter_kind: profile.profile.adapter_kind,

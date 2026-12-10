@@ -3,7 +3,7 @@ pub(crate) mod command;
 #[path = "ops.rs"]
 mod ops;
 
-pub(crate) fn run_command(command: command::ScenarioAction) -> molten::error::Result<()> {
+pub(crate) fn run_command(command: command::ScenarioAction) -> molten::failures::Result<()> {
     match command {
         command::ScenarioAction::Preflight => ops::preflight(),
         command::ScenarioAction::Run { out } => ops::run(out),

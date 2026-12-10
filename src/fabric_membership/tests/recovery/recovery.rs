@@ -112,7 +112,7 @@ fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
     let denied = reopened
         .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut restarted_port)
         .expect_err("no intent-bound evidence after reopen");
-    assert_eq!(denied.class(), crate::error::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
     assert!(
         reopened
             .reconcile_pending_intent(
@@ -189,7 +189,7 @@ fn assert_forged_abort_evidence_denied(
     let denied = persistence
         .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut RecordingLifecycle::default())
         .expect_err("no port evidence");
-    assert_eq!(denied.class(), crate::error::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
     // Port evidence must name this exact intent, transition and kind.
     let exact = intent_evidence(pending);
     for forged in [

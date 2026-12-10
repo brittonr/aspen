@@ -4,7 +4,7 @@
 //! follower and the acceptance log from durable state alone and republishes a pending report.
 
 impl super::cluster::FastPathWorld {
-    pub(super) fn apply(&mut self, action: super::choices::Action) -> crate::error::Result<()> {
+    pub(super) fn apply(&mut self, action: super::choices::Action) -> crate::failures::Result<()> {
         match action {
             super::choices::Action::Deliver(id) => self.deliver(id),
             super::choices::Action::Drop(id) => {
@@ -63,7 +63,7 @@ impl super::cluster::FastPathWorld {
         }
     }
 
-    fn apply_fault(&mut self, action: super::choices::Action) -> crate::error::Result<()> {
+    fn apply_fault(&mut self, action: super::choices::Action) -> crate::failures::Result<()> {
         match action {
             super::choices::Action::Crash(node) => self.crash(node),
             super::choices::Action::Restart(node) => return self.restart(node),
@@ -160,13 +160,13 @@ impl super::cluster::FastPathWorld {
     /// The leader stays silent while `node`'s pre-vote round runs: every pre-vote `node` sent and
     /// then every answer to it arrive, unless the partition holds them back. A quorum of grants
     /// starts the real election, whose votes are delivered like any other frames.
-    fn complete_pre_vote_round(&mut self, node: usize) -> crate::error::Result<()> {
+    fn complete_pre_vote_round(&mut self, node: usize) -> crate::failures::Result<()> {
         self.deliver_every(|frame| frame.from == node && is_pre_vote(frame))?;
         self.deliver_every(|frame| frame.to == node && is_pre_vote_answer(frame))
     }
 
     /// Deliver every frame in flight that `selects` picks and the partition does not hold back.
-    fn deliver_every(&mut self, selects: impl Fn(&super::wire::Frame) -> bool) -> crate::error::Result<()> {
+    fn deliver_every(&mut self, selects: impl Fn(&super::wire::Frame) -> bool) -> crate::failures::Result<()> {
         let ids: Vec<u64> = self
             .frames
             .iter()
@@ -179,14 +179,14 @@ impl super::cluster::FastPathWorld {
         Ok(())
     }
 
-    fn deliver(&mut self, id: u64) -> crate::error::Result<()> {
+    fn deliver(&mut self, id: u64) -> crate::failures::Result<()> {
         match self.frames.remove(&id) {
             Some(frame) => self.dispatch(frame),
             None => Ok(()),
         }
     }
 
-    fn dispatch(&mut self, frame: super::wire::Frame) -> crate::error::Result<()> {
+    fn dispatch(&mut self, frame: super::wire::Frame) -> crate::failures::Result<()> {
         let super::wire::Frame { from, to, payload } = frame;
         if !self.nodes[to].is_up || self.nodes[to].is_draining {
             return Ok(());
@@ -212,7 +212,7 @@ impl super::cluster::FastPathWorld {
         self.frames.retain(|_, frame| frame.to != node);
     }
 
-    fn restart(&mut self, node: usize) -> crate::error::Result<()> {
+    fn restart(&mut self, node: usize) -> crate::failures::Result<()> {
         let raft = super::membership::restarted(&self.nodes[node].raft)?;
         let replica = &mut self.nodes[node];
         replica.raft = raft;

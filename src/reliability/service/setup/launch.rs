@@ -20,7 +20,7 @@ pub struct Startup {
     pub handler_ref: String,
     pub host: super::runtime::HostAdmission,
     pub is_recovery: bool,
-    pub source_gate: crate::node_runtime::ValidatedNodeSourceGate,
+    pub source_gate: crate::kernel::ValidatedNodeSourceGate,
     pub authorization: super::access::Authorization,
     pub health_path: String,
     pub peer_probes: std::collections::BTreeMap<String, super::leader::PeerProbe>,
@@ -38,7 +38,7 @@ pub struct PortBinding {
     pub binding_ref: String,
 }
 
-pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host> {
+pub async fn start(input: Startup) -> crate::failures::Result<super::runtime::Host> {
     input.host.validate()?;
     input.authorization.validate_start(&input)?;
     super::snapshot::admit(&input.profile, input.listener.handoff().descriptor.resources.max_frame_bytes)?;
@@ -60,7 +60,7 @@ pub async fn start(input: Startup) -> crate::error::Result<super::runtime::Host>
     let capacity = usize::try_from(input.timer.profile.max_scheduler_queue_depth)
         .ok()
         .filter(|capacity| (1..=256).contains(capacity))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("registry timer queue must be bounded to 1..256"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("registry timer queue must be bounded to 1..256"))?;
     let (sender, inbox) = tokio::sync::mpsc::channel(capacity);
     let time = crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(input.timer, sender)?;
     let (sender, observations) = tokio::sync::mpsc::channel(256);
@@ -114,7 +114,7 @@ fn plan_start(
     durability: &mut crate::fabric_consistency::raft::RedbReplicaPort,
     plan: crate::fabric_consistency::raft::ReplicaStartPlan,
     pinned: Option<&crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
-) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
     match durability.plan_start(plan)? {
         crate::fabric_consistency::raft::PlannedStart::Empty(plan) => Ok(*plan),
         crate::fabric_consistency::raft::PlannedStart::Recovered(recovered) => {
@@ -132,12 +132,12 @@ fn plan_start(
 fn admit_production(
     plan: &mut crate::fabric_consistency::raft::ReplicaStartPlan,
     pinned: Option<&crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(pinned) = pinned {
         pinned.stamp(plan)?;
     }
     if !crate::fabric_consistency::raft::is_plan_production_accepted(plan, pinned)? {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live registry accepts only the bound denial or its pinned production admission",
         ));
     }
@@ -146,7 +146,7 @@ fn admit_production(
 
 /// Registry profile, public peer cohort and durable state must match the admitted group before
 /// planning.
-fn admit_cohort(input: &Startup) -> crate::error::Result<()> {
+fn admit_cohort(input: &Startup) -> crate::failures::Result<()> {
     if input.host.profile.group != input.group.group_id
         || input.host.profile.service != input.group.service_id
         || input.host.profile.keys.first().map(String::as_str) != Some(input.registry.object_key())
@@ -155,18 +155,18 @@ fn admit_cohort(input: &Startup) -> crate::error::Result<()> {
         || input.host.peers.keys().cloned().collect::<std::collections::BTreeSet<_>>()
             != input.membership.voters.iter().cloned().collect()
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "registry profile or public peer cohort does not match admitted group",
         ));
     }
     if input.host.peers.get(&input.node_id) != Some(&input.host.endpoint) {
-        return Err(crate::error::Failure::invalid_harness("public endpoint is not the admitted local peer"));
+        return Err(crate::failures::Failure::invalid_harness("public endpoint is not the admitted local peer"));
     }
     if !input.is_recovery
         && (!input.durability.adapter().state().durable_log.is_empty()
             || !input.durability.adapter().state().snapshots.is_empty())
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "existing registry durable state requires recovery startup",
         ));
     }
@@ -189,7 +189,7 @@ fn application_port(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     handler_ref: String,
     registry: super::registry::Registry,
-) -> crate::error::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::registry::Registry>> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::registry::Registry>> {
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
             group_binding_ref: plan.state.profile.group_binding_ref.clone(),

@@ -3,11 +3,11 @@ use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_snapshot::*;
 
 use super::super::*;
+use crate::engine::RuntimeState;
+use crate::engine::RuntimeStep;
+use crate::engine::RuntimeValue;
 use crate::node_state::DirectoryRoot;
 use crate::node_state::RelativePath;
-use crate::runtime::RuntimeState;
-use crate::runtime::RuntimeStep;
-use crate::runtime::RuntimeValue;
 
 mod fixture;
 use self::fixture::*;
@@ -91,7 +91,7 @@ impl CurrentSnapshotAdmissionPort for ChangingAdmission<'_> {
         descriptor: &SnapshotDescriptor,
         descriptor_ref: &str,
         destination: &SnapshotCohort,
-    ) -> crate::error::Result<SnapshotAdmissionObservation> {
+    ) -> crate::failures::Result<SnapshotAdmissionObservation> {
         self.calls += 1;
         if self.calls == 2 {
             let mut current = self.fixture.current.clone();
@@ -165,15 +165,15 @@ fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_re
     assert!(RuntimeState::from_snapshot(invalid).is_err());
     let bytes = molten_preserves_core::writer::encode_canonical(&fixture.image.snapshot.to_value());
     assert_eq!(
-        crate::runtime::RuntimeSnapshot::from_canonical_bytes(&bytes).expect("decode"),
+        crate::engine::RuntimeSnapshot::from_canonical_bytes(&bytes).expect("decode"),
         fixture.image.snapshot
     );
     let mut crossed = bytes;
     let body_ref = fixture.image.snapshot.messages.iter().next().expect("message").body.value_ref().as_bytes();
     let position = crossed.windows(body_ref.len()).position(|window| window == body_ref).expect("body reference");
     crossed[position + 7] = if crossed[position + 7] == b'0' { b'1' } else { b'0' };
-    crate::preserves_rail::strict_canonical_decode(&crossed).expect("still canonical wire bytes");
-    assert!(crate::runtime::RuntimeSnapshot::from_canonical_bytes(&crossed).is_err());
+    crate::codec::strict_canonical_decode(&crossed).expect("still canonical wire bytes");
+    assert!(crate::engine::RuntimeSnapshot::from_canonical_bytes(&crossed).is_err());
     let mut cycle = fixture.image.snapshot.clone();
     cycle.facets.get_mut("facet:root").expect("facet").parent = Some("facet:root".into());
     assert!(RuntimeState::from_snapshot(cycle).is_err());
@@ -182,12 +182,11 @@ fn runtime_snapshot_owner_rejects_zero_rng_crossed_scopes_and_malformed_value_re
 #[test]
 fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_components() {
     let mut fixture = Fixture::new("logical-runtime-semantic-inventory");
-    let bytes =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("runtime-spine-component-v1", vec![
-            crate::preserves_rail::string("time"),
-            crate::preserves_rail::u64_value(999),
-        ]))
-        .expect("canonical crossed component");
+    let bytes = crate::codec::canonical_bytes(&crate::codec::record("runtime-spine-component-v1", vec![
+        crate::codec::string("time"),
+        crate::codec::u64_value(999),
+    ]))
+    .expect("canonical crossed component");
     fixture.write("storage/world-snapshot/bundle/time/state.preserves", &bytes);
     let component = fixture
         .descriptor
@@ -195,7 +194,7 @@ fn local_logical_runtime_denies_hash_verified_but_semantically_crossed_component
         .iter_mut()
         .find(|component| component.kind == SnapshotComponentKind::Time)
         .expect("time component");
-    component.identity = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    component.identity = crate::codec::content_ref_from_bytes(&bytes);
     component.root = Some(
         molten_core::world_commit::WorldRootRef::parse(
             component.kind.root_kind().expect("root kind"),

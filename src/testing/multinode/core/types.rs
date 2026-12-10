@@ -1,8 +1,8 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) const MULTINODE_SCENARIO_FIXTURE_SCHEMA: &str = "molten.testing.multinode.scenario-fixture.v1";
 pub(super) const MULTINODE_SCENARIO_METADATA_SCHEMA: &str = "molten.testing.multinode.scenario-metadata.v1";

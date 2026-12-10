@@ -40,7 +40,7 @@ impl ChannelReplicaPort {
     pub fn new(
         config: ReplicaConfig,
         sender: tokio::sync::mpsc::Sender<ReplicaObservation>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_config(&config)?;
         Ok(Self { config, sender })
     }
@@ -57,7 +57,7 @@ impl ChannelReplicaPort {
         self.config.service_generation
     }
 
-    fn publish(&self, kind: ReplicaObservationKind) -> crate::error::Result<String> {
+    fn publish(&self, kind: ReplicaObservationKind) -> crate::failures::Result<String> {
         let receipt_ref = receipt_ref(&self.config, &kind)?;
         self.sender
             .try_send(ReplicaObservation {
@@ -66,10 +66,10 @@ impl ChannelReplicaPort {
             })
             .map_err(|error| match error {
                 tokio::sync::mpsc::error::TrySendError::Full(_) => {
-                    crate::error::Failure::invalid_harness("live Raft supervision queue is full")
+                    crate::failures::Failure::invalid_harness("live Raft supervision queue is full")
                 }
                 tokio::sync::mpsc::error::TrySendError::Closed(_) => {
-                    crate::error::Failure::invalid_harness("live Raft supervision receiver is unavailable")
+                    crate::failures::Failure::invalid_harness("live Raft supervision receiver is unavailable")
                 }
             })?;
         Ok(receipt_ref)
@@ -82,7 +82,7 @@ impl ReplicaControlEffects for ChannelReplicaPort {
         request_ref: &str,
         disposition: ProposalDisposition,
         committed_index: Option<u64>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.publish(ReplicaObservationKind::Proposal {
             request_ref: request_ref.to_string(),
             disposition,
@@ -96,7 +96,7 @@ impl ReplicaControlEffects for ChannelReplicaPort {
         mode: crate::fabric_consistency::ReadMode,
         disposition: ReadDisposition,
         observed_index: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.publish(ReplicaObservationKind::Read {
             request_ref: request_ref.to_string(),
             mode,
@@ -105,37 +105,39 @@ impl ReplicaControlEffects for ChannelReplicaPort {
         })
     }
 
-    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::error::Result<String> {
+    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::failures::Result<String> {
         self.publish(ReplicaObservationKind::Lifecycle { lifecycle })
     }
 }
 
-fn validate_config(config: &ReplicaConfig) -> crate::error::Result<()> {
+fn validate_config(config: &ReplicaConfig) -> crate::failures::Result<()> {
     if config.service_id.is_empty()
         || !config
             .service_id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
     {
-        return Err(crate::error::Failure::invalid_harness("live Raft supervision service id is empty or malformed"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft supervision service id is empty or malformed",
+        ));
     }
     if config.service_generation == 0 {
-        return Err(crate::error::Failure::invalid_harness("live Raft supervision generation must be positive"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft supervision generation must be positive"));
     }
-    crate::preserves_rail::validate_content_ref(&config.supervision_ref)
+    crate::codec::validate_content_ref(&config.supervision_ref)
 }
 
-fn receipt_ref(config: &ReplicaConfig, kind: &ReplicaObservationKind) -> crate::error::Result<String> {
+fn receipt_ref(config: &ReplicaConfig, kind: &ReplicaObservationKind) -> crate::failures::Result<String> {
     let outcome = match kind {
         ReplicaObservationKind::Proposal {
             request_ref,
             disposition,
             committed_index,
         } => {
-            crate::preserves_rail::validate_content_ref(request_ref)?;
-            crate::preserves_rail::record("proposal", vec![
-                crate::preserves_rail::string(request_ref),
-                crate::preserves_rail::string(disposition.as_str()),
+            crate::codec::validate_content_ref(request_ref)?;
+            crate::codec::record("proposal", vec![
+                crate::codec::string(request_ref),
+                crate::codec::string(disposition.as_str()),
                 optional_index(*committed_index),
             ])
         }
@@ -145,29 +147,29 @@ fn receipt_ref(config: &ReplicaConfig, kind: &ReplicaObservationKind) -> crate::
             disposition,
             observed_index,
         } => {
-            crate::preserves_rail::validate_content_ref(request_ref)?;
-            crate::preserves_rail::record("read", vec![
-                crate::preserves_rail::string(request_ref),
-                crate::preserves_rail::string(mode.as_str()),
-                crate::preserves_rail::string(disposition.as_str()),
-                crate::preserves_rail::u64_value(*observed_index),
+            crate::codec::validate_content_ref(request_ref)?;
+            crate::codec::record("read", vec![
+                crate::codec::string(request_ref),
+                crate::codec::string(mode.as_str()),
+                crate::codec::string(disposition.as_str()),
+                crate::codec::u64_value(*observed_index),
             ])
         }
         ReplicaObservationKind::Lifecycle { lifecycle } => {
-            crate::preserves_rail::record("lifecycle", vec![crate::preserves_rail::string(lifecycle.as_str())])
+            crate::codec::record("lifecycle", vec![crate::codec::string(lifecycle.as_str())])
         }
     };
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-control-observation-v1", vec![
-        crate::preserves_rail::string(&config.service_id),
-        crate::preserves_rail::u64_value(config.service_generation),
-        crate::preserves_rail::string(&config.supervision_ref),
+    crate::codec::canonical_hash(&crate::codec::record("raft-control-observation-v1", vec![
+        crate::codec::string(&config.service_id),
+        crate::codec::u64_value(config.service_generation),
+        crate::codec::string(&config.supervision_ref),
         outcome,
     ]))
 }
 
 fn optional_index(index: Option<u64>) -> preserves::IOValue {
     index.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::u64_value(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::u64_value(value)]),
     )
 }

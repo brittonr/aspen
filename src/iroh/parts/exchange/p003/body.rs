@@ -1,18 +1,18 @@
 use super::*;
 
-pub(super) fn parse_chain_scope(value: &Value<IoValue>) -> Result<crate::evidence_chain::ChainScope> {
+pub(super) fn parse_chain_scope(value: &Value<IoValue>) -> Result<crate::lineage::ChainScope> {
     let value = value_to_iovalue(value);
     let chain = value
         .collect_simple_record("chain", Some(3))
         .ok_or_else(|| MoltenError::invalid_harness("expected chain scope record"))?;
-    Ok(crate::evidence_chain::ChainScope::new(
+    Ok(crate::lineage::ChainScope::new(
         record_string(&chain[0], "scope")?,
         record_string(&chain[1], "id")?,
         record_string(&chain[2], "epoch")?,
     ))
 }
 
-pub(super) fn chain_scope_value(chain: &crate::evidence_chain::ChainScope) -> IoValue {
+pub(super) fn chain_scope_value(chain: &crate::lineage::ChainScope) -> IoValue {
     record("chain", vec![
         record("scope", vec![string(&chain.scope)]),
         record("id", vec![string(&chain.id)]),

@@ -156,7 +156,7 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
         suite: &suite_ref,
         final_state: &final_state_hash,
     })?;
-    let chain_link = crate::evidence_chain::parse_chain_link(&chain_evidence.link_value)?;
+    let chain_link = crate::lineage::parse_chain_link(&chain_evidence.link_value)?;
     require_link_context(&chain_link, &report_ref, &suite_ref, &final_state_hash)?;
     require_artifact_ref(&artifact_refs, "report", &report_ref)?;
     require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;

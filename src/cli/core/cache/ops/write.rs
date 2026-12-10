@@ -1,15 +1,15 @@
 type CachePutArgs = super::super::command::Put;
-type CacheResult<T> = molten::error::Result<T>;
-type EvalCacheKeyInput = molten::eval_cache::KeyInput;
-type EvalCachePut = molten::eval_cache::Put;
-type EvalCacheValueInput = molten::eval_cache::ValueInput;
+type CacheResult<T> = molten::failures::Result<T>;
+type EvalCacheKeyInput = molten::memo::KeyInput;
+type EvalCachePut = molten::memo::Put;
+type EvalCacheValueInput = molten::memo::ValueInput;
 type IoValue = preserves::IOValue;
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;
 
 pub(super) fn put(args: CachePutArgs) -> CacheResult<()> {
     let prepared = prepare_put(args)?;
-    let put = molten::eval_cache::put(&prepared.cache, &prepared.key_input, &prepared.value_input)?;
+    let put = molten::memo::put(&prepared.cache, &prepared.key_input, &prepared.value_input)?;
     emit_put_result(
         &prepared.cache,
         prepared.key_out.as_ref(),
@@ -69,7 +69,7 @@ fn prepare_put(args: CachePutArgs) -> CacheResult<PreparedPut> {
     let key_input = put_key_input(PutKeyParts {
         operation: args.operation,
         version: args.version,
-        input_ref: molten::preserves_rail::canonical_hash(&input_value)?,
+        input_ref: molten::codec::canonical_hash(&input_value)?,
         dependency_closure_hash,
         dependency_refs: args.dependencies,
         handler_profile_ref: args.handler_profile_ref,
@@ -155,7 +155,7 @@ fn resolve_tool_ref(tool_ref: Option<String>, operation: &str) -> CacheResult<St
 }
 
 fn extend_denial_assumptions(mut assumption_refs: Vec<String>, status: &str, refs: GuardRefs<'_>) -> Vec<String> {
-    if !matches!(status, molten::eval_cache::STATUS_DENY | molten::eval_cache::STATUS_ERROR) {
+    if !matches!(status, molten::memo::STATUS_DENY | molten::memo::STATUS_ERROR) {
         return assumption_refs;
     }
     for evidence_ref in refs.evidence {
@@ -177,12 +177,10 @@ fn resolve_closure_hash(
 ) -> CacheResult<String> {
     match dependency_closure_hash {
         Some(hash) => Ok(hash),
-        None => {
-            molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("eval-cache-cli-closure", vec![
-                molten::preserves_rail::string(operation),
-                super::super::io::preserves_sequence_strings(dependencies),
-            ]))
-        }
+        None => molten::codec::canonical_hash(&molten::codec::record("eval-cache-cli-closure", vec![
+            molten::codec::string(operation),
+            super::super::io::preserves_sequence_strings(dependencies),
+        ])),
     }
 }
 
@@ -194,10 +192,10 @@ fn emit_put_result(
     put: &EvalCachePut,
 ) -> CacheResult<()> {
     if let Some(path) = key_out {
-        super::super::io::write_file(path, &molten::preserves_rail::to_text(&put.key.value)?)?;
+        super::super::io::write_file(path, &molten::codec::to_text(&put.key.value)?)?;
     }
     if let Some(path) = value_out {
-        super::super::io::write_file(path, &molten::preserves_rail::to_text(&put.value.value)?)?;
+        super::super::io::write_file(path, &molten::codec::to_text(&put.value.value)?)?;
     }
     super::super::io::emit_named_receipt(receipt_out, "eval cache receipt", &put.receipt_value)?;
     println!(

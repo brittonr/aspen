@@ -24,7 +24,7 @@ fn live_loopback_commits_real_receiver_registry_and_detached_evidence_denies_tam
         .unwrap();
     let accepted = super::receipt::verify(&adapter, &context, &bytes).unwrap();
     assert_eq!(
-        crate::ledger::read_artifact_with_root(&root.ledger_store().unwrap(), &accepted.artifact_ref).unwrap(),
+        crate::journal::read_artifact_with_root(&root.ledger_store().unwrap(), &accepted.artifact_ref).unwrap(),
         super::setup::profiles::artifact()
     );
     let detached = crate::test_support::ProcessWorkspace::new("federation-public-only-offline-verifier").unwrap();
@@ -57,31 +57,27 @@ fn assert_tampered_bundles_rejected(
     context: &super::receipt::PublicContext,
     bytes: &[u8],
 ) {
-    let original = crate::preserves_rail::parse_canonical_bytes(bytes).unwrap();
+    let original = crate::codec::parse_canonical_bytes(bytes).unwrap();
     let outer = original.collect_simple_record("federation-detached-bundle-v1", Some(2)).unwrap();
-    let body = crate::preserves_rail::value_to_iovalue(&outer[0]);
-    let seal = crate::preserves_rail::value_to_iovalue(&outer[1]);
+    let body = crate::codec::value_to_iovalue(&outer[0]);
+    let seal = crate::codec::value_to_iovalue(&outer[1]);
     for (index, label) in [
         (9, "altered-content"),
         (8, "altered-import-receipt"),
         (6, "altered-content-receipt"),
         (10, "altered-supervised-admission"),
     ] {
-        let altered =
-            replace(&body, "federation-detached-evidence-v1", index, crate::preserves_rail::record(label, Vec::new()));
-        let changed = crate::preserves_rail::record("federation-detached-bundle-v1", vec![altered, seal.clone()]);
-        assert!(
-            super::receipt::verify(adapter, context, &crate::preserves_rail::canonical_bytes(&changed).unwrap())
-                .is_err()
-        );
+        let altered = replace(&body, "federation-detached-evidence-v1", index, crate::codec::record(label, Vec::new()));
+        let changed = crate::codec::record("federation-detached-bundle-v1", vec![altered, seal.clone()]);
+        assert!(super::receipt::verify(adapter, context, &crate::codec::canonical_bytes(&changed).unwrap()).is_err());
     }
     let signed = seal.collect_simple_record("federation-wire-v1", Some(6)).unwrap();
     let signature = signed[5].collect_sequence().unwrap();
-    let mut signature = signature.iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
-    signature[0] = crate::preserves_rail::u64_value(signature[0].as_u64().unwrap().unwrap() ^ 1);
-    let bad_seal = replace(&seal, "federation-wire-v1", 5, crate::preserves_rail::sequence(signature));
-    let bad = crate::preserves_rail::record("federation-detached-bundle-v1", vec![body, bad_seal]);
-    assert!(super::receipt::verify(adapter, context, &crate::preserves_rail::canonical_bytes(&bad).unwrap()).is_err());
+    let mut signature = signature.iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
+    signature[0] = crate::codec::u64_value(signature[0].as_u64().unwrap().unwrap() ^ 1);
+    let bad_seal = replace(&seal, "federation-wire-v1", 5, crate::codec::sequence(signature));
+    let bad = crate::codec::record("federation-detached-bundle-v1", vec![body, bad_seal]);
+    assert!(super::receipt::verify(adapter, context, &crate::codec::canonical_bytes(&bad).unwrap()).is_err());
 }
 
 // r[verify molten.federated_pull_runtime.receiver_pull]
@@ -124,14 +120,14 @@ fn distinct_os_processes_reject_actual_malicious_signed_responses_before_registr
 fn assert_registry_absent(receiver: &std::path::Path) {
     let root = crate::node_state::DirectoryRoot::open_existing(receiver).unwrap();
     let registry = root.ledger_store().unwrap();
-    let head = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact()).unwrap();
+    let head = crate::codec::canonical_hash(&super::setup::profiles::artifact()).unwrap();
     let path = crate::local_store::Locator::parse(&format!(
         "content/blake3_{}.bin",
-        crate::preserves_rail::content_ref_hex(&head).unwrap()
+        crate::codec::content_ref_hex(&head).unwrap()
     ))
     .unwrap();
     assert!(!registry.root().try_exists(&path).unwrap());
-    assert!(crate::ledger::read_artifact_with_root(&registry, &head).is_err());
+    assert!(crate::journal::read_artifact_with_root(&registry, &head).is_err());
 }
 
 // r[verify molten.federated_pull_runtime.receiver_pull]
@@ -143,9 +139,9 @@ fn distinct_os_processes_commit_signed_admitted_receiver_artifact() {
         std::env::var_os("MOLTEN_FIXTURE_BINARY").expect("set MOLTEN_FIXTURE_BINARY to the actual molten CLI binary");
     super::distinct_process(&input(&workspace), std::path::Path::new(&binary)).unwrap();
     let root = crate::node_state::DirectoryRoot::open_existing(&workspace.join("receiver")).unwrap();
-    let head = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact()).unwrap();
+    let head = crate::codec::canonical_hash(&super::setup::profiles::artifact()).unwrap();
     assert_eq!(
-        crate::ledger::read_artifact_with_root(&root.ledger_store().unwrap(), &head).unwrap(),
+        crate::journal::read_artifact_with_root(&root.ledger_store().unwrap(), &head).unwrap(),
         super::setup::profiles::artifact()
     );
 }
@@ -156,9 +152,9 @@ fn replace(
     replacement: preserves::IOValue,
 ) -> preserves::IOValue {
     let fields = value.collect_simple_record(label, None).unwrap();
-    let mut fields = fields.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
+    let mut fields = fields.fields_iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
     fields[index] = replacement;
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 fn input(root: &std::path::Path) -> super::RunInput {
     super::RunInput {

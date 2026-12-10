@@ -47,14 +47,14 @@ pub(super) fn execute(input: LocalInput<'_>) -> Result<LocalResult> {
 }
 
 fn prepare<'a>(input: LocalInput<'a>) -> Result<State<'a>> {
-    let request = molten::job_dag::parse_job_worker_request_value(input.request_value)?;
+    let request = molten::workload::parse_job_worker_request_value(input.request_value)?;
     let request_ref = request.request_ref.clone();
     let lease_key = input.lease_key.map(str::to_string).unwrap_or_else(|| format!("lock:job-worker:{request_ref}"));
     let refs = coordination_refs(&input, &request, &request_ref)?;
-    let manifest_value = molten::coordination::coordination_fixture_manifest_value()?;
-    let runtime = molten::coordination::new_coordination_runtime(
+    let manifest_value = molten::orchestration::coordination_fixture_manifest_value()?;
+    let runtime = molten::orchestration::new_coordination_runtime(
         &manifest_value,
-        molten::coordination::CoordinationClock::live()?,
+        molten::orchestration::CoordinationClock::live()?,
     )?;
     let manifest_ref = runtime.manifest.manifest_ref.clone();
     let mut evidence_values =
@@ -78,8 +78,8 @@ fn prepare<'a>(input: LocalInput<'a>) -> Result<State<'a>> {
 
 fn enqueue_pair(state: &mut State<'_>) -> Result<EnqueueResults> {
     let enqueue_request = coordination_request(RequestInput {
-        service: molten::coordination::SERVICE_QUEUE,
-        operation: molten::coordination::OP_ENQUEUE,
+        service: molten::orchestration::SERVICE_QUEUE,
+        operation: molten::orchestration::OP_ENQUEUE,
         key: state.input.queue_key,
         client_session: state.input.scheduler_session,
         operation_label: "worker-schedule-enqueue",
@@ -89,9 +89,9 @@ fn enqueue_pair(state: &mut State<'_>) -> Result<EnqueueResults> {
         )])),
         refs: &state.refs,
     })?;
-    let enqueue = molten::coordination::apply_coordination_request(&mut state.runtime, &enqueue_request)?;
+    let enqueue = molten::orchestration::apply_coordination_request(&mut state.runtime, &enqueue_request)?;
     push_result(&enqueue, &mut state.evidence_values, &mut state.receipt_refs, &mut state.assertion_refs)?;
-    let enqueue_duplicate = molten::coordination::apply_coordination_request(&mut state.runtime, &enqueue_request)?;
+    let enqueue_duplicate = molten::orchestration::apply_coordination_request(&mut state.runtime, &enqueue_request)?;
     push_result(&enqueue_duplicate, &mut state.evidence_values, &mut state.receipt_refs, &mut state.assertion_refs)?;
     Ok(EnqueueResults {
         enqueue,

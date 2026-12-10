@@ -12,7 +12,7 @@ struct ChainPublishFixture {
     ledger: PathBuf,
     destination: PathBuf,
     iroh_store: PathBuf,
-    chain: molten::evidence_chain::ChainScope,
+    chain: molten::lineage::ChainScope,
     head_ref: String,
 }
 
@@ -20,7 +20,7 @@ fn chain_publish_fixture(dir: &Path) -> ChainPublishFixture {
     let ledger = dir.join("ledger-source");
     let destination = dir.join("ledger-destination");
     let iroh_store = dir.join("chain-iroh");
-    let chain = molten::evidence_chain::ChainScope::new("cli-chain", "artifact", "epoch");
+    let chain = molten::lineage::ChainScope::new("cli-chain", "artifact", "epoch");
     let payload_ref = import_chain_payload(&ledger);
     let link_ref = append_genesis_chain_link(&ledger, &chain, payload_ref);
     ChainPublishFixture {
@@ -33,21 +33,21 @@ fn chain_publish_fixture(dir: &Path) -> ChainPublishFixture {
 }
 
 fn import_chain_payload(ledger: &Path) -> String {
-    let payload_value = molten::preserves_rail::record("cli-chain-payload", vec![molten::preserves_rail::string("ok")]);
-    molten::ledger::import_artifact(ledger, &payload_value).expect("import chain payload").artifact_ref
+    let payload_value = molten::codec::record("cli-chain-payload", vec![molten::codec::string("ok")]);
+    molten::journal::import_artifact(ledger, &payload_value).expect("import chain payload").artifact_ref
 }
 
-fn append_genesis_chain_link(ledger: &Path, chain: &molten::evidence_chain::ChainScope, payload_ref: String) -> String {
-    let input = molten::evidence_chain::ChainLinkInput::genesis(
+fn append_genesis_chain_link(ledger: &Path, chain: &molten::lineage::ChainScope, payload_ref: String) -> String {
+    let input = molten::lineage::ChainLinkInput::genesis(
         chain.clone(),
-        molten::evidence_chain::ChainPayload::new("cli-chain-payload", payload_ref, "molten.test.payload.v1"),
+        molten::lineage::ChainPayload::new("cli-chain-payload", payload_ref, "molten.test.payload.v1"),
         Vec::new(),
-        molten::evidence_chain::ChainProducer::new("node:cli", test_ref("producer-key")),
+        molten::lineage::ChainProducer::new("node:cli", test_ref("producer-key")),
         test_ref("genesis-input"),
     );
-    let link_value = molten::evidence_chain::chain_link_value(&input).expect("encode chain link");
-    let link = molten::evidence_chain::parse_chain_link(&link_value).expect("parse chain link");
-    molten::evidence_chain::append_chain_link(ledger, &link_value).expect("append chain link");
+    let link_value = molten::lineage::chain_link_value(&input).expect("encode chain link");
+    let link = molten::lineage::parse_chain_link(&link_value).expect("parse chain link");
+    molten::lineage::append_chain_link(ledger, &link_value).expect("append chain link");
     link.link_ref
 }
 
@@ -79,7 +79,7 @@ fn fetch_chain_segment(dir: &Path, fixture: ChainPublishFixture, bundle_ref: Str
         receipt_out: Some(dir.join("chain-fetch.preserves")),
     })
     .expect("fetch chain segment");
-    let entries = molten::ledger::list_artifacts(&fixture.destination).expect("list destination ledger");
+    let entries = molten::journal::list_artifacts(&fixture.destination).expect("list destination ledger");
     assert!(entries.iter().any(|entry| entry.artifact_kind == "chain-link"));
     assert!(entries.iter().any(|entry| entry.artifact_kind == "iroh-chain-exchange-receipt"));
 }

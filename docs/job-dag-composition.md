@@ -108,7 +108,7 @@ or effect authority is invented.
 
 ## Captured Nickel authoring library
 
-`molten::job_dag::lower_captured_nickel_job(CapturedNickelJobInput)` is the supported
+`molten::workload::lower_captured_nickel_job(CapturedNickelJobInput)` is the supported
 Linux library route. It evaluates source construction, exports closed JSON,
 lowers it to canonical Preserves and calls the normal JobDag parser. Callers can
 then use `plan_job_dag`, `install_job_dag` and `run_job_dag` normally. Lowering and
@@ -174,7 +174,7 @@ text is discarded instead of publishing source/secret-bearing diagnostics.
 The opt-in `job-dag-construction` feature consumes Choregraph's versioned
 `choregraph.graph-construction.v1` library (Choregraph `c3577352`,
 [#6](https://github.com/OnixResearch/choregraph/issues/6)) through
-`molten::job_dag::lower_constructed_nickel_job`. The default build does not
+`molten::workload::lower_constructed_nickel_job`. The default build does not
 include it.
 
 - **Capture.** The caller supplies a logical entry and immutable author modules.

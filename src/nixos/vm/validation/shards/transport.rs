@@ -38,12 +38,12 @@ pub(super) fn cross_node_transport(
     let mut sends = Vec::with_capacity(values.len());
     let mut receives = Vec::with_capacity(values.len());
     for value in values {
-        if let Ok(send) = crate::node_daemon::parse_control_live_send_receipt(value) {
+        if let Ok(send) = crate::daemon_core::parse_control_live_send_receipt(value) {
             sends.push(send);
         } else if let Some(receive) = parse_live_receive(value)? {
             receives.push(receive);
         } else {
-            let reference = crate::preserves_rail::canonical_hash(value)?;
+            let reference = crate::codec::canonical_hash(value)?;
             push_diagnostic(diagnostics, format!("vm-shard-transport-receipt-not-canonical:{reference}"))?;
         }
     }
@@ -84,7 +84,7 @@ pub(super) fn parse_live_receive(value: &IoValue) -> Result<Option<LiveReceive>>
     }
     let schema = required_string(&fields[0], "live transport schema").ok();
     let operation = required_record_string(&fields[LIVE_TRANSPORT_OPERATION_INDEX], "operation", "live operation").ok();
-    let is_receive = schema.as_deref() == Some(crate::preserves_rail::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA)
+    let is_receive = schema.as_deref() == Some(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA)
         && operation.as_deref() == Some("receive");
     if !is_receive {
         return Ok(None);
@@ -96,7 +96,7 @@ pub(super) fn parse_live_receive(value: &IoValue) -> Result<Option<LiveReceive>>
         return Ok(None);
     };
     Ok(Some(LiveReceive {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         node_id,
         envelope_ref,

@@ -4,16 +4,16 @@ pub const SCHEMA: &str = "molten.collaboration-scope.v1";
 pub const MAX_RECORD_BYTES: u64 = 4 * 1024 * 1024;
 
 fn text(value: &str) -> preserves::IOValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 fn number(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 fn record(label: &'static str, values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, values)
+    crate::codec::record(label, values)
 }
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 fn optional(value: Option<&str>) -> preserves::IOValue {
     record("optional", value.into_iter().map(text).collect())
@@ -91,9 +91,9 @@ pub fn state_value(state: &State) -> preserves::IOValue {
     ])
 }
 
-pub fn validated_state_ref(state: &State) -> crate::error::Result<StateRef> {
+pub fn validated_state_ref(state: &State) -> crate::failures::Result<StateRef> {
     validate_state(state).map_err(denied)?;
-    StateRef::new(crate::preserves_rail::canonical_hash(&state_value(state))?).map_err(|_| denied(Denial::Domain))
+    StateRef::new(crate::codec::canonical_hash(&state_value(state))?).map_err(|_| denied(Denial::Domain))
 }
 
 pub fn mutation_value(mutation: &Mutation) -> preserves::IOValue {
@@ -131,9 +131,8 @@ pub fn mutation_request_value(request: &MutationRequest) -> preserves::IOValue {
     ])
 }
 
-pub fn mutation_request_ref(request: &MutationRequest) -> crate::error::Result<RequestRef> {
-    RequestRef::new(crate::preserves_rail::canonical_hash(&mutation_request_value(request))?)
-        .map_err(|_| denied(Denial::Domain))
+pub fn mutation_request_ref(request: &MutationRequest) -> crate::failures::Result<RequestRef> {
+    RequestRef::new(crate::codec::canonical_hash(&mutation_request_value(request))?).map_err(|_| denied(Denial::Domain))
 }
 
 pub fn audience_value(request: &AudienceRequest) -> preserves::IOValue {
@@ -156,9 +155,8 @@ pub fn audience_value(request: &AudienceRequest) -> preserves::IOValue {
     ])
 }
 
-pub fn audience_request_ref(request: &AudienceRequest) -> crate::error::Result<RequestRef> {
-    RequestRef::new(crate::preserves_rail::canonical_hash(&audience_value(request))?)
-        .map_err(|_| denied(Denial::Domain))
+pub fn audience_request_ref(request: &AudienceRequest) -> crate::failures::Result<RequestRef> {
+    RequestRef::new(crate::codec::canonical_hash(&audience_value(request))?).map_err(|_| denied(Denial::Domain))
 }
 
 pub fn decision_value(fact: &AuthorityDecision) -> preserves::IOValue {
@@ -187,9 +185,8 @@ pub fn snapshot_value(snapshot: &ScopeAdmissionSnapshot) -> preserves::IOValue {
     ])
 }
 
-pub fn snapshot_ref(snapshot: &ScopeAdmissionSnapshot) -> crate::error::Result<SnapshotRef> {
-    SnapshotRef::new(crate::preserves_rail::canonical_hash(&snapshot_value(snapshot))?)
-        .map_err(|_| denied(Denial::Domain))
+pub fn snapshot_ref(snapshot: &ScopeAdmissionSnapshot) -> crate::failures::Result<SnapshotRef> {
+    SnapshotRef::new(crate::codec::canonical_hash(&snapshot_value(snapshot))?).map_err(|_| denied(Denial::Domain))
 }
 
 pub fn status_value(state: &State, state_ref: &StateRef) -> preserves::IOValue {
@@ -216,7 +213,7 @@ pub fn status_value(state: &State, state_ref: &StateRef) -> preserves::IOValue {
     ])
 }
 
-pub(crate) fn denied(denial: Denial) -> crate::error::Failure {
+pub(crate) fn denied(denial: Denial) -> crate::failures::Failure {
     let class = match denial {
         Denial::Bound => "bound",
         Denial::Domain => "domain",
@@ -231,5 +228,5 @@ pub(crate) fn denied(denial: Denial) -> crate::error::Failure {
         Denial::Uncertain => "uncertain",
         Denial::Partition => "partition",
     };
-    crate::error::Failure::invalid_harness(format!("collaboration-scope/{class}"))
+    crate::failures::Failure::invalid_harness(format!("collaboration-scope/{class}"))
 }

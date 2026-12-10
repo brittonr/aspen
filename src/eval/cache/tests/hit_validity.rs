@@ -185,7 +185,7 @@ pub(super) fn policy_aware_cache_keys_and_hit_freshness_bind_admission_context()
         ..changed_handler_input
     });
     assert_eq!(compatible_profile.decision, "pass");
-    let missing_evidence = crate::eval_cache::put(
+    let missing_evidence = crate::memo::put(
         &root,
         &KeyInput {
             evidence_refs: Vec::new(),

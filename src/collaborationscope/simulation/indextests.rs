@@ -16,13 +16,16 @@ impl CommittedBatchHandler for DropsNoopBatches {
     fn restore_snapshot(
         &mut self,
         snapshot: &crate::fabric_consistency::raft::SnapshotRestore,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.0.restore_snapshot(snapshot)
     }
 
-    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(
+        &mut self,
+        batch: &crate::fabric_consistency::raft::CommittedBatch,
+    ) -> crate::failures::Result<String> {
         if batch.commands.is_empty() {
-            return crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("dropped-noop-batch", vec![]));
+            return crate::codec::canonical_hash(&crate::codec::record("dropped-noop-batch", vec![]));
         }
         self.0.apply_batch(batch)
     }
@@ -73,7 +76,7 @@ impl<H: CommittedBatchHandler> Cluster<H> {
         application: impl Fn(&mut H) -> &mut Application,
         term: u64,
         label: &str,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let applied_index = self.port.last_applied_index();
         let scope = application(self.port.handler_mut());
         let current = raft_current(scope, applied_index, term);

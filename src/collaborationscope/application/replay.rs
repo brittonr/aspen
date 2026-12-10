@@ -26,19 +26,18 @@ impl basalt::ucan::HolderInvocationReplayAdmission for NonceLedger {
         &self,
         candidate: &basalt::ucan::HolderInvocationReplayCandidate<'_>,
     ) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
-        let audience =
-            crate::preserves_rail::record("collaboration-replay-audience-v1", vec![crate::preserves_rail::string(
-                candidate.audience().as_str(),
-            )]);
-        let audience_ref = crate::preserves_rail::canonical_hash(&audience)
-            .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
-        let nonce_ref = crate::preserves_rail::content_ref_from_bytes(candidate.nonce().as_bytes());
-        let key = crate::preserves_rail::record("collaboration-replay-key-v1", vec![
-            crate::preserves_rail::string(audience_ref),
-            crate::preserves_rail::string(nonce_ref),
+        let audience = crate::codec::record("collaboration-replay-audience-v1", vec![crate::codec::string(
+            candidate.audience().as_str(),
+        )]);
+        let audience_ref =
+            crate::codec::canonical_hash(&audience).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
+        let nonce_ref = crate::codec::content_ref_from_bytes(candidate.nonce().as_bytes());
+        let key = crate::codec::record("collaboration-replay-key-v1", vec![
+            crate::codec::string(audience_ref),
+            crate::codec::string(nonce_ref),
         ]);
-        let key_ref = crate::preserves_rail::canonical_hash(&key)
-            .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
+        let key_ref =
+            crate::codec::canonical_hash(&key).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
         let digest = format!("blake3:{}", blake3::Hash::from(*candidate.request_digest().as_bytes()));
         self.reserve(&key_ref, &digest)
     }

@@ -1,4 +1,4 @@
-//! Retention, custody, pin, and GC planning (`molten::custody`, alias `molten::retention`).
+//! Retention, custody, pin, and GC planning (`molten::custody`, alias `molten::custody`).
 //!
 //! The decisions and canonical artifacts live in the `no_std` kernel `molten_retention_core`. This
 //! module is its shell: the capability-rooted store behind the kernel read port

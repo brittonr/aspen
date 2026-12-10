@@ -2,7 +2,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn destructive_admission_rejects_unreconciled_remote_clearance() {

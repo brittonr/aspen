@@ -5,7 +5,7 @@ pub trait InventoryPort {
         peer: &molten_core::federation::PeerHint,
         generation: u64,
         now: u64,
-    ) -> crate::error::Result<crate::mesh::envelope::network::VerifiedRecord>;
+    ) -> crate::failures::Result<crate::mesh::envelope::network::VerifiedRecord>;
 }
 pub struct TickInput<'a> {
     pub durable: &'a crate::node_state::Scope,
@@ -20,7 +20,7 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
     clock: &mut T,
     inventory: &mut P,
     input: TickInput<'_>,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     service.require_running()?;
     if input.generation != service.host.state().generation.get()
         || !service
@@ -36,7 +36,7 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
     let mut now = clock.now_ticks().map_err(|error| invalid(&error.to_string()))?;
     let path = crate::node_state::RelativePath::parse("federation-schedule.preserves")?;
     if input.durable.try_exists(&path)? {
-        let value = crate::preserves_rail::parse_canonical_bytes(&input.durable.read(&path, 1024)?)?;
+        let value = crate::codec::parse_canonical_bytes(&input.durable.read(&path, 1024)?)?;
         let fields = value
             .collect_simple_record("federation-schedule-v1", Some(3))
             .ok_or_else(|| invalid("malformed periodic checkpoint"))?;
@@ -56,12 +56,12 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
     let next = now
         .checked_add(service.manifest.bounds().query_interval)
         .ok_or_else(|| invalid("periodic tick overflow"))?;
-    let value = crate::preserves_rail::record("federation-schedule-v1", vec![
-        crate::preserves_rail::string(service.manifest.manifest_ref()),
-        crate::preserves_rail::u64_value(input.generation),
-        crate::preserves_rail::u64_value(next),
+    let value = crate::codec::record("federation-schedule-v1", vec![
+        crate::codec::string(service.manifest.manifest_ref()),
+        crate::codec::u64_value(input.generation),
+        crate::codec::u64_value(next),
     ]);
-    input.durable.write(&path, &crate::preserves_rail::canonical_bytes(&value)?)?;
+    input.durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
     expire(service, now, input.durable)?;
     let peers = service.manifest.peers().to_vec();
     let mut evidence = Vec::with_capacity(peers.len());
@@ -86,14 +86,14 @@ pub fn tick<T: crate::fabric_time::TimerClockAdapter, P: InventoryPort>(
     }
     Ok(evidence)
 }
-fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::Scope) -> crate::error::Result<()> {
+fn expire(service: &mut super::Service, now: u64, durable: &crate::node_state::Scope) -> crate::failures::Result<()> {
     let expired: Vec<_> = service.active.values().filter(|session| now > session.plan.deadline).cloned().collect();
     for mut session in expired {
         let denial = super::status::terminal_denial(&session.session_ref, session.generation, "deadline", now)?;
-        let reference = crate::preserves_rail::canonical_hash(&denial)?;
+        let reference = crate::codec::canonical_hash(&denial)?;
         let slot = service.status_slot()?;
         let path = crate::node_state::RelativePath::parse(&format!("federation-terminal-{slot}.preserves"))?;
-        durable.write(&path, &crate::preserves_rail::canonical_bytes(&denial)?)?;
+        durable.write(&path, &crate::codec::canonical_bytes(&denial)?)?;
         session = molten_core::federation::advance_session(
             &session,
             &molten_core::federation::SessionEvent::Denied {
@@ -114,12 +114,12 @@ fn retain_denial(
     peer: &str,
     now: u64,
     durable: &crate::node_state::Scope,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let value = super::status::terminal_denial(peer, service.manifest.generation(), "inventory-rejected", now)?;
     let path = crate::node_state::RelativePath::parse(&format!("federation-denial-{}.preserves", &peer[7..]))?;
-    durable.write(&path, &crate::preserves_rail::canonical_bytes(&value)?)?;
-    crate::preserves_rail::canonical_hash(&value)
+    durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
+    crate::codec::canonical_hash(&value)
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

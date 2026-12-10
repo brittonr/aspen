@@ -7,7 +7,7 @@ use super::*;
 /// identities, and the repair non-claims. A status without the
 /// bytes-not-authority claim is refused: recovered bytes never make a replica
 /// the current placement and never decide which head is authoritative.
-pub fn canonical_operator_status(view: &OperatorStatusView) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_operator_status(view: &OperatorStatusView) -> crate::failures::Result<CanonicalReplicationRecord> {
     validate_operator_status(view)?;
     canonical(
         "operator-status",
@@ -36,19 +36,19 @@ const REPAIR_COMPLETE: &str = "complete";
 const REPAIR_INCOMPLETE: &str = "incomplete";
 const REPAIR_BYTES_NOT_AUTHORITY: &str = "repair-recovered-bytes-are-not-authority";
 
-fn validate_operator_status(view: &OperatorStatusView) -> crate::error::Result<()> {
+fn validate_operator_status(view: &OperatorStatusView) -> crate::failures::Result<()> {
     if view.repair_completeness != REPAIR_COMPLETE && view.repair_completeness != REPAIR_INCOMPLETE {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication operator status repair completeness is outside the closed vocabulary",
         ));
     }
     if view.repair_completeness == REPAIR_INCOMPLETE && view.repair_unrecoverable.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication operator status incomplete repair must name the unrecoverable identities",
         ));
     }
     if !view.repair_non_claims.iter().any(|claim| claim == REPAIR_BYTES_NOT_AUTHORITY) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication operator status must carry the bytes-not-authority non-claim",
         ));
     }

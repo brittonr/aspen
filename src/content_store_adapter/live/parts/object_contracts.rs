@@ -16,14 +16,14 @@ pub(super) fn retain_receipt(name: &str, value: &preserves::IOValue) {
         namespace
             .write(
                 &crate::node_state::RelativePath::parse(name).expect("receipt locator"),
-                &crate::preserves_rail::canonical_bytes(value).expect("canonical receipt"),
+                &crate::codec::canonical_bytes(value).expect("canonical receipt"),
             )
             .expect("retain actual observation");
     }
 }
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn fixture(operation: ContentOperation) -> (ContentAdapterProfile, ObjectPublication, ContentCommand) {
@@ -57,7 +57,7 @@ fn fixture(operation: ContentOperation) -> (ContentAdapterProfile, ObjectPublica
             policy_refs: vec![reference("policy")],
             evidence_refs: vec![reference("evidence")],
             chunks: vec![ContentChunkDescriptor {
-                chunk_ref: crate::chunk_store::hash_chunk(b"hello", 5),
+                chunk_ref: crate::blocks::hash_chunk(b"hello", 5),
                 length: 5,
                 position: 0,
                 transform: "identity".to_string(),
@@ -192,29 +192,29 @@ async fn live_command_conformance_emits_canonical_receipt() {
         delete_chunk(&mut client, &retention, &publication.keys[0], chunk_ref, None).await.is_err(),
         "unprotect is not deletion authority"
     );
-    let value = crate::preserves_rail::record("content-store-object-conformance-v1", vec![
-        crate::preserves_rail::string(&put.state.artifact_ref),
-        crate::preserves_rail::string(&get.state.artifact_ref),
-        crate::preserves_rail::string(
+    let value = crate::codec::record("content-store-object-conformance-v1", vec![
+        crate::codec::string(&put.state.artifact_ref),
+        crate::codec::string(&get.state.artifact_ref),
+        crate::codec::string(
             bind_command(&profile, &publication.manifest, &put_command, 0, 0).expect("put digest").artifact_ref,
         ),
-        crate::preserves_rail::string(
+        crate::codec::string(
             bind_command(&profile, &publication.manifest, &get_command, 0, 0).expect("get digest").artifact_ref,
         ),
-        crate::preserves_rail::u64_value(summary.remote_count as u64),
-        crate::preserves_rail::u64_value(summary.local_count as u64),
-        crate::preserves_rail::u64_value(summary.remote_p50_micros),
-        crate::preserves_rail::u64_value(summary.remote_p99_micros),
-        crate::preserves_rail::u64_value(summary.local_p50_micros),
-        crate::preserves_rail::u64_value(summary.local_p99_micros),
-        crate::preserves_rail::u64_value(client.local_tier_bytes()),
-        crate::preserves_rail::u64_value(client.local_tier_capacity()),
-        crate::preserves_rail::u64_value(budget.minimum_verified_bytes_per_second),
-        crate::preserves_rail::u64_value(budget.max_rebuild_seconds),
-        crate::preserves_rail::string(client.remote_policy().endpoint_resolution),
-        crate::preserves_rail::string(client.remote_policy().credential_refresh),
-        crate::preserves_rail::string("protected-remote-lifecycle-loss-observed-with-local-copy-retained"),
-        crate::preserves_rail::string("local-s3-fixture-only-no-speedup-or-production-durability-claim"),
+        crate::codec::u64_value(summary.remote_count as u64),
+        crate::codec::u64_value(summary.local_count as u64),
+        crate::codec::u64_value(summary.remote_p50_micros),
+        crate::codec::u64_value(summary.remote_p99_micros),
+        crate::codec::u64_value(summary.local_p50_micros),
+        crate::codec::u64_value(summary.local_p99_micros),
+        crate::codec::u64_value(client.local_tier_bytes()),
+        crate::codec::u64_value(client.local_tier_capacity()),
+        crate::codec::u64_value(budget.minimum_verified_bytes_per_second),
+        crate::codec::u64_value(budget.max_rebuild_seconds),
+        crate::codec::string(client.remote_policy().endpoint_resolution),
+        crate::codec::string(client.remote_policy().credential_refresh),
+        crate::codec::string("protected-remote-lifecycle-loss-observed-with-local-copy-retained"),
+        crate::codec::string("local-s3-fixture-only-no-speedup-or-production-durability-claim"),
     ]);
     let root = std::env::var("MOLTEN_CONTENT_RECEIPT_DIR").expect("receipt directory");
     let namespace = crate::node_state::Scope::open_existing(
@@ -225,7 +225,7 @@ async fn live_command_conformance_emits_canonical_receipt() {
     namespace
         .write(
             &crate::node_state::RelativePath::parse("object-conformance.preserves").expect("locator"),
-            &crate::preserves_rail::canonical_bytes(&value).expect("canonical receipt"),
+            &crate::codec::canonical_bytes(&value).expect("canonical receipt"),
         )
         .expect("persist actual receipt");
 }

@@ -40,7 +40,7 @@ fn digest(byte: char) -> String {
 }
 
 fn manifest() -> TestResult<Manifest> {
-    let content_ref = molten::preserves_rail::content_ref_from_bytes(PAYLOAD);
+    let content_ref = molten::codec::content_ref_from_bytes(PAYLOAD);
     Ok(Manifest {
         service_id: "content-replication-multiprocess".to_string(),
         generation: GENERATION,

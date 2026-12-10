@@ -5,7 +5,7 @@ pub struct LocalRuntimeReadback {
     pub activation_ref: String,
     pub runtime: RuntimeState,
     pub history: Vec<molten_preserves_core::model::PackedValue>,
-    pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
+    pub unresolved_effects: Vec<crate::engine::RuntimeEvent>,
     pub canonical_image: Vec<u8>,
 }
 
@@ -31,34 +31,32 @@ pub fn read_local_logical_runtime(root: &DirectoryRoot) -> Result<LocalRuntimeRe
         let bytes = projections
             .get(&component.kind)
             .ok_or_else(|| Failure::invalid_harness("active inventory missing"))?;
-        if crate::preserves_rail::content_ref_from_bytes(bytes) != component.identity {
+        if crate::codec::content_ref_from_bytes(bytes) != component.identity {
             return Err(Failure::invalid_harness("active runtime component identity changed"));
         }
     }
     let activation = store
         .read("activation")?
         .ok_or_else(|| Failure::invalid_harness("active runtime activation missing"))?;
-    let decoded = crate::preserves_rail::strict_canonical_decode(&activation)?;
-    let fields = crate::preserves_rail::simple_record_fields(&decoded.value, "runtime-spine-activation-v1", 6)?;
+    let decoded = crate::codec::strict_canonical_decode(&activation)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, "runtime-spine-activation-v1", 6)?;
     let generation = fields[4]
         .as_u64()
         .ok_or_else(|| Failure::invalid_harness("activation generation missing"))?
         .map_err(store_error)?;
-    if crate::preserves_rail::required_string_field(&fields[0], "activation descriptor")? != canonical.artifact_ref
-        || crate::preserves_rail::required_string_field(&fields[1], "activation destination")?
+    if crate::codec::required_string_field(&fields[0], "activation descriptor")? != canonical.artifact_ref
+        || crate::codec::required_string_field(&fields[1], "activation destination")?
             != super::super::local::destination_identity(root)?
-        || crate::preserves_rail::required_string_field(&fields[2], "activation runtime state")?
-            != image.snapshot.snapshot_ref()
-        || crate::preserves_rail::required_string_field(&fields[5], "activation effects")?
-            != "unresolved-effects-not-dispatched"
+        || crate::codec::required_string_field(&fields[2], "activation runtime state")? != image.snapshot.snapshot_ref()
+        || crate::codec::required_string_field(&fields[5], "activation effects")? != "unresolved-effects-not-dispatched"
         || generation == 0
     {
         return Err(Failure::invalid_harness("activation readback binding differs from reconstructed runtime"));
     }
-    crate::preserves_rail::required_content_ref_string(&fields[3], "activation admission")?;
+    crate::codec::required_content_ref_string(&fields[3], "activation admission")?;
     Ok(LocalRuntimeReadback {
         descriptor_ref: canonical.artifact_ref,
-        activation_ref: crate::preserves_rail::content_ref_from_bytes(&activation),
+        activation_ref: crate::codec::content_ref_from_bytes(&activation),
         runtime: RuntimeState::from_snapshot(image.snapshot)?,
         history: image.history,
         unresolved_effects: image.unresolved_effects,

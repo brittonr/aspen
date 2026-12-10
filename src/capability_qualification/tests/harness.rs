@@ -67,13 +67,13 @@ fn stale_gate_wrong_fixed_scenario_and_generic_success_are_rejected() {
     .expect("wrong scenario fixture");
     assert!(validate(&source, &wrong_suite, &subject).is_err());
     let wrong_gate = execution_value(&subject, Scenario::GrantedSend, &source.binding_ref, ExecutionArtifacts {
-        validation: crate::preserves_rail::string("fake gate"),
+        validation: crate::codec::string("fake gate"),
         suite,
         artifact,
     })
     .expect("wrong gate fixture");
     assert!(validate(&source, &wrong_gate, &subject).is_err());
-    assert!(validate(&source, &crate::preserves_rail::record("generic-pass", vec![]), &subject).is_err());
+    assert!(validate(&source, &crate::codec::record("generic-pass", vec![]), &subject).is_err());
 }
 
 // r[verify molten.testing.capability_qualification.exact_evidence]
@@ -83,7 +83,7 @@ fn canonical_runtime_failure_is_retained_and_never_promoted() {
     for scenario in [Scenario::GrantedSend, Scenario::DurableRestartRecovery] {
         let suite = fixture(scenario).expect("suite");
         let failure =
-            crate::harness::suite_failure_value("execute", &invalid("bounded runtime failure control"), &suite)
+            crate::testbed::suite_failure_value("execute", &invalid("bounded runtime failure control"), &suite)
                 .expect("native failure");
         let subject = source.subject_for(scenario).expect("subject");
         let value = execution_value(subject, scenario, &source.binding_ref, ExecutionArtifacts {
@@ -117,8 +117,8 @@ fn repeated_actual_runtime_fixtures_have_identical_canonical_receipts() {
     let first = recorded(&source, gate.clone(), Scenario::GrantedSend);
     let second = recorded(&source, gate, Scenario::GrantedSend);
     assert_eq!(
-        crate::preserves_rail::canonical_bytes(&first).expect("canonical first"),
-        crate::preserves_rail::canonical_bytes(&second).expect("canonical second")
+        crate::codec::canonical_bytes(&first).expect("canonical first"),
+        crate::codec::canonical_bytes(&second).expect("canonical second")
     );
 }
 

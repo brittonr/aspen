@@ -1,4 +1,4 @@
-pub(super) fn bundle(bundle: &super::Bundle) -> crate::error::Result<()> {
+pub(super) fn bundle(bundle: &super::Bundle) -> crate::failures::Result<()> {
     if bundle.services.is_empty()
         || bundle.services.len() > super::MAX_SERVICES
         || bundle.replacements.len() > super::MAX_SERVICES
@@ -28,7 +28,7 @@ pub(super) fn bundle(bundle: &super::Bundle) -> crate::error::Result<()> {
     }
     let mut replacements = std::collections::BTreeSet::new();
     for replacement in &bundle.replacements {
-        crate::preserves_rail::ContentRef::parse(&replacement.previous_manifest_ref)?;
+        crate::codec::ContentRef::parse(&replacement.previous_manifest_ref)?;
         if !replacements.insert(&replacement.previous_manifest_ref) {
             return Err(super::wire::error("duplicate exact replacement admission"));
         }
@@ -45,7 +45,7 @@ pub(super) fn bundle(bundle: &super::Bundle) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn replacement_chains(bundle: &super::Bundle) -> crate::error::Result<()> {
+fn replacement_chains(bundle: &super::Bundle) -> crate::failures::Result<()> {
     // Every known manifest is a base service or a replacement, each bounded by `MAX_SERVICES`.
     let known_limit = super::MAX_SERVICES.saturating_mul(2);
     let mut known = std::collections::BTreeMap::new();
@@ -92,7 +92,7 @@ fn replacement_chains(bundle: &super::Bundle) -> crate::error::Result<()> {
 
 fn profile_capacity<'a>(
     inputs: impl Iterator<Item = (&'a crate::system_extension::NativeHostProfile, &'a str)>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut profiles = std::collections::BTreeMap::new();
     for (profile, member) in inputs {
         let (known, members) = profiles
@@ -109,7 +109,7 @@ fn profile_capacity<'a>(
     Ok(())
 }
 
-fn same_incarnation(original: &super::ExtensionInput, next: &super::ExtensionInput) -> crate::error::Result<()> {
+fn same_incarnation(original: &super::ExtensionInput, next: &super::ExtensionInput) -> crate::failures::Result<()> {
     if original.manifest.service_id != next.manifest.service_id
         || original.manifest.extension_id != next.manifest.extension_id
         || original.context.instance_id != next.context.instance_id
@@ -121,7 +121,7 @@ fn same_incarnation(original: &super::ExtensionInput, next: &super::ExtensionInp
     Ok(())
 }
 
-fn extension(input: &super::ExtensionInput) -> crate::error::Result<()> {
+fn extension(input: &super::ExtensionInput) -> crate::failures::Result<()> {
     relative(&input.artifact_path)?;
     relative(&input.storage_namespace)?;
     relative(&input.cache_namespace)?;
@@ -160,13 +160,13 @@ fn extension(input: &super::ExtensionInput) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn relative(value: &str) -> crate::error::Result<()> {
+fn relative(value: &str) -> crate::failures::Result<()> {
     molten_node_host::node_state::RelativePath::parse(value)
         .map_err(|error| super::wire::error(format!("invalid state-root relative path: {error}")))?;
     Ok(())
 }
 
-fn absolute(value: &std::path::Path) -> crate::error::Result<()> {
+fn absolute(value: &std::path::Path) -> crate::failures::Result<()> {
     if !value.is_absolute()
         || value
             .components()
@@ -179,7 +179,7 @@ fn absolute(value: &std::path::Path) -> crate::error::Result<()> {
 
 impl super::ExtensionInput {
     /// Reconstructs genuine canonical admission from the tier and actual port registry.
-    pub fn admit_manifest(&self) -> crate::error::Result<crate::system_extension::AdmittedManifest> {
+    pub fn admit_manifest(&self) -> crate::failures::Result<crate::system_extension::AdmittedManifest> {
         let tier = crate::fabric::canonical_extension_tier_admission(&self.tier)?;
         crate::system_extension::admit_manifest(&self.manifest, &self.descriptors, &tier, &[
             crate::system_extension::ExecutionProfile::NativeProcess,
@@ -198,8 +198,8 @@ mod capacity_tests {
         let decoded = <crate::system_extension::NativeHostProfile as super::super::wire::Wire>::decode(&encoded)
             .expect("numeric reference bounds decode");
         assert_eq!(decoded.max_policy_refs, profile.max_policy_refs);
-        assert!(super::super::wire::field(&crate::preserves_rail::u64_value(16), "max_policy_refs").is_ok());
-        assert!(super::super::wire::field(&crate::preserves_rail::u64_value(16), "policy_refs").is_err());
+        assert!(super::super::wire::field(&crate::codec::u64_value(16), "max_policy_refs").is_ok());
+        assert!(super::super::wire::field(&crate::codec::u64_value(16), "policy_refs").is_err());
     }
 
     // r[verify molten.system_extension.hosted_codec]
@@ -208,7 +208,7 @@ mod capacity_tests {
         // Fabric descriptors carry schema ids such as `molten.fabric.transport.command.v1`, and the
         // collaboration commit effect names its input/output schemas the same way. A bundle that
         // declares them must round-trip instead of failing the content-reference check.
-        let label = crate::preserves_rail::string("molten.fabric.transport.command.v1");
+        let label = crate::codec::string("molten.fabric.transport.command.v1");
         assert!(super::super::wire::field(&label, "input_schema_refs").is_ok());
         assert!(super::super::wire::field(&label, "output_schema_refs").is_ok());
         assert!(super::super::wire::field(&label, "input_schema_ref").is_ok());
@@ -226,7 +226,7 @@ mod capacity_tests {
     }
 
     fn profile() -> crate::system_extension::NativeHostProfile {
-        let reference = crate::preserves_rail::content_ref_from_bytes(b"bounded-capacity-test-profile");
+        let reference = crate::codec::content_ref_from_bytes(b"bounded-capacity-test-profile");
         crate::system_extension::NativeHostProfile {
             schema: crate::system_extension::NATIVE_HOST_PROFILE_SCHEMA.to_string(),
             profile_id: "capacity-test".to_string(),

@@ -36,7 +36,7 @@ fn legacy_dedup_with_exact_inbox_repairs_observation_without_fabricated_intent()
     );
     let root = case.reopen();
     let delivery = root.delivery_store().expect("delivery store");
-    let mut store = crate::delivery_idempotency::PublicationStore::open(&delivery).expect("journal");
+    let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
     assert!(
         store
             .read(&case.envelope.operation_ref, &case.envelope.request.request_ref)

@@ -22,7 +22,7 @@ impl Case {
         let policy = [super::super::storage::local_ref("policy", "recovery").expect("policy")];
         let resource = [super::super::storage::local_ref("resource", "recovery").expect("resource")];
         let bootstrap = [super::super::storage::local_ref("bootstrap", "recovery").expect("bootstrap")];
-        let request = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+        let request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
             operation: "status",
             target_ref: None,
             payload_ref: None,
@@ -62,16 +62,15 @@ impl Case {
         run_local_with_root_fixture_for_tests(&self.reopen()).expect("synthetic local startup fixture");
     }
 
-    fn dedup(&self) -> crate::delivery_idempotency::Decision {
+    fn dedup(&self) -> crate::dedupe::Decision {
         let root = self.reopen();
         let delivery = root.delivery_store().expect("delivery store");
-        let scope = crate::delivery_idempotency::remote_topic_scope_ref(&self.envelope.topic, &self.envelope.to_node)
-            .expect("scope");
+        let scope = crate::dedupe::remote_topic_scope_ref(&self.envelope.topic, &self.envelope.to_node).expect("scope");
         let evidence = super::super::mandates::ingress_idempotency_evidence_refs(&self.envelope);
-        crate::delivery_idempotency::check_with_root(crate::delivery_idempotency::CapabilityCheckInput {
+        crate::dedupe::check_with_root(crate::dedupe::CapabilityCheckInput {
             root: &delivery,
-            request: crate::delivery_idempotency::CheckRequest {
-                scope_profile: crate::delivery_idempotency::SCOPE_REMOTE_TOPIC,
+            request: crate::dedupe::CheckRequest {
+                scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
                 scope_ref: &scope,
                 producer: &self.envelope.from_peer,
                 consumer: &self.envelope.to_node,
@@ -81,16 +80,16 @@ impl Case {
                 policy_refs: &self.envelope.policy_refs,
                 evidence_refs: &evidence,
                 semantic_result_ref: Some(&self.envelope.request.request_ref),
-                gap_policy: crate::delivery_idempotency::GapPolicy::Deny,
+                gap_policy: crate::dedupe::GapPolicy::Deny,
             },
         })
         .expect("observe persisted dedup identity")
     }
 
-    fn reserve(&self) -> crate::delivery_idempotency::Decision {
+    fn reserve(&self) -> crate::dedupe::Decision {
         let root = self.reopen();
         let delivery = root.delivery_store().expect("delivery store");
-        let mut store = crate::delivery_idempotency::PublicationStore::open(&delivery).expect("journal");
+        let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
         let decision = super::reserve(&mut store, &self.envelope).expect("atomic dedup and intent reservation");
         assert!(decision.should_commit_side_effect);
         assert_eq!(decision.receipt.decision, "first");
@@ -100,7 +99,7 @@ impl Case {
     fn set_metadata(&self, metadata: &preserves::IOValue) {
         let root = self.reopen();
         let delivery = root.delivery_store().expect("delivery store");
-        let mut store = crate::delivery_idempotency::PublicationStore::open(&delivery).expect("journal");
+        let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
         let intent = store
             .read(&self.envelope.operation_ref, &self.envelope.request.request_ref)
             .expect("read intent")
@@ -131,7 +130,7 @@ impl Case {
         .expect("reopen and reconcile delivery")
     }
 
-    fn dispatch(&self) -> crate::error::Result<ControlDispatch> {
+    fn dispatch(&self) -> crate::failures::Result<ControlDispatch> {
         dispatch_control_request_with_root(
             &self.reopen(),
             Some(&super::super::paths::control_inbox_entry_name(&self.envelope.request.request_ref)),
@@ -165,7 +164,7 @@ impl Case {
         .collect()
     }
 
-    fn assert_dedup_preserved(&self, prior: &crate::delivery_idempotency::Decision) {
+    fn assert_dedup_preserved(&self, prior: &crate::dedupe::Decision) {
         let observed = self.dedup();
         assert_eq!(observed.receipt.decision, "duplicate");
         assert!(!observed.should_commit_side_effect);

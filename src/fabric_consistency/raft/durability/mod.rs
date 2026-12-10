@@ -34,9 +34,9 @@ impl RedbReplicaPort {
         adapter: crate::fabric_durability::RedbDurableStateAdapter,
         durable_log_ref: String,
         snapshot_store_ref: String,
-    ) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(&durable_log_ref)?;
-        crate::preserves_rail::validate_content_ref(&snapshot_store_ref)?;
+    ) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(&durable_log_ref)?;
+        crate::codec::validate_content_ref(&snapshot_store_ref)?;
         Ok(Self {
             adapter,
             durable_log_ref,
@@ -49,10 +49,10 @@ impl RedbReplicaPort {
     /// authority. Without it, snapshots are persisted but no record or snapshot is ever removed, so
     /// the durable namespace's record and snapshot limits bound the replica's lifetime.
     // r[impl molten.consensus.durable_log_compaction]
-    pub fn with_retention_authority(mut self, authority_ref: String) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(&authority_ref)?;
+    pub fn with_retention_authority(mut self, authority_ref: String) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(&authority_ref)?;
         if self.adapter.state().descriptor.retention_authority_ref.as_deref() != Some(authority_ref.as_str()) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft retention authority does not match the durable namespace",
             ));
         }
@@ -99,7 +99,7 @@ impl RedbReplicaPort {
     /// consistency, so startup recovery can read it. The repair stays
     /// recorded, and `storage_admission` keeps reporting the store as suspect.
     // r[impl molten.fabric_durability.adapter_quarantine]
-    pub fn reconcile_repaired_storage(self) -> crate::error::Result<Self> {
+    pub fn reconcile_repaired_storage(self) -> crate::failures::Result<Self> {
         let Self {
             adapter,
             durable_log_ref,
@@ -114,12 +114,14 @@ impl RedbReplicaPort {
         })
     }
 
-    pub fn plan_recovery(&self, start_plan: ReplicaStartPlan) -> crate::error::Result<ReplicaPlan> {
+    pub fn plan_recovery(&self, start_plan: ReplicaStartPlan) -> crate::failures::Result<ReplicaPlan> {
         if self.adapter.health() != crate::fabric_durability::AdapterHealth::Serving {
-            return Err(crate::error::Failure::invalid_harness("live Raft recovery requires reopened serving storage"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "live Raft recovery requires reopened serving storage",
+            ));
         }
         if !self.adapter.state().buffered_log.is_empty() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft recovery denies while buffered durability records remain",
             ));
         }
@@ -152,13 +154,11 @@ impl RedbReplicaPort {
                     is_recovery_required: true,
                 });
             }
-            recovery.recovery_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-                "raft-peer-recovery-required-v1",
-                vec![
-                    crate::preserves_rail::string(&recovery.recovery_ref),
-                    crate::preserves_rail::string(&state.active_election_timer_ref),
-                ],
-            ))?;
+            recovery.recovery_ref =
+                crate::codec::canonical_hash(&crate::codec::record("raft-peer-recovery-required-v1", vec![
+                    crate::codec::string(&recovery.recovery_ref),
+                    crate::codec::string(&state.active_election_timer_ref),
+                ]))?;
         }
         rebuild::renew_round(&mut recovery.start_plan.state)?;
         Ok(recovery)
@@ -168,15 +168,15 @@ impl RedbReplicaPort {
         &mut self,
         value: preserves::IOValue,
         durability: crate::fabric_durability::DurabilityLevel,
-    ) -> crate::error::Result<String> {
-        self.append_bytes(crate::preserves_rail::canonical_bytes(&value)?, durability)
+    ) -> crate::failures::Result<String> {
+        self.append_bytes(crate::codec::canonical_bytes(&value)?, durability)
     }
 
     fn append_bytes(
         &mut self,
         bytes: Vec<u8>,
         durability: crate::fabric_durability::DurabilityLevel,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let request = append_request(self.adapter.state(), bytes, durability)?;
         Ok(self.adapter.append(&request)?.transition_ref)
     }
@@ -187,11 +187,11 @@ fn append_request(
     state: &crate::fabric_durability::DurableState,
     bytes: Vec<u8>,
     durability: crate::fabric_durability::DurabilityLevel,
-) -> crate::error::Result<crate::fabric_durability::AppendRequest> {
-    let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+) -> crate::failures::Result<crate::fabric_durability::AppendRequest> {
+    let value_ref = crate::codec::content_ref_from_bytes(&bytes);
     let descriptor = &state.descriptor;
     let expected_sequence = state.next_log_sequence().map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Raft durable sequence denied: {error:?}"))
+        crate::failures::Failure::invalid_harness(format!("live Raft durable sequence denied: {error:?}"))
     })?;
     Ok(crate::fabric_durability::AppendRequest {
         adapter_id: descriptor.adapter_id.clone(),
@@ -205,7 +205,7 @@ fn append_request(
 }
 
 impl ReplicaDurabilityEffects for RedbReplicaPort {
-    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.append_rebuild_marker(rebuild)
     }
 
@@ -214,16 +214,16 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         term: u64,
         voted_for: Option<&str>,
         is_recovery_required: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let vote = voted_for.map_or_else(
-            || crate::preserves_rail::record("none", Vec::new()),
-            |voter| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(voter)]),
+            || crate::codec::record("none", Vec::new()),
+            |voter| crate::codec::record("some", vec![crate::codec::string(voter)]),
         );
         self.append_value(
-            crate::preserves_rail::record("raft-hard-state-v2", vec![
-                crate::preserves_rail::u64_value(term),
+            crate::codec::record("raft-hard-state-v2", vec![
+                crate::codec::u64_value(term),
                 vote,
-                crate::preserves_rail::bool_value(is_recovery_required),
+                crate::codec::bool_value(is_recovery_required),
             ]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )
@@ -233,15 +233,15 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         &mut self,
         truncate_from: Option<u64>,
         entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let max_bytes = self.adapter.profile().profile.max_operation_bytes;
         let pages = paging::mutation_pages(truncate_from, entries, max_bytes)?;
         self.append_pages(pages, crate::fabric_durability::DurabilityLevel::Buffered)
     }
 
-    fn flush_log(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, through_index: u64) -> crate::failures::Result<String> {
         self.append_value(
-            crate::preserves_rail::record("raft-log-flush-v1", vec![crate::preserves_rail::u64_value(through_index)]),
+            crate::codec::record("raft-log-flush-v1", vec![crate::codec::u64_value(through_index)]),
             crate::fabric_durability::DurabilityLevel::Buffered,
         )?;
         let generation = self.adapter.state().descriptor.generation;
@@ -251,14 +251,12 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
             .transition_ref)
     }
 
-    fn persist_commit(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, through_index: u64) -> crate::failures::Result<String> {
         if through_index == INITIAL_COMMIT_INDEX {
-            return Err(crate::error::Failure::invalid_harness("live Raft commit boundary must be positive"));
+            return Err(crate::failures::Failure::invalid_harness("live Raft commit boundary must be positive"));
         }
         self.append_value(
-            crate::preserves_rail::record("raft-commit-boundary-v1", vec![crate::preserves_rail::u64_value(
-                through_index,
-            )]),
+            crate::codec::record("raft-commit-boundary-v1", vec![crate::codec::u64_value(through_index)]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )
     }
@@ -268,29 +266,29 @@ impl ReplicaDurabilityEffects for RedbReplicaPort {
         snapshot: &ReplicaSnapshot,
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.persist_snapshot_through(snapshot, is_suffix_retained, retained, Some(CompactionStep::RecordsTruncated))
     }
 }
 
 pub(super) fn snapshot_value(snapshot: &ReplicaSnapshot) -> preserves::IOValue {
-    crate::preserves_rail::record("raft-replica-snapshot-v1", vec![
-        crate::preserves_rail::string(&snapshot.snapshot_ref),
-        crate::preserves_rail::string(&snapshot.group_binding_ref),
-        crate::preserves_rail::string(&snapshot.membership_ref),
-        crate::preserves_rail::u64_value(snapshot.config_epoch),
-        crate::preserves_rail::u64_value(snapshot.fencing_epoch),
-        crate::preserves_rail::u64_value(snapshot.last_included_index),
-        crate::preserves_rail::u64_value(snapshot.last_included_term),
-        crate::preserves_rail::string(&snapshot.application_state_ref),
-        crate::preserves_rail::sequence(
+    crate::codec::record("raft-replica-snapshot-v1", vec![
+        crate::codec::string(&snapshot.snapshot_ref),
+        crate::codec::string(&snapshot.group_binding_ref),
+        crate::codec::string(&snapshot.membership_ref),
+        crate::codec::u64_value(snapshot.config_epoch),
+        crate::codec::u64_value(snapshot.fencing_epoch),
+        crate::codec::u64_value(snapshot.last_included_index),
+        crate::codec::u64_value(snapshot.last_included_term),
+        crate::codec::string(&snapshot.application_state_ref),
+        crate::codec::sequence(
             snapshot
                 .completed_requests
                 .iter()
                 .map(|(request_ref, index)| {
-                    crate::preserves_rail::record("completed-request", vec![
-                        crate::preserves_rail::string(request_ref),
-                        crate::preserves_rail::u64_value(*index),
+                    crate::codec::record("completed-request", vec![
+                        crate::codec::string(request_ref),
+                        crate::codec::u64_value(*index),
                     ])
                 })
                 .collect(),

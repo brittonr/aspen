@@ -8,7 +8,7 @@ pub(super) mod catalog;
 
 use super::model::*;
 use super::vocabulary::*;
-use crate::error::*;
+use crate::denial::*;
 
 const NEXTEST_JUNIT_RELATIVE_PATH: &str = "junit.xml";
 const NEXTEST_PARTITION_SELECTOR: &str = "test(";

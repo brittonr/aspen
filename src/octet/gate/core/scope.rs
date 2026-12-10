@@ -8,7 +8,7 @@ pub(super) fn octet_source_gate_requirement_value(
     checks: &[Check],
 ) -> IoValue {
     record("octet-source-gate-requirement-v1", vec![
-        string(crate::preserves_rail::OCTET_SOURCE_GATE_REQUIREMENT_SCHEMA),
+        string(crate::codec::OCTET_SOURCE_GATE_REQUIREMENT_SCHEMA),
         record("consumer", vec![string(consumer)]),
         record("subject", vec![string(subject_ref)]),
         record("required-profile", vec![string(STRICT_PROFILE)]),

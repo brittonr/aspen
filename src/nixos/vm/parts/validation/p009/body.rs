@@ -26,9 +26,9 @@ pub struct NixosVmAggregateReceipt {
 pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosVmAggregateReceipt> {
     validate_strings("VM aggregate required shard", input.required_shard_ids)?;
     validate_strings("VM aggregate caveat", input.caveats)?;
-    crate::preserves_rail::validate_content_ref(input.topology_ref)?;
+    crate::codec::validate_content_ref(input.topology_ref)?;
     validate_text("VM aggregate package", input.package_ref)?;
-    crate::preserves_rail::validate_content_ref(input.manifest_ref)?;
+    crate::codec::validate_content_ref(input.manifest_ref)?;
     if input.shard_values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness("VM aggregate shard count exceeds bound"));
     }
@@ -70,7 +70,7 @@ pub fn evaluate_vm_aggregate(input: &NixosVmAggregateInput<'_>) -> Result<NixosV
     ]);
     Ok(NixosVmAggregateReceipt {
         decision,
-        aggregate_ref: crate::preserves_rail::canonical_hash(&value)?,
+        aggregate_ref: crate::codec::canonical_hash(&value)?,
         diagnostics,
         value,
     })

@@ -37,8 +37,8 @@ pub struct CoordinationRequest {
 // r[impl molten.coordination.read_consistency_modes]
 pub fn coordination_request_value(
     input: &CoordinationRequestInput,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::validate::validate_request_fields(input)?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::checks::validate_request_fields(input)?;
     Ok(molten_preserves_core::build::record("coordination-request-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_REQUEST_SCHEMA),
         molten_preserves_core::build::record("service", vec![molten_preserves_core::build::string(&input.service)]),
@@ -68,7 +68,7 @@ pub fn coordination_request_value(
 
 pub fn parse_coordination_request(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationRequest> {
+) -> crate::denial::Result<CoordinationRequest> {
     let fields = crate::values::simple_record(value, "coordination-request-v1", 12)?;
     crate::values::require_schema(
         &fields[0],
@@ -87,7 +87,7 @@ pub fn parse_coordination_request(
         resource_refs: crate::values::record_ref_sequence(&fields[9], "resource")?,
         policy_refs: crate::values::record_ref_sequence(&fields[10], "policy")?,
     };
-    crate::validate::validate_request_fields(&input)?;
+    crate::checks::validate_request_fields(&input)?;
     crate::values::require_check(
         &crate::values::parse_checks(&fields[11])?,
         "control-plane-command",

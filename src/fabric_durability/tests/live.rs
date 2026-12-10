@@ -106,7 +106,7 @@ pub(super) fn batch_request() -> AtomicBatchRequest {
 fn canonical_profile_and_ports_are_stable_and_hide_backend_handles() {
     let profile = profile(DurableAdapterKind::LiveRedb);
     let descriptors = fabric_durability_port_descriptors(&profile);
-    let text = crate::preserves_rail::to_text(&profile.value).expect("profile text");
+    let text = crate::codec::to_text(&profile.value).expect("profile text");
 
     assert_eq!(descriptors.len(), EXPECTED_DURABILITY_PORT_COUNT);
     assert!(profile.profile_ref.starts_with("blake3:"));
@@ -174,7 +174,7 @@ fn redb_adapter_persists_log_ordered_snapshot_and_effect_inventory_across_restar
     assert_eq!(reopened.state().effects.get("effect-a").expect("effect").phase, EffectTransactionPhase::Reserved);
     let status = reopened.status().expect("status");
     assert_eq!(status.unresolved_effects, 1);
-    let rendered = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let rendered = crate::codec::to_text(&status.value).expect("status text");
     assert!(!rendered.contains("value-a"));
     assert!(!rendered.contains("key-a"));
 }
@@ -252,7 +252,7 @@ fn deterministic_adapter_corruption_requires_quarantine_and_stale_generation_den
     });
     let canonical = recovery_decision(&simulation, &state, decision).expect("recovery evidence");
     assert_eq!(canonical.decision.disposition, RecoveryDisposition::QuarantineRequired);
-    let text = crate::preserves_rail::to_text(&canonical.value).expect("recovery text");
+    let text = crate::codec::to_text(&canonical.value).expect("recovery text");
     assert!(text.contains("SnapshotCorrupt"));
     assert!(text.contains("StaleGeneration"));
 }

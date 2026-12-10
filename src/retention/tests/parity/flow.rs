@@ -1,6 +1,6 @@
 //! One deterministic pass through every retention artifact the public API writes or derives.
 
-use crate::retention::*;
+use crate::custody::*;
 
 pub(super) struct Seed {
     pub(super) requester: String,
@@ -15,10 +15,8 @@ pub(super) struct Seed {
 }
 
 pub(super) fn token(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("retention-parity-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("parity ref")
+    crate::codec::canonical_hash(&crate::codec::record("retention-parity-ref", vec![crate::codec::string(label)]))
+        .expect("parity ref")
 }
 
 fn admission(root: &std::path::Path, kind: &str, requester: &str, object: &str, remote_refs: &[String]) -> String {

@@ -105,7 +105,7 @@ pub(super) fn fault_event_values(events: &[FaultEvent]) -> Result<Vec<IoValue>> 
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference)
+    crate::codec::validate_content_ref(reference)
         .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
 }
 
@@ -237,25 +237,25 @@ pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
 }
 
 pub(super) fn value_to_iovalue(value: &preserves::Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub(super) fn canonical_ref(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }

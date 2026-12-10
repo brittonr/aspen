@@ -3,14 +3,14 @@ mod root;
 
 use fixtures::*;
 
-fn verify(files: super::AdmissionFiles) -> crate::error::Result<super::VerifiedAdmission> {
+fn verify(files: super::AdmissionFiles) -> crate::failures::Result<super::VerifiedAdmission> {
     super::VerifiedAdmission::verify(files)
 }
 
 fn pin_on(
     files: super::AdmissionFiles,
     source_binding_ref: &str,
-) -> crate::error::Result<super::PinnedProductionAdmission> {
+) -> crate::failures::Result<super::PinnedProductionAdmission> {
     super::PinnedProductionAdmission::pin(verify(files)?, source_binding_ref)
 }
 
@@ -34,7 +34,7 @@ fn a_declared_environment_admits_only_on_the_binding_its_policy_names() {
     assert!(pinned.decision().is_admitted());
     assert_eq!(pinned.decision().environment, ENVIRONMENT);
     assert_eq!(pinned.decision().source_binding_ref.as_deref(), Some(source_binding().as_str()));
-    assert_ne!(pinned.decision().environment, molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION);
+    assert_ne!(pinned.decision().environment, molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION);
 
     let upgraded = upgraded_source_binding();
     let error = pin_on(files(), &upgraded).expect_err("an upgraded runtime is not admitted");
@@ -108,7 +108,7 @@ fn pinned_receipt_reverifies_and_is_the_only_admission_consumers_accept() {
     assert!(pinned.admits(true, &receipt).expect("pinned claim"));
     assert!(pinned.admits(true, &receipt).expect("the same claim again"), "the ref is stable once pinned");
     assert!(!pinned.admits(false, &receipt).expect("unclaimed admission"));
-    let substituted = crate::preserves_rail::content_ref_from_bytes(b"substituted-production-decision");
+    let substituted = crate::codec::content_ref_from_bytes(b"substituted-production-decision");
     assert!(!pinned.admits(true, &substituted).expect("rebound claim"));
     let upgraded = upgraded_source_binding();
     let rebound = pin_on(policy_files(&registration_for(&declaration_ref(), &upgraded)), &upgraded)

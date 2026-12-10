@@ -12,24 +12,24 @@ impl Dialogue {
 }
 
 impl crate::addressable_actor::native::SigningPort for Dialogue {
-    fn prepare(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::error::Result<()> {
+    fn prepare(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::failures::Result<()> {
         let reference = crate::node_service_host::authority::request_ref(&self.bundle_ref, request)?;
-        let text = crate::preserves_rail::to_text(&crate::node_service_host::command::request_value(request))?;
+        let text = crate::codec::to_text(&crate::node_service_host::command::request_value(request))?;
         if text.contains('\n') || text.len() > 65_536 {
             return Err(super::invalid("signing preview exceeds line bound"));
         }
         {
             let mut output = std::io::stdout().lock();
-            writeln!(output, "SIGN {text}").map_err(crate::error::Failure::from)?;
-            output.flush().map_err(crate::error::Failure::from)?;
+            writeln!(output, "SIGN {text}").map_err(crate::failures::Failure::from)?;
+            output.flush().map_err(crate::failures::Failure::from)?;
         }
         let mut answer = String::new();
-        std::io::stdin().lock().take(4098).read_line(&mut answer).map_err(crate::error::Failure::from)?;
+        std::io::stdin().lock().take(4098).read_line(&mut answer).map_err(crate::failures::Failure::from)?;
         exact_ready(&answer, &reference)
     }
 }
 
-pub(super) fn exact_ready(answer: &str, reference: &str) -> crate::error::Result<()> {
+pub(super) fn exact_ready(answer: &str, reference: &str) -> crate::failures::Result<()> {
     if answer != format!("READY {reference}\n") {
         return Err(super::invalid("independent signing handshake does not bind exact current request"));
     }

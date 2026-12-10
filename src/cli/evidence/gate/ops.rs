@@ -1,5 +1,5 @@
 type Command = super::GateCommand;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -63,11 +63,11 @@ struct ReleaseProfileArgs {
 }
 
 fn run_release_profile(args: ReleaseProfileArgs) -> Outcome<()> {
-    let validation = molten::prod_release_profile::validate(&molten::prod_release_profile::Input {
+    let validation = molten::release_profile_core::validate(&molten::release_profile_core::Input {
         profile_id: args.profile_id,
         tier: args.tier,
         candidate_ref: args.candidate_ref,
-        evidence_refs: molten::prod_release_profile::EvidenceRefs {
+        evidence_refs: molten::release_profile_core::EvidenceRefs {
             source_gate_ref: args.source_gate_ref,
             policy_ref: args.policy_ref,
             octet_ref: args.octet_ref,
@@ -75,7 +75,7 @@ fn run_release_profile(args: ReleaseProfileArgs) -> Outcome<()> {
             stack_provenance_ref: args.stack_provenance_ref,
             production_profile_ref: args.production_profile_ref,
         },
-        freshness: molten::prod_release_profile::Freshness {
+        freshness: molten::release_profile_core::Freshness {
             expected_generated_export_ref: args.expected_generated_export_ref,
             actual_generated_export_ref: args.actual_generated_export_ref,
         },
@@ -85,7 +85,7 @@ fn run_release_profile(args: ReleaseProfileArgs) -> Outcome<()> {
     })?;
     super::io::emit_gate_receipt(args.out.as_ref(), &validation.value)?;
     if validation.decision == "deny" {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "release profile denied: {}",
             validation.diagnostics.join(",")
         )));
@@ -100,14 +100,14 @@ fn run_check(
     receipt_out: Option<std::path::PathBuf>,
 ) -> Outcome<()> {
     let artifact_value = super::io::read_preserves_file_with_failure(&artifact, failure_out.as_ref(), "validate")?;
-    let check = match molten::harness::check_value(&artifact_value) {
+    let check = match molten::testbed::check_value(&artifact_value) {
         Ok(check) => check,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out.as_ref(), "validate", &error, &artifact_value)?;
             return Err(error);
         }
     };
-    let receipt = molten::harness::receipt_value(&check);
+    let receipt = molten::testbed::receipt_value(&check);
     if let Err(error) = super::io::emit_gate_receipt(receipt_out.as_ref(), &receipt) {
         super::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &artifact_value)?;
         return Err(error);

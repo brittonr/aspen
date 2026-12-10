@@ -6,13 +6,13 @@ pub(super) fn delete_evidence_for(
     object_ref: &str,
     object_kind: &str,
     retention_class: &str,
-) -> crate::retention::DestructiveEvidence {
+) -> crate::custody::DestructiveEvidence {
     let requester_ref = ref_for(&format!("{label}-requester"));
-    crate::retention::DestructiveEvidence {
+    crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref.clone()),
         policy_refs: vec![store_delete_admission(
             root,
-            crate::retention::ADMISSION_KIND_POLICY,
+            crate::custody::ADMISSION_KIND_POLICY,
             label,
             &requester_ref,
             object_ref,
@@ -21,7 +21,7 @@ pub(super) fn delete_evidence_for(
         )],
         authority_refs: vec![store_delete_admission(
             root,
-            crate::retention::ADMISSION_KIND_AUTHORITY,
+            crate::custody::ADMISSION_KIND_AUTHORITY,
             label,
             &requester_ref,
             object_ref,
@@ -30,7 +30,7 @@ pub(super) fn delete_evidence_for(
         )],
         evidence_refs: vec![store_delete_admission(
             root,
-            crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+            crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
             label,
             &requester_ref,
             object_ref,
@@ -42,7 +42,7 @@ pub(super) fn delete_evidence_for(
         remote_refs: Vec::new(),
         reference_index_refs: vec![store_delete_admission(
             root,
-            crate::retention::ADMISSION_KIND_REFERENCE_INDEX,
+            crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
             label,
             &requester_ref,
             object_ref,
@@ -66,14 +66,14 @@ pub(super) fn store_delete_admission(
 ) -> String {
     let bound_refs = vec![object_ref.to_string()];
     let diagnostics = vec![format!("{label}-{kind}")];
-    crate::retention::store_evidence_admission(root, &crate::retention::EvidenceAdmissionInput {
+    crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
         requester_ref,
         object_ref,
         object_kind,
         retention_class,
-        action: crate::retention::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
         bound_refs: &bound_refs,
         retained_refs: &[],
         remote_refs: &[],
@@ -91,19 +91,19 @@ pub(super) fn delete_apply_ref_for(
     object_ref: &str,
     object_kind: &str,
     retention_class: &str,
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
 ) -> String {
-    let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+    let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root,
         subsystem: "ledger-gc",
         object_ref,
         object_kind,
         retention_class,
-        action: crate::retention::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
         evidence,
     })
     .expect("store unanchored GC plan");
-    crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+    crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
         root,
         plan_ref: &plan.plan_ref,
     })

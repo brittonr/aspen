@@ -1,4 +1,4 @@
-pub(super) fn validate(input: &super::Input) -> crate::error::Result<()> {
+pub(super) fn validate(input: &super::Input) -> crate::failures::Result<()> {
     let raft = durable(&input.raft_store, input.group.service_generation)?;
     let scope = durable(&input.scope_store, input.group.service_generation)?;
     if raft.namespace_id == scope.namespace_id
@@ -13,7 +13,7 @@ pub(super) fn validate(input: &super::Input) -> crate::error::Result<()> {
 fn durable(
     input: &crate::live_reliability::service::Durability,
     generation: u64,
-) -> crate::error::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
+) -> crate::failures::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
     let profile = input.profile.clone().into_profile()?;
     let namespace = input.namespace.clone().into_descriptor(&profile)?;
     if profile.profile.adapter_kind != crate::fabric_durability::DurableAdapterKind::LiveRedb
@@ -29,7 +29,7 @@ fn replay(
     input: &super::Input,
     raft: &crate::fabric_durability::DurableNamespaceDescriptor,
     scope: &crate::fabric_durability::DurableNamespaceDescriptor,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let replay = durable(&input.replay_store, input.group.service_generation)?;
     crate::local_store::Locator::parse(&input.replay_store.storage_namespace)?;
     for descriptor in [raft, scope] {

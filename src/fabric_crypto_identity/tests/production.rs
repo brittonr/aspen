@@ -7,7 +7,7 @@ pub(super) const OWNER_ONLY_SECRET_FILE_MODE: u32 = 0o600;
 pub(super) const NON_OWNER_PERMISSION_MASK: u32 = 0o077;
 
 pub(super) fn test_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn test_profile() -> Profile {
@@ -70,7 +70,7 @@ fn production_file_key_is_random_persisted_restricted_and_restart_stable() {
     let status = adapter
         .redacted_status(KeyPurpose::TransportEndpoint, vec![test_ref("status-receipt")])
         .expect("status");
-    let status_text = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert!(!status_text.as_bytes().windows(secret_record.len()).any(|window| window == secret_record));
     assert_eq!(status.status.currentness, Some(KeyCurrentness::Current));
     assert_eq!(status.status.permission_status, AdapterPermissionStatus::Restricted);

@@ -3,7 +3,7 @@ pub(super) type Endpoints = std::collections::BTreeMap<String, crate::fabric_tra
 pub(super) fn endpoints(
     input: &super::Input,
     mechanisms: &super::super::profiles::Experimental,
-) -> crate::error::Result<Endpoints> {
+) -> crate::failures::Result<Endpoints> {
     let profile = mechanisms.transport.clone().into_profile()?;
     let protocol = mechanisms.protocol.clone().into_descriptor(&profile)?;
     input
@@ -47,7 +47,7 @@ pub(super) fn configuration(
     local: &super::NodeInput,
     mechanisms: &super::super::profiles::Experimental,
     endpoints: &Endpoints,
-) -> crate::error::Result<super::super::network::Transport> {
+) -> crate::failures::Result<super::super::network::Transport> {
     let peers = input
         .nodes
         .iter()
@@ -83,13 +83,13 @@ pub(super) fn configuration(
             "local": local.node_id, "remote": node.node_id, "endpoint": endpoint.descriptor_ref,
             "session": node.transport_session_ref }))?;
             Ok((node.node_id.clone(), super::super::network::Peer {
-                endpoint: crate::preserves_rail::canonical_bytes(&endpoint.value)?,
+                endpoint: crate::codec::canonical_bytes(&endpoint.value)?,
                 expected,
                 session_ref: node.transport_session_ref.clone(),
                 request_ref,
             }))
         })
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     Ok(super::super::network::Transport {
         profile: mechanisms.transport.clone(),
         protocol: mechanisms.protocol.clone(),

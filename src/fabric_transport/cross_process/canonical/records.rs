@@ -52,9 +52,9 @@ pub fn endpoint(
     profile: &TransportProfile,
     protocol: &ProtocolDescriptor,
     bindings: &EndpointDescriptorBindings,
-) -> crate::error::Result<Endpoint> {
+) -> crate::failures::Result<Endpoint> {
     let binding_value = endpoint_binding_value(profile, protocol, bindings);
-    let descriptor_ref = crate::preserves_rail::canonical_hash(&binding_value)?;
+    let descriptor_ref = crate::codec::canonical_hash(&binding_value)?;
     let descriptor = CrossProcessEndpointDescriptor {
         schema: CROSS_PROCESS_ENDPOINT_SCHEMA.to_string(),
         descriptor_ref: descriptor_ref.clone(),
@@ -80,7 +80,7 @@ pub fn endpoint(
     validate_cross_process_endpoint(profile, protocol, &descriptor)
         .map_err(|issues| validation_error("canonical endpoint descriptor", &issues))?;
     let value = endpoint_descriptor_value(&descriptor_ref, binding_value);
-    let handoff_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let handoff_ref = crate::codec::canonical_hash(&value)?;
     Ok(Endpoint {
         descriptor,
         descriptor_ref,
@@ -90,22 +90,22 @@ pub fn endpoint(
 }
 
 // r[impl molten.fabric_transport.cross_process_endpoint]
-pub fn parse_endpoint(value: &preserves::IOValue) -> crate::error::Result<Endpoint> {
+pub fn parse_endpoint(value: &preserves::IOValue) -> crate::failures::Result<Endpoint> {
     let outer = simple_record(value, ENDPOINT_DESCRIPTOR_RECORD, ENDPOINT_DESCRIPTOR_FIELD_COUNT)?;
     let mut outer = outer.as_slice().iter();
     let schema = required_string(next_field(&mut outer, "endpoint handoff schema")?, "endpoint handoff schema")?;
     if schema != CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness("cross-process endpoint handoff schema mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("cross-process endpoint handoff schema mismatch"));
     }
     let declared_descriptor_ref =
         required_ref(next_field(&mut outer, "endpoint descriptor ref")?, "endpoint descriptor ref")?;
-    let binding_value = crate::preserves_rail::value_to_iovalue(next_field(&mut outer, "endpoint binding")?);
-    let actual_descriptor_ref = crate::preserves_rail::canonical_hash(&binding_value)?;
+    let binding_value = crate::codec::value_to_iovalue(next_field(&mut outer, "endpoint binding")?);
+    let actual_descriptor_ref = crate::codec::canonical_hash(&binding_value)?;
     if declared_descriptor_ref != actual_descriptor_ref {
-        return Err(crate::error::Failure::invalid_harness("cross-process endpoint descriptor ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("cross-process endpoint descriptor ref mismatch"));
     }
     let descriptor = parse_endpoint_binding(&binding_value, &declared_descriptor_ref)?;
-    let handoff_ref = crate::preserves_rail::canonical_hash(value)?;
+    let handoff_ref = crate::codec::canonical_hash(value)?;
     Ok(Endpoint {
         descriptor,
         descriptor_ref: declared_descriptor_ref,
@@ -115,19 +115,19 @@ pub fn parse_endpoint(value: &preserves::IOValue) -> crate::error::Result<Endpoi
 }
 
 // r[impl molten.fabric_transport.cross_process_endpoint]
-pub fn endpoint_status(descriptor: &CrossProcessEndpointDescriptor) -> crate::error::Result<EndpointStatus> {
+pub fn endpoint_status(descriptor: &CrossProcessEndpointDescriptor) -> crate::failures::Result<EndpointStatus> {
     let status = endpoint_status_readback(descriptor);
-    let value = crate::preserves_rail::record(ENDPOINT_STATUS_RECORD, vec![
-        crate::preserves_rail::string(CROSS_PROCESS_ENDPOINT_STATUS_SCHEMA),
-        field("descriptor-ref", crate::preserves_rail::string(&status.descriptor_ref)),
-        field("public-endpoint-identity", crate::preserves_rail::string(&status.public_endpoint_identity)),
-        field("profile-id", crate::preserves_rail::string(&status.profile_id)),
-        field("protocol-id", crate::preserves_rail::string(&status.protocol_id)),
-        field("service-id", crate::preserves_rail::string(&status.service_id)),
-        field("generation", crate::preserves_rail::u64_value(status.generation)),
-        field("locator-cohort-ref", crate::preserves_rail::string(&status.locator_cohort_ref)),
+    let value = crate::codec::record(ENDPOINT_STATUS_RECORD, vec![
+        crate::codec::string(CROSS_PROCESS_ENDPOINT_STATUS_SCHEMA),
+        field("descriptor-ref", crate::codec::string(&status.descriptor_ref)),
+        field("public-endpoint-identity", crate::codec::string(&status.public_endpoint_identity)),
+        field("profile-id", crate::codec::string(&status.profile_id)),
+        field("protocol-id", crate::codec::string(&status.protocol_id)),
+        field("service-id", crate::codec::string(&status.service_id)),
+        field("generation", crate::codec::u64_value(status.generation)),
+        field("locator-cohort-ref", crate::codec::string(&status.locator_cohort_ref)),
         field("locator-classes", strings_value(status.locator_classes.iter().map(|class| class.as_str()))),
-        field("validity-cohort-ref", crate::preserves_rail::string(&status.validity_cohort_ref)),
+        field("validity-cohort-ref", crate::codec::string(&status.validity_cohort_ref)),
         field("non-claims", strings_value(status.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "raw-locators-redacted",
@@ -136,7 +136,7 @@ pub fn endpoint_status(descriptor: &CrossProcessEndpointDescriptor) -> crate::er
             "connectivity-is-not-authority",
         ]),
     ]);
-    let status_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let status_ref = crate::codec::canonical_hash(&value)?;
     Ok(EndpointStatus {
         status,
         status_ref,
@@ -149,45 +149,45 @@ pub(super) fn endpoint_binding_value(
     protocol: &ProtocolDescriptor,
     bindings: &EndpointDescriptorBindings,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record(ENDPOINT_BINDING_RECORD, vec![
-        crate::preserves_rail::string(CROSS_PROCESS_ENDPOINT_SCHEMA),
-        crate::preserves_rail::string(&profile.profile_id),
-        crate::preserves_rail::string(&profile.profile_ref),
-        crate::preserves_rail::string(&protocol.protocol_id),
-        crate::preserves_rail::string(&protocol.version),
-        crate::preserves_rail::string(&protocol.alpn),
-        crate::preserves_rail::string(&protocol.extension_id),
-        crate::preserves_rail::string(&protocol.service_id),
-        crate::preserves_rail::u64_value(protocol.generation),
-        crate::preserves_rail::string(&bindings.public_endpoint_identity),
-        crate::preserves_rail::string(&bindings.listener_identity_ref),
-        crate::preserves_rail::string(&bindings.expected_peer_context_ref),
-        crate::preserves_rail::string(&bindings.locator_cohort_ref),
-        crate::preserves_rail::sequence(
+    crate::codec::record(ENDPOINT_BINDING_RECORD, vec![
+        crate::codec::string(CROSS_PROCESS_ENDPOINT_SCHEMA),
+        crate::codec::string(&profile.profile_id),
+        crate::codec::string(&profile.profile_ref),
+        crate::codec::string(&protocol.protocol_id),
+        crate::codec::string(&protocol.version),
+        crate::codec::string(&protocol.alpn),
+        crate::codec::string(&protocol.extension_id),
+        crate::codec::string(&protocol.service_id),
+        crate::codec::u64_value(protocol.generation),
+        crate::codec::string(&bindings.public_endpoint_identity),
+        crate::codec::string(&bindings.listener_identity_ref),
+        crate::codec::string(&bindings.expected_peer_context_ref),
+        crate::codec::string(&bindings.locator_cohort_ref),
+        crate::codec::sequence(
             bindings
                 .locators
                 .iter()
                 .map(|locator| {
-                    crate::preserves_rail::record(LOCATOR_RECORD, vec![
-                        crate::preserves_rail::string(locator.class.as_str()),
-                        crate::preserves_rail::string(&locator.value),
+                    crate::codec::record(LOCATOR_RECORD, vec![
+                        crate::codec::string(locator.class.as_str()),
+                        crate::codec::string(&locator.value),
                     ])
                 })
                 .collect(),
         ),
         strings_value(bindings.disclosure.explicit_handoff_classes.iter().map(|class| class.as_str())),
-        crate::preserves_rail::bool_value(bindings.disclosure.default_readback_redacted),
-        crate::preserves_rail::string(&protocol.framing.profile_ref),
-        crate::preserves_rail::record(RESOURCES_RECORD, vec![
-            crate::preserves_rail::u64_value(bindings.resources.max_sessions),
-            crate::preserves_rail::u64_value(bindings.resources.max_frame_bytes),
-            crate::preserves_rail::u64_value(bindings.resources.max_queued_bytes),
-            crate::preserves_rail::u64_value(bindings.resources.max_inflight_bytes),
+        crate::codec::bool_value(bindings.disclosure.default_readback_redacted),
+        crate::codec::string(&protocol.framing.profile_ref),
+        crate::codec::record(RESOURCES_RECORD, vec![
+            crate::codec::u64_value(bindings.resources.max_sessions),
+            crate::codec::u64_value(bindings.resources.max_frame_bytes),
+            crate::codec::u64_value(bindings.resources.max_queued_bytes),
+            crate::codec::u64_value(bindings.resources.max_inflight_bytes),
         ]),
-        crate::preserves_rail::record(VALIDITY_RECORD, vec![
-            crate::preserves_rail::string(&bindings.validity.cohort_ref),
-            crate::preserves_rail::u64_value(bindings.validity.not_before_tick),
-            crate::preserves_rail::u64_value(bindings.validity.expires_at_tick),
+        crate::codec::record(VALIDITY_RECORD, vec![
+            crate::codec::string(&bindings.validity.cohort_ref),
+            crate::codec::u64_value(bindings.validity.not_before_tick),
+            crate::codec::u64_value(bindings.validity.expires_at_tick),
         ]),
         strings_value(profile.non_claims.iter().map(|claim| claim.as_str())),
         checks(&[
@@ -200,9 +200,9 @@ pub(super) fn endpoint_binding_value(
 }
 
 pub(super) fn endpoint_descriptor_value(descriptor_ref: &str, binding_value: preserves::IOValue) -> preserves::IOValue {
-    crate::preserves_rail::record(ENDPOINT_DESCRIPTOR_RECORD, vec![
-        crate::preserves_rail::string(CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
-        crate::preserves_rail::string(descriptor_ref),
+    crate::codec::record(ENDPOINT_DESCRIPTOR_RECORD, vec![
+        crate::codec::string(CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
+        crate::codec::string(descriptor_ref),
         binding_value,
         checks(&[
             "binding-ref-recomputed-on-import",
@@ -215,7 +215,7 @@ pub(super) fn endpoint_descriptor_value(descriptor_ref: &str, binding_value: pre
 pub(super) fn parse_endpoint_binding(
     value: &preserves::IOValue,
     descriptor_ref: &str,
-) -> crate::error::Result<CrossProcessEndpointDescriptor> {
+) -> crate::failures::Result<CrossProcessEndpointDescriptor> {
     let fields = simple_record(value, ENDPOINT_BINDING_RECORD, ENDPOINT_BINDING_FIELD_COUNT)?;
     let mut fields = fields.as_slice().iter();
     let schema = required_string(next_field(&mut fields, "endpoint schema")?, "endpoint schema")?;

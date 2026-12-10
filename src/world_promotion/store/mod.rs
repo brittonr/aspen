@@ -3,8 +3,8 @@ use molten_core::world_head::WorldHeadState;
 use molten_node_host::node_state::Scope;
 use redb::ReadableDatabase;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::world_head::LocalWorldHeadStore;
 use crate::world_head::WorldHeadStatePort;
 

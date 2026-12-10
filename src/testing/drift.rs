@@ -10,17 +10,17 @@ pub use molten_evidence_proof_core::drift::EvidenceField;
 pub use molten_evidence_proof_core::drift::EvidenceSummary;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 
 pub type Comparison = molten_evidence_proof_core::drift::Comparison<IoValue>;
 
 pub fn artifact_summary(workflow: &str, artifact: &IoValue) -> Result<EvidenceSummary> {
-    Ok(molten_evidence_proof_core::drift::artifact_summary(workflow, &crate::evidence::packed(artifact)?))
+    Ok(molten_evidence_proof_core::drift::artifact_summary(workflow, &crate::proofs::packed(artifact)?))
 }
 
 pub fn compare(input: &ComparisonInput) -> Result<Comparison> {
-    let comparison = molten_evidence_proof_core::drift::compare(input).map_err(crate::evidence::evidence_failure)?;
-    comparison.try_map_value(|value| crate::evidence::unpacked(&value))
+    let comparison = molten_evidence_proof_core::drift::compare(input).map_err(crate::proofs::evidence_failure)?;
+    comparison.try_map_value(|value| crate::proofs::unpacked(&value))
 }
 
 pub fn comparison_value(
@@ -30,7 +30,7 @@ pub fn comparison_value(
     normalized_fields: &[EvidenceField],
 ) -> Result<IoValue> {
     let value = molten_evidence_proof_core::drift::comparison_value(workflow, decision, diagnostics, normalized_fields);
-    crate::evidence::unpacked(&value.map_err(crate::evidence::evidence_failure)?)
+    crate::proofs::unpacked(&value.map_err(crate::proofs::evidence_failure)?)
 }
 
 #[cfg(test)]

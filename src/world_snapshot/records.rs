@@ -2,8 +2,8 @@ use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod codec;
 use self::codec::*;
@@ -37,8 +37,8 @@ pub fn canonical_snapshot_descriptor(descriptor: &SnapshotDescriptor) -> Result<
     facts.sort_by_key(|fact| fact.kind);
     let mut components = descriptor.components.clone();
     components.sort_by_key(|component| component.kind);
-    let value = crate::preserves_rail::record(SNAPSHOT_DESCRIPTOR_RECORD, vec![
-        crate::preserves_rail::string(SNAPSHOT_DESCRIPTOR_SCHEMA),
+    let value = crate::codec::record(SNAPSHOT_DESCRIPTOR_RECORD, vec![
+        crate::codec::string(SNAPSHOT_DESCRIPTOR_SCHEMA),
         field("class", string(descriptor.class.as_str())),
         field("commit-ref", string(descriptor.commit_ref.as_str())),
         field("profile-ref", string(descriptor.profile_ref.as_str())),
@@ -72,13 +72,10 @@ pub fn canonical_snapshot_descriptor(descriptor: &SnapshotDescriptor) -> Result<
 }
 
 pub fn parse_canonical_snapshot_descriptor(bytes: &[u8]) -> Result<(SnapshotDescriptor, CanonicalSnapshotArtifact)> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(
-        &decoded.value,
-        SNAPSHOT_DESCRIPTOR_RECORD,
-        SNAPSHOT_DESCRIPTOR_ARITY,
-    )?;
-    let schema = crate::preserves_rail::required_string_field(&fields[0], "snapshot descriptor schema")?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields =
+        crate::codec::simple_record_fields(&decoded.value, SNAPSHOT_DESCRIPTOR_RECORD, SNAPSHOT_DESCRIPTOR_ARITY)?;
+    let schema = crate::codec::required_string_field(&fields[0], "snapshot descriptor schema")?;
     if schema != SNAPSHOT_DESCRIPTOR_SCHEMA {
         return Err(Failure::invalid_harness("unsupported snapshot descriptor schema"));
     }
@@ -218,22 +215,22 @@ pub fn canonical_snapshot_receipt(receipt: &SnapshotReceipt) -> Result<Canonical
 }
 
 fn parse_cohort_fact(value: &preserves::Value<IOValue>) -> Result<CohortFact> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "cohort-fact", COHORT_FACT_ARITY)?;
-    let kind_text = crate::preserves_rail::required_string_field(&fields[0], "snapshot cohort fact kind")?;
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "cohort-fact", COHORT_FACT_ARITY)?;
+    let kind_text = crate::codec::required_string_field(&fields[0], "snapshot cohort fact kind")?;
     let kind = CohortFactKind::parse(&kind_text).map_err(snapshot_parse_issue)?;
-    let identity = crate::preserves_rail::required_content_ref_string(&fields[1], "snapshot cohort fact identity")?;
+    let identity = crate::codec::required_content_ref_string(&fields[1], "snapshot cohort fact identity")?;
     Ok(CohortFact { kind, identity })
 }
 
 fn parse_component(value: &preserves::Value<IOValue>) -> Result<SnapshotComponent> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "snapshot-component", SNAPSHOT_COMPONENT_ARITY)?;
-    let kind_text = crate::preserves_rail::required_string_field(&fields[0], "snapshot component kind")?;
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "snapshot-component", SNAPSHOT_COMPONENT_ARITY)?;
+    let kind_text = crate::codec::required_string_field(&fields[0], "snapshot component kind")?;
     let kind = SnapshotComponentKind::parse(&kind_text).map_err(snapshot_parse_issue)?;
-    let identity = crate::preserves_rail::required_content_ref_string(&fields[1], "snapshot component identity")?;
+    let identity = crate::codec::required_content_ref_string(&fields[1], "snapshot component identity")?;
     let root = parse_optional_root(&fields[2])?;
-    let owner_text = crate::preserves_rail::required_string_field(&fields[3], "snapshot component owner")?;
+    let owner_text = crate::codec::required_string_field(&fields[3], "snapshot component owner")?;
     let owner = ComponentOwner::parse(&owner_text).map_err(snapshot_parse_issue)?;
     Ok(SnapshotComponent {
         kind,
@@ -244,19 +241,19 @@ fn parse_component(value: &preserves::Value<IOValue>) -> Result<SnapshotComponen
 }
 
 fn parse_optional_root(value: &preserves::Value<IOValue>) -> Result<Option<WorldRootRef>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
     let fields = value
         .collect_simple_record("some", Some(1))
         .ok_or_else(|| Failure::invalid_harness("snapshot root must be <none> or <some ROOT>"))?;
-    let root_value = crate::preserves_rail::value_to_iovalue(&fields[0]);
-    let root_fields = crate::preserves_rail::simple_record_fields(&root_value, "typed-root", TYPED_ROOT_ARITY)?;
-    let kind_text = crate::preserves_rail::required_string_field(&root_fields[0], "snapshot root kind")?;
+    let root_value = crate::codec::value_to_iovalue(&fields[0]);
+    let root_fields = crate::codec::simple_record_fields(&root_value, "typed-root", TYPED_ROOT_ARITY)?;
+    let kind_text = crate::codec::required_string_field(&root_fields[0], "snapshot root kind")?;
     let kind = molten_core::world_commit::RootKind::parse(&kind_text)
         .map_err(|_| Failure::invalid_harness("unsupported snapshot root kind"))?;
-    let reference = crate::preserves_rail::required_content_ref_string(&root_fields[1], "snapshot root ref")?;
+    let reference = crate::codec::required_content_ref_string(&root_fields[1], "snapshot root ref")?;
     molten_core::world_commit::WorldRootRef::parse(kind, reference)
         .map(Some)
         .map_err(|issue| Failure::invalid_harness(format!("invalid snapshot root ref: {issue:?}")))

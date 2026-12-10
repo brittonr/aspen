@@ -70,7 +70,7 @@ pub fn build_index(
     observations: &[InvocationObservation],
     callback_receipts: &[CallbackReceipt],
     effect_completions: &[EffectCompletion],
-) -> crate::error::Result<CanonicalIndex> {
+) -> crate::failures::Result<CanonicalIndex> {
     let state = canonical_instance_record(instance)?;
     let estimated = estimated_member_count(instance, observations, callback_receipts, effect_completions)?;
     let mut members = Vec::with_capacity(estimated);
@@ -124,7 +124,7 @@ pub fn build_index(
     }
     members.sort_by(|left, right| (left.role, &left.artifact_ref).cmp(&(right.role, &right.artifact_ref)));
     let value = index_value(&instance.manifest_ref, &members, &REQUIRED_NATIVE_HOST_NON_CLAIMS);
-    let index_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let index_ref = crate::codec::canonical_hash(&value)?;
     let index = CanonicalIndex {
         index_ref,
         manifest_ref: instance.manifest_ref.clone(),
@@ -133,7 +133,7 @@ pub fn build_index(
         value,
     };
     verify_index(&index).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("native artifact index denied: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("native artifact index denied: {issues:?}"))
     })?;
     Ok(index)
 }
@@ -153,7 +153,7 @@ fn estimated_member_count(
     observations: &[InvocationObservation],
     callback_receipts: &[CallbackReceipt],
     effect_completions: &[EffectCompletion],
-) -> crate::error::Result<usize> {
+) -> crate::failures::Result<usize> {
     observations
         .len()
         .checked_mul(2)
@@ -163,7 +163,7 @@ fn estimated_member_count(
         .and_then(|value| value.checked_add(instance.completed_operations.len()))
         .and_then(|value| value.checked_add(instance.evidence_refs.len()))
         .and_then(|value| value.checked_add(4))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("native artifact index member count overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("native artifact index member count overflow"))
 }
 
 // r[impl molten.system_extension.native_host.validation]
@@ -210,7 +210,7 @@ pub fn verify_index(index: &CanonicalIndex) -> std::result::Result<(), Vec<Index
             .map(IndexIssue::MissingNonClaim),
     );
     let expected_value = index_value(&index.manifest_ref, &index.members, &index.non_claims);
-    if crate::preserves_rail::canonical_hash(&expected_value).ok().as_deref() != Some(&index.index_ref)
+    if crate::codec::canonical_hash(&expected_value).ok().as_deref() != Some(&index.index_ref)
         || expected_value != index.value
     {
         issues.push(IndexIssue::IndexIdentityMismatch);
@@ -219,29 +219,27 @@ pub fn verify_index(index: &CanonicalIndex) -> std::result::Result<(), Vec<Index
 }
 
 fn index_value(manifest_ref: &str, members: &[Member], non_claims: &[NativeHostNonClaim]) -> preserves::IOValue {
-    crate::preserves_rail::record(ARTIFACT_INDEX_RECORD, vec![
-        crate::preserves_rail::string(ARTIFACT_INDEX_SCHEMA),
-        crate::preserves_rail::string(manifest_ref),
-        crate::preserves_rail::sequence(
+    crate::codec::record(ARTIFACT_INDEX_RECORD, vec![
+        crate::codec::string(ARTIFACT_INDEX_SCHEMA),
+        crate::codec::string(manifest_ref),
+        crate::codec::sequence(
             members
                 .iter()
                 .map(|member| {
-                    crate::preserves_rail::record(ARTIFACT_MEMBER_RECORD, vec![
-                        crate::preserves_rail::string(member.role.as_str()),
-                        crate::preserves_rail::string(&member.artifact_ref),
-                        crate::preserves_rail::string(&member.parent_ref),
+                    crate::codec::record(ARTIFACT_MEMBER_RECORD, vec![
+                        crate::codec::string(member.role.as_str()),
+                        crate::codec::string(&member.artifact_ref),
+                        crate::codec::string(&member.parent_ref),
                     ])
                 })
                 .collect(),
         ),
-        crate::preserves_rail::sequence(
-            non_claims.iter().map(|claim| crate::preserves_rail::string(claim.as_str())).collect(),
-        ),
+        crate::codec::sequence(non_claims.iter().map(|claim| crate::codec::string(claim.as_str())).collect()),
     ])
 }
 
 fn validate_ref(field: &'static str, value: &str, issues: &mut impl crate::bounded::VecSink<IndexIssue>) {
-    if crate::preserves_rail::ContentRef::parse(value).is_err() {
+    if crate::codec::ContentRef::parse(value).is_err() {
         issues.push_item(IndexIssue::MalformedRef {
             field,
             value: value.to_string(),

@@ -3,7 +3,7 @@ impl super::Database<'_> {
         &mut self,
         input: super::FinalizeInput<'_>,
         admission: &mut impl super::super::WitnessRecheck,
-    ) -> crate::error::Result<crate::world_head::WorldHeadMutationOutcome> {
+    ) -> crate::failures::Result<crate::world_head::WorldHeadMutationOutcome> {
         input.stage.validate()?;
         if input.claim.claim_ref != input.stage.staged.transition.claim_ref
             || input.claim.bytes != input.stage.claim_bytes
@@ -31,7 +31,7 @@ impl super::Database<'_> {
 fn repeated(
     write: &redb::WriteTransaction,
     input: &super::FinalizeInput<'_>,
-) -> crate::error::Result<crate::world_head::WorldHeadMutationOutcome> {
+) -> crate::failures::Result<crate::world_head::WorldHeadMutationOutcome> {
     let receipts = write.open_table(super::WORLD_WITNESS_RECEIPTS).map_err(super::failure)?;
     let Some(bytes) =
         redb::ReadableTable::get(&receipts, input.stage.operation_ref.as_str()).map_err(super::failure)?
@@ -53,7 +53,7 @@ fn repeated(
     {
         return Ok(crate::world_head::WorldHeadMutationOutcome::Stale);
     }
-    let receipt_ref = crate::preserves_rail::content_ref_from_bytes(bytes.value());
+    let receipt_ref = crate::codec::content_ref_from_bytes(bytes.value());
     let transitions = write.open_table(super::TRANSITIONS).map_err(super::failure)?;
     Ok(
         if redb::ReadableTable::get(&transitions, receipt_ref.as_str())
@@ -74,7 +74,7 @@ fn admit(
     input: &super::FinalizeInput<'_>,
     admission: &mut impl super::super::WitnessRecheck,
     observed: Option<molten_core::world_head::WorldHeadState>,
-) -> crate::error::Result<molten_core::world_witness::FinalizationPlan> {
+) -> crate::failures::Result<molten_core::world_witness::FinalizationPlan> {
     let durable = write.open_table(super::STAGES).map_err(super::failure)?;
     let exact = redb::ReadableTable::get(&durable, input.stage.operation_ref.as_str()).map_err(super::failure)?;
     if exact.as_ref().map(|value| value.value()) != Some(input.stage.bytes.as_slice()) {
@@ -107,7 +107,7 @@ fn retained(
     write: &redb::WriteTransaction,
     input: &super::FinalizeInput<'_>,
     has_head: bool,
-) -> crate::error::Result<molten_core::world_witness::RetainedWitnessState> {
+) -> crate::failures::Result<molten_core::world_witness::RetainedWitnessState> {
     let branch = input.stage.staged.transition.after.branch_id.as_str();
     let retained = super::read::retained_in_transaction(write, branch, has_head)?;
     if input.stage.staged.selected_profile == molten_core::world_witness::AssuranceProfile::LocalGenerationV1
@@ -125,7 +125,7 @@ fn persist(
     write: &redb::WriteTransaction,
     input: &super::FinalizeInput<'_>,
     plan: molten_core::world_witness::FinalizationPlan,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let highest_bytes = plan.currentness.highest.as_ref().map(super::super::records::canonical_highest).transpose()?;
     let (_, after) = crate::world_head::canonical_world_head_state(&plan.transition.after)?;
     let role = if plan.currentness.profile == molten_core::world_witness::AssuranceProfile::IndependentWitnessV1 {
@@ -135,7 +135,7 @@ fn persist(
     };
     let receipt = input.stage.receipt(plan.currentness.highest, role)?;
     let receipt_bytes = super::super::records::receipt::canonical(&receipt)?;
-    let receipt_ref = crate::preserves_rail::content_ref_from_bytes(&receipt_bytes);
+    let receipt_ref = crate::codec::content_ref_from_bytes(&receipt_bytes);
     let branch = input.stage.staged.transition.after.branch_id.as_str();
     write
         .open_table(super::HEADS)

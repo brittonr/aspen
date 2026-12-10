@@ -1,8 +1,8 @@
 use molten_core::world_benchmark::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub struct WorldBenchmarkPorts<'a> {
     pub datasets: &'a mut dyn WorldBenchmarkDatasetPort,

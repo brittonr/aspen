@@ -6,7 +6,7 @@
 /// path.
 macro_rules! archived {
     ($name:literal) => {
-        crate::preserves_rail::parse_text(include_str!(concat!(
+        crate::codec::parse_text(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/.cairn/archive/2026-11-16-observe-real-vm-storage-denial/evidence/signed-vm-pass-20261116/live-control/",
             $name,
@@ -55,9 +55,9 @@ fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
         molten_preserves_core::build::canonical_hash(&manifest),
         "blake3:f1fdb95640734c8c0c8b8bb72031a52ff530838831f759a7e668db5b773fe992"
     );
-    let install = crate::protocol_session::install_protocol_manifest_value(&manifest).expect("live install");
+    let install = crate::conversation::install_protocol_manifest_value(&manifest).expect("live install");
     assert_eq!(install.receipt_ref, "blake3:325219dd121dde2966b45af2d2db41bf0ba724e90c9754c6b12fb7c0d8e07b08");
-    let sender = crate::protocol_session::start_protocol_session(
+    let sender = crate::conversation::start_protocol_session(
         &install,
         "sender",
         "session:live-baseline",
@@ -65,7 +65,7 @@ fn live_workflow_protocol_refs_match_the_pre_extraction_shell() {
         vec![test_ref("resource")],
     )
     .expect("sender");
-    let send = crate::protocol_session::send_protocol_message(crate::protocol_session::ProtocolSendInput {
+    let send = crate::conversation::send_protocol_message(crate::conversation::ProtocolSendInput {
         state: sender.value,
         to_role: "receiver".to_string(),
         label: "bundle-handoff".to_string(),

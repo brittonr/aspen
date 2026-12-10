@@ -14,8 +14,8 @@ use super::localprofile::LogicalRuntimeImage;
 use super::localprofile::image_descriptor;
 use super::localruntime::RuntimeStore;
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 /// One rooted, explicitly admitted runtime-spine composition. Clones share the
 /// same recreated live store handle and reconstruction, not ambient root paths.
@@ -39,7 +39,7 @@ pub(super) struct RestoreState {
     pub activation_attempted: bool,
     pub activated: bool,
     pub receipt_attempted: bool,
-    pub runtime: Option<crate::runtime::RuntimeState>,
+    pub runtime: Option<crate::engine::RuntimeState>,
 }
 
 impl LocalLogicalSnapshot {
@@ -77,7 +77,7 @@ impl LocalLogicalSnapshot {
     }
 
     pub fn component_identity(&self, kind: SnapshotComponentKind) -> Result<String> {
-        Ok(crate::preserves_rail::content_ref_from_bytes(&self.component_payload(kind)?))
+        Ok(crate::codec::content_ref_from_bytes(&self.component_payload(kind)?))
     }
 
     fn component_payload(&self, kind: SnapshotComponentKind) -> Result<Vec<u8>> {
@@ -113,7 +113,7 @@ impl LocalLogicalSnapshot {
 pub struct LocalLogicalRestoreOutcome {
     pub restore: LogicalSnapshotRestoreOutcome,
     /// The actual reconstructed owner. No unresolved effect has been dispatched.
-    pub runtime: crate::runtime::RuntimeState,
+    pub runtime: crate::engine::RuntimeState,
 }
 
 /// Public execution composition. The expected descriptor can only further
@@ -175,10 +175,10 @@ pub fn restore_local_logical_snapshot(
 impl SnapshotMaterializationPort for LocalLogicalSnapshot {
     fn observe_component(&mut self, component: &SnapshotComponent) -> Result<SnapshotMaterializationObservation> {
         let bytes = self.component_payload(component.kind)?;
-        let identity = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let identity = crate::codec::content_ref_from_bytes(&bytes);
         let is_verified = identity == component.identity;
         if is_verified {
-            crate::preserves_rail::strict_canonical_decode(&bytes)?;
+            crate::codec::strict_canonical_decode(&bytes)?;
             self.state.borrow_mut().verified.insert(component.kind, bytes);
         }
         Ok(SnapshotMaterializationObservation {
@@ -219,22 +219,19 @@ impl SnapshotHostHandlePort for LocalLogicalSnapshot {
             .as_ref()
             .ok_or_else(|| Failure::invalid_harness("staged live runtime store handle missing"))?
             .verify_handle()?;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "runtime-spine-recreated-handles-v1",
-            vec![
-                crate::preserves_rail::string(descriptor_ref),
-                crate::preserves_rail::string(&self.destination_ref),
-                crate::preserves_rail::string("capability-derived-ledger/redb"),
-            ],
-        ))
+        crate::codec::canonical_hash(&crate::codec::record("runtime-spine-recreated-handles-v1", vec![
+            crate::codec::string(descriptor_ref),
+            crate::codec::string(&self.destination_ref),
+            crate::codec::string("capability-derived-ledger/redb"),
+        ]))
     }
 }
 
 impl SnapshotReceiptPort for LocalLogicalSnapshot {
     fn publish_receipt(&mut self, receipt_ref: &str, bytes: &[u8]) -> Result<()> {
         self.state.borrow_mut().receipt_attempted = true;
-        crate::preserves_rail::validate_content_ref(receipt_ref)?;
-        crate::preserves_rail::strict_canonical_decode(bytes)?;
+        crate::codec::validate_content_ref(receipt_ref)?;
+        crate::codec::strict_canonical_decode(bytes)?;
         let directory = RelativePath::parse("storage/world-snapshot/receipts")?;
         self.root.create_dir_all(&directory)?;
         publish_exact(
@@ -260,8 +257,8 @@ pub(super) fn destination_identity(root: &DirectoryRoot) -> Result<String> {
     let mut values = Vec::with_capacity(2);
     for name in ["config.preserves", "identity.preserves"] {
         let bytes = root.read(&RelativePath::parse(name)?, 1_048_576)?;
-        crate::preserves_rail::strict_canonical_decode(&bytes)?;
-        values.push(crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&bytes)));
+        crate::codec::strict_canonical_decode(&bytes)?;
+        values.push(crate::codec::string(crate::codec::content_ref_from_bytes(&bytes)));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("runtime-spine-destination-v2", values))
+    crate::codec::canonical_hash(&crate::codec::record("runtime-spine-destination-v2", values))
 }

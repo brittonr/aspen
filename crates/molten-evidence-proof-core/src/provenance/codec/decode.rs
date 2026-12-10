@@ -1,6 +1,6 @@
 //! Provenance record, build record and receipt parsers, and the operator summary.
 
-use crate::error::*;
+use crate::denial::*;
 use crate::origin::model::*;
 use crate::origin::rules::*;
 #[cfg(not(test))]

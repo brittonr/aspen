@@ -70,7 +70,7 @@ pub(super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> 
     let run = value
         .collect_simple_record("prod-soak-run-v1", None)
         .ok_or_else(|| MoltenError::invalid_harness("expected prod-soak-run-v1 receipt"))?;
-    require_schema(&run[0], crate::preserves_rail::PROD_SOAK_RUN_SCHEMA, "prod soak run")?;
+    require_schema(&run[0], crate::codec::PROD_SOAK_RUN_SCHEMA, "prod soak run")?;
     Ok(ParsedProdSoakRun {
         decision: required_record_string(&run[SOAK_RUN_DECISION_INDEX], "decision", "prod soak decision")?,
         topology_ref: required_record_ref(&run[SOAK_RUN_TOPOLOGY_INDEX], "topology", "prod soak topology")?,
@@ -85,8 +85,8 @@ pub(super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> 
 }
 
 pub(super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoValue> {
-    crate::preserves_rail::validate_content_ref(input.topology_ref)?;
-    crate::preserves_rail::validate_content_ref(input.test_run_ref)?;
+    crate::codec::validate_content_ref(input.topology_ref)?;
+    crate::codec::validate_content_ref(input.test_run_ref)?;
     validate_ref_list("node evidence", input.node_evidence_refs)?;
     validate_ref_list("prod soak", input.prod_soak_refs)?;
     validate_ref_list("child artifact", input.child_artifact_refs)?;
@@ -118,7 +118,7 @@ pub(super) fn vm_fault_value(
     receipt_refs: &[String],
     diagnostics: &[String],
 ) -> Result<IoValue> {
-    crate::preserves_rail::validate_content_ref(topology_ref)?;
+    crate::codec::validate_content_ref(topology_ref)?;
     validate_ref_list("fault descriptor", descriptor_refs)?;
     validate_ref_list("fault receipt", receipt_refs)?;
     validate_strings("fault validation diagnostic", diagnostics)?;
@@ -144,7 +144,7 @@ pub(super) fn vm_fault_value(
 pub(super) fn canonical_refs(values: &[IoValue]) -> Result<Vec<String>> {
     let mut refs = Vec::with_capacity(values.len());
     for value in values {
-        refs.push(crate::preserves_rail::canonical_hash(value)?);
+        refs.push(crate::codec::canonical_hash(value)?);
     }
     Ok(refs)
 }
@@ -163,7 +163,7 @@ pub(super) fn validate_manifest_entries(entries: &[VmEvidenceManifestEntry]) -> 
     for entry in entries {
         validate_text("manifest path", &entry.path)?;
         validate_text("manifest kind", &entry.kind)?;
-        crate::preserves_rail::validate_content_ref(&entry.content_ref)?;
+        crate::codec::validate_content_ref(&entry.content_ref)?;
         if !paths.insert(entry.path.as_str()) {
             return Err(MoltenError::invalid_harness(format!("duplicate VM evidence manifest path {}", entry.path)));
         }
@@ -180,7 +180,7 @@ pub(super) fn validate_required_artifacts(required_artifacts: &[VmEvidenceManife
     }
     for artifact in required_artifacts {
         validate_text("required artifact kind", &artifact.kind)?;
-        crate::preserves_rail::validate_content_ref(&artifact.content_ref)?;
+        crate::codec::validate_content_ref(&artifact.content_ref)?;
     }
     Ok(())
 }
@@ -223,7 +223,7 @@ pub(super) fn manifest_entry_values(entries: &[VmEvidenceManifestEntry]) -> Resu
             record("path", vec![string(&entry.path)]),
             record("kind", vec![string(&entry.kind)]),
             record("ref", vec![string(&entry.content_ref)]),
-            record("diagnostic-only", vec![crate::preserves_rail::bool_value(entry.diagnostic_only)]),
+            record("diagnostic-only", vec![crate::codec::bool_value(entry.diagnostic_only)]),
         ]));
     }
     Ok(values)
@@ -235,7 +235,7 @@ pub(super) fn required_artifact_values(
     let mut values = Vec::with_capacity(required_artifacts.len());
     for artifact in required_artifacts {
         validate_text("required artifact kind", &artifact.kind)?;
-        crate::preserves_rail::validate_content_ref(&artifact.content_ref)?;
+        crate::codec::validate_content_ref(&artifact.content_ref)?;
         values.push(record("required-artifact", vec![
             record("kind", vec![string(&artifact.kind)]),
             record("ref", vec![string(&artifact.content_ref)]),

@@ -62,7 +62,7 @@ pub struct Worker {
     is_uncertain: bool,
 }
 impl Worker {
-    pub fn open(root: &crate::node_state::DirectoryRoot, plan: AdmittedPlan) -> crate::error::Result<Self> {
+    pub fn open(root: &crate::node_state::DirectoryRoot, plan: AdmittedPlan) -> crate::failures::Result<Self> {
         let (sender, receiver) = tokio::sync::mpsc::channel(16);
         let (ready, startup) = std::sync::mpsc::sync_channel(1);
         let stop = std::sync::Arc::new(tokio::sync::Notify::new());
@@ -85,7 +85,7 @@ impl Worker {
         })
     }
     /// Build a diagnostic client only when the installing owner requests one.
-    pub fn observer(&self) -> crate::error::Result<Observer> {
+    pub fn observer(&self) -> crate::failures::Result<Observer> {
         if self.is_uncertain {
             return Err(super::denied(super::Denial::Uncertain));
         }

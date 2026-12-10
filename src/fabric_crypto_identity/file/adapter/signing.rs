@@ -5,11 +5,11 @@ impl<'a> IrohEd25519<'a> {
         namespace: &'a crate::node_state::Scope,
         profile: Profile,
         backend_ref: String,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         admit_profile_for_production(&profile.profile)
             .map_err(|issues| validation_error("production crypto profile", &issues))?;
         if !profile.profile.backend_classes.contains(&KeyBackendClass::CapabilityFile) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "production crypto profile does not admit capability-file keys",
             ));
         }
@@ -17,7 +17,7 @@ impl<'a> IrohEd25519<'a> {
         match namespace.kind() {
             crate::node_state::NamespaceKind::Identity | crate::node_state::NamespaceKind::Secrets => {}
             other => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "crypto file adapter requires identity or secrets namespace, got {other:?}"
                 )));
             }
@@ -39,7 +39,7 @@ impl<'a> IrohEd25519<'a> {
         purpose: KeyPurpose,
         policy_ref: &str,
         permit_first_boot_generation: bool,
-    ) -> crate::error::Result<ResolvedProductionKey> {
+    ) -> crate::failures::Result<ResolvedProductionKey> {
         Ok(self.current_key(purpose, policy_ref, permit_first_boot_generation)?.resolved)
     }
 
@@ -52,7 +52,7 @@ impl<'a> IrohEd25519<'a> {
         purpose: KeyPurpose,
         policy_ref: &str,
         permit_first_boot_generation: bool,
-    ) -> crate::error::Result<CurrentKey> {
+    ) -> crate::failures::Result<CurrentKey> {
         require_blake3_ref("key resolution policy", policy_ref)?;
         let path = key_path(purpose)?;
         let Some(observed) = self.observe_record(&path)? else {
@@ -61,7 +61,7 @@ impl<'a> IrohEd25519<'a> {
                 return Err(revoked_key_error(purpose));
             }
             if !permit_first_boot_generation {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "required production key is unavailable and replacement generation is disabled",
                 ));
             }
@@ -80,10 +80,10 @@ impl<'a> IrohEd25519<'a> {
     pub(super) fn observe_record(
         &self,
         path: &crate::node_state::RelativePath,
-    ) -> crate::error::Result<Option<ObservedKeyRecord>> {
+    ) -> crate::failures::Result<Option<ObservedKeyRecord>> {
         match self.namespace.observe_file(path)? {
             crate::node_state::FileObservation::Missing => Ok(None),
-            crate::node_state::FileObservation::NonRegular(kind) => Err(crate::error::Failure::invalid_harness(
+            crate::node_state::FileObservation::NonRegular(kind) => Err(crate::failures::Failure::invalid_harness(
                 format!("production key leaf must be a regular file, got {kind:?}"),
             )),
             crate::node_state::FileObservation::Regular(file) => {
@@ -102,9 +102,9 @@ impl<'a> IrohEd25519<'a> {
         purpose: KeyPurpose,
         policy_ref: &str,
         path: &crate::node_state::RelativePath,
-    ) -> crate::error::Result<CurrentKey> {
+    ) -> crate::failures::Result<CurrentKey> {
         let entropy_profile_ref = self.profile.profile.entropy_profile_ref.clone().ok_or_else(|| {
-            crate::error::Failure::invalid_harness("production crypto profile has no entropy profile")
+            crate::failures::Failure::invalid_harness("production crypto profile has no entropy profile")
         })?;
         let request = KeyGenerationRequest {
             operation_id: format!("generate-{}", purpose.as_str()),
@@ -135,9 +135,9 @@ impl<'a> IrohEd25519<'a> {
         record: &KeyRecord,
         generated: bool,
         permission_status: KeyPermissionStatus,
-    ) -> crate::error::Result<ResolvedProductionKey> {
+    ) -> crate::failures::Result<ResolvedProductionKey> {
         let public_key = record.secret_key.public();
-        let public_key_ref = crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes());
+        let public_key_ref = crate::codec::content_ref_from_bytes(public_key.as_bytes());
         let currentness_evidence_ref = currentness_evidence_ref(
             &self.profile.profile.profile_ref,
             purpose,
@@ -169,7 +169,7 @@ impl<'a> IrohEd25519<'a> {
         requested_handle: &OpaqueKeyHandle,
         domain: &DomainEnvelope,
         policy_ref: &str,
-    ) -> crate::error::Result<SignatureOutcome> {
+    ) -> crate::failures::Result<SignatureOutcome> {
         require_canonical_domain(&self.profile, domain)?;
         let current = self.current_key(requested_handle.purpose, policy_ref, false)?;
         let request = SignRequest {
@@ -183,8 +183,10 @@ impl<'a> IrohEd25519<'a> {
         };
         let plan = plan_sign(&self.profile.profile, &request)
             .map_err(|issues| validation_error("production signing", &issues))?;
-        if domain.domain_ref != crate::preserves_rail::canonical_hash(&domain.value)? {
-            return Err(crate::error::Failure::invalid_harness("signature domain ref does not match canonical value"));
+        if domain.domain_ref != crate::codec::canonical_hash(&domain.value)? {
+            return Err(crate::failures::Failure::invalid_harness(
+                "signature domain ref does not match canonical value",
+            ));
         }
         #[cfg(test)]
         seam::fire("sign-after-observe", self);
@@ -199,29 +201,29 @@ impl<'a> IrohEd25519<'a> {
         requested_handle: &OpaqueKeyHandle,
         statement: &artifact_auth_core::ArtifactStatement,
         policy_ref: &str,
-    ) -> crate::error::Result<ExactArtifactAuthSignature> {
+    ) -> crate::failures::Result<ExactArtifactAuthSignature> {
         require_blake3_ref("artifact-auth signing policy", policy_ref)?;
         let current = self.current_key(requested_handle.purpose, policy_ref, false)?;
         require_current_handle(requested_handle, &current.resolved.handle.handle)?;
         if statement.scope.profile_id != self.profile.profile.profile_id {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "artifact-auth statement profile does not match the key profile",
             ));
         }
         if statement.scope.purpose != requested_handle.purpose.as_str() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "artifact-auth statement purpose does not match the key purpose",
             ));
         }
         let public_key = current.record.secret_key.public();
         let key_identity = artifact_auth_ed25519::public_key_identity(public_key.as_bytes());
         if statement.key_identity != key_identity {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "artifact-auth statement full-key identity does not match the current key",
             ));
         }
         let statement_bytes = artifact_auth_core::canonical_statement_bytes(statement)
-            .map_err(|_| crate::error::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
         let signature_bytes = current.record.secret_key.sign(&statement_bytes).to_bytes().to_vec();
         debug_assert_eq!(public_key.as_bytes().len(), artifact_auth_ed25519::ED25519_PUBLIC_KEY_BYTES);
         debug_assert_eq!(signature_bytes.len(), artifact_auth_ed25519::ED25519_SIGNATURE_BYTES);
@@ -237,7 +239,11 @@ impl<'a> IrohEd25519<'a> {
     /// differs from the expected domain is a typed denial, never rewritten to the verifying key. A
     /// signature checked under a key other than the domain's declared signer is not cryptographic
     /// evidence for that signer.
-    pub fn verify(&self, public_key: &str, input: VerificationInput<'_>) -> crate::error::Result<VerificationOutcome> {
+    pub fn verify(
+        &self,
+        public_key: &str,
+        input: VerificationInput<'_>,
+    ) -> crate::failures::Result<VerificationOutcome> {
         let VerificationInput {
             expected_domain,
             signature,
@@ -249,8 +255,8 @@ impl<'a> IrohEd25519<'a> {
         require_canonical_domain(&self.profile, expected_domain)?;
         require_canonical_signature(signature)?;
         let public_key = iroh::PublicKey::from_str(public_key)
-            .map_err(|_| crate::error::Failure::invalid_harness("verification public key is malformed"))?;
-        let public_key_ref = crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes());
+            .map_err(|_| crate::failures::Failure::invalid_harness("verification public key is malformed"))?;
+        let public_key_ref = crate::codec::content_ref_from_bytes(public_key.as_bytes());
         let parsed_signature = iroh::Signature::try_from(signature.signature.as_slice()).ok();
         let is_crypto_passed = public_key_ref == expected_domain.domain.signer_public_ref
             && parsed_signature

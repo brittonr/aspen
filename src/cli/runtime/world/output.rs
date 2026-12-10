@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_operator::*;
 use molten_core::world_operator::*;
 
@@ -53,5 +53,5 @@ pub(super) fn write_apply_denial(run: &WorldOperatorRun, submitted_plan_ref: &st
 }
 
 fn canonical_ref(value: &str) -> Option<String> {
-    molten::preserves_rail::validate_content_ref(value).ok().map(|()| value.to_string())
+    molten::codec::validate_content_ref(value).ok().map(|()| value.to_string())
 }

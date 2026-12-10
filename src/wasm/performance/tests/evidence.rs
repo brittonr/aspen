@@ -87,8 +87,8 @@ fn self_consistent_stale_overclaiming_and_incomplete_receipts_fail_contextual_va
 
     let mut overclaim = receipt.clone();
     overclaim.non_claims = vec!["proves-runtime-superiority".to_string()];
-    overclaim.receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value(&overclaim))
-        .expect("self-consistent overclaim receipt hash");
+    overclaim.receipt_ref =
+        crate::codec::canonical_hash(&receipt_value(&overclaim)).expect("self-consistent overclaim receipt hash");
     assert!(validate_receipt(&overclaim).is_err());
 
     let mut incomplete = input;

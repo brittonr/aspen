@@ -1,18 +1,18 @@
 pub struct Authority<'a> {
-    pub proofset: &'a crate::capability_tokens::CapabilityProofset,
+    pub proofset: &'a crate::capabilities_core::CapabilityProofset,
     pub head: &'a str,
 }
 impl crate::dag_sync::DagAuthorityPort for Authority<'_> {
     fn observe_authority(
         &mut self,
         plan: &molten_core::dag_sync::DagSyncPlan,
-    ) -> crate::error::Result<crate::dag_sync::DagAuthorityObservation> {
+    ) -> crate::failures::Result<crate::dag_sync::DagAuthorityObservation> {
         if plan.missing.iter().any(|object| object.as_str() != self.head) {
             return Err(super::super::invalid("DAG authority refuses objects outside exact local grant"));
         }
         let proof = self.proofset;
         let admitted =
-            crate::capability_tokens::admit_capability(proof, &crate::capability_tokens::CapabilityRequest {
+            crate::capabilities_core::admit_capability(proof, &crate::capabilities_core::CapabilityRequest {
                 holder_ref: proof.holder_ref.clone(),
                 session_ref: proof.session_ref.clone(),
                 context_ref: proof.context_ref.clone(),
@@ -45,17 +45,17 @@ impl crate::dag_sync::DagResourcePort for Resources<'_> {
     fn reserve(
         &mut self,
         plan: &molten_core::dag_sync::DagSyncPlan,
-    ) -> crate::error::Result<crate::dag_sync::DagResourceObservation> {
+    ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         self.remaining = self
             .remaining
             .checked_sub(plan.missing.len())
             .ok_or_else(|| super::super::invalid("DAG object reservation exhausted"))?;
-        let value = crate::preserves_rail::record("federation-live-resource-reservation-v1", vec![
-            crate::preserves_rail::string(plan.plan_ref.as_str()),
-            crate::preserves_rail::u64_value(
+        let value = crate::codec::record("federation-live-resource-reservation-v1", vec![
+            crate::codec::string(plan.plan_ref.as_str()),
+            crate::codec::u64_value(
                 u64::try_from(plan.missing.len()).map_err(|_| super::super::invalid("reservation overflow"))?,
             ),
-            crate::preserves_rail::u64_value(super::transport::LIMIT),
+            crate::codec::u64_value(super::transport::LIMIT),
         ]);
         let reservation_ref = persist(self.scope, "reservation.preserves", &value)?;
         Ok(crate::dag_sync::DagResourceObservation {
@@ -69,11 +69,11 @@ impl crate::dag_sync::DagResourcePort for Resources<'_> {
         &mut self,
         plan: &molten_core::dag_sync::DagSyncPlan,
         reservation_ref: &str,
-    ) -> crate::error::Result<crate::dag_sync::DagResourceObservation> {
+    ) -> crate::failures::Result<crate::dag_sync::DagResourceObservation> {
         let leaf = crate::node_state::RelativePath::parse("reservation.preserves")?;
         let is_held = if self.scope.try_exists(&leaf)? {
             let bytes = self.scope.read(&leaf, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-            crate::preserves_rail::content_ref_from_bytes(&bytes) == reservation_ref
+            crate::codec::content_ref_from_bytes(&bytes) == reservation_ref
         } else {
             false
         };
@@ -91,7 +91,7 @@ impl crate::dag_sync::DagProgressPort for Progress<'_> {
     fn load(
         &mut self,
         _epoch: &molten_core::dag_sync::DagEpochRef,
-    ) -> crate::error::Result<Option<molten_core::dag_sync::DagSyncProgress>> {
+    ) -> crate::failures::Result<Option<molten_core::dag_sync::DagSyncProgress>> {
         if self.scope.try_exists(&crate::node_state::RelativePath::parse("dag-progress.preserves")?)? {
             return Err(super::super::invalid(
                 "live fixture requires a fresh receiver; retained progress cannot be overwritten",
@@ -99,7 +99,7 @@ impl crate::dag_sync::DagProgressPort for Progress<'_> {
         }
         Ok(None)
     }
-    fn store(&mut self, progress: &molten_core::dag_sync::DagSyncProgress) -> crate::error::Result<String> {
+    fn store(&mut self, progress: &molten_core::dag_sync::DagSyncProgress) -> crate::failures::Result<String> {
         persist(self.scope, "dag-progress.preserves", &crate::dag_sync::canonical_dag_progress(progress)?.value)
     }
 }
@@ -107,10 +107,10 @@ pub struct Observations<'a> {
     pub scope: &'a crate::node_state::Scope,
 }
 impl crate::dag_sync::DagObservationPort for Observations<'_> {
-    fn publish_response(&mut self, response: &crate::dag_sync::CanonicalDagRecord) -> crate::error::Result<()> {
+    fn publish_response(&mut self, response: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         persist(self.scope, "dag-response.preserves", &response.value).map(|_| ())
     }
-    fn publish_progress(&mut self, progress: &crate::dag_sync::CanonicalDagRecord) -> crate::error::Result<()> {
+    fn publish_progress(&mut self, progress: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         persist(self.scope, "dag-observation.preserves", &progress.value).map(|_| ())
     }
 }
@@ -118,7 +118,7 @@ pub struct Receipts<'a> {
     pub scope: &'a crate::node_state::Scope,
 }
 impl crate::dag_sync::DagReceiptPort for Receipts<'_> {
-    fn publish_receipt(&mut self, receipt: &crate::dag_sync::CanonicalDagRecord) -> crate::error::Result<()> {
+    fn publish_receipt(&mut self, receipt: &crate::dag_sync::CanonicalDagRecord) -> crate::failures::Result<()> {
         persist(self.scope, "dag-receipt.preserves", &receipt.value).map(|_| ())
     }
 }
@@ -126,16 +126,16 @@ pub fn persist(
     scope: &crate::node_state::Scope,
     leaf: &str,
     value: &preserves::IOValue,
-) -> crate::error::Result<String> {
-    scope.write(&crate::node_state::RelativePath::parse(leaf)?, &crate::preserves_rail::canonical_bytes(value)?)?;
-    crate::preserves_rail::canonical_hash(value)
+) -> crate::failures::Result<String> {
+    scope.write(&crate::node_state::RelativePath::parse(leaf)?, &crate::codec::canonical_bytes(value)?)?;
+    crate::codec::canonical_hash(value)
 }
 pub fn request(
     head: &str,
     session: &str,
     schema: &str,
     encoded_bytes: u64,
-) -> crate::error::Result<(molten_core::dag_sync::DagGraph, molten_core::dag_sync::DagSyncRequest)> {
+) -> crate::failures::Result<(molten_core::dag_sync::DagGraph, molten_core::dag_sync::DagSyncRequest)> {
     let node = molten_core::dag_sync::DagNodeRef::new(head).map_err(|_| super::super::invalid("invalid node ref"))?;
     let schema =
         molten_core::dag_sync::DagSchemaRef::new(schema).map_err(|_| super::super::invalid("invalid schema ref"))?;

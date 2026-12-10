@@ -4,7 +4,7 @@
 use super::*;
 
 fn io_symbol(name: &'static str) -> IoValue {
-    crate::preserves_rail::symbol(name)
+    crate::codec::symbol(name)
 }
 
 fn sample_record() -> ResourceRecord {
@@ -48,7 +48,7 @@ fn metadata_oracle(metadata: &ResourceMetadata) -> IoValue {
         io_record("owner-ref", vec![
             io_string(&owner.resource_ref),
             io_string(&owner.resource_type),
-            crate::preserves_rail::bool_value(owner.block_delete_on_deletion),
+            crate::codec::bool_value(owner.block_delete_on_deletion),
         ])
     });
     io_record("resource-metadata-v1", vec![
@@ -73,10 +73,7 @@ fn identity_record_and_condition_bytes_match_the_iovalue_oracle() {
         io_string(&identity.scoped_name),
     ]);
     assert_same_bytes(&identity.to_value(), &identity_oracle);
-    assert_eq!(
-        identity.canonical_ref(),
-        crate::preserves_rail::canonical_hash(&identity_oracle).expect("identity ref")
-    );
+    assert_eq!(identity.canonical_ref(), crate::codec::canonical_hash(&identity_oracle).expect("identity ref"));
     let record = sample_record();
     let record_oracle = io_record("resource-record-v1", vec![
         io_string(&record.resource_type),
@@ -190,7 +187,7 @@ fn admission_receipt_and_commit_plan_match_the_iovalue_oracle() {
         io_string(&input.resource_ref),
         io_string(&input.candidate_ref),
     ]);
-    let plan_ref = crate::preserves_rail::canonical_hash(&plan_oracle).expect("plan ref");
+    let plan_ref = crate::codec::canonical_hash(&plan_oracle).expect("plan ref");
     assert_eq!(result.commit_plan_ref.as_deref(), Some(plan_ref.as_str()));
     let diagnostics = |values: &[String]| io_record("diagnostics", vec![io_strings(values)]);
     let phases = result.phase_results.iter().map(|phase| {
@@ -203,7 +200,7 @@ fn admission_receipt_and_commit_plan_match_the_iovalue_oracle() {
     });
     let receipt_oracle = io_record("resource-admission-receipt-v1", vec![
         io_symbol(result.operation.as_str()),
-        crate::preserves_rail::bool_value(result.pass),
+        crate::codec::bool_value(result.pass),
         io_record("phases", vec![io_sequence(phases.collect())]),
         io_optional_ref(Some(&plan_ref)),
         diagnostics(&result.diagnostics),

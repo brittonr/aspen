@@ -15,20 +15,22 @@ pub(super) fn write_new(
     root: &crate::node_state::DirectoryRoot,
     path: &crate::node_state::RelativePath,
     value: &preserves::IOValue,
-) -> crate::error::Result<()> {
-    let text = crate::preserves_rail::to_text(value)?;
+) -> crate::failures::Result<()> {
+    let text = crate::codec::to_text(value)?;
     root.write_new(path, text.as_bytes())
 }
 
 fn observe_inbox(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     path: &crate::node_state::RelativePath,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if let Some(value) = observations::read_optional(root, path)? {
-        let prior = crate::node_runtime::parse_control_request(&value)?;
+        let prior = crate::kernel::parse_control_request(&value)?;
         if prior.request_ref != request.request_ref || prior.operation != request.operation {
-            return Err(crate::error::Failure::invalid_harness("existing inbox conflicts with exact control request"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "existing inbox conflicts with exact control request",
+            ));
         }
         return Ok(true);
     }
@@ -37,8 +39,8 @@ fn observe_inbox(
 
 fn observe_queue(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-) -> crate::error::Result<QueuePublication> {
+    request: &crate::kernel::ControlRequest,
+) -> crate::failures::Result<QueuePublication> {
     let path = super::super::paths::queue_receipt_path(&request.request_ref)?;
     let location_ref = super::super::storage::local_ref(
         "node-control-inbox-path",
@@ -52,7 +54,7 @@ fn observe_queue(
             || receipt.operation != request.operation
             || receipt.location_ref != location_ref
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "existing queue evidence conflicts with exact publication",
             ));
         }
@@ -66,19 +68,19 @@ fn observe_queue(
 
 pub(super) fn publish_queue(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     phase: &'static str,
-) -> crate::error::Result<ControlSubmit> {
+) -> crate::failures::Result<ControlSubmit> {
     let publication = observe_queue(root, request)?;
     write_queue(root, request, phase, publication)
 }
 
 fn write_queue(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     phase: &'static str,
     publication: QueuePublication,
-) -> crate::error::Result<ControlSubmit> {
+) -> crate::failures::Result<ControlSubmit> {
     let receipt_value = match publication.prior {
         Some(value) => value,
         None => {
@@ -106,13 +108,13 @@ fn write_queue(
 
 pub(super) fn publish_request(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
-) -> crate::error::Result<Publication> {
+    request: &crate::kernel::ControlRequest,
+    store: &mut crate::dedupe::PublicationStore<'_>,
+) -> crate::failures::Result<Publication> {
     let inbox_path = super::super::paths::control_inbox_path(&request.request_ref)?;
     let has_inbox = observe_inbox(root, request, &inbox_path)?;
     let queue = observe_queue(root, request)?;
-    let result: crate::error::Result<Publication> = (|| {
+    let result: crate::failures::Result<Publication> = (|| {
         super::super::storage::import_artifact(root, &request.value)?;
         if !has_inbox {
             write_new(root, &inbox_path, &request.value)?;
@@ -131,11 +133,11 @@ pub(super) fn publish_request(
 
 pub(super) fn observe_dispatch(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-    control: &crate::node_runtime::ControlReceipt,
-) -> crate::error::Result<String> {
+    request: &crate::kernel::ControlRequest,
+    control: &crate::kernel::ControlReceipt,
+) -> crate::failures::Result<String> {
     if control.request_ref != request.request_ref {
-        return Err(crate::error::Failure::invalid_harness("dispatch observation conflicts with exact request"));
+        return Err(crate::failures::Failure::invalid_harness("dispatch observation conflicts with exact request"));
     }
     let value = super::super::operations::queue_receipt_value(&super::super::operations::QueueReceiptValueInput {
         decision: "pass",

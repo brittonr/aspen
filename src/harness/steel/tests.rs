@@ -3,8 +3,7 @@ use super::*;
 const OPERATION: &str = "assert";
 
 fn prepared(source: &str, callable: &str) -> std::result::Result<Prepared, String> {
-    prepare_run("fixture", source, callable, &crate::preserves_rail::string("service.ready"))
-        .map_err(|error| error.to_string())
+    prepare_run("fixture", source, callable, &crate::codec::string("service.ready")).map_err(|error| error.to_string())
 }
 
 fn run(source: &str) -> SteelRun {

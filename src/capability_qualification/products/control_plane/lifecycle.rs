@@ -22,7 +22,7 @@ pub(super) struct Recovered {
 pub(super) fn fresh_phase(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
-) -> crate::error::Result<Fresh> {
+) -> crate::failures::Result<Fresh> {
     let mut peers = Vec::with_capacity(crate::fabric_consistency::raft::THREE_STATIC_VOTERS);
     for node_id in super::fixture::NODES {
         peers.push(launcher.spawn(&format!("{}{}{node_id}", super::ROLE_PREFIX, super::FRESH_ROLE), directory)?);
@@ -50,7 +50,7 @@ pub(super) fn crash_and_recover(
     directory: &std::path::Path,
     fresh: &mut Fresh,
     stale_term: u64,
-) -> crate::error::Result<Recovered> {
+) -> crate::failures::Result<Recovered> {
     for peer in &mut fresh.peers {
         peer.kill()?;
     }
@@ -97,7 +97,7 @@ pub(super) fn crash_and_recover(
     })
 }
 
-fn read_replicas(directory: &std::path::Path, phase: &str) -> crate::error::Result<Vec<super::receipt::Replica>> {
+fn read_replicas(directory: &std::path::Path, phase: &str) -> crate::failures::Result<Vec<super::receipt::Replica>> {
     super::fixture::NODES
         .iter()
         .map(|node_id| {
@@ -113,13 +113,13 @@ fn read_replicas(directory: &std::path::Path, phase: &str) -> crate::error::Resu
         .collect()
 }
 
-fn signal(directory: &std::path::Path, file: &str, label: &str) -> crate::error::Result<()> {
+fn signal(directory: &std::path::Path, file: &str, label: &str) -> crate::failures::Result<()> {
     super::super::peer::write_value(&directory.join(file), &super::receipt::signal(label))
 }
 
 /// Remove the crashed generation's signals and endpoints so the recovered
 /// processes exchange only their own fresh endpoints and readiness.
-fn clear_fresh_signals(directory: &std::path::Path) -> crate::error::Result<()> {
+fn clear_fresh_signals(directory: &std::path::Path) -> crate::failures::Result<()> {
     let mut paths = vec![
         directory.join(super::receipt::START_FILE),
         directory.join(super::receipt::CATCH_UP_FILE),
@@ -135,7 +135,7 @@ fn clear_fresh_signals(directory: &std::path::Path) -> crate::error::Result<()> 
         match std::fs::remove_file(&path) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(crate::error::Failure::from(error)),
+            Err(error) => return Err(crate::failures::Failure::from(error)),
         }
     }
     Ok(())

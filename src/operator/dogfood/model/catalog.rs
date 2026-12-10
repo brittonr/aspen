@@ -102,16 +102,16 @@ pub fn operator_step_value(input: &OperatorStepInput<'_>) -> Result<IoValue> {
     ensure_count_at_most(input.diagnostics.len(), MAX_OPERATOR_DIAGNOSTICS, "operator step diagnostics")?;
     let has_receipt = input.receipt_ref.is_some();
     let mandatory_status = if input.mandatory { "pass" } else { "diagnostic" };
-    Ok(crate::preserves_rail::record("operator-step-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_STEP_SCHEMA),
-        crate::preserves_rail::record("name", vec![crate::preserves_rail::string(input.name)]),
-        crate::preserves_rail::record("request", vec![optional_ref_value(input.request_ref)]),
-        crate::preserves_rail::record("receipt", vec![optional_ref_value(input.receipt_ref)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("replay", vec![crate::preserves_rail::string(input.replay_status)]),
-        crate::preserves_rail::record("mandatory", vec![crate::preserves_rail::bool_value(input.mandatory)]),
-        crate::preserves_rail::record("artifacts", vec![refs_sequence(input.artifact_refs)]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(input.diagnostics)]),
+    Ok(crate::codec::record("operator-step-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_STEP_SCHEMA),
+        crate::codec::record("name", vec![crate::codec::string(input.name)]),
+        crate::codec::record("request", vec![optional_ref_value(input.request_ref)]),
+        crate::codec::record("receipt", vec![optional_ref_value(input.receipt_ref)]),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("replay", vec![crate::codec::string(input.replay_status)]),
+        crate::codec::record("mandatory", vec![crate::codec::bool_value(input.mandatory)]),
+        crate::codec::record("artifacts", vec![refs_sequence(input.artifact_refs)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(input.diagnostics)]),
         checks_value_from_pairs(&[
             ("canonical-step", "pass"),
             ("explicit-request-ref", status(input.request_ref.is_some())),
@@ -126,7 +126,7 @@ pub fn parse_operator_step(value: &IoValue) -> Result<OperatorStep> {
     let fields = value
         .collect_simple_record("operator-step-v1", Some(10))
         .ok_or_else(|| MoltenError::invalid_harness("expected <operator-step-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::OPERATOR_STEP_SCHEMA, "operator step")?;
+    require_schema(&fields[0], crate::codec::OPERATOR_STEP_SCHEMA, "operator step")?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "canonical-step", "operator step")?;
     require_check(&checks, "no-text-oracle", "operator step")?;
@@ -142,7 +142,7 @@ pub fn parse_operator_step(value: &IoValue) -> Result<OperatorStep> {
     validate_decision(&decision)?;
     validate_replay_status(&replay_status)?;
     Ok(OperatorStep {
-        step_ref: crate::preserves_rail::canonical_hash(value)?,
+        step_ref: crate::codec::canonical_hash(value)?,
         name,
         request_ref,
         receipt_ref,
@@ -163,15 +163,15 @@ pub fn operator_checkpoint_value(input: &OperatorCheckpointInput<'_>) -> Result<
     validate_optional_ref(input.receipt_ref, "operator checkpoint receipt ref")?;
     validate_optional_ref(input.result_ref, "operator checkpoint result ref")?;
     validate_ref(input.state_root_ref, "operator checkpoint state root ref")?;
-    Ok(crate::preserves_rail::record("operator-checkpoint-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_CHECKPOINT_SCHEMA),
-        crate::preserves_rail::record("workflow", vec![crate::preserves_rail::string(input.workflow_id)]),
-        crate::preserves_rail::record("sequence", vec![crate::preserves_rail::u64_value(input.sequence)]),
-        crate::preserves_rail::record("step", vec![crate::preserves_rail::string(input.step_ref)]),
-        crate::preserves_rail::record("request", vec![optional_ref_value(input.request_ref)]),
-        crate::preserves_rail::record("receipt", vec![optional_ref_value(input.receipt_ref)]),
-        crate::preserves_rail::record("result", vec![optional_ref_value(input.result_ref)]),
-        crate::preserves_rail::record("state-root", vec![crate::preserves_rail::string(input.state_root_ref)]),
+    Ok(crate::codec::record("operator-checkpoint-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_CHECKPOINT_SCHEMA),
+        crate::codec::record("workflow", vec![crate::codec::string(input.workflow_id)]),
+        crate::codec::record("sequence", vec![crate::codec::u64_value(input.sequence)]),
+        crate::codec::record("step", vec![crate::codec::string(input.step_ref)]),
+        crate::codec::record("request", vec![optional_ref_value(input.request_ref)]),
+        crate::codec::record("receipt", vec![optional_ref_value(input.receipt_ref)]),
+        crate::codec::record("result", vec![optional_ref_value(input.result_ref)]),
+        crate::codec::record("state-root", vec![crate::codec::string(input.state_root_ref)]),
         checks_value_from_pairs(&[
             ("checkpoint-after-step", "pass"),
             ("request-receipt-result-bound", status(input.receipt_ref.is_some() && input.result_ref.is_some())),
@@ -184,7 +184,7 @@ pub fn parse_operator_checkpoint(value: &IoValue) -> Result<OperatorCheckpoint> 
     let fields = value
         .collect_simple_record("operator-checkpoint-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <operator-checkpoint-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::OPERATOR_CHECKPOINT_SCHEMA, "operator checkpoint")?;
+    require_schema(&fields[0], crate::codec::OPERATOR_CHECKPOINT_SCHEMA, "operator checkpoint")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "checkpoint-after-step", "operator checkpoint")?;
     require_check(&checks, "explicit-state-root", "operator checkpoint")?;
@@ -197,7 +197,7 @@ pub fn parse_operator_checkpoint(value: &IoValue) -> Result<OperatorCheckpoint> 
     let result_ref = record_optional_ref(&fields[6], "result")?;
     let state_root_ref = record_ref(&fields[7], "state-root")?;
     Ok(OperatorCheckpoint {
-        checkpoint_ref: crate::preserves_rail::canonical_hash(value)?,
+        checkpoint_ref: crate::codec::canonical_hash(value)?,
         workflow_id,
         sequence,
         step_ref,
@@ -221,14 +221,14 @@ pub fn operator_workflow_value(input: &OperatorWorkflowInput<'_>) -> Result<IoVa
     let has_hidden_bypass = steps
         .iter()
         .any(|step| step.mandatory && (step.request_ref.is_none() || step.receipt_ref.is_none()));
-    Ok(crate::preserves_rail::record("operator-workflow-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_WORKFLOW_SCHEMA),
-        crate::preserves_rail::record("workflow-id", vec![crate::preserves_rail::string(input.workflow_id)]),
-        crate::preserves_rail::record("steps", vec![crate::preserves_rail::sequence(input.steps.to_vec())]),
-        crate::preserves_rail::record("policy", vec![refs_sequence(input.policy_refs)]),
-        crate::preserves_rail::record("capability", vec![refs_sequence(input.capability_refs)]),
-        crate::preserves_rail::record("resource", vec![refs_sequence(input.resource_refs)]),
-        crate::preserves_rail::record("replay-profile", vec![crate::preserves_rail::string(input.replay_profile)]),
+    Ok(crate::codec::record("operator-workflow-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_WORKFLOW_SCHEMA),
+        crate::codec::record("workflow-id", vec![crate::codec::string(input.workflow_id)]),
+        crate::codec::record("steps", vec![crate::codec::sequence(input.steps.to_vec())]),
+        crate::codec::record("policy", vec![refs_sequence(input.policy_refs)]),
+        crate::codec::record("capability", vec![refs_sequence(input.capability_refs)]),
+        crate::codec::record("resource", vec![refs_sequence(input.resource_refs)]),
+        crate::codec::record("replay-profile", vec![crate::codec::string(input.replay_profile)]),
         checks_value_from_pairs(&[
             ("canonical-workflow", "pass"),
             ("no-hidden-bypass", status(!has_hidden_bypass)),
@@ -242,7 +242,7 @@ pub fn parse_operator_workflow(value: &IoValue) -> Result<OperatorWorkflow> {
     let fields = value
         .collect_simple_record("operator-workflow-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <operator-workflow-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::OPERATOR_WORKFLOW_SCHEMA, "operator workflow")?;
+    require_schema(&fields[0], crate::codec::OPERATOR_WORKFLOW_SCHEMA, "operator workflow")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "canonical-workflow", "operator workflow")?;
     require_check(&checks, "no-hidden-bypass", "operator workflow")?;
@@ -251,7 +251,7 @@ pub fn parse_operator_workflow(value: &IoValue) -> Result<OperatorWorkflow> {
     ensure_count_at_most(step_values.len(), MAX_OPERATOR_STEPS, "operator workflow steps")?;
     let steps = step_values.iter().map(parse_operator_step).collect::<Result<Vec<_>>>()?;
     Ok(OperatorWorkflow {
-        workflow_ref: crate::preserves_rail::canonical_hash(value)?,
+        workflow_ref: crate::codec::canonical_hash(value)?,
         workflow_id: record_string(&fields[1], "workflow-id")?,
         steps,
         policy_refs: record_ref_sequence(&fields[3], "policy")?,

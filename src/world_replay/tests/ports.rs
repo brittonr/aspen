@@ -5,7 +5,7 @@ use molten_core::world_replay::*;
 
 use super::super::*;
 use super::fixture::*;
-use crate::error::Result;
+use crate::failures::Result;
 
 #[derive(Default)]
 pub(super) struct Materialization {

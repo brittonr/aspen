@@ -7,31 +7,31 @@ pub(super) fn summary_record(
     refs: &SummaryRefs,
 ) -> IoValue {
     let decision = if facts.diagnostics.is_empty() { "pass" } else { "deny" };
-    crate::preserves_rail::record("release-promotion-summary-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("output", vec![
-            crate::preserves_rail::string(output_path_string),
-            crate::preserves_rail::string(output_path_ref),
+    crate::codec::record("release-promotion-summary-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("output", vec![
+            crate::codec::string(output_path_string),
+            crate::codec::string(output_path_ref),
         ]),
-        crate::preserves_rail::record("promotion", vec![
-            crate::preserves_rail::string(&refs.promotion_ref),
-            crate::preserves_rail::string(&refs.promotion_decision),
-            crate::preserves_rail::string(&refs.bundle_verify_ref),
-            crate::preserves_rail::string(&refs.bundle_ref),
+        crate::codec::record("promotion", vec![
+            crate::codec::string(&refs.promotion_ref),
+            crate::codec::string(&refs.promotion_decision),
+            crate::codec::string(&refs.bundle_verify_ref),
+            crate::codec::string(&refs.bundle_ref),
         ]),
-        crate::preserves_rail::record("signed-promotion", vec![
-            crate::preserves_rail::string(&refs.signed_envelope_ref),
-            crate::preserves_rail::string(&refs.signed_subject_ref),
-            crate::preserves_rail::string(&refs.signed_key_ref),
-            crate::preserves_rail::string(RELEASE_PROMOTION_SIGNING_PURPOSE),
+        crate::codec::record("signed-promotion", vec![
+            crate::codec::string(&refs.signed_envelope_ref),
+            crate::codec::string(&refs.signed_subject_ref),
+            crate::codec::string(&refs.signed_key_ref),
+            crate::codec::string(RELEASE_PROMOTION_SIGNING_PURPOSE),
         ]),
-        crate::preserves_rail::record("evidence", vec![
-            crate::preserves_rail::record("source", vec![crate::preserves_rail::string(&refs.source_ref)]),
-            crate::preserves_rail::record("octet", vec![crate::preserves_rail::string(&refs.octet_ref)]),
-            crate::preserves_rail::record("cairn", vec![crate::preserves_rail::string(&refs.cairn_ref)]),
+        crate::codec::record("evidence", vec![
+            crate::codec::record("source", vec![crate::codec::string(&refs.source_ref)]),
+            crate::codec::record("octet", vec![crate::codec::string(&refs.octet_ref)]),
+            crate::codec::record("cairn", vec![crate::codec::string(&refs.cairn_ref)]),
         ]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(&facts.diagnostics)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(&facts.diagnostics)]),
         checks_value_from_pairs(&[
             (
                 "release-promotion-pass",
@@ -57,22 +57,18 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
     let fields = value
         .collect_simple_record("release-promotion-summary-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-promotion-summary-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA,
-        "release promotion summary",
-    )?;
-    let promotion_value = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_PROMOTION_SUMMARY_SCHEMA, "release promotion summary")?;
+    let promotion_value = crate::codec::value_to_iovalue(&fields[3]);
     let promotion_fields = simple_record(&promotion_value, "promotion", 4)?;
-    let signed_value = crate::preserves_rail::value_to_iovalue(&fields[4]);
+    let signed_value = crate::codec::value_to_iovalue(&fields[4]);
     let signed_fields = simple_record(&signed_value, "signed-promotion", 4)?;
-    let evidence_value = crate::preserves_rail::value_to_iovalue(&fields[5]);
+    let evidence_value = crate::codec::value_to_iovalue(&fields[5]);
     let evidence_fields = simple_record(&evidence_value, "evidence", 3)?;
-    let source_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[0]);
+    let source_value = crate::codec::value_to_iovalue(&evidence_fields[0]);
     let source_fields = simple_record(&source_value, "source", 1)?;
-    let octet_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[1]);
+    let octet_value = crate::codec::value_to_iovalue(&evidence_fields[1]);
     let octet_fields = simple_record(&octet_value, "octet", 1)?;
-    let cairn_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[2]);
+    let cairn_value = crate::codec::value_to_iovalue(&evidence_fields[2]);
     let cairn_fields = simple_record(&cairn_value, "cairn", 1)?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "release-promotion-pass", "release promotion summary")?;
@@ -83,7 +79,7 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
     require_check(&checks, "release-promotion-summary-is-evidence-only", "release promotion summary")?;
     require_check(&checks, "no-release-authority-granted", "release promotion summary")?;
     Ok(ReleasePromotionSummary {
-        summary_ref: crate::preserves_rail::canonical_hash(value)?,
+        summary_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         promotion_ref: required_ref(&promotion_fields[0], "release promotion summary promotion ref")?,
         bundle_verify_ref: required_ref(&promotion_fields[2], "release promotion summary bundle verify ref")?,
@@ -102,10 +98,8 @@ pub fn parse_release_promotion_summary(value: &IoValue) -> Result<ReleasePromoti
 pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> Result<ReleaseExportManifest> {
     let output_path_string = input.output_path.display().to_string();
     let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
-    let summary_value = crate::preserves_rail::parse_text(&read_output_text(
-        input.output_path,
-        "release-promotion-summary.preserves",
-    )?)?;
+    let summary_value =
+        crate::codec::parse_text(&read_output_text(input.output_path, "release-promotion-summary.preserves")?)?;
     let summary = parse_release_promotion_summary(&summary_value)?;
     if summary.decision != "pass" {
         return Err(MoltenError::invalid_harness(format!(
@@ -114,14 +108,14 @@ pub fn release_export_manifest_value(input: &ReleaseExportManifestInput<'_>) -> 
         )));
     }
     let member_refs = observe_release_export_members(input.output_path)?;
-    let value = crate::preserves_rail::record("release-export-manifest-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA),
-        crate::preserves_rail::record("output", vec![
-            crate::preserves_rail::string(&output_path_string),
-            crate::preserves_rail::string(&output_path_ref),
+    let value = crate::codec::record("release-export-manifest-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA),
+        crate::codec::record("output", vec![
+            crate::codec::string(&output_path_string),
+            crate::codec::string(&output_path_ref),
         ]),
-        crate::preserves_rail::record("promotion-summary", vec![crate::preserves_rail::string(&summary.summary_ref)]),
-        crate::preserves_rail::record("members", vec![file_refs_sequence(&member_refs)]),
+        crate::codec::record("promotion-summary", vec![crate::codec::string(&summary.summary_ref)]),
+        crate::codec::record("members", vec![file_refs_sequence(&member_refs)]),
         checks_value_from_pairs(&[
             ("release-promotion-summary-pass", "pass"),
             ("release-export-members-bound", "pass"),
@@ -137,12 +131,8 @@ pub fn parse_release_export_manifest(value: &IoValue) -> Result<ReleaseExportMan
     let fields = value
         .collect_simple_record("release-export-manifest-v1", Some(5))
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-export-manifest-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA,
-        "release export manifest",
-    )?;
-    let output_value = crate::preserves_rail::value_to_iovalue(&fields[1]);
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EXPORT_MANIFEST_SCHEMA, "release export manifest")?;
+    let output_value = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_value, "output", 2)?;
     let checks = parse_checks(&fields[4])?;
     require_check(&checks, "release-promotion-summary-pass", "release export manifest")?;
@@ -151,7 +141,7 @@ pub fn parse_release_export_manifest(value: &IoValue) -> Result<ReleaseExportMan
     require_check(&checks, "release-export-is-evidence-only", "release export manifest")?;
     require_check(&checks, "no-release-authority-granted", "release export manifest")?;
     Ok(ReleaseExportManifest {
-        manifest_ref: crate::preserves_rail::canonical_hash(value)?,
+        manifest_ref: crate::codec::canonical_hash(value)?,
         output_path_ref: required_ref(&output_fields[1], "release export output path ref")?,
         promotion_summary_ref: record_ref(&fields[2], "promotion-summary")?,
         member_refs: record_file_refs(&fields[3], "members")?,
@@ -197,14 +187,14 @@ pub fn verify_release_export(input: &ReleaseExportVerifyInput<'_>) -> Result<Rel
         |manifest| Ok(manifest.promotion_summary_ref.clone()),
     )?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = crate::preserves_rail::record("release-export-verify-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("manifest", vec![
-            crate::preserves_rail::string(&manifest_ref),
-            crate::preserves_rail::string(&promotion_summary_ref),
+    let value = crate::codec::record("release-export-verify-receipt-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("manifest", vec![
+            crate::codec::string(&manifest_ref),
+            crate::codec::string(&promotion_summary_ref),
         ]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(&diagnostics)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(&diagnostics)]),
         checks_value_from_pairs(&[
             ("release-export-members-bound", status(diagnostics.is_empty())),
             ("release-promotion-summary-bound", status(parsed_manifest.is_some() && diagnostics.is_empty())),
@@ -221,10 +211,10 @@ pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExp
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-export-verify-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA,
+        crate::codec::OPERATOR_RELEASE_EXPORT_VERIFY_RECEIPT_SCHEMA,
         "release export verify receipt",
     )?;
-    let manifest_value = crate::preserves_rail::value_to_iovalue(&fields[2]);
+    let manifest_value = crate::codec::value_to_iovalue(&fields[2]);
     let manifest_fields = simple_record(&manifest_value, "manifest", 2)?;
     let checks = parse_checks(&fields[4])?;
     require_check(&checks, "release-export-members-bound", "release export verify receipt")?;
@@ -232,7 +222,7 @@ pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExp
     require_check(&checks, "release-export-is-evidence-only", "release export verify receipt")?;
     require_check(&checks, "no-release-authority-granted", "release export verify receipt")?;
     Ok(ReleaseExportVerifyReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         manifest_ref: required_ref(&manifest_fields[0], "release export manifest ref")?,
         promotion_summary_ref: required_ref(&manifest_fields[1], "release export promotion summary ref")?,
@@ -272,7 +262,7 @@ pub(super) fn select_release_promotion_key<'a>(
     }
     let mut current = Vec::new();
     for key in matches {
-        if key.status != crate::evidence::SIGNED_RECEIPT_KEY_STATUS_CURRENT {
+        if key.status != crate::proofs::SIGNED_RECEIPT_KEY_STATUS_CURRENT {
             continue;
         }
         if input.signed_key_revocations.iter().any(|revocation| revocation.key_ref == key.key_ref) {

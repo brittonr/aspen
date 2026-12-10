@@ -2,18 +2,18 @@ const MAX_HISTORY_BYTES: u64 = 4 * 1024 * 1024;
 
 pub(super) fn load(
     scope: &crate::node_state::Scope,
-) -> crate::error::Result<Vec<molten_core::federation::ResourceHistory>> {
+) -> crate::failures::Result<Vec<molten_core::federation::ResourceHistory>> {
     if !scope.try_exists(&path()?)? {
         return Ok(Vec::new());
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(&scope.read(&path()?, MAX_HISTORY_BYTES)?)?;
+    let value = crate::codec::parse_canonical_bytes(&scope.read(&path()?, MAX_HISTORY_BYTES)?)?;
     decode(&value)
 }
 pub(super) fn save(
     scope: &crate::node_state::Scope,
     history: &[molten_core::federation::ResourceHistory],
-) -> crate::error::Result<()> {
-    let bytes = crate::preserves_rail::canonical_bytes(&encode(history)?)?;
+) -> crate::failures::Result<()> {
+    let bytes = crate::codec::canonical_bytes(&encode(history)?)?;
     if u64::try_from(bytes.len()).ok().is_none_or(|length| length > MAX_HISTORY_BYTES) {
         return Err(invalid());
     }
@@ -21,30 +21,28 @@ pub(super) fn save(
 }
 pub(in crate::mesh) fn encode(
     history: &[molten_core::federation::ResourceHistory],
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     validate(history)?;
-    Ok(crate::preserves_rail::record("federation-resource-history-v1", vec![
-        crate::preserves_rail::sequence(
-            history
-                .iter()
-                .map(|item| {
-                    crate::preserves_rail::record("resource", vec![
-                        crate::preserves_rail::string(&item.head_ref),
-                        crate::preserves_rail::u64_value(item.window_started),
-                        crate::preserves_rail::u64_value(item.last_query),
-                        crate::preserves_rail::u64_value(item.attempts.into()),
-                        crate::preserves_rail::u64_value(item.bytes),
-                        crate::preserves_rail::u64_value(item.dag_nodes),
-                        crate::preserves_rail::u64_value(item.chunks),
-                    ])
-                })
-                .collect(),
-        ),
-    ]))
+    Ok(crate::codec::record("federation-resource-history-v1", vec![crate::codec::sequence(
+        history
+            .iter()
+            .map(|item| {
+                crate::codec::record("resource", vec![
+                    crate::codec::string(&item.head_ref),
+                    crate::codec::u64_value(item.window_started),
+                    crate::codec::u64_value(item.last_query),
+                    crate::codec::u64_value(item.attempts.into()),
+                    crate::codec::u64_value(item.bytes),
+                    crate::codec::u64_value(item.dag_nodes),
+                    crate::codec::u64_value(item.chunks),
+                ])
+            })
+            .collect(),
+    )]))
 }
 pub(in crate::mesh) fn decode(
     value: &preserves::IOValue,
-) -> crate::error::Result<Vec<molten_core::federation::ResourceHistory>> {
+) -> crate::failures::Result<Vec<molten_core::federation::ResourceHistory>> {
     let fields = value.collect_simple_record("federation-resource-history-v1", Some(1)).ok_or_else(invalid)?;
     let history = super::checkpoint::items(&fields[0], molten_core::federation::MAX_FEDERATION_ENTRIES)?
         .iter()
@@ -60,11 +58,11 @@ pub(in crate::mesh) fn decode(
                 chunks: super::checkpoint::integer(&parts[6])?,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     validate(&history)?;
     Ok(history)
 }
-fn validate(history: &[molten_core::federation::ResourceHistory]) -> crate::error::Result<()> {
+fn validate(history: &[molten_core::federation::ResourceHistory]) -> crate::failures::Result<()> {
     if history.len() > molten_core::federation::MAX_FEDERATION_ENTRIES
         || history.windows(2).any(|pair| pair[0].head_ref >= pair[1].head_ref)
         || history.iter().any(|item| {
@@ -77,11 +75,11 @@ fn validate(history: &[molten_core::federation::ResourceHistory]) -> crate::erro
     }
     Ok(())
 }
-fn path() -> crate::error::Result<crate::node_state::RelativePath> {
+fn path() -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse("federation-resources.preserves")
 }
-fn invalid() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("invalid bounded federation resource history")
+fn invalid() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("invalid bounded federation resource history")
 }
 
 #[cfg(test)]
@@ -100,8 +98,8 @@ mod tests {
             dag_nodes: 2,
             chunks: 2,
         }];
-        let bytes = crate::preserves_rail::canonical_bytes(&encode(&history).unwrap()).unwrap();
-        let restored = decode(&crate::preserves_rail::parse_canonical_bytes(&bytes).unwrap()).unwrap();
+        let bytes = crate::codec::canonical_bytes(&encode(&history).unwrap()).unwrap();
+        let restored = decode(&crate::codec::parse_canonical_bytes(&bytes).unwrap()).unwrap();
         assert_eq!(restored, history);
         let bounds = molten_core::federation::PullBounds {
             inventory_entries: 1,

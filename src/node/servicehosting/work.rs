@@ -7,11 +7,11 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         presentation: crate::system_extension::WorkPresentation,
         payload: crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let group_id = self.member_group(member)?;
         self.available_group(&group_id, logical_tick)?;
         let instance = self.state.members.get(member).ok_or_else(|| super::invalid("unknown work member"))?;
-        crate::preserves_rail::ContentRef::parse(&presentation.work_ref)?;
+        crate::codec::ContentRef::parse(&presentation.work_ref)?;
         crate::system_extension::admit_callback_value(&payload, super::MAX_HOST_PAYLOAD_BYTES as u64)
             .map_err(|error| super::invalid(format!("durable work payload denied: {error:?}")))?;
         if presentation.generation != instance.lifecycle.generation
@@ -41,7 +41,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         member: &str,
         work_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::DeliveryClaim> {
+    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
         let group_id = self.member_group(member)?;
         self.available_group(&group_id, logical_tick)?;
         let instance = self.state.members.get(member).ok_or_else(|| super::invalid("unknown work member"))?;
@@ -69,7 +69,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
 
     // r[impl molten.system_extension.native_effect_completion]
     // r[impl molten.system_extension.native_effect_uncertainty]
-    pub fn deliver(&mut self, input: &super::DeliveryInput) -> crate::error::Result<super::RuntimeDelivery> {
+    pub fn deliver(&mut self, input: &super::DeliveryInput) -> crate::failures::Result<super::RuntimeDelivery> {
         let group_id = self.member_group(&input.member)?;
         self.available_group(&group_id, input.logical_tick)?;
         let instance = self.state.members.get(&input.member).ok_or_else(|| super::invalid("unknown work member"))?;
@@ -136,26 +136,26 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
     }
 }
 
-pub(super) fn ingress_ref(input: &super::DeliveryInput) -> crate::error::Result<String> {
+pub(super) fn ingress_ref(input: &super::DeliveryInput) -> crate::failures::Result<String> {
     let ingress = &input.ingress;
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-delivery-input-v1", vec![
-        crate::preserves_rail::string(&input.presentation.work_ref),
+    crate::codec::canonical_hash(&crate::codec::record("host-delivery-input-v1", vec![
+        crate::codec::string(&input.presentation.work_ref),
         super::codec::optional(input.claim_ref.as_deref()),
-        crate::preserves_rail::string(&ingress.schema),
-        crate::preserves_rail::string(&ingress.request_ref),
-        crate::preserves_rail::string(&ingress.endpoint_ref),
-        crate::preserves_rail::string(&ingress.peer_ref),
-        crate::preserves_rail::string(&ingress.service_id),
-        crate::preserves_rail::string(&ingress.manifest_ref),
-        crate::preserves_rail::u64_value(ingress.generation.get()),
-        crate::preserves_rail::string(&ingress.authority_ref),
-        crate::preserves_rail::string(&ingress.policy_ref),
-        crate::preserves_rail::string(&ingress.resource_ref),
-        crate::preserves_rail::string(&ingress.transport_profile_ref),
-        crate::preserves_rail::string(&ingress.alpn),
-        crate::preserves_rail::string(&ingress.framing),
-        crate::preserves_rail::string(&ingress.payload.value_ref),
-        crate::preserves_rail::u64_value(ingress.accounted_bytes),
+        crate::codec::string(&ingress.schema),
+        crate::codec::string(&ingress.request_ref),
+        crate::codec::string(&ingress.endpoint_ref),
+        crate::codec::string(&ingress.peer_ref),
+        crate::codec::string(&ingress.service_id),
+        crate::codec::string(&ingress.manifest_ref),
+        crate::codec::u64_value(ingress.generation.get()),
+        crate::codec::string(&ingress.authority_ref),
+        crate::codec::string(&ingress.policy_ref),
+        crate::codec::string(&ingress.resource_ref),
+        crate::codec::string(&ingress.transport_profile_ref),
+        crate::codec::string(&ingress.alpn),
+        crate::codec::string(&ingress.framing),
+        crate::codec::string(&ingress.payload.value_ref),
+        crate::codec::u64_value(ingress.accounted_bytes),
     ]))
 }
 
@@ -164,17 +164,16 @@ pub(super) fn claim_for(
     member: &str,
     work_ref: &str,
     receipt: &str,
-) -> crate::error::Result<crate::system_extension::DeliveryClaim> {
+) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
     let lifecycle = &state.members.get(member).ok_or_else(|| super::invalid("unknown claim member"))?.lifecycle;
-    let claim_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-current-claim-v1", vec![
-            crate::preserves_rail::string(work_ref),
-            crate::preserves_rail::string(member),
-            crate::preserves_rail::u64_value(lifecycle.generation.get()),
-            crate::preserves_rail::u64_value(lifecycle.incarnation.get()),
-            crate::preserves_rail::u64_value(state.revision),
-            crate::preserves_rail::string(receipt),
-        ]))?;
+    let claim_ref = crate::codec::canonical_hash(&crate::codec::record("host-current-claim-v1", vec![
+        crate::codec::string(work_ref),
+        crate::codec::string(member),
+        crate::codec::u64_value(lifecycle.generation.get()),
+        crate::codec::u64_value(lifecycle.incarnation.get()),
+        crate::codec::u64_value(state.revision),
+        crate::codec::string(receipt),
+    ]))?;
     Ok(crate::system_extension::DeliveryClaim {
         claim_ref,
         class: crate::system_extension::WorkClass::Durable,
@@ -186,12 +185,12 @@ pub(super) fn claim_for(
 pub(super) fn submission_ref(
     presentation: &crate::system_extension::WorkPresentation,
     payload: &crate::system_extension::NativeCallbackValue,
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-work-submit-v1", vec![
-        crate::preserves_rail::string(&presentation.work_ref),
-        crate::preserves_rail::string(presentation.class.as_str()),
-        crate::preserves_rail::u64_value(presentation.generation.get()),
-        crate::preserves_rail::u64_value(presentation.incarnation.get()),
-        crate::preserves_rail::string(&payload.value_ref),
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("host-work-submit-v1", vec![
+        crate::codec::string(&presentation.work_ref),
+        crate::codec::string(presentation.class.as_str()),
+        crate::codec::u64_value(presentation.generation.get()),
+        crate::codec::u64_value(presentation.incarnation.get()),
+        crate::codec::string(&payload.value_ref),
     ]))
 }

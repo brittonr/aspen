@@ -26,7 +26,7 @@ pub use scope::DeclaredHost;
 pub use scope::EnvironmentDeclaration;
 pub use scope::parse_declaration;
 
-type Policy = molten_coordination_core::registry::ConsensusEngineProductionPolicy;
+type Policy = molten_coordination_core::roster::ConsensusEngineProductionPolicy;
 
 pub const SELECTION_SCHEMA: &str = "molten.production-admission-selection.v1";
 pub const SELECTION_FILE: &str = "production-admission.json";
@@ -65,16 +65,16 @@ impl VerifiedAdmission {
     /// parse, the declaration ref against the policy's failure model, and that policy and
     /// declaration both name the selected environment.
     // r[impl molten.fabric_consistency.production_admission_decision]
-    pub fn verify(files: AdmissionFiles) -> crate::error::Result<Self> {
+    pub fn verify(files: AdmissionFiles) -> crate::failures::Result<Self> {
         if is_reserved_environment(&files.environment) {
             return Err(denied("the selection names a reserved scope, not a declared environment"));
         }
         let policy_bytes = hex::decode(&files.policy_hex).map_err(|_| denied("policy bytes are not hex"))?;
-        let policy = molten_coordination_core::registry::parse_consensus_engine_production_policy(&canonical_value(
+        let policy = molten_coordination_core::roster::parse_consensus_engine_production_policy(&canonical_value(
             &policy_bytes,
             "environment policy",
         )?)
-        .map_err(crate::error::Failure::from_kernel)?;
+        .map_err(crate::failures::Failure::from_kernel)?;
         let declaration = parse_declaration(&files.declaration)?;
         if declaration.declaration_ref != policy.failure_model_ref {
             return Err(denied("environment declaration does not hash to the policy failure model"));
@@ -93,7 +93,7 @@ impl VerifiedAdmission {
 
     /// The source a state root selects, verified; `None` without a selection. A selection whose
     /// files are missing or invalid is an error, never a denial.
-    pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<Self>> {
+    pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Option<Self>> {
         load_files(root)?.map(Self::verify).transpose()
     }
 
@@ -102,7 +102,7 @@ impl VerifiedAdmission {
     pub fn decide(
         &self,
         source_binding_ref: &str,
-    ) -> crate::error::Result<molten_coordination_core::registry::ConsensusEngineProductionAdmissionDecision> {
+    ) -> crate::failures::Result<molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision> {
         super::production_admission_decision_in(super::ProductionAdmissionInputs {
             environment: &self.files.environment,
             policy: &self.policy,
@@ -132,13 +132,13 @@ impl VerifiedAdmission {
 pub fn is_reserved_environment(environment: &str) -> bool {
     environment.is_empty()
         || [
-            molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION,
-            molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_MODEL,
+            molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION,
+            molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL,
         ]
         .contains(&environment)
 }
 
-fn load_files(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<AdmissionFiles>> {
+fn load_files(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Option<AdmissionFiles>> {
     let selection_path = crate::node_state::RelativePath::parse(SELECTION_FILE)?;
     if !root.try_exists(&selection_path)? {
         return Ok(None);
@@ -155,16 +155,19 @@ fn load_files(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<O
     }))
 }
 
-fn json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> crate::error::Result<T> {
+fn json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> crate::failures::Result<T> {
     serde_json::from_slice(bytes).map_err(|error| denied(&error.to_string()))
 }
 
 /// Strictly canonical packed Preserves bytes as the kernel's value; any other encoding is refused.
-pub fn canonical_value(bytes: &[u8], subject: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+pub fn canonical_value(
+    bytes: &[u8],
+    subject: &str,
+) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     molten_preserves_core::reader::decode_canonical(bytes, &molten_preserves_core::reader::DecodeLimits::IN_MEMORY)
         .map_err(|_| denied(&format!("{subject} is not canonical packed Preserves")))
 }
 
-fn denied(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("production admission source denied: {message}"))
+fn denied(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("production admission source denied: {message}"))
 }

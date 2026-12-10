@@ -57,10 +57,10 @@ pub struct DurableStatusReadback {
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_durability.port_contracts]
 // r[impl molten.fabric_durability.non_claims]
-pub fn durable_profile(profile: &DurableStateProfile) -> crate::error::Result<DurableProfile> {
+pub fn durable_profile(profile: &DurableStateProfile) -> crate::failures::Result<DurableProfile> {
     validate_durable_profile(profile).map_err(|issues| validation_error("durability profile", &issues))?;
     let value = durable_profile_value(profile);
-    let profile_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let profile_ref = crate::codec::canonical_hash(&value)?;
     Ok(DurableProfile {
         profile: profile.clone(),
         profile_ref,
@@ -132,20 +132,20 @@ pub fn fabric_durability_port_descriptors(profile: &DurableProfile) -> Vec<crate
 pub fn durable_transition(
     profile: &DurableProfile,
     transition: &DurableTransition,
-) -> crate::error::Result<TransitionEnvelope> {
+) -> crate::failures::Result<TransitionEnvelope> {
     validate_namespace_descriptor(&profile.profile, &transition.next.descriptor)
         .map_err(|issues| validation_error("durability transition state", &issues))?;
-    let value = crate::preserves_rail::record(DURABILITY_TRANSITION_RECORD, vec![
-        crate::preserves_rail::string(DURABLE_STATE_OUTCOME_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("namespace-id", crate::preserves_rail::string(&transition.next.descriptor.namespace_id)),
-        field("generation", crate::preserves_rail::u64_value(transition.next.descriptor.generation)),
-        field("operation", crate::preserves_rail::string(&transition.operation)),
-        field("outcome", crate::preserves_rail::string(transition.outcome.as_str())),
-        field("affected-items", crate::preserves_rail::u64_value(transition.affected_items)),
-        field("affected-bytes", crate::preserves_rail::u64_value(transition.affected_bytes)),
-        field("retry-safe", crate::preserves_rail::bool_value(transition.retry_safe)),
-        field("reconciliation-required", crate::preserves_rail::bool_value(transition.reconciliation_required)),
+    let value = crate::codec::record(DURABILITY_TRANSITION_RECORD, vec![
+        crate::codec::string(DURABLE_STATE_OUTCOME_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("namespace-id", crate::codec::string(&transition.next.descriptor.namespace_id)),
+        field("generation", crate::codec::u64_value(transition.next.descriptor.generation)),
+        field("operation", crate::codec::string(&transition.operation)),
+        field("outcome", crate::codec::string(transition.outcome.as_str())),
+        field("affected-items", crate::codec::u64_value(transition.affected_items)),
+        field("affected-bytes", crate::codec::u64_value(transition.affected_bytes)),
+        field("retry-safe", crate::codec::bool_value(transition.retry_safe)),
+        field("reconciliation-required", crate::codec::bool_value(transition.reconciliation_required)),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "pure-transition-admitted",
@@ -155,7 +155,7 @@ pub fn durable_transition(
             "local-durability-only",
         ]),
     ]);
-    let transition_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let transition_ref = crate::codec::canonical_hash(&value)?;
     Ok(TransitionEnvelope {
         transition_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -172,19 +172,19 @@ pub fn recovery_decision(
     profile: &DurableProfile,
     state: &DurableState,
     decision: RecoveryDecision,
-) -> crate::error::Result<RecoveryEnvelope> {
+) -> crate::failures::Result<RecoveryEnvelope> {
     validate_namespace_descriptor(&profile.profile, &state.descriptor)
         .map_err(|issues| validation_error("durability recovery state", &issues))?;
     let diagnostics = decision.diagnostics.iter().map(|issue| format!("{issue:?}")).collect::<Vec<_>>();
-    let value = crate::preserves_rail::record(DURABILITY_RECOVERY_RECORD, vec![
-        crate::preserves_rail::string(DURABLE_STATE_RECOVERY_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("namespace-id", crate::preserves_rail::string(&state.descriptor.namespace_id)),
-        field("generation", crate::preserves_rail::u64_value(state.descriptor.generation)),
-        field("disposition", crate::preserves_rail::string(decision.disposition.as_str())),
+    let value = crate::codec::record(DURABILITY_RECOVERY_RECORD, vec![
+        crate::codec::string(DURABLE_STATE_RECOVERY_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("namespace-id", crate::codec::string(&state.descriptor.namespace_id)),
+        field("generation", crate::codec::u64_value(state.descriptor.generation)),
+        field("disposition", crate::codec::string(decision.disposition.as_str())),
         field("durable-log-tail", optional_u64(decision.durable_log_tail)),
-        field("snapshot-count", crate::preserves_rail::u64_value(decision.snapshot_count)),
-        field("unresolved-effect-count", crate::preserves_rail::u64_value(decision.unresolved_effect_count)),
+        field("snapshot-count", crate::codec::u64_value(decision.snapshot_count)),
+        field("unresolved-effect-count", crate::codec::u64_value(decision.unresolved_effect_count)),
         field("diagnostics", strings_value(diagnostics.iter().map(String::as_str))),
         checks(&[
             "inventory-explicit",
@@ -193,7 +193,7 @@ pub fn recovery_decision(
             "repair-or-quarantine-separately-authorized",
         ]),
     ]);
-    let recovery_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let recovery_ref = crate::codec::canonical_hash(&value)?;
     Ok(RecoveryEnvelope {
         recovery_ref,
         decision,
@@ -206,7 +206,7 @@ pub fn recovery_decision(
 pub fn durable_status_readback(
     profile: &DurableProfile,
     state: &DurableState,
-) -> crate::error::Result<DurableStatusReadback> {
+) -> crate::failures::Result<DurableStatusReadback> {
     validate_namespace_descriptor(&profile.profile, &state.descriptor)
         .map_err(|issues| validation_error("durability status state", &issues))?;
     let durable_log_records = count(state.durable_log.len())?;
@@ -222,19 +222,19 @@ pub fn durable_status_readback(
             })
             .count(),
     )?;
-    let value = crate::preserves_rail::record(DURABILITY_STATUS_RECORD, vec![
-        crate::preserves_rail::string(DURABLE_STATE_NAMESPACE_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("adapter-kind", crate::preserves_rail::string(profile.profile.adapter_kind.as_str())),
-        field("namespace-id", crate::preserves_rail::string(&state.descriptor.namespace_id)),
-        field("generation", crate::preserves_rail::u64_value(state.descriptor.generation)),
-        field("durable-log-records", crate::preserves_rail::u64_value(durable_log_records)),
-        field("buffered-log-records", crate::preserves_rail::u64_value(buffered_log_records)),
-        field("ordered-entries", crate::preserves_rail::u64_value(ordered_entries)),
-        field("snapshots", crate::preserves_rail::u64_value(snapshots)),
-        field("unresolved-effects", crate::preserves_rail::u64_value(unresolved_effects)),
-        field("buffered-bytes", crate::preserves_rail::u64_value(state.buffered_bytes)),
-        field("durable-bytes", crate::preserves_rail::u64_value(state.durable_bytes)),
+    let value = crate::codec::record(DURABILITY_STATUS_RECORD, vec![
+        crate::codec::string(DURABLE_STATE_NAMESPACE_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("adapter-kind", crate::codec::string(profile.profile.adapter_kind.as_str())),
+        field("namespace-id", crate::codec::string(&state.descriptor.namespace_id)),
+        field("generation", crate::codec::u64_value(state.descriptor.generation)),
+        field("durable-log-records", crate::codec::u64_value(durable_log_records)),
+        field("buffered-log-records", crate::codec::u64_value(buffered_log_records)),
+        field("ordered-entries", crate::codec::u64_value(ordered_entries)),
+        field("snapshots", crate::codec::u64_value(snapshots)),
+        field("unresolved-effects", crate::codec::u64_value(unresolved_effects)),
+        field("buffered-bytes", crate::codec::u64_value(state.buffered_bytes)),
+        field("durable-bytes", crate::codec::u64_value(state.durable_bytes)),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "bounded-aggregate-readback",
@@ -243,7 +243,7 @@ pub fn durable_status_readback(
             "local-durability-only",
         ]),
     ]);
-    let status_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let status_ref = crate::codec::canonical_hash(&value)?;
     Ok(DurableStatusReadback {
         profile_ref: profile.profile_ref.clone(),
         adapter_kind: profile.profile.adapter_kind,

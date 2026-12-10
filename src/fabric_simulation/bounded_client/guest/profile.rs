@@ -80,78 +80,78 @@ pub fn verify_guest_closure(
     manifest_bytes: &[u8],
     public_key_hex: &str,
     signature_hex: &str,
-) -> crate::error::Result<GuestClosureManifest> {
+) -> crate::failures::Result<GuestClosureManifest> {
     if manifest_bytes.len() > MAX_GUEST_MANIFEST_BYTES {
-        return Err(crate::error::Failure::invalid_harness("guest closure manifest exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("guest closure manifest exceeds its byte bound"));
     }
     let public_key = fixed_hex::<ED25519_PUBLIC_KEY_BYTES>(public_key_hex, "guest signing public key")?;
     let signature = fixed_hex::<ED25519_SIGNATURE_BYTES>(signature_hex, "guest manifest signature")?;
     let key = ed25519_dalek::VerifyingKey::from_bytes(&public_key)
-        .map_err(|_| crate::error::Failure::invalid_harness("guest signing public key is not a valid point"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("guest signing public key is not a valid point"))?;
     key.verify_strict(manifest_bytes, &ed25519_dalek::Signature::from_bytes(&signature))
-        .map_err(|_| crate::error::Failure::invalid_harness("guest manifest signature does not verify"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("guest manifest signature does not verify"))?;
     let manifest: GuestClosureManifest = serde_json::from_slice(manifest_bytes)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("guest closure manifest: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("guest closure manifest: {error}")))?;
     validate_manifest(&manifest)?;
     Ok(manifest)
 }
 
-fn validate_manifest(manifest: &GuestClosureManifest) -> crate::error::Result<()> {
+fn validate_manifest(manifest: &GuestClosureManifest) -> crate::failures::Result<()> {
     if manifest.schema != GUEST_CLOSURE_SCHEMA
         || manifest.profile != GUEST_PROFILE
         || manifest.entry_test != GUEST_ENTRY_TEST
         || manifest.signing_profile != GUEST_SIGNING_PROFILE
     {
-        return Err(crate::error::Failure::invalid_harness("unsupported guest closure schema, profile or entry"));
+        return Err(crate::failures::Failure::invalid_harness("unsupported guest closure schema, profile or entry"));
     }
     if GUEST_NON_CLAIMS.iter().any(|claim| !manifest.non_claims.iter().any(|value| value == claim)) {
-        return Err(crate::error::Failure::invalid_harness("guest closure manifest omits a required non-claim"));
+        return Err(crate::failures::Failure::invalid_harness("guest closure manifest omits a required non-claim"));
     }
     if manifest.closure_paths == 0 {
-        return Err(crate::error::Failure::invalid_harness("guest runtime closure is empty"));
+        return Err(crate::failures::Failure::invalid_harness("guest runtime closure is empty"));
     }
-    crate::preserves_rail::validate_content_ref(&manifest.source_ref)?;
+    crate::codec::validate_content_ref(&manifest.source_ref)?;
     for artifact in [&manifest.binary, &manifest.image, &manifest.closure] {
         validate_artifact(artifact)?;
     }
     Ok(())
 }
 
-pub fn decode_guest_kernel(bytes: &[u8]) -> crate::error::Result<GuestKernelBinding> {
+pub fn decode_guest_kernel(bytes: &[u8]) -> crate::failures::Result<GuestKernelBinding> {
     if bytes.len() > MAX_GUEST_MANIFEST_BYTES {
-        return Err(crate::error::Failure::invalid_harness("guest kernel binding exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("guest kernel binding exceeds its byte bound"));
     }
     let binding: GuestKernelBinding = serde_json::from_slice(bytes)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("guest kernel binding: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("guest kernel binding: {error}")))?;
     if binding.schema != GUEST_KERNEL_SCHEMA || binding.attribute != GUEST_KERNEL_ATTRIBUTE {
-        return Err(crate::error::Failure::invalid_harness("unsupported guest kernel schema or attribute"));
+        return Err(crate::failures::Failure::invalid_harness("unsupported guest kernel schema or attribute"));
     }
     if !is_git_revision(&binding.chaoscontrol_revision) {
-        return Err(crate::error::Failure::invalid_harness("guest kernel needs an immutable ChaosControl revision"));
+        return Err(crate::failures::Failure::invalid_harness("guest kernel needs an immutable ChaosControl revision"));
     }
     validate_artifact(&binding.kernel)?;
     Ok(binding)
 }
 
-fn validate_artifact(artifact: &GuestArtifact) -> crate::error::Result<()> {
+fn validate_artifact(artifact: &GuestArtifact) -> crate::failures::Result<()> {
     let is_relative = !artifact.path.is_empty()
         && !artifact.path.starts_with('/')
         && artifact.path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
     if !is_relative || artifact.bytes == 0 {
-        return Err(crate::error::Failure::invalid_harness("guest artifact needs a nonempty package-relative path"));
+        return Err(crate::failures::Failure::invalid_harness("guest artifact needs a nonempty package-relative path"));
     }
-    crate::preserves_rail::validate_content_ref(&artifact.blake3)
+    crate::codec::validate_content_ref(&artifact.blake3)
 }
 
 fn is_git_revision(value: &str) -> bool {
     value.len() == GIT_REVISION_HEX && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn fixed_hex<const N: usize>(text: &str, label: &str) -> crate::error::Result<[u8; N]> {
+fn fixed_hex<const N: usize>(text: &str, label: &str) -> crate::failures::Result<[u8; N]> {
     let bytes = hex::decode(text.trim())
-        .map_err(|_| crate::error::Failure::invalid_harness(format!("{label} is not hexadecimal")))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{label} is not hexadecimal")))?;
     <[u8; N]>::try_from(bytes.as_slice())
-        .map_err(|_| crate::error::Failure::invalid_harness(format!("{label} has the wrong length")))
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("{label} has the wrong length")))
 }
 
 /// Source text of the independent oracle and the property catalog, embedded once: native and
@@ -160,7 +160,7 @@ pub(crate) const ORACLE_SOURCE: &str = include_str!("../oracle.rs");
 pub(crate) const PROPERTY_CATALOG_SOURCE: &str = include_str!("../controls.rs");
 
 /// Guest adapter, oracle, schema, property-catalog and generator identities of this build.
-pub fn guest_source_bindings() -> crate::error::Result<GuestSourceBindings> {
+pub fn guest_source_bindings() -> crate::failures::Result<GuestSourceBindings> {
     Ok(GuestSourceBindings {
         adapter_ref: source_ref(include_str!("../../../fabric_consistency/raft/live_process/guest/node.rs"))?,
         oracle_ref: source_ref(ORACLE_SOURCE)?,
@@ -172,10 +172,8 @@ pub fn guest_source_bindings() -> crate::error::Result<GuestSourceBindings> {
     })
 }
 
-fn source_ref(source: &str) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-client-source-v1", vec![
-        crate::preserves_rail::string(source),
-    ]))
+fn source_ref(source: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("molten-client-source-v1", vec![crate::codec::string(source)]))
 }
 
 /// Preflight identities of this profile: Aspen-measured binary, image and closure, the

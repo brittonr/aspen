@@ -1,5 +1,5 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 
 const RAFT_MEMBERSHIP_PREFLIGHT_SCHEMA: &str = "molten.raft-membership-preflight-receipt.v2";
 const RAFT_MEMBERSHIP_COMMIT_SCHEMA: &str = "molten.raft-membership-commit-receipt.v2";
@@ -50,7 +50,7 @@ pub fn preflight_raft_membership(input: &RaftMembershipRequest) -> Result<Receip
         ("target session", &input.target_session_ref),
         ("configuration", &input.configuration_ref),
     ] {
-        if crate::preserves_rail::validate_content_ref(reference).is_err() {
+        if crate::codec::validate_content_ref(reference).is_err() {
             diagnostics.push(format!("membership {label} ref is not a canonical BLAKE3 content ref"));
         }
     }
@@ -69,7 +69,7 @@ pub fn preflight_raft_membership(input: &RaftMembershipRequest) -> Result<Receip
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = value(RAFT_MEMBERSHIP_PREFLIGHT_SCHEMA, decision, &diagnostics, input)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(Receipt {
         decision: decision.to_string(),
         diagnostics,
@@ -88,7 +88,7 @@ pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Rece
     if preflight.decision != "pass" {
         diagnostics.push("membership commit requires passing preflight receipt".to_string());
     }
-    if crate::preserves_rail::canonical_hash(&preflight.value)? != preflight.receipt_ref {
+    if crate::codec::canonical_hash(&preflight.value)? != preflight.receipt_ref {
         diagnostics.push("preflight receipt digest does not match its value".to_string());
     }
     let expected = preflight_raft_membership(input)?;
@@ -101,7 +101,7 @@ pub fn commit(input: &RaftMembershipRequest, preflight: &Receipt) -> Result<Rece
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = value(RAFT_MEMBERSHIP_COMMIT_SCHEMA, decision, &diagnostics, input)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(Receipt {
         decision: decision.to_string(),
         diagnostics,
@@ -162,7 +162,7 @@ fn push_binding_diagnostics(
 /// the exact request it evaluated rather than only its group, peer and role.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
 fn request_ref(input: &RaftMembershipRequest) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-membership-request-v1", vec![
+    crate::codec::canonical_hash(&crate::codec::record("raft-membership-request-v1", vec![
         field("group-ref", &input.group_ref),
         field("target-peer-ref", &input.target_peer_ref),
         field("target-session-ref", &input.target_session_ref),
@@ -183,7 +183,7 @@ fn request_ref(input: &RaftMembershipRequest) -> Result<String> {
 }
 
 fn value(schema: &str, decision: &str, diagnostics: &[String], input: &RaftMembershipRequest) -> Result<IoValue> {
-    Ok(crate::preserves_rail::record(RAFT_MEMBERSHIP_RECEIPT_LABEL, vec![
+    Ok(crate::codec::record(RAFT_MEMBERSHIP_RECEIPT_LABEL, vec![
         string(schema),
         field("decision", decision),
         field("group-ref", &input.group_ref),
@@ -199,15 +199,15 @@ fn value(schema: &str, decision: &str, diagnostics: &[String], input: &RaftMembe
 }
 
 fn field(label: &'static str, value: &str) -> IoValue {
-    crate::preserves_rail::record(label, vec![string(value)])
+    crate::codec::record(label, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {
-    crate::preserves_rail::record(label, vec![crate::preserves_rail::sequence(values.iter().map(string).collect())])
+    crate::codec::record(label, vec![crate::codec::sequence(values.iter().map(string).collect())])
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 #[cfg(test)]

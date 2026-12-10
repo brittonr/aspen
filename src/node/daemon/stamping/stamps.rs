@@ -21,40 +21,36 @@ pub(super) struct LiveWorkflowReceiptValueInput<'a> {
     pub(super) diagnostics: &'a [String],
 }
 
-pub(super) fn receipt_value(input: &AuthorityReceiptValueInput<'_>) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn receipt_value(input: &AuthorityReceiptValueInput<'_>) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
-    Ok(crate::preserves_rail::record("node-control-authority-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("envelope", vec![crate::preserves_rail::string(&input.envelope.envelope_ref)]),
-        crate::preserves_rail::record("request", vec![crate::preserves_rail::string(
-            &input.envelope.request.request_ref,
+    Ok(crate::codec::record("node-control-authority-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
+        crate::codec::record("request", vec![crate::codec::string(&input.envelope.request.request_ref)]),
+        crate::codec::record("from-peer", vec![crate::codec::string(&input.envelope.from_peer)]),
+        crate::codec::record("to-node", vec![crate::codec::string(&input.envelope.to_node)]),
+        crate::codec::record("operation", vec![crate::codec::string(&input.envelope.request.operation)]),
+        crate::codec::record("grant", vec![super::fields::optional_string(input.grant_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("from-peer", vec![crate::preserves_rail::string(&input.envelope.from_peer)]),
-        crate::preserves_rail::record("to-node", vec![crate::preserves_rail::string(&input.envelope.to_node)]),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(
-            &input.envelope.request.operation,
-        )]),
-        crate::preserves_rail::record("grant", vec![super::fields::optional_string(input.grant_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("peer-node-bound"),
-                crate::preserves_rail::string(if input.grant_ref.is_some() { "pass" } else { "fail" }),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("peer-node-bound"),
+                crate::codec::string(if input.grant_ref.is_some() { "pass" } else { "fail" }),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("operation-scope-bound"),
-                crate::preserves_rail::string(if input.grant_ref.is_some() { "pass" } else { "fail" }),
+            crate::codec::record("check", vec![
+                crate::codec::string("operation-scope-bound"),
+                crate::codec::string(if input.grant_ref.is_some() { "pass" } else { "fail" }),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("revocation-checked-at-ingress"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("revocation-checked-at-ingress"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("transport-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("transport-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
@@ -62,38 +58,32 @@ pub(super) fn receipt_value(input: &AuthorityReceiptValueInput<'_>) -> crate::er
 
 pub(super) fn live_workflow_receipt_value(
     input: &LiveWorkflowReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
-    Ok(crate::preserves_rail::record("node-control-live-workflow-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(&input.ticket.topic)]),
-        crate::preserves_rail::record("peer", vec![crate::preserves_rail::string(&input.admission.peer_id)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(&input.ticket.node_id)]),
-        crate::preserves_rail::record("receiver-ticket", vec![crate::preserves_rail::string(&input.ticket.ticket_ref)]),
-        crate::preserves_rail::record("peer-admission", vec![crate::preserves_rail::string(
-            &input.admission.admission_ref,
+    Ok(crate::codec::record("node-control-live-workflow-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("topic", vec![crate::codec::string(&input.ticket.topic)]),
+        crate::codec::record("peer", vec![crate::codec::string(&input.admission.peer_id)]),
+        crate::codec::record("node", vec![crate::codec::string(&input.ticket.node_id)]),
+        crate::codec::record("receiver-ticket", vec![crate::codec::string(&input.ticket.ticket_ref)]),
+        crate::codec::record("peer-admission", vec![crate::codec::string(&input.admission.admission_ref)]),
+        crate::codec::record("authority-grant", vec![crate::codec::string(&input.authority.grant_ref)]),
+        crate::codec::record("send-receipt", vec![crate::codec::string(&input.send.receipt_ref)]),
+        crate::codec::record("receive-receipts", vec![crate::codec::sequence(
+            input.receive_receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("authority-grant", vec![crate::preserves_rail::string(
-            &input.authority.grant_ref,
+        crate::codec::record("listener-receipt", vec![super::fields::optional_string(input.listener_receipt_ref)]),
+        crate::codec::record("service-run", vec![crate::codec::string(input.service_receipt_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("send-receipt", vec![crate::preserves_rail::string(&input.send.receipt_ref)]),
-        crate::preserves_rail::record("receive-receipts", vec![crate::preserves_rail::sequence(
-            input.receive_receipt_refs.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("listener-receipt", vec![super::fields::optional_string(
-            input.listener_receipt_ref,
-        )]),
-        crate::preserves_rail::record("service-run", vec![crate::preserves_rail::string(input.service_receipt_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![live_workflow_check_sequence(input)]),
+        crate::codec::record("checks", vec![live_workflow_check_sequence(input)]),
     ]))
 }
 
 fn live_workflow_check_sequence(input: &LiveWorkflowReceiptValueInput<'_>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(vec![
+    crate::codec::sequence(vec![
         receipt_check_value("ticket-admission-bound", pass_if(input.admission.ticket_ref == input.ticket.ticket_ref)),
         receipt_check_value(
             "authority-grant-bound",
@@ -117,8 +107,5 @@ pub(super) fn fail_if(condition: bool) -> &'static str {
 }
 
 pub(super) fn receipt_check_value(name: &str, status: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("check", vec![
-        crate::preserves_rail::string(name),
-        crate::preserves_rail::string(status),
-    ])
+    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
 }

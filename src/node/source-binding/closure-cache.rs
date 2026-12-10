@@ -27,31 +27,31 @@ pub(super) fn key(
     profile: &molten_core::startup_binding::closure::Profile,
     binding_ref: &str,
     executing_ref: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let mut retained = Vec::with_capacity(profile.roles.len() + 1);
-    retained.push(crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&read(
+    retained.push(crate::codec::string(crate::codec::content_ref_from_bytes(&read(
         output,
         profile.file,
         molten_core::startup_binding::closure::MAX_CLOSURE_BYTES,
     )?)));
     for role in profile.roles {
-        retained.push(crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&read(
+        retained.push(crate::codec::string(crate::codec::content_ref_from_bytes(&read(
             output,
             &format!("{role}-closure"),
             molten_core::startup_binding::closure::MAX_GRAPH_BYTES,
         )?)));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-source-closure-cache-key-v2", vec![
-        crate::preserves_rail::string(trust.output.to_string_lossy().as_ref()),
-        crate::preserves_rail::string(&trust.public_key),
-        crate::preserves_rail::string(profile.schema),
-        crate::preserves_rail::string(binding_ref),
-        crate::preserves_rail::string(executing_ref),
-        crate::preserves_rail::sequence(retained),
+    crate::codec::canonical_hash(&crate::codec::record("molten-source-closure-cache-key-v2", vec![
+        crate::codec::string(trust.output.to_string_lossy().as_ref()),
+        crate::codec::string(&trust.public_key),
+        crate::codec::string(profile.schema),
+        crate::codec::string(binding_ref),
+        crate::codec::string(executing_ref),
+        crate::codec::sequence(retained),
     ]))
 }
 
-fn read(output: &cap_std::fs::Dir, name: &str, maximum: u64) -> crate::error::Result<Vec<u8>> {
+fn read(output: &cap_std::fs::Dir, name: &str, maximum: u64) -> crate::failures::Result<Vec<u8>> {
     measure::read(output, name, maximum)
 }
 

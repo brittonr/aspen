@@ -123,8 +123,8 @@ pub(super) struct FinishInput<'a> {
     pub(super) ledger_root: &'a Path,
     pub(super) state_root_ref: &'a str,
     pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::node_runtime::NodeRuntimeStart,
-    pub(super) installed: &'a crate::artifacts::ArtifactInstall,
+    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(super) installed: &'a crate::objects::ArtifactInstall,
     pub(super) job: &'a JobRun,
     pub(super) retention_gc: &'a GcRun,
     pub(super) step_checkpoints: StepCheckpointBuffers,
@@ -142,16 +142,16 @@ pub(super) struct FinishInput<'a> {
 pub(super) struct ReplayShutdownInput<'a> {
     pub(super) state_root_ref: &'a str,
     pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::node_runtime::NodeRuntimeStart,
-    pub(super) installed: &'a crate::artifacts::ArtifactInstall,
+    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(super) installed: &'a crate::objects::ArtifactInstall,
     pub(super) job: &'a JobRun,
     pub(super) step_checkpoints: StepCheckpointBuffers,
     pub(super) replay_index_refs: Vec<String>,
 }
 
 pub(super) struct ReplayShutdown {
-    pub(super) replay_verify: crate::deterministic_replay::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::deterministic_replay::ReplayIndexReceipt,
+    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
     pub(super) shutdown_ref: String,
     pub(super) health_ref: String,
     pub(super) step_checkpoints: StepCheckpointBuffers,
@@ -159,16 +159,16 @@ pub(super) struct ReplayShutdown {
 }
 
 pub(super) struct ReplayStep {
-    pub(super) replay_verify: crate::deterministic_replay::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::deterministic_replay::ReplayIndexReceipt,
+    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
     pub(super) replay_index_refs: Vec<String>,
 }
 
 pub(super) struct ShutdownStepInput<'a> {
     pub(super) state_root_ref: &'a str,
     pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::node_runtime::NodeRuntimeStart,
-    pub(super) installed: &'a crate::artifacts::ArtifactInstall,
+    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(super) installed: &'a crate::objects::ArtifactInstall,
     pub(super) job: &'a JobRun,
     pub(super) checkpoints: &'a mut StepCheckpointBuffers,
 }
@@ -212,13 +212,11 @@ pub(super) fn record_replay_step(
     checkpoints: &mut StepCheckpointBuffers,
     mut replay_index_refs: Vec<String>,
 ) -> Result<ReplayStep> {
-    let replay_verify =
-        crate::deterministic_replay::verify_fixture_value(crate::deterministic_replay::ReplayFixtureVariant::Baseline)?;
-    let replay_index =
-        crate::deterministic_replay::index_replay_evidence(&[crate::deterministic_replay::ReplayIndexInput {
-            expected_ref: Some(replay_verify.receipt_ref.clone()),
-            value: replay_verify.value.clone(),
-        }])?;
+    let replay_verify = crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::Baseline)?;
+    let replay_index = crate::playback::index_replay_evidence(&[crate::playback::ReplayIndexInput {
+        expected_ref: Some(replay_verify.receipt_ref.clone()),
+        value: replay_verify.value.clone(),
+    }])?;
     replay_index_refs.push_limited_value(
         replay_index.index_ref.clone(),
         MAX_OPERATOR_REFS,
@@ -244,7 +242,7 @@ pub(super) fn record_replay_step(
 }
 
 pub(super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<ShutdownStep> {
-    let shutdown = crate::node_runtime::node_shutdown_receipt_value(&crate::node_runtime::ShutdownReceiptValueInput {
+    let shutdown = crate::kernel::node_shutdown_receipt_value(&crate::kernel::ShutdownReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: input.startup_ref,
         adapter_receipts: &input.node_started.adapter_receipts,
@@ -252,20 +250,19 @@ pub(super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<Shutd
         index_receipt_refs: &[dogfood_ref("shutdown-index")?],
         diagnostics: &[],
     })?;
-    let shutdown_ref = crate::preserves_rail::canonical_hash(&shutdown)?;
-    let health =
-        crate::node_runtime::node_restart_health_receipt_value(&crate::node_runtime::RestartHealthReceiptValueInput {
-            startup_receipt: &input.node_started.startup_receipt,
-            shutdown_receipt_ref: Some(&shutdown_ref),
-            index_receipt_refs: &[dogfood_ref("restart-health-index")?],
-            head_refs: &[
-                input.installed.artifact_ref.clone(),
-                input.job.execution_receipt_ref.clone(),
-            ],
-            open_job_refs: &[],
-            diagnostics: &[],
-        })?;
-    let health_ref = crate::preserves_rail::canonical_hash(&health)?;
+    let shutdown_ref = crate::codec::canonical_hash(&shutdown)?;
+    let health = crate::kernel::node_restart_health_receipt_value(&crate::kernel::RestartHealthReceiptValueInput {
+        startup_receipt: &input.node_started.startup_receipt,
+        shutdown_receipt_ref: Some(&shutdown_ref),
+        index_receipt_refs: &[dogfood_ref("restart-health-index")?],
+        head_refs: &[
+            input.installed.artifact_ref.clone(),
+            input.job.execution_receipt_ref.clone(),
+        ],
+        open_job_refs: &[],
+        diagnostics: &[],
+    })?;
+    let health_ref = crate::codec::canonical_hash(&health)?;
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "shutdown-node",
         request_ref: Some(input.startup_ref),

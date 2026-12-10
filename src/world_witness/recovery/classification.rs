@@ -10,7 +10,7 @@ pub(super) fn classify(
     request: super::Request<'_>,
     facts: Facts,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<molten_core::world_witness::ReconciliationDecision> {
+) -> crate::failures::Result<molten_core::world_witness::ReconciliationDecision> {
     let Facts {
         binding,
         current,
@@ -26,7 +26,7 @@ pub(super) fn classify(
         .highest
         .as_ref()
         .ok_or_else(|| crate::world_witness::store::failure("recovery requires independent proof"))?;
-    let receipt = super::binding::identity(&crate::preserves_rail::content_ref_from_bytes(
+    let receipt = super::binding::identity(&crate::codec::content_ref_from_bytes(
         &crate::world_witness::records::canonical_highest(proof)?,
     ))?;
     let publication_observation = publication(&request, &binding, current.as_ref());
@@ -103,7 +103,7 @@ fn observed_authority(
     current: Option<&molten_core::world_head::WorldHeadState>,
     historical: Option<&crate::world_witness::records::Receipt>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<molten_core::world_head::WorldHeadAuthorityObservation> {
+) -> crate::failures::Result<molten_core::world_head::WorldHeadAuthorityObservation> {
     if current == Some(&request.stage.staged.transition.after) {
         let receipt = historical
             .ok_or_else(|| crate::world_witness::store::failure("completed operation lacks durable receipt"))?;

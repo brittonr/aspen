@@ -13,9 +13,9 @@ impl<T> BoundedItems<T> {
         }
     }
 
-    pub(super) fn push(&mut self, value: T) -> molten::error::Result<()> {
+    pub(super) fn push(&mut self, value: T) -> molten::failures::Result<()> {
         if self.values.len() >= self.maximum {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "{} count exceeds {}",
                 self.label, self.maximum
             )));

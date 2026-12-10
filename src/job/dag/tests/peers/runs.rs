@@ -7,7 +7,7 @@ fn assert_target_run(case: &CopyCase, flow: &CopyFlow) {
     let (request, execution) = passing_execution(case, flow);
     assert_eq!(execution.decision, "pass");
     assert!(
-        crate::preserves_rail::to_text(&execution.run.as_ref().expect("run").output_value)
+        crate::codec::to_text(&execution.run.as_ref().expect("run").output_value)
             .expect("execution output")
             .contains("x")
     );
@@ -22,9 +22,9 @@ fn assert_target_run(case: &CopyCase, flow: &CopyFlow) {
         })
         .expect("equivalent source run");
     assert_eq!(execution.run.as_ref().expect("execution run").output_value, equivalent_source_run.output_value);
-    assert_eq!(crate::ledger::artifact_kind(&request), "job-execution-request");
-    assert_eq!(crate::ledger::artifact_kind(&execution.receipt_value), "job-execution-receipt");
-    let execution_text = crate::preserves_rail::to_text(&execution.receipt_value).expect("execution receipt");
+    assert_eq!(crate::journal::artifact_kind(&request), "job-execution-request");
+    assert_eq!(crate::journal::artifact_kind(&execution.receipt_value), "job-execution-receipt");
+    let execution_text = crate::codec::to_text(&execution.receipt_value).expect("execution receipt");
     assert!(execution_text.contains("job-execution-receipt-v1"));
     assert!(execution_text.contains("executed-on-target-state"));
     assert!(execution_text.contains(&flow.admission.plan.request.sync_ref));
@@ -60,7 +60,7 @@ fn assert_wrong_peer_execution(case: &CopyCase, flow: &CopyFlow) {
     assert_eq!(denied.decision, "deny");
     assert!(denied.run.is_none());
     assert!(
-        crate::preserves_rail::to_text(&denied.receipt_value)
+        crate::codec::to_text(&denied.receipt_value)
             .expect("denied execution receipt")
             .contains("no-stage-execution-on-deny")
     );
@@ -95,16 +95,15 @@ fn assert_other_reference_denial(case: &CopyCase, flow: &CopyFlow) {
 
 fn assert_stale_closure_execution(case: &CopyCase, flow: &CopyFlow) {
     let stale_ref = test_ref("stale-stage-artifact");
-    let tampered_admission = crate::preserves_rail::parse_text(
-        &crate::preserves_rail::to_text(&flow.admission.receipt_value).expect("admission text").replacen(
+    let tampered_admission = crate::codec::parse_text(
+        &crate::codec::to_text(&flow.admission.receipt_value).expect("admission text").replacen(
             &case.stage.artifact_ref,
             &stale_ref,
             1,
         ),
     )
     .expect("tampered admission parse");
-    let tampered_admission_ref =
-        crate::preserves_rail::canonical_hash(&tampered_admission).expect("tampered admission ref");
+    let tampered_admission_ref = crate::codec::canonical_hash(&tampered_admission).expect("tampered admission ref");
     let request = job_execution_request_value(ExecutionRequestValueInput {
         job_ref: &case.installed_job.job_ref,
         admission_ref: &tampered_admission_ref,
@@ -148,7 +147,7 @@ fn assert_missing_admission_inputs(case: &CopyCase, flow: &CopyFlow) {
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("policy")));
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("strict Octet source gate")));
     let admission = admission_loopback(&case.target, &request).expect("denied admission receipt");
-    let admission_ref = crate::preserves_rail::canonical_hash(&admission.receipt_value).expect("denied admission ref");
+    let admission_ref = crate::codec::canonical_hash(&admission.receipt_value).expect("denied admission ref");
     let execution_request = job_execution_request_value(ExecutionRequestValueInput {
         job_ref: &case.installed_job.job_ref,
         admission_ref: &admission_ref,

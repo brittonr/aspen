@@ -115,8 +115,7 @@ pub fn evaluate_world_head_authentication<P: WorldHeadSignerAuthorityPort + ?Siz
     let decision_ref = WorldHeadAuthenticationDecisionRef::new(format!("blake3:{}", decision.decision_blake3))
         .map_err(|error| Failure::invalid_harness(format!("invalid authentication decision ref: {error}")))?;
     let is_policy_matches = policy.profile_id == scope.profile_id
-        && scope.verifier_context.digest_hex
-            == crate::preserves_rail::content_ref_hex(claim.claim.policy_ref.as_str())?;
+        && scope.verifier_context.digest_hex == crate::codec::content_ref_hex(claim.claim.policy_ref.as_str())?;
     Ok(WorldHeadAuthenticationResult {
         observation: WorldHeadAuthenticationObservation {
             statement_ref: statement_ref.clone(),

@@ -4,7 +4,7 @@ use super::*;
 #[test]
 fn canonical_input_round_trips_and_rejects_invalid_boundaries() {
     let (input, _) = fixture();
-    let bytes = crate::preserves_rail::canonical_bytes(&input_value(&input)).expect("pack");
+    let bytes = crate::codec::canonical_bytes(&input_value(&input)).expect("pack");
     assert_eq!(decode_input(&bytes).expect("decode"), input);
     assert!(decode_input(&vec![0; MAX_CLIENT_INPUT_BYTES + 1]).is_err());
     let mut wrong = input.clone();
@@ -53,7 +53,7 @@ fn canonical_phase_requests_reject_arbitrary_and_swapped_valid_refs() {
         let mut substituted = input.clone();
         substituted.steps[index].request_ref = reference("otherwise-valid-phase-substitution");
         assert!(substituted.validate().is_err());
-        let bytes = crate::preserves_rail::canonical_bytes(&input_value(&substituted)).expect("pack substitution");
+        let bytes = crate::codec::canonical_bytes(&input_value(&substituted)).expect("pack substitution");
         assert!(decode_input(&bytes).is_err());
         let mut swapped = input.clone();
         swapped.steps[index].request_ref = replacement.request_ref.clone();
@@ -249,7 +249,7 @@ fn guest_source_bindings_are_distinct_content_identities() {
         &bindings.generator_ref,
     ];
     for reference in references {
-        crate::preserves_rail::validate_content_ref(reference).expect("content ref");
+        crate::codec::validate_content_ref(reference).expect("content ref");
     }
     let distinct = references.into_iter().collect::<std::collections::BTreeSet<_>>();
     assert_eq!(distinct.len(), 5);

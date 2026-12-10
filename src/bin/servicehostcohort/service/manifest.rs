@@ -19,10 +19,10 @@ pub(super) fn descriptor(source_ref: &str) -> molten::fabric::FabricPortDescript
         class: molten::fabric::FabricPortClass::Evidence,
         operation_classes: vec!["fixture-effect".to_string()],
         // The fixture's schema labels travel as BLAKE3 content identities on the service-host wire.
-        input_schema_refs: vec![molten::preserves_rail::content_ref_from_bytes(
+        input_schema_refs: vec![molten::codec::content_ref_from_bytes(
             b"molten.fixture.native.effect-input.v1",
         )],
-        output_schema_refs: vec![molten::preserves_rail::content_ref_from_bytes(
+        output_schema_refs: vec![molten::codec::content_ref_from_bytes(
             b"molten.fixture.native.effect-output.v1",
         )],
         authority_requirements: vec![molten::fabric::FabricAuthority::Evidence],

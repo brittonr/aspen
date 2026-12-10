@@ -22,7 +22,7 @@ const SYNC_PLAN_CHECKS: [(&str, &str); 3] = [
 fn target_missing_refs(target_registry: &super::FilePath, closure_refs: &[String]) -> super::Result<Vec<String>> {
     let mut missing_refs = Vec::new();
     for artifact_ref in closure_refs {
-        if crate::artifacts::read_artifact(target_registry, artifact_ref).is_err() {
+        if crate::objects::read_artifact(target_registry, artifact_ref).is_err() {
             super::fields::push_bounded(
                 &mut missing_refs,
                 artifact_ref.clone(),
@@ -60,7 +60,7 @@ pub fn sync_plan_value(
     let request = super::parse_job_sync_request_value(request_value)?;
     let dag = super::read_job_dag(source_registry, &request.job_ref)?;
     let roots = sync_roots(source_registry, &dag, &request)?;
-    let closure = crate::artifacts::dependency_closure(source_registry, &roots)?;
+    let closure = crate::objects::dependency_closure(source_registry, &roots)?;
     if !closure.missing_refs.is_empty() {
         return Err(super::MoltenError::invalid_harness(format!(
             "job sync source dependency closure missing refs: {}",
@@ -76,7 +76,7 @@ pub fn sync_plan_value(
             missing_refs: &missing_refs,
         },
     ))?;
-    let plan_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let plan_ref = crate::codec::canonical_hash(&value)?;
     let receipt_value = plan_receipt_value(&request, &plan_ref)?;
     Ok(JobSyncPlan {
         plan_ref,
@@ -131,7 +131,7 @@ fn push_install_frames(
     current_ref: String,
     pending: &mut impl crate::bounded::VecSink<(String, bool)>,
 ) -> super::Result<()> {
-    let artifact = crate::artifacts::read_artifact(source_registry, &current_ref)?;
+    let artifact = crate::objects::read_artifact(source_registry, &current_ref)?;
     super::fields::push_bounded(pending, (current_ref, true), super::fields::MAX_JOB_REFS, INSTALL_FRAMES)?;
     for dependency_ref in artifact.dependency_refs.iter().rev() {
         super::fields::push_bounded(

@@ -24,7 +24,7 @@ pub struct OperationRequest {
 
 /// Implementations must check current authority, not merely parse a reference.
 pub trait AuthorityPort {
-    fn admit(&mut self, request: &OperationRequest) -> crate::error::Result<String>;
+    fn admit(&mut self, request: &OperationRequest) -> crate::failures::Result<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +46,7 @@ pub struct NativeEffectRouteInput<'a> {
 }
 
 pub trait NativeEffectRouter: crate::system_extension::FabricEffectPort + Send {
-    fn admit(&mut self, input: NativeEffectRouteInput<'_>) -> crate::error::Result<()>;
+    fn admit(&mut self, input: NativeEffectRouteInput<'_>) -> crate::failures::Result<()>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,20 +63,20 @@ pub struct RuntimeDelivery {
 }
 
 pub trait RuntimePort {
-    fn instance(&self, member: &str) -> crate::error::Result<crate::system_extension::NativeInstanceRecord>;
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
     fn apply(
         &mut self,
         member: &str,
         action: &RuntimeAction,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord>;
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
     fn deliver(
         &mut self,
         member: &str,
         ingress: &crate::system_extension::NativeIngressEnvelope,
         logical_tick: u64,
-    ) -> crate::error::Result<RuntimeDelivery>;
-    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::error::Result<preserves::IOValue>;
+    ) -> crate::failures::Result<RuntimeDelivery>;
+    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue>;
 }
 
 pub struct Host<A, R> {
@@ -153,6 +153,6 @@ pub struct DeliveryInput {
     pub logical_tick: u64,
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

@@ -8,29 +8,29 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         next_executor: E,
         checkpoint_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<GenerationReplacementArtifacts> {
+    ) -> crate::failures::Result<GenerationReplacementArtifacts> {
         self.ensure_evidence_capacity(REPLACEMENT_EVIDENCE_ITEMS)?;
         if self.admitted.manifest().extension_id != next.manifest().extension_id
             || self.admitted.manifest().service_id != next.manifest().service_id
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system-extension generation replacement changed extension or service identity",
             ));
         }
         if next_executor.execution_profile() != next.manifest().execution_profile {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension replacement profile mismatch: executor={} manifest={}",
                 next_executor.execution_profile().as_str(),
                 next.manifest().execution_profile.as_str()
             )));
         }
         if !next.manifest().declares_callback(super::CallbackKind::Recover) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system-extension replacement manifest must declare recover callback",
             ));
         }
         if self.state.checkpoint_ref.as_deref() != Some(checkpoint_ref) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system-extension replacement checkpoint does not match active state",
             ));
         }
@@ -44,7 +44,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             .state
             .generation
             .checked_add(GENERATION_INCREMENT)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("system-extension generation overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension generation overflow"))?;
         let begin_kind = match operation {
             super::MigrationOperation::Upgrade => super::LifecycleEventKind::BeginUpgrade,
             super::MigrationOperation::Rollback => super::LifecycleEventKind::BeginRollback,
@@ -93,7 +93,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         callback: super::CallbackKind,
         payload_ref: Option<&str>,
         logical_tick: u64,
-    ) -> crate::error::Result<DispatchResult> {
+    ) -> crate::failures::Result<DispatchResult> {
         let event = self.build_event(callback, payload_ref, LIFECYCLE_CALLBACK_BYTES, logical_tick)?;
         self.dispatch(event)
     }
@@ -104,14 +104,14 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         payload_ref: Option<&str>,
         accounted_bytes: u64,
         logical_tick: u64,
-    ) -> crate::error::Result<super::CallbackEvent> {
+    ) -> crate::failures::Result<super::CallbackEvent> {
         let event_sequence = self
             .event_sequence
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("system-extension event sequence overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension event sequence overflow"))?;
         let deadline_tick = logical_tick
             .checked_add(self.admitted.manifest().resources.callback_deadline_ticks)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("system-extension callback deadline overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension callback deadline overflow"))?;
         let value = super::callback_event_value(super::CallbackEventInput {
             callback,
             generation: self.state.generation.get(),
@@ -120,7 +120,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             logical_tick,
             deadline_tick,
         });
-        let event_ref = crate::preserves_rail::canonical_hash(&value)?;
+        let event_ref = crate::codec::canonical_hash(&value)?;
         self.event_sequence = event_sequence;
         Ok(super::CallbackEvent {
             callback,
@@ -138,7 +138,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     pub(super) fn fail_invocation(
         &mut self,
         input: InvocationFailureInput<'_>,
-    ) -> crate::error::Result<DispatchResult> {
+    ) -> crate::failures::Result<DispatchResult> {
         let InvocationFailureInput {
             invocation,
             accounted_bytes,
@@ -174,7 +174,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     pub(super) fn apply_simple_transition(
         &mut self,
         kind: super::LifecycleEventKind,
-    ) -> crate::error::Result<super::LifecycleReceipt> {
+    ) -> crate::failures::Result<super::LifecycleReceipt> {
         let generation = if kind == super::LifecycleEventKind::Install {
             self.admitted.manifest().initial_generation
         } else {
@@ -186,7 +186,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     pub(super) fn apply_transition(
         &mut self,
         event: super::LifecycleEvent,
-    ) -> crate::error::Result<super::LifecycleReceipt> {
+    ) -> crate::failures::Result<super::LifecycleReceipt> {
         self.ensure_evidence_capacity(TRANSITION_EVIDENCE_ITEMS)?;
         let previous = self.state.clone();
         let next = super::plan_lifecycle_transition(
@@ -212,21 +212,21 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         Ok(receipt)
     }
 
-    pub(super) fn record_observed_invocation(&mut self, callback: super::CallbackKind) -> crate::error::Result<()> {
+    pub(super) fn record_observed_invocation(&mut self, callback: super::CallbackKind) -> crate::failures::Result<()> {
         let current = self.observations.get(&callback).copied().unwrap_or(0);
-        let next = current
-            .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("system-extension callback observation overflow"))?;
+        let next = current.checked_add(1).ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("system-extension callback observation overflow")
+        })?;
         self.observations.insert(callback, next);
         Ok(())
     }
 
-    pub(super) fn record_callback_receipt(&mut self, receipt: super::CallbackReceipt) -> crate::error::Result<()> {
+    pub(super) fn record_callback_receipt(&mut self, receipt: super::CallbackReceipt) -> crate::failures::Result<()> {
         self.push_execution_binding_ref(receipt.execution_binding_ref.clone())?;
         self.record_evidence(Evidence::Callback(receipt))
     }
 
-    pub(super) fn record_current_readiness(&mut self, boundary_ref: &str) -> crate::error::Result<()> {
+    pub(super) fn record_current_readiness(&mut self, boundary_ref: &str) -> crate::failures::Result<()> {
         let readiness = super::service_readiness(
             self.admitted.manifest_ref(),
             &self.admitted.manifest().extension_id,
@@ -237,9 +237,9 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         self.record_evidence(Evidence::Readiness(readiness))
     }
 
-    pub(super) fn push_execution_binding_ref(&mut self, execution_binding_ref: String) -> crate::error::Result<()> {
+    pub(super) fn push_execution_binding_ref(&mut self, execution_binding_ref: String) -> crate::failures::Result<()> {
         if self.execution_binding_refs.len() >= MAX_HOST_EVIDENCE_ITEMS {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension execution binding count exceeds {MAX_HOST_EVIDENCE_ITEMS}"
             )));
         }
@@ -247,23 +247,23 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         Ok(())
     }
 
-    pub(super) fn ensure_evidence_capacity(&self, additional: usize) -> crate::error::Result<()> {
+    pub(super) fn ensure_evidence_capacity(&self, additional: usize) -> crate::failures::Result<()> {
         let total = self
             .evidence
             .len()
             .checked_add(additional)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("system-extension evidence count overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("system-extension evidence count overflow"))?;
         if total > MAX_HOST_EVIDENCE_ITEMS {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension evidence count {total} exceeds {MAX_HOST_EVIDENCE_ITEMS}"
             )));
         }
         Ok(())
     }
 
-    pub(super) fn record_evidence(&mut self, evidence: Evidence) -> crate::error::Result<()> {
+    pub(super) fn record_evidence(&mut self, evidence: Evidence) -> crate::failures::Result<()> {
         if self.evidence.len() >= MAX_HOST_EVIDENCE_ITEMS {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension evidence count exceeds {MAX_HOST_EVIDENCE_ITEMS}"
             )));
         }
@@ -290,6 +290,6 @@ pub(super) fn collect_artifacts(evidence: &[Evidence]) -> (Vec<super::LifecycleR
     (lifecycle, callbacks)
 }
 
-pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("system-extension {label} denied: {issues:?}"))
+pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("system-extension {label} denied: {issues:?}"))
 }

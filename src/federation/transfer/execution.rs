@@ -21,7 +21,7 @@ pub fn execute_pull<'a, A, R, T, C, P, O, E>(
     input: SessionPullInput<'a>,
     dag_ports: crate::dag_sync::DagSyncPorts<'a, A, R, T, C, P, O, E>,
     mut ports: super::import::Ports<'_>,
-) -> crate::error::Result<PullOutcome>
+) -> crate::failures::Result<PullOutcome>
 where
     A: crate::dag_sync::DagAuthorityPort,
     R: crate::dag_sync::DagResourcePort,
@@ -106,7 +106,7 @@ fn import_missing(
     session: &mut molten_core::federation::Session,
     context: &ImportContext<'_>,
     ports: &mut super::import::Ports<'_>,
-) -> crate::error::Result<Vec<preserves::IOValue>> {
+) -> crate::failures::Result<Vec<preserves::IOValue>> {
     let mut imports = Vec::with_capacity(session.plan.missing.len());
     for index in 0..session.plan.missing.len() {
         let head_ref = session.plan.missing[index].head_ref.clone();
@@ -161,7 +161,7 @@ pub(crate) fn require_supervised_effect(
     effect: &crate::system_extension::TypedEffectRequest,
     request_ref: &str,
     generation: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if effect.request_ref != request_ref || effect.generation.get() != generation {
         return Err(invalid("supervised effect does not match receiver DAG request"));
     }
@@ -172,7 +172,7 @@ fn validate_request(
     session: &molten_core::federation::Session,
     input: &SessionPullInput<'_>,
     bounds: &molten_core::federation::PullBounds,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if input.request.generation != session.generation
         || input.request.epoch_ref.as_str() != session.session_ref
         || u64::try_from(input.request.bounds.max_nodes).map_err(|_| invalid("receiver DAG node bound overflow"))?
@@ -194,8 +194,8 @@ fn validate_request(
     }
     Ok(())
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 fn retain_failure(
@@ -204,20 +204,18 @@ fn retain_failure(
     now: u64,
     durable: &crate::node_state::Scope,
     kind: &'static str,
-) -> crate::error::Result<()> {
-    let value = crate::preserves_rail::record("federation-effect-failure-v1", vec![
-        crate::preserves_rail::string(&session.session_ref),
-        crate::preserves_rail::u64_value(session.generation),
-        crate::preserves_rail::u64_value(now),
-        crate::preserves_rail::string(kind),
-        crate::preserves_rail::u64_value(u64::from(session.attempts)),
-        crate::preserves_rail::string(
-            "protected-effect observation; import intent requires registry readback, not blind retry",
-        ),
+) -> crate::failures::Result<()> {
+    let value = crate::codec::record("federation-effect-failure-v1", vec![
+        crate::codec::string(&session.session_ref),
+        crate::codec::u64_value(session.generation),
+        crate::codec::u64_value(now),
+        crate::codec::string(kind),
+        crate::codec::u64_value(u64::from(session.attempts)),
+        crate::codec::string("protected-effect observation; import intent requires registry readback, not blind retry"),
     ]);
     let slot = service.status_slot()?;
     let path = crate::node_state::RelativePath::parse(&format!("federation-effect-failure-{slot}.preserves"))?;
-    durable.write(&path, &crate::preserves_rail::canonical_bytes(&value)?)?;
+    durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
     service.retain_status(session, durable)?;
     Ok(())
 }

@@ -118,50 +118,43 @@ fn nested_store_handles_share_the_open_authority() {
     let chunk_root = root.chunk_store().expect("chunk root");
     let delivery_root = root.delivery_store().expect("delivery root");
 
-    let payload =
-        crate::preserves_rail::record("node-state-nested-store-fixture", vec![crate::preserves_rail::string(
-            "payload",
-        )]);
-    let installed =
-        crate::artifacts::install_artifact_with_root(&artifact_root, &crate::artifacts::ArtifactInstallInput {
-            kind: "steel".to_string(),
-            payload: payload.clone(),
-            schema_refs: Vec::new(),
-            dependency_refs: Vec::new(),
-            effect_manifest_ref: None,
-            policy_refs: Vec::new(),
-            evidence_refs: Vec::new(),
-            installer_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::string("installer"))
-                .expect("installer ref"),
-            capability_refs: vec![
-                crate::preserves_rail::canonical_hash(&crate::preserves_rail::string("node-state-capability"))
-                    .expect("capability ref"),
-            ],
-        })
-        .expect("install artifact");
+    let payload = crate::codec::record("node-state-nested-store-fixture", vec![crate::codec::string("payload")]);
+    let installed = crate::objects::install_artifact_with_root(&artifact_root, &crate::objects::ArtifactInstallInput {
+        kind: "steel".to_string(),
+        payload: payload.clone(),
+        schema_refs: Vec::new(),
+        dependency_refs: Vec::new(),
+        effect_manifest_ref: None,
+        policy_refs: Vec::new(),
+        evidence_refs: Vec::new(),
+        installer_ref: crate::codec::canonical_hash(&crate::codec::string("installer")).expect("installer ref"),
+        capability_refs: vec![
+            crate::codec::canonical_hash(&crate::codec::string("node-state-capability")).expect("capability ref"),
+        ],
+    })
+    .expect("install artifact");
     assert_eq!(
-        crate::artifacts::read_payload_with_root(&artifact_root, &installed.artifact_ref)
-            .expect("read artifact payload"),
+        crate::objects::read_payload_with_root(&artifact_root, &installed.artifact_ref).expect("read artifact payload"),
         payload
     );
 
-    let ledger_ref = crate::ledger::import_artifact_with_root(&ledger_root, &installed.receipt_value)
+    let ledger_ref = crate::journal::import_artifact_with_root(&ledger_root, &installed.receipt_value)
         .expect("import ledger artifact");
-    crate::ledger::read_artifact_with_root(&ledger_root, &ledger_ref.artifact_ref).expect("read ledger artifact");
-    let chunk = crate::chunk_store::put_bytes_with_root(
+    crate::journal::read_artifact_with_root(&ledger_root, &ledger_ref.artifact_ref).expect("read ledger artifact");
+    let chunk = crate::blocks::put_bytes_with_root(
         &chunk_root,
         "node-state-test",
         b"chunk payload",
-        crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE,
+        crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
     )
     .expect("put chunk payload");
-    crate::chunk_store::read_object_with_root(&chunk_root, &chunk.manifest_ref).expect("read chunk payload");
+    crate::blocks::read_object_with_root(&chunk_root, &chunk.manifest_ref).expect("read chunk payload");
 
-    let scope_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::string("scope")).expect("scope ref");
-    let delivery = crate::delivery_idempotency::check_with_root(crate::delivery_idempotency::CapabilityCheckInput {
+    let scope_ref = crate::codec::canonical_hash(&crate::codec::string("scope")).expect("scope ref");
+    let delivery = crate::dedupe::check_with_root(crate::dedupe::CapabilityCheckInput {
         root: &delivery_root,
-        request: crate::delivery_idempotency::CheckRequest {
-            scope_profile: crate::delivery_idempotency::SCOPE_CONTROL_COMMAND,
+        request: crate::dedupe::CheckRequest {
+            scope_profile: crate::dedupe::SCOPE_CONTROL_COMMAND,
             scope_ref: &scope_ref,
             producer: "node:test",
             consumer: "node:test",
@@ -171,7 +164,7 @@ fn nested_store_handles_share_the_open_authority() {
             policy_refs: &[],
             evidence_refs: &[],
             semantic_result_ref: Some(&installed.artifact_ref),
-            gap_policy: crate::delivery_idempotency::GapPolicy::Deny,
+            gap_policy: crate::dedupe::GapPolicy::Deny,
         },
     })
     .expect("record delivery decision");

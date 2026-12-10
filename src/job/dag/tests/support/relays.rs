@@ -20,7 +20,7 @@ pub(crate) fn flow_parts(target: &FilePath, installed: &JobInstall, sync_ref: &s
     .expect("worker admission request");
     let admission = admission_loopback(target, &admission_request).expect("worker admission");
     assert_eq!(admission.plan.decision, "pass");
-    let admission_ref = crate::preserves_rail::canonical_hash(&admission.receipt_value).expect("worker admission ref");
+    let admission_ref = crate::codec::canonical_hash(&admission.receipt_value).expect("worker admission ref");
     let execution_request = job_execution_request_value(ExecutionRequestValueInput {
         job_ref: &installed.job_ref,
         admission_ref: &admission_ref,
@@ -34,8 +34,7 @@ pub(crate) fn flow_parts(target: &FilePath, installed: &JobInstall, sync_ref: &s
         resource_refs: &resource_refs,
     })
     .expect("worker execution request");
-    let execution_request_ref =
-        crate::preserves_rail::canonical_hash(&execution_request).expect("worker execution request ref");
+    let execution_request_ref = crate::codec::canonical_hash(&execution_request).expect("worker execution request ref");
     FlowParts {
         context_ref,
         resource_refs,
@@ -131,32 +130,31 @@ pub(crate) fn deliver_worker_request(
     request_value: &IoValue,
     target_peer: &str,
     replayable: bool,
-) -> (crate::remote_dataspace::Delivery, crate::remote_dataspace::DeliveryLog) {
+) -> (crate::meshspace::Delivery, crate::meshspace::DeliveryLog) {
     // These are incoming receiver fixtures, not sender admission evidence.
     let request = parse_job_worker_request_value(request_value).expect("worker request");
-    let envelope = crate::remote_dataspace::incoming_envelope_fixture(crate::remote_dataspace::EnvelopeInput {
+    let envelope = crate::meshspace::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
         from_peer: "peer:a".to_owned(),
         from_actor: "source-worker".to_owned(),
         to_peer: target_peer.to_owned(),
         topic: "molten.job.worker".to_owned(),
-        operation: crate::remote_dataspace::Operation::Message,
+        operation: crate::meshspace::Operation::Message,
         payload: request_value.clone(),
         content_refs: Vec::new(),
         capability_refs: request.authority_refs,
         evidence_refs: request.evidence_refs,
     })
     .expect("worker envelope");
-    crate::remote_dataspace::incoming_publish_fixture(transport_root, &envelope, "peer:a")
-        .expect("publish worker request");
-    let delivery = crate::remote_dataspace::deliver_local_gossip(
+    crate::meshspace::incoming_publish_fixture(transport_root, &envelope, "peer:a").expect("publish worker request");
+    let delivery = crate::meshspace::deliver_local_gossip(
         transport_root,
         "molten.job.worker",
         &envelope.envelope_ref,
         target_peer,
     )
     .expect("deliver worker request");
-    let delivery_log = crate::remote_dataspace::delivery_log(std::slice::from_ref(&delivery), replayable)
-        .expect("worker delivery log");
+    let delivery_log =
+        crate::meshspace::delivery_log(std::slice::from_ref(&delivery), replayable).expect("worker delivery log");
     (delivery, delivery_log)
 }
 

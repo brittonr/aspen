@@ -15,9 +15,9 @@ const MAX_IN_FLIGHT: u32 = 8;
 const COMMAND_BYTES: u64 = 256;
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-consistency-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-test-ref", vec![crate::codec::string(
+        label,
+    )]))
     .expect("test ref")
 }
 

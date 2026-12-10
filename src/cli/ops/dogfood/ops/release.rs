@@ -2,13 +2,11 @@ pub(super) fn bundle_export(command: super::Command) -> super::Outcome<()> {
     let super::Command::ReleaseBundleExport { output_path, out } = command else {
         return Err(super::wrong_handler("release-bundle-export"));
     };
-    let bundle = molten::operator_dogfood::release_evidence_bundle_value(
-        &molten::operator_dogfood::ReleaseEvidenceBundleInput {
-            output_path: &output_path,
-        },
-    )?;
-    let parsed = molten::operator_dogfood::parse_release_evidence_bundle(&bundle)?;
-    super::super::io::write_file(&out, &molten::preserves_rail::to_text(&bundle)?)?;
+    let bundle = molten::pilot::release_evidence_bundle_value(&molten::pilot::ReleaseEvidenceBundleInput {
+        output_path: &output_path,
+    })?;
+    let parsed = molten::pilot::parse_release_evidence_bundle(&bundle)?;
+    super::super::io::write_file(&out, &molten::codec::to_text(&bundle)?)?;
     println!(
         "dogfood release-bundle-export bundle={} report={} release-gate={} nix-verify={}",
         parsed.bundle_ref, parsed.report_ref, parsed.release_gate_ref, parsed.nix_verify_ref
@@ -48,23 +46,21 @@ pub(super) fn bundle_verify(command: super::Command) -> super::Outcome<()> {
             revocations: Vec::new(),
         },
     };
-    let receipt = molten::operator_dogfood::verify_release_evidence_bundle(
-        &molten::operator_dogfood::ReleaseEvidenceBundleVerifyInput {
-            output_path: &output_path,
-            bundle_value: &bundle_value,
-            signed_member_values: &signed_member_values,
-            signed_purpose: &signed_purpose,
-            signed_trust_root: &signed_trust_root,
-            signed_key: &signed_key,
-            signed_keys: &keyring.keys,
-            signed_key_revocations: &keyring.revocations,
-            signed_key_ref: signed_key_ref.as_deref(),
-            signed_key_id: signed_key_id.as_deref(),
-            signed_signer: signed_signer.as_deref(),
-            is_signed_members_required: require_signed_members,
-        },
-    )?;
-    super::super::io::write_file(&receipt_out, &molten::preserves_rail::to_text(&receipt.value)?)?;
+    let receipt = molten::pilot::verify_release_evidence_bundle(&molten::pilot::ReleaseEvidenceBundleVerifyInput {
+        output_path: &output_path,
+        bundle_value: &bundle_value,
+        signed_member_values: &signed_member_values,
+        signed_purpose: &signed_purpose,
+        signed_trust_root: &signed_trust_root,
+        signed_key: &signed_key,
+        signed_keys: &keyring.keys,
+        signed_key_revocations: &keyring.revocations,
+        signed_key_ref: signed_key_ref.as_deref(),
+        signed_key_id: signed_key_id.as_deref(),
+        signed_signer: signed_signer.as_deref(),
+        is_signed_members_required: require_signed_members,
+    })?;
+    super::super::io::write_file(&receipt_out, &molten::codec::to_text(&receipt.value)?)?;
     println!(
         "dogfood release-bundle-verify decision={} receipt={} bundle={}",
         receipt.decision, receipt.receipt_ref, receipt.bundle_ref
@@ -97,30 +93,28 @@ pub(super) fn promote(command: super::Command) -> super::Outcome<()> {
     let cairn_validation_receipt = super::super::io::read_receipt_bytes(&cairn_validation_receipt)?;
     // The Octet configuration, the Octet sources and the Cairn documents all bind to the candidate
     // source root, the cwd, never to the manifests this executable was built from.
-    let candidate_root =
-        cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
+    let candidate_root = cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority())
+        .map_err(molten::failures::Failure::from)?;
     let candidate_spec_paths = super::super::io::cairn_spec_inventory(&candidate_root)?;
-    let receipt = molten::operator_dogfood::release_promotion_gate_receipt_value(
-        &molten::operator_dogfood::ReleasePromotionGateInput {
-            output_path: &output_path,
-            bundle_verify_value: &bundle_verify_value,
-            source_evidence: &source_evidence,
-            octet_gate_receipt: &octet_gate_receipt,
-            octet_object_corpus: &octet_object_corpus,
-            cairn_validation_receipt: &cairn_validation_receipt,
-            candidate: molten::operator_dogfood::ReleasePromotionCandidate {
-                root: &candidate_root,
-                spec_paths: &candidate_spec_paths,
-            },
-            signed_keys: &keyring.keys,
-            signed_key_revocations: &keyring.revocations,
-            signed_trust_root: &signed_trust_root,
-            signed_signer: signed_signer.as_deref(),
-            signed_key_ref: signed_key_ref.as_deref(),
-            signed_key_id: signed_key_id.as_deref(),
+    let receipt = molten::pilot::release_promotion_gate_receipt_value(&molten::pilot::ReleasePromotionGateInput {
+        output_path: &output_path,
+        bundle_verify_value: &bundle_verify_value,
+        source_evidence: &source_evidence,
+        octet_gate_receipt: &octet_gate_receipt,
+        octet_object_corpus: &octet_object_corpus,
+        cairn_validation_receipt: &cairn_validation_receipt,
+        candidate: molten::pilot::ReleasePromotionCandidate {
+            root: &candidate_root,
+            spec_paths: &candidate_spec_paths,
         },
-    )?;
-    super::super::io::write_file(&receipt_out, &molten::preserves_rail::to_text(&receipt.value)?)?;
+        signed_keys: &keyring.keys,
+        signed_key_revocations: &keyring.revocations,
+        signed_trust_root: &signed_trust_root,
+        signed_signer: signed_signer.as_deref(),
+        signed_key_ref: signed_key_ref.as_deref(),
+        signed_key_id: signed_key_id.as_deref(),
+    })?;
+    super::super::io::write_file(&receipt_out, &molten::codec::to_text(&receipt.value)?)?;
     println!(
         "dogfood release-promote decision={} receipt={} bundle-verify={} key={} source={} octet={} cairn={}",
         receipt.decision,
@@ -149,18 +143,16 @@ pub(super) fn promotion_summary(command: super::Command) -> super::Outcome<()> {
     };
     let key_ledger = signed_key_ledger.unwrap_or_else(|| output_path.join("signed-keyring"));
     let keyring = crate::cli_receipts::load_signed_receipt_keyring(&key_ledger)?;
-    let summary = molten::operator_dogfood::release_promotion_summary_value(
-        &molten::operator_dogfood::ReleasePromotionSummaryInput {
-            output_path: &output_path,
-            signed_keys: &keyring.keys,
-            signed_key_revocations: &keyring.revocations,
-            signed_trust_root: &signed_trust_root,
-            signed_signer: signed_signer.as_deref(),
-            signed_key_ref: signed_key_ref.as_deref(),
-            signed_key_id: signed_key_id.as_deref(),
-        },
-    )?;
-    super::super::io::write_file(&out, &molten::preserves_rail::to_text(&summary.value)?)?;
+    let summary = molten::pilot::release_promotion_summary_value(&molten::pilot::ReleasePromotionSummaryInput {
+        output_path: &output_path,
+        signed_keys: &keyring.keys,
+        signed_key_revocations: &keyring.revocations,
+        signed_trust_root: &signed_trust_root,
+        signed_signer: signed_signer.as_deref(),
+        signed_key_ref: signed_key_ref.as_deref(),
+        signed_key_id: signed_key_id.as_deref(),
+    })?;
+    super::super::io::write_file(&out, &molten::codec::to_text(&summary.value)?)?;
     println!(
         "dogfood release-promotion-summary decision={} summary={} promotion={} signed={} key={} source={} octet={} cairn={}",
         summary.decision,
@@ -184,12 +176,10 @@ pub(super) fn export(command: super::Command) -> super::Outcome<()> {
     else {
         return Err(super::wrong_handler("release-export"));
     };
-    let manifest = molten::operator_dogfood::release_export_manifest_value(
-        &molten::operator_dogfood::ReleaseExportManifestInput {
-            output_path: &output_path,
-        },
-    )?;
-    super::super::io::write_file(&manifest_out, &molten::preserves_rail::to_text(&manifest.value)?)?;
+    let manifest = molten::pilot::release_export_manifest_value(&molten::pilot::ReleaseExportManifestInput {
+        output_path: &output_path,
+    })?;
+    super::super::io::write_file(&manifest_out, &molten::codec::to_text(&manifest.value)?)?;
     super::super::archive::write(&output_path, &out, &manifest)?;
     println!(
         "dogfood release-export manifest={} promotion-summary={} members={} archive={}",
@@ -206,13 +196,12 @@ pub(super) fn export_verify(command: super::Command) -> super::Outcome<()> {
         return Err(super::wrong_handler("release-export-verify"));
     };
     let archive = super::super::archive::read(&bundle)?;
-    let receipt =
-        molten::operator_dogfood::verify_release_export(&molten::operator_dogfood::ReleaseExportVerifyInput {
-            manifest_value: archive.manifest_value.as_ref(),
-            member_refs: &archive.member_refs,
-            archive_diagnostics: &archive.diagnostics,
-        })?;
-    super::super::io::write_file(&receipt_out, &molten::preserves_rail::to_text(&receipt.value)?)?;
+    let receipt = molten::pilot::verify_release_export(&molten::pilot::ReleaseExportVerifyInput {
+        manifest_value: archive.manifest_value.as_ref(),
+        member_refs: &archive.member_refs,
+        archive_diagnostics: &archive.diagnostics,
+    })?;
+    super::super::io::write_file(&receipt_out, &molten::codec::to_text(&receipt.value)?)?;
     println!(
         "dogfood release-export-verify decision={} receipt={} manifest={} promotion-summary={}",
         receipt.decision, receipt.receipt_ref, receipt.manifest_ref, receipt.promotion_summary_ref
@@ -230,29 +219,27 @@ pub(super) fn cairn_validate(command: super::Command) -> super::Outcome<()> {
         .arg(&policy)
         .arg("--strict")
         .output()
-        .map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
     if !output.status.success() {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "strict cairn validate failed with {}: {}",
             output.status,
             String::from_utf8_lossy(&output.stderr)
         )));
     }
     let policy_bytes = super::super::io::read_receipt_bytes(&policy)?;
-    let candidate_root =
-        cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority()).map_err(molten::error::Failure::from)?;
-    let value = molten::operator_dogfood::release_cairn_validation_value(
-        &molten::operator_dogfood::ReleaseCairnValidationInput {
-            receipt_json: &output.stdout,
-            policy_bytes: &policy_bytes,
-            candidate_root: &candidate_root,
-        },
-    )?;
-    super::super::io::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    let candidate_root = cap_std::fs::Dir::open_ambient_dir(".", cap_std::ambient_authority())
+        .map_err(molten::failures::Failure::from)?;
+    let value = molten::pilot::release_cairn_validation_value(&molten::pilot::ReleaseCairnValidationInput {
+        receipt_json: &output.stdout,
+        policy_bytes: &policy_bytes,
+        candidate_root: &candidate_root,
+    })?;
+    super::super::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     println!(
         "dogfood cairn-validate mode={} binding={}",
-        molten::operator_dogfood::RELEASE_CAIRN_STRICT_MODE,
-        molten::preserves_rail::canonical_hash(&value)?
+        molten::pilot::RELEASE_CAIRN_STRICT_MODE,
+        molten::codec::canonical_hash(&value)?
     );
     Ok(())
 }

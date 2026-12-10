@@ -20,7 +20,7 @@ fn actormap_transaction_predicate_commits_rolls_back_and_invalidates_removed_obj
     let pass = evaluate_actormap_transaction(&committed);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let stale_removed = RuntimeActormapTransactionState {
         outcome: RuntimeActormapTransactionOutcome::Committed,
@@ -140,7 +140,7 @@ fn vat_rollback_cleanup_binds_snapshot_and_removes_dependent_state() {
     // r[verify molten.vat_ref_state_proof.rollback_cleanup]
     let staged_value = RuntimeValue::string("rollback-staged-assertion");
     let actor = "rollback-owner".to_string();
-    let staged_assertion = crate::turn::RuntimeAssertion {
+    let staged_assertion = crate::journal::RuntimeAssertion {
         actor: actor.clone(),
         value: staged_value.clone(),
         facet: None,

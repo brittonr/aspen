@@ -187,7 +187,7 @@ fn journal_failure_after_a_routed_effect_is_reported_uncertain() -> TestResult<(
         return Err(format!("expected classified host failure, got {failure:?}").into());
     };
     assert!(
-        detail.starts_with(molten::error::FailureClass::UncertainExternalOutcome.as_str()),
+        detail.starts_with(molten::failures::FailureClass::UncertainExternalOutcome.as_str()),
         "post-effect journal failure must be uncertain, not storage: {detail}"
     );
     Ok(())

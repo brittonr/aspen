@@ -18,7 +18,7 @@ impl super::runtime::Host {
     async fn probe_checked(
         &mut self,
         request: &super::super::protocol::Request,
-    ) -> crate::error::Result<serde_json::Value> {
+    ) -> crate::failures::Result<serde_json::Value> {
         self.context.require_current("probe")?;
         let before =
             super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
@@ -31,11 +31,11 @@ impl super::runtime::Host {
                 startup_ref: before.startup_ref,
                 health_ref: before.health_ref,
             })
-            .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()));
+            .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()));
         };
         // r[impl molten.consensus.disk_loss_rebuild]
         if matches!(self.replica.state().rejoin, crate::fabric_consistency::raft::ReplicaRejoin::Rebuilding(_)) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "readiness denied: this member is rebuilding its lost Raft state and cannot vote yet",
             ));
         }
@@ -45,7 +45,7 @@ impl super::runtime::Host {
             || challenge.startup_ref != before.startup_ref
             || challenge.health_ref != before.health_ref
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "readiness challenge differs from rooted actual node state",
             ));
         }
@@ -60,7 +60,7 @@ impl super::runtime::Host {
             self.forward_probe(request).await
         };
         if response.outcome != super::super::protocol::Outcome::Ok {
-            return Err(crate::error::Failure::invalid_harness("readiness public quorum probe unavailable"));
+            return Err(crate::failures::Failure::invalid_harness("readiness public quorum probe unavailable"));
         }
         let after =
             super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
@@ -69,7 +69,7 @@ impl super::runtime::Host {
             || before.health_ref != after.health_ref
             || before.run_ref != after.run_ref
         {
-            return Err(crate::error::Failure::invalid_harness("node state changed during readiness probe"));
+            return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
         }
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
         super::control::check_bootstrap(&self.context.authorization)?;
@@ -93,7 +93,7 @@ impl super::runtime::Host {
             },
         )?;
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
-        serde_json::to_value(signed).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))
+        serde_json::to_value(signed).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))
     }
 }
 

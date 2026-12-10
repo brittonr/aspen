@@ -12,7 +12,7 @@ pub(super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
         context_refs: &checkpoint_context_refs,
         checks: &predicate_checkpoint_checks,
     });
-    let tampered_predicate_ref = crate::ledger::import_artifact(case.root, &tampered_predicate_value)
+    let tampered_predicate_ref = crate::journal::import_artifact(case.root, &tampered_predicate_value)
         .expect("import tampered predicate")
         .artifact_ref;
     let fake_verify_link_refs = vec![case.genesis.link_ref.clone()];
@@ -33,7 +33,7 @@ pub(super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
         predicate_receipt_refs: &fake_verify_predicate_refs,
         fork_policy: ChainForkPolicy::RejectUnexpectedForks,
     });
-    let fake_verify_ref = crate::ledger::import_artifact(case.root, &fake_verify_value)
+    let fake_verify_ref = crate::journal::import_artifact(case.root, &fake_verify_value)
         .expect("import fake verify receipt")
         .artifact_ref;
     let tampered_predicate = accept_chain_checkpoint(case.root, &ChainCheckpointInput {
@@ -58,7 +58,7 @@ pub(super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
         .predicate_receipt_refs
         .iter()
         .find(|predicate_ref| {
-            let value = crate::ledger::read_artifact(case.root, predicate_ref).expect("read predicate");
+            let value = crate::journal::read_artifact(case.root, predicate_ref).expect("read predicate");
             parse_chain_predicate_receipt(&value).expect("parse predicate").predicate == SEGMENT_NO_GAP_PREDICATE
         })
         .expect("no-gap predicate")
@@ -149,7 +149,7 @@ pub(super) fn append_linear_chain(root: &Path, chain: &ChainScope, labels: &[Str
 
 pub(super) fn stored_payload(root: &Path, label: &str) -> ChainPayload {
     let artifact = record("test-payload", vec![string(label)]);
-    let imported = crate::ledger::import_artifact(root, &artifact).expect("import payload");
+    let imported = crate::journal::import_artifact(root, &artifact).expect("import payload");
     ChainPayload::new("test-payload", imported.artifact_ref, "molten.test.payload.v1")
 }
 

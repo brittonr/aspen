@@ -157,6 +157,6 @@ fn re_exported_commands_import_only_as_the_failing_verdict_both_oracles_reach() 
     forge.expected(|expected| expected.verdict = chaoscontrol_smr::SafetyVerdict::Fail);
     let imported = forge.import().expect("retained negative control");
     assert_eq!(imported.status, "guest-execution-fail");
-    let receipt = crate::preserves_rail::to_text(&imported.value).unwrap();
+    let receipt = crate::codec::to_text(&imported.value).unwrap();
     assert!(receipt.contains("stale-or-duplicate-apply"));
 }

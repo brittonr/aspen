@@ -1,9 +1,9 @@
-//! Local artifact catalog (`molten::catalog`): list, search, view, dependency, impact, receipt,
+//! Local artifact catalog (`molten::inventory`): list, search, view, dependency, impact, receipt,
 //! short-id and chunk-store queries over the artifact registry, the ledger, and the chunk store.
 //!
 //! The catalog values, filter matching, short-id resolution, receipt parsing, operator summaries
 //! and the classification labels of kernel-reachable artifacts live in
-//! `molten_catalog_upgrades_core::catalog`. This shell walks the registry, ledger and chunk store
+//! `molten_catalog_upgrades_core::inventory`. This shell walks the registry, ledger and chunk store
 //! (`walk`), reads and redacts payloads, renders public text for text filters, owns the
 //! classification table and its probes over root-only records, and bridges `IOValue`.
 
@@ -14,25 +14,25 @@ pub(crate) mod walk;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub use molten_catalog_upgrades_core::catalog::ChunkStoreInput;
-pub use molten_catalog_upgrades_core::catalog::DEFAULT_SHORT_ID_MIN_LENGTH;
-pub use molten_catalog_upgrades_core::catalog::Filter;
-pub use molten_catalog_upgrades_core::catalog::GraphInput;
-pub use molten_catalog_upgrades_core::catalog::ListInput;
-pub use molten_catalog_upgrades_core::catalog::SearchInput;
-pub use molten_catalog_upgrades_core::catalog::ShortIdInput;
-pub use molten_catalog_upgrades_core::catalog::TOOL_VERSION;
-pub use molten_catalog_upgrades_core::catalog::ViewInput;
-pub use molten_catalog_upgrades_core::catalog::VisibilityInput;
+pub use molten_catalog_upgrades_core::inventory::ChunkStoreInput;
+pub use molten_catalog_upgrades_core::inventory::DEFAULT_SHORT_ID_MIN_LENGTH;
+pub use molten_catalog_upgrades_core::inventory::Filter;
+pub use molten_catalog_upgrades_core::inventory::GraphInput;
+pub use molten_catalog_upgrades_core::inventory::ListInput;
+pub use molten_catalog_upgrades_core::inventory::SearchInput;
+pub use molten_catalog_upgrades_core::inventory::ShortIdInput;
+pub use molten_catalog_upgrades_core::inventory::TOOL_VERSION;
+pub use molten_catalog_upgrades_core::inventory::ViewInput;
+pub use molten_catalog_upgrades_core::inventory::VisibilityInput;
 
 type IoValue = preserves::IOValue;
 type Path = std::path::Path;
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 
-pub type Summary = molten_catalog_upgrades_core::catalog::Summary<IoValue>;
-pub type QueryResult = molten_catalog_upgrades_core::catalog::QueryResult<IoValue>;
-pub type ShortIdResolution = molten_catalog_upgrades_core::catalog::ShortIdResolution<IoValue>;
-pub type Receipt = molten_catalog_upgrades_core::catalog::Receipt<IoValue>;
+pub type Summary = molten_catalog_upgrades_core::inventory::Summary<IoValue>;
+pub type QueryResult = molten_catalog_upgrades_core::inventory::QueryResult<IoValue>;
+pub type ShortIdResolution = molten_catalog_upgrades_core::inventory::ShortIdResolution<IoValue>;
+pub type Receipt = molten_catalog_upgrades_core::inventory::Receipt<IoValue>;
 
 fn stores<'a>(registry_root: &'a Path, ledger_root: Option<&'a Path>) -> walk::Stores<'a> {
     walk::Stores {
@@ -84,10 +84,10 @@ pub fn resolve_short_id(
 }
 
 pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
-    let receipt = molten_catalog_upgrades_core::catalog::parse_receipt(&walk::packed(value)?)?;
+    let receipt = molten_catalog_upgrades_core::inventory::parse_receipt(&walk::packed(value)?)?;
     Ok(receipt.with_value(value.clone()))
 }
 
 pub fn summary(value: &IoValue) -> Result<String> {
-    Ok(molten_catalog_upgrades_core::catalog::summary(&walk::packed(value)?)?)
+    Ok(molten_catalog_upgrades_core::inventory::summary(&walk::packed(value)?)?)
 }

@@ -101,7 +101,7 @@ pub(crate) struct PolicyFixture {
 pub(crate) struct TicketExport {
     #[arg(long)]
     pub(crate) state_root: std::path::PathBuf,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
     #[arg(long = "policy")]
     pub(crate) policy_refs: Vec<String>,

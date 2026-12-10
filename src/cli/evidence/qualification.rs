@@ -4,29 +4,29 @@ pub(crate) fn run(
     source_root: std::path::PathBuf,
     scenario: String,
     out: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let root = molten::node_state::DirectoryRoot::open_existing(&source_root)?;
     if scenario == "describe" {
         if out != std::path::Path::new("-") {
-            return Err(molten::error::Failure::invalid_harness("subject description requires --out -"));
+            return Err(molten::failures::Failure::invalid_harness("subject description requires --out -"));
         }
         let observed = molten::capability_qualification::observe_subject(&root)?;
         println!(
             "{}",
             serde_json::to_string(&observed)
-                .map_err(|_| molten::error::Failure::invalid_harness("cannot render observed native subject"))?
+                .map_err(|_| molten::failures::Failure::invalid_harness("cannot render observed native subject"))?
         );
         return Ok(());
     }
     if scenario == "readback" {
         if out != std::path::Path::new("-") {
-            return Err(molten::error::Failure::invalid_harness("runtime readback requires --out -"));
+            return Err(molten::failures::Failure::invalid_harness("runtime readback requires --out -"));
         }
         let observed = molten::capability_qualification::observe_runs(&root)?;
         println!(
             "{}",
             serde_json::to_string(&observed)
-                .map_err(|_| molten::error::Failure::invalid_harness("cannot render actual runtime readback"))?
+                .map_err(|_| molten::failures::Failure::invalid_harness("cannot render actual runtime readback"))?
         );
         return Ok(());
     }
@@ -35,19 +35,18 @@ pub(crate) fn run(
     let parent = out.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
     let filename = out
         .file_name()
-        .ok_or_else(|| molten::error::Failure::invalid_harness("qualification output requires a filename"))?;
-    let parent = std::fs::canonicalize(parent).map_err(molten::error::Failure::from)?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("qualification output requires a filename"))?;
+    let parent = std::fs::canonicalize(parent).map_err(molten::failures::Failure::from)?;
     let directory = molten::node_state::DirectoryRoot::open_existing(&parent)?;
-    let relative = molten::node_state::RelativePath::parse(
-        filename
-            .to_str()
-            .ok_or_else(|| molten::error::Failure::invalid_harness("qualification output filename must be UTF-8"))?,
-    )?;
-    directory.write_new(&relative, molten::preserves_rail::to_text(&produced.value)?.as_bytes())?;
+    let relative =
+        molten::node_state::RelativePath::parse(filename.to_str().ok_or_else(|| {
+            molten::failures::Failure::invalid_harness("qualification output filename must be UTF-8")
+        })?)?;
+    directory.write_new(&relative, molten::codec::to_text(&produced.value)?.as_bytes())?;
     let environment = serde_json::to_value(produced.subject.environment)
         .ok()
         .and_then(|value| value.as_str().map(str::to_string))
-        .ok_or_else(|| molten::error::Failure::invalid_harness("cannot render observed environment"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("cannot render observed environment"))?;
     println!(
         "qualification execution {} scenario={} decision={} environment={environment}",
         produced.receipt_ref,
@@ -55,7 +54,7 @@ pub(crate) fn run(
         produced.decision
     );
     if produced.decision != "pass" {
-        return Err(molten::error::Failure::invalid_harness(
+        return Err(molten::failures::Failure::invalid_harness(
             "native qualification execution failed; canonical failure retained",
         ));
     }
@@ -64,6 +63,6 @@ pub(crate) fn run(
 
 /// Distinct-process peer of a running product producer. It emits no evidence;
 /// the producer that started it owns its run directory and lifetime.
-pub(crate) fn run_peer(role: String, run_directory: std::path::PathBuf) -> molten::error::Result<()> {
+pub(crate) fn run_peer(role: String, run_directory: std::path::PathBuf) -> molten::failures::Result<()> {
     molten::capability_qualification::run_peer(&role, &run_directory)
 }

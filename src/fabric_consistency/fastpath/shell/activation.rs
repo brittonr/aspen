@@ -67,7 +67,7 @@ pub(super) fn activate<T, R: super::FastPathRouter, B: super::ProposalBuffer>(
     descriptor: &Descriptor,
     state: &State,
     bound: Bound<'_, T, R, B>,
-) -> crate::error::Result<Result<super::service::Active<T, R, B>, InactiveReason>> {
+) -> crate::failures::Result<Result<super::service::Active<T, R, B>, InactiveReason>> {
     let (storage, transport, router, buffer) = bound;
     let composite = match activation(decision, descriptor, state) {
         Ok(composite) => composite,
@@ -88,7 +88,7 @@ fn open_node(
     state: &State,
     descriptor: &Descriptor,
     storage: &molten_node_host::node_state::Scope,
-) -> crate::error::Result<(super::RedbAcceptance, super::NodeConfig, super::NodeOrigin)> {
+) -> crate::failures::Result<(super::RedbAcceptance, super::NodeConfig, super::NodeOrigin)> {
     let durability = super::RedbAcceptance::open(storage)?;
     let (view, records) = durability.restore()?;
     let config = super::NodeConfig {

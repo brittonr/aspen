@@ -43,7 +43,7 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     assert_eq!(restart_denied.ticks, 0);
     assert_eq!(restart_clock.now(), interval_ms, "a restart-bound denial is held to one interval");
     let restart_denied_text =
-        crate::preserves_rail::to_text(&restart_denied.service_receipt_value).expect("restart denial receipt text");
+        crate::codec::to_text(&restart_denied.service_receipt_value).expect("restart denial receipt text");
     assert!(restart_denied_text.contains("restart attempts"));
 
     let shutdown = super::super::running::shutdown_request().expect("shutdown request");
@@ -66,7 +66,7 @@ fn control_supervisor_policy_recovers_stale_lock_and_bounds_shutdown() {
     assert_eq!(stopped.decision, "deny");
     assert!(stopped.has_stopped);
     assert_eq!(stopped.supervisor_receipt_refs.len(), 2);
-    let text = crate::preserves_rail::to_text(&stopped.service_receipt_value).expect("service receipt text");
+    let text = crate::codec::to_text(&stopped.service_receipt_value).expect("service receipt text");
     assert!(text.contains("exceeded supervisor bound"));
 }
 
@@ -83,7 +83,7 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
     let right_value = super::super::leases::active_lock_value(&right, &startup_ref, &run_ref).expect("right lock");
 
     assert_eq!(left_value, right_value);
-    let text = crate::preserves_rail::to_text(&left_value).expect("lock text");
+    let text = crate::codec::to_text(&left_value).expect("lock text");
     assert!(!text.contains(left_path.to_string_lossy().as_ref()));
     assert!(!text.contains(right_path.to_string_lossy().as_ref()));
 }
@@ -91,7 +91,7 @@ fn canonical_lock_identity_is_portable_across_host_state_paths() {
 fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
     let startup = super::super::leases::current_startup_receipt(&state_root).expect("startup");
-    let identity = crate::node_identity::parse_identity(
+    let identity = crate::credential::parse_identity(
         &super::super::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE).expect("identity path"),
@@ -120,7 +120,7 @@ fn write_active_service_lock(root: &std::path::Path, service_suffix: &str) {
     .expect("write service lock");
 }
 
-fn serve_supervised(root: &std::path::Path, policy: &preserves::IOValue) -> crate::error::Result<ServeOutcome> {
+fn serve_supervised(root: &std::path::Path, policy: &preserves::IOValue) -> crate::failures::Result<ServeOutcome> {
     super::super::serving::serve_control(&super::super::requests::ControlServeInput {
         state_root: root,
         topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,

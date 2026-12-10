@@ -1,11 +1,11 @@
 //! Plugin host lifecycle records and deterministic local lifecycle runner (`molten::extension`,
-//! alias `molten::plugin_host`).
+//! alias `molten::extension`).
 //!
 //! The host is receipt-first: install does not grant runtime authority, activation requires
 //! separate permission and executor evidence, and hostcalls are admitted only through declared
 //! refs. Manifest admission, every receipt's record and parser, contract negotiation and
 //! compatibility, the boundary schemas, the lifecycle state machine, and summaries live in the
-//! `no_std` kernel `molten_catalog_upgrades_core::plugin`, re-exported here: builders take and
+//! `no_std` kernel `molten_catalog_upgrades_core::extension`, re-exported here: builders take and
 //! return kernel `PackedValue`s, and every receipt's `value` is one. This shell keeps the registry
 //! check behind install, the fixture that installs and imports artifacts, and `IOValue` entry
 //! points for parsers and summaries, which convert kernel denials with `Failure::from_kernel`.
@@ -19,7 +19,7 @@ mod stages;
 #[cfg(test)]
 mod tests;
 
-pub use molten_catalog_upgrades_core::plugin::*;
+pub use molten_catalog_upgrades_core::extension::*;
 
 pub use self::readers::classify_plugin_reference_value;
 pub use self::readers::parse_plugin_capability_grant;
@@ -49,15 +49,15 @@ pub type PluginExtensionCompatibilityInput<'a> = PluginCompatibilityInput<'a>;
 pub type PluginExtensionCompatibilityReceipt = PluginCompatibilityReceipt;
 
 /// Compatibility name of [`plugin_contract_value`].
-pub fn plugin_extension_contract_value(input: &PluginContractInput<'_>) -> crate::error::Result<PackedValue> {
-    plugin_contract_value(input).map_err(crate::error::Failure::from_kernel)
+pub fn plugin_extension_contract_value(input: &PluginContractInput<'_>) -> crate::failures::Result<PackedValue> {
+    plugin_contract_value(input).map_err(crate::failures::Failure::from_kernel)
 }
 
 /// Compatibility name of [`plugin_compatibility_receipt_value`].
 pub fn plugin_extension_compatibility_receipt_value(
     input: &PluginCompatibilityInput<'_>,
-) -> crate::error::Result<PackedValue> {
-    plugin_compatibility_receipt_value(input).map_err(crate::error::Failure::from_kernel)
+) -> crate::failures::Result<PackedValue> {
+    plugin_compatibility_receipt_value(input).map_err(crate::failures::Failure::from_kernel)
 }
 
 type PackedValue = molten_preserves_core::model::PackedValue;

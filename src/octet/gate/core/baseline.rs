@@ -42,7 +42,7 @@ pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(command) = files.command.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-command-artifact-v1",
-            crate::preserves_rail::OCTET_COMMAND_ARTIFACT_SCHEMA,
+            crate::codec::OCTET_COMMAND_ARTIFACT_SCHEMA,
             COMMAND_NAME,
             command,
         ));
@@ -50,7 +50,7 @@ pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(status_file) = files.status_file.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-status-artifact-v1",
-            crate::preserves_rail::OCTET_STATUS_ARTIFACT_SCHEMA,
+            crate::codec::OCTET_STATUS_ARTIFACT_SCHEMA,
             STATUS_NAME,
             status_file,
         ));
@@ -58,7 +58,7 @@ pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(summary) = files.summary.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-summary-artifact-v1",
-            crate::preserves_rail::OCTET_SUMMARY_ARTIFACT_SCHEMA,
+            crate::codec::OCTET_SUMMARY_ARTIFACT_SCHEMA,
             SUMMARY_NAME,
             summary,
         ));
@@ -66,7 +66,7 @@ pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(object_corpus) = files.object_corpus.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-object-corpus-artifact-v1",
-            crate::preserves_rail::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
+            crate::codec::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
             OBJECT_CORPUS_RECEIPT_NAME,
             object_corpus,
         ));

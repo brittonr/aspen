@@ -26,7 +26,7 @@ pub(super) fn validate_decision(decision: &str) -> Result<()> {
 
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_non_empty(value_ref, field)?;
-    crate::preserves_rail::validate_content_ref(value_ref).map_err(|error| {
+    crate::codec::validate_content_ref(value_ref).map_err(|error| {
         MoltenError::invalid_harness(format!("{field} must be a canonical blake3 content ref: {error}"))
     })
 }

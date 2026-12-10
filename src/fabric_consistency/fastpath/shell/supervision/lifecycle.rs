@@ -31,12 +31,12 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         &mut self,
         replica: &P,
         ports: super::FastPathPorts<T, R, B>,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if ports.descriptor != self.descriptor {
-            return Err(crate::error::Failure::invalid_harness("fast-path restart ports name another descriptor"));
+            return Err(crate::failures::Failure::invalid_harness("fast-path restart ports name another descriptor"));
         }
         if !self.is_quiescent() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "fast-path restart waits for pending original-path submissions",
             ));
         }
@@ -49,7 +49,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                 Ok(())
             }
             Err(reason) => {
-                Err(crate::error::Failure::invalid_harness(format!("fast-path restart stays inactive: {reason:?}")))
+                Err(crate::failures::Failure::invalid_harness(format!("fast-path restart stays inactive: {reason:?}")))
             }
         }
     }
@@ -58,13 +58,13 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     /// disabled, and append the rollback record. The rollback holds even when the ledger refuses
     /// its record, which is then an error naming that refusal.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String> {
+    pub fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
         self.deactivate(super::InactiveReason::RolledBack);
         self.descriptor.enablement = molten_fastpath_core::acceleration::blueprint::EnablementPosture::Disabled;
         self.ledger
             .append(molten_fastpath_core::acceleration::ledger::EvidencePayload::Rollback(rollback.clone()))?
             .ok_or_else(|| {
-                crate::error::Failure::invalid_harness(
+                crate::failures::Failure::invalid_harness(
                     "fast-path rollback applied; the ledger refused its record or is full",
                 )
             })

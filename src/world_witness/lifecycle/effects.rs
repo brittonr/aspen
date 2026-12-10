@@ -10,7 +10,7 @@ pub(crate) fn finalize<T: crate::world_witness::provider::Transport, P: crate::w
     provider: &mut crate::world_witness::provider::Index<T, P>,
     authority: &mut impl crate::world_witness::FreshAdmission,
     input: Prepared<'_>,
-) -> crate::error::Result<crate::world_witness::Outcome> {
+) -> crate::failures::Result<crate::world_witness::Outcome> {
     let mut recheck = Recheck {
         provider,
         authority,
@@ -45,7 +45,7 @@ fn observe<T: crate::world_witness::provider::Transport, P: crate::world_witness
     reservation: &crate::world_witness::provider::Reservation,
     template: &molten_core::world_witness::CurrentnessInput,
     stage: &super::durable::Stage,
-) -> crate::error::Result<molten_core::world_witness::CurrentnessInput> {
+) -> crate::failures::Result<molten_core::world_witness::CurrentnessInput> {
     let observation = provider.observe_reserved(reservation).map_err(crate::world_witness::store::failure)?;
     normalized(provider, reservation, template, stage, &observation)
 }
@@ -56,7 +56,7 @@ fn normalized<T: crate::world_witness::provider::Transport, P: crate::world_witn
     template: &molten_core::world_witness::CurrentnessInput,
     stage: &super::durable::Stage,
     observation: &crate::world_witness::provider::Observation,
-) -> crate::error::Result<molten_core::world_witness::CurrentnessInput> {
+) -> crate::failures::Result<molten_core::world_witness::CurrentnessInput> {
     let mut currentness = template.clone();
     currentness.operation_id = stage.operation_ref.clone();
     currentness.subject = molten_core::world_witness::subject(&stage.staged);
@@ -94,8 +94,10 @@ where
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
         retained: molten_core::world_witness::RetainedWitnessState,
-    ) -> crate::error::Result<(crate::world_head::WorldHeadFreshAdmission, molten_core::world_witness::CurrentnessInput)>
-    {
+    ) -> crate::failures::Result<(
+        crate::world_head::WorldHeadFreshAdmission,
+        molten_core::world_witness::CurrentnessInput,
+    )> {
         let mut template = self.input.currentness.clone();
         template.retained = retained;
         let currentness = observe(self.provider, self.input.reservation, &template, self.input.stage)?;
@@ -113,7 +115,7 @@ pub(crate) fn complete<T: crate::world_witness::provider::Transport, P: crate::w
     reservation: &crate::world_witness::provider::Reservation,
     template: &molten_core::world_witness::CurrentnessInput,
     stage: &super::durable::Stage,
-) -> crate::error::Result<crate::world_witness::Outcome> {
+) -> crate::failures::Result<crate::world_witness::Outcome> {
     let observation = match provider.commit(reservation) {
         Ok(observation) => observation,
         Err(_) => return Ok(super::shell::uncertain(stage, crate::world_witness::WitnessUncertainty::ExternalCommit)),

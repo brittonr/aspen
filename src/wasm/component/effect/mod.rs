@@ -30,7 +30,7 @@ pub struct HostRequest {
     pub(super) incarnation: u64,
     pub(super) sequence: u64,
     pub(super) grant: super::admission::ImportGrant,
-    pub(super) effect: crate::effects::EffectRequest,
+    pub(super) effect: crate::actions::EffectRequest,
     pub(super) payload: preserves::IOValue,
     pub(super) request_ref: String,
 }
@@ -48,7 +48,7 @@ impl HostRequest {
     pub const fn grant(&self) -> &super::admission::ImportGrant {
         &self.grant
     }
-    pub const fn effect(&self) -> &crate::effects::EffectRequest {
+    pub const fn effect(&self) -> &crate::actions::EffectRequest {
         &self.effect
     }
     pub const fn payload(&self) -> &preserves::IOValue {
@@ -71,7 +71,7 @@ pub struct HostRequestInput<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostResponse {
     pub(super) request_ref: String,
-    pub(super) response: crate::effects::EffectResponse,
+    pub(super) response: crate::actions::EffectResponse,
     pub(super) output: Option<preserves::IOValue>,
 }
 
@@ -79,7 +79,7 @@ impl HostResponse {
     pub fn request_ref(&self) -> &str {
         &self.request_ref
     }
-    pub const fn response(&self) -> &crate::effects::EffectResponse {
+    pub const fn response(&self) -> &crate::actions::EffectResponse {
         &self.response
     }
     pub const fn output(&self) -> Option<&preserves::IOValue> {
@@ -97,7 +97,7 @@ fn invalid(message: impl Into<String>) -> super::model::Denial {
     super::model::Denial::classified(super::model::DenialClass::InvalidPreservesPayload, message)
 }
 
-fn convert(error: crate::error::Failure) -> super::model::Denial {
+fn convert(error: crate::failures::Failure) -> super::model::Denial {
     invalid(error.to_string())
 }
 

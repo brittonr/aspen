@@ -111,7 +111,7 @@ impl Envelope {
             Capability::parse(capability.as_str())?;
         }
         for reference in &self.blob_refs {
-            crate::error::validate_content_ref(reference.as_str())?;
+            crate::denial::validate_content_ref(reference.as_str())?;
         }
         for reference in &self.evidence_refs {
             EvidenceRef::parse(reference.as_str())?;

@@ -22,8 +22,7 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
     require_unknown(&native, &session.intent.prepared.effect_ref)?;
     let reopened =
         crate::driver::process::reopened_status(&session.nodes[actor], fixture, session.work.submit_tick + 15)?;
-    let reopened =
-        molten::preserves_rail::parse_text(crate::driver::flow::value(&reopened, "node-service-host-receipt-v1")?)?;
+    let reopened = molten::codec::parse_text(crate::driver::flow::value(&reopened, "node-service-host-receipt-v1")?)?;
     super::admission::readback::require_unknown(&reopened, &session.work.presentation.work_ref)?;
     let after = persisted(cohort, &session.intent, actor)?;
     if before != after {
@@ -35,9 +34,9 @@ pub(super) fn queued(cohort: &crate::producer::Cohort) -> crate::producer::Resul
         actor,
         work_ref: session.work.presentation.work_ref,
         next_tick: session.work.submit_tick + 16,
-        value: molten::preserves_rail::record("collaboration-native-queued-uncommitted-observation-v1", vec![
-            molten::preserves_rail::u64_value(budget),
-            molten::preserves_rail::string(session.intent.observation.state.as_str()),
+        value: molten::codec::record("collaboration-native-queued-uncommitted-observation-v1", vec![
+            molten::codec::u64_value(budget),
+            molten::codec::string(session.intent.observation.state.as_str()),
             before,
             molten::system_extension::canonical_instance_record(&native)?.value,
             reopened,
@@ -69,7 +68,7 @@ fn persisted(
     intent: &crate::driver::operations::Intent,
     actor: usize,
 ) -> crate::producer::Result<preserves::IOValue> {
-    let command = molten::collaboration_scope::parse_staged_command(&molten::preserves_rail::parse_canonical_bytes(
+    let command = molten::collaboration_scope::parse_staged_command(&molten::codec::parse_canonical_bytes(
         &intent.prepared.staged_bytes,
     )?)?;
     let molten::collaboration_scope::Mutation::Create(expected) = &intent.prepared.request.mutation else {
@@ -85,14 +84,14 @@ fn persisted(
         if index == actor && proposal.is_none() {
             return Err("actual owning replica did not durably queue the exact proposed command".into());
         }
-        observations.push(molten::preserves_rail::record("collaboration-native-uncommitted-replica-v1", vec![
-            molten::preserves_rail::string(&fixture.runtime.node_id),
+        observations.push(molten::codec::record("collaboration-native-uncommitted-replica-v1", vec![
+            molten::codec::string(&fixture.runtime.node_id),
             log,
             molten::collaboration_scope::state_value(&state),
-            molten::preserves_rail::sequence(proposal.into_iter().collect()),
+            molten::codec::sequence(proposal.into_iter().collect()),
         ]));
     }
-    Ok(molten::preserves_rail::sequence(observations))
+    Ok(molten::codec::sequence(observations))
 }
 
 /// Decode only real durable records through the canonical storage codec. A local log mutation
@@ -106,11 +105,11 @@ fn replica_log(
     let retained = inventory(fixture)?;
     let mut exact = None;
     let mut commit_index = 0;
-    for value in molten::preserves_rail::required_sequence_field(&retained, "actual durable Raft inventory")?
+    for value in molten::codec::required_sequence_field(&retained, "actual durable Raft inventory")?
         .as_slice()
         .iter()
     {
-        let value = molten::preserves_rail::value_to_iovalue(value);
+        let value = molten::codec::value_to_iovalue(value);
         if let Some(fields) = value.collect_simple_record("raft-log-mutation-v1", Some(2)) {
             if let Some(truncate) = fields[0].collect_simple_record("some", Some(1)) {
                 let from = crate::driver::operations::wire::number(&truncate[0])?;
@@ -118,12 +117,9 @@ fn replica_log(
                     exact = None;
                 }
             }
-            for entry in molten::preserves_rail::required_sequence_field(&fields[1], "actual Raft entries")?
-                .as_slice()
-                .iter()
-            {
-                let entry_value = molten::preserves_rail::value_to_iovalue(entry);
-                let entry = molten::preserves_rail::simple_record_fields(&entry_value, "raft-replicated-entry-v1", 6)?;
+            for entry in molten::codec::required_sequence_field(&fields[1], "actual Raft entries")?.as_slice().iter() {
+                let entry_value = molten::codec::value_to_iovalue(entry);
+                let entry = molten::codec::simple_record_fields(&entry_value, "raft-replicated-entry-v1", 6)?;
                 if crate::driver::operations::wire::text(&entry[3])? == command.request_ref
                     && crate::driver::operations::wire::text(&entry[5])? == command.command_schema_ref
                 {
@@ -162,9 +158,9 @@ pub(super) fn inventory(fixture: &crate::producer::Node) -> crate::producer::Res
         .state()
         .durable_log
         .iter()
-        .map(|record| Ok(molten::preserves_rail::parse_canonical_bytes(&record.value)?))
+        .map(|record| Ok(molten::codec::parse_canonical_bytes(&record.value)?))
         .collect();
-    Ok(molten::preserves_rail::sequence(values?.into_iter().filter(is_protected_record).collect()))
+    Ok(molten::codec::sequence(values?.into_iter().filter(is_protected_record).collect()))
 }
 
 fn is_protected_record(value: &preserves::IOValue) -> bool {
@@ -178,21 +174,17 @@ pub(super) fn absent(
     cohort: &crate::producer::Cohort,
     intent: &crate::driver::operations::Intent,
 ) -> crate::producer::Result<preserves::IOValue> {
-    let staged = molten::collaboration_scope::parse_staged_command(&molten::preserves_rail::parse_canonical_bytes(
+    let staged = molten::collaboration_scope::parse_staged_command(&molten::codec::parse_canonical_bytes(
         &intent.prepared.staged_bytes,
     )?)?;
     let mut observed = Vec::with_capacity(cohort.nodes.len());
     for fixture in &cohort.nodes {
         let retained = inventory(fixture)?;
-        for value in
-            molten::preserves_rail::required_sequence_field(&retained, "actual denied-proposal inventory")?.as_slice()
-        {
+        for value in molten::codec::required_sequence_field(&retained, "actual denied-proposal inventory")?.as_slice() {
             let Some(fields) = value.collect_simple_record("raft-log-mutation-v1", Some(2)) else {
                 continue;
             };
-            for entry in
-                molten::preserves_rail::required_sequence_field(&fields[1], "actual appended entries")?.as_slice()
-            {
+            for entry in molten::codec::required_sequence_field(&fields[1], "actual appended entries")?.as_slice() {
                 let fields = entry
                     .collect_simple_record("raft-replicated-entry-v1", Some(6))
                     .ok_or("actual appended entry schema differs")?;
@@ -202,10 +194,10 @@ pub(super) fn absent(
                 }
             }
         }
-        observed.push(molten::preserves_rail::record("collaboration-native-prequeue-inventory-v1", vec![
-            molten::preserves_rail::string(&fixture.runtime.node_id),
+        observed.push(molten::codec::record("collaboration-native-prequeue-inventory-v1", vec![
+            molten::codec::string(&fixture.runtime.node_id),
             retained,
         ]));
     }
-    Ok(molten::preserves_rail::sequence(observed))
+    Ok(molten::codec::sequence(observed))
 }

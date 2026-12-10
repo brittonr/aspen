@@ -8,8 +8,8 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
         label: "retention-audit",
         object_ref: &audit_object_ref,
         object_kind: "encrypted-ref",
-        retention_class: molten::retention::CLASS_PRIVATE_SECRET_REF,
-        action: molten::retention::ACTION_DELETE,
+        retention_class: molten::custody::CLASS_PRIVATE_SECRET_REF,
+        action: molten::custody::ACTION_DELETE,
     };
     let retention_args = retention_cli_args_for_object(audit_object);
     let audit_apply_ref = retention_apply_ref(audit_object, "ledger-gc", &retention_args);
@@ -25,14 +25,14 @@ pub(super) fn audit_retention_gc(dir: &Path, root: &Path) {
     show_retention_artifact(audit_out, "show retention gc audit");
 }
 
-fn store_audit_execution(root: &Path, object_ref: &str, apply_ref: &str) -> molten::retention::GcExecutionGate {
-    let audit_execution = molten::retention::store_gc_execution_gate(molten::retention::GcExecutionGateInput {
+fn store_audit_execution(root: &Path, object_ref: &str, apply_ref: &str) -> molten::custody::GcExecutionGate {
+    let audit_execution = molten::custody::store_gc_execution_gate(molten::custody::GcExecutionGateInput {
         root,
         subsystem: "ledger-gc",
-        action: molten::retention::ACTION_DELETE,
+        action: molten::custody::ACTION_DELETE,
         object_ref,
         object_kind: "encrypted-ref",
-        retention_class: molten::retention::CLASS_PRIVATE_SECRET_REF,
+        retention_class: molten::custody::CLASS_PRIVATE_SECRET_REF,
         apply_ref: Some(apply_ref),
     })
     .expect("store audit execution gate");
@@ -41,7 +41,7 @@ fn store_audit_execution(root: &Path, object_ref: &str, apply_ref: &str) -> molt
 }
 
 fn assert_audit_receipt(audit_out: &Path, audit_apply_ref: &str) {
-    let audit = molten::retention::parse_gc_audit(&read_preserves_file(audit_out).expect("read retention gc audit"))
+    let audit = molten::custody::parse_gc_audit(&read_preserves_file(audit_out).expect("read retention gc audit"))
         .expect("parse retention gc audit");
     assert_eq!(audit.decision, "pass");
     assert_eq!(audit.apply_ref.as_deref(), Some(audit_apply_ref));

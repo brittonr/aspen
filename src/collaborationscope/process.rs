@@ -137,40 +137,40 @@ fn wait_nodes(root: &std::path::Path, phase: &str, kind: &str) {
     panic!("scope barrier {phase}/{kind}");
 }
 fn signal(path: &std::path::Path) {
-    write(path, &crate::preserves_rail::record("scope-process-signal-v1", Vec::new())).expect("signal");
+    write(path, &crate::codec::record("scope-process-signal-v1", Vec::new())).expect("signal");
 }
-fn write(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
+fn write(path: &std::path::Path, value: &preserves::IOValue) -> crate::failures::Result<()> {
+    let bytes = crate::codec::canonical_bytes(value)?;
     let temporary = path.with_extension("pending");
-    std::fs::write(&temporary, bytes).map_err(crate::error::Failure::from)?;
-    std::fs::rename(temporary, path).map_err(crate::error::Failure::from)
+    std::fs::write(&temporary, bytes).map_err(crate::failures::Failure::from)?;
+    std::fs::rename(temporary, path).map_err(crate::failures::Failure::from)
 }
-fn read(path: &std::path::Path) -> crate::error::Result<preserves::IOValue> {
-    let bytes = std::fs::read(path).map_err(crate::error::Failure::from)?;
+fn read(path: &std::path::Path) -> crate::failures::Result<preserves::IOValue> {
+    let bytes = std::fs::read(path).map_err(crate::failures::Failure::from)?;
     if bytes.len() as u64 > crate::collaboration_scope::MAX_RECORD_BYTES {
         return Err(invalid("process read bound"));
     }
-    crate::preserves_rail::parse_canonical_bytes(&bytes)
+    crate::codec::parse_canonical_bytes(&bytes)
 }
-fn invalid(message: &'static str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &'static str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
-fn delivered(outcome: ReplicaExecutionOutcome) -> crate::error::Result<()> {
+fn delivered(outcome: ReplicaExecutionOutcome) -> crate::failures::Result<()> {
     match outcome {
-        ReplicaExecutionOutcome::Failed(failed) => {
-            Err(crate::error::Failure::invalid_harness(format!("actual inbound replica message failed: {failed:?}")))
-        }
+        ReplicaExecutionOutcome::Failed(failed) => Err(crate::failures::Failure::invalid_harness(format!(
+            "actual inbound replica message failed: {failed:?}"
+        ))),
         ReplicaExecutionOutcome::Applied(_) | ReplicaExecutionOutcome::Denied { .. } => Ok(()),
     }
 }
-fn applied(outcome: ReplicaExecutionOutcome) -> crate::error::Result<()> {
+fn applied(outcome: ReplicaExecutionOutcome) -> crate::failures::Result<()> {
     match outcome {
         ReplicaExecutionOutcome::Applied(_) => Ok(()),
         ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-            Err(crate::error::Failure::invalid_harness(format!("actual replica effect denied: {diagnostic}")))
+            Err(crate::failures::Failure::invalid_harness(format!("actual replica effect denied: {diagnostic}")))
         }
         ReplicaExecutionOutcome::Failed(failed) => {
-            Err(crate::error::Failure::invalid_harness(format!("actual replica effect failed: {failed:?}")))
+            Err(crate::failures::Failure::invalid_harness(format!("actual replica effect failed: {failed:?}")))
         }
     }
 }

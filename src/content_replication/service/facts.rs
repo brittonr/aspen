@@ -36,7 +36,10 @@ pub(super) struct FactPorts<'a> {
     pub(super) time_port: &'a mut dyn TimePort,
 }
 
-pub(super) fn observe_current_facts(manifest: &Manifest, input: FactPorts<'_>) -> crate::error::Result<CurrentFacts> {
+pub(super) fn observe_current_facts(
+    manifest: &Manifest,
+    input: FactPorts<'_>,
+) -> crate::failures::Result<CurrentFacts> {
     let FactPorts {
         authority_port,
         identity_port,

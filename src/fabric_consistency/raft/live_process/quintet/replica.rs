@@ -18,11 +18,11 @@ pub(super) async fn run(
     node_id: String,
     run_directory: std::path::PathBuf,
     mode: ChildMode,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let position = VOTERS
         .iter()
         .position(|voter| *voter == node_id)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("five-voter child is outside static membership"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("five-voter child is outside static membership"))?;
     let peers = crate::fabric_transport::cross_process::tests::admitted_test_peers(&VOTERS);
     let listener =
         crate::fabric_transport::cross_process::tests::listener_admitting(SECRET_BYTES[position], peers).await;
@@ -36,10 +36,10 @@ pub(super) async fn run(
             let value = read_value(&endpoint_path(&run_directory, voter))?;
             Ok(((*voter).to_owned(), crate::fabric_transport::parse_endpoint(&value)?))
         })
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     let group = super::super::super::tests::five_voter_group();
     let root = durability_path(&run_directory, &node_id);
-    std::fs::create_dir_all(&root).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(&root).map_err(crate::failures::Failure::from)?;
     let setup = crate::fabric_consistency::raft::live_cluster::setup::build_node_at_root;
     let recover = crate::fabric_consistency::raft::live_cluster::setup::recover_node_at_root;
     let mut node = match mode {
@@ -49,7 +49,7 @@ pub(super) async fn run(
     let listener = node
         .listener
         .take()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("five-voter listener is absent"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("five-voter listener is absent"))?;
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
@@ -76,7 +76,7 @@ async fn pump_until(
     ingress: &mut ReplicaIngressPump,
     limit: usize,
     mut is_done: impl FnMut(&Node) -> bool,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     for _poll in 0..limit {
         if is_done(node) {
             return Ok(true);
@@ -88,7 +88,7 @@ async fn pump_until(
     Ok(is_done(node))
 }
 
-async fn handle(node: &mut Node, event: ReplicaEvent) -> crate::error::Result<()> {
+async fn handle(node: &mut Node, event: ReplicaEvent) -> crate::failures::Result<()> {
     super::super::child::require_applied(node.service.handle_event(event).await)
 }
 
@@ -105,12 +105,12 @@ fn is_applied(node: &Node, label: &str) -> bool {
 }
 
 /// Commit `label` through node A, or fail once the phase's polls are spent.
-async fn commit(node: &mut Node, ingress: &mut ReplicaIngressPump, label: &str) -> crate::error::Result<()> {
+async fn commit(node: &mut Node, ingress: &mut ReplicaIngressPump, label: &str) -> crate::failures::Result<()> {
     handle(node, proposal(label)).await?;
     if pump_until(node, ingress, NODE_LOOP_LIMIT, |node| is_applied(node, label)).await? {
         return Ok(());
     }
-    Err(crate::error::Failure::invalid_harness(format!("five-voter leader never committed {label}")))
+    Err(crate::failures::Failure::invalid_harness(format!("five-voter leader never committed {label}")))
 }
 
 fn is_replicated_everywhere(node: &Node, index: u64) -> bool {
@@ -119,7 +119,7 @@ fn is_replicated_everywhere(node: &Node, index: u64) -> bool {
     acknowledged.count() + 1 == VOTERS.len()
 }
 
-async fn campaign(node: &mut Node) -> crate::error::Result<()> {
+async fn campaign(node: &mut Node) -> crate::failures::Result<()> {
     let timer_ref = node.service.state().active_election_timer_ref.clone();
     handle(node, ReplicaEvent::ElectionTimeout { timer_ref }).await
 }
@@ -128,17 +128,17 @@ async fn lead_fresh(
     node: &mut Node,
     ingress: &mut ReplicaIngressPump,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     wait_for_file(&run_directory.join(START_FILE))?;
     campaign(node).await?;
     if !pump_until(node, ingress, NODE_LOOP_LIMIT, |node| node.service.state().role == ReplicaRole::Leader).await? {
-        return Err(crate::error::Failure::invalid_harness("five-voter node A was never elected"));
+        return Err(crate::failures::Failure::invalid_harness("five-voter node A was never elected"));
     }
     commit(node, ingress, ALL_VOTERS_REQUEST).await?;
     // Every peer's acknowledgement is handled before any peer is crashed, so no crashed peer has a
     // connection to node A in flight and the commit covered every voter.
     if !pump_until(node, ingress, NODE_LOOP_LIMIT, |node| is_replicated_everywhere(node, REQUEST_INDEX)).await? {
-        return Err(crate::error::Failure::invalid_harness("five-voter peers never all acknowledged"));
+        return Err(crate::failures::Failure::invalid_harness("five-voter peers never all acknowledged"));
     }
     write_value(&run_directory.join(COMMITTED_ALL_FILE), &participant_value(&participant(node)))?;
     wait_for_file(&run_directory.join(MINORITY_DOWN_FILE))?;
@@ -160,7 +160,7 @@ async fn rejoin(
     ingress: &mut ReplicaIngressPump,
     run_directory: &std::path::Path,
     is_leader: bool,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let node_id = node.service.state().node_id.clone();
     wait_for_file(&run_directory.join(RESTART_START_FILE))?;
     let mut campaign_step = None;
@@ -169,7 +169,9 @@ async fn rejoin(
     for step in 0..NODE_LOOP_LIMIT {
         if run_directory.join(STOP_FILE).is_file() {
             if node.service.state().rejoin != ReplicaRejoin::Voter {
-                return Err(crate::error::Failure::invalid_harness("restarted voter never regained voting admission"));
+                return Err(crate::failures::Failure::invalid_harness(
+                    "restarted voter never regained voting admission",
+                ));
             }
             return Ok(());
         }
@@ -205,7 +207,7 @@ async fn rejoin(
             handle(node, event.event).await?;
         }
     }
-    Err(crate::error::Failure::invalid_harness(
+    Err(crate::failures::Failure::invalid_harness(
         "restarted five-voter replica exhausted its bounded event loop",
     ))
 }

@@ -33,7 +33,7 @@ pub struct ExplorationSummary {
 pub fn explore_seeds(
     template: &super::config::FastPathWorldInput,
     seeds: std::ops::Range<u64>,
-) -> crate::error::Result<ExplorationSummary> {
+) -> crate::failures::Result<ExplorationSummary> {
     let mut summary = ExplorationSummary::default();
     for seed in seeds {
         let run = super::driver::run_world(
@@ -73,7 +73,7 @@ pub fn explore_seeds(
 pub fn replay_run(
     input: &super::config::FastPathWorldInput,
     run: &super::driver::FastPathRun,
-) -> crate::error::Result<(super::driver::FastPathRun, molten_core::fabric_simulation::ReplayComparison)> {
+) -> crate::failures::Result<(super::driver::FastPathRun, molten_core::fabric_simulation::ReplayComparison)> {
     let schedule = run.schedule();
     let replayed = super::driver::run_world(input.clone(), super::driver::Selection::Replay(&schedule))?;
     let comparison = molten_core::fabric_simulation::compare_replay(&run.records, &replayed.records);
@@ -95,10 +95,10 @@ pub fn shrink_run(
     input: &super::config::FastPathWorldInput,
     run: &super::driver::FastPathRun,
     rerun_bound: u32,
-) -> crate::error::Result<ShrunkSchedule> {
+) -> crate::failures::Result<ShrunkSchedule> {
     let fingerprint = run.fingerprint();
     if fingerprint.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("only a failing run can be shrunk"));
+        return Err(crate::failures::Failure::invalid_harness("only a failing run can be shrunk"));
     }
     let bound = rerun_bound.min(MAX_SHRINK_RERUNS);
     let mut schedule = run.schedule();

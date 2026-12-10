@@ -5,7 +5,7 @@ pub struct Authorization {
 }
 
 impl Authorization {
-    pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Self> {
+    pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Self> {
         let grant = super::super::authority::load(root)?;
         Ok(Self {
             root: root.clone(),
@@ -15,14 +15,14 @@ impl Authorization {
     pub fn grant(&self) -> &super::super::authority::VerifiedGrant {
         &self.grant
     }
-    pub fn require(&self, operation: &str) -> crate::error::Result<()> {
+    pub fn require(&self, operation: &str) -> crate::failures::Result<()> {
         self.grant.verify_current(&self.root)?;
         if !self.grant.allows(operation) {
-            return Err(crate::error::Failure::invalid_harness(format!("coordination grant denies {operation}")));
+            return Err(crate::failures::Failure::invalid_harness(format!("coordination grant denies {operation}")));
         }
         Ok(())
     }
-    pub(super) fn request(&self, request: &super::super::protocol::Request) -> crate::error::Result<()> {
+    pub(super) fn request(&self, request: &super::super::protocol::Request) -> crate::failures::Result<()> {
         let operation = match request.phase {
             super::super::protocol::Phase::Setup => "setup",
             super::super::protocol::Phase::Invoke => request
@@ -30,7 +30,7 @@ impl Authorization {
                 .as_ref()
                 .and_then(|value| value.get("function"))
                 .and_then(|value| value.as_str())
-                .ok_or_else(|| crate::error::Failure::invalid_harness("missing registry operation"))?,
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("missing registry operation"))?,
             super::super::protocol::Phase::Recover => "recover",
             super::super::protocol::Phase::FinalRead => "final-read",
             super::super::protocol::Phase::Teardown => "teardown",
@@ -43,7 +43,7 @@ impl Authorization {
         let invocation = request
             .authorization
             .as_ref()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("authenticated client invocation required"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("authenticated client invocation required"))?;
         let mut unsigned = request.clone();
         unsigned.authorization = None;
         super::super::authority::verify_request(&self.grant, &unsigned, invocation)?;
@@ -52,7 +52,7 @@ impl Authorization {
         super::super::authority::consume_nonce(&self.root, invocation)
     }
 
-    pub(super) fn validate_start(&self, input: &super::launch::Startup) -> crate::error::Result<()> {
+    pub(super) fn validate_start(&self, input: &super::launch::Startup) -> crate::failures::Result<()> {
         self.require("serve")?;
         let grant = self.grant.grant();
         if grant.node_id != input.node_id
@@ -63,7 +63,7 @@ impl Authorization {
             || grant.source_binding_ref != input.source_gate.binding_ref()
             || grant.transport_session_ref != input.ingress.session_ref
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "coordination startup differs from signed domain grant",
             ));
         }

@@ -21,7 +21,7 @@ impl CapsuleStore<'_> {
         &self,
         object_ref: &str,
         roles: &[molten_core::world_replay::WorldReplayCapsuleMemberRole],
-    ) -> crate::error::Result<(Vec<u8>, String)> {
+    ) -> crate::failures::Result<(Vec<u8>, String)> {
         if roles.contains(&molten_core::world_replay::WorldReplayCapsuleMemberRole::Trace) {
             let record = crate::world_replay::canonical_world_transition_trace(self.trace)?;
             let identity = molten_core::world_replay::identify_world_transition_trace(self.trace)
@@ -61,11 +61,11 @@ impl CapsuleStore<'_> {
                 .cloned()
                 .ok_or_else(|| super::super::invalid("capsule member is absent from the recorded closure"))?,
         };
-        let identity = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let identity = crate::codec::content_ref_from_bytes(&bytes);
         Ok((bytes, identity))
     }
 
-    fn root(&self, kind: molten_core::world_commit::RootKind, object_ref: &str) -> crate::error::Result<Vec<u8>> {
+    fn root(&self, kind: molten_core::world_commit::RootKind, object_ref: &str) -> crate::failures::Result<Vec<u8>> {
         let root = molten_core::world_commit::WorldRootRef::parse(kind, object_ref.to_string())
             .map_err(|error| super::super::invalid(format!("capsule root ref: {error:?}")))?;
         self.source.read_root(&root).map_err(super::super::runtime::store_error)
@@ -74,7 +74,7 @@ impl CapsuleStore<'_> {
     pub(super) fn capsule(
         &self,
         requirements: Vec<molten_core::world_replay::WorldReplayClosureRequirement>,
-    ) -> crate::error::Result<molten_core::world_replay::WorldReplayCapsule> {
+    ) -> crate::failures::Result<molten_core::world_replay::WorldReplayCapsule> {
         let mut roles =
             std::collections::BTreeMap::<String, Vec<molten_core::world_replay::WorldReplayCapsuleMemberRole>>::new();
         for requirement in requirements {
@@ -112,7 +112,7 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
     fn materialize(
         &mut self,
         member: &molten_core::world_replay::WorldReplayCapsuleMember,
-    ) -> crate::error::Result<crate::world_replay::WorldReplayMaterializationObservation> {
+    ) -> crate::failures::Result<crate::world_replay::WorldReplayMaterializationObservation> {
         let (bytes, identity) = self.payload(&member.object_ref, &member.roles)?;
         let is_verified = identity == member.object_ref && u64::try_from(bytes.len()).ok() == Some(member.byte_length);
         if is_verified {
@@ -123,11 +123,11 @@ impl WorldReplayMaterializationPort for CapsuleStore<'_> {
         }
         Ok(crate::world_replay::WorldReplayMaterializationObservation {
             object_ref: member.object_ref.clone(),
-            observation_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
+            observation_ref: crate::codec::canonical_hash(&crate::codec::record(
                 "aspen-replay-member-materialized-v1",
                 vec![
-                    crate::preserves_rail::string(&member.object_ref),
-                    crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&bytes)),
+                    crate::codec::string(&member.object_ref),
+                    crate::codec::string(crate::codec::content_ref_from_bytes(&bytes)),
                 ],
             ))?,
             available: true,

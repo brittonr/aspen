@@ -58,7 +58,7 @@ fn assert_denied_case(case: &super::denycases::DenyCase<'_>) {
     super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
         .expect("run node");
     let refs = denied_case_refs(&root, case);
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: case.target_ref,
         payload_ref: None,
@@ -95,7 +95,7 @@ fn assert_denied_case(case: &super::denycases::DenyCase<'_>) {
         })
         .expect("deliver live envelope");
     assert!(!delivered.has_enqueued, "{} enqueued", case.name);
-    let receipt_text = crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("receipt text");
+    let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains(case.expected), "{} receipt: {receipt_text}", case.name);
     assert!(super::super::leases::next_pending_control_request(&root).expect("pending request scan").is_none());
 }

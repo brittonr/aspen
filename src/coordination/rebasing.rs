@@ -49,7 +49,7 @@ pub(super) fn coordination_live_time_profile() -> crate::fabric_time::TimeProfil
 pub fn recreate_coordination_live_clock(
     runtime: &mut super::CoordinationRuntime,
     authority_refs: &[String],
-) -> crate::error::Result<molten_coordination_core::clock::CoordinationClockTransition> {
+) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
     transition_coordination_clock(runtime, super::pacing::CoordinationClock::live()?, authority_refs)
 }
 
@@ -60,10 +60,10 @@ pub(super) fn transition_coordination_clock(
     runtime: &mut super::CoordinationRuntime,
     clock: super::pacing::CoordinationClock,
     authority_refs: &[String],
-) -> crate::error::Result<molten_coordination_core::clock::CoordinationClockTransition> {
+) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
     clock.verify_live_provenance()?;
     if !runtime.clock().is_live() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "coordination simulation runtimes keep their deterministic clock; only live runtimes change clock basis",
         ));
     }
@@ -76,11 +76,11 @@ pub(super) fn transition_coordination_clock(
 /// that sample and the restart, but it never expires a lease early.
 pub(super) fn live_shared_reading(
     retiring: &super::pacing::CoordinationClock,
-    state: &molten_coordination_core::state::CoordinationState,
+    state: &molten_coordination_core::committed::CoordinationState,
     next: &super::pacing::CoordinationClock,
-) -> crate::error::Result<molten_coordination_core::time::SharedClockReading> {
+) -> crate::failures::Result<molten_coordination_core::chronology::SharedClockReading> {
     let super::pacing::ClockSource::Live(next_live) = &next.source else {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "coordination clock transitions translate only between live clocks",
         ));
     };
@@ -92,7 +92,7 @@ pub(super) fn live_shared_reading(
         }
         _ => state.time_ticks,
     };
-    Ok(molten_coordination_core::time::SharedClockReading {
+    Ok(molten_coordination_core::chronology::SharedClockReading {
         retiring_ticks,
         next_ticks,
     })
@@ -107,15 +107,15 @@ pub(super) fn commit_clock_transition(
     authority_refs: &[String],
     read_shared: impl FnOnce(
         &super::pacing::CoordinationClock,
-        &molten_coordination_core::state::CoordinationState,
+        &molten_coordination_core::committed::CoordinationState,
         &super::pacing::CoordinationClock,
-    ) -> crate::error::Result<molten_coordination_core::time::SharedClockReading>,
-) -> crate::error::Result<molten_coordination_core::clock::CoordinationClockTransition> {
-    let screen = crate::raft_control_plane::TextCommandScreen;
-    let next = molten_coordination_core::clock::AdmittedClock {
+    ) -> crate::failures::Result<molten_coordination_core::chronology::SharedClockReading>,
+) -> crate::failures::Result<molten_coordination_core::regime::CoordinationClockTransition> {
+    let screen = crate::quorum::TextCommandScreen;
+    let next = molten_coordination_core::regime::AdmittedClock {
         clock,
         admission: super::pacing::CoordinationClockSeal::admitted(),
     };
-    molten_coordination_core::clock::commit_clock_transition(runtime, next, authority_refs, read_shared, &screen)
+    molten_coordination_core::regime::commit_clock_transition(runtime, next, authority_refs, read_shared, &screen)
         .map_err(super::facade::runtime_failure)
 }

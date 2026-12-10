@@ -4,11 +4,7 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
     let fields = value
         .collect_simple_record("node-identity-bootstrap-v1", Some(5))
         .ok_or_else(|| MoltenError::invalid_harness("expected <node-identity-bootstrap-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::NODE_IDENTITY_BOOTSTRAP_SCHEMA,
-        "node identity bootstrap schema",
-    )?;
+    require_schema(&fields[0], crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA, "node identity bootstrap schema")?;
     let node = value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(3))
@@ -16,7 +12,7 @@ pub fn parse_bootstrap_handshake(value: &IoValue) -> Result<BootstrapHandshake> 
     let checks = parse_checks(&fields[4])?;
     require_check(&checks, "join-admission-still-required")?;
     Ok(BootstrapHandshake {
-        handshake_ref: crate::preserves_rail::canonical_hash(value)?,
+        handshake_ref: crate::codec::canonical_hash(value)?,
         identity_ref: record_string(&node_fields[0], "identity")?,
         endpoint_id: record_string(&node_fields[2], "endpoint-id")?,
         peer: record_string(&fields[2], "peer")?,
@@ -28,10 +24,10 @@ pub fn startup_evidence_value(identity_ref: &str, receipt_ref: &str) -> Result<I
     require_ref(identity_ref, "node identity startup identity ref")?;
     require_ref(receipt_ref, "node identity startup receipt ref")?;
     Ok(record("node-identity-startup-v1", vec![
-        string(crate::preserves_rail::NODE_IDENTITY_STARTUP_SCHEMA),
+        string(crate::codec::NODE_IDENTITY_STARTUP_SCHEMA),
         record("identity", vec![string(identity_ref)]),
         record("receipt", vec![string(receipt_ref)]),
-        record("checks", vec![crate::preserves_rail::sequence(vec![
+        record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("replay-ref-only"), string("pass")]),
             record("check", vec![string("private-key-not-required"), string("pass")]),
         ])]),
@@ -63,7 +59,7 @@ pub(super) fn source_denial(
     });
     Ok(Resolution {
         identity: None,
-        receipt_ref: crate::preserves_rail::canonical_hash(&receipt_value)?,
+        receipt_ref: crate::codec::canonical_hash(&receipt_value)?,
         receipt_value,
     })
 }
@@ -130,7 +126,7 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
     input.root.write(input.endpoint_path, input.material.endpoint_id.as_bytes())?;
     let receipt_operation = resolution_operation(&input, observation.kind);
     let pre_receipt_value = pass_receipt(&input, &observation, receipt_operation, None);
-    let pre_receipt_ref = crate::preserves_rail::canonical_hash(&pre_receipt_value)?;
+    let pre_receipt_ref = crate::codec::canonical_hash(&pre_receipt_value)?;
     let identity_value = identity_value(
         input.config,
         input.material,
@@ -142,7 +138,7 @@ pub(super) fn finish_resolution(input: ResolutionInput<'_>) -> Result<Resolution
     let receipt_value = pass_receipt(&input, &observation, receipt_operation, Some(&identity.identity_ref));
     Ok(Resolution {
         identity: Some(identity),
-        receipt_ref: crate::preserves_rail::canonical_hash(&receipt_value)?,
+        receipt_ref: crate::codec::canonical_hash(&receipt_value)?,
         receipt_value,
     })
 }
@@ -170,7 +166,7 @@ pub(super) fn endpoint_observation_denial(
     });
     Ok(Resolution {
         identity: None,
-        receipt_ref: crate::preserves_rail::canonical_hash(&receipt_value)?,
+        receipt_ref: crate::codec::canonical_hash(&receipt_value)?,
         receipt_value,
     })
 }
@@ -238,7 +234,7 @@ pub(super) fn pass_checks(observation_kind: IrohEndpointObservationDecisionKind)
 
 pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
     record("node-identity-receipt-v1", vec![
-        string(crate::preserves_rail::NODE_IDENTITY_RECEIPT_SCHEMA),
+        string(crate::codec::NODE_IDENTITY_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
         record("decision", vec![string(input.decision)]),
         record("node", vec![string(input.node_id)]),
@@ -252,11 +248,9 @@ pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> IoValue {
             record("source-metadata-ref", vec![optional_ref_value(input.source_metadata_ref)]),
             record("permission", vec![string(input.permission_status.as_str())]),
         ]),
-        record("policy", vec![crate::preserves_rail::sequence(
-            input.policy_refs.iter().map(string).collect(),
-        )]),
+        record("policy", vec![crate::codec::sequence(input.policy_refs.iter().map(string).collect())]),
         record("diagnostic", vec![string(input.diagnostic)]),
-        record("checks", vec![crate::preserves_rail::sequence(
+        record("checks", vec![crate::codec::sequence(
             input.checks.iter().map(|check| record("check", vec![string(check), string("pass")])).collect(),
         )]),
     ])
@@ -289,7 +283,7 @@ pub(super) fn selected_backend_ref(config: &Config, source_class: &str) -> Resul
 }
 
 pub(super) fn backend_ref(source_class: &str) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&record("node-identity-backend", vec![
+    crate::codec::canonical_hash(&record("node-identity-backend", vec![
         record("class", vec![string(source_class)]),
         record("namespace", vec![string(IDENTITY_NAMESPACE_LABEL)]),
     ]))

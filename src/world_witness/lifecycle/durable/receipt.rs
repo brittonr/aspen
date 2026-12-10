@@ -3,7 +3,7 @@ impl super::Stage {
         &self,
         highest: Option<molten_core::world_witness::HighestWitnessState>,
         witness: crate::world_witness::records::RoleDecision,
-    ) -> crate::error::Result<crate::world_witness::records::Receipt> {
+    ) -> crate::failures::Result<crate::world_witness::records::Receipt> {
         Ok(crate::world_witness::records::Receipt {
             operation_id: self.operation_ref.clone(),
             claim_ref: self.staged.transition.claim_ref.clone(),

@@ -55,7 +55,7 @@ pub struct GateValidation {
     pub validation_value: preserves::IOValue,
 }
 
-pub fn gate_validation_with_root(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<GateValidation> {
+pub fn gate_validation_with_root(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<GateValidation> {
     let source = load(root)?;
     Ok(GateValidation {
         binding_ref: source.binding_ref,
@@ -108,14 +108,14 @@ impl AuthenticatedGate {
     /// Test-only authenticated gate over the synthetic fixture receipt; no producer is
     /// authenticated.
     #[cfg(test)]
-    pub(crate) fn fixture() -> crate::error::Result<Self> {
+    pub(crate) fn fixture() -> crate::failures::Result<Self> {
         tests::fixture().map(Self::from_accepted)
     }
 
     /// Test-only: replace the admitted gate content to exercise downstream re-validation.
     #[cfg(test)]
-    pub(crate) fn with_gate_value_for_tests(mut self, gate_value: preserves::IOValue) -> crate::error::Result<Self> {
-        self.gate_ref = crate::preserves_rail::canonical_hash(&gate_value)?;
+    pub(crate) fn with_gate_value_for_tests(mut self, gate_value: preserves::IOValue) -> crate::failures::Result<Self> {
+        self.gate_ref = crate::codec::canonical_hash(&gate_value)?;
         self.gate_value = gate_value;
         Ok(self)
     }
@@ -126,7 +126,7 @@ impl AuthenticatedGate {
 /// validation.
 pub fn authenticated_gate_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<AuthenticatedGate> {
+) -> crate::failures::Result<AuthenticatedGate> {
     load(root).map(AuthenticatedGate::from_accepted)
 }
 
@@ -140,18 +140,18 @@ pub struct SelectedNodeOutputValidation {
 
 pub fn verify_selected_node_output_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<SelectedNodeOutputValidation> {
+) -> crate::failures::Result<SelectedNodeOutputValidation> {
     let selected = admission::load_measured(root, Measurement::SelectedOutput)?;
-    let value = crate::preserves_rail::record("node-selected-source-binding-validation-v1", vec![
-        crate::preserves_rail::string("selected-output-only-no-current-process-admission"),
-        crate::preserves_rail::string(&selected.binding_ref),
-        crate::preserves_rail::string(&selected.validation_ref),
-        crate::preserves_rail::string(&selected.gate_ref),
+    let value = crate::codec::record("node-selected-source-binding-validation-v1", vec![
+        crate::codec::string("selected-output-only-no-current-process-admission"),
+        crate::codec::string(&selected.binding_ref),
+        crate::codec::string(&selected.validation_ref),
+        crate::codec::string(&selected.gate_ref),
     ]);
     Ok(SelectedNodeOutputValidation {
         binding_ref: selected.binding_ref,
         expected_startup_validation_ref: selected.validation_ref,
-        selected_output_validation_ref: crate::preserves_rail::canonical_hash(&value)?,
+        selected_output_validation_ref: crate::codec::canonical_hash(&value)?,
         selected_output_validation_value: value,
     })
 }
@@ -172,8 +172,8 @@ pub(super) struct Accepted {
 /// Composes a pure runtime start only after the same authenticated source gate as the daemon.
 pub fn start_runtime_with_root(
     root: &crate::node_state::DirectoryRoot,
-    mut input: crate::node_runtime::NodeRuntimeStartInput,
-) -> crate::error::Result<crate::node_runtime::NodeRuntimeStart> {
+    mut input: crate::kernel::NodeRuntimeStartInput,
+) -> crate::failures::Result<crate::kernel::NodeRuntimeStart> {
     let source = load(root)?;
     let gate = crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref.clone(),
@@ -183,15 +183,15 @@ pub fn start_runtime_with_root(
     input.source_gate_receipt_refs = vec![source.gate_ref];
     input.source_gate_receipt_values = vec![source.gate_value];
     input.version_refs = vec![source.binding_ref];
-    crate::node_runtime::start_node_runtime_with_source_gate(&input, &gate)
+    crate::kernel::start_node_runtime_with_source_gate(&input, &gate)
 }
 
-pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Accepted> {
+pub(super) fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Accepted> {
     admission::load_measured(root, Measurement::CurrentProcess)
 }
 
 /// Only one exact immutable store output can carry a binding or an attestation.
-fn validate_output_path(output: &std::path::Path) -> crate::error::Result<()> {
+fn validate_output_path(output: &std::path::Path) -> crate::failures::Result<()> {
     if output.parent() != Some(std::path::Path::new("/nix/store")) {
         return Err(invalid("source binding must name one exact immutable Nix store output"));
     }
@@ -199,13 +199,13 @@ fn validate_output_path(output: &std::path::Path) -> crate::error::Result<()> {
 }
 
 /// One independently selected full public key, never a list or a bare key name.
-fn validate_public_key(public_key: &str) -> crate::error::Result<()> {
+fn validate_public_key(public_key: &str) -> crate::failures::Result<()> {
     if public_key.split_whitespace().count() != 1 || !public_key.contains(':') {
         return Err(invalid("source trust requires one independently selected full public key"));
     }
     Ok(())
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

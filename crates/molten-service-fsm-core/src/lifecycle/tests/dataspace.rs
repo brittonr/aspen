@@ -1,8 +1,8 @@
 //! Turn-failure rollback and scope-cleanup receipts over the dataspace kernel.
 
 use molten_dataspace_core::dataspace::*;
-use molten_dataspace_core::turn::*;
-use molten_dataspace_core::value::*;
+use molten_dataspace_core::datum::*;
+use molten_dataspace_core::journal::*;
 
 use super::*;
 #[cfg(not(test))]

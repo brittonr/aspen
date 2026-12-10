@@ -27,7 +27,7 @@ pub(super) fn validate_resolved_context(request: &Request, resolved: &ResolvedCo
     match (&resolved.stdin_ref, &resolved.stdin_bytes) {
         (None, None) => {}
         (Some(stdin_ref), Some(bytes)) => {
-            if crate::preserves_rail::content_ref_from_bytes(bytes) != *stdin_ref {
+            if crate::codec::content_ref_from_bytes(bytes) != *stdin_ref {
                 return Err("resolved stdin bytes do not hash to the admitted stdin reference".to_string());
             }
         }

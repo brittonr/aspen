@@ -59,14 +59,14 @@ pub(super) fn encode_state(
             Ok(super::super::canonical::allocation(allocation).map_err(crate::fabric::FabricPortError::from)?.value)
         })
         .collect::<crate::fabric::FabricPortResult<Vec<_>>>()?;
-    let value = crate::preserves_rail::record(STATE_LABEL, vec![
-        crate::preserves_rail::string("molten.compute.owner-state.v2"),
-        crate::preserves_rail::sequence(offers),
-        crate::preserves_rail::sequence(allocations),
-        crate::preserves_rail::u64_value(state.charge_cursor),
-        crate::preserves_rail::sequence(retired),
+    let value = crate::codec::record(STATE_LABEL, vec![
+        crate::codec::string("molten.compute.owner-state.v2"),
+        crate::codec::sequence(offers),
+        crate::codec::sequence(allocations),
+        crate::codec::u64_value(state.charge_cursor),
+        crate::codec::sequence(retired),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
+    let bytes = crate::codec::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
     if bytes.len() > MAX_STATE_BYTES {
         return Err(crate::fabric::FabricPortError::malformed("compute state exceeds byte bound"));
     }
@@ -79,7 +79,7 @@ pub(super) fn decode_state(
     if bytes.len() > MAX_STATE_BYTES {
         return Err(crate::fabric::FabricPortError::malformed("compute state exceeds byte bound"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
+    let value = crate::codec::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
     let state_fields = fields(&value, STATE_LABEL, 5)?;
     if state_fields[0].as_string().as_deref() != Some("molten.compute.owner-state.v2") {
         return Err(crate::fabric::FabricPortError::malformed("wrong compute owner state schema"));
@@ -147,7 +147,7 @@ fn fields(
     let record = value
         .collect_simple_record(label, Some(count))
         .ok_or_else(|| crate::fabric::FabricPortError::malformed(format!("expected {label}")))?;
-    Ok(record.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(record.fields_iter().map(crate::codec::value_to_iovalue).collect())
 }
 
 fn items(value: &preserves::IOValue, maximum: usize) -> crate::fabric::FabricPortResult<Vec<preserves::IOValue>> {
@@ -157,5 +157,5 @@ fn items(value: &preserves::IOValue, maximum: usize) -> crate::fabric::FabricPor
     if sequence.len() > maximum {
         return Err(crate::fabric::FabricPortError::malformed("compute state sequence exceeds bound"));
     }
-    Ok(sequence.iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(sequence.iter().map(crate::codec::value_to_iovalue).collect())
 }

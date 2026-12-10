@@ -3,14 +3,14 @@ use super::*;
 pub(super) fn assert_alternate_case(root: &Path, put: &Put, shape: IoValue, admission: &Admission) {
     let unique_expected_schema_ref = test_ref("unique-expected-schema");
     let actual = parsed_id(
-        crate::schema_identity::MODE_UNIQUE,
+        crate::descriptor::MODE_UNIQUE,
         put.schema_ref.clone(),
         shape.clone(),
         "actual-unique",
         "actual unique identity",
     );
     let expected = parsed_id(
-        crate::schema_identity::MODE_UNIQUE,
+        crate::descriptor::MODE_UNIQUE,
         unique_expected_schema_ref.clone(),
         shape,
         "expected-unique",
@@ -47,8 +47,8 @@ pub(super) fn parsed_id(
     shape: IoValue,
     metadata_label: &str,
     context: &str,
-) -> crate::schema_identity::Identity {
-    let value = crate::schema_identity::identity_value(&crate::schema_identity::IdentityInput {
+) -> crate::descriptor::Identity {
+    let value = crate::descriptor::identity_value(&crate::descriptor::IdentityInput {
         mode: mode.to_string(),
         schema_ref,
         shape,
@@ -58,16 +58,16 @@ pub(super) fn parsed_id(
         evidence_refs: vec![test_ref("schema-evidence")],
     })
     .expect(context);
-    crate::schema_identity::parse_identity(&value).expect(context)
+    crate::descriptor::parse_identity(&value).expect(context)
 }
 
 pub(super) fn compatible(
-    expected: crate::schema_identity::Identity,
-    actual: crate::schema_identity::Identity,
-    alias: Option<crate::schema_identity::Alias>,
+    expected: crate::descriptor::Identity,
+    actual: crate::descriptor::Identity,
+    alias: Option<crate::descriptor::Alias>,
     context: &str,
 ) -> IoValue {
-    crate::schema_identity::compatibility_decision_value(&crate::schema_identity::CompatibilityInput {
+    crate::descriptor::compatibility_decision_value(&crate::descriptor::CompatibilityInput {
         expected,
         actual,
         alias,
@@ -79,8 +79,8 @@ pub(super) fn compatible(
     .expect(context)
 }
 
-pub(super) fn parsed_binding(from_schema_ref: &str, to_schema_ref: &str) -> crate::schema_identity::Alias {
-    let value = crate::schema_identity::alias_value(&crate::schema_identity::AliasInput {
+pub(super) fn parsed_binding(from_schema_ref: &str, to_schema_ref: &str) -> crate::descriptor::Alias {
+    let value = crate::descriptor::alias_value(&crate::descriptor::AliasInput {
         from_schema_ref: from_schema_ref.to_string(),
         to_schema_ref: to_schema_ref.to_string(),
         scope: "storage".to_string(),
@@ -88,7 +88,7 @@ pub(super) fn parsed_binding(from_schema_ref: &str, to_schema_ref: &str) -> crat
         evidence_refs: vec![test_ref("alias-evidence")],
     })
     .expect("alias");
-    crate::schema_identity::parse_alias(&value).expect("parse alias")
+    crate::descriptor::parse_alias(&value).expect("parse alias")
 }
 
 #[test]
@@ -112,13 +112,13 @@ pub(super) fn large_values_use_chunk_backed_content_refs() {
         panic!("large typed storage value must use chunk manifest ref");
     };
     let manifest =
-        crate::chunk_store::read_manifest(&chunk_root(&root), manifest_ref).expect("read typed storage chunk manifest");
+        crate::blocks::read_manifest(&chunk_root(&root), manifest_ref).expect("read typed storage chunk manifest");
     assert_eq!(manifest.object_kind, "typed-storage-value");
     let get = get_value(&root, "large", "payload", Some(&put.schema_ref), &Admission::local_fixture("large"))
         .expect("get large");
     assert_eq!(get.value.as_string().expect("string").as_ref(), large);
 
-    let chunk_hex = crate::preserves_rail::content_ref_hex(&manifest.chunks[0].chunk_ref).expect("chunk hex");
+    let chunk_hex = crate::codec::content_ref_hex(&manifest.chunks[0].chunk_ref).expect("chunk hex");
     std::fs::write(chunk_root(&root).join("chunks").join(format!("blake3_{chunk_hex}.bin")), b"tampered")
         .expect("tamper typed storage chunk");
     let error = get_value(&root, "large", "payload", Some(&put.schema_ref), &Admission::local_fixture("large"))
@@ -157,8 +157,8 @@ pub(super) fn storage_admission_denies_missing_schema_unadmitted_decoder_and_fun
     assert!(error.to_string().contains("decoder-artifact-admission"), "{error}");
 
     let root = temp_dir("typed-storage-function-deny");
-    let function_payload = crate::preserves_rail::parse_text("<decoder <serialized-function \"opaque\">>")
-        .expect("parse function payload");
+    let function_payload =
+        crate::codec::parse_text("<decoder <serialized-function \"opaque\">>").expect("parse function payload");
     let error = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
         key: "decoder".to_string(),
@@ -176,7 +176,7 @@ pub(super) fn storage_admission_denies_missing_schema_unadmitted_decoder_and_fun
 #[test]
 pub(super) fn storage_refs_do_not_mint_authority_from_snapshots() {
     let root = temp_dir("typed-storage-authority");
-    let value = crate::preserves_rail::parse_text("<snapshot [\"state\"]>").expect("parse snapshot");
+    let value = crate::codec::parse_text("<snapshot [\"state\"]>").expect("parse snapshot");
     let put = put_value(&root, &PutInput {
         namespace: "snapshots".to_string(),
         key: "actor".to_string(),
@@ -261,7 +261,7 @@ pub(super) fn hegel_entry_ref_hashes_schema_and_revision_are_stable(tc: hegel::T
 
 pub(super) fn typed_ref_fixture(schema_field: IoValue, checks: &[&str], decoder_artifact_refs: Vec<String>) -> IoValue {
     record("typed-storage-ref-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_REF_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_REF_SCHEMA),
         record("namespace", vec![string("fixture")]),
         record("key", vec![string("value")]),
         schema_field,

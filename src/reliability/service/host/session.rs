@@ -1,6 +1,6 @@
 pub struct Context {
     pub authorization: super::access::Authorization,
-    pub source_gate: crate::node_runtime::ValidatedNodeSourceGate,
+    pub source_gate: crate::kernel::ValidatedNodeSourceGate,
     pub health_path: String,
     pub instance_ref: String,
     pub native_run_ref: String,
@@ -13,13 +13,15 @@ pub struct Context {
 }
 
 impl Context {
-    pub(super) fn require_current(&self, operation: &str) -> crate::error::Result<()> {
+    pub(super) fn require_current(&self, operation: &str) -> crate::failures::Result<()> {
         self.authorization.require(operation)?;
         if !self.transport_registration.state().protocols.values().any(|protocol| {
             protocol.phase == crate::fabric_transport::ProtocolRegistrationPhase::Active
                 && protocol.descriptor.generation == self.authorization.grant.generation()
         }) {
-            return Err(crate::error::Failure::invalid_harness("coordination transport registration is not current"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "coordination transport registration is not current",
+            ));
         }
         let actual = super::super::readiness::current::read_with_admitted_source(
             &self.authorization.root,
@@ -31,7 +33,7 @@ impl Context {
             || actual.run_ref != self.native_run_ref
             || actual.startup_ref != self.native_startup_ref
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "native node generation or authenticated source changed",
             ));
         }

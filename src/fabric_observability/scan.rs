@@ -38,7 +38,7 @@ pub fn durable_namespace(
     namespace: &crate::node_state::Scope,
     bindings: &[DurableBinding],
     control: &ShellControl,
-) -> crate::error::Result<IntegrityReadback> {
+) -> crate::failures::Result<IntegrityReadback> {
     integrity_plan(profile, plan)?;
     validate_control(profile, plan, control)?;
     let binding_index = index_bindings(plan, bindings)?;
@@ -61,7 +61,7 @@ pub fn content_source(
     plan: &IntegrityPlan,
     source: &dyn ReadOnlyContentSource,
     control: &ShellControl,
-) -> crate::error::Result<IntegrityReadback> {
+) -> crate::failures::Result<IntegrityReadback> {
     integrity_plan(profile, plan)?;
     validate_control(profile, plan, control)?;
     let mut observations = Vec::new();
@@ -78,15 +78,15 @@ fn validate_control(
     profile: &ObservationProfile,
     plan: &IntegrityPlan,
     control: &ShellControl,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if control.max_items == 0 || control.max_items > plan.max_items || control.max_items > profile.bounds.max_scan_items
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "integrity scan item bound exceeds the admitted plan or profile",
         ));
     }
     if control.max_item_bytes == 0 {
-        return Err(crate::error::Failure::invalid_harness("integrity scan byte bound must be positive"));
+        return Err(crate::failures::Failure::invalid_harness("integrity scan byte bound must be positive"));
     }
     Ok(())
 }
@@ -94,9 +94,9 @@ fn validate_control(
 fn index_bindings<'a>(
     plan: &IntegrityPlan,
     bindings: &'a [DurableBinding],
-) -> crate::error::Result<std::collections::BTreeMap<String, &'a DurableBinding>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, &'a DurableBinding>> {
     if bindings.len() > plan.max_items {
-        return Err(crate::error::Failure::invalid_harness("durable scan binding count exceeds the admitted plan"));
+        return Err(crate::failures::Failure::invalid_harness("durable scan binding count exceeds the admitted plan"));
     }
     let declared = plan
         .targets
@@ -106,12 +106,12 @@ fn index_bindings<'a>(
     let mut index = std::collections::BTreeMap::new();
     for binding in bindings {
         if !declared.contains(binding.item_ref.as_str()) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "durable scan binding is outside the admitted integrity plan",
             ));
         }
         if index.insert(binding.item_ref.clone(), binding).is_some() {
-            return Err(crate::error::Failure::invalid_harness("duplicate durable scan binding item ref"));
+            return Err(crate::failures::Failure::invalid_harness("duplicate durable scan binding item ref"));
         }
     }
     Ok(index)
@@ -168,7 +168,7 @@ fn observation_from_source(
     target: &IntegrityTarget,
     source: ReadOnlyContentObservation,
 ) -> ScanObservation {
-    let observed_content_ref = source.bytes.as_deref().map(crate::preserves_rail::content_ref_from_bytes);
+    let observed_content_ref = source.bytes.as_deref().map(crate::codec::content_ref_from_bytes);
     let observed_length = source.bytes.as_ref().and_then(|bytes| u64::try_from(bytes.len()).ok());
     let observation_ref = observation_ref(
         &plan.plan_ref,
@@ -203,7 +203,7 @@ fn finish(
     plan: &IntegrityPlan,
     observations: Vec<ScanObservation>,
     cancelled: bool,
-) -> crate::error::Result<IntegrityReadback> {
+) -> crate::failures::Result<IntegrityReadback> {
     let completion = ScanCompletion {
         scanned_items: observations.len(),
         declared_items: plan.targets.len(),
@@ -215,7 +215,7 @@ fn finish(
     let canonical_observations = observations
         .iter()
         .map(|observation| scan_observation(plan, observation))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(IntegrityReadback {
         observations: canonical_observations,
         result: integrity_result(profile, &result)?,
@@ -235,5 +235,5 @@ fn observation_ref(
         content_ref.unwrap_or("none"),
         observed_length.map_or_else(|| "none".to_string(), |length| length.to_string())
     );
-    crate::preserves_rail::content_ref_from_bytes(identity.as_bytes())
+    crate::codec::content_ref_from_bytes(identity.as_bytes())
 }

@@ -14,7 +14,7 @@ impl basalt::ucan::HolderInvocationReplayAdmission for Guard<'_> {
 }
 
 impl Guard<'_> {
-    fn admit(&self, candidate: &basalt::ucan::HolderInvocationReplayCandidate<'_>) -> crate::error::Result<()> {
+    fn admit(&self, candidate: &basalt::ucan::HolderInvocationReplayCandidate<'_>) -> crate::failures::Result<()> {
         let scope = replay_ledger_core::ReplayScope::new(replay_ledger_core::ReplayScopeInput {
             tenant: replay_ledger_core::TenantDigest::new(digest(
                 "world-head-tenant-v1",
@@ -81,7 +81,7 @@ impl Guard<'_> {
         &self,
         scope: replay_ledger_core::ReplayScope,
         attempt: replay_ledger_core::AttemptIdentity,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let observed = replay_ledger_core::ReplayLedgerPort::load(self.store, scope.slot_identity())
             .map_err(|_| super::denied())?;
         match replay_ledger_core::plan_consumption(scope, attempt, observed) {
@@ -97,7 +97,7 @@ impl Guard<'_> {
     }
 }
 
-fn digest(label: &'static str, bytes: &[u8]) -> crate::error::Result<[u8; 32]> {
-    let value = crate::preserves_rail::record(label, vec![preserves::IOValue::bytes(bytes.to_vec())]);
-    Ok(*blake3::hash(&crate::preserves_rail::canonical_bytes(&value)?).as_bytes())
+fn digest(label: &'static str, bytes: &[u8]) -> crate::failures::Result<[u8; 32]> {
+    let value = crate::codec::record(label, vec![preserves::IOValue::bytes(bytes.to_vec())]);
+    Ok(*blake3::hash(&crate::codec::canonical_bytes(&value)?).as_bytes())
 }

@@ -23,7 +23,7 @@ fn cli_failure_paths_write_canonical_failure_artifacts_to_files() -> CliResult<(
         .arg(&run_failure)
         .output()?;
     assert_failure(&failed_run, "failing test run");
-    let failure = molten::harness::parse_failure(&read_preserves(&run_failure)?)?;
+    let failure = molten::testbed::parse_failure(&read_preserves(&run_failure)?)?;
     assert_eq!(failure.phase, "preflight");
     assert_eq!(failure.kind, "invalid-harness");
     assert!(failure.message.contains("unknown actor missing"));
@@ -45,7 +45,7 @@ fn cli_failure_paths_write_canonical_failure_artifacts_to_files() -> CliResult<(
         .arg(&replay_failure)
         .output()?;
     assert_failure(&failed_replay, "failing test replay");
-    let failure = molten::harness::parse_failure(&read_preserves(&replay_failure)?)?;
+    let failure = molten::testbed::parse_failure(&read_preserves(&replay_failure)?)?;
     assert_eq!(failure.phase, "replay");
     assert_eq!(failure.kind, "trace");
 
@@ -60,7 +60,7 @@ fn cli_failure_paths_write_canonical_failure_artifacts_to_files() -> CliResult<(
         .arg(&validate_failure)
         .output()?;
     assert_failure(&failed_validate, "failing test report validate");
-    let failure = molten::harness::parse_failure(&read_preserves(&validate_failure)?)?;
+    let failure = molten::testbed::parse_failure(&read_preserves(&validate_failure)?)?;
     assert_eq!(failure.phase, "validate");
     assert_eq!(failure.kind, "invalid-harness");
     assert!(failure.message.contains("expected <harness-report-v1"));
@@ -75,7 +75,7 @@ fn cli_failure_paths_write_canonical_failure_artifacts_to_files() -> CliResult<(
         .arg(&export_failure)
         .output()?;
     assert_failure(&failed_export, "failing test repro export");
-    let failure = molten::harness::parse_failure(&read_preserves(&export_failure)?)?;
+    let failure = molten::testbed::parse_failure(&read_preserves(&export_failure)?)?;
     assert_eq!(failure.phase, "export");
     assert_eq!(failure.kind, "invalid-harness");
     Ok(())
@@ -168,18 +168,18 @@ pub(super) fn base_outputs(dir: &std::path::Path) -> CliResult<BaseOutputs> {
     assert!(stdout(&run).contains("decision=pass"));
 
     let report_value = read_preserves(&report)?;
-    let parsed_report = molten::operator_dogfood::parse_dogfood_report(&report_value)?;
+    let parsed_report = molten::pilot::parse_dogfood_report(&report_value)?;
     assert_eq!(parsed_report.decision, "pass");
     // r[verify molten.operator_dogfood_node_workflow.spec.unqualified_fixture_gate]
     let is_labelled = |checks: &[(String, String)]| {
-        checks.iter().any(|(name, status)| {
-            name == molten::operator_dogfood::UNQUALIFIED_FIXTURE_SOURCE_GATE_CHECK && status == "pass"
-        })
+        checks
+            .iter()
+            .any(|(name, status)| name == molten::pilot::UNQUALIFIED_FIXTURE_SOURCE_GATE_CHECK && status == "pass")
     };
     assert!(is_labelled(&parsed_report.checks));
-    let parsed_gate = molten::operator_dogfood::parse_release_gate_receipt(&read_preserves(&gate)?)?;
+    let parsed_gate = molten::pilot::parse_release_gate_receipt(&read_preserves(&gate)?)?;
     assert!(is_labelled(&parsed_gate.checks));
-    let gate_ref = molten::preserves_rail::canonical_hash(&read_preserves(&gate)?)?;
+    let gate_ref = molten::codec::canonical_hash(&read_preserves(&gate)?)?;
     assert!(std::fs::read_to_string(&replay_verify)?.contains("deterministic-replay-verify-v1"));
     assert!(std::fs::read_to_string(&replay_index)?.contains("deterministic-replay-index-v1"));
     Ok(BaseOutputs {
@@ -231,7 +231,7 @@ pub(super) fn receipt_ops(base: &BaseOutputs) -> CliResult<()> {
         .output()?;
     assert_success(&export, "receipts export");
     assert!(stdout(&export).contains("redaction=pass"));
-    assert_eq!(molten::preserves_rail::canonical_hash(&read_preserves(&exported)?)?, base.report_ref);
+    assert_eq!(molten::codec::canonical_hash(&read_preserves(&exported)?)?, base.report_ref);
     Ok(())
 }
 
@@ -261,8 +261,7 @@ pub(super) fn nix_bundle(dir: &std::path::Path, base: &BaseOutputs) -> CliResult
         .output()?;
     assert_success(&verify_nix, "dogfood nix-release-verify");
     std::fs::write(dir.join("nix-dogfood-verify.txt"), stdout(&verify_nix))?;
-    let verify_receipt =
-        molten::operator_dogfood::parse_nix_dogfood_verify_receipt(&read_preserves(&base.nix_verify)?)?;
+    let verify_receipt = molten::pilot::parse_nix_dogfood_verify_receipt(&read_preserves(&base.nix_verify)?)?;
     assert_eq!(verify_receipt.decision, "pass");
 
     let bundle_verify = dir.join("release-evidence-bundle-verify.preserves");
@@ -283,8 +282,7 @@ pub(super) fn nix_bundle(dir: &std::path::Path, base: &BaseOutputs) -> CliResult
         .output()?;
     assert_success(&verify_bundle, "dogfood release-bundle-verify");
     std::fs::write(dir.join("release-evidence-bundle-verify.txt"), stdout(&verify_bundle))?;
-    let parsed =
-        molten::operator_dogfood::parse_release_evidence_bundle_verify_receipt(&read_preserves(&bundle_verify)?)?;
+    let parsed = molten::pilot::parse_release_evidence_bundle_verify_receipt(&read_preserves(&bundle_verify)?)?;
     assert_eq!(parsed.decision, "pass");
     Ok(())
 }

@@ -28,7 +28,7 @@ fn value_error() -> crate::system_extension::ValuePortFailure {
         "simulation value port unavailable",
     )
 }
-fn store() -> crate::error::Result<Database> {
+fn store() -> crate::failures::Result<Database> {
     let mut profile =
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::DeterministicSimulation)
             .profile;
@@ -42,7 +42,7 @@ fn store() -> crate::error::Result<Database> {
     let domain = descriptor.atomicity_domain.clone();
     Database::simulated(crate::fabric_durability::SimulatedDurableStateAdapter::new(profile, descriptor)?, domain)
 }
-fn application(values: Values) -> crate::error::Result<Application> {
+fn application(values: Values) -> crate::failures::Result<Application> {
     let mut store = store()?;
     store.initialize(&fixtures::initial_state()?)?;
     Application::open(store, Box::new(values))
@@ -57,11 +57,11 @@ struct Run {
     states: Vec<State>,
     trace: String,
 }
-fn run(seed: u64) -> crate::error::Result<Run> {
+fn run(seed: u64) -> crate::failures::Result<Run> {
     let values = Values(crate::system_extension::shared_callback_value_port(
         crate::system_extension::InMemoryCallbackValuePort::empty(),
     ));
-    let mut nodes = (0..3).map(|_| application(values.clone())).collect::<crate::error::Result<Vec<_>>>()?;
+    let mut nodes = (0..3).map(|_| application(values.clone())).collect::<crate::failures::Result<Vec<_>>>()?;
     let authority = fixtures::Signers::new();
     let replay = NonceLedger::new(store()?);
     let initial = nodes[0].state_ref().clone();
@@ -106,16 +106,13 @@ fn run(seed: u64) -> crate::error::Result<Run> {
     if nodes.iter().any(|node| node.state_ref() != nodes[0].state_ref()) {
         return Err(denied(Denial::Conflict));
     }
-    let world_ref = crate::preserves_rail::canonical_hash(&crate::fabric_simulation::extension_world_value(&world)?)?;
-    let trace = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "collaboration-simulation-run-v1",
-        vec![
-            crate::preserves_rail::u64_value(seed),
-            crate::preserves_rail::string(world_ref),
-            crate::preserves_rail::sequence(events),
-            crate::preserves_rail::string("recorded-committed-log-not-a-live-consensus-or-disk-proof"),
-        ],
-    ))?;
+    let world_ref = crate::codec::canonical_hash(&crate::fabric_simulation::extension_world_value(&world)?)?;
+    let trace = crate::codec::canonical_hash(&crate::codec::record("collaboration-simulation-run-v1", vec![
+        crate::codec::u64_value(seed),
+        crate::codec::string(world_ref),
+        crate::codec::sequence(events),
+        crate::codec::string("recorded-committed-log-not-a-live-consensus-or-disk-proof"),
+    ]))?;
     Ok(Run {
         states: nodes.into_iter().map(|node| node.state).collect(),
         trace,
@@ -125,7 +122,7 @@ fn submit(
     network: &mut crate::fabric_simulation::SimulatedTransportState,
     command: &crate::fabric_consistency::raft::Command,
     sequence: usize,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     for index in 0..3 {
         network
             .submit(crate::fabric_simulation::SimulatedTransmission {

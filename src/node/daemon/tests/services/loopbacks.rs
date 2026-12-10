@@ -26,7 +26,7 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
         &policy_refs,
     )
     .expect("peer admission ref");
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -54,8 +54,8 @@ async fn control_live_iroh_loopback_delivers_to_durable_inbox() {
         .await
         .expect("live loopback");
     assert!(live.has_enqueued);
-    assert_eq!(crate::ledger::artifact_kind(&live.publish_receipt_value), "node-control-live-transport-receipt");
-    assert_eq!(crate::ledger::artifact_kind(&live.receive_receipt_value), "node-control-live-transport-receipt");
+    assert_eq!(crate::journal::artifact_kind(&live.publish_receipt_value), "node-control-live-transport-receipt");
+    assert_eq!(crate::journal::artifact_kind(&live.receive_receipt_value), "node-control-live-transport-receipt");
 
     let served = super::super::serving::serve_control(&super::super::requests::ControlServeInput {
         state_root: &root,
@@ -97,13 +97,13 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
         served.decision,
         "pass",
         "{}",
-        crate::preserves_rail::to_text(&served.service_receipt_value).expect("service receipt text")
+        crate::codec::to_text(&served.service_receipt_value).expect("service receipt text")
     );
     assert_eq!(served.heartbeat_receipt_refs.len(), 1);
     assert_eq!(served.ingress_receipt_refs.len(), 1);
     assert_eq!(served.loop_receipt_refs.len(), 1);
     assert_eq!(served.processed_request_refs.len(), 1);
-    assert_eq!(crate::ledger::artifact_kind(&served.service_receipt_value), "node-control-service-run-receipt");
+    assert_eq!(crate::journal::artifact_kind(&served.service_receipt_value), "node-control-service-run-receipt");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
     let control_value = super::super::storage::read_preserves(
         &state_root,
@@ -111,7 +111,7 @@ fn control_service_delivers_ingress_and_dispatches_through_loop() {
             .expect("control receipt path"),
     )
     .expect("read served control receipt");
-    let control = crate::node_runtime::parse_control_receipt(&control_value).expect("parse served control");
+    let control = crate::kernel::parse_control_receipt(&control_value).expect("parse served control");
     assert_eq!(control.decision, "pass");
 }
 
@@ -124,7 +124,7 @@ pub(super) fn publish_status_ingress(root: &std::path::Path) {
         vec![super::super::storage::local_ref("node-control-resource", "service-ingress").expect("resource ref")];
     let peer_bootstrap_refs =
         vec![super::super::storage::local_ref("peer-bootstrap", "peer:service").expect("bootstrap ref")];
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -167,7 +167,7 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
         .expect("run node");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
     let startup = super::super::leases::current_startup_receipt(&state_root).expect("startup");
-    let identity = crate::node_identity::parse_identity(
+    let identity = crate::credential::parse_identity(
         &super::super::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE).expect("identity path"),
@@ -211,6 +211,6 @@ fn control_service_duplicate_lock_denies_before_side_effects() {
     assert_eq!(clock.now(), interval_ms, "a pending request does not end the denied run's wait");
     assert!(served.processed_request_refs.is_empty());
     assert!(super::super::leases::next_pending_control_request(&root).expect("pending scan").is_some());
-    let text = crate::preserves_rail::to_text(&served.service_receipt_value).expect("service receipt text");
+    let text = crate::codec::to_text(&served.service_receipt_value).expect("service receipt text");
     assert!(text.contains("already active"));
 }

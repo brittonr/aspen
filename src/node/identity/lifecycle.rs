@@ -151,7 +151,7 @@ pub fn identity_value(
     receipt_refs: &[String],
 ) -> IoValue {
     record("node-identity-v1", vec![
-        string(crate::preserves_rail::NODE_IDENTITY_SCHEMA),
+        string(crate::codec::NODE_IDENTITY_SCHEMA),
         record("node", vec![
             record("id", vec![string(&config.node_id)]),
             record("display-name", vec![string(&config.display_name)]),
@@ -166,13 +166,9 @@ pub fn identity_value(
             record("backend-ref", vec![string(backend_ref)]),
             record("secret-ref", vec![string(&material.secret_ref)]),
         ]),
-        record("policy", vec![crate::preserves_rail::sequence(
-            config.policy_refs.iter().map(string).collect(),
-        )]),
-        record("receipts", vec![crate::preserves_rail::sequence(
-            receipt_refs.iter().map(string).collect(),
-        )]),
-        record("checks", vec![crate::preserves_rail::sequence(vec![
+        record("policy", vec![crate::codec::sequence(config.policy_refs.iter().map(string).collect())]),
+        record("receipts", vec![crate::codec::sequence(receipt_refs.iter().map(string).collect())]),
+        record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("stable-endpoint-id"), string("pass")]),
             record("check", vec![string("no-ambient-authority"), string("pass")]),
             record("check", vec![string("secret-material-redacted"), string("pass")]),
@@ -185,7 +181,7 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     let fields = value
         .collect_simple_record("node-identity-v1", Some(7))
         .ok_or_else(|| MoltenError::invalid_harness("expected <node-identity-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::NODE_IDENTITY_SCHEMA, "node identity schema")?;
+    require_schema(&fields[0], crate::codec::NODE_IDENTITY_SCHEMA, "node identity schema")?;
     let node = value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(2))
@@ -204,7 +200,7 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     require_check(&checks, "no-ambient-authority")?;
     require_check(&checks, "secret-material-redacted")?;
     Ok(Identity {
-        identity_ref: crate::preserves_rail::canonical_hash(value)?,
+        identity_ref: crate::codec::canonical_hash(value)?,
         node_id: record_string(&node_fields[0], "id")?,
         display_name: record_string(&node_fields[1], "display-name")?,
         endpoint_public_key: record_string(&endpoint_fields[0], "public-key")?,
@@ -224,17 +220,15 @@ pub fn bootstrap_handshake_value(identity: &Identity, peer: &str, policy_refs: &
     }
     validate_refs(policy_refs, "node bootstrap policy ref")?;
     Ok(record("node-identity-bootstrap-v1", vec![
-        string(crate::preserves_rail::NODE_IDENTITY_BOOTSTRAP_SCHEMA),
+        string(crate::codec::NODE_IDENTITY_BOOTSTRAP_SCHEMA),
         record("node", vec![
             record("identity", vec![string(&identity.identity_ref)]),
             record("node-id", vec![string(&identity.node_id)]),
             record("endpoint-id", vec![string(&identity.endpoint_id)]),
         ]),
         record("peer", vec![string(peer)]),
-        record("policy", vec![crate::preserves_rail::sequence(
-            policy_refs.iter().map(string).collect(),
-        )]),
-        record("checks", vec![crate::preserves_rail::sequence(vec![
+        record("policy", vec![crate::codec::sequence(policy_refs.iter().map(string).collect())]),
+        record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("node-identity-ref-binding"), string("pass")]),
             record("check", vec![string("join-admission-still-required"), string("pass")]),
             record("check", vec![string("identity-grants-no-capabilities"), string("pass")]),

@@ -52,7 +52,7 @@ fn planner_rejects_unsafe_duplicate_reserved_and_over_bound_members() {
         let input = MemberInput {
             logical_path: path.to_string(),
             kind: MemberKind::RegularFile,
-            expected_content_ref: crate::preserves_rail::content_ref_from_bytes(b"x"),
+            expected_content_ref: crate::codec::content_ref_from_bytes(b"x"),
             expected_size: 1,
         };
         assert!(plan(&policy, &[input]).is_err(), "unsafe path accepted: {path}");
@@ -63,7 +63,7 @@ fn planner_rejects_unsafe_duplicate_reserved_and_over_bound_members() {
     let unsupported = MemberInput {
         logical_path: "link".to_string(),
         kind: MemberKind::Symlink,
-        expected_content_ref: crate::preserves_rail::content_ref_from_bytes(b"x"),
+        expected_content_ref: crate::codec::content_ref_from_bytes(b"x"),
         expected_size: 1,
     };
     assert!(plan(&policy, &[unsupported]).is_err());
@@ -92,8 +92,8 @@ fn publishes_verified_receipts_and_replaces_only_when_selected() {
     let receipt = root.materialize(&plan, &payloads).expect("materialize");
     assert!(receipt.valid());
     assert_eq!(receipt.plan_ref, plan.plan_ref);
-    let receipt_text = crate::preserves_rail::to_text(&receipt.value).expect("receipt text");
-    let reparsed_value = crate::preserves_rail::parse_text(&receipt_text).expect("receipt Preserves parse");
+    let receipt_text = crate::codec::to_text(&receipt.value).expect("receipt text");
+    let reparsed_value = crate::codec::parse_text(&receipt_text).expect("receipt Preserves parse");
     let reparsed = parse_receipt(&reparsed_value).expect("typed receipt parse");
     assert_eq!(reparsed, receipt);
     let first_path = Path::parse_within("a.txt", no_replace.max_path_bytes).expect("first payload path");
@@ -107,7 +107,7 @@ fn publishes_verified_receipts_and_replaces_only_when_selected() {
     assert_eq!(std::fs::read(root_path.join("a.txt")).expect("replacement bytes"), b"replacement");
 
     let mut tampered_receipt = replacement_receipt;
-    tampered_receipt.member_refs[0].1 = crate::preserves_rail::content_ref_from_bytes(b"tampered");
+    tampered_receipt.member_refs[0].1 = crate::codec::content_ref_from_bytes(b"tampered");
     assert!(!tampered_receipt.valid());
 }
 

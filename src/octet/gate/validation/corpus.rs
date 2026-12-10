@@ -178,7 +178,7 @@ pub(super) fn octet_fingerprint_evidence_value(
         .ok_or_else(|| MoltenError::invalid_harness("object corpus missing object_count"))?;
     let pure_cache_blocked = receipt.pure_cache_blocked_count.unwrap_or(0);
     Ok(record("octet-fingerprint-evidence-v1", vec![
-        string(crate::preserves_rail::OCTET_FINGERPRINT_EVIDENCE_SCHEMA),
+        string(crate::codec::OCTET_FINGERPRINT_EVIDENCE_SCHEMA),
         record("object-corpus", vec![string(&object_corpus.artifact_ref)]),
         record("object-set-hash", vec![string(object_set_hash)]),
         record("source-paths", vec![sequence(source_paths.iter().map(string).collect())]),

@@ -16,7 +16,7 @@ fn cli_node_control_request_and_deny_receipt_work() -> CliResult<()> {
         .arg(&provenance)
         .output()?;
     assert_success(&provenance_out, "node provenance fixture");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&provenance)?), "provenance-record");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&provenance)?), "provenance-record");
 
     let request_out = molten_cmd()
         .args(["test", "node", "control-request", "--operation", "gate", "--payload"])
@@ -25,7 +25,7 @@ fn cli_node_control_request_and_deny_receipt_work() -> CliResult<()> {
         .arg(&request)
         .output()?;
     assert_success(&request_out, "node control request");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&request)?), "node-control-request");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&request)?), "node-control-request");
 
     let deny = molten_cmd()
         .args(["test", "node", "control-deny"])
@@ -37,8 +37,8 @@ fn cli_node_control_request_and_deny_receipt_work() -> CliResult<()> {
         .output()?;
     assert_success(&deny, "node control deny");
     let receipt_value = read_preserves(&receipt)?;
-    assert_eq!(molten::ledger::artifact_kind(&receipt_value), "node-control-receipt");
-    let text = molten::preserves_rail::to_text(&receipt_value)?;
+    assert_eq!(molten::journal::artifact_kind(&receipt_value), "node-control-receipt");
+    let text = molten::codec::to_text(&receipt_value)?;
     assert!(text.contains("missing authority/resource"));
     Ok(())
 }
@@ -151,17 +151,17 @@ fn cli_node_profile_backed_init_binds_startup_metadata() -> CliResult<()> {
         .args(["--profile-state-root-ref", &profile_state_root_ref])
         .args(["--policy-ref", &policy_ref, "--capability-ref", &capability_ref])
         .args(["--resource-ref", &resource_ref, "--effect-profile-ref", &effect_ref]);
-    for adapter in molten::node_runtime::REQUIRED_RUNTIME_ADAPTERS {
+    for adapter in molten::kernel::REQUIRED_RUNTIME_ADAPTERS {
         let adapter_ref = test_ref(&format!("adapter-{adapter}"))?;
         init.arg("--adapter-profile").arg(format!("{adapter}={adapter_ref}"));
     }
     let output = init.output()?;
     assert_success(&output, "node profile-backed init");
     assert!(stdout(&output).contains("profile_resolution="));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&config)?), "node-config");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&config)?), "node-config");
     let resolution_value = read_preserves(&profile_resolution)?;
-    let resolution_ref = molten::preserves_rail::canonical_hash(&resolution_value)?;
-    assert!(molten::preserves_rail::to_text(&resolution_value)?.contains("node-profile-config-resolution-v1"));
+    let resolution_ref = molten::codec::canonical_hash(&resolution_value)?;
+    assert!(molten::codec::to_text(&resolution_value)?.contains("node-profile-config-resolution-v1"));
 
     let run = source_gated_node_command(trust.as_deref(), &state_root)?
         .args(["node", "run", "--state-root"])
@@ -170,7 +170,7 @@ fn cli_node_profile_backed_init_binds_startup_metadata() -> CliResult<()> {
         .arg(&startup)
         .output()?;
     assert_success(&run, "node profile-backed run");
-    let startup_receipt = molten::node_runtime::parse_node_startup_receipt(&read_preserves(&startup)?)?;
+    let startup_receipt = molten::kernel::parse_node_startup_receipt(&read_preserves(&startup)?)?;
     assert!(startup_receipt.profile_metadata_refs.contains(&profile_ref));
     assert!(startup_receipt.profile_metadata_refs.contains(&resolution_ref));
     Ok(())

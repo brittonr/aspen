@@ -1,7 +1,7 @@
 use crate::suite::support::*;
 
 pub(super) fn manifest_arg(root: &std::path::Path, name: &str, bytes: &[u8], kind: &str) -> CliResult<String> {
-    let stored = molten::chunk_store::put_bytes(root, name, bytes, molten::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE)?;
+    let stored = molten::blocks::put_bytes(root, name, bytes, molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE)?;
     Ok(format!("{}@{}@{}", stored.manifest_ref, stored.total_len, kind))
 }
 
@@ -40,7 +40,7 @@ fn cli_blob_ref_job_submit_execute_status_and_receipt_show() -> CliResult<()> {
         .output()?;
     assert_success(&submit, "job ref-submit");
     let submission_value = read_preserves(&submission)?;
-    assert_eq!(molten::job_dag::parse_job_ref_submission_value(&submission_value)?.job_id, "cli-job-ref");
+    assert_eq!(molten::workload::parse_job_ref_submission_value(&submission_value)?.job_id, "cli-job-ref");
 
     let execute = molten_cmd()
         .args(["test", "job", "ref-execute"])
@@ -55,10 +55,10 @@ fn cli_blob_ref_job_submit_execute_status_and_receipt_show() -> CliResult<()> {
     assert_success(&execute, "job ref-execute");
     assert!(stdout(&execute).contains("job ref receipt blake3:"));
     let receipt_value = read_preserves(&receipt_path)?;
-    let receipt = molten::job_dag::parse_blob_ref_job_receipt_value(&receipt_value)?;
+    let receipt = molten::workload::parse_blob_ref_job_receipt_value(&receipt_value)?;
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.output_refs.len(), 1);
-    assert!(molten::job_dag::receipt_summary(&receipt_value)?.contains("decision=pass"));
+    assert!(molten::workload::receipt_summary(&receipt_value)?.contains("decision=pass"));
 
     let status = molten_cmd()
         .args(["test", "job", "status", "--ledger"])
@@ -68,7 +68,7 @@ fn cli_blob_ref_job_submit_execute_status_and_receipt_show() -> CliResult<()> {
     assert_success(&status, "job status");
     assert!(stdout(&status).contains("blob-ref-worker-execute"));
 
-    let receipt_ref = molten::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = molten::codec::canonical_hash(&receipt_value)?;
     let show = molten_cmd()
         .args(["test", "job", "receipt-show"])
         .arg(&receipt_ref)
@@ -84,18 +84,18 @@ fn cli_blob_ref_job_submit_execute_status_and_receipt_show() -> CliResult<()> {
 fn cli_gate_rejection_emits_canonical_failure_to_stdout_without_failure_out() -> CliResult<()> {
     let dir = temp_dir("cli-failure-stdout")?;
     let failure_artifact = dir.join("diagnostic.failure.preserves");
-    let diagnostic = molten::harness::failure_value(
+    let diagnostic = molten::testbed::failure_value(
         "preflight",
-        &molten::error::Failure::invalid_harness("synthetic diagnostic"),
+        &molten::failures::Failure::invalid_harness("synthetic diagnostic"),
         Vec::new(),
     );
-    std::fs::write(&failure_artifact, molten::preserves_rail::to_text(&diagnostic)?)?;
+    std::fs::write(&failure_artifact, molten::codec::to_text(&diagnostic)?)?;
 
     let failed_gate = molten_cmd().args(["test", "gate", "check"]).arg(&failure_artifact).output()?;
     assert_failure(&failed_gate, "failing test gate check");
 
-    let stdout_failure = molten::preserves_rail::parse_text(&stdout(&failed_gate))?;
-    let failure = molten::harness::parse_failure(&stdout_failure)?;
+    let stdout_failure = molten::codec::parse_text(&stdout(&failed_gate))?;
+    let failure = molten::testbed::parse_failure(&stdout_failure)?;
     assert_eq!(failure.phase, "validate");
     assert_eq!(failure.kind, "invalid-harness");
     assert!(failure.message.contains("cannot satisfy pass evidence gate"));
@@ -134,7 +134,7 @@ fn cli_octet_baseline_allows_identical_noncritical_warning_and_denies_new_warnin
         .arg(&pass_receipt)
         .output()?;
     assert_success(&pass, "octet baseline check pass");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&pass_receipt)?), "octet-baseline-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&pass_receipt)?), "octet-baseline-receipt");
 
     write_octet_artifacts_with(&dir, octet_noncritical_status(2)?, OCTET_NONCRITICAL_SUMMARY_TWO)?;
     let deny = molten_cmd()
@@ -146,7 +146,7 @@ fn cli_octet_baseline_allows_identical_noncritical_warning_and_denies_new_warnin
         .arg(&deny_receipt)
         .output()?;
     assert_failure(&deny, "octet baseline check deny");
-    let deny_text = molten::preserves_rail::to_text(&read_preserves(&deny_receipt)?)?;
+    let deny_text = molten::codec::to_text(&read_preserves(&deny_receipt)?)?;
     assert!(deny_text.contains("<decision \"deny\">"));
     assert!(deny_text.contains("new or increased octet findings"));
     Ok(())
@@ -175,8 +175,8 @@ fn cli_octet_remediation_plan_writes_baseline_receipt() -> CliResult<()> {
     assert_success(&plan, "octet remediation plan");
     assert!(stdout(&plan).contains("octet remediation plan receipt=blake3:"));
     let receipt_value = read_preserves(&receipt)?;
-    assert_eq!(molten::ledger::artifact_kind(&receipt_value), "octet-remediation-plan");
-    let text = molten::preserves_rail::to_text(&receipt_value)?;
+    assert_eq!(molten::journal::artifact_kind(&receipt_value), "octet-remediation-plan");
+    let text = molten::codec::to_text(&receipt_value)?;
     assert!(text.contains("critical-deny-classes"));
     assert!(text.contains("no-suppression-policy"));
     Ok(())
@@ -219,7 +219,7 @@ fn cli_node_init_run_status_and_stop_write_receipts() -> CliResult<()> {
         label: "node socket status request",
     })?;
     submit_op(&state_root, &socket_request, &socket_queue, "node socket status submit")?;
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&socket_queue)?), "node-control-queue-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&socket_queue)?), "node-control-queue-receipt");
     dispatch_op(&state_root, &socket_receipt, "node socket status dispatch")?;
     expect_running(&state_root, &health, &status_receipt)?;
 

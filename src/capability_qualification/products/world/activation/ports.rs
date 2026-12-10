@@ -14,7 +14,7 @@ use crate::world_branch_authority::PromotionReservationPort;
 use crate::world_branch_authority::SimulationAuthorityPort;
 
 impl CurrentBranchPolicyPort for super::state::BranchRuntime {
-    fn observe_policy(&mut self) -> crate::error::Result<crate::world_branch_authority::CurrentPolicyObservation> {
+    fn observe_policy(&mut self) -> crate::failures::Result<crate::world_branch_authority::CurrentPolicyObservation> {
         let policy_json = self
             .root
             .read_to_string(&crate::node_state::RelativePath::parse(super::POLICY_PATH)?, super::MAX_STATE_BYTES)?;
@@ -33,13 +33,13 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
     fn observe_authority(
         &mut self,
         facts: &molten_core::world_branch_authority::WorldBranchAuthorityFacts,
-    ) -> crate::error::Result<molten_core::world_branch_authority::CurrentAuthorityFacts> {
+    ) -> crate::failures::Result<molten_core::world_branch_authority::CurrentAuthorityFacts> {
         self.tick = self.tick.checked_add(1).ok_or_else(|| super::super::invalid("authority tick overflowed"))?;
         let at_tick = self.tick;
         let revoked = self.revoked_at(at_tick)?;
         let policy = self.observe_policy()?;
         let token = &self.token;
-        let proofset = crate::capability_tokens::CapabilityProofset {
+        let proofset = crate::capabilities_core::CapabilityProofset {
             holder_ref: token.holder_ref.clone(),
             session_ref: token.session_ref.clone(),
             context_ref: token.context_ref.clone(),
@@ -49,7 +49,7 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
             revocation_refs: revoked.clone(),
             evidence_refs: Vec::new(),
         };
-        let request = crate::capability_tokens::CapabilityRequest {
+        let request = crate::capabilities_core::CapabilityRequest {
             holder_ref: token.holder_ref.clone(),
             session_ref: token.session_ref.clone(),
             context_ref: facts.source_branch_ref.clone(),
@@ -62,14 +62,14 @@ impl CurrentBranchAuthorityPort for super::state::BranchRuntime {
             required_token_kind: Some(super::TOKEN_KIND.to_string()),
             caveat_context: Vec::new(),
         };
-        let admission = crate::capability_tokens::admit_capability(&proofset, &request)?;
+        let admission = crate::capabilities_core::admit_capability(&proofset, &request)?;
         let current = molten_core::world_branch_authority::CurrentAuthorityFacts {
-            observation_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
+            observation_ref: crate::codec::canonical_hash(&crate::codec::record(
                 "aspen-qualification-branch-current-authority-v1",
                 vec![
-                    crate::preserves_rail::string(&admission.receipt_ref),
-                    crate::preserves_rail::string(&policy.policy_ref),
-                    crate::preserves_rail::u64_value(at_tick),
+                    crate::codec::string(&admission.receipt_ref),
+                    crate::codec::string(&policy.policy_ref),
+                    crate::codec::u64_value(at_tick),
                 ],
             ))?,
             policy_current: policy.current && policy.generation == facts.policy_generation,
@@ -93,28 +93,25 @@ impl DestinationGrantPort for super::state::BranchRuntime {
     fn realize_destination_grant(
         &mut self,
         plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
-        let grant = crate::capability_tokens::CapabilityToken {
+    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+        let grant = crate::capabilities_core::CapabilityToken {
             token_kind: "world-branch-destination-grant".to_string(),
             context_ref: plan.destination_branch_ref.clone(),
             attenuation: "independent".to_string(),
             scope: plan.destination_scope.resource().to_string(),
             ..self.token.clone()
         };
-        let grant_value = crate::capability_tokens::capability_token_value(&grant)?;
-        let grant_ref = crate::preserves_rail::canonical_hash(&grant_value)?;
-        let signature = self.issuer.sign(&crate::preserves_rail::canonical_bytes(&grant_value)?);
-        let record = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-            "aspen-branch-destination-grant-v1",
-            vec![
-                grant_value,
-                crate::preserves_rail::string(hex::encode(signature.to_bytes())),
-            ],
-        ))?;
+        let grant_value = crate::capabilities_core::capability_token_value(&grant)?;
+        let grant_ref = crate::codec::canonical_hash(&grant_value)?;
+        let signature = self.issuer.sign(&crate::codec::canonical_bytes(&grant_value)?);
+        let record = crate::codec::canonical_bytes(&crate::codec::record("aspen-branch-destination-grant-v1", vec![
+            grant_value,
+            crate::codec::string(hex::encode(signature.to_bytes())),
+        ]))?;
         let path = crate::node_state::RelativePath::parse(&format!(
             "{}/{}.preserves",
             super::GRANT_DIRECTORY,
-            crate::preserves_rail::content_ref_hex(&grant_ref)?
+            crate::codec::content_ref_hex(&grant_ref)?
         ))?;
         self.publish_exact(&path, &record)?;
         let is_durable = self.root.read(&path, super::MAX_STATE_BYTES)? == record;
@@ -126,15 +123,12 @@ impl DestinationGrantPort for super::state::BranchRuntime {
                 **obligation != molten_core::world_branch_authority::WorldBranchObligation::DenyActivation
             })
             .map(|obligation| {
-                crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-                    "aspen-branch-obligation-evidence-v1",
-                    vec![
-                        crate::preserves_rail::string(obligation.as_str()),
-                        crate::preserves_rail::string(&grant_ref),
-                    ],
-                ))
+                crate::codec::canonical_hash(&crate::codec::record("aspen-branch-obligation-evidence-v1", vec![
+                    crate::codec::string(obligation.as_str()),
+                    crate::codec::string(&grant_ref),
+                ]))
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         self.realized.insert(plan.plan_ref.clone(), plan.destination_branch_ref.clone());
         Ok(molten_core::world_branch_authority::WorldBranchRealizationObservation {
             plan_ref: plan.plan_ref.clone(),
@@ -163,7 +157,7 @@ impl LinearAuthorityTransferPort for super::state::BranchRuntime {
     fn observe_ownership(
         &mut self,
         _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::error::Result<crate::world_branch_authority::LinearOwnershipObservation> {
+    ) -> crate::failures::Result<crate::world_branch_authority::LinearOwnershipObservation> {
         Err(super::super::invalid("qualification branch node holds no linear ownership"))
     }
 
@@ -172,7 +166,7 @@ impl LinearAuthorityTransferPort for super::state::BranchRuntime {
         _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
         _expected_generation: u64,
         _operation_ref: &str,
-    ) -> crate::error::Result<crate::world_branch_authority::LinearTransferOutcome> {
+    ) -> crate::failures::Result<crate::world_branch_authority::LinearTransferOutcome> {
         Ok(crate::world_branch_authority::LinearTransferOutcome::Denied)
     }
 
@@ -180,7 +174,7 @@ impl LinearAuthorityTransferPort for super::state::BranchRuntime {
         &mut self,
         _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
         _operation_ref: &str,
-    ) -> crate::error::Result<Option<molten_core::world_branch_authority::WorldBranchRealizationObservation>> {
+    ) -> crate::failures::Result<Option<molten_core::world_branch_authority::WorldBranchRealizationObservation>> {
         Ok(None)
     }
 }
@@ -189,7 +183,7 @@ impl SimulationAuthorityPort for super::state::BranchRuntime {
     fn bind_simulation(
         &mut self,
         _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::error::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
+    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchRealizationObservation> {
         Err(super::super::invalid("qualification branch node has no deterministic simulation adapter"))
     }
 }
@@ -198,7 +192,7 @@ impl PromotionReservationPort for super::state::BranchRuntime {
     fn admit_promotion_reservation(
         &mut self,
         _plan: &molten_core::world_branch_authority::WorldBranchAuthorityPlan,
-    ) -> crate::error::Result<molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission> {
+    ) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission> {
         Err(super::super::invalid("qualification branch node holds no committed release reservation"))
     }
 }
@@ -207,7 +201,7 @@ impl BranchActivationPort for super::state::BranchRuntime {
     fn activate(
         &mut self,
         decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
-    ) -> crate::error::Result<crate::world_branch_authority::ActivationOutcome> {
+    ) -> crate::failures::Result<crate::world_branch_authority::ActivationOutcome> {
         self.activation_calls = self
             .activation_calls
             .checked_add(1)
@@ -221,14 +215,11 @@ impl BranchActivationPort for super::state::BranchRuntime {
         if self.root.try_exists(&path)? {
             return Ok(crate::world_branch_authority::ActivationOutcome::Denied);
         }
-        let record = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-            "aspen-branch-activation-v1",
-            vec![
-                crate::preserves_rail::string(&decision.decision_ref),
-                crate::preserves_rail::string(&decision.plan_ref),
-                crate::preserves_rail::string(&destination),
-            ],
-        ))?;
+        let record = crate::codec::canonical_bytes(&crate::codec::record("aspen-branch-activation-v1", vec![
+            crate::codec::string(&decision.decision_ref),
+            crate::codec::string(&decision.plan_ref),
+            crate::codec::string(&destination),
+        ]))?;
         self.root.write_new(&path, &record)?;
         Ok(crate::world_branch_authority::ActivationOutcome::Activated)
     }
@@ -236,7 +227,7 @@ impl BranchActivationPort for super::state::BranchRuntime {
     fn reconcile_activation(
         &mut self,
         decision: &molten_core::world_branch_authority::WorldBranchActivationDecision,
-    ) -> crate::error::Result<crate::world_branch_authority::ActivationOutcome> {
+    ) -> crate::failures::Result<crate::world_branch_authority::ActivationOutcome> {
         let destination = self
             .realized
             .get(&decision.plan_ref)
@@ -251,12 +242,12 @@ impl BranchActivationPort for super::state::BranchRuntime {
 }
 
 impl BranchAuthorityReceiptPort for super::state::BranchRuntime {
-    fn publish_receipt(&mut self, receipt_ref: &str, canonical_bytes: &[u8]) -> crate::error::Result<()> {
-        let value = crate::preserves_rail::parse_canonical_bytes(canonical_bytes)?;
+    fn publish_receipt(&mut self, receipt_ref: &str, canonical_bytes: &[u8]) -> crate::failures::Result<()> {
+        let value = crate::codec::parse_canonical_bytes(canonical_bytes)?;
         let path = crate::node_state::RelativePath::parse(&format!(
             "{}/{}.preserves",
             super::RECEIPT_DIRECTORY,
-            crate::preserves_rail::content_ref_hex(receipt_ref)?
+            crate::codec::content_ref_hex(receipt_ref)?
         ))?;
         self.publish_exact(&path, canonical_bytes)?;
         self.receipts.push(value);

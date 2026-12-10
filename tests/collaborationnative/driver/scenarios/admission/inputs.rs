@@ -39,10 +39,7 @@ impl Mode {
                 // Valid canonical bytes with an intentionally invalid credential schema.
                 root.write(
                     &credential_path(delivery)?,
-                    &molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record(
-                        "invalid-scope-credential-v1",
-                        vec![],
-                    ))?,
+                    &molten::codec::canonical_bytes(&molten::codec::record("invalid-scope-credential-v1", vec![]))?,
                 )?;
                 let after = current_reference(root)?;
                 if after != before {
@@ -78,7 +75,7 @@ impl Mode {
 fn credential_path(
     delivery: &crate::driver::flow::Delivery<'_>,
 ) -> crate::producer::Result<molten::node_state::RelativePath> {
-    molten::preserves_rail::validate_content_ref(&delivery.intent.prepared.effect_ref)?;
+    molten::codec::validate_content_ref(&delivery.intent.prepared.effect_ref)?;
     let digest = delivery.intent.prepared.effect_ref.strip_prefix("blake3:").ok_or("effect digest")?;
     Ok(molten::node_state::RelativePath::parse(&format!(
         "operator-scope-authority/credentials/{digest}.preserves",
@@ -87,6 +84,6 @@ fn credential_path(
 
 fn current_reference(root: &molten::node_state::DirectoryRoot) -> crate::producer::Result<String> {
     let path = molten::node_state::RelativePath::parse("operator-scope-authority/current.preserves")?;
-    let value = molten::preserves_rail::parse_canonical_bytes(&root.read(&path, 1_048_576)?)?;
-    Ok(molten::preserves_rail::canonical_hash(&value)?)
+    let value = molten::codec::parse_canonical_bytes(&root.read(&path, 1_048_576)?)?;
+    Ok(molten::codec::canonical_hash(&value)?)
 }

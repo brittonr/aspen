@@ -1,7 +1,7 @@
 use super::*;
 
-pub(crate) fn entry_identity_ref(entry: &ReplicatedEntry) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&entry_value(entry))
+pub(crate) fn entry_identity_ref(entry: &ReplicatedEntry) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&entry_value(entry))
 }
 
 /// Identifies the stable recovery corpus, independently of retry and rejoin state.
@@ -10,23 +10,23 @@ pub(crate) fn recovery_corpus_ref(
     commit_index: u64,
     log: &[ReplicatedEntry],
     snapshot: Option<&ReplicaSnapshot>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     if log.len() > MAX_REPLICA_LOG_ENTRIES {
-        return Err(crate::error::Failure::invalid_harness("recovery observation log exceeds the bound"));
+        return Err(crate::failures::Failure::invalid_harness("recovery observation log exceeds the bound"));
     }
     let snapshot = snapshot.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |snapshot| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(&snapshot.snapshot_ref)]),
+        || crate::codec::record("none", Vec::new()),
+        |snapshot| crate::codec::record("some", vec![crate::codec::string(&snapshot.snapshot_ref)]),
     );
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-recovery-observation-v1", vec![
-        crate::preserves_rail::u64_value(term),
-        crate::preserves_rail::u64_value(commit_index),
+    crate::codec::canonical_hash(&crate::codec::record("raft-recovery-observation-v1", vec![
+        crate::codec::u64_value(term),
+        crate::codec::u64_value(commit_index),
         snapshot,
-        crate::preserves_rail::sequence(log.iter().map(entry_value).collect()),
+        crate::codec::sequence(log.iter().map(entry_value).collect()),
     ]))
 }
 
-pub(super) fn recovery_message_value(message: &Message) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn recovery_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
     Ok(match message {
         Message::RecoveryQuery {
             term,
@@ -36,14 +36,14 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::error::Result<
             is_barrier,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("recovery-query", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(requester_id),
-            crate::preserves_rail::string(round_ref),
-            crate::preserves_rail::u64_value(*from_index),
-            crate::preserves_rail::bool_value(*is_barrier),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+        } => crate::codec::record("recovery-query", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(requester_id),
+            crate::codec::string(round_ref),
+            crate::codec::u64_value(*from_index),
+            crate::codec::bool_value(*is_barrier),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
         Message::RecoveryReport {
             term,
@@ -57,21 +57,21 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::error::Result<
             snapshot,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("recovery-report", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(peer_id),
-            crate::preserves_rail::string(round_ref),
-            crate::preserves_rail::string(observation_ref),
-            crate::preserves_rail::u64_value(*from_index),
-            crate::preserves_rail::u64_value(*last_log_index),
-            crate::preserves_rail::u64_value(*commit_index),
-            crate::preserves_rail::sequence(entries.iter().map(entry_value).collect()),
+        } => crate::codec::record("recovery-report", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(peer_id),
+            crate::codec::string(round_ref),
+            crate::codec::string(observation_ref),
+            crate::codec::u64_value(*from_index),
+            crate::codec::u64_value(*last_log_index),
+            crate::codec::u64_value(*commit_index),
+            crate::codec::sequence(entries.iter().map(entry_value).collect()),
             snapshot.as_deref().map_or_else(
-                || crate::preserves_rail::record("none", Vec::new()),
-                |snapshot| crate::preserves_rail::record("some", vec![super::durability::snapshot_value(snapshot)]),
+                || crate::codec::record("none", Vec::new()),
+                |snapshot| crate::codec::record("some", vec![super::durability::snapshot_value(snapshot)]),
             ),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
         Message::RebuildRequired {
             term,
@@ -80,21 +80,23 @@ pub(super) fn recovery_message_value(message: &Message) -> crate::error::Result<
             acknowledged_term,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("rebuild-required", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(leader_id),
-            crate::preserves_rail::u64_value(*acknowledged_index),
-            crate::preserves_rail::u64_value(*acknowledged_term),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+        } => crate::codec::record("rebuild-required", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(leader_id),
+            crate::codec::u64_value(*acknowledged_index),
+            crate::codec::u64_value(*acknowledged_term),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
-        _ => return Err(crate::error::Failure::invalid_harness("recovery encoding admitted a non-recovery message")),
+        _ => {
+            return Err(crate::failures::Failure::invalid_harness("recovery encoding admitted a non-recovery message"));
+        }
     })
 }
 
 pub(super) fn parse_recovery_message(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<Option<Message>> {
+) -> crate::failures::Result<Option<Message>> {
     if let Some(fields) = value.collect_simple_record("recovery-query", Some(7)) {
         return Ok(Some(Message::RecoveryQuery {
             term: required_u64(&fields[0], "Raft recovery query term")?,
@@ -109,17 +111,18 @@ pub(super) fn parse_recovery_message(
     if let Some(fields) = value.collect_simple_record("recovery-report", Some(11)) {
         let sequence = fields[7]
             .collect_sequence()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("Raft recovery entries must be a sequence"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("Raft recovery entries must be a sequence"))?;
         if sequence.len() > MAX_REPLICA_MESSAGE_ENTRIES {
-            return Err(crate::error::Failure::invalid_harness("Raft recovery entries exceed the message bound"));
+            return Err(crate::failures::Failure::invalid_harness("Raft recovery entries exceed the message bound"));
         }
-        let entries = sequence.as_ref().as_slice().iter().map(parse_entry).collect::<crate::error::Result<Vec<_>>>()?;
+        let entries =
+            sequence.as_ref().as_slice().iter().map(parse_entry).collect::<crate::failures::Result<Vec<_>>>()?;
         let snapshot = if fields[8].collect_simple_record("none", Some(0)).is_some() {
             None
         } else {
             let snapshot_fields = required_record(&fields[8], "some", 1)?;
             let value: &preserves::IOValue = (&snapshot_fields[0]).into();
-            Some(Box::new(super::recovery::parse_snapshot(&crate::preserves_rail::canonical_bytes(value)?)?))
+            Some(Box::new(super::recovery::parse_snapshot(&crate::codec::canonical_bytes(value)?)?))
         };
         return Ok(Some(Message::RecoveryReport {
             term: required_u64(&fields[0], "Raft recovery report term")?,

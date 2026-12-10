@@ -8,11 +8,11 @@ pub(super) const SCENARIO: &str = "phase2-live-control-service-job-restart";
 pub(super) const FAULT_DURATION_MILLIS: u64 = 1000;
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn topology() -> IoValue {
-    crate::nixos_vm::topology_value(&crate::nixos_vm::NixosVmTopologyInput {
+    crate::machine::topology_value(&crate::machine::NixosVmTopologyInput {
         nodes: &[NODE_A.to_string(), NODE_B.to_string()],
         package_ref: &local_ref("package"),
         package_path: "/nix/store/example-molten",
@@ -24,7 +24,7 @@ pub(super) fn topology() -> IoValue {
 }
 
 pub(super) fn node_evidence(node: &str, label: &str) -> IoValue {
-    crate::nixos_vm::node_evidence_value(&crate::nixos_vm::NixosVmNodeEvidenceInput {
+    crate::machine::node_evidence_value(&crate::machine::NixosVmNodeEvidenceInput {
         node,
         state_root: STATE_ROOT,
         identity_receipt_ref: Some(&local_ref(&format!("{label}-identity"))),
@@ -39,7 +39,7 @@ pub(super) fn node_evidence(node: &str, label: &str) -> IoValue {
 }
 
 pub(super) fn test_run(topology_ref: &str, node_refs: &[String], child_refs: &[String], decision: &str) -> IoValue {
-    crate::nixos_vm::test_run_value(&crate::nixos_vm::NixosVmTestRunInput {
+    crate::machine::test_run_value(&crate::machine::NixosVmTestRunInput {
         decision,
         topology_ref,
         scenario: SCENARIO,
@@ -56,7 +56,7 @@ pub(super) fn test_run(topology_ref: &str, node_refs: &[String], child_refs: &[S
 
 pub(super) fn fixture(decision: &str) -> (IoValue, Vec<IoValue>, IoValue, Vec<String>) {
     let topology = topology();
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let nodes = vec![node_evidence(NODE_A, "a"), node_evidence(NODE_B, "b")];
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child_refs = vec![local_ref("protocol"), local_ref("job"), local_ref("coordination")];
@@ -133,7 +133,7 @@ pub(super) struct ChildArtifact {
 pub(super) fn child_artifact(topology_ref: &str, node_refs: &[String]) -> ChildArtifact {
     let value = test_run(topology_ref, node_refs, &[local_ref("operation-receipt")], "pass");
     ChildArtifact {
-        child_ref: crate::preserves_rail::canonical_hash(&value).expect("child ref"),
+        child_ref: crate::codec::canonical_hash(&value).expect("child ref"),
         value,
     }
 }
@@ -141,7 +141,7 @@ pub(super) fn child_artifact(topology_ref: &str, node_refs: &[String]) -> ChildA
 #[test]
 pub(super) fn expected_child_receipt_binding_passes_for_declared_artifact() {
     let (topology, nodes, _, _) = fixture("pass");
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone()];
@@ -173,7 +173,7 @@ pub(super) fn expected_child_receipt_binding_passes_for_declared_artifact() {
 #[test]
 pub(super) fn duplicate_or_undeclared_child_refs_deny_vm() {
     let (topology, nodes, _, _) = fixture("pass");
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone(), child.child_ref.clone()];
@@ -200,7 +200,7 @@ pub(super) fn duplicate_or_undeclared_child_refs_deny_vm() {
 #[test]
 pub(super) fn mismatched_child_receipt_semantics_deny_vm() {
     let (topology, nodes, _, _) = fixture("pass");
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let node_refs = canonical_refs(&nodes).expect("node refs");
     let child = child_artifact(&topology_ref, &node_refs);
     let child_refs = vec![child.child_ref.clone()];
@@ -259,7 +259,7 @@ pub(super) fn manifest_binds_authoritative_and_diagnostic_artifacts() {
     ];
     let manifest =
         vm_evidence_manifest_value(&entries, &["logs are diagnostic only".to_string()]).expect("manifest value");
-    let rendered = crate::preserves_rail::to_text(&manifest).expect("render manifest");
+    let rendered = crate::codec::to_text(&manifest).expect("render manifest");
     assert!(rendered.contains("nixos-vm-evidence-manifest-v1"));
     assert!(rendered.contains("diagnostic-only #t"));
 }

@@ -147,7 +147,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Join the Raft term as the next base view: pause and report the acceptance order.
-    pub(super) fn join_view(&mut self, node: usize) -> crate::error::Result<()> {
+    pub(super) fn join_view(&mut self, node: usize) -> crate::failures::Result<()> {
         let term = self.nodes[node].raft.current_term;
         let joined = self.nodes[node].straddled_view.unwrap_or(self.nodes[node].log.scope().base_view);
         if term <= joined {
@@ -232,7 +232,7 @@ impl super::cluster::FastPathWorld {
 
 pub(super) fn acceptance_failure(
     issue: molten_fastpath_core::acceleration::accept::AcceptanceIssue,
-) -> crate::error::Failure {
+) -> crate::failures::Failure {
     crate::fabric_consistency::fastpath::failure(issue)
 }
 

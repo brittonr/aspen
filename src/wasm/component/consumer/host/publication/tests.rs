@@ -39,7 +39,7 @@ impl NativeCallbackValuePort for ControlledPort {
                     "completion lost after storage",
                 ));
             }
-            2 => receipt.value_ref = crate::preserves_rail::content_ref_from_bytes(b"wrong-value"),
+            2 => receipt.value_ref = crate::codec::content_ref_from_bytes(b"wrong-value"),
             3 => receipt.byte_count += 1,
             4 => receipt.publication_ref = "invalid-publication-ref".to_string(),
             _ => {}
@@ -49,10 +49,9 @@ impl NativeCallbackValuePort for ControlledPort {
 }
 
 fn value() -> crate::system_extension::NativeCallbackValue {
-    let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::string("live-session-value"))
-        .expect("canonical bytes");
+    let bytes = crate::codec::canonical_bytes(&crate::codec::string("live-session-value")).expect("canonical bytes");
     crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     }
 }
@@ -77,10 +76,7 @@ fn retains_acceptance_certainty_and_invalid_original_receipts() {
         let records = recording.snapshot().expect("host recording survives failed dispatch");
         assert_eq!(records.has_uncertain_publication(), mode != 0);
         assert_eq!(records.publications[0].failure.as_ref(), Some(&failure));
-        assert_eq!(
-            records.publications[0].request_ref,
-            crate::preserves_rail::content_ref_from_bytes(b"selected-live-request")
-        );
+        assert_eq!(records.publications[0].request_ref, crate::codec::content_ref_from_bytes(b"selected-live-request"));
         assert_eq!(records.publications[0].value_ref, value.value_ref);
         assert_eq!(records.publications[0].byte_count, value.bytes.len() as u64);
         assert_eq!(store.lock().expect("store").contains(&value.value_ref), mode != 0);
@@ -106,7 +102,7 @@ fn capacity_denies_before_an_unrecordable_effect() {
         port.publish(&value(), 65_536).expect("reserved publication slot");
     }
     let extra = crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(b"extra"),
+        value_ref: crate::codec::content_ref_from_bytes(b"extra"),
         bytes: b"extra".to_vec(),
     };
     assert_eq!(

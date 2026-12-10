@@ -5,11 +5,11 @@ use molten_preserves_core::model::*;
 
 use super::intake::*;
 use super::types::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// The fixture suite: one `svc:web` manifest, two monitors, one link, a two-attempt restart
 /// policy and owned state with one ref of every cleanup kind.

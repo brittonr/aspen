@@ -187,7 +187,7 @@ fn publication_intent_bytes(operation_ref: &str, payload_ref: &str, metadata: &I
         record("payload", vec![string(payload_ref)]),
         record("metadata", vec![metadata.clone()]),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
         return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
     }
@@ -198,16 +198,16 @@ fn decode_publication_intent(bytes: &[u8]) -> Result<PublicationIntent> {
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
         return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
     let fields = value
         .collect_simple_record("delivery-publication-intent-v1", Some(4))
         .ok_or_else(|| MoltenError::invalid_harness("expected delivery publication intent"))?;
     require_schema(&fields[0], "molten.delivery.publication-intent.v1", "delivery publication intent")?;
-    let metadata_value = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    let metadata_value = crate::codec::value_to_iovalue(&fields[3]);
     let metadata_fields = metadata_value
         .collect_simple_record("metadata", Some(1))
         .ok_or_else(|| MoltenError::invalid_harness("expected publication metadata field"))?;
-    let metadata = crate::preserves_rail::value_to_iovalue(&metadata_fields[0]);
+    let metadata = crate::codec::value_to_iovalue(&metadata_fields[0]);
     Ok(PublicationIntent {
         operation_ref: record_ref(&fields[1], "operation")?,
         payload_ref: record_ref(&fields[2], "payload")?,

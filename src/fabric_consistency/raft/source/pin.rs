@@ -6,7 +6,7 @@
 //! the one before an upgrade, leaves the service in the bound denial; the persisted record then
 //! carries the decision's diagnostic for the operator.
 
-type Decision = molten_coordination_core::registry::ConsensusEngineProductionAdmissionDecision;
+type Decision = molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision;
 
 pub const PIN_FILE: &str = "production-admission-decision.json";
 const PIN_SCHEMA: &str = "molten.production-admission-pin.v2";
@@ -50,7 +50,7 @@ pub struct PinnedProductionAdmission {
 impl PinnedProductionAdmission {
     /// Decide for the source's environment on `source_binding_ref`. A denying decision is an error.
     // r[impl molten.fabric_consistency.production_admission_consumers]
-    pub fn pin(source: super::VerifiedAdmission, source_binding_ref: &str) -> crate::error::Result<Self> {
+    pub fn pin(source: super::VerifiedAdmission, source_binding_ref: &str) -> crate::failures::Result<Self> {
         let decision = source.decide(source_binding_ref)?;
         if !decision.is_admitted() {
             return Err(denied(&decision.diagnostics.join("; ")));
@@ -73,7 +73,7 @@ impl PinnedProductionAdmission {
         root: &crate::node_state::DirectoryRoot,
         cohort: &super::CohortMembership<'_>,
         source_binding_ref: &str,
-    ) -> crate::error::Result<Option<Self>> {
+    ) -> crate::failures::Result<Option<Self>> {
         let Some(source) = super::VerifiedAdmission::load(root)? else {
             return Ok(None);
         };
@@ -95,7 +95,7 @@ impl PinnedProductionAdmission {
     pub fn load_pinned(
         root: &crate::node_state::DirectoryRoot,
         source_binding_ref: &str,
-    ) -> crate::error::Result<Option<Self>> {
+    ) -> crate::failures::Result<Option<Self>> {
         let Some(source) = super::VerifiedAdmission::load(root)? else {
             return Ok(None);
         };
@@ -118,7 +118,7 @@ impl PinnedProductionAdmission {
 
     /// Re-derive the receipt from the verified source on the pinned binding; it must be identical,
     /// admitting, and scoped to the selected environment.
-    pub fn reverify(&self) -> crate::error::Result<()> {
+    pub fn reverify(&self) -> crate::failures::Result<()> {
         let decision = self.source.decide(&self.source_binding_ref)?;
         if decision != self.decision || !decision.is_admitted() || decision.environment != self.source.environment() {
             return Err(denied("the pinned decision receipt does not re-verify"));
@@ -128,14 +128,14 @@ impl PinnedProductionAdmission {
 
     /// Whether a claim is exactly this pinned admission.
     // r[impl molten.fabric_consistency.production_admission_consumers]
-    pub fn admits(&self, admitted: bool, decision_ref: &str) -> crate::error::Result<bool> {
+    pub fn admits(&self, admitted: bool, decision_ref: &str) -> crate::failures::Result<bool> {
         self.reverify()?;
         Ok(admitted && decision_ref == self.decision.receipt_ref)
     }
 
     /// Bind `plan` to this pinned admission. The pin admits only the declared three-voter engine,
     /// so a plan of any other static voter count keeps its own denial and is refused.
-    pub fn stamp(&self, plan: &mut super::super::ReplicaStartPlan) -> crate::error::Result<()> {
+    pub fn stamp(&self, plan: &mut super::super::ReplicaStartPlan) -> crate::failures::Result<()> {
         if super::super::plan_voter_count(plan)? != super::super::StaticVoterCount::Three {
             return Err(denied("the pinned admission binds only a three-voter plan"));
         }
@@ -163,7 +163,7 @@ impl PinnedProductionAdmission {
 }
 
 /// The record a state root holds, if any.
-pub fn read_record(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<PersistedDecision>> {
+pub fn read_record(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Option<PersistedDecision>> {
     let path = crate::node_state::RelativePath::parse(PIN_FILE)?;
     if !root.try_exists(&path)? {
         return Ok(None);
@@ -173,11 +173,11 @@ pub fn read_record(root: &crate::node_state::DirectoryRoot) -> crate::error::Res
         .map_err(|error| denied(&error.to_string()))
 }
 
-fn persist(root: &crate::node_state::DirectoryRoot, record: &PersistedDecision) -> crate::error::Result<()> {
+fn persist(root: &crate::node_state::DirectoryRoot, record: &PersistedDecision) -> crate::failures::Result<()> {
     let bytes = serde_json::to_vec(record).map_err(|error| denied(&error.to_string()))?;
     root.write(&crate::node_state::RelativePath::parse(PIN_FILE)?, &bytes)
 }
 
-fn denied(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("production admission not pinned: {message}"))
+fn denied(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("production admission not pinned: {message}"))
 }

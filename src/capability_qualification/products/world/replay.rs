@@ -27,7 +27,7 @@ struct Run {
 }
 
 // r[impl molten.world_replay.execution_boundary]
-pub(super) fn admitted() -> crate::error::Result<super::super::Evidence> {
+pub(super) fn admitted() -> crate::failures::Result<super::super::Evidence> {
     let run = execute(false)?;
     let mut evidence = super::super::Evidence::default();
     let outcome = &run.outcome;
@@ -64,7 +64,7 @@ pub(super) fn admitted() -> crate::error::Result<super::super::Evidence> {
 /// A complete, valid capsule replays nothing when current authority is revoked.
 /// `revoke = false` is the control that must replay instead.
 // r[impl molten.world_replay.execution_boundary]
-pub(super) fn authority_denied(revoke: bool) -> crate::error::Result<super::super::Evidence> {
+pub(super) fn authority_denied(revoke: bool) -> crate::failures::Result<super::super::Evidence> {
     let run = execute(revoke)?;
     let mut evidence = super::super::Evidence::default();
     let outcome = &run.outcome;
@@ -115,24 +115,23 @@ fn dependency_refs() -> Vec<String> {
 /// identity of its canonical bytes.
 fn closure_objects(
     recording: &history::Recording,
-) -> crate::error::Result<std::collections::BTreeMap<String, Vec<u8>>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, Vec<u8>>> {
     let mut objects = recording
         .inputs
         .values()
         .map(|input| (input.step_ref(), molten_preserves_core::writer::encode_canonical(&input.to_value())))
         .collect::<std::collections::BTreeMap<_, _>>();
-    let profile_bytes =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("logical-runtime-profile-v1", vec![
-            crate::preserves_rail::string(crate::world_snapshot::LOCAL_LOGICAL_RUNTIME_PROFILE),
-        ]))?;
-    objects.insert(crate::preserves_rail::content_ref_from_bytes(&profile_bytes), profile_bytes);
+    let profile_bytes = crate::codec::canonical_bytes(&crate::codec::record("logical-runtime-profile-v1", vec![
+        crate::codec::string(crate::world_snapshot::LOCAL_LOGICAL_RUNTIME_PROFILE),
+    ]))?;
+    objects.insert(crate::codec::content_ref_from_bytes(&profile_bytes), profile_bytes);
     Ok(objects)
 }
 
 /// Every recorded commit, read back from the source store and re-identified.
 fn commit_closures(
     recording: &history::Recording,
-) -> crate::error::Result<Vec<molten_core::world_replay::WorldReplayCommitClosure>> {
+) -> crate::failures::Result<Vec<molten_core::world_replay::WorldReplayCommitClosure>> {
     let mut closures = Vec::with_capacity(recording.commits.len());
     for commit in &recording.commits {
         let bytes = recording.store.read_commit(&commit.commit_ref).map_err(super::runtime::store_error)?;
@@ -169,7 +168,7 @@ fn plan_bounds() -> molten_core::world_replay::WorldReplayBounds {
 fn sealed_plan<'a>(
     recording: &'a history::Recording,
     boundary: &'a molten_core::world_replay::WorldReplayObservationBoundary,
-) -> crate::error::Result<(closure::CapsuleStore<'a>, molten_core::world_replay::WorldReplayPlanRequest)> {
+) -> crate::failures::Result<(closure::CapsuleStore<'a>, molten_core::world_replay::WorldReplayPlanRequest)> {
     let objects = closure_objects(recording)?;
     let closures = commit_closures(recording)?;
     let mut requirements = molten_core::world_replay::required_world_replay_closure(&recording.trace, &closures, &[]);
@@ -201,7 +200,7 @@ fn sealed_plan<'a>(
 fn admitted_destination(
     scratch: &std::path::Path,
     recording: &history::Recording,
-) -> crate::error::Result<(super::fixture::NodeRoot, molten_core::world_snapshot::SnapshotDescriptor)> {
+) -> crate::failures::Result<(super::fixture::NodeRoot, molten_core::world_snapshot::SnapshotDescriptor)> {
     let node = super::fixture::NodeRoot::open(&scratch.join("destination"), "replay-destination")?;
     let descriptor =
         node.adapter()?.prepare_bundle(&recording.initial.image(), recording.trace.initial_commit.clone())?;
@@ -223,9 +222,9 @@ fn published_authority(
     root: &crate::node_state::DirectoryRoot,
     request: &molten_core::world_replay::WorldReplayPlanRequest,
     revoke: bool,
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     ed25519_dalek::VerifyingKey,
-    crate::capability_tokens::CapabilityToken,
+    crate::capabilities_core::CapabilityToken,
     ed25519_dalek::Signature,
 )> {
     let issuer = super::runtime::fixture_key("world replay execution authority");
@@ -239,7 +238,7 @@ fn published_authority(
     Ok((issuer.verifying_key(), token, signature))
 }
 
-fn execute(revoke: bool) -> crate::error::Result<Run> {
+fn execute(revoke: bool) -> crate::failures::Result<Run> {
     let scratch = super::super::scratch("world-replay")?;
     let source = super::fixture::NodeRoot::open(&scratch.path().join("source"), "replay-source")?;
     let recording = history::record(&source.root)?;

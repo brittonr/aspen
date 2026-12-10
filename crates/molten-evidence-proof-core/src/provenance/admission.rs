@@ -3,7 +3,7 @@
 use super::codec::encode::*;
 use super::rules::*;
 use super::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

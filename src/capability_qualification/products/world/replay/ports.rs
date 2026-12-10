@@ -52,7 +52,7 @@ impl WorldReplayRestorePort for SnapshotRestore {
         &mut self,
         profile: &molten_core::world_replay::WorldReplayProfile,
         initial_commit: &crate::world_commit::CanonicalWorldCommit,
-    ) -> crate::error::Result<crate::world_replay::WorldReplayRestoreObservation> {
+    ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
         let mut guard = self.0.borrow_mut();
         let destination = &mut *guard;
         if profile.profile_ref.as_str() != crate::world_snapshot::local_logical_profile_ref()?
@@ -95,7 +95,7 @@ impl WorldReplayRestorePort for SnapshotRestore {
         &mut self,
         _profile: &molten_core::world_replay::WorldReplayProfile,
         _initial_commit: &crate::world_commit::CanonicalWorldCommit,
-    ) -> crate::error::Result<crate::world_replay::WorldReplayRestoreObservation> {
+    ) -> crate::failures::Result<crate::world_replay::WorldReplayRestoreObservation> {
         Err(super::super::invalid("the runtime-spine destination restores only the logical profile"))
     }
 }
@@ -103,7 +103,7 @@ impl WorldReplayRestorePort for SnapshotRestore {
 /// Execute each recorded committed turn on the restored runtime owner.
 pub(super) struct RuntimeTransitions {
     pub(super) destination: Shared,
-    pub(super) inputs: std::collections::BTreeMap<String, crate::runtime::RuntimeStep>,
+    pub(super) inputs: std::collections::BTreeMap<String, crate::engine::RuntimeStep>,
 }
 
 impl WorldReplayTransitionPort for RuntimeTransitions {
@@ -111,7 +111,7 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
         &mut self,
         step: &molten_core::world_replay::WorldTransitionStep,
         _observations: &mut crate::world_replay::SealedReplayObservations,
-    ) -> crate::error::Result<crate::world_replay::WorldReplayExecutionObservation> {
+    ) -> crate::failures::Result<crate::world_replay::WorldReplayExecutionObservation> {
         let input = self
             .inputs
             .get(&step.input.input_ref)
@@ -138,7 +138,7 @@ impl WorldReplayTransitionPort for RuntimeTransitions {
                     molten_preserves_core::build::u64_value(step.position),
                     molten_preserves_core::build::string(&step.input.input_ref),
                     molten_preserves_core::build::sequence(
-                        events.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
+                        events.iter().map(crate::engine::RuntimeEvent::to_value).collect(),
                     ),
                 ],
             )),
@@ -156,7 +156,7 @@ impl WorldReplayCapturePort for RuntimeCapture {
         &mut self,
         step: &molten_core::world_replay::WorldTransitionStep,
         _execution: &crate::world_replay::WorldReplayExecutionObservation,
-    ) -> crate::error::Result<crate::world_replay::WorldReplayCaptureObservation> {
+    ) -> crate::failures::Result<crate::world_replay::WorldReplayCaptureObservation> {
         let mut guard = self.0.borrow_mut();
         let destination = &mut *guard;
         let parent = destination
@@ -195,12 +195,11 @@ pub(super) struct Receipts {
 }
 
 impl WorldReplayReceiptPort for Receipts {
-    fn publish(&mut self, record: &crate::world_replay::CanonicalWorldReplayRecord) -> crate::error::Result<String> {
-        crate::preserves_rail::strict_canonical_decode(&record.bytes)?;
+    fn publish(&mut self, record: &crate::world_replay::CanonicalWorldReplayRecord) -> crate::failures::Result<String> {
+        crate::codec::strict_canonical_decode(&record.bytes)?;
         let directory = crate::node_state::RelativePath::parse(RECEIPT_DIRECTORY)?;
         self.root.create_dir_all(&directory)?;
-        let path =
-            directory.join(&format!("{}.preserves", crate::preserves_rail::content_ref_hex(&record.record_ref)?))?;
+        let path = directory.join(&format!("{}.preserves", crate::codec::content_ref_hex(&record.record_ref)?))?;
         if self.root.try_exists(&path)? {
             if self.root.read(&path, crate::world_snapshot::MAX_LOCAL_LOGICAL_IMAGE_BYTES)? != record.bytes {
                 return Err(super::super::invalid("replay receipt publication conflicts with retained bytes"));

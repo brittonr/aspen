@@ -15,7 +15,7 @@ pub(crate) fn start_case(args: StartArgs<'_>) -> CliResult<()> {
         .arg(args.config)
         .output()?;
     assert_success(&init, "node init");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(args.config)?), "node-config");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(args.config)?), "node-config");
 
     let run = source_gated_node_command(args.source_trust, args.root)?
         .args(["node", "run", "--state-root"])
@@ -24,7 +24,7 @@ pub(crate) fn start_case(args: StartArgs<'_>) -> CliResult<()> {
         .arg(args.startup)
         .output()?;
     assert_success(&run, "node run");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(args.startup)?), "node-startup-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(args.startup)?), "node-startup-receipt");
     Ok(())
 }
 
@@ -79,7 +79,7 @@ pub(crate) fn dispatch_op(root: &std::path::Path, receipt: &std::path::Path, lab
         .arg(receipt)
         .output()?;
     assert_success(&output, label);
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-receipt");
     Ok(())
 }
 
@@ -98,8 +98,8 @@ pub(crate) fn expect_running(
         .output()?;
     assert_success(&output, "node status");
     assert!(stdout(&output).contains("node status running"));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(health)?), "node-health-receipt");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(health)?), "node-health-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-receipt");
     Ok(())
 }
 
@@ -116,8 +116,8 @@ pub(crate) fn expect_stop_loop(
         .arg(receipt)
         .output()?;
     assert_success(&output, "node socket shutdown loop");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(shutdown)?), "node-shutdown-receipt");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-loop-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(shutdown)?), "node-shutdown-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-loop-receipt");
     Ok(())
 }
 
@@ -160,7 +160,7 @@ pub(crate) fn publish_envelope(
             .output()?,
         label,
     );
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-ingress-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-ingress-receipt");
     Ok(())
 }
 
@@ -180,7 +180,7 @@ pub(crate) fn deliver_envelope(
             .output()?,
         label,
     );
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-ingress-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-ingress-receipt");
     Ok(())
 }
 

@@ -93,7 +93,7 @@ fn cli_repro_export_and_unpack_round_trip_materialized_members() {
 
     let dir = temp_dir("repro-materialization-round-trip");
     let suite = parse_text(SUITE).expect("parse materialization suite");
-    let run = molten::harness::run_suite_value(&suite).expect("run materialization suite");
+    let run = molten::testbed::run_suite_value(&suite).expect("run materialization suite");
     let report = dir.join("report.preserves");
     write_file(&report, &to_text(&run.report_value).expect("render report")).expect("write report");
     let bundle = dir.join("bundle");
@@ -141,7 +141,7 @@ fn cli_repro_export_accepts_failure_artifact() {
     .expect("export failure repro");
     let bundle = read_preserves_file(&out.join("refs.preserves")).expect("read refs");
     let parsed = parse_repro_bundle(&bundle).expect("parse bundle");
-    assert_eq!(parsed.kind, molten::harness::ReproBundleKind::Failure);
+    assert_eq!(parsed.kind, molten::testbed::ReproBundleKind::Failure);
     assert!(out.join("failure.preserves").exists());
     assert!(out.join("commands.txt").exists());
     let materialization_receipt = read_preserves_file(&out.join("materialization-receipt.preserves"))

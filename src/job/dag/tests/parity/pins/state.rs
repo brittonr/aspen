@@ -32,11 +32,11 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ("memo_key.v1.map.key_ref", "blake3:33937cc647aa5f298bd685a44346ee23356edb648bcbc36492e1b6b9a7dfaca8"),
     (
         "memo_key.selected.source.input_ref",
-        "blake3:f1ebc8d41b546b3c504c6113bf641ca20bab4f29fe27b1020274c78394044622",
+        "blake3:83eabb7ed9e770f49dd09bc8f28dc78a08de244817249e1f9b8ffc8836ba17b6",
     ),
     (
         "memo_key.selected.source.dependency_closure_hash",
-        "blake3:41f8ce87bbf685a6a791787c5d53ffc99eb0b0bc3885613a6685df89ee35aa35",
+        "blake3:033aa5ee431c1487b4bfaa5fb53efe2f45e8e0e8545fc10bdedaa30e05e22a6f",
     ),
     (
         "memo_key.selected.source.tool_ref",
@@ -44,15 +44,15 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "memo_key.selected.source.key_ref",
-        "blake3:9acd009180ae8263cbd8a22cc75ce9a24421d28b3dea727fd50c65172f04eec2",
+        "blake3:a22141aaae766126f6e2d3855ca84c072f998803b456413227c157d78703c4df",
     ),
     (
         "memo_key.selected.ident.input_ref",
-        "blake3:d86d8cd4dc07c3cf7355f178f3e184919d1edf2b8e27465a4f13640e6546faab",
+        "blake3:a36fa35ee38c57ce6f4fd5a0b5297d9e29d8695773cf14a4c7d9f2924abb91f5",
     ),
     (
         "memo_key.selected.ident.dependency_closure_hash",
-        "blake3:57c6dc2f88b4144cc472974e6da299621874ecbec0ce7df8b4002049c4c1150e",
+        "blake3:8b61d4d35d8065de2e3ea373c2107a81b0ec2ed91973e9de2d75684c4788ffee",
     ),
     (
         "memo_key.selected.ident.tool_ref",
@@ -60,7 +60,7 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "memo_key.selected.ident.key_ref",
-        "blake3:f15eda056998225d060d3bb518ee72f894412e7cda2520b2637b913306724e9c",
+        "blake3:c2dde1dbb3d4d33fb8c40dfcbc6ac7a88cc5dbafaecc230b7c925f4ae2088635",
     ),
     ("loopback.copy.job_ref", "blake3:09b4a81c9768192b1b371d642b56fcd3bf086e578e3698869adc036ed5d4efc4"),
     (

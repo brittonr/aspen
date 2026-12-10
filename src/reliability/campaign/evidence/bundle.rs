@@ -3,9 +3,9 @@
 //! retained content ([`super::content`]) and authenticated against the environment declaration's
 //! keys. Evidence, never admission.
 
-use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_MODEL;
-use molten_coordination_core::registry::CONSENSUS_ENVIRONMENT_PRODUCTION;
-use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
+use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_MODEL;
+use molten_coordination_core::roster::CONSENSUS_ENVIRONMENT_PRODUCTION;
+use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
 
 /// The environment declaration whose member probe keys and controller client key a bundle's
 /// signed content is authenticated against; never a key the bundle carries.

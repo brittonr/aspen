@@ -4,7 +4,7 @@ pub fn sync_missing_chunks(
     source_root: &std::path::Path,
     dest_root: &std::path::Path,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkSync> {
+) -> crate::failures::Result<crate::blocks::ChunkSync> {
     let source_root = crate::blocks::open_capability_chunk_root(source_root)?;
     let dest_root = crate::blocks::open_capability_chunk_root(dest_root)?;
     sync_missing_chunks_with_roots(&source_root, &dest_root, manifest_ref)
@@ -14,7 +14,7 @@ pub fn sync_missing_chunks_with_roots(
     source_root: &crate::blocks::CapabilityChunkRoot,
     dest_root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkSync> {
+) -> crate::failures::Result<crate::blocks::ChunkSync> {
     crate::blocks::layout::ensure_dirs(dest_root)?;
     let manifest = crate::blocks::read_manifest_with_root(source_root, manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
@@ -76,7 +76,7 @@ fn copy_manifest(
     source_root: &crate::blocks::CapabilityChunkRoot,
     dest_root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let manifest_bytes = source_root.root().read(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
     crate::blocks::layout::write_immutable_bytes(
         &crate::blocks::layout::ImmutableWrite {
@@ -86,7 +86,7 @@ fn copy_manifest(
             bytes: &manifest_bytes,
             expected_ref: manifest_ref,
         },
-        crate::preserves_rail::parse_canonical_bytes,
+        crate::codec::parse_canonical_bytes,
     )?;
     Ok(())
 }
@@ -105,12 +105,8 @@ fn sync_receipt(manifest_ref: &str, missing_before: &[String], fetched_chunks: &
             ("streaming-chunk-verification", "pass"),
         ],
         details: vec![
-            crate::preserves_rail::record("missing-before", vec![crate::blocks::wire::encode::string_sequence(
-                missing_before,
-            )]),
-            crate::preserves_rail::record("fetched", vec![crate::blocks::wire::encode::string_sequence(
-                fetched_chunks,
-            )]),
+            crate::codec::record("missing-before", vec![crate::blocks::wire::encode::string_sequence(missing_before)]),
+            crate::codec::record("fetched", vec![crate::blocks::wire::encode::string_sequence(fetched_chunks)]),
         ],
     })
 }
@@ -124,7 +120,7 @@ fn scan_refs(
     dest_root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
     chunk_size: usize,
-) -> crate::error::Result<Scan> {
+) -> crate::failures::Result<Scan> {
     let mut missing_before = Vec::new();
     let mut already_available = Vec::new();
     for chunk in &manifest.chunks {
@@ -159,12 +155,12 @@ struct CopyInput<'a> {
     missing_before: &'a [String],
 }
 
-fn copy_refs(input: CopyInput<'_>) -> crate::error::Result<Vec<String>> {
+fn copy_refs(input: CopyInput<'_>) -> crate::failures::Result<Vec<String>> {
     let mut fetched_chunks = Vec::new();
     for chunk_ref in input.missing_before {
         let chunk =
             input.manifest.chunks.iter().find(|candidate| &candidate.chunk_ref == chunk_ref).ok_or_else(|| {
-                crate::error::Failure::invalid_harness(format!("manifest missing expected chunk {chunk_ref}"))
+                crate::failures::Failure::invalid_harness(format!("manifest missing expected chunk {chunk_ref}"))
             })?;
         let bytes = crate::blocks::read_verified_chunk(input.source_root, chunk, input.chunk_size)?;
         store_fetched_chunk(input.dest_root, chunk, &bytes, input.chunk_size)?;
@@ -192,7 +188,7 @@ pub(super) fn store_fetched_chunk(
     chunk: &crate::blocks::ChunkRef,
     bytes: &[u8],
     chunk_size: usize,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = crate::blocks::layout::chunk_path(&chunk.chunk_ref)?;
     let write = crate::blocks::layout::ImmutableWrite {
         root: dest_root,

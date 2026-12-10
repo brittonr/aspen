@@ -1,7 +1,7 @@
 use super::*;
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn refs(label: &str) -> Vec<String> {
@@ -38,8 +38,8 @@ fn sample(selector_ref: String) -> Statement {
     }
 }
 
-fn admitted_capability(selector_ref: &str) -> crate::capability_tokens::CapabilityAdmissionReceipt {
-    let token = crate::capability_tokens::CapabilityToken {
+fn admitted_capability(selector_ref: &str) -> crate::capabilities_core::CapabilityAdmissionReceipt {
+    let token = crate::capabilities_core::CapabilityToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -57,7 +57,7 @@ fn admitted_capability(selector_ref: &str) -> crate::capability_tokens::Capabili
         delegation_refs: refs("delegation"),
         evidence_refs: refs("token-evidence"),
     };
-    let proofset = crate::capability_tokens::CapabilityProofset {
+    let proofset = crate::capabilities_core::CapabilityProofset {
         holder_ref: local_ref("holder"),
         session_ref: local_ref("session"),
         context_ref: local_ref("context"),
@@ -78,13 +78,13 @@ fn admitted_capability(selector_ref: &str) -> crate::capability_tokens::Capabili
         resource_refs: &refs("local-resource"),
     })
     .expect("request");
-    crate::capability_tokens::admit_capability(&proofset, &request).expect("capability admission")
+    crate::capabilities_core::admit_capability(&proofset, &request).expect("capability admission")
 }
 
 fn admission_input() -> AdmissionInput {
     let selector = selector();
-    let selector_ref = crate::preserves_rail::canonical_hash(&subject_selector_value(&selector).expect("selector"))
-        .expect("selector ref");
+    let selector_ref =
+        crate::codec::canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
     AdmissionInput {
         selector,
         claim: sample(selector_ref.clone()),
@@ -112,7 +112,7 @@ fn admitted_external_claim_binds_capability_ucan_and_basalt_path() {
     let admission = admit(&admission_input()).expect("claim admission");
     assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_PASS);
     assert!(
-        crate::preserves_rail::to_text(&admission.value)
+        crate::codec::to_text(&admission.value)
             .expect("admission text")
             .contains("authority-claim-admission-v1")
     );
@@ -156,9 +156,8 @@ fn broad_selector_without_attenuation_denies_visibly() {
     input.selector.selector_kind = molten_capability_authority_core::credential::claim::SELECTOR_NAMESPACE.to_string();
     input.selector.selector_value = "cluster:friend".to_string();
     input.selector.caveats.clear();
-    let selector_ref =
-        crate::preserves_rail::canonical_hash(&subject_selector_value(&input.selector).expect("selector"))
-            .expect("selector ref");
+    let selector_ref = crate::codec::canonical_hash(&subject_selector_value(&input.selector).expect("selector"))
+        .expect("selector ref");
     input.claim.subject_selector_ref = selector_ref;
     let admission = admit(&input).expect("claim admission");
     assert_eq!(admission.decision, molten_capability_authority_core::credential::claim::DECISION_DENY);
@@ -208,7 +207,7 @@ fn downstream_use_is_exact_and_wrong_kind_denies() {
 #[test]
 fn registry_readback_classifies_without() {
     let selector_value = subject_selector_value(&selector()).expect("selector");
-    assert_eq!(crate::ledger::artifact_kind(&selector_value), "claim-subject-selector");
+    assert_eq!(crate::journal::artifact_kind(&selector_value), "claim-subject-selector");
     let summary = readback_summary(&selector_value).expect("summary").expect("some summary");
     assert!(summary.contains("evidence candidate only"));
 }

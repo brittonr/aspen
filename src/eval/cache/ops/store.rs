@@ -152,12 +152,8 @@ pub fn put(root: &Path, key_input: &KeyInput, value_input: &ValueInput) -> Resul
             length: bytes.len() as u64,
         },
         (Some(output), Some(bytes)) => {
-            let chunk = crate::chunk_store::put_bytes(
-                &chunk_root(root),
-                "eval-cache-output",
-                bytes,
-                DEFAULT_FIXED_V1_CHUNK_SIZE,
-            )?;
+            let chunk =
+                crate::blocks::put_bytes(&chunk_root(root), "eval-cache-output", bytes, DEFAULT_FIXED_V1_CHUNK_SIZE)?;
             OutputRef::ContentRef {
                 manifest_ref: chunk.manifest_ref,
                 output_ref: canonical_hash(output)?,

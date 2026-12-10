@@ -8,8 +8,8 @@ const SET_OVERFLOW: &str = "coordination set length overflow";
 
 pub(super) fn prepare_queue_enqueue(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let item = super::body::payload_text(request, "item")?;
     let mut state = committed.state.clone();
     let current_len = match state.queues.get(&request.key) {
@@ -17,7 +17,7 @@ pub(super) fn prepare_queue_enqueue(
         None => 0,
     };
     if current_len >= committed.manifest.queue_capacity {
-        return Err(crate::error::CoordinationError::Denied("coordination queue overflow"));
+        return Err(crate::denial::CoordinationError::Denied("coordination queue overflow"));
     }
     let queue = state.queues.entry(request.key.clone()).or_default();
     molten_preserves_core::bounded::ensure_count_at_most(
@@ -39,19 +39,19 @@ pub(super) fn prepare_queue_enqueue(
 
 pub(super) fn prepare_queue_dequeue(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let queue = committed
         .state
         .queues
         .get(&request.key)
-        .ok_or(crate::error::CoordinationError::Denied("coordination queue empty"))?;
-    let item = queue.first().cloned().ok_or(crate::error::CoordinationError::Denied("coordination queue empty"))?;
+        .ok_or(crate::denial::CoordinationError::Denied("coordination queue empty"))?;
+    let item = queue.first().cloned().ok_or(crate::denial::CoordinationError::Denied("coordination queue empty"))?;
     let mut state = committed.state.clone();
     let remaining = state
         .queues
         .get_mut(&request.key)
-        .ok_or(crate::error::CoordinationError::Denied("coordination queue missing during dequeue"))?;
+        .ok_or(crate::denial::CoordinationError::Denied("coordination queue missing during dequeue"))?;
     remaining.remove(0);
     let depth = super::len_u64(remaining.len(), VECTOR_OVERFLOW)?;
     let fact = molten_preserves_core::build::record("queue-depth", vec![
@@ -67,16 +67,16 @@ pub(super) fn prepare_queue_dequeue(
 
 pub(super) fn prepare_semaphore_acquire(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let capacity = committed.manifest.semaphore_capacity;
     let mut state = committed.state.clone();
     let holders = state.semaphores.entry(request.key.clone()).or_default();
     if holders.contains(&request.client_session) {
-        return Err(crate::error::CoordinationError::Denied("coordination semaphore already held by client"));
+        return Err(crate::denial::CoordinationError::Denied("coordination semaphore already held by client"));
     }
     if super::len_u64(holders.len(), SET_OVERFLOW)? >= capacity {
-        return Err(crate::error::CoordinationError::Denied("coordination semaphore exhausted"));
+        return Err(crate::denial::CoordinationError::Denied("coordination semaphore exhausted"));
     }
     molten_preserves_core::bounded::ensure_count_at_most(
         holders.len().saturating_add(1),
@@ -97,15 +97,15 @@ pub(super) fn prepare_semaphore_acquire(
 
 pub(super) fn prepare_semaphore_release(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let mut state = committed.state.clone();
     let holders = state
         .semaphores
         .get_mut(&request.key)
-        .ok_or(crate::error::CoordinationError::Denied("coordination semaphore not held"))?;
+        .ok_or(crate::denial::CoordinationError::Denied("coordination semaphore not held"))?;
     if !holders.remove(&request.client_session) {
-        return Err(crate::error::CoordinationError::Denied("coordination semaphore release holder mismatch"));
+        return Err(crate::denial::CoordinationError::Denied("coordination semaphore release holder mismatch"));
     }
     let available = committed.manifest.semaphore_capacity.saturating_sub(super::len_u64(holders.len(), SET_OVERFLOW)?);
     let fact = molten_preserves_core::build::record("semaphore-available", vec![
@@ -124,11 +124,11 @@ pub(super) fn prepare_semaphore_release(
 // r[impl molten.coordination.rate_limit_semaphore]
 pub(super) fn prepare_rate_acquire(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let used = committed.state.rates.get(&request.key).copied().unwrap_or(0);
     if used >= committed.manifest.rate_limit {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "coordination rate-limit quota exhausted; it does not reset",
         ));
     }

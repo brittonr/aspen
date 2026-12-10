@@ -6,7 +6,7 @@ pub(super) fn linked_storage_fixture(
 ) -> (IoValue, IoValue, IoValue, IoValue, IoValue, IoValue) {
     // Structural validator fixture only. It is not evidence that a VM ran.
     let package = "/nix/store/example-molten";
-    let topology = crate::nixos_vm::topology_value(&crate::nixos_vm::NixosVmTopologyInput {
+    let topology = crate::machine::topology_value(&crate::machine::NixosVmTopologyInput {
         nodes: &[NODE_A.to_string(), NODE_B.to_string()],
         package_ref: &format!("store:{package}"),
         package_path: package,
@@ -15,13 +15,13 @@ pub(super) fn linked_storage_fixture(
         caveats: &["structural fixture, not execution evidence".to_string()],
     })
     .expect("topology");
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let startup_ref = local_ref("storage-startup");
     let config_ref = local_ref("storage-config");
     let binding_ref = local_ref("storage-binding");
     let executable_ref = local_ref("storage-executable");
     let tree_ref = local_ref("storage-tree");
-    let descriptor = crate::nixos_vm::vm_fault_descriptor_value(&crate::nixos_vm::NixosVmFaultDescriptorInput {
+    let descriptor = crate::machine::vm_fault_descriptor_value(&crate::machine::NixosVmFaultDescriptorInput {
         fault_id: "storage-node-b",
         topology_ref: &topology_ref,
         target_node: NODE_B,
@@ -76,11 +76,11 @@ pub(super) fn linked_storage_fixture(
 }
 
 pub(super) fn linked_denial_receipt(descriptor: &IoValue, attempt: &IoValue, pre: &IoValue, post: &IoValue) -> IoValue {
-    let descriptor_ref = crate::preserves_rail::canonical_hash(descriptor).expect("descriptor ref");
-    let attempt_ref = crate::preserves_rail::canonical_hash(attempt).expect("attempt ref");
-    let pre_ref = crate::preserves_rail::canonical_hash(pre).expect("pre ref");
-    let post_ref = crate::preserves_rail::canonical_hash(post).expect("post ref");
-    crate::nixos_vm::vm_fault_receipt_value(&crate::nixos_vm::NixosVmFaultReceiptInput {
+    let descriptor_ref = crate::codec::canonical_hash(descriptor).expect("descriptor ref");
+    let attempt_ref = crate::codec::canonical_hash(attempt).expect("attempt ref");
+    let pre_ref = crate::codec::canonical_hash(pre).expect("pre ref");
+    let post_ref = crate::codec::canonical_hash(post).expect("post ref");
+    crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",
         descriptor_ref: &descriptor_ref,
         host_support: "supported",
@@ -140,10 +140,10 @@ pub(super) fn vm_storage_wrong_identity_or_changed_state_denies_observed_claim()
 pub(super) fn vm_storage_arbitrary_child_ref_cannot_replace_actual_attempt() {
     let tree_ref = local_ref("storage-tree");
     let (topology, descriptor, _, attempt, pre, post) = linked_storage_fixture(987, &tree_ref);
-    let descriptor_ref = crate::preserves_rail::canonical_hash(&descriptor).expect("descriptor ref");
-    let pre_ref = crate::preserves_rail::canonical_hash(&pre).expect("pre ref");
-    let post_ref = crate::preserves_rail::canonical_hash(&post).expect("post ref");
-    let receipt = crate::nixos_vm::vm_fault_receipt_value(&crate::nixos_vm::NixosVmFaultReceiptInput {
+    let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
+    let pre_ref = crate::codec::canonical_hash(&pre).expect("pre ref");
+    let post_ref = crate::codec::canonical_hash(&post).expect("post ref");
+    let receipt = crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",
         descriptor_ref: &descriptor_ref,
         host_support: "supported",
@@ -178,11 +178,11 @@ pub(super) fn vm_storage_arbitrary_child_ref_cannot_replace_actual_attempt() {
 pub(super) fn vm_fault_arbitrary_child_ref_cannot_qualify_observed_storage_denial() {
     // r[verify molten.testing.nixos_vm_fault_injection.storage_state_faults]
     let topology = topology();
-    let topology_ref = crate::preserves_rail::canonical_hash(&topology).expect("topology ref");
+    let topology_ref = crate::codec::canonical_hash(&topology).expect("topology ref");
     let descriptor =
         fault_descriptor(&topology_ref, "permission-denied-state-root", "deny-before-side-effects", NODE_B);
-    let descriptor_ref = crate::preserves_rail::canonical_hash(&descriptor).expect("descriptor ref");
-    let receipt = crate::nixos_vm::vm_fault_receipt_value(&crate::nixos_vm::NixosVmFaultReceiptInput {
+    let descriptor_ref = crate::codec::canonical_hash(&descriptor).expect("descriptor ref");
+    let receipt = crate::machine::vm_fault_receipt_value(&crate::machine::NixosVmFaultReceiptInput {
         decision: "deny",
         descriptor_ref: &descriptor_ref,
         host_support: "supported",

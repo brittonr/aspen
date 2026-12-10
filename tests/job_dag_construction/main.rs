@@ -25,7 +25,7 @@ const SEQUENCE_TOTAL: &[&str] = &["pipeline", "root", "steps", "total"];
 /// once.
 static WORKER_REF: std::sync::LazyLock<Result<String, String>> = std::sync::LazyLock::new(|| {
     std::fs::read(WORKER)
-        .map(|bytes| molten::preserves_rail::content_ref_from_bytes(&bytes))
+        .map(|bytes| molten::codec::content_ref_from_bytes(&bytes))
         .map_err(|error| error.to_string())
 });
 
@@ -35,7 +35,7 @@ fn worker_ref() -> TestResult<String> {
 
 struct Authoring<'a> {
     source: &'a str,
-    modules: &'a [molten::job_dag::ConstructionModule<'a>],
+    modules: &'a [molten::workload::ConstructionModule<'a>],
     parameters: serde_json::Value,
     outputs: &'a [&'a [&'a str]],
 }
@@ -43,14 +43,14 @@ struct Authoring<'a> {
 fn lower_with(
     authoring: &Authoring<'_>,
     expected_worker_ref: &str,
-) -> TestResult<molten::job_dag::ConstructedNickelJob> {
+) -> TestResult<molten::workload::ConstructedNickelJob> {
     let mut modules = Vec::with_capacity(authoring.modules.len() + 1);
-    modules.push(molten::job_dag::ConstructionModule {
+    modules.push(molten::workload::ConstructionModule {
         logical_id: ENTRY,
         source: authoring.source,
     });
     modules.extend_from_slice(authoring.modules);
-    Ok(molten::job_dag::lower_constructed_nickel_job(molten::job_dag::ConstructedNickelJobInput {
+    Ok(molten::workload::lower_constructed_nickel_job(molten::workload::ConstructedNickelJobInput {
         entry: ENTRY,
         modules: &modules,
         parameters: &authoring.parameters,
@@ -60,7 +60,7 @@ fn lower_with(
     })?)
 }
 
-fn lower(authoring: &Authoring<'_>) -> TestResult<molten::job_dag::ConstructedNickelJob> {
+fn lower(authoring: &Authoring<'_>) -> TestResult<molten::workload::ConstructedNickelJob> {
     lower_with(authoring, &worker_ref()?)
 }
 
@@ -74,12 +74,12 @@ fn inline<'a>(source: &'a str, parameters: serde_json::Value, outputs: &'a [&'a 
 }
 
 fn values(items: &[u64]) -> IoValue {
-    molten::preserves_rail::sequence(items.iter().copied().map(molten::preserves_rail::u64_value).collect())
+    molten::codec::sequence(items.iter().copied().map(molten::codec::u64_value).collect())
 }
 
 fn data_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> TestResult<IoValue> {
-    let schema = molten::job_dag::selected_sequence_schema()?;
-    Ok(molten::job_dag::job_edge_value(molten::job_dag::EdgeValueInput {
+    let schema = molten::workload::selected_sequence_schema()?;
+    Ok(molten::workload::job_edge_value(molten::workload::EdgeValueInput {
         from_node,
         from_port,
         to_node,
@@ -91,7 +91,7 @@ fn data_edge(from_node: &str, from_port: &str, to_node: &str, to_port: &str) -> 
 }
 
 fn direct_dag(nodes: Vec<IoValue>, edges: Vec<IoValue>, root: &str) -> TestResult<IoValue> {
-    Ok(molten::job_dag::selected_dag_value(molten::job_dag::DagValueInput {
+    Ok(molten::workload::selected_dag_value(molten::workload::DagValueInput {
         nodes,
         edges,
         output_roots: &[root.to_owned()],
@@ -102,8 +102,8 @@ fn direct_dag(nodes: Vec<IoValue>, edges: Vec<IoValue>, root: &str) -> TestResul
     })?)
 }
 
-fn run(value: &IoValue, root: &std::path::Path) -> TestResult<molten::job_dag::JobRun> {
-    Ok(molten::job_dag::run_job_dag_value(value, &molten::job_dag::JobRunOptions {
+fn run(value: &IoValue, root: &std::path::Path) -> TestResult<molten::workload::JobRun> {
+    Ok(molten::workload::run_job_dag_value(value, &molten::workload::JobRunOptions {
         registry_root: &root.join("registry"),
         storage_root: &root.join("storage"),
         cache_root: &root.join("cache"),
@@ -117,17 +117,17 @@ fn run(value: &IoValue, root: &std::path::Path) -> TestResult<molten::job_dag::J
 fn constructed_sequence_executes_like_the_direct_graph() -> TestResult {
     let workspace = test_support::process_workspace("construction_sequence")?;
     let job = lower(&inline(SEQUENCE, serde_json::json!({"values": [1, 2, 3, 4]}), &[SEQUENCE_TOTAL]))?;
-    let emit = molten::job_dag::constructed_node_id(&job, &["pipeline", "root", "steps", "emit"])?;
-    let copy = molten::job_dag::constructed_node_id(&job, &["pipeline", "root", "steps", "copy"])?;
-    let total = molten::job_dag::constructed_node_id(&job, SEQUENCE_TOTAL)?;
+    let emit = molten::workload::constructed_node_id(&job, &["pipeline", "root", "steps", "emit"])?;
+    let copy = molten::workload::constructed_node_id(&job, &["pipeline", "root", "steps", "copy"])?;
+    let total = molten::workload::constructed_node_id(&job, SEQUENCE_TOTAL)?;
     assert_eq!(job.dag.nodes.len(), 3);
     assert_eq!(job.projection.edges.len(), 2);
     assert_eq!(job.projection.control_edges.len(), 2, "sequence carries exit/entry barriers");
     let direct = direct_dag(
         vec![
-            molten::job_dag::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::job_dag::selected_node_value(&copy, "identity-u64", values(&[]))?,
-            molten::job_dag::selected_node_value(&total, "sum-u64", values(&[]))?,
+            molten::workload::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
+            molten::workload::selected_node_value(&copy, "identity-u64", values(&[]))?,
+            molten::workload::selected_node_value(&total, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &copy, "in")?,
@@ -138,7 +138,7 @@ fn constructed_sequence_executes_like_the_direct_graph() -> TestResult {
     let constructed = run(&job.dag.value, &workspace.join("constructed"))?;
     let reference = run(&direct, &workspace.join("direct"))?;
     assert_eq!(constructed.output_value, reference.output_value);
-    assert_eq!(molten::job_dag::plan_job_dag(&job.dag, None)?.stage_order, vec![emit, copy, total]);
+    assert_eq!(molten::workload::plan_job_dag(&job.dag, None)?.stage_order, vec![emit, copy, total]);
     Ok(())
 }
 
@@ -147,17 +147,17 @@ fn shared_diamond_runs_one_producer_and_joins_both_arms() -> TestResult {
     let workspace = test_support::process_workspace("construction_diamond")?;
     let join_path: &[&str] = &["diamond", "root", "join"];
     let job = lower(&inline(DIAMOND, serde_json::json!({"values": [1, 2, 3, 4]}), &[join_path]))?;
-    let emit = molten::job_dag::constructed_node_id(&job, &["diamond", "root", "emit"])?;
-    let left = molten::job_dag::constructed_node_id(&job, &["diamond", "root", "left"])?;
-    let right = molten::job_dag::constructed_node_id(&job, &["diamond", "root", "right"])?;
-    let join = molten::job_dag::constructed_node_id(&job, join_path)?;
+    let emit = molten::workload::constructed_node_id(&job, &["diamond", "root", "emit"])?;
+    let left = molten::workload::constructed_node_id(&job, &["diamond", "root", "left"])?;
+    let right = molten::workload::constructed_node_id(&job, &["diamond", "root", "right"])?;
+    let join = molten::workload::constructed_node_id(&job, join_path)?;
     assert_eq!(job.dag.nodes.len(), 4, "the reused output handle retains one producer");
     let direct = direct_dag(
         vec![
-            molten::job_dag::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
-            molten::job_dag::selected_node_value(&left, "identity-u64", values(&[]))?,
-            molten::job_dag::selected_node_value(&right, "identity-u64", values(&[]))?,
-            molten::job_dag::selected_node_value(&join, "sum-u64", values(&[]))?,
+            molten::workload::selected_node_value(&emit, "source-u64", values(&[1, 2, 3, 4]))?,
+            molten::workload::selected_node_value(&left, "identity-u64", values(&[]))?,
+            molten::workload::selected_node_value(&right, "identity-u64", values(&[]))?,
+            molten::workload::selected_node_value(&join, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&emit, "out", &left, "in")?,
@@ -177,7 +177,7 @@ fn shared_diamond_runs_one_producer_and_joins_both_arms() -> TestResult {
 #[test]
 fn reusable_module_template_instances_stay_distinct() -> TestResult {
     let workspace = test_support::process_workspace("construction_instances")?;
-    let modules = [molten::job_dag::ConstructionModule {
+    let modules = [molten::workload::ConstructionModule {
         logical_id: "stages.ncl",
         source: STAGES,
     }];
@@ -188,16 +188,16 @@ fn reusable_module_template_instances_stay_distinct() -> TestResult {
         parameters: serde_json::json!({"first": [1, 2], "second": [3, 4]}),
         outputs: &[join_path],
     })?;
-    let first = molten::job_dag::constructed_node_id(&job, &["instances", "root", "first", "body"])?;
-    let second = molten::job_dag::constructed_node_id(&job, &["instances", "root", "second", "body"])?;
-    let join = molten::job_dag::constructed_node_id(&job, join_path)?;
+    let first = molten::workload::constructed_node_id(&job, &["instances", "root", "first", "body"])?;
+    let second = molten::workload::constructed_node_id(&job, &["instances", "root", "second", "body"])?;
+    let join = molten::workload::constructed_node_id(&job, join_path)?;
     assert_ne!(first, second, "two instantiations are two occurrences");
     assert_eq!(job.dag.nodes.len(), 3);
     let direct = direct_dag(
         vec![
-            molten::job_dag::selected_node_value(&first, "source-u64", values(&[1, 2]))?,
-            molten::job_dag::selected_node_value(&second, "source-u64", values(&[3, 4]))?,
-            molten::job_dag::selected_node_value(&join, "sum-u64", values(&[]))?,
+            molten::workload::selected_node_value(&first, "source-u64", values(&[1, 2]))?,
+            molten::workload::selected_node_value(&second, "source-u64", values(&[3, 4]))?,
+            molten::workload::selected_node_value(&join, "sum-u64", values(&[]))?,
         ],
         vec![
             data_edge(&first, "out", &join, "in")?,
@@ -214,12 +214,12 @@ fn reusable_module_template_instances_stay_distinct() -> TestResult {
 #[test]
 fn zero_data_sequence_retains_its_dependency() -> TestResult {
     let job = lower(&inline(UNIT_SEQUENCE, serde_json::json!({}), &[]))?;
-    let first = molten::job_dag::constructed_node_id(&job, &["ordered", "root", "z_first", "emit"])?;
-    let later = molten::job_dag::constructed_node_id(&job, &["ordered", "root", "a_later", "emit"])?;
+    let first = molten::workload::constructed_node_id(&job, &["ordered", "root", "z_first", "emit"])?;
+    let later = molten::workload::constructed_node_id(&job, &["ordered", "root", "a_later", "emit"])?;
     assert!(later < first, "identities allocate opposite to the required order");
     assert!(job.projection.edges.is_empty());
     assert_eq!(job.projection.control_edges.len(), 1);
-    assert_eq!(molten::job_dag::plan_job_dag(&job.dag, None)?.stage_order, vec![first, later]);
+    assert_eq!(molten::workload::plan_job_dag(&job.dag, None)?.stage_order, vec![first, later]);
     Ok(())
 }
 
@@ -227,10 +227,10 @@ fn zero_data_sequence_retains_its_dependency() -> TestResult {
 fn constructed_graph_matches_independent_canonical_fixture() -> TestResult {
     let job = lower(&inline(SINGLE, serde_json::json!({}), &[&["single", "root", "emit"]]))?;
     let fixture =
-        SINGLE_FIXTURE.replace("@SOURCE_SIGNATURE@", &molten::job_dag::selected_stage_signature("source-u64")?);
-    let expected = molten::preserves_rail::parse_text(&fixture)?;
+        SINGLE_FIXTURE.replace("@SOURCE_SIGNATURE@", &molten::workload::selected_stage_signature("source-u64")?);
+    let expected = molten::codec::parse_text(&fixture)?;
     assert_eq!(job.dag.value, expected);
-    assert_eq!(job.dag.job_ref, molten::preserves_rail::canonical_hash(&expected)?);
+    assert_eq!(job.dag.job_ref, molten::codec::canonical_hash(&expected)?);
     Ok(())
 }
 
@@ -241,7 +241,7 @@ fn bindings_follow_parameters_modules_and_selected_outputs() -> TestResult {
     let changed = lower(&inline(SEQUENCE, serde_json::json!({"values": [3, 2]}), &[SEQUENCE_TOTAL]))?;
     assert_ne!(base.binding.association, changed.binding.association);
     assert_ne!(base.dag.job_ref, changed.dag.job_ref);
-    let unused = [molten::job_dag::ConstructionModule {
+    let unused = [molten::workload::ConstructionModule {
         logical_id: "unused.ncl",
         source: "null",
     }];

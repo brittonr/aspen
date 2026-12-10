@@ -13,7 +13,7 @@ const VALID_FROM_TICK: u64 = 1;
 const VALID_UNTIL_TICK: u64 = 100;
 const OBSERVED_TICK: u64 = 10;
 
-fn transport_profile() -> crate::error::Result<crate::fabric_transport::Profile> {
+fn transport_profile() -> crate::failures::Result<crate::fabric_transport::Profile> {
     crate::fabric_transport::profile(&crate::fabric_transport::TransportProfile {
         schema: crate::fabric_transport::TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "aspen-qualification-live-raft-iroh-v1".to_string(),
@@ -80,7 +80,7 @@ fn listener_identity_ref(node_id: &str) -> String {
 pub(in crate::capability_qualification::products::control_plane) fn listener_input(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
-) -> crate::error::Result<crate::fabric_transport::ListenerInput> {
+) -> crate::failures::Result<crate::fabric_transport::ListenerInput> {
     Ok(crate::fabric_transport::ListenerInput {
         profile: transport_profile()?,
         protocol: protocol(group),
@@ -108,7 +108,7 @@ pub(in crate::capability_qualification::products::control_plane) fn listener_inp
 /// other static voters, under this listener's own peer context.
 fn admitted_peers(
     node_id: &str,
-) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::AdmittedPeer>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::AdmittedPeer>> {
     super::NODES
         .into_iter()
         .filter(|peer_id| *peer_id != node_id)
@@ -133,7 +133,7 @@ pub(in crate::capability_qualification::products::control_plane) fn client_input
     node_id: &str,
     peer_id: &str,
     endpoint: crate::fabric_transport::Endpoint,
-) -> crate::error::Result<crate::fabric_transport::ClientInput> {
+) -> crate::failures::Result<crate::fabric_transport::ClientInput> {
     let protocol = protocol(group);
     let expected = crate::fabric_transport::ExpectedEndpointBinding {
         profile_id: "aspen-qualification-live-raft-iroh-v1".to_string(),

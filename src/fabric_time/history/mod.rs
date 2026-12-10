@@ -10,10 +10,10 @@ pub struct FixtureRetryInput<'a> {
 
 /// Recompute a fixture retry and reject divergent canonical observations.
 // r[impl molten.audit_f12.validation]
-pub fn replay_fixture_retry(profile: &super::Profile, input: FixtureRetryInput<'_>) -> crate::error::Result<()> {
+pub fn replay_fixture_retry(profile: &super::Profile, input: FixtureRetryInput<'_>) -> crate::failures::Result<()> {
     let actual = super::fixture::retry_events(profile, &input.now, input.attempt, input.policy, input.jitter)?;
     if input.recorded != actual {
-        return Err(crate::error::Failure::invalid_harness("retry replay diverged from recorded delay or deadline"));
+        return Err(crate::failures::Failure::invalid_harness("retry replay diverged from recorded delay or deadline"));
     }
     Ok(())
 }
@@ -30,7 +30,7 @@ pub struct FixtureEntropyInput<'a> {
 #[derive(Debug)]
 pub enum EntropyReplayError {
     /// A recorded event is not decodable capability-bound entropy evidence.
-    Evidence(crate::error::Failure),
+    Evidence(crate::failures::Failure),
     /// The entropy law rejected the replay; a recorded capability reference that differs from the
     /// admitted stream's is `EntropyError::CapabilityMismatch`.
     Entropy(super::EntropyError),
@@ -38,8 +38,8 @@ pub enum EntropyReplayError {
     Diverged { index: usize },
 }
 
-impl From<crate::error::Failure> for EntropyReplayError {
-    fn from(failure: crate::error::Failure) -> Self {
+impl From<crate::failures::Failure> for EntropyReplayError {
+    fn from(failure: crate::failures::Failure) -> Self {
         Self::Evidence(failure)
     }
 }

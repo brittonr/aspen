@@ -31,7 +31,7 @@ fn create_chunk_manifest(dir: &Path) -> ChunkFixture {
     })
     .expect("chunk put");
     let manifest_value = read_preserves_file(&manifest).expect("read manifest");
-    let manifest_ref = molten::preserves_rail::canonical_hash(&manifest_value).expect("manifest ref");
+    let manifest_ref = molten::codec::canonical_hash(&manifest_value).expect("manifest ref");
     run(Top::Verify {
         manifest_ref: manifest_ref.clone(),
         store: store.clone(),
@@ -125,7 +125,7 @@ fn inspect_chunk_index(dir: &Path, fixture: &ChunkFixture) {
         store: fixture.store.clone(),
     })
     .expect("chunk receipt list");
-    let receipt_ref = molten::chunk_store::list_receipt_refs(&fixture.store)
+    let receipt_ref = molten::blocks::list_receipt_refs(&fixture.store)
         .expect("list receipt refs")
         .into_iter()
         .next()

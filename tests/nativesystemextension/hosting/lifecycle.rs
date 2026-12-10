@@ -99,7 +99,7 @@ fn successful_native_ingress_persists_exact_callback_receipt_before_terminal_ing
         .materialize(&receipt.receipt_ref, MAX_VALUE_BYTES)
         .or_fail("persisted exact callback receipt")?;
     assert_eq!(persisted.value_ref, receipt.receipt_ref);
-    assert_eq!(persisted.bytes, molten::preserves_rail::canonical_bytes(&receipt.value)?);
+    assert_eq!(persisted.bytes, molten::codec::canonical_bytes(&receipt.value)?);
     let history = cohort
         .journal
         .lock()

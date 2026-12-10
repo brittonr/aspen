@@ -64,7 +64,7 @@ impl ReplicaDurabilityEffects for DurabilityPort {
     fn persist_rebuild_marker(
         &mut self,
         _rebuild: Option<crate::fabric_consistency::raft::RebuildCause>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         Ok(test_ref("service-rebuild-marker"))
     }
 
@@ -73,7 +73,7 @@ impl ReplicaDurabilityEffects for DurabilityPort {
         _term: u64,
         _voted_for: Option<&str>,
         _is_recovery_required: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         Ok(test_ref("service-hard-state"))
     }
 
@@ -81,15 +81,15 @@ impl ReplicaDurabilityEffects for DurabilityPort {
         &mut self,
         _truncate_from: Option<u64>,
         _entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         Ok(test_ref("service-entries"))
     }
 
-    fn flush_log(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         Ok(test_ref("service-flush"))
     }
 
-    fn persist_commit(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         Ok(test_ref("service-commit"))
     }
 
@@ -98,7 +98,7 @@ impl ReplicaDurabilityEffects for DurabilityPort {
         _snapshot: &ReplicaSnapshot,
         _is_suffix_retained: bool,
         _retained: &crate::fabric_consistency::raft::ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         Ok(test_ref("service-snapshot"))
     }
 }
@@ -113,7 +113,7 @@ impl ReplicaTransportEffects for TransportPort {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
         self.sent = self.sent.saturating_add(envelopes.len());
         self.envelopes.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
-        let results: Vec<crate::error::Result<String>> =
+        let results: Vec<crate::failures::Result<String>> =
             envelopes.iter().map(|_| Ok(test_ref("service-transport"))).collect();
         Box::pin(async move { results })
     }
@@ -126,12 +126,12 @@ pub(super) struct TimePort {
 }
 
 impl ReplicaTimeEffects for TimePort {
-    fn arm_election_timer(&mut self, timer_ref: &str, _arm: ElectionArm) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, timer_ref: &str, _arm: ElectionArm) -> crate::failures::Result<String> {
         self.election_timer_refs.push(timer_ref.to_string());
         Ok(test_ref("service-election-timer"))
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         self.heartbeat_arms += 1;
         Ok(test_ref("service-heartbeat-timer"))
     }
@@ -141,11 +141,11 @@ impl ReplicaTimeEffects for TimePort {
 pub(super) struct ApplicationHandler;
 
 impl CommittedBatchHandler for ApplicationHandler {
-    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::failures::Result<String> {
         Ok(test_ref("service-application-snapshot-handler"))
     }
 
-    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::failures::Result<String> {
         Ok(test_ref("service-application-handler"))
     }
 }

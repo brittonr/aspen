@@ -34,7 +34,7 @@ pub(crate) struct ImportArguments {
 }
 
 fn open(root: &std::path::Path) -> super::Outcome<cap_std::fs::Dir> {
-    cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).map_err(molten::error::Failure::from)
+    cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).map_err(molten::failures::Failure::from)
 }
 
 fn text(bytes: Vec<u8>) -> super::Outcome<String> {
@@ -95,10 +95,10 @@ pub(super) fn import(arguments: &ImportArguments) -> super::Outcome<()> {
     let imported = molten::fabric_consistency::chaoscontrol::conformance::guestbundle::import(&inputs(arguments)?)
         .map_err(super::denied)?;
     // Denied evidence cannot create or mutate a destination ledger.
-    let root = molten::ledger::open_capability_ledger_root(&arguments.ledger)?;
-    let stored = molten::ledger::import_artifact_with_root(&root, &imported.value)?;
+    let root = molten::journal::open_capability_ledger_root(&arguments.ledger)?;
+    let stored = molten::journal::import_artifact_with_root(&root, &imported.value)?;
     if stored.artifact_ref != imported.receipt_ref {
-        return Err(molten::error::Failure::invalid_harness("ChaosControl receipt identity changed during storage"));
+        return Err(molten::failures::Failure::invalid_harness("ChaosControl receipt identity changed during storage"));
     }
     println!(
         "chaoscontrol status={} evidence-class=guest-execution receipt={} execution={} replay={} authority=false",
@@ -126,11 +126,11 @@ fn revalidate(
     let imported =
         molten::fabric_consistency::chaoscontrol::conformance::guestbundle::import(&inputs).map_err(super::denied)?;
     if imported.receipt_ref != receipt_ref {
-        return Err(molten::error::Failure::invalid_harness(
+        return Err(molten::failures::Failure::invalid_harness(
             "ChaosControl guest receipt differs from its retained inputs",
         ));
     }
     let summary: &preserves::IOValue = summary.into();
-    println!("{}", molten::preserves_rail::to_text(summary)?);
+    println!("{}", molten::codec::to_text(summary)?);
     Ok(())
 }

@@ -1,7 +1,7 @@
 const LOG_TAIL_BYTES: usize = 4_096;
 
 /// Failure diagnostics for unit tests only: the tail of every peer log.
-pub(super) fn with_peer_logs(error: crate::error::Failure, directory: &std::path::Path) -> crate::error::Failure {
+pub(super) fn with_peer_logs(error: crate::failures::Failure, directory: &std::path::Path) -> crate::failures::Failure {
     let mut logs = std::fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -15,7 +15,7 @@ pub(super) fn with_peer_logs(error: crate::error::Failure, directory: &std::path
         })
         .collect::<Vec<_>>();
     logs.sort();
-    crate::error::Failure::invalid_harness(format!("{error}\n{}", logs.join("\n")))
+    crate::failures::Failure::invalid_harness(format!("{error}\n{}", logs.join("\n")))
 }
 
 /// One actual run must reproduce the runtime-artifact ref that earlier

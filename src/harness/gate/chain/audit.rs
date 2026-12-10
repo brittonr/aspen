@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn validate_turn_journal_verify_receipt(
     value: &IoValue,
-    chain: &crate::evidence_chain::ChainScope,
+    chain: &crate::lineage::ChainScope,
     link_refs: &[String],
     payload_refs: &[String],
     predicate_receipt_refs: &[String],
@@ -49,7 +49,7 @@ pub(super) fn validate_turn_journal_verify_receipt(
 }
 
 pub(super) fn require_context_ref(
-    context_refs: &[crate::evidence_chain::ChainContextRef],
+    context_refs: &[crate::lineage::ChainContextRef],
     label: &str,
     expected: &str,
 ) -> Result<()> {
@@ -60,10 +60,7 @@ pub(super) fn require_context_ref(
     }
 }
 
-pub(super) fn require_context_ref_kind(
-    context_refs: &[crate::evidence_chain::ChainContextRef],
-    label: &str,
-) -> Result<()> {
+pub(super) fn require_context_ref_kind(context_refs: &[crate::lineage::ChainContextRef], label: &str) -> Result<()> {
     if context_refs.iter().any(|context| context.label == label) {
         Ok(())
     } else {
@@ -266,7 +263,7 @@ pub(super) fn require_core_refs(input: &CoreRefs<'_>) -> Result<()> {
 }
 
 pub(super) fn require_link_context(
-    link: &crate::evidence_chain::ChainLink,
+    link: &crate::lineage::ChainLink,
     report_ref: &str,
     suite_ref: &str,
     final_state_hash: &str,

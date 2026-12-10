@@ -150,7 +150,7 @@ fn admit_frame(
     let protocol = config.transport.protocol.clone().into_descriptor(&profile).unwrap();
     let peer = &config.transport.peers["node-3"];
     let endpoint = crate::fabric_transport::cross_process::parse_endpoint(
-        &crate::preserves_rail::parse_canonical_bytes(&peer.endpoint).unwrap(),
+        &crate::codec::parse_canonical_bytes(&peer.endpoint).unwrap(),
     )
     .unwrap();
     let dial = crate::fabric_transport::admit_endpoint_import(

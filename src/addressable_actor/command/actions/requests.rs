@@ -1,5 +1,5 @@
 use super::*;
-pub(super) fn request(session: &mut super::Session, payload_path: &str) -> crate::error::Result<serde_json::Value> {
+pub(super) fn request(session: &mut super::Session, payload_path: &str) -> crate::failures::Result<serde_json::Value> {
     let bytes = session.root.read(&crate::node_state::RelativePath::parse(payload_path)?, 65_536)?;
     let input = crate::addressable_actor::counter::Add::decode(&bytes)?;
     if input.actor_key_ref != session.member() {
@@ -46,7 +46,7 @@ pub(super) fn prepare_work(
     input: &crate::addressable_actor::counter::Add,
     payload: crate::system_extension::NativeCallbackValue,
     ingress_ref: String,
-) -> crate::error::Result<Option<(crate::node_service_hosting::DeliveryInput, DeliveryToken)>> {
+) -> crate::failures::Result<Option<(crate::node_service_hosting::DeliveryInput, DeliveryToken)>> {
     let member = session.member();
     let native = session.observe()?;
     let service = session
@@ -103,7 +103,7 @@ pub(super) fn submit_work(
     presentation: &crate::system_extension::WorkPresentation,
     payload: &crate::system_extension::NativeCallbackValue,
     phase: crate::system_extension::LifecyclePhase,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if phase == crate::system_extension::LifecyclePhase::Drained {
         session.signing.prepare(&session.owner.actor_submit_dormant_preview(
             member,
@@ -129,7 +129,7 @@ pub(super) fn claim_request(
     session: &mut super::Session,
     input: &crate::addressable_actor::counter::Add,
     payload: &crate::system_extension::NativeCallbackValue,
-) -> crate::error::Result<Option<DeliveryToken>> {
+) -> crate::failures::Result<Option<DeliveryToken>> {
     let item_ref = &payload.value_ref;
     let enqueue = delivery_request(
         session,
@@ -165,7 +165,7 @@ pub(super) fn wake_request(
     ingress: &crate::node_service_hosting::DeliveryInput,
     ack: &DeliveryRequest,
     reason: WakeReason,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let wake_ref = identify_actor_wake(&reason);
     let tick = session.tick;
     let mut consumer = session.consumer()?;
@@ -204,7 +204,7 @@ pub(super) fn complete_request(
     ingress: crate::node_service_hosting::DeliveryInput,
     ack: DeliveryRequest,
     token: DeliveryToken,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     let tick = session.tick;
     session.signing.prepare(&session.owner.delivery_native_commit_preview(
         &ingress.member,

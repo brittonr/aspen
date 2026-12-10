@@ -43,15 +43,15 @@ mod twohost;
 
 fn atomic_value(path: &std::path::Path, value: &preserves::IOValue) -> TestResult {
     let temporary = path.with_extension("pending");
-    std::fs::write(&temporary, molten::preserves_rail::canonical_bytes(value)?)?;
+    std::fs::write(&temporary, molten::codec::canonical_bytes(value)?)?;
     std::fs::rename(temporary, path)?;
     Ok(())
 }
 
 fn read_endpoint(path: &std::path::Path) -> TestResult<molten::fabric_transport::Endpoint> {
     let bytes = std::fs::read(path)?;
-    let value = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
-    assert_eq!(molten::preserves_rail::canonical_bytes(&value)?, bytes);
+    let value = molten::codec::parse_canonical_bytes(&bytes)?;
+    assert_eq!(molten::codec::canonical_bytes(&value)?, bytes);
     Ok(molten::fabric_transport::parse_endpoint(&value)?)
 }
 
@@ -65,10 +65,10 @@ fn assert_native_output(path: &std::path::Path) -> TestResult {
     let bytes = std::fs::read(path)?;
     assert!(!bytes.is_empty());
     assert!(bytes.len() as u64 <= MAX_ARTIFACT_BYTES);
-    let value = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
-    assert_eq!(molten::preserves_rail::canonical_bytes(&value)?, bytes);
+    let value = molten::codec::parse_canonical_bytes(&bytes)?;
+    assert_eq!(molten::codec::canonical_bytes(&value)?, bytes);
     assert!(value.collect_simple_record("fabric-direct-stream-evidence-v1", Some(31)).is_some());
-    let text = molten::preserves_rail::to_text(&value)?;
+    let text = molten::codec::to_text(&value)?;
     assert!(!text.contains(std::str::from_utf8(config::REQUEST)?));
     assert!(!text.contains(std::str::from_utf8(config::RESPONSE)?));
     assert!(!text.contains("service.sock"));

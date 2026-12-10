@@ -182,11 +182,11 @@ pub fn import(expected: &Expected, evidence: &Observed) -> Result<ExternalReceip
         "environment":"onixos-live", "status":status, "verdict":verdict,
         "authority":false, "scope":"exact finite admitted history only",
         "fault_profile":expected.fault.profile, "evidence":evidence});
-    let value = crate::preserves_rail::record("external-live-reliability-receipt-v1", vec![
+    let value = crate::codec::record("external-live-reliability-receipt-v1", vec![
         crate::live_reliability::checker::canonical_value_within(&receipt, EVIDENCE_VALUE_BUDGET)
             .map_err(|_| Issue::Bounds)?,
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value).map_err(|_| Issue::Bounds)?;
+    let receipt_ref = crate::codec::canonical_hash(&value).map_err(|_| Issue::Bounds)?;
     Ok(ExternalReceipt {
         receipt_ref,
         value,
@@ -197,13 +197,13 @@ pub fn import(expected: &Expected, evidence: &Observed) -> Result<ExternalReceip
 
 // r[impl molten.testing.live_reliability_evidence]
 pub fn persist(
-    root: &crate::ledger::CapabilityLedgerRoot,
+    root: &crate::journal::CapabilityLedgerRoot,
     receipt: &ExternalReceipt,
-) -> crate::error::Result<crate::ledger::Import> {
-    if crate::preserves_rail::canonical_hash(&receipt.value)? != receipt.receipt_ref {
-        return Err(crate::error::Failure::invalid_harness("live evidence receipt identity mismatch"));
+) -> crate::failures::Result<crate::journal::Import> {
+    if crate::codec::canonical_hash(&receipt.value)? != receipt.receipt_ref {
+        return Err(crate::failures::Failure::invalid_harness("live evidence receipt identity mismatch"));
     }
-    crate::ledger::import_artifact_with_root(root, &receipt.value)
+    crate::journal::import_artifact_with_root(root, &receipt.value)
 }
 
 /// JSON values in the largest admitted live evidence document, the import receipt, which holds the
@@ -218,7 +218,7 @@ pub const EVIDENCE_VALUE_BUDGET: u64 = molten_reliability_model_core::profile::M
 /// Canonical reference of one admitted live evidence document (a history or checker report).
 pub fn document_ref(value: &serde_json::Value) -> Result<String, String> {
     let value = crate::live_reliability::checker::canonical_value_within(value, EVIDENCE_VALUE_BUDGET)?;
-    crate::preserves_rail::canonical_hash(&value).map_err(|e| e.to_string())
+    crate::codec::canonical_hash(&value).map_err(|e| e.to_string())
 }
 
 /// Allowance for an input's records other than the history and reports: at most 32 identities, 64

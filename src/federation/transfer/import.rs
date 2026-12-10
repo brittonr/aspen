@@ -37,7 +37,7 @@ pub struct LocalGateObservation {
 
 /// Implemented by the owning local artifact/application extension, never the peer.
 pub trait LocalImportAdmissionPort {
-    fn admit(&mut self, gate: Gate, subject: &LocalSubject<'_>) -> crate::error::Result<LocalGateObservation>;
+    fn admit(&mut self, gate: Gate, subject: &LocalSubject<'_>) -> crate::failures::Result<LocalGateObservation>;
 }
 
 pub struct Input<'a> {
@@ -52,8 +52,8 @@ pub struct Input<'a> {
 
 pub struct Ports<'a> {
     pub admission: &'a mut dyn LocalImportAdmissionPort,
-    pub quarantine: &'a crate::chunk_store::CapabilityChunkRoot,
-    pub registry: &'a crate::ledger::CapabilityLedgerRoot,
+    pub quarantine: &'a crate::blocks::CapabilityChunkRoot,
+    pub registry: &'a crate::journal::CapabilityLedgerRoot,
     pub durable: &'a crate::node_state::Scope,
 }
 
@@ -66,8 +66,8 @@ pub struct Outcome {
 /// Checks receiver-plan correlation and reads the quarantined artifact matching the planned head.
 fn verified_artifact(
     input: &Input<'_>,
-    quarantine: &crate::chunk_store::CapabilityChunkRoot,
-) -> crate::error::Result<preserves::IOValue> {
+    quarantine: &crate::blocks::CapabilityChunkRoot,
+) -> crate::failures::Result<preserves::IOValue> {
     if input.dag.receipt.decision != molten_core::dag_sync::DagSyncDecision::Complete
         || input.dag.plan.generation != input.generation
         || input.dag.plan.epoch_ref.as_str() != input.session.session_ref
@@ -83,20 +83,20 @@ fn verified_artifact(
         .iter()
         .find(|entry| entry.head_ref == input.head_ref)
         .ok_or_else(|| invalid("unplanned local import"))?;
-    let manifest = crate::chunk_store::read_manifest_with_root(quarantine, input.manifest_ref)?;
+    let manifest = crate::blocks::read_manifest_with_root(quarantine, input.manifest_ref)?;
     if manifest.total_len != selected.bytes || manifest.total_len > input.bounds.fetch_bytes {
         return Err(invalid("quarantined object exceeds receiver-declared import byte budget"));
     }
-    let read = crate::chunk_store::read_object_with_root(quarantine, input.manifest_ref)?;
-    let artifact = crate::preserves_rail::parse_canonical_bytes(&read.bytes)?;
-    if crate::preserves_rail::canonical_hash(&artifact)? != input.head_ref {
+    let read = crate::blocks::read_object_with_root(quarantine, input.manifest_ref)?;
+    let artifact = crate::codec::parse_canonical_bytes(&read.bytes)?;
+    if crate::codec::canonical_hash(&artifact)? != input.head_ref {
         return Err(invalid("federation import identity differs from receiver plan"));
     }
     Ok(artifact)
 }
 
 // r[impl molten.federated_pull_runtime.receiver_pull]
-pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::error::Result<Outcome> {
+pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::failures::Result<Outcome> {
     let artifact = verified_artifact(input, ports.quarantine)?;
     let verified = molten_core::federation::advance_session(
         input.session,
@@ -129,7 +129,7 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::error::Res
     )
     .map_err(session_error)?;
     let receipt = phase_record("federation-import-complete-v1", input, &admitted.evidence_refs);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt)?;
     let session = molten_core::federation::advance_session(
         &admitted,
         &molten_core::federation::SessionEvent::Committed {
@@ -143,7 +143,7 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::error::Res
     .map_err(session_error)?;
     let intent = phase_record("federation-import-intent-v1", input, &admitted.evidence_refs);
     persist(ports.durable, input.head_ref, "intent", &intent)?;
-    crate::ledger::import_artifact_with_root(ports.registry, &artifact).map_err(|error| {
+    crate::journal::import_artifact_with_root(ports.registry, &artifact).map_err(|error| {
         invalid(&format!("federation import effect failed after durable intent; outcome requires readback: {error}"))
     })?;
     persist(ports.durable, input.head_ref, "complete", &receipt).map_err(|error| {
@@ -159,7 +159,7 @@ pub fn commit_verified(input: &Input<'_>, ports: Ports<'_>) -> crate::error::Res
 fn run_gates(
     port: &mut dyn LocalImportAdmissionPort,
     subject: &LocalSubject<'_>,
-) -> crate::error::Result<molten_core::federation::ImportPrerequisites> {
+) -> crate::failures::Result<molten_core::federation::ImportPrerequisites> {
     let mut refs = Vec::with_capacity(GATES.len());
     for gate in GATES {
         let observation = port.admit(gate, subject)?;
@@ -171,7 +171,7 @@ fn run_gates(
         {
             return Err(invalid("local federation admission gate denied or context drifted"));
         }
-        crate::preserves_rail::validate_content_ref(&observation.evidence_ref)?;
+        crate::codec::validate_content_ref(&observation.evidence_ref)?;
         refs.push(observation.evidence_ref);
     }
     Ok(molten_core::federation::ImportPrerequisites {
@@ -186,12 +186,12 @@ fn run_gates(
 }
 
 fn phase_record(label: &'static str, input: &Input<'_>, evidence: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::record(label, vec![
-        crate::preserves_rail::string(&input.session.session_ref),
-        crate::preserves_rail::u64_value(input.generation),
-        crate::preserves_rail::string(input.head_ref),
-        crate::preserves_rail::string(&input.dag.canonical_receipt.record_ref),
-        crate::preserves_rail::sequence(evidence.iter().map(crate::preserves_rail::string).collect()),
+    crate::codec::record(label, vec![
+        crate::codec::string(&input.session.session_ref),
+        crate::codec::u64_value(input.generation),
+        crate::codec::string(input.head_ref),
+        crate::codec::string(&input.dag.canonical_receipt.record_ref),
+        crate::codec::sequence(evidence.iter().map(crate::codec::string).collect()),
     ])
 }
 fn persist(
@@ -199,14 +199,14 @@ fn persist(
     head: &str,
     phase: &str,
     value: &preserves::IOValue,
-) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(head)?;
+) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(head)?;
     let path = crate::node_state::RelativePath::parse(&format!("federation-{}-{phase}.preserves", &head[7..]))?;
-    scope.write(&path, &crate::preserves_rail::canonical_bytes(value)?)
+    scope.write(&path, &crate::codec::canonical_bytes(value)?)
 }
-fn session_error(issue: molten_core::federation::SessionIssue) -> crate::error::Failure {
+fn session_error(issue: molten_core::federation::SessionIssue) -> crate::failures::Failure {
     invalid(&format!("federation session transition denied: {issue:?}"))
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

@@ -140,7 +140,7 @@ pub(super) fn artifact_identity_receipt_value(
     validate_refs(input.policy_refs, "artifact identity policy ref")?;
     validate_refs(input.provenance_refs, "artifact identity provenance ref")?;
     Ok(record("artifact-identity-receipt-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_IDENTITY_RECEIPT_SCHEMA),
+        string(crate::codec::ARTIFACT_IDENTITY_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
         record("kind", vec![string(input.kind)]),
         record("domain", vec![string(input.identity_domain)]),

@@ -122,10 +122,9 @@ fn inputs() -> (CaptureShellInput, Roots, Revisions) {
     let mut roots = BTreeMap::new();
     let mut revisions = BTreeMap::new();
     for kind in &root_kinds {
-        let value = molten::preserves_rail::record("root-v1", vec![molten::preserves_rail::string(kind.as_str())]);
-        let bytes = molten::preserves_rail::canonical_bytes(&value).expect("root bytes");
-        let root =
-            WorldRootRef::parse(*kind, molten::preserves_rail::content_ref_from_bytes(&bytes)).expect("root ref");
+        let value = molten::codec::record("root-v1", vec![molten::codec::string(kind.as_str())]);
+        let bytes = molten::codec::canonical_bytes(&value).expect("root bytes");
+        let root = WorldRootRef::parse(*kind, molten::codec::content_ref_from_bytes(&bytes)).expect("root ref");
         let fence = RevisionFence::new(*kind, format!("{}-source", kind.as_str()), INITIAL_REVISION).expect("fence");
         revisions.insert(fence.source_id.clone(), RevisionRecheck {
             root_kind: *kind,

@@ -9,15 +9,15 @@ pub(super) fn stale_plan_case(dir: &std::path::Path) -> CliResult<()> {
         label: "stale-plan",
         object_ref: test_ref("retention-stale-object")?,
         object_kind: "artifact",
-        retention_class: molten::retention::CLASS_PUBLIC_ARTIFACT,
-        action: molten::retention::ACTION_DELETE,
+        retention_class: molten::custody::CLASS_PUBLIC_ARTIFACT,
+        action: molten::custody::ACTION_DELETE,
     })?;
     let plan = run_gc_plan_cli(&candidate, "ledger-gc", &dir.join("stale-plan.preserves"))?;
-    molten::retention::pin_object(&root, molten::retention::PinInput {
+    molten::custody::pin_object(&root, molten::custody::PinInput {
         object_ref: candidate.object_ref.clone(),
         object_kind: candidate.object_kind.clone(),
         retention_class: candidate.retention_class.clone(),
-        source: molten::retention::SOURCE_OPERATOR_HOLD.to_string(),
+        source: molten::custody::SOURCE_OPERATOR_HOLD.to_string(),
         reason: "negative CLI stale plan".to_string(),
         owner_ref: candidate.requester_ref.clone(),
         expiry_ref: None,
@@ -35,7 +35,7 @@ pub(super) fn stale_plan_case(dir: &std::path::Path) -> CliResult<()> {
         .arg(&apply_path)
         .output()?;
     assert_success(&output, "retention apply stale plan ref");
-    let receipt = molten::retention::parse_gc_apply(&read_preserves(&apply_path)?)?;
+    let receipt = molten::custody::parse_gc_apply(&read_preserves(&apply_path)?)?;
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.retention_receipt_ref.is_none());
     assert!(receipt.tombstone_ref.is_none());
@@ -47,14 +47,14 @@ pub(super) fn stale_plan_case(dir: &std::path::Path) -> CliResult<()> {
 pub(super) fn missing_apply_case(dir: &std::path::Path) -> CliResult<()> {
     let root = dir.join("missing-apply-ledger");
     let artifact =
-        molten::ledger::import_artifact(&root, &molten::preserves_rail::parse_text("<artifact \"missing-apply\">")?)?;
+        molten::journal::import_artifact(&root, &molten::codec::parse_text("<artifact \"missing-apply\">")?)?;
     let candidate = setup_retention_cli_candidate(CandidateInput {
         root: &root,
         label: "missing-apply",
         object_ref: artifact.artifact_ref.clone(),
         object_kind: &artifact.artifact_kind,
-        retention_class: molten::retention::CLASS_PUBLIC_ARTIFACT,
-        action: molten::retention::ACTION_DELETE,
+        retention_class: molten::custody::CLASS_PUBLIC_ARTIFACT,
+        action: molten::custody::ACTION_DELETE,
     })?;
     let receipt = dir.join("missing-apply-ledger-gc.preserves");
     let mut command = molten_cmd();
@@ -65,21 +65,20 @@ pub(super) fn missing_apply_case(dir: &std::path::Path) -> CliResult<()> {
     assert!(stdout(&output).contains("decision=deny"));
     let receipt_text = std::fs::read_to_string(&receipt)?;
     assert!(receipt_text.contains("retention-gc-execute-apply-missing"));
-    molten::ledger::read_artifact(&root, &candidate.object_ref)?;
+    molten::journal::read_artifact(&root, &candidate.object_ref)?;
     Ok(())
 }
 
 pub(super) fn wrong_apply_case(dir: &std::path::Path) -> CliResult<()> {
     let root = dir.join("wrong-apply-ledger");
-    let artifact =
-        molten::ledger::import_artifact(&root, &molten::preserves_rail::parse_text("<artifact \"wrong-apply\">")?)?;
+    let artifact = molten::journal::import_artifact(&root, &molten::codec::parse_text("<artifact \"wrong-apply\">")?)?;
     let candidate = setup_retention_cli_candidate(CandidateInput {
         root: &root,
         label: "wrong-apply",
         object_ref: artifact.artifact_ref.clone(),
         object_kind: &artifact.artifact_kind,
-        retention_class: molten::retention::CLASS_PUBLIC_ARTIFACT,
-        action: molten::retention::ACTION_DELETE,
+        retention_class: molten::custody::CLASS_PUBLIC_ARTIFACT,
+        action: molten::custody::ACTION_DELETE,
     })?;
     let plan = run_gc_plan_cli(&candidate, "chunk-gc", &dir.join("wrong-plan.preserves"))?;
     let apply_path = dir.join("wrong-apply.preserves");
@@ -92,7 +91,7 @@ pub(super) fn wrong_apply_case(dir: &std::path::Path) -> CliResult<()> {
         .arg(&apply_path)
         .output()?;
     assert_success(&apply_output, "retention apply wrong subsystem plan");
-    let apply = molten::retention::parse_gc_apply(&read_preserves(&apply_path)?)?;
+    let apply = molten::custody::parse_gc_apply(&read_preserves(&apply_path)?)?;
     assert_eq!(apply.decision, "pass");
     let receipt = dir.join("wrong-apply-ledger-gc.preserves");
     let mut command = molten_cmd();
@@ -109,7 +108,7 @@ pub(super) fn wrong_apply_case(dir: &std::path::Path) -> CliResult<()> {
     assert!(stdout(&output).contains("decision=deny"));
     let receipt_text = std::fs::read_to_string(&receipt)?;
     assert!(receipt_text.contains("retention-gc-execute-apply-scope-mismatch"));
-    molten::ledger::read_artifact(&root, &candidate.object_ref)?;
+    molten::journal::read_artifact(&root, &candidate.object_ref)?;
     Ok(())
 }
 
@@ -124,13 +123,13 @@ pub(super) fn audit_case(dir: &std::path::Path) -> CliResult<()> {
         .arg(dir.join("missing-execution-audit.preserves"))
         .output()?;
     assert_failure(&missing, "retention audit missing execution ref");
-    let execution = molten::retention::store_gc_execution_gate(molten::retention::GcExecutionGateInput {
+    let execution = molten::custody::store_gc_execution_gate(molten::custody::GcExecutionGateInput {
         root: &root,
         subsystem: "ledger-gc",
-        action: molten::retention::ACTION_DELETE,
+        action: molten::custody::ACTION_DELETE,
         object_ref: &test_ref("denied-execution-object")?,
         object_kind: "artifact",
-        retention_class: molten::retention::CLASS_PUBLIC_ARTIFACT,
+        retention_class: molten::custody::CLASS_PUBLIC_ARTIFACT,
         apply_ref: None,
     })?;
     let audit_path = dir.join("denied-execution-audit.preserves");
@@ -143,7 +142,7 @@ pub(super) fn audit_case(dir: &std::path::Path) -> CliResult<()> {
         .arg(&audit_path)
         .output()?;
     assert_success(&output, "retention audit denied execution ref");
-    let audit = molten::retention::parse_gc_audit(&read_preserves(&audit_path)?)?;
+    let audit = molten::custody::parse_gc_audit(&read_preserves(&audit_path)?)?;
     assert_eq!(audit.decision, "deny");
     assert!(audit.diagnostics.iter().any(|diagnostic| diagnostic == "retention-gc-audit-apply-missing"));
     assert!(audit.diagnostics.iter().any(|diagnostic| diagnostic == "retention-gc-audit-plan-missing"));
@@ -161,8 +160,8 @@ fn cli_catalog_discovers_gc_audit_chains() -> CliResult<()> {
         label: "catalog-audit",
         object_ref: test_ref("retention-catalog-audit-object")?,
         object_kind: "artifact",
-        retention_class: molten::retention::CLASS_PUBLIC_ARTIFACT,
-        action: molten::retention::ACTION_DELETE,
+        retention_class: molten::custody::CLASS_PUBLIC_ARTIFACT,
+        action: molten::custody::ACTION_DELETE,
     })?;
     let fixture = setup_gc_catalog_fixture(&candidate, "ledger-gc", &dir)?;
 
@@ -191,9 +190,9 @@ pub(super) fn run_explain(
             "--object-kind",
             "artifact",
             "--retention-class",
-            molten::retention::CLASS_PUBLIC_ARTIFACT,
+            molten::custody::CLASS_PUBLIC_ARTIFACT,
             "--action",
-            molten::retention::ACTION_DELETE,
+            molten::custody::ACTION_DELETE,
             "--subsystem",
             "ledger-gc",
             "--out",
@@ -202,14 +201,14 @@ pub(super) fn run_explain(
         .output()?;
     assert_success(&explain_output, "retention explain candidate");
     assert!(stdout(&explain_output).contains("retention explain ref="));
-    let explain = molten::retention::parse_candidate_explain(&read_preserves(&explain_path)?)?;
+    let explain = molten::custody::parse_candidate_explain(&read_preserves(&explain_path)?)?;
     assert_eq!(explain.object_ref, fixture.object_ref);
     assert_eq!(explain.admission_refs.len(), 4);
     assert_eq!(explain.gc_plan_refs, vec![fixture.plan_ref.clone()]);
     assert_eq!(explain.gc_apply_refs, vec![fixture.apply_ref.clone()]);
     assert_eq!(explain.gc_execution_refs, vec![fixture.execution_ref.clone()]);
     assert_eq!(explain.gc_audit_refs, vec![fixture.audit_ref.clone()]);
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&explain_path)?), "retention-candidate-explain");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&explain_path)?), "retention-candidate-explain");
     Ok((explain_path, explain.explain_ref))
 }
 
@@ -232,8 +231,8 @@ pub(super) fn run_bundle(
     assert_success(&bundle_output, "retention bundle export");
     assert!(stderr(&bundle_output).contains("retention bundle ref="));
     let bundle_value = read_preserves(&bundle_dir.join("bundle.preserves"))?;
-    let bundle = molten::retention::parse_candidate_bundle(&bundle_value)?;
-    assert_eq!(molten::ledger::artifact_kind(&bundle_value), "retention-candidate-bundle");
+    let bundle = molten::custody::parse_candidate_bundle(&bundle_value)?;
+    assert_eq!(molten::journal::artifact_kind(&bundle_value), "retention-candidate-bundle");
     assert_eq!(bundle.explain_ref, explain_ref);
     assert_eq!(bundle.artifact_refs.len(), 6);
     assert!(bundle.diagnostics.is_empty());
@@ -248,7 +247,7 @@ pub(super) fn check_profile(
     ledger_root: &std::path::Path,
     bundle_dir: &std::path::Path,
 ) -> CliResult<()> {
-    let bundle_profile = molten::retention::parse_candidate_bundle_profile(&read_preserves(
+    let bundle_profile = molten::custody::parse_candidate_bundle_profile(&read_preserves(
         &bundle_dir.join("bundle-profile.preserves"),
     )?)?;
     assert_eq!(bundle_profile.profile, "public");

@@ -1,7 +1,7 @@
 use super::*;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn receipt(
@@ -37,7 +37,7 @@ fn receipt(
     .expect("original canonical callback receipt");
     crate::system_extension::NativeCallbackValue {
         value_ref: receipt.receipt_ref,
-        bytes: crate::preserves_rail::canonical_bytes(&receipt.value).expect("canonical receipt bytes"),
+        bytes: crate::codec::canonical_bytes(&receipt.value).expect("canonical receipt bytes"),
     }
 }
 

@@ -9,7 +9,7 @@ pub(super) async fn restage(
     runtime: &mut super::Driver,
     binding: &crate::fabric::CanonicalPortBinding,
     effect: &crate::system_extension::TypedEffectRequest,
-) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
     if binding.binding.key.port_id != crate::collaboration_scope::COMMIT_PORT_ID
         || binding.binding.key.version != crate::collaboration_scope::COMMIT_PORT_VERSION
         || effect.operation != crate::collaboration_scope::COMMIT_OPERATION
@@ -26,12 +26,12 @@ pub(super) async fn restage(
         .materialize(&effect.request_ref, crate::collaboration_scope::MAX_RECORD_BYTES)
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Uncertain))?;
     if bytes.value_ref != effect.request_ref
-        || crate::preserves_rail::content_ref_from_bytes(&bytes.bytes) != effect.request_ref
+        || crate::codec::content_ref_from_bytes(&bytes.bytes) != effect.request_ref
         || bytes.bytes.len() as u64 != effect.accounted_bytes
     {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain));
     }
-    let staged = crate::preserves_rail::parse_canonical_bytes(&bytes.bytes)?;
+    let staged = crate::codec::parse_canonical_bytes(&bytes.bytes)?;
     let expected = crate::collaboration_scope::parse_staged_command(&staged)?;
     let value = runtime.application_mut().materialize_command(&expected.command_ref)?;
     let (request, _) = crate::collaboration_scope::command::parse_proposal(&value)?;
@@ -76,7 +76,7 @@ impl super::Driver {
     pub(super) async fn observe_scope(
         &mut self,
         request: crate::collaboration_scope::RequestRef,
-    ) -> crate::error::Result<super::Observation> {
+    ) -> crate::failures::Result<super::Observation> {
         self.application().store.ensure_serving()?;
         let trust = self.authority.trust()?;
         let observation = self.observe_read(&request).await?;
@@ -108,7 +108,7 @@ impl super::Driver {
     pub(super) async fn observe_read(
         &mut self,
         request: &crate::collaboration_scope::RequestRef,
-    ) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaObservation> {
+    ) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaObservation> {
         while self.control.try_recv().is_ok() {}
         self.sender
             .try_send(crate::fabric_consistency::raft::ReplicaEvent::Read {
@@ -140,7 +140,7 @@ impl super::Driver {
         request: &crate::collaboration_scope::RequestRef,
         revocation: &molten_core::nominal::RevocationRef,
         time_profile: &crate::fabric_time::AdmittedTimeProfile,
-    ) -> crate::error::Result<crate::collaboration_scope::CurrentState> {
+    ) -> crate::failures::Result<crate::collaboration_scope::CurrentState> {
         let observation = self.observe_read(request).await?;
         let state = self.application().state_ref().clone();
         self.installation.current_scope(&crate::collaboration_scope::CurrentInput {

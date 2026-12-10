@@ -2,7 +2,7 @@
 
 pub fn export_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleExportInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleExport> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleExport> {
     let ticket = super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let admission = super::peering::parse_control_live_peer_admission(input.peer_admission_value)?;
     let authority = super::issuance::parse_control_authority_grant(input.authority_grant_value)?;
@@ -19,7 +19,7 @@ pub fn export_control_live_workflow_bundle(
         receipt_values: input.receipt_values,
         diagnostics: &diagnostics,
     })?;
-    let bundle_ref = crate::preserves_rail::canonical_hash(&bundle_value)?;
+    let bundle_ref = crate::codec::canonical_hash(&bundle_value)?;
     let bundle = super::artifacts::ControlLiveWorkflowBundle {
         bundle_ref,
         bundle_value,
@@ -40,7 +40,7 @@ pub fn export_control_live_workflow_bundle(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleExport {
         bundle,
         receipt_ref,
@@ -83,17 +83,19 @@ pub(super) fn live_workflow_bundle_binding_diagnostics(
     diagnostics
 }
 
-pub(super) fn live_workflow_bundle_receipt_refs(values: &[&preserves::IOValue]) -> crate::error::Result<Vec<String>> {
+pub(super) fn live_workflow_bundle_receipt_refs(
+    values: &[&preserves::IOValue],
+) -> crate::failures::Result<Vec<String>> {
     let owned_values = values.iter().map(|value| (**value).clone()).collect::<Vec<_>>();
     live_workflow_bundle_receipt_refs_from_values(&owned_values)
 }
 
 pub(super) fn live_workflow_bundle_receipt_refs_from_values(
     values: &[preserves::IOValue],
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut refs = Vec::with_capacity(values.len());
     for value in values {
-        refs.push(crate::preserves_rail::canonical_hash(value)?);
+        refs.push(crate::codec::canonical_hash(value)?);
     }
     Ok(refs)
 }
@@ -101,7 +103,7 @@ pub(super) fn live_workflow_bundle_receipt_refs_from_values(
 pub(super) fn live_workflow_bundle_receipt_diagnostics(values: &[&preserves::IOValue]) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(values.len());
     for value in values {
-        let kind = crate::ledger::artifact_kind(value);
+        let kind = crate::journal::artifact_kind(value);
         if !is_live_workflow_bundle_receipt_kind(kind) {
             diagnostics.push(format!("node control live workflow bundle unsupported receipt kind {kind}"));
         }

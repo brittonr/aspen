@@ -2,9 +2,9 @@ type AdmitLoopback = super::command::sync::AdmitLoopback;
 type AdmitPlan = super::command::sync::AdmitPlan;
 type ExecuteLoopback = super::command::sync::ExecuteLoopback;
 type Loopback = super::command::sync::Loopback;
-type MoltenError = molten::error::Failure;
+type MoltenError = molten::failures::Failure;
 type Plan = super::command::sync::Plan;
-type Result<T> = molten::error::Result<T>;
+type Result<T> = molten::failures::Result<T>;
 
 #[path = "sync/input.rs"]
 mod payload;
@@ -14,7 +14,7 @@ mod input {
 
 pub(crate) fn plan(args: Plan) -> Result<()> {
     let request = input::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &[])?;
-    let plan = molten::job_dag::sync_plan_value(&args.source_registry, &args.target_registry, &request)?;
+    let plan = molten::workload::sync_plan_value(&args.source_registry, &args.target_registry, &request)?;
     super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
     eprintln!(
@@ -32,7 +32,7 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
     let mut evidence_refs = super::io::values_canonical_refs(&provenance_values)?;
     evidence_refs.extend(super::io::values_canonical_refs(&build_verification_values)?);
     let request = input::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &evidence_refs)?;
-    let synced = molten::job_dag::sync_loopback(molten::job_dag::SyncLoopbackInput {
+    let synced = molten::workload::sync_loopback(molten::workload::SyncLoopbackInput {
         source_registry: &args.source_registry,
         target_registry: &args.target_registry,
         request_value: &request,
@@ -63,7 +63,7 @@ pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
         evidence_refs: args.evidence_refs,
         resource_refs: args.resource_refs,
     })?;
-    let plan = molten::job_dag::admission_plan_value(&args.target_registry, &request)?;
+    let plan = molten::workload::admission_plan_value(&args.target_registry, &request)?;
     super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job admission receipt", &plan.receipt_value)?;
     eprintln!(
@@ -88,7 +88,7 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
         evidence_refs: args.evidence_refs,
         resource_refs: args.resource_refs,
     })?;
-    let admitted = molten::job_dag::admission_loopback(&args.target_registry, &request)?;
+    let admitted = molten::workload::admission_loopback(&args.target_registry, &request)?;
     super::io::emit_job_analysis(&admitted.plan.value, args.plan_out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job admission receipt", &admitted.receipt_value)?;
     eprintln!(
@@ -118,7 +118,7 @@ pub(crate) fn execute_loopback(args: ExecuteLoopback) -> Result<()> {
     })?;
     emit_request(args.request_out.as_ref(), &request)?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.target_registry.join("job-chunks"));
-    let executed = molten::job_dag::execution_loopback(molten::job_dag::ExecutionLoopbackInput {
+    let executed = molten::workload::execution_loopback(molten::workload::ExecutionLoopbackInput {
         target_registry: &args.target_registry,
         storage_root: &args.storage,
         cache_root: &args.cache,
@@ -142,28 +142,28 @@ fn missing_admission(args: ExecuteLoopback, error: MoltenError) -> Result<()> {
         resource_refs: args.resource_refs,
     })?;
     emit_request(args.request_out.as_ref(), &request)?;
-    let receipt = molten::job_dag::missing_admission_execution_receipt_value(&request, &error.to_string())?;
+    let receipt = molten::workload::missing_admission_execution_receipt_value(&request, &error.to_string())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job execution receipt", &receipt)?;
     Err(error)
 }
 
 fn emit_request(path: Option<&std::path::PathBuf>, request: &preserves::IOValue) -> Result<()> {
     if let Some(path) = path {
-        super::io::write_file(path, &molten::preserves_rail::to_text(request)?)?;
+        super::io::write_file(path, &molten::codec::to_text(request)?)?;
     }
     Ok(())
 }
 
-fn emit_optional_run(path: Option<&std::path::PathBuf>, run: Option<&molten::job_dag::JobRun>) -> Result<()> {
+fn emit_optional_run(path: Option<&std::path::PathBuf>, run: Option<&molten::workload::JobRun>) -> Result<()> {
     if let Some(run) = run {
-        super::io::write_optional_output(path, &molten::preserves_rail::to_text(&run.output_value)?)?;
+        super::io::write_optional_output(path, &molten::codec::to_text(&run.output_value)?)?;
     }
     Ok(())
 }
 
 fn finish_execution(
     receipt_out: Option<&std::path::PathBuf>,
-    executed: molten::job_dag::JobExecutionLoopback,
+    executed: molten::workload::JobExecutionLoopback,
 ) -> Result<()> {
     super::io::emit_named_receipt(receipt_out, "job execution receipt", &executed.receipt_value)?;
     if executed.decision == "pass" {

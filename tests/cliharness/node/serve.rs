@@ -22,7 +22,7 @@ pub(super) fn import_ticket_and_grant(case: &LiveImportCase<'_>) -> CliResult<()
     assert_success(&ticket, "sender live ticket import");
     assert!(stdout(&ticket).contains("decision=pass"));
     assert_eq!(
-        molten::ledger::artifact_kind(&read_preserves(case.ticket_import)?),
+        molten::journal::artifact_kind(&read_preserves(case.ticket_import)?),
         "node-control-live-ticket-import-receipt"
     );
 
@@ -44,7 +44,7 @@ pub(super) fn import_ticket_and_grant(case: &LiveImportCase<'_>) -> CliResult<()
     assert_success(&grant, "sender authority grant import");
     assert!(stdout(&grant).contains("decision=pass"));
     assert_eq!(
-        molten::ledger::artifact_kind(&read_preserves(case.grant_import)?),
+        molten::journal::artifact_kind(&read_preserves(case.grant_import)?),
         "node-control-authority-grant-import-receipt"
     );
     Ok(())
@@ -144,14 +144,14 @@ fn cli_node_serve_live_iroh_empty_listener_receipt() -> CliResult<()> {
     assert_success(&served, "node serve live listener");
     assert!(stdout(&served).contains("node serve live-iroh"));
     assert_eq!(
-        molten::ledger::artifact_kind(&read_preserves(&listener_receipt)?),
+        molten::journal::artifact_kind(&read_preserves(&listener_receipt)?),
         "node-control-live-listener-receipt"
     );
     assert_eq!(
-        molten::ledger::artifact_kind(&read_preserves(&service_receipt)?),
+        molten::journal::artifact_kind(&read_preserves(&service_receipt)?),
         "node-control-service-run-receipt"
     );
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&live_ticket)?), "node-control-live-ticket");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&live_ticket)?), "node-control-live-ticket");
     Ok(())
 }
 
@@ -188,7 +188,7 @@ fn cli_node_supervisor_policy_fixture_and_serve_receipt() -> CliResult<()> {
             .output()?,
         "node supervisor policy fixture",
     );
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&policy)?), "node-control-supervisor-policy");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&policy)?), "node-control-supervisor-policy");
     let served = source_gated_node_command(trust.as_deref(), &state_root)?
         .args(["test", "node", "serve", "--state-root"])
         .arg(&state_root)
@@ -199,8 +199,8 @@ fn cli_node_supervisor_policy_fixture_and_serve_receipt() -> CliResult<()> {
         .output()?;
     assert_success(&served, "node supervisor serve");
     let service_value = read_preserves(&service_receipt)?;
-    assert_eq!(molten::ledger::artifact_kind(&service_value), "node-control-service-run-receipt");
-    let service_text = molten::preserves_rail::to_text(&service_value)?;
+    assert_eq!(molten::journal::artifact_kind(&service_value), "node-control-service-run-receipt");
+    let service_text = molten::codec::to_text(&service_value)?;
     assert!(service_text.contains("supervisor-policy"));
     assert!(service_text.contains("supervisor-receipts"));
     Ok(())
@@ -260,7 +260,7 @@ fn cli_node_serve_drains_shutdown_request() -> CliResult<()> {
     assert!(stdout(&served).contains("node serve decision=pass"));
     assert!(stdout(&served).contains("stopped=yes"));
     assert_eq!(
-        molten::ledger::artifact_kind(&read_preserves(&service_receipt)?),
+        molten::journal::artifact_kind(&read_preserves(&service_receipt)?),
         "node-control-service-run-receipt"
     );
     Ok(())

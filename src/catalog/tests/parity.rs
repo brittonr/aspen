@@ -2,9 +2,9 @@
 //! API at commit `493563368` for the same fixtures (base `src/parity_capture/catalog.rs`).
 
 use super::support::*;
-use crate::catalog::*;
+use crate::inventory::*;
 
-type Outcome = crate::error::Result<crate::catalog::QueryResult>;
+type Outcome = crate::failures::Result<crate::inventory::QueryResult>;
 
 fn refs(outcome: Outcome) -> (String, String) {
     let result = outcome.expect("catalog query");
@@ -43,7 +43,7 @@ fn view_input(reference: &str, include_payload: bool, redacted: bool) -> ViewInp
 fn empty_registry_results_and_denials_match_capture() {
     let registry = temp_dir("catalog-parity-empty").join("registry");
     std::fs::create_dir_all(&registry).expect("registry");
-    let list = crate::catalog::list(&registry, None, &ListInput {
+    let list = crate::inventory::list(&registry, None, &ListInput {
         kind: None,
         visibility: VisibilityInput::default(),
     });
@@ -52,15 +52,15 @@ fn empty_registry_results_and_denials_match_capture() {
         "51852654130385f32a57a3f2a7e2dc22afe8b8e183365e60bba909b2a53c3491",
     );
     assert_eq!(refs(list), expected);
-    let missing = denial(crate::catalog::view(&registry, None, &view_input(&test_ref("missing"), true, true)));
+    let missing = denial(crate::inventory::view(&registry, None, &view_input(&test_ref("missing"), true, true)));
     assert_eq!(
         missing,
         "invalid harness artifact: catalog ref blake3:04df33141e286bf008ea6921df2d09c3abbb429339bd32020c15328e1e3d95a9 \
          not found in registry and no ledger was supplied"
     );
-    let short = denial(crate::catalog::view(&registry, None, &view_input("abcdef0123", false, false)));
+    let short = denial(crate::inventory::view(&registry, None, &view_input("abcdef0123", false, false)));
     assert_eq!(short, "invalid harness artifact: short id abcdef0123 did not resolve");
-    let empty_prefix = crate::catalog::resolve_short_id(&registry, None, &ShortIdInput {
+    let empty_prefix = crate::inventory::resolve_short_id(&registry, None, &ShortIdInput {
         prefix: String::new(),
         min_length: 8,
         visibility: VisibilityInput::default(),
@@ -104,7 +104,7 @@ fn populated() -> Populated {
     let secret = install_fixture(&registry, "doc", parse_text("<doc <secret \"do-not-render\">>"), &[], &[]);
     let rewrite_deps = std::slice::from_ref(&doc.artifact_ref);
     let rewrite = install_fixture(&registry, "receipt", rewrite_receipt(&doc.artifact_ref), rewrite_deps, &[]);
-    crate::artifacts::set_name_pointer(&registry, &crate::artifacts::SetNamePointerInput {
+    crate::objects::set_name_pointer(&registry, &crate::objects::SetNamePointerInput {
         pointer_kind: "name",
         name: "docs/main",
         artifact_ref: &doc.artifact_ref,
@@ -113,12 +113,12 @@ fn populated() -> Populated {
     })
     .expect("name");
     let ledger = root.join("ledger");
-    crate::ledger::import_artifact(&ledger, &doc.artifact.value).expect("import doc");
+    crate::journal::import_artifact(&ledger, &doc.artifact.value).expect("import doc");
     let chunks = root.join("chunks");
-    let first = crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("put");
-    crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("put");
-    crate::chunk_store::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
-    crate::chunk_store::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
+    let first = crate::blocks::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("put");
+    crate::blocks::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("put");
+    crate::blocks::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
+    crate::blocks::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
     Populated {
         registry,
         ledger,
@@ -132,7 +132,7 @@ fn populated() -> Populated {
 }
 
 fn search(fixture: &Populated, filters: Vec<Filter>) -> Outcome {
-    crate::catalog::search(&fixture.registry, Some(&fixture.ledger), &SearchInput {
+    crate::inventory::search(&fixture.registry, Some(&fixture.ledger), &SearchInput {
         root_refs: Vec::new(),
         include_dependencies: true,
         include_dependents: true,
@@ -143,7 +143,7 @@ fn search(fixture: &Populated, filters: Vec<Filter>) -> Outcome {
 
 fn assert_registry_queries(fixture: &Populated) {
     let (registry, ledger) = (fixture.registry.as_path(), Some(fixture.ledger.as_path()));
-    let listed = crate::catalog::list(registry, None, &ListInput {
+    let listed = crate::inventory::list(registry, None, &ListInput {
         kind: None,
         visibility: VisibilityInput::default(),
     });
@@ -175,28 +175,28 @@ fn assert_registry_queries(fixture: &Populated) {
             ),
         ),
         (
-            crate::catalog::view(registry, ledger, &view_input(&fixture.secret, true, true)),
+            crate::inventory::view(registry, ledger, &view_input(&fixture.secret, true, true)),
             (
                 "948cc4edad2bebb3d1a7976080340c10b92bc0ddc5cd503c7d47c581800fc74c",
                 "a613fb10f9907bfadae813bebd6a71d085c3c3f7ab322e8304b009d37215f6f5",
             ),
         ),
         (
-            crate::catalog::dependencies(registry, ledger, &graph(&fixture.rewrite, true, Vec::new())),
+            crate::inventory::dependencies(registry, ledger, &graph(&fixture.rewrite, true, Vec::new())),
             (
                 "5f5594b540edb410700c146db484be3f949e3db41ec77326bd7a06267778c002",
                 "815d6502217c6772749117e8e85b9951d32b160fe070f4c741e4e85085bcdea1",
             ),
         ),
         (
-            crate::catalog::impact(registry, ledger, &graph(&fixture.schema, true, Vec::new())),
+            crate::inventory::impact(registry, ledger, &graph(&fixture.schema, true, Vec::new())),
             (
                 "64a31df2cb61013adedb2911f6da74607610a97853a080693b2702c12b128082",
                 "48fb3bad0f178ffc5966a4c14add94e63a2f32ec43a21af5a75259d9d983f339",
             ),
         ),
         (
-            crate::catalog::receipts(registry, ledger, &graph(&fixture.doc, false, Vec::new())),
+            crate::inventory::receipts(registry, ledger, &graph(&fixture.doc, false, Vec::new())),
             (
                 "45e4b3227f727c06b0bfd37d6a820c656ed8c3cf9c4028af458589c4ef3ac4c3",
                 "674de158c919b9b1435114659d9c86d20db3949de2b5a3fb82c24b58b60fa9ed",
@@ -230,10 +230,10 @@ fn assert_chunk_and_short_ids(fixture: &Populated) {
         ),
     ];
     for (visibility, (result, receipt)) in cases {
-        let outcome = crate::catalog::chunk_store(&fixture.chunks, &ChunkStoreInput { visibility });
+        let outcome = crate::inventory::chunk_store(&fixture.chunks, &ChunkStoreInput { visibility });
         assert_eq!(refs(outcome), pinned(result, receipt));
     }
-    let resolution = crate::catalog::resolve_short_id(&fixture.registry, Some(&fixture.ledger), &ShortIdInput {
+    let resolution = crate::inventory::resolve_short_id(&fixture.registry, Some(&fixture.ledger), &ShortIdInput {
         prefix: fixture.doc[7..19].to_string(),
         min_length: 8,
         visibility: VisibilityInput::default(),

@@ -13,7 +13,7 @@ struct StageMemo<'a> {
     node: &'a super::JobNode,
     inputs: &'a [super::IoValue],
     cache_root: &'a super::FilePath,
-    key_input: &'a crate::eval_cache::KeyInput,
+    key_input: &'a crate::memo::KeyInput,
     key_ref: &'a str,
 }
 
@@ -23,7 +23,7 @@ pub(super) fn refs_for_values(values: &[super::IoValue]) -> super::Result<Vec<St
     for value in values {
         super::fields::push_bounded(
             &mut refs,
-            crate::preserves_rail::canonical_hash(value)?,
+            crate::codec::canonical_hash(value)?,
             super::fields::MAX_JOB_REFS,
             "job value refs",
         )?;
@@ -41,7 +41,7 @@ fn parse_cached_stage_output(value: &super::IoValue) -> super::Result<Vec<super:
     for item in items.iter() {
         super::fields::push_bounded(
             &mut values,
-            crate::preserves_rail::value_to_iovalue(item),
+            crate::codec::value_to_iovalue(item),
             super::fields::MAX_JOB_STAGE_VALUES,
             label,
         )?;
@@ -51,9 +51,9 @@ fn parse_cached_stage_output(value: &super::IoValue) -> super::Result<Vec<super:
 
 /// The tool ref every stage memo key binds: the job runner's name and `JOB_TOOL_VERSION`.
 pub(super) fn job_tool_ref() -> super::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-dag-tool-v1", vec![
-        crate::preserves_rail::string("molten-job-dag"),
-        crate::preserves_rail::string(JOB_TOOL_VERSION),
+    crate::codec::canonical_hash(&crate::codec::record("job-dag-tool-v1", vec![
+        crate::codec::string("molten-job-dag"),
+        crate::codec::string(JOB_TOOL_VERSION),
     ]))
 }
 
@@ -111,13 +111,13 @@ fn stage_input_ref(
     stage_artifact_ref: &str,
     inputs: &[super::IoValue],
 ) -> super::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-stage-input-v1", vec![
-        crate::preserves_rail::record("job", vec![crate::preserves_rail::string(&dag.job_ref)]),
-        crate::preserves_rail::record("request", vec![crate::preserves_rail::string(&request.request_ref)]),
-        crate::preserves_rail::record("stage", vec![crate::preserves_rail::string(&node.id)]),
-        crate::preserves_rail::record("stage-artifact", vec![crate::preserves_rail::string(stage_artifact_ref)]),
-        crate::preserves_rail::record("inputs", vec![crate::preserves_rail::sequence(inputs.to_vec())]),
-        crate::preserves_rail::record("config", vec![node.config.clone()]),
+    crate::codec::canonical_hash(&crate::codec::record("job-stage-input-v1", vec![
+        crate::codec::record("job", vec![crate::codec::string(&dag.job_ref)]),
+        crate::codec::record("request", vec![crate::codec::string(&request.request_ref)]),
+        crate::codec::record("stage", vec![crate::codec::string(&node.id)]),
+        crate::codec::record("stage-artifact", vec![crate::codec::string(stage_artifact_ref)]),
+        crate::codec::record("inputs", vec![crate::codec::sequence(inputs.to_vec())]),
+        crate::codec::record("config", vec![node.config.clone()]),
     ]))
 }
 
@@ -137,7 +137,7 @@ fn assumption_refs(
     assumptions.extend(dag.schema_refs.iter().cloned());
     assumptions.extend(node.effect_manifest_refs.iter().cloned());
     assumptions.extend(request.seed_config_ref.iter().cloned());
-    assumptions.push(crate::preserves_rail::canonical_hash(&node.config)?);
+    assumptions.push(crate::codec::canonical_hash(&node.config)?);
     Ok(super::fields::sorted_unique(&assumptions))
 }
 
@@ -146,17 +146,17 @@ pub(super) fn stage_cache_key_input(
     request: &super::JobOutputRequest,
     node: &super::JobNode,
     inputs: &[super::IoValue],
-) -> super::Result<crate::eval_cache::KeyInput> {
+) -> super::Result<crate::memo::KeyInput> {
     let input_refs = refs_for_values(inputs)?;
     let stage_artifact_ref = stage_signature_ref(dag, node)?;
     let dependency_refs = dependency_refs(dag, request, node, &stage_artifact_ref, input_refs)?;
     let dependency_closure_hash =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-stage-dependency-closure", vec![
+        crate::codec::canonical_hash(&crate::codec::record("job-stage-dependency-closure", vec![
             super::fields::refs_sequence(&dependency_refs),
         ]))?;
     let input_ref = stage_input_ref(dag, request, node, &stage_artifact_ref, inputs)?;
     let assumption_refs = assumption_refs(dag, request, node)?;
-    Ok(crate::eval_cache::KeyInput {
+    Ok(crate::memo::KeyInput {
         operation: super::JOB_CACHE_OPERATION.to_string(),
         version: "v1".to_string(),
         input_ref,
@@ -173,21 +173,21 @@ pub(super) fn stage_cache_key_input(
         tool_ref: job_tool_ref()?,
         tool_version: JOB_TOOL_VERSION.to_string(),
         assumption_refs,
-        ..crate::eval_cache::KeyInput::default()
+        ..crate::memo::KeyInput::default()
     })
 }
 
 fn stage_memo_hit(input: &StageMemo<'_>) -> super::Result<Option<super::JobStageRun>> {
     let policy_refs = super::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
-    let lookup = crate::eval_cache::GetInput {
+    let lookup = crate::memo::GetInput {
         current_policy_refs: policy_refs.clone(),
         current_handler_profile_ref: input.request.handler_profile_ref.clone(),
         current_capability_refs: Vec::new(),
         current_revocation_refs: Vec::new(),
         semantic: true,
-        ..crate::eval_cache::GetInput::default()
+        ..crate::memo::GetInput::default()
     };
-    let Ok(hit) = crate::eval_cache::get(input.cache_root, input.key_ref, &lookup) else {
+    let Ok(hit) = crate::memo::get(input.cache_root, input.key_ref, &lookup) else {
         return Ok(None);
     };
     let Some(output) = hit.output else {
@@ -198,7 +198,7 @@ fn stage_memo_hit(input: &StageMemo<'_>) -> super::Result<Option<super::JobStage
         super::validate_selected_outputs(input.node, &output_values)?;
     }
     let output_refs = refs_for_values(&output_values)?;
-    let cache_ref = crate::preserves_rail::canonical_hash(&hit.receipt_value)?;
+    let cache_ref = crate::codec::canonical_hash(&hit.receipt_value)?;
     let receipt_value = super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
         operation: "memo-hit",
         decision: "pass",
@@ -228,24 +228,24 @@ fn stage_memo_hit(input: &StageMemo<'_>) -> super::Result<Option<super::JobStage
 }
 
 fn stage_memo_store(input: &StageMemo<'_>, stage: super::JobStageRun) -> super::Result<super::JobStageRun> {
-    let stage_output = crate::preserves_rail::sequence(stage.output_values.clone());
+    let stage_output = crate::codec::sequence(stage.output_values.clone());
     let policy_refs = super::topology::combined_policy_refs(input.dag, input.request, Some(input.node));
     let tier = if policy_refs.is_empty() {
-        crate::eval_cache::TIER_PURE
+        crate::memo::TIER_PURE
     } else {
-        crate::eval_cache::TIER_POLICY_CURRENT
+        crate::memo::TIER_POLICY_CURRENT
     };
-    let stage_receipt_ref = crate::preserves_rail::canonical_hash(&stage.receipt_value)?;
-    let cache_put = crate::eval_cache::put(input.cache_root, input.key_input, &crate::eval_cache::ValueInput {
+    let stage_receipt_ref = crate::codec::canonical_hash(&stage.receipt_value)?;
+    let cache_put = crate::memo::put(input.cache_root, input.key_input, &crate::memo::ValueInput {
         tier: tier.to_string(),
-        status: crate::eval_cache::STATUS_PASS.to_string(),
+        status: crate::memo::STATUS_PASS.to_string(),
         output: Some(stage_output),
         dependency_refs: input.key_input.dependency_refs.clone(),
         policy_refs: policy_refs.clone(),
         evidence_refs: vec![stage_receipt_ref.clone()],
         diagnostics: Vec::new(),
     })?;
-    let cache_ref = crate::preserves_rail::canonical_hash(&cache_put.receipt_value)?;
+    let cache_ref = crate::codec::canonical_hash(&cache_put.receipt_value)?;
     let evidence_refs = vec![stage_receipt_ref, cache_ref.clone()];
     let receipt_value = super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
         operation: "stage",
@@ -278,8 +278,8 @@ pub(super) fn run_stage_with_cache(
 ) -> super::Result<super::JobStageRun> {
     let is_cacheable = node.kind != "materialize";
     let key_input = stage_cache_key_input(dag, request, node, inputs)?;
-    let key_value = crate::eval_cache::key_value(&key_input)?;
-    let key = crate::eval_cache::parse_key(&key_value)?;
+    let key_value = crate::memo::key_value(&key_input)?;
+    let key = crate::memo::parse_key(&key_value)?;
     let memo = StageMemo {
         dag,
         request,

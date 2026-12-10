@@ -36,7 +36,7 @@ const EVENT_STOP: &str = "stop";
 const EVENT_FAILURE: &str = "failure";
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn refs(label: &str) -> Vec<String> {
@@ -44,19 +44,19 @@ fn refs(label: &str) -> Vec<String> {
 }
 
 fn field_string(label: &'static str, value: &str) -> preserves::IOValue {
-    crate::preserves_rail::record(label, vec![crate::preserves_rail::string(value)])
+    crate::codec::record(label, vec![crate::codec::string(value)])
 }
 
 /// The shell's pre-extraction `<node-control-service-fsm-state-v1 ...>` identity of a fresh state.
 fn state_ref(name: &str, startup: Option<&str>, lock: Option<&str>) -> String {
-    let value = crate::preserves_rail::record("node-control-service-fsm-state-v1", vec![
+    let value = crate::codec::record("node-control-service-fsm-state-v1", vec![
         field_string("state", name),
         field_string("startup", startup.unwrap_or("none")),
         field_string("service-lock", lock.unwrap_or("none")),
         field_string("heartbeat-count", "0"),
         field_string("restart-count", "0"),
     ]);
-    crate::preserves_rail::canonical_hash(&value).expect("state ref")
+    crate::codec::canonical_hash(&value).expect("state ref")
 }
 
 fn state(name: &str, startup: Option<String>, lock: Option<String>) -> State {
@@ -106,7 +106,7 @@ fn facade_transitions_keep_their_pre_extraction_iovalue_refs() {
         assert_eq!(transition.next_state_ref, *next, "{label} next state");
         assert_eq!(transition.transition_ref, *transition_ref, "{label} transition");
         assert_eq!(transition.decision, *decision, "{label} decision");
-        let value_ref = crate::preserves_rail::canonical_hash(&transition.value).expect("value ref");
+        let value_ref = crate::codec::canonical_hash(&transition.value).expect("value ref");
         assert_eq!(value_ref, *transition_ref, "{label} IOValue bytes");
     }
 }
@@ -119,7 +119,7 @@ fn facade_rejections_keep_their_pre_extraction_failures() {
     for ((label, state, event), (expected_label, message)) in cases.iter().zip(REJECTIONS) {
         assert_eq!(label, expected_label);
         let error = evaluate_transition(state, event).expect_err(label);
-        assert!(matches!(error, crate::error::Failure::InvalidHarness(_)), "{label} class");
+        assert!(matches!(error, crate::failures::Failure::InvalidHarness(_)), "{label} class");
         // The shell rendered its `InvalidHarness` failure with this prefix before extraction.
         assert_eq!(error.to_string(), format!("invalid harness artifact: {message}"), "{label} message");
     }

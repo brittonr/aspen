@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn gc_rejects_drift_after_apply_before_removal() {
     let root = temp_dir("ledger-execution-drift");
-    let artifact = crate::preserves_rail::parse_text("<example \"drift\">").expect("parse artifact");
+    let artifact = crate::codec::parse_text("<example \"drift\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     let retention_class = retention_class(&imported.artifact_kind);
     let retention_evidence = retention_evidence(
@@ -12,7 +12,7 @@ fn gc_rejects_drift_after_apply_before_removal() {
         &imported.artifact_ref,
         &imported.artifact_kind,
         retention_class,
-        crate::retention::ACTION_DELETE,
+        crate::custody::ACTION_DELETE,
     );
     let apply_refs = vec![apply_ref_for(
         &root,
@@ -22,11 +22,11 @@ fn gc_rejects_drift_after_apply_before_removal() {
         retention_class,
         &retention_evidence,
     )];
-    crate::retention::pin_object(&root, crate::retention::PinInput {
+    crate::custody::pin_object(&root, crate::custody::PinInput {
         object_ref: imported.artifact_ref.clone(),
         object_kind: imported.artifact_kind.clone(),
         retention_class: retention_class.to_string(),
-        source: crate::retention::SOURCE_OPERATOR_HOLD.to_string(),
+        source: crate::custody::SOURCE_OPERATOR_HOLD.to_string(),
         reason: "post-apply drift".to_string(),
         owner_ref: test_ref("owner", "drift"),
         expiry_ref: None,
@@ -50,7 +50,7 @@ fn gc_rejects_drift_after_apply_before_removal() {
 #[test]
 fn detects_corrupted_content_bytes() {
     let root = temp_dir("ledger-corrupt");
-    let artifact = crate::preserves_rail::parse_text("<example \"ok\">").expect("parse artifact");
+    let artifact = crate::codec::parse_text("<example \"ok\">").expect("parse artifact");
     let imported = import_artifact(&root, &artifact).expect("import artifact");
     std::fs::write(content_path(&root, &imported.artifact_ref).expect("content path"), b"not preserves")
         .expect("corrupt artifact");
@@ -68,7 +68,7 @@ pub(super) fn add_peer_gate(
     label: &str,
     imported: &Import,
     retention_class: &str,
-    evidence: &mut crate::retention::DestructiveEvidence,
+    evidence: &mut crate::custody::DestructiveEvidence,
 ) -> PeerCase {
     let peer = PeerCase {
         peer: test_ref("remote-peer", label),
@@ -78,13 +78,13 @@ pub(super) fn add_peer_gate(
     evidence.remote_refs = vec![peer.remote.clone()];
     evidence.remote_gc_refs = vec![store_admission(
         root,
-        crate::retention::ADMISSION_KIND_REMOTE_GC,
+        crate::custody::ADMISSION_KIND_REMOTE_GC,
         label,
         evidence.requester_ref.as_deref().expect("requester"),
         &imported.artifact_ref,
         &imported.artifact_kind,
         retention_class,
-        crate::retention::ACTION_DELETE,
+        crate::custody::ACTION_DELETE,
         &evidence.remote_refs,
         true,
     )];
@@ -95,17 +95,17 @@ pub(super) fn store_peer_pass(
     root: &std::path::Path,
     imported: &Import,
     retention_class: &str,
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
     peer: &PeerCase,
 ) -> String {
-    crate::retention::store_remote_gc_clearance(root, &crate::retention::RemoteGcClearanceInput {
+    crate::custody::store_remote_gc_clearance(root, &crate::custody::RemoteGcClearanceInput {
         decision: "pass",
         requester_ref: evidence.requester_ref.as_deref().expect("requester"),
         peer_ref: &peer.peer,
         object_ref: &imported.artifact_ref,
         object_kind: &imported.artifact_kind,
         retention_class,
-        action: crate::retention::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
         remote_ref: &peer.remote,
         policy_ref: &evidence.policy_refs[0],
         authority_ref: &evidence.authority_refs[0],
@@ -125,19 +125,19 @@ pub(super) fn apply_ref_for(
     object_ref: &str,
     object_kind: &str,
     retention_class: &str,
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
 ) -> String {
-    let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+    let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root,
         subsystem,
         object_ref,
         object_kind,
         retention_class,
-        action: crate::retention::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
         evidence,
     })
     .expect("store ledger GC plan");
-    crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+    crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
         root,
         plan_ref: &plan.plan_ref,
     })
@@ -152,11 +152,11 @@ pub(super) fn retention_evidence(
     object_kind: &str,
     retention_class: &str,
     action: &str,
-) -> crate::retention::DestructiveEvidence {
+) -> crate::custody::DestructiveEvidence {
     let requester_ref = test_ref("requester", label);
     let policy_refs = vec![store_admission(
         root,
-        crate::retention::ADMISSION_KIND_POLICY,
+        crate::custody::ADMISSION_KIND_POLICY,
         label,
         &requester_ref,
         object_ref,
@@ -168,7 +168,7 @@ pub(super) fn retention_evidence(
     )];
     let authority_refs = vec![store_admission(
         root,
-        crate::retention::ADMISSION_KIND_AUTHORITY,
+        crate::custody::ADMISSION_KIND_AUTHORITY,
         label,
         &requester_ref,
         object_ref,
@@ -180,7 +180,7 @@ pub(super) fn retention_evidence(
     )];
     let evidence_refs = vec![store_admission(
         root,
-        crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
         label,
         &requester_ref,
         object_ref,
@@ -192,7 +192,7 @@ pub(super) fn retention_evidence(
     )];
     let reference_index_refs = vec![store_admission(
         root,
-        crate::retention::ADMISSION_KIND_REFERENCE_INDEX,
+        crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
         label,
         &requester_ref,
         object_ref,
@@ -202,7 +202,7 @@ pub(super) fn retention_evidence(
         &[],
         true,
     )];
-    crate::retention::DestructiveEvidence {
+    crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,
         authority_refs,
@@ -224,7 +224,7 @@ pub(super) fn retention_evidence_without_authority(
     object_kind: &str,
     retention_class: &str,
     action: &str,
-) -> crate::retention::DestructiveEvidence {
+) -> crate::custody::DestructiveEvidence {
     let mut evidence = retention_evidence(root, label, object_ref, object_kind, retention_class, action);
     evidence.authority_refs.clear();
     evidence
@@ -237,7 +237,7 @@ pub(super) fn retention_evidence_without_policy_evidence(
     object_kind: &str,
     retention_class: &str,
     action: &str,
-) -> crate::retention::DestructiveEvidence {
+) -> crate::custody::DestructiveEvidence {
     let mut evidence = retention_evidence(root, label, object_ref, object_kind, retention_class, action);
     evidence.policy_refs.clear();
     evidence.evidence_refs.clear();
@@ -256,7 +256,7 @@ fn store_admission(
     remote_refs: &[String],
     is_reference_index_complete: bool,
 ) -> String {
-    crate::retention::store_evidence_admission(root, &crate::retention::EvidenceAdmissionInput {
+    crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
         requester_ref,
@@ -277,9 +277,9 @@ fn store_admission(
 }
 
 pub(super) fn test_ref(kind: &str, label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("ledger-test-ref", vec![
-        crate::preserves_rail::string(kind),
-        crate::preserves_rail::string(label),
+    crate::codec::canonical_hash(&crate::codec::record("ledger-test-ref", vec![
+        crate::codec::string(kind),
+        crate::codec::string(label),
     ]))
     .expect("ledger test ref")
 }

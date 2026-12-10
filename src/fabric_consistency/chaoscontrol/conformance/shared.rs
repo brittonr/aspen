@@ -51,10 +51,10 @@ impl std::error::Error for BoundaryIssue {}
 
 /// Canonical corpus identity shared by both evidence profiles.
 pub fn corpus_ref() -> Result<String, BoundaryIssue> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(CORPUS_RECORD_LABEL, vec![
-        crate::preserves_rail::string(crate::fabric_simulation::bounded_client::CLIENT_SCHEMA),
-        crate::preserves_rail::string(crate::fabric_simulation::bounded_client::NATIVE_PROFILE),
-        crate::preserves_rail::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
+    crate::codec::canonical_hash(&crate::codec::record(CORPUS_RECORD_LABEL, vec![
+        crate::codec::string(crate::fabric_simulation::bounded_client::CLIENT_SCHEMA),
+        crate::codec::string(crate::fabric_simulation::bounded_client::NATIVE_PROFILE),
+        crate::codec::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
     ]))
     .map_err(|_| BoundaryIssue::Corpus)
 }

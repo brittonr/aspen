@@ -36,30 +36,9 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
-/// use, as the root crate's `compat_module!` facade does.
-macro_rules! compat_module {
-    ($name:ident, $target:ident) => {
-        pub mod $name {
-            pub use super::$target::*;
-        }
-    };
-}
-
-#[doc(hidden)]
 pub mod extension;
 pub mod failure;
-#[doc(hidden)]
 pub mod inventory;
-#[doc(hidden)]
 pub mod migrations;
-#[doc(hidden)]
 pub mod peering;
-#[doc(hidden)]
 pub mod vault;
-
-compat_module!(catalog, inventory);
-compat_module!(peer, peering);
-compat_module!(plugin, extension);
-compat_module!(secrets, vault);
-compat_module!(upgrades, migrations);

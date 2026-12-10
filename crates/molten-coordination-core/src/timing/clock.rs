@@ -1,10 +1,10 @@
 //! Committed coordination clock basis transitions (clock epoch changes).
 
+use crate::chronology::CoordinationClockPort;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::registry::CommandScreen;
-use crate::time::CoordinationClockPort;
+use crate::roster::CommandScreen;
 
 const COORDINATION_CLOCK_TRANSITION_SCHEMA: &str = "molten.coordination.clock-transition.v1";
 const COORDINATION_CLOCK_NAMESPACE: &str = "coordination:clock";
@@ -17,9 +17,9 @@ pub struct CoordinationClockTransition {
     pub transition_ref: String,
     /// The retiring basis and its ticks at the shared reading (the last committed sample if the
     /// retiring clock no longer reads, as after a restart).
-    pub from: crate::time::CoordinationTimeSample,
+    pub from: crate::chronology::CoordinationTimeSample,
     /// The new basis and its ticks at that same reading: the start of the new basis.
-    pub to: crate::time::CoordinationTimeSample,
+    pub to: crate::chronology::CoordinationTimeSample,
     pub before_state_ref: String,
     pub after_state_ref: String,
     pub raft_commit_ref: String,
@@ -28,21 +28,21 @@ pub struct CoordinationClockTransition {
 }
 
 fn admit_transition(
-    state: &crate::state::CoordinationState,
+    state: &crate::committed::CoordinationState,
     next_time_basis_ref: &str,
     authority_refs: &[String],
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     if next_time_basis_ref == state.time_basis_ref {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "coordination clock is already on the committed time basis; a clock transition needs a new basis",
         ));
     }
     if authority_refs.is_empty() {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "coordination clock transition requires authority evidence",
         ));
     }
-    crate::refs::validate_refs(authority_refs, "coordination clock transition authority ref")
+    crate::refcheck::validate_refs(authority_refs, "coordination clock transition authority ref")
 }
 
 /// The next clock of a basis transition, with the shell's proof that it admitted that clock: a
@@ -59,23 +59,23 @@ pub struct AdmittedClock<C: CoordinationClockPort> {
 /// re-anchored with its remaining TTL, fencing state is preserved, and the transition commits
 /// through the control registry before the clock is installed.
 pub fn commit_clock_transition<C: CoordinationClockPort>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     next: AdmittedClock<C>,
     authority_refs: &[String],
     read_shared: impl FnOnce(
         &C,
-        &crate::state::CoordinationState,
+        &crate::committed::CoordinationState,
         &C,
-    ) -> core::result::Result<crate::time::SharedClockReading, C::Error>,
+    ) -> core::result::Result<crate::chronology::SharedClockReading, C::Error>,
     screen: &dyn CommandScreen,
-) -> core::result::Result<CoordinationClockTransition, crate::runtime::RuntimeError<C::Error>> {
+) -> core::result::Result<CoordinationClockTransition, crate::machine::RuntimeError<C::Error>> {
     let AdmittedClock { clock, admission: _ } = next;
     admit_transition(&runtime.state, clock.time_basis_ref(), authority_refs)?;
-    let reading = read_shared(runtime.clock(), &runtime.state, &clock).map_err(crate::runtime::RuntimeError::Clock)?;
-    let (from, to) = crate::time::clock_transition_samples(&runtime.state, clock.time_basis_ref(), reading)?;
-    let after_state = crate::time::rebase_coordination_time(&runtime.state, &from, &to)?;
-    let before_snapshot = crate::snapshot::snapshot_from_state(&runtime.state)?;
-    let after_snapshot = crate::snapshot::snapshot_from_state(&after_state)?;
+    let reading = read_shared(runtime.clock(), &runtime.state, &clock).map_err(crate::machine::RuntimeError::Clock)?;
+    let (from, to) = crate::chronology::clock_transition_samples(&runtime.state, clock.time_basis_ref(), reading)?;
+    let after_state = crate::chronology::rebase_coordination_time(&runtime.state, &from, &to)?;
+    let before_snapshot = crate::capture::snapshot_from_state(&runtime.state)?;
+    let after_snapshot = crate::capture::snapshot_from_state(&after_state)?;
     let value = coordination_clock_transition_value(&from, &to, &before_snapshot.state_ref, &after_snapshot.state_ref)?;
     let transition_ref = crate::values::canonical_hash(&value);
     let proposal =
@@ -108,19 +108,19 @@ pub fn commit_clock_transition<C: CoordinationClockPort>(
 }
 
 fn propose_clock_transition<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     transition_ref: &str,
     before_state_ref: &str,
     authority_refs: &[String],
     screen: &dyn CommandScreen,
-) -> crate::error::Result<crate::registry::ControlRegistryProposal> {
-    let command = crate::registry::control_registry_command_value(&crate::registry::ControlRegistryCommandInput {
+) -> crate::denial::Result<crate::roster::ControlRegistryProposal> {
+    let command = crate::roster::control_registry_command_value(&crate::roster::ControlRegistryCommandInput {
         operation: "set-coordination-state".to_owned(),
         namespace: COORDINATION_CLOCK_NAMESPACE.to_owned(),
         name: COORDINATION_CLOCK_REGISTRY_NAME.to_owned(),
         target_ref: Some(transition_ref.to_owned()),
     })?;
-    let envelope = crate::registry::raft_command_envelope_value(&crate::registry::RaftCommandEnvelopeInput {
+    let envelope = crate::roster::raft_command_envelope_value(&crate::roster::RaftCommandEnvelopeInput {
         group_ref: runtime.raft.manifest.manifest_ref.clone(),
         client_session: COORDINATION_CLOCK_SESSION.to_owned(),
         sequence: runtime.next_sequence,
@@ -130,19 +130,19 @@ fn propose_clock_transition<C>(
         resource_refs: runtime.manifest.resource_refs.clone(),
         evidence_refs: vec![before_state_ref.to_owned(), transition_ref.to_owned()],
     })?;
-    Ok(crate::registry::propose_control_registry_command(&mut runtime.raft, &envelope, screen)?)
+    Ok(crate::roster::propose_control_registry_command(&mut runtime.raft, &envelope, screen)?)
 }
 
 fn coordination_clock_transition_value(
-    from: &crate::time::CoordinationTimeSample,
-    to: &crate::time::CoordinationTimeSample,
+    from: &crate::chronology::CoordinationTimeSample,
+    to: &crate::chronology::CoordinationTimeSample,
     before_state_ref: &str,
     after_state_ref: &str,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::refs::validate_ref(&from.time_basis_ref, "coordination clock transition from basis ref")?;
-    crate::refs::validate_ref(&to.time_basis_ref, "coordination clock transition to basis ref")?;
-    crate::refs::validate_ref(before_state_ref, "coordination clock transition before state ref")?;
-    crate::refs::validate_ref(after_state_ref, "coordination clock transition after state ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::refcheck::validate_ref(&from.time_basis_ref, "coordination clock transition from basis ref")?;
+    crate::refcheck::validate_ref(&to.time_basis_ref, "coordination clock transition to basis ref")?;
+    crate::refcheck::validate_ref(before_state_ref, "coordination clock transition before state ref")?;
+    crate::refcheck::validate_ref(after_state_ref, "coordination clock transition after state ref")?;
     Ok(molten_preserves_core::build::record("coordination-clock-transition-v1", vec![
         molten_preserves_core::build::string(COORDINATION_CLOCK_TRANSITION_SCHEMA),
         molten_preserves_core::build::record("from", vec![

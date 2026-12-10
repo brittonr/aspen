@@ -2,7 +2,7 @@
 
 use super::checks::*;
 use super::model::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

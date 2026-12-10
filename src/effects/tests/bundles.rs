@@ -33,7 +33,7 @@ fn seed() -> Seed {
         evidence_refs: vec![fake_ref("binding-evidence")],
     })
     .expect("binding");
-    let binding_ref = crate::preserves_rail::canonical_hash(&binding).expect("binding ref");
+    let binding_ref = crate::codec::canonical_hash(&binding).expect("binding ref");
     Seed {
         scope,
         policy_ref,
@@ -86,8 +86,8 @@ fn check_profile(bundle: &Bundle) {
         scope: bundle.seed.scope.clone(),
         handler_binding_refs: vec![bundle.seed.binding_ref.clone()],
         child_handle_refs: vec![
-            crate::preserves_rail::canonical_hash(&bundle.parent).expect("parent ref"),
-            crate::preserves_rail::canonical_hash(&bundle.child).expect("child ref"),
+            crate::codec::canonical_hash(&bundle.parent).expect("parent ref"),
+            crate::codec::canonical_hash(&bundle.child).expect("child ref"),
         ],
         policy_ref: bundle.seed.policy_ref.clone(),
         capability_context_ref: bundle.seed.capability_ref.clone(),
@@ -118,7 +118,7 @@ fn check_dynamic(seed: &Seed) {
 
 fn check_cleanup(child: &IoValue) {
     let cleanup = handle_cleanup_receipt_value(
-        &crate::preserves_rail::canonical_hash(child).expect("child ref"),
+        &crate::codec::canonical_hash(child).expect("child ref"),
         "revoke-live-cache",
         false,
         true,
@@ -169,7 +169,7 @@ fn material_for(case: &Case) -> Material {
         ))],
     })
     .expect("handler binding");
-    let binding_ref = crate::preserves_rail::canonical_hash(&binding).expect("binding ref");
+    let binding_ref = crate::codec::canonical_hash(&binding).expect("binding ref");
     Material {
         scope,
         policy_ref,

@@ -3,7 +3,7 @@
 
 use super::*;
 
-type UpgradeReceiptValueInput<'a> = molten_catalog_upgrades_core::upgrades::UpgradeReceiptValueInput<'a>;
+type UpgradeReceiptValueInput<'a> = molten_catalog_upgrades_core::migrations::UpgradeReceiptValueInput<'a>;
 
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
@@ -12,7 +12,7 @@ fn cleanup_passes_only_without_active_references() {
     let root = temp_dir("upgrade-cleanup");
     let ledger_root = root.join("ledger");
     let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
-    let artifact = crate::ledger::import_artifact(&ledger_root, &parse_text("<module \"unused\">").expect("artifact"))
+    let artifact = crate::journal::import_artifact(&ledger_root, &parse_text("<module \"unused\">").expect("artifact"))
         .expect("import artifact")
         .artifact_ref;
     let pass = cleanup_admission(&store, &ledger_root, &artifact).expect("cleanup pass");
@@ -26,7 +26,7 @@ fn name_move_fixture(root: &std::path::Path) -> (PathBuf, IoValue) {
     let ledger_root = root.join("ledger");
     let import = |text: &str| {
         let value = parse_text(text).expect("artifact");
-        crate::ledger::import_artifact(&ledger_root, &value).expect("import").artifact_ref
+        crate::journal::import_artifact(&ledger_root, &value).expect("import").artifact_ref
     };
     let (old, new) = (import("<module \"old\">"), import("<module \"new\">"));
     let plan_value = name_move_plan_value(&ledger_root, &NameMovePlanInput {
@@ -133,7 +133,7 @@ fn a_denied_task_receipt_with_every_label_passing_never_completes_the_task() {
     let plan_value =
         cutover_plan_value(&test_ref("old"), &test_ref("new"), vec![transcript_task_input("transcript", true)]);
     let created = create_session(&store, &plan_value).expect("create session");
-    let denied = molten_catalog_upgrades_core::upgrades::upgrade_receipt_value(&UpgradeReceiptValueInput {
+    let denied = molten_catalog_upgrades_core::migrations::upgrade_receipt_value(&UpgradeReceiptValueInput {
         operation: "task-complete",
         decision: "deny",
         session_id: &created.plan.session_id,
@@ -144,7 +144,7 @@ fn a_denied_task_receipt_with_every_label_passing_never_completes_the_task() {
         checks: &[("transcript-replay", "pass"), ("no-mutation-on-deny", "pass")],
     })
     .expect("denied receipt with passing labels");
-    let denied = crate::preserves_rail::iovalue_from_packed(&denied).expect("receipt iovalue");
+    let denied = crate::codec::iovalue_from_packed(&denied).expect("receipt iovalue");
     let receipt = parse_upgrade_receipt(&denied).expect("labels satisfy the receipt shape");
     shelf::store_receipt(&store, &denied).expect("store denied receipt");
     let status_locator = shelf::status_path(&created.plan.session_id, "transcript").expect("status path");

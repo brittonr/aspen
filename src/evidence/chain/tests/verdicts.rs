@@ -48,7 +48,7 @@ fn rail_verify_receipt(input: &ChainVerifyReceiptPolicyValueInput<'_>) -> IoValu
         ])
     };
     record("chain-verify-receipt-v1", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA),
         record("decision", vec![string(receipt.decision)]),
         chain_record(receipt.chain),
         record("anchor", vec![optional_ref(receipt.anchor_ref)]),
@@ -125,7 +125,7 @@ fn chain_fork_evidence_bytes_match_the_rail_encoding() {
         };
         let kernel = super::super::chain_fork_evidence_value(&input).expect("fork evidence");
         let rail = record("chain-fork-evidence-v1", vec![
-            string(crate::preserves_rail::EVIDENCE_CHAIN_FORK_EVIDENCE_SCHEMA),
+            string(crate::codec::EVIDENCE_CHAIN_FORK_EVIDENCE_SCHEMA),
             chain_record(&chain),
             record("parent", vec![optional_ref(Some(&parent))]),
             record("children", vec![refs(&children)]),

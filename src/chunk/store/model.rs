@@ -7,7 +7,7 @@ const _: () = assert!(DEFAULT_FIXED_V1_CHUNK_SIZE > 0);
 
 pub type CapabilityChunkRoot = crate::local_store::ChunkStoreRoot;
 
-pub fn open_capability_chunk_root(root: &std::path::Path) -> crate::error::Result<CapabilityChunkRoot> {
+pub fn open_capability_chunk_root(root: &std::path::Path) -> crate::failures::Result<CapabilityChunkRoot> {
     crate::local_store::ChunkStoreRoot::open(root)
 }
 
@@ -121,7 +121,7 @@ pub struct ChunkGc {
 #[derive(Debug, Clone, Copy)]
 pub struct ChunkGcInput<'a> {
     pub dry_run: bool,
-    pub retention_evidence: &'a crate::retention::DestructiveEvidence,
+    pub retention_evidence: &'a crate::custody::DestructiveEvidence,
     pub apply_refs: &'a [String],
 }
 

@@ -32,10 +32,10 @@ pub struct ChaosControlConformanceProfile {
 
 impl ChaosControlConformanceProfile {
     // r[impl molten.consensus.chaoscontrol_chain_observation]
-    pub fn validate(&self) -> crate::error::Result<()> {
-        crate::preserves_rail::validate_content_ref(&self.chaoscontrol_profile_ref)?;
+    pub fn validate(&self) -> crate::failures::Result<()> {
+        crate::codec::validate_content_ref(&self.chaoscontrol_profile_ref)?;
         if self.max_command_bytes == 0 || self.max_projected_observations == 0 {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl conformance profile requires nonzero observation bounds",
             ));
         }
@@ -44,9 +44,9 @@ impl ChaosControlConformanceProfile {
 
     // Accepted conformance uses lossless observation mode; a sampled profile
     // cannot support external conformance evidence.
-    pub fn admits_conformance(&self) -> crate::error::Result<()> {
+    pub fn admits_conformance(&self) -> crate::failures::Result<()> {
         if self.observation_mode != ChaosControlObservationMode::Lossless {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl conformance requires lossless observation mode",
             ));
         }
@@ -103,9 +103,9 @@ pub struct ChaosControlChainProjector {
 impl ChaosControlChainProjector {
     // Binds the canonical initial-state ref and derives the cohort genesis
     // digest with the exact ChaosControl genesis framing.
-    pub fn bind(profile: ChaosControlConformanceProfile, initial_state_ref: &str) -> crate::error::Result<Self> {
+    pub fn bind(profile: ChaosControlConformanceProfile, initial_state_ref: &str) -> crate::failures::Result<Self> {
         profile.validate()?;
-        crate::preserves_rail::validate_content_ref(initial_state_ref)?;
+        crate::codec::validate_content_ref(initial_state_ref)?;
         let genesis_digest = chain_genesis(&profile.chaoscontrol_profile_ref, initial_state_ref);
         Ok(Self {
             profile,
@@ -138,26 +138,29 @@ impl ChaosControlChainProjector {
     // transition. The committed application path in Molten is contiguous, so
     // stale, duplicated, noncontiguous, or generation-regressed applies are
     // typed denials rather than observations.
-    pub fn project(&mut self, apply: &CommittedApplyObservation) -> crate::error::Result<ChaosControlChainObservation> {
+    pub fn project(
+        &mut self,
+        apply: &CommittedApplyObservation,
+    ) -> crate::failures::Result<ChaosControlChainObservation> {
         self.profile.admits_conformance()?;
         self.validate_committed_apply(apply)?;
         if apply.command_index < self.next_command_index {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl projection denies a stale or duplicated committed apply",
             ));
         }
         if apply.command_index > self.next_command_index {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl projection denies a noncontiguous committed apply",
             ));
         }
         if apply.lifecycle_generation < self.last_lifecycle_generation {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl projection denies a lifecycle generation regression",
             ));
         }
         if self.projected_count >= self.profile.max_projected_observations {
-            return Err(crate::error::Failure::invalid_harness("ChaosControl projection bound exceeded"));
+            return Err(crate::failures::Failure::invalid_harness("ChaosControl projection bound exceeded"));
         }
         let next_digest = chain_transition(
             &self.profile.chaoscontrol_profile_ref,
@@ -183,13 +186,13 @@ impl ChaosControlChainProjector {
         self.next_command_index = self
             .next_command_index
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("ChaosControl command index overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("ChaosControl command index overflow"))?;
         self.last_lifecycle_generation = apply.lifecycle_generation;
         self.projected_count += 1;
         Ok(observation)
     }
 
-    fn validate_committed_apply(&self, apply: &CommittedApplyObservation) -> crate::error::Result<()> {
+    fn validate_committed_apply(&self, apply: &CommittedApplyObservation) -> crate::failures::Result<()> {
         for reference in [
             &apply.group_ref,
             &apply.replica_ref,
@@ -198,20 +201,20 @@ impl ChaosControlChainProjector {
             &apply.application_state_ref,
             &apply.application_receipt_ref,
         ] {
-            crate::preserves_rail::validate_content_ref(reference)?;
+            crate::codec::validate_content_ref(reference)?;
         }
         if apply.command_bytes.is_empty() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl projection denies an empty committed command",
             ));
         }
         if apply.command_bytes.len() as u64 > self.profile.max_command_bytes {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl committed command exceeds the profile command bound",
             ));
         }
         if apply.command_index < FIRST_CHAOSCONTROL_COMMAND_INDEX {
-            return Err(crate::error::Failure::invalid_harness("ChaosControl command index must start at one"));
+            return Err(crate::failures::Failure::invalid_harness("ChaosControl command index must start at one"));
         }
         Ok(())
     }

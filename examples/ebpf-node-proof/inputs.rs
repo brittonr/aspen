@@ -9,7 +9,7 @@ pub(super) fn read(path: &std::path::Path, maximum: u64) -> super::Result<Vec<u8
 
 pub(super) fn source(
     args: &super::Source,
-) -> super::Result<(molten::node_state::DirectoryRoot, molten::node_daemon::SelectedNodeOutputValidation)> {
+) -> super::Result<(molten::node_state::DirectoryRoot, molten::daemon_core::SelectedNodeOutputValidation)> {
     let root = molten::node_state::DirectoryRoot::open_existing(&args.node_root)?;
     // Existing CLI initialization, not a parallel authoring-only node layout.
     if root.entry_kind(&molten::node_state::RelativePath::parse("identity")?)?.is_none() {
@@ -28,7 +28,7 @@ pub(super) fn source(
     } else {
         root.write_new(&locator, &bytes)?;
     }
-    let validation = molten::node_daemon::verify_selected_node_output_with_root(&root)?;
+    let validation = molten::daemon_core::verify_selected_node_output_with_root(&root)?;
     Ok((root, validation))
 }
 
@@ -36,7 +36,7 @@ pub(super) fn check_profile(
     selection: &molten::fabric_observability::nodeadmission::NodeObservationSelection,
     bytes: &[u8],
 ) -> super::Result<()> {
-    if molten::preserves_rail::content_ref_from_bytes(bytes) != selection.checked_profile_ref {
+    if molten::codec::content_ref_from_bytes(bytes) != selection.checked_profile_ref {
         return Err("checked export raw bytes differ from signed intent".into());
     }
     let export = molten::fabric_observability::decode_ebpf_profile(bytes)
@@ -102,14 +102,14 @@ pub(super) fn seed(path: &std::path::Path) -> super::Result<[u8; 32]> {
 #[cfg(test)]
 mod tests {
     fn selected(directory: &str) -> molten::fabric_observability::nodeadmission::NodeObservationSelection {
-        let reference = molten::preserves_rail::content_ref_from_bytes(b"fixture provenance");
+        let reference = molten::codec::content_ref_from_bytes(b"fixture provenance");
         molten::fabric_observability::nodeadmission::NodeObservationSelection {
             source_validation_ref: reference.clone(),
             checked_profile_path: "registry/observation/profile.json".into(),
-            checked_profile_ref: molten::preserves_rail::content_ref_from_bytes(b"checked profile"),
+            checked_profile_ref: molten::codec::content_ref_from_bytes(b"checked profile"),
             endpoint_directory: directory.into(),
             endpoint_leaf: "epoch.json".into(),
-            endpoint_content_ref: molten::preserves_rail::content_ref_from_bytes(b"exact endpoint bytes"),
+            endpoint_content_ref: molten::codec::content_ref_from_bytes(b"exact endpoint bytes"),
             epoch: 7,
             authorization_tick: 1,
             boot_id: "12345678-1234-1234-1234-123456789abc".into(),
@@ -132,10 +132,10 @@ mod tests {
             .expect("signed receipt scope must contain the provisioned endpoint");
         let leaf = molten::node_state::RelativePath::parse("epoch.json")?;
         let read = provider.read(&leaf, 32)?;
-        assert_eq!(molten::preserves_rail::content_ref_from_bytes(&read), selection.endpoint_content_ref);
+        assert_eq!(molten::codec::content_ref_from_bytes(&read), selection.endpoint_content_ref);
         assert_eq!(provider.unix_mode(&leaf)?.map(|mode| mode & 0o7777), Some(0o444));
         let profile = root.read(&molten::node_state::RelativePath::parse(&selection.checked_profile_path)?, 32)?;
-        assert_eq!(molten::preserves_rail::content_ref_from_bytes(&profile), selection.checked_profile_ref);
+        assert_eq!(molten::codec::content_ref_from_bytes(&profile), selection.checked_profile_ref);
         Ok(())
     }
 
@@ -177,8 +177,8 @@ mod tests {
 
         let mut selection = selected("receipts/provider");
         selection.epoch = 1;
-        selection.checked_profile_ref = molten::preserves_rail::content_ref_from_bytes(&profile_bytes);
-        selection.endpoint_content_ref = molten::preserves_rail::content_ref_from_bytes(&window_bytes);
+        selection.checked_profile_ref = molten::codec::content_ref_from_bytes(&profile_bytes);
+        selection.endpoint_content_ref = molten::codec::content_ref_from_bytes(&window_bytes);
         let workspace = crate::test_support::Workspace::new("observer-retained-handoff")?;
         let state = molten::node_state::DirectoryRoot::from_dir(workspace.state()?.dir().try_clone()?);
         state.create_layout()?;
@@ -223,7 +223,7 @@ mod tests {
         assert!(!accepted.deny_required_readiness);
 
         let replacement = read("runtime/generation-2/final-window.json", 4_194_304)?;
-        let other_reference = molten::preserves_rail::content_ref_from_bytes(&replacement);
+        let other_reference = molten::codec::content_ref_from_bytes(&replacement);
         let denied = observe(&other_reference)?;
         assert!(denied.deny_required_readiness);
         assert!(denied.samples.is_empty());

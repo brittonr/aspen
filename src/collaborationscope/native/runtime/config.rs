@@ -81,13 +81,11 @@ impl AdmittedPlan {
 }
 
 /// Maintained producer for the exact canonical bytes admitted by the native runtime.
-pub fn encode(input: &Input, authority: &preserves::IOValue) -> crate::error::Result<Vec<u8>> {
+pub fn encode(input: &Input, authority: &preserves::IOValue) -> crate::failures::Result<Vec<u8>> {
     let json = serde_json::to_value(input).map_err(codec::invalid)?;
-    let value = crate::preserves_rail::record("collaboration-native-runtime-v1", vec![
-        codec::value(&json, 0)?,
-        authority.clone(),
-    ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let value =
+        crate::codec::record("collaboration-native-runtime-v1", vec![codec::value(&json, 0)?, authority.clone()]);
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > codec::MAX_BYTES {
         return Err(codec::invalid("runtime frame exceeds bound"));
     }
@@ -97,11 +95,11 @@ pub fn encode(input: &Input, authority: &preserves::IOValue) -> crate::error::Re
 pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
     bytes: &[u8],
     host: &crate::system_extension::Dispatcher<E>,
-) -> crate::error::Result<AdmittedPlan> {
+) -> crate::failures::Result<AdmittedPlan> {
     if bytes.len() > codec::MAX_BYTES {
         return Err(codec::invalid("runtime frame exceeds bound"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
     let fields = super::super::decode::fields(&value, "collaboration-native-runtime-v1", 2)?;
     let json = codec::parse(&fields[0], 0)?;
     let input: Input = serde_json::from_value(json).map_err(codec::invalid)?;
@@ -133,6 +131,6 @@ pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
 pub(super) async fn start(
     root: &crate::node_state::DirectoryRoot,
     admitted: AdmittedPlan,
-) -> crate::error::Result<super::Parts> {
+) -> crate::failures::Result<super::Parts> {
     startup::start(root, admitted).await
 }

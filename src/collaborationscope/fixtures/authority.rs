@@ -45,7 +45,7 @@ impl Signers {
         current: CurrentState,
         mutation: Mutation,
         replay: &NonceLedger,
-    ) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+    ) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
         self.stage_case(application, current, StageCase { mutation, fault: None }, replay)
     }
     pub(crate) fn stage_case(
@@ -54,7 +54,7 @@ impl Signers {
         current: CurrentState,
         case: StageCase,
         replay: &NonceLedger,
-    ) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+    ) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
         let request = self.request(application, &current, case.mutation)?;
         let resource = format!("molten://collaboration/{}", mutation_resource(&request.mutation)?.as_str());
         let ability = request.mutation.ability().as_str();
@@ -116,7 +116,7 @@ impl Signers {
         application: &Application,
         current: &CurrentState,
         mutation: Mutation,
-    ) -> crate::error::Result<MutationRequest> {
+    ) -> crate::failures::Result<MutationRequest> {
         let mut request = MutationRequest {
             operation: molten_core::nominal::OperationRef::new(format!(
                 "operation-{}",
@@ -132,7 +132,7 @@ impl Signers {
         request.reference = mutation_request_ref(&request)?;
         Ok(request)
     }
-    fn issue(&self, resource: &str, ability: &str) -> crate::error::Result<basalt::ucan::CompactToken> {
+    fn issue(&self, resource: &str, ability: &str) -> crate::failures::Result<basalt::ucan::CompactToken> {
         let capabilities = basalt::ucan::CapabilitySet::new(vec![
             basalt::ucan::CapabilityDocument::new(resource.to_string(), ability.to_string())
                 .map_err(|_| denied(Denial::Authority))?,
@@ -153,7 +153,7 @@ impl Signers {
         request: &RequestRef,
         resource: &str,
         ability: &str,
-    ) -> crate::error::Result<(basalt::ucan::HolderInvocationNonce, basalt::ucan::SignerSignature)> {
+    ) -> crate::failures::Result<(basalt::ucan::HolderInvocationNonce, basalt::ucan::SignerSignature)> {
         let nonce =
             basalt::ucan::HolderInvocationNonce::from_bytes(*blake3::hash(request.as_str().as_bytes()).as_bytes());
         let signature = basalt::ucan::sign_holder_invocation(

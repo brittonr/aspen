@@ -22,8 +22,8 @@ pub(super) type Suite = super::super::schema::Suite;
 pub(super) type AbiReceipt = super::super::schema::WasmAbiReceiptInput;
 pub(super) type ExecReceipt<'a> = super::super::schema::WasmExecutionReceiptInput<'a>;
 pub(super) type ModuleConfig = super::super::schema::WasmExecutorConfig;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) fn validate_bound_request(hostcall_request: &PreservesValue, operation: &str) -> Result<()> {
     super::super::schema::validate_hostcall_effect_binding_request(hostcall_request, operation)
@@ -46,15 +46,15 @@ pub(super) fn module_ref(config: &ModuleConfig) -> Result<String> {
 }
 
 pub(super) fn canonical_bytes(value: &PreservesValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &PreservesValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<PreservesValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 pub(super) const WASM_FUEL_LIMIT: u64 = 10_000;

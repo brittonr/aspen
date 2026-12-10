@@ -54,7 +54,7 @@ fn chain_anchor_and_checkpoint_indexes_track_accepted_heads_and_freshness() {
     validate_chain_checkpoint_freshness(&root, &chain, &checkpoint.checkpoint_ref, Some(&second.link_ref))
         .expect("fresh checkpoint");
     assert_v1_trellis_checkpoint_rejected(
-        &crate::ledger::read_artifact(&root, &checkpoint.checkpoint_ref).expect("checkpoint"),
+        &crate::journal::read_artifact(&root, &checkpoint.checkpoint_ref).expect("checkpoint"),
     );
 
     let third_value = chain_link_value(&ChainLinkInput::append(

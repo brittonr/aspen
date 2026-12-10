@@ -1,23 +1,23 @@
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
-pub use molten_coordination_core::operation_id::OperationIdInput;
-pub use molten_coordination_core::operation_id::SCOPE_ACTOR_TURN;
-pub use molten_coordination_core::operation_id::SCOPE_CONTROL_COMMAND;
-pub use molten_coordination_core::operation_id::SCOPE_JOB_WORKER;
-pub use molten_coordination_core::operation_id::SCOPE_PROTOCOL_SESSION;
-pub use molten_coordination_core::operation_id::SCOPE_REMOTE_TOPIC;
-pub use molten_coordination_core::operation_id::SCOPE_SERVICE_LIFECYCLE;
+pub use molten_coordination_core::dedup::OperationIdInput;
+pub use molten_coordination_core::dedup::SCOPE_ACTOR_TURN;
+pub use molten_coordination_core::dedup::SCOPE_CONTROL_COMMAND;
+pub use molten_coordination_core::dedup::SCOPE_JOB_WORKER;
+pub use molten_coordination_core::dedup::SCOPE_PROTOCOL_SESSION;
+pub use molten_coordination_core::dedup::SCOPE_REMOTE_TOPIC;
+pub use molten_coordination_core::dedup::SCOPE_SERVICE_LIFECYCLE;
 
 pub(super) const STORE_FILE: &str = "delivery-idempotency.redb";
 pub(super) const STORE_WINDOWS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("delivery_windows_v1");
@@ -206,15 +206,15 @@ impl<'a> CheckInput<'a> {
     }
 }
 
-/// The delivery scope profile record, derived by `molten_coordination_core::operation_id`.
+/// The delivery scope profile record, derived by `molten_coordination_core::dedup`.
 pub fn scope_profile_value(profile: &str, scope_name: &str, retention_refs: &[String]) -> Result<IoValue> {
-    let value = molten_coordination_core::operation_id::scope_profile_value(profile, scope_name, retention_refs)
+    let value = molten_coordination_core::dedup::scope_profile_value(profile, scope_name, retention_refs)
         .map_err(MoltenError::from_kernel)?;
-    crate::preserves_rail::iovalue_from_packed(&value)
+    crate::codec::iovalue_from_packed(&value)
 }
 
 pub fn scope_ref(profile: &str, scope_name: &str) -> Result<String> {
-    molten_coordination_core::operation_id::scope_ref(profile, scope_name).map_err(MoltenError::from_kernel)
+    molten_coordination_core::dedup::scope_ref(profile, scope_name).map_err(MoltenError::from_kernel)
 }
 
 pub fn remote_topic_scope_ref(topic: &str, consumer_peer: &str) -> Result<String> {
@@ -234,20 +234,19 @@ pub fn service_lifecycle_scope_ref(service_id: &str) -> Result<String> {
 }
 
 pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> Result<String> {
-    molten_coordination_core::operation_id::control_command_scope_ref(group_ref, client_session)
+    molten_coordination_core::dedup::control_command_scope_ref(group_ref, client_session)
         .map_err(MoltenError::from_kernel)
 }
 
-/// The operation-id record, derived by `molten_coordination_core::operation_id`.
+/// The operation-id record, derived by `molten_coordination_core::dedup`.
 pub fn operation_id_value(input: &OperationIdInput) -> Result<IoValue> {
-    let value = molten_coordination_core::operation_id::operation_id_value(input).map_err(MoltenError::from_kernel)?;
-    crate::preserves_rail::iovalue_from_packed(&value)
+    let value = molten_coordination_core::dedup::operation_id_value(input).map_err(MoltenError::from_kernel)?;
+    crate::codec::iovalue_from_packed(&value)
 }
 
 pub fn derive_operation_id(input: OperationIdInput) -> Result<OperationId> {
-    let derived =
-        molten_coordination_core::operation_id::derive_operation_id(input).map_err(MoltenError::from_kernel)?;
-    let value = crate::preserves_rail::iovalue_from_packed(&derived.value)?;
+    let derived = molten_coordination_core::dedup::derive_operation_id(input).map_err(MoltenError::from_kernel)?;
+    let value = crate::codec::iovalue_from_packed(&derived.value)?;
     let input = derived.input;
     Ok(OperationId {
         operation_ref: derived.operation_ref,

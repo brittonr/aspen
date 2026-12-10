@@ -1,38 +1,38 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type Record<T> = preserves::Record<T>;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 
-pub(super) const NODE_ADAPTER_RECEIPT_SCHEMA: &str = crate::preserves_rail::NODE_ADAPTER_RECEIPT_SCHEMA;
-pub(super) const NODE_CONFIG_SCHEMA: &str = crate::preserves_rail::NODE_CONFIG_SCHEMA;
-pub(super) const NODE_CONTROL_RECEIPT_SCHEMA: &str = crate::preserves_rail::NODE_CONTROL_RECEIPT_SCHEMA;
-pub(super) const NODE_CONTROL_REQUEST_SCHEMA: &str = crate::preserves_rail::NODE_CONTROL_REQUEST_SCHEMA;
-pub(super) const NODE_STARTUP_RECEIPT_SCHEMA: &str = crate::preserves_rail::NODE_STARTUP_RECEIPT_SCHEMA;
+pub(super) const NODE_ADAPTER_RECEIPT_SCHEMA: &str = crate::codec::NODE_ADAPTER_RECEIPT_SCHEMA;
+pub(super) const NODE_CONFIG_SCHEMA: &str = crate::codec::NODE_CONFIG_SCHEMA;
+pub(super) const NODE_CONTROL_RECEIPT_SCHEMA: &str = crate::codec::NODE_CONTROL_RECEIPT_SCHEMA;
+pub(super) const NODE_CONTROL_REQUEST_SCHEMA: &str = crate::codec::NODE_CONTROL_REQUEST_SCHEMA;
+pub(super) const NODE_STARTUP_RECEIPT_SCHEMA: &str = crate::codec::NODE_STARTUP_RECEIPT_SCHEMA;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
-pub use molten_service_fsm_core::node_runtime::ConfigValueInput;
-pub use molten_service_fsm_core::node_runtime::NodeAdapterBinding;
-pub use molten_service_fsm_core::node_runtime::REQUIRED_RUNTIME_ADAPTERS;
+pub use molten_service_fsm_core::bindings::ConfigValueInput;
+pub use molten_service_fsm_core::bindings::NodeAdapterBinding;
+pub use molten_service_fsm_core::bindings::REQUIRED_RUNTIME_ADAPTERS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeAdapterReceiptRef {
@@ -235,11 +235,11 @@ pub struct NodeStartupReceipt {
 
 /// A named adapter bound to its canonical profile ref, built by the service FSM kernel.
 pub fn node_adapter_binding(name: &str, profile_ref: &str) -> Result<NodeAdapterBinding> {
-    molten_service_fsm_core::node_runtime::node_adapter_binding(name, profile_ref).map_err(MoltenError::from_kernel)
+    molten_service_fsm_core::bindings::node_adapter_binding(name, profile_ref).map_err(MoltenError::from_kernel)
 }
 
 /// The canonical `<node-config-v1 ...>` value the service FSM kernel builds, as an `IOValue`.
 pub fn node_config_value(input: &ConfigValueInput<'_>) -> Result<IoValue> {
-    let value = molten_service_fsm_core::node_runtime::node_config_value(input).map_err(MoltenError::from_kernel)?;
-    crate::preserves_rail::iovalue_from_packed(&value)
+    let value = molten_service_fsm_core::bindings::node_config_value(input).map_err(MoltenError::from_kernel)?;
+    crate::codec::iovalue_from_packed(&value)
 }

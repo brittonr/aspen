@@ -6,10 +6,10 @@ type Record = molten_fastpath_core::acceleration::accept::AcceptanceRecord;
 /// The durable acceptance table as the core sees it.
 pub trait AcceptanceDurability {
     /// Commit `record` durably and return its durability ref; only then may it be acknowledged.
-    fn persist(&mut self, record: &Record) -> crate::error::Result<String>;
+    fn persist(&mut self, record: &Record) -> crate::failures::Result<String>;
 
     /// Clear the previous view's records and record `view` as installed.
-    fn install(&mut self, view: u64) -> crate::error::Result<()>;
+    fn install(&mut self, view: u64) -> crate::failures::Result<()>;
 }
 
 /// The leader's buffer between acceptance and the base `Propose`. It must declare whether it

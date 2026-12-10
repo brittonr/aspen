@@ -19,16 +19,16 @@ pub struct ProtocolRemoteEnvelopeInput {
 /// The envelope carries the message value as given, after it parses as a protocol message.
 pub fn protocol_message_remote_envelope_with_evidence(
     input: ProtocolRemoteEnvelopeInput,
-    session: Option<&crate::remote_dataspace::SenderSessionView<'_>>,
-) -> crate::error::Result<crate::remote_dataspace::EnvelopeBuild> {
-    super::parse_protocol_message(&crate::preserves_rail::packed_from_iovalue(&input.message)?)?;
-    crate::remote_dataspace::build_envelope_with_evidence(
-        crate::remote_dataspace::EnvelopeInput {
+    session: Option<&crate::meshspace::SenderSessionView<'_>>,
+) -> crate::failures::Result<crate::meshspace::EnvelopeBuild> {
+    super::parse_protocol_message(&crate::codec::packed_from_iovalue(&input.message)?)?;
+    crate::meshspace::build_envelope_with_evidence(
+        crate::meshspace::EnvelopeInput {
             from_peer: input.from_peer,
             from_actor: input.from_actor,
             to_peer: input.to_peer,
             topic: input.topic,
-            operation: crate::remote_dataspace::Operation::Message,
+            operation: crate::meshspace::Operation::Message,
             payload: input.message,
             content_refs: Vec::new(),
             capability_refs: input.capability_refs,

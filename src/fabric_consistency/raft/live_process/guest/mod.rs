@@ -32,12 +32,12 @@ impl<W: std::io::Write> Emitter<W> {
         Self { out, is_started: false }
     }
 
-    pub(super) fn emit(&mut self, record: &GuestRecord) -> crate::error::Result<()> {
+    pub(super) fn emit(&mut self, record: &GuestRecord) -> crate::failures::Result<()> {
         let line = encode_record(record)?;
         let separator = if self.is_started { "" } else { "\n" };
-        writeln!(self.out, "{separator}{line}").map_err(crate::error::Failure::from)?;
+        writeln!(self.out, "{separator}{line}").map_err(crate::failures::Failure::from)?;
         self.is_started = true;
-        self.out.flush().map_err(crate::error::Failure::from)
+        self.out.flush().map_err(crate::failures::Failure::from)
     }
 }
 
@@ -57,14 +57,14 @@ fn chaoscontrol_guest_node() {
 
 /// Where a guest run stopped: before any durable effect, or after the node started.
 enum Stop {
-    Rejected(crate::error::Failure),
-    Failed(crate::error::Failure),
+    Rejected(crate::failures::Failure),
+    Failed(crate::failures::Failure),
 }
 
 /// Run one admitted guest node to its deadline and map the outcome to the guest exit status.
 pub(super) fn run_guest(launch: GuestLaunch) -> i32 {
     let result = tokio::runtime::Runtime::new()
-        .map_err(|error| Stop::Failed(crate::error::Failure::from(error)))
+        .map_err(|error| Stop::Failed(crate::failures::Failure::from(error)))
         .and_then(|runtime| runtime.block_on(drive(launch, &mut Emitter::new(std::io::stdout().lock()))));
     match result {
         Ok(true) => GUEST_EXIT_COMPLETE,

@@ -1,4 +1,4 @@
-pub(crate) fn explain(args: super::command::ops::Explain) -> molten::error::Result<()> {
+pub(crate) fn explain(args: super::command::ops::Explain) -> molten::failures::Result<()> {
     let super::command::ops::Explain {
         root,
         object_ref,
@@ -8,7 +8,7 @@ pub(crate) fn explain(args: super::command::ops::Explain) -> molten::error::Resu
         subsystem,
         out,
     } = args;
-    let explain = molten::retention::explain_candidate(molten::retention::CandidateExplainInput {
+    let explain = molten::custody::explain_candidate(molten::custody::CandidateExplainInput {
         root: &root,
         object_ref: &object_ref,
         object_kind: object_kind.as_deref(),
@@ -38,7 +38,7 @@ pub(crate) fn explain(args: super::command::ops::Explain) -> molten::error::Resu
     Ok(())
 }
 
-pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::error::Result<()> {
+pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::failures::Result<()> {
     let super::command::ops::BundleExport {
         root,
         explain,
@@ -46,8 +46,8 @@ pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::
         profile,
     } = args;
     let explain_value = super::io::read_preserves_file(&explain)?;
-    let profile = molten::retention::CandidateBundleExportProfile::parse(&profile)?;
-    let bundle = molten::retention::export_candidate_bundle(molten::retention::CandidateBundleExportInput {
+    let profile = molten::custody::CandidateBundleExportProfile::parse(&profile)?;
+    let bundle = molten::custody::export_candidate_bundle(molten::custody::CandidateBundleExportInput {
         root: &root,
         explain_value: &explain_value,
         out: &out,
@@ -65,12 +65,11 @@ pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::
     Ok(())
 }
 
-pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::error::Result<()> {
+pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::failures::Result<()> {
     let super::command::ops::BundleVerify { bundle, receipt_out } = args;
-    let verify = molten::retention::verify_candidate_bundle(molten::retention::CandidateBundleVerifyInput {
-        bundle_dir: &bundle,
-    })?;
-    let text = molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&verify.value)?)?;
+    let verify =
+        molten::custody::verify_candidate_bundle(molten::custody::CandidateBundleVerifyInput { bundle_dir: &bundle })?;
+    let text = molten::codec::to_text(&molten::codec::iovalue_from_packed(&verify.value)?)?;
     if let Some(path) = receipt_out {
         super::io::write_file(&path, &text)?;
         eprintln!("retention bundle verify receipt {} written to {}", verify.verify_ref, path.display());
@@ -88,7 +87,7 @@ pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::
     Ok(())
 }
 
-pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::error::Result<()> {
+pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::failures::Result<()> {
     let super::command::ops::GcPlan {
         root,
         subsystem,
@@ -100,7 +99,7 @@ pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::error::Resul
         out,
     } = args;
     let evidence = retention.into_retention_evidence();
-    let plan = molten::retention::store_gc_plan(molten::retention::GcPlanInput {
+    let plan = molten::custody::store_gc_plan(molten::custody::GcPlanInput {
         root: &root,
         subsystem: &subsystem,
         object_ref: &object_ref,
@@ -126,13 +125,13 @@ pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::error::Resul
     Ok(())
 }
 
-pub(crate) fn gc_apply_plan(args: super::command::ops::GcApplyPlan) -> molten::error::Result<()> {
+pub(crate) fn gc_apply_plan(args: super::command::ops::GcApplyPlan) -> molten::failures::Result<()> {
     let super::command::ops::GcApplyPlan {
         root,
         plan_ref,
         receipt_out,
     } = args;
-    let apply = molten::retention::apply_gc_plan(molten::retention::GcApplyFromPlanInput {
+    let apply = molten::custody::apply_gc_plan(molten::custody::GcApplyFromPlanInput {
         root: &root,
         plan_ref: &plan_ref,
     })?;
@@ -153,13 +152,13 @@ pub(crate) fn gc_apply_plan(args: super::command::ops::GcApplyPlan) -> molten::e
     Ok(())
 }
 
-pub(crate) fn gc_audit(args: super::command::ops::GcAudit) -> molten::error::Result<()> {
+pub(crate) fn gc_audit(args: super::command::ops::GcAudit) -> molten::failures::Result<()> {
     let super::command::ops::GcAudit {
         root,
         execution_ref,
         out,
     } = args;
-    let audit = molten::retention::audit_gc_execution(molten::retention::GcAuditInput {
+    let audit = molten::custody::audit_gc_execution(molten::custody::GcAuditInput {
         root: &root,
         execution_ref: &execution_ref,
     })?;
@@ -181,7 +180,7 @@ pub(crate) fn gc_audit(args: super::command::ops::GcAudit) -> molten::error::Res
     Ok(())
 }
 
-pub(crate) fn check(args: super::command::ops::Check) -> molten::error::Result<()> {
+pub(crate) fn check(args: super::command::ops::Check) -> molten::failures::Result<()> {
     let super::command::ops::Check {
         root,
         object_ref,
@@ -198,7 +197,7 @@ pub(crate) fn check(args: super::command::ops::Check) -> molten::error::Result<(
         has_remote_gc_clearance,
         receipt_out,
     } = args;
-    let evaluation = molten::retention::evaluate(molten::retention::EvaluationInput {
+    let evaluation = molten::custody::evaluate(molten::custody::EvaluationInput {
         root: &root,
         object_ref: &object_ref,
         object_kind: &object_kind,
@@ -230,16 +229,16 @@ pub(crate) fn check(args: super::command::ops::Check) -> molten::error::Result<(
     Ok(())
 }
 
-pub(crate) fn run_fixture(args: super::command::ops::RunFixture) -> molten::error::Result<()> {
+pub(crate) fn run_fixture(args: super::command::ops::RunFixture) -> molten::failures::Result<()> {
     let super::command::ops::RunFixture { out } = args;
-    let artifacts = molten::retention::run_fixture(&out)?;
+    let artifacts = molten::custody::run_fixture(&out)?;
     println!("retention fixture artifacts={} out={}", artifacts.len(), out.display());
     Ok(())
 }
 
-pub(crate) fn show(args: super::command::ops::Show) -> molten::error::Result<()> {
+pub(crate) fn show(args: super::command::ops::Show) -> molten::failures::Result<()> {
     let super::command::ops::Show { artifact } = args;
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::retention::summary(&value)?);
+    println!("{}", molten::custody::summary(&value)?);
     Ok(())
 }

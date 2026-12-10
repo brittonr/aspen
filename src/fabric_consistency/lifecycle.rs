@@ -4,7 +4,7 @@ pub fn apply_outcome(
     binding: &super::Group,
     plan: &super::PortPlan,
     outcome: &super::Port,
-) -> crate::error::Result<super::Group> {
+) -> crate::failures::Result<super::Group> {
     validate_application_binding(binding, plan, outcome)?;
     if outcome.kind.is_non_mutating_failure() {
         return Ok(binding.clone());
@@ -30,7 +30,7 @@ pub fn apply_outcome(
         _ => return Ok(binding.clone()),
     }
     let value = super::canonical::binding_value(&input, plan.lifecycle_after);
-    let binding_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let binding_ref = crate::codec::canonical_hash(&value)?;
     Ok(binding_from_input(input, binding_ref, plan.lifecycle_after, value))
 }
 
@@ -38,14 +38,14 @@ fn validate_application_binding(
     binding: &super::Group,
     plan: &super::PortPlan,
     outcome: &super::Port,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if plan.binding_ref != binding.binding_ref
         || plan.lifecycle_before != binding.lifecycle
         || outcome.plan_ref != plan.plan_ref
         || outcome.request_ref != plan.request_ref
         || outcome.binding_ref != binding.binding_ref
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "stale or mismatched consistency outcome cannot change group state",
         ));
     }

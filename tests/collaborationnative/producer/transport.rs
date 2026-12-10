@@ -59,7 +59,7 @@ impl Cohort {
             }
             let endpoint = &self.endpoints[remote];
             peers.insert(self.nodes[remote].clone(), molten::live_reliability::service::Peer {
-                endpoint: molten::preserves_rail::canonical_bytes(&endpoint.value)?,
+                endpoint: molten::codec::canonical_bytes(&endpoint.value)?,
                 expected: expected(endpoint),
                 session_ref: super::reference(&format!("{}:{}:session", self.nodes[index], self.nodes[remote])),
                 request_ref: super::reference(&format!("{}:{}:request", self.nodes[index], self.nodes[remote])),

@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn execute_prepared_distinct_process_transport_run(
     input: &DistinctProcessRunInput,
-) -> crate::error::Result<DistinctProcessRun> {
+) -> crate::failures::Result<DistinctProcessRun> {
     let timeout = std::time::Duration::from_millis(input.child_timeout_ms);
     write_input(&input.run_directory, &input.request_ref, &input.payload)?;
     let listener_invocation_ref = invocation_ref(LISTENER_ROLE);
@@ -32,13 +32,13 @@ pub(super) fn execute_prepared_distinct_process_transport_run(
 
     let client_status = client.wait_bounded(timeout, CLIENT_ROLE)?;
     if !client_status.success() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process client child exited with {client_status}"
         )));
     }
     let listener_status = listener.wait_bounded(timeout, LISTENER_ROLE)?;
     if !listener_status.success() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process listener child exited with {listener_status}"
         )));
     }
@@ -57,7 +57,7 @@ pub(super) fn execute_prepared_distinct_process_transport_run(
     let assessment_input = assessment_input(run_artifacts, is_child_handles_distinct);
     let assessment = assess_distinct_process_transport_evidence(&assessment_input);
     let parent_value = parent_run_value(run_artifacts, &assessment_input, &assessment)?;
-    let parent_ref = crate::preserves_rail::canonical_hash(&parent_value)?;
+    let parent_ref = crate::codec::canonical_hash(&parent_value)?;
     write_preserves(&input.run_directory.join(PARENT_RUN_FILE), &parent_value)?;
     write_index(&input.run_directory)?;
     let verification = verify_distinct_process_run_directory_inner(&input.run_directory, false)?;
@@ -72,10 +72,10 @@ pub(super) fn execute_prepared_distinct_process_transport_run(
 }
 
 // r[impl molten.fabric_transport.cross_process_listener]
-pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> crate::error::Result<()> {
+pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     validate_child_directory(run_directory)?;
     let runtime = tokio::runtime::Runtime::new().map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("listener runtime creation failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("listener runtime creation failed: {error}"))
     })?;
     runtime.block_on(async {
         let mut listener = Listener::bind(ListenerInput {
@@ -115,7 +115,7 @@ pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> c
             drain_reason: Some(endpoint_cleanup.drain_reason),
             profile: &fixture_profile()?.profile,
             protocol: &fixture_protocol(),
-            handoff_ref: &crate::preserves_rail::canonical_hash(
+            handoff_ref: &crate::codec::canonical_hash(
                 &read_endpoint_handoff(&run_directory.join(HANDOFF_FILE))?.value,
             )?,
         })?;
@@ -124,13 +124,14 @@ pub fn run_distinct_process_listener_child(run_directory: &std::path::Path) -> c
 }
 
 // r[impl molten.fabric_transport.cross_process_session]
-pub fn run_distinct_process_client_child(run_directory: &std::path::Path) -> crate::error::Result<()> {
+pub fn run_distinct_process_client_child(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     validate_child_directory(run_directory)?;
     let handoff = read_endpoint_handoff(&run_directory.join(HANDOFF_FILE))?;
     validate_fixture_endpoint(&handoff)?;
     let (request_ref, payload) = read_input(run_directory)?;
-    let runtime = tokio::runtime::Runtime::new()
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("client runtime creation failed: {error}")))?;
+    let runtime = tokio::runtime::Runtime::new().map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("client runtime creation failed: {error}"))
+    })?;
     runtime.block_on(async {
         let frame = exchange_frame(
             ClientInput {
@@ -165,14 +166,14 @@ pub fn run_distinct_process_client_child(run_directory: &std::path::Path) -> cra
 // r[impl molten.fabric_transport.distinct_process_evidence]
 pub fn verify_distinct_process_run(
     run_directory: &std::path::Path,
-) -> crate::error::Result<DistinctProcessVerification> {
+) -> crate::failures::Result<DistinctProcessVerification> {
     verify_distinct_process_run_directory_inner(run_directory, true)
 }
 
 pub(super) fn verify_distinct_process_run_directory_inner(
     run_directory: &std::path::Path,
     require_companion: bool,
-) -> crate::error::Result<DistinctProcessVerification> {
+) -> crate::failures::Result<DistinctProcessVerification> {
     let mut diagnostics = validate_run_membership(run_directory, require_companion)?;
     let listener_start = read_start(&run_directory.join(LISTENER_START_FILE))?;
     let client_start = read_start(&run_directory.join(CLIENT_START_FILE))?;
@@ -198,8 +199,8 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     if actual_parent != expected_parent {
         diagnostics.push("parent-run-artifact-mismatch".to_string());
     }
-    let parent_ref = crate::preserves_rail::canonical_hash(&actual_parent)?;
-    let index_text = std::fs::read_to_string(run_directory.join(INDEX_FILE)).map_err(crate::error::Failure::from)?;
+    let parent_ref = crate::codec::canonical_hash(&actual_parent)?;
+    let index_text = std::fs::read_to_string(run_directory.join(INDEX_FILE)).map_err(crate::failures::Failure::from)?;
     let expected_index = render_index(&collect_indexed_artifacts(run_directory)?);
     if index_text != expected_index {
         diagnostics.push("artifact-index-mismatch".to_string());
@@ -228,7 +229,7 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     }
     .to_string();
     let value = verification_value(&decision, &index_ref, &parent_ref, &diagnostics);
-    let verification_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let verification_ref = crate::codec::canonical_hash(&value)?;
     Ok(DistinctProcessVerification {
         decision,
         parent_ref,
@@ -238,22 +239,22 @@ pub(super) fn verify_distinct_process_run_directory_inner(
     })
 }
 
-pub(super) fn validate_run_input(input: &DistinctProcessRunInput) -> crate::error::Result<()> {
+pub(super) fn validate_run_input(input: &DistinctProcessRunInput) -> crate::failures::Result<()> {
     if input.child_timeout_ms == 0 || input.child_timeout_ms > MAX_DISTINCT_PROCESS_TIMEOUT_MS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process child timeout must be between 1 and {MAX_DISTINCT_PROCESS_TIMEOUT_MS} milliseconds"
         )));
     }
     if input.run_directory.as_os_str().is_empty() || input.process_binary.as_os_str().is_empty() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "distinct-process run requires explicit run directory and process binary",
         ));
     }
-    crate::preserves_rail::validate_content_ref(&input.request_ref)?;
+    crate::codec::validate_content_ref(&input.request_ref)?;
     let payload_bytes = u64::try_from(input.payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
     if input.payload.is_empty() || payload_bytes > FRAME_LIMIT {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "distinct-process payload must be nonempty and within the frame bound",
         ));
     }
@@ -264,21 +265,21 @@ pub(super) fn write_input(
     run_directory: &std::path::Path,
     request_ref: &str,
     payload: &[u8],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     std::fs::write(run_directory.join(REQUEST_INPUT_FILE), request_ref.as_bytes())
-        .map_err(crate::error::Failure::from)?;
-    std::fs::write(run_directory.join(PAYLOAD_INPUT_FILE), payload).map_err(crate::error::Failure::from)
+        .map_err(crate::failures::Failure::from)?;
+    std::fs::write(run_directory.join(PAYLOAD_INPUT_FILE), payload).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn read_input(run_directory: &std::path::Path) -> crate::error::Result<(String, Vec<u8>)> {
+pub(super) fn read_input(run_directory: &std::path::Path) -> crate::failures::Result<(String, Vec<u8>)> {
     let request_ref =
-        std::fs::read_to_string(run_directory.join(REQUEST_INPUT_FILE)).map_err(crate::error::Failure::from)?;
-    crate::preserves_rail::validate_content_ref(&request_ref)?;
-    let payload = std::fs::read(run_directory.join(PAYLOAD_INPUT_FILE)).map_err(crate::error::Failure::from)?;
+        std::fs::read_to_string(run_directory.join(REQUEST_INPUT_FILE)).map_err(crate::failures::Failure::from)?;
+    crate::codec::validate_content_ref(&request_ref)?;
+    let payload = std::fs::read(run_directory.join(PAYLOAD_INPUT_FILE)).map_err(crate::failures::Failure::from)?;
     let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("distinct-process payload length exceeds u64"))?;
     if payload.is_empty() || payload_bytes > FRAME_LIMIT {
-        return Err(crate::error::Failure::invalid_harness("distinct-process payload input is empty or over-bound"));
+        return Err(crate::failures::Failure::invalid_harness("distinct-process payload input is empty or over-bound"));
     }
     Ok((request_ref, payload))
 }

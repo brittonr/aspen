@@ -1,4 +1,4 @@
-pub(crate) fn reconcile(input: super::super::command::live::Reconcile) -> molten::error::Result<()> {
+pub(crate) fn reconcile(input: super::super::command::live::Reconcile) -> molten::failures::Result<()> {
     let super::super::command::live::Reconcile {
         apply_receipt,
         send_receipt,
@@ -15,8 +15,8 @@ pub(crate) fn reconcile(input: super::super::command::live::Reconcile) -> molten
     let ingress_receipt_value = read_optional(ingress_receipt.as_ref())?;
     let queue_receipt_value = read_optional(queue_receipt.as_ref())?;
     let control_receipt_value = read_optional(control_receipt.as_ref())?;
-    let reconciled = molten::node_daemon::reconcile_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleReconcileInput {
+    let reconciled = molten::daemon_core::reconcile_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &apply_receipt_value,
             send_receipt_value: send_receipt_value.as_ref(),
             ingress_receipt_value: ingress_receipt_value.as_ref(),
@@ -46,7 +46,7 @@ pub(crate) fn reconcile(input: super::super::command::live::Reconcile) -> molten
     Ok(())
 }
 
-pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::error::Result<()> {
+pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::failures::Result<()> {
     let super::super::command::live::AckExport {
         apply_receipt,
         send_receipt,
@@ -63,8 +63,8 @@ pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::e
     let queue_receipt_value = read_optional(queue_receipt.as_ref())?;
     let control_receipt_value = read_optional(control_receipt.as_ref())?;
     let reconcile_receipt_value = super::super::core::read_preserves_file(&reconcile_receipt)?;
-    let exported = molten::node_daemon::export_control_live_workflow_bundle_ack(
-        &molten::node_daemon::ControlLiveWorkflowBundleAckExportInput {
+    let exported = molten::daemon_core::export_control_live_workflow_bundle_ack(
+        &molten::daemon_core::ControlLiveWorkflowBundleAckExportInput {
             apply_receipt_value: &apply_receipt_value,
             send_receipt_value: send_receipt_value.as_ref(),
             ingress_receipt_value: ingress_receipt_value.as_ref(),
@@ -73,7 +73,7 @@ pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::e
             reconcile_receipt_value: &reconcile_receipt_value,
         },
     )?;
-    super::super::core::write_file(&out, &molten::preserves_rail::to_text(&exported.ack.ack_value)?)?;
+    super::super::core::write_file(&out, &molten::codec::to_text(&exported.ack.ack_value)?)?;
     super::super::core::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle ack export receipt",
@@ -91,7 +91,7 @@ pub(crate) fn export(input: super::super::command::live::AckExport) -> molten::e
     Ok(())
 }
 
-pub(crate) fn import(input: super::super::command::live::AckImport) -> molten::error::Result<()> {
+pub(crate) fn import(input: super::super::command::live::AckImport) -> molten::failures::Result<()> {
     let super::super::command::live::AckImport {
         state_root,
         ack,
@@ -102,8 +102,8 @@ pub(crate) fn import(input: super::super::command::live::AckImport) -> molten::e
         receipt_out,
     } = input;
     let ack_value = super::super::core::read_preserves_file(&ack)?;
-    let imported = molten::node_daemon::import_control_live_workflow_bundle_ack(
-        &molten::node_daemon::ControlLiveWorkflowBundleAckImportInput {
+    let imported = molten::daemon_core::import_control_live_workflow_bundle_ack(
+        &molten::daemon_core::ControlLiveWorkflowBundleAckImportInput {
             state_root: &state_root,
             ack_value: &ack_value,
             expected_bundle_ref: expected_bundle.as_deref(),
@@ -130,7 +130,7 @@ pub(crate) fn import(input: super::super::command::live::AckImport) -> molten::e
     Ok(())
 }
 
-pub(crate) fn protocol_gate(input: super::super::command::live::ProtocolGate) -> molten::error::Result<()> {
+pub(crate) fn protocol_gate(input: super::super::command::live::ProtocolGate) -> molten::failures::Result<()> {
     let super::super::command::live::ProtocolGate {
         bundle,
         gate_receipt,
@@ -147,8 +147,8 @@ pub(crate) fn protocol_gate(input: super::super::command::live::ProtocolGate) ->
     let apply_receipt_value = super::super::core::read_preserves_file(&apply_receipt)?;
     let reconcile_receipt_value = super::super::core::read_preserves_file(&reconcile_receipt)?;
     let ack_value = super::super::core::read_preserves_file(&ack)?;
-    let gated = molten::node_daemon::gate_control_live_workflow_protocol(
-        &molten::node_daemon::ControlLiveWorkflowProtocolGateInput {
+    let gated = molten::daemon_core::gate_control_live_workflow_protocol(
+        &molten::daemon_core::ControlLiveWorkflowProtocolGateInput {
             bundle_value: &bundle_value,
             receipt_value: &receipt_value,
             apply_receipt_value: &apply_receipt_value,
@@ -178,11 +178,11 @@ pub(crate) fn protocol_gate(input: super::super::command::live::ProtocolGate) ->
     Ok(())
 }
 
-fn read_optional(path: Option<&std::path::PathBuf>) -> molten::error::Result<Option<preserves::IOValue>> {
+fn read_optional(path: Option<&std::path::PathBuf>) -> molten::failures::Result<Option<preserves::IOValue>> {
     path.map(|path| super::super::core::read_preserves_file(path)).transpose()
 }
 
-fn print_export_next_step(exported: &molten::node_daemon::ControlLiveWorkflowBundleAckExport) {
+fn print_export_next_step(exported: &molten::daemon_core::ControlLiveWorkflowBundleAckExport) {
     if exported.decision != "pass" {
         println!(
             "next-step=collect-receiver-evidence command=\"molten node live-workflow-bundle-reconcile ... --ingress-receipt <receipt> --queue-receipt <receipt>\""
@@ -194,7 +194,7 @@ fn print_export_next_step(exported: &molten::node_daemon::ControlLiveWorkflowBun
     );
 }
 
-fn print_import_next_step(imported: &molten::node_daemon::ControlLiveWorkflowBundleAckImport) {
+fn print_import_next_step(imported: &molten::daemon_core::ControlLiveWorkflowBundleAckImport) {
     if imported.decision != "pass" {
         println!("next-step=inspect-ack-diagnostics command=\"molten node show <ack-import-receipt>\"");
         return;
@@ -206,7 +206,7 @@ fn print_import_next_step(imported: &molten::node_daemon::ControlLiveWorkflowBun
     }
 }
 
-fn print_protocol_gate_next_step(gated: &molten::node_daemon::ControlLiveWorkflowProtocolGate) {
+fn print_protocol_gate_next_step(gated: &molten::daemon_core::ControlLiveWorkflowProtocolGate) {
     if gated.decision == "pass" {
         println!("next-step=archive-workflow-protocol command=\"molten node show <protocol-gate-receipt>\"");
     } else {
@@ -216,7 +216,7 @@ fn print_protocol_gate_next_step(gated: &molten::node_daemon::ControlLiveWorkflo
     }
 }
 
-fn print_reconcile_next_step(reconciled: &molten::node_daemon::ControlLiveWorkflowBundleReconcile) {
+fn print_reconcile_next_step(reconciled: &molten::daemon_core::ControlLiveWorkflowBundleReconcile) {
     if reconciled.decision == "pass" {
         if reconciled.control_receipt_ref.is_some() {
             println!("next-step=inspect-control-receipt command=\"molten node show <control-receipt>\"");

@@ -8,7 +8,7 @@ const MAX_ARITY: usize = 3;
 const MAX_BOUND: usize = 4;
 
 type Built = super::builder_parity::Built;
-type Failure = crate::error::Failure;
+type Failure = crate::failures::Failure;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type ViewError = molten_preserves_core::view::ViewError;
 

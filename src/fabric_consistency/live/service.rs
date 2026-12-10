@@ -7,7 +7,7 @@ pub fn plan_replica_start_for_host<E: SystemExtensionExecutor>(
     node_id: String,
     membership: super::raft::StaticMembership,
     profile: super::raft::ReplicaProfile,
-) -> crate::error::Result<super::raft::ReplicaStartPlan> {
+) -> crate::failures::Result<super::raft::ReplicaStartPlan> {
     validate_host_scope(host, &group)?;
     let port_bindings = project_required_port_bindings(host)?;
     super::raft::plan_live_replica_start(super::raft::ReplicaStartInput {
@@ -22,29 +22,29 @@ pub fn plan_replica_start_for_host<E: SystemExtensionExecutor>(
 fn validate_host_scope<E: SystemExtensionExecutor>(
     host: &crate::system_extension::Dispatcher<E>,
     group: &super::Group,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if host.state().phase != crate::system_extension::LifecyclePhase::Running {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft startup requires a running supervised system-extension host",
         ));
     }
     let manifest = host.manifest();
     let admitted = manifest.manifest();
     if admitted.extension_id != group.extension_id || admitted.service_id != group.service_id {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft host extension or service identity does not match the consistency group",
         ));
     }
     if manifest.manifest_ref() != group.application_manifest_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft host manifest ref does not match the consistency application manifest",
         ));
     }
     if host.state().generation.get() != group.service_generation {
-        return Err(crate::error::Failure::invalid_harness("live Raft host uses a stale service generation"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft host uses a stale service generation"));
     }
     if !group.policy_refs.iter().all(|reference| admitted.policy_refs.contains(reference)) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft group policy refs are not admitted by the system-extension host",
         ));
     }
@@ -53,7 +53,7 @@ fn validate_host_scope<E: SystemExtensionExecutor>(
 
 fn project_required_port_bindings<E: SystemExtensionExecutor>(
     host: &crate::system_extension::Dispatcher<E>,
-) -> crate::error::Result<Vec<super::raft::ReplicaPortBinding>> {
+) -> crate::failures::Result<Vec<super::raft::ReplicaPortBinding>> {
     let mut bindings = Vec::with_capacity(super::raft::REQUIRED_REPLICA_PORTS.len());
     for (port_id, version) in super::raft::REQUIRED_REPLICA_PORTS {
         let key = crate::fabric::FabricPortKey {
@@ -61,7 +61,7 @@ fn project_required_port_bindings<E: SystemExtensionExecutor>(
             version: version.to_string(),
         };
         let binding = host.manifest().binding_for(&key).ok_or_else(|| {
-            crate::error::Failure::invalid_harness(format!(
+            crate::failures::Failure::invalid_harness(format!(
                 "live Raft host is missing required admitted fabric port {port_id}@{version}"
             ))
         })?;

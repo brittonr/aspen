@@ -11,17 +11,14 @@ pub(super) struct NodeRoot {
 }
 
 impl NodeRoot {
-    pub fn open(path: &std::path::Path, label: &str) -> crate::error::Result<Self> {
+    pub fn open(path: &std::path::Path, label: &str) -> crate::failures::Result<Self> {
         let root = crate::node_state::DirectoryRoot::open(path)?;
         root.create_layout()?;
         for name in ["config.preserves", "identity.preserves"] {
-            let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-                "aspen-qualification-node-v1",
-                vec![
-                    crate::preserves_rail::string(label),
-                    crate::preserves_rail::string(name),
-                ],
-            ))?;
+            let bytes = crate::codec::canonical_bytes(&crate::codec::record("aspen-qualification-node-v1", vec![
+                crate::codec::string(label),
+                crate::codec::string(name),
+            ]))?;
             root.write(&crate::node_state::RelativePath::parse(name)?, &bytes)?;
         }
         Ok(Self {
@@ -30,13 +27,13 @@ impl NodeRoot {
         })
     }
 
-    pub fn adapter(&self) -> crate::error::Result<crate::world_snapshot::LocalLogicalSnapshot> {
+    pub fn adapter(&self) -> crate::failures::Result<crate::world_snapshot::LocalLogicalSnapshot> {
         crate::world_snapshot::LocalLogicalSnapshot::from_root(self.root.clone(), self.signer.verifying_key())
     }
 
     /// Publish the independently provisioned current admission and its signed
     /// grant. `granted` is what the grant signs; `current` is the live document.
-    pub fn admit(&self, grant: SnapshotGrant<'_>) -> crate::error::Result<()> {
+    pub fn admit(&self, grant: SnapshotGrant<'_>) -> crate::failures::Result<()> {
         let bytes = crate::world_snapshot::sign_local_admission(crate::world_snapshot::LocalAdmissionInput {
             signer: grant.signer,
             descriptor_ref: grant.descriptor_ref,
@@ -53,7 +50,7 @@ impl NodeRoot {
             .write(&crate::node_state::RelativePath::parse("storage/world-snapshot/admission.json")?, &bytes)
     }
 
-    pub fn runtime_store_exists(&self) -> crate::error::Result<bool> {
+    pub fn runtime_store_exists(&self) -> crate::failures::Result<bool> {
         self.root.try_exists(&crate::node_state::RelativePath::parse(RUNTIME_STORE)?)
     }
 }
@@ -68,7 +65,7 @@ pub(super) struct SnapshotGrant<'a> {
 
 pub(super) fn descriptor_ref(
     descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     Ok(crate::world_snapshot::canonical_snapshot_descriptor(descriptor)?.artifact_ref)
 }
 

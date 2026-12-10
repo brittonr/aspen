@@ -6,14 +6,13 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &self,
         input: Input<'_>,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         let (operation, member) = input.parts();
         let instance = self.actor_current(member, logical_tick)?;
-        let input_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-native-actor-input-v1", vec![
-                crate::preserves_rail::string(operation),
-                crate::system_extension::canonical_instance_record(&instance)?.value,
-            ]))?;
+        let input_ref = crate::codec::canonical_hash(&crate::codec::record("host-native-actor-input-v1", vec![
+            crate::codec::string(operation),
+            crate::system_extension::canonical_instance_record(&instance)?.value,
+        ]))?;
         self.request(operation, member, &input_ref, logical_tick)
     }
 
@@ -22,7 +21,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.actor_admit(Input::Observe(member), logical_tick)?;
         self.actor_current(member, logical_tick)
     }
@@ -32,7 +31,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         self.actor_transition(
             Input::Checkpoint(member),
@@ -46,7 +45,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         self.actor_transition(
             Input::Sleep(member),
@@ -63,7 +62,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.actor_require_running(member, logical_tick)?;
         if self.actor_current(member, logical_tick)?.checkpoint_ref.is_none() {
             return Err(crate::node_service_hosting::invalid("actor drain requires its selected durable checkpoint"));
@@ -77,7 +76,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let current = self.actor_current(member, logical_tick)?;
         if current.checkpoint_ref.is_none() || current.state_ref.is_none() || current.evidence_refs.is_empty() {
             return Err(crate::node_service_hosting::invalid("native actor has no durable checkpoint/state evidence"));
@@ -121,7 +120,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
     pub fn actor_ingress(
         &mut self,
         input: &crate::node_service_hosting::DeliveryInput,
-    ) -> crate::error::Result<crate::node_service_hosting::RuntimeDelivery> {
+    ) -> crate::failures::Result<crate::node_service_hosting::RuntimeDelivery> {
         self.actor_require_running(&input.member, input.logical_tick)?;
         self.deliver(input)
     }
@@ -130,7 +129,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         &self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let group = self.member_group(member)?;
         self.available_group(&group, logical_tick)?;
         let current = self.runtime.instance(member)?;
@@ -140,7 +139,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         Ok(current)
     }
 
-    pub(super) fn actor_require_running(&self, member: &str, logical_tick: u64) -> crate::error::Result<()> {
+    pub(super) fn actor_require_running(&self, member: &str, logical_tick: u64) -> crate::failures::Result<()> {
         let current = self.actor_current(member, logical_tick)?;
         if current.lifecycle.phase != crate::system_extension::LifecyclePhase::Running || !current.is_accepting_ingress
         {
@@ -149,7 +148,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         Ok(())
     }
 
-    pub(super) fn actor_admit(&mut self, input: Input<'_>, logical_tick: u64) -> crate::error::Result<()> {
+    pub(super) fn actor_admit(&mut self, input: Input<'_>, logical_tick: u64) -> crate::failures::Result<()> {
         let request = self.actor_preview(input, logical_tick)?;
         self.admit(&request.operation, &request.subject, &request.input_ref, logical_tick)?;
         Ok(())
@@ -160,7 +159,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         input: Input<'_>,
         actions: &[crate::node_service_hosting::RuntimeAction],
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let (operation, member) = input.parts();
         let request = self.actor_preview(input, logical_tick)?;
         let admission = self.admit(operation, member, &request.input_ref, logical_tick)?;
@@ -168,7 +167,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         let pending = actions
             .iter()
             .map(|action| self.action(member, action.clone()))
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         let mut next = self.state.clone();
         crate::node_service_hosting::groups::fence(&mut next, member);
         let group = next

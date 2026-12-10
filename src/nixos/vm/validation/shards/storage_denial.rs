@@ -39,9 +39,9 @@ pub(super) fn validate_observed_storage_denial(
         push_if(diagnostics, true, "vm-fault-observed-denial-invalid-operation-observations")?;
         return Ok(());
     };
-    let attempt_ref = crate::preserves_rail::canonical_hash(attempt_value)?;
-    let pre_ref = crate::preserves_rail::canonical_hash(pre_value)?;
-    let post_ref = crate::preserves_rail::canonical_hash(post_value)?;
+    let attempt_ref = crate::codec::canonical_hash(attempt_value)?;
+    let pre_ref = crate::codec::canonical_hash(pre_value)?;
+    let post_ref = crate::codec::canonical_hash(post_value)?;
     push_if(
         diagnostics,
         receipt.child_refs.as_slice() != std::slice::from_ref(&attempt_ref)

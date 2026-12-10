@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn run_entropy_conformance(
     profile: &super::AdmittedTimeProfile,
     generation: u64,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let (mode, seed) = match profile.kind {
         super::TimeProfileKind::Live => (super::EntropyMode::ProductionCryptographic, None),
         super::TimeProfileKind::DeterministicSimulation => (super::EntropyMode::DeterministicSimulation, Some(1)),
@@ -22,7 +22,7 @@ pub(super) fn run_entropy_conformance(
     let over_limit = profile
         .max_entropy_request_bytes
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("conformance entropy bound overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("conformance entropy bound overflow"))?;
     let request = super::EntropyRequest::Bytes { count: over_limit };
     let is_rejected = match mode {
         super::EntropyMode::DeterministicSimulation => matches!(
@@ -81,9 +81,9 @@ impl<S: CryptographicEntropySource> ProductionEntropyAdapter<S> {
         active_generation: u64,
         state: &super::EntropyStreamState,
         request: super::EntropyRequest,
-    ) -> crate::error::Result<(super::EntropyTransition, super::EntropyEvidenceMetadata)> {
+    ) -> crate::failures::Result<(super::EntropyTransition, super::EntropyEvidenceMetadata)> {
         let output_len = usize::try_from(request.requested_bytes())
-            .map_err(|_| crate::error::Failure::invalid_harness("entropy request length overflow"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("entropy request length overflow"))?;
         let mut secret = vec![0; output_len];
         self.source.fill_secret(&mut secret)?;
         let transition = super::consume_production_entropy(profile, active_generation, state, request, secret)
@@ -104,7 +104,7 @@ pub enum Fault {
     PartitionWindow { until_ticks: u64 },
 }
 
-pub fn apply_clock_fault(clock: &mut VirtualClockAdapter, fault: &Fault) -> crate::error::Result<bool> {
+pub fn apply_clock_fault(clock: &mut VirtualClockAdapter, fault: &Fault) -> crate::failures::Result<bool> {
     match fault {
         Fault::BackwardWallJump { ticks } => {
             clock.inject_wall_jump(-i128::from(*ticks))?;
@@ -121,11 +121,11 @@ pub fn apply_clock_fault(clock: &mut VirtualClockAdapter, fault: &Fault) -> crat
 pub fn validate_scheduler_fault_outcome(
     fault: &Fault,
     transition: &super::SchedulerTransition,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if matches!(fault, Fault::SaturateSchedulerQueue)
         && !matches!(transition.action, super::SchedulerAction::RejectedOverload | super::SchedulerAction::Backpressure)
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "scheduler saturation fault did not produce an explicit overload outcome",
         ));
     }
@@ -138,7 +138,7 @@ pub fn poll_timer_with_fault(
     now_ticks: u64,
     delivery_capacity: u64,
     fault: Option<&Fault>,
-) -> crate::error::Result<super::TimerTransition> {
+) -> crate::failures::Result<super::TimerTransition> {
     let mut faulted = state.clone();
     let mut capacity = delivery_capacity;
     if let Some(fault) = fault {
@@ -147,7 +147,7 @@ pub fn poll_timer_with_fault(
                 faulted.next_deadline_ticks = faulted
                     .next_deadline_ticks
                     .checked_add(*ticks)
-                    .ok_or_else(|| crate::error::Failure::invalid_harness("faulted timer deadline overflow"))?;
+                    .ok_or_else(|| crate::failures::Failure::invalid_harness("faulted timer deadline overflow"))?;
             }
             Fault::DropTimerDelivery { key } if key == &state.key => {
                 faulted.overload = super::TimerOverloadPolicy::DropDue;
@@ -176,7 +176,7 @@ pub fn evaluate_deadline_with_fault(
     deadline: &super::Deadline,
     observed: &super::TimeValue,
     fault: Option<&Fault>,
-) -> crate::error::Result<FaultedDeadlineDecision> {
+) -> crate::failures::Result<FaultedDeadlineDecision> {
     if let Some(Fault::PartitionWindow { until_ticks }) = fault
         && observed.ticks() <= *until_ticks
     {
@@ -226,16 +226,16 @@ pub(super) fn conformance_timer_request(input: TimerRequestInput<'_>) -> super::
     }
 }
 
-pub(super) fn duration_to_u64_nanos(duration: std::time::Duration) -> crate::error::Result<u64> {
+pub(super) fn duration_to_u64_nanos(duration: std::time::Duration) -> crate::failures::Result<u64> {
     let seconds = duration
         .as_secs()
         .checked_mul(NANOS_PER_SECOND)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("duration seconds overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("duration seconds overflow"))?;
     seconds
         .checked_add(u64::from(duration.subsec_nanos()))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("duration nanoseconds overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("duration nanoseconds overflow"))
 }
 
-pub(super) fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label}: {error:?}"))
+pub(super) fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label}: {error:?}"))
 }

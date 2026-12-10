@@ -10,6 +10,6 @@ mod ops;
 
 pub(crate) type ServiceCommand = command::Command;
 
-pub(crate) fn run_service_command(command: ServiceCommand) -> molten::error::Result<()> {
+pub(crate) fn run_service_command(command: ServiceCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

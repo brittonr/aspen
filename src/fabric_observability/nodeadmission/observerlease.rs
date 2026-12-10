@@ -15,9 +15,9 @@ pub struct ObserverAuthorityLease {
 pub fn admit_node_observation(
     root: &crate::node_state::DirectoryRoot,
     selection: &super::NodeObservationSelection,
-    gate: &crate::node_runtime::ValidatedNodeSourceGate,
+    gate: &crate::kernel::ValidatedNodeSourceGate,
     now: u64,
-) -> crate::error::Result<ObserverAuthorityLease> {
+) -> crate::failures::Result<ObserverAuthorityLease> {
     super::node_observation_selection_ref(selection)?;
     if gate.validation_ref() != selection.source_validation_ref {
         return Err(super::denied());
@@ -30,7 +30,7 @@ pub(super) fn admit(
     root: &crate::node_state::DirectoryRoot,
     selection: &super::NodeObservationSelection,
     now: u64,
-) -> crate::error::Result<ObserverAuthorityLease> {
+) -> crate::failures::Result<ObserverAuthorityLease> {
     let (trust, credential, trust_ref, credential_ref) = current(root, selection, now)?;
     let resource = super::node_observation_resource(selection)?;
     let input = crate::node_service_host::authority::boundaries::Verification {
@@ -42,15 +42,12 @@ pub(super) fn admit(
         operation: super::node_observation_binding(selection)?,
     };
     let digest = crate::node_service_host::authority::boundaries::verify(&trust, &credential, input)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "linux-observation-authorized-v1",
-        vec![
-            crate::preserves_rail::string(super::node_observation_selection_ref(selection)?),
-            crate::preserves_rail::string(&trust_ref),
-            crate::preserves_rail::string(&credential_ref),
-            crate::preserves_rail::string(digest),
-        ],
-    ))?;
+    let receipt_ref = crate::codec::canonical_hash(&crate::codec::record("linux-observation-authorized-v1", vec![
+        crate::codec::string(super::node_observation_selection_ref(selection)?),
+        crate::codec::string(&trust_ref),
+        crate::codec::string(&credential_ref),
+        crate::codec::string(digest),
+    ]))?;
     Ok(ObserverAuthorityLease {
         root: root.clone(),
         selection: selection.clone(),
@@ -66,7 +63,7 @@ impl ObserverAuthorityLease {
     }
 
     /// Reverification cannot consume the initial holder nonce a second time.
-    pub fn validate_current(&self, now: u64) -> crate::error::Result<()> {
+    pub fn validate_current(&self, now: u64) -> crate::failures::Result<()> {
         let (trust, credential, trust_ref, credential_ref) = current(&self.root, &self.selection, now)?;
         if trust_ref != self.trust_ref || credential_ref != self.credential_ref {
             return Err(super::denied());
@@ -99,7 +96,7 @@ fn current(
     root: &crate::node_state::DirectoryRoot,
     selection: &super::NodeObservationSelection,
     now: u64,
-) -> crate::error::Result<Current> {
+) -> crate::failures::Result<Current> {
     let path = crate::node_state::RelativePath::parse("linux-observation-trust")?;
     let trust_bytes = root.read(&path, 262144)?;
     let credential_bytes = root.read(&super::node_observer_credential_path(selection)?, 2228224)?;
@@ -112,7 +109,7 @@ fn current(
     Ok((
         trust,
         credential,
-        crate::preserves_rail::content_ref_from_bytes(&trust_bytes),
-        crate::preserves_rail::content_ref_from_bytes(&credential_bytes),
+        crate::codec::content_ref_from_bytes(&trust_bytes),
+        crate::codec::content_ref_from_bytes(&credential_bytes),
     ))
 }

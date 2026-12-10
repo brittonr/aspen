@@ -64,7 +64,7 @@ fn assert_ticket_imports(case: &ImportCase) {
     assert_eq!(imported_ticket.decision, "pass");
     assert_eq!(imported_ticket.imported_refs.len(), 2);
     assert_eq!(
-        crate::ledger::artifact_kind(&imported_ticket.receipt_value),
+        crate::journal::artifact_kind(&imported_ticket.receipt_value),
         "node-control-live-ticket-import-receipt"
     );
     super::super::storage::read_ledger_artifact(&case.sender, &case.ticket.ticket_ref).expect("ticket imported");
@@ -73,7 +73,7 @@ fn assert_ticket_imports(case: &ImportCase) {
     assert!(super::super::issuance::parse_control_live_ticket(&imported_ticket.receipt_value).is_err());
     assert!(super::super::peering::parse_control_live_peer_admission(&imported_ticket.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&imported_ticket.receipt_value)
+        crate::codec::to_text(&imported_ticket.receipt_value)
             .expect("ticket import receipt text")
             .contains("import-receipt-is-not-authority")
     );
@@ -156,13 +156,13 @@ fn assert_grant_imports(case: &ImportCase) {
     assert_eq!(imported_grant.decision, "pass");
     assert_eq!(imported_grant.imported_refs.len(), 1);
     assert_eq!(
-        crate::ledger::artifact_kind(&imported_grant.receipt_value),
+        crate::journal::artifact_kind(&imported_grant.receipt_value),
         "node-control-authority-grant-import-receipt"
     );
     super::super::storage::read_ledger_artifact(&case.sender, &imported_grant.grant_ref).expect("grant imported");
     assert!(super::super::issuance::parse_control_authority_grant(&imported_grant.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&imported_grant.receipt_value)
+        crate::codec::to_text(&imported_grant.receipt_value)
             .expect("grant import receipt text")
             .contains("import-receipt-is-not-authority")
     );

@@ -141,7 +141,7 @@ pub(super) fn encoded<T: serde::Serialize>(value: &T, maximum: u64) -> Result<()
 /// decoder is invoked only after its recursion and node allocations are bounded.
 pub(super) fn command(bytes: &[u8], expected_ref: &str) -> Result<(), super::ImportIssue> {
     const COMMAND_NODES: u64 = 8_192;
-    crate::preserves_rail::packed_bounds::preflight(bytes, COMMAND_NODES).map_err(|_| super::ImportIssue::Bounds)?;
+    crate::codec::packed_bounds::preflight(bytes, COMMAND_NODES).map_err(|_| super::ImportIssue::Bounds)?;
     crate::codec::strict_canonical_decode_with_ref(bytes, expected_ref, "chaoscontrol canonical command")
         .map_err(|_| super::ImportIssue::Identity)?;
     Ok(())

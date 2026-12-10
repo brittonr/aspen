@@ -13,7 +13,7 @@ fn gc_targets(
     root: &crate::blocks::CapabilityChunkRoot,
     pinned_manifests: Vec<String>,
     mut reachable_chunks: Vec<String>,
-) -> crate::error::Result<GcTargets> {
+) -> crate::failures::Result<GcTargets> {
     let mut manifests = Vec::new();
     for manifest_ref in crate::blocks::list_manifest_refs_with_root(root)? {
         if pinned_manifests.iter().any(|pinned| pinned == &manifest_ref) {
@@ -81,32 +81,32 @@ fn gc_receipt_value(input: GcReceiptInput<'_>) -> preserves::IOValue {
             ("redb-index-update", if input.decision == "pass" { "pass" } else { "fail" }),
         ],
         details: vec![
-            crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(if input.is_dry_run {
+            crate::codec::record("mode", vec![crate::codec::string(if input.is_dry_run {
                 "dry-run"
             } else {
                 "apply"
             })]),
-            crate::preserves_rail::record("removed-manifests", vec![crate::preserves_rail::sequence(
-                input.removed_manifests.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("removed-manifests", vec![crate::codec::sequence(
+                input.removed_manifests.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention", vec![crate::preserves_rail::sequence(
-                input.notes.receipts.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention", vec![crate::codec::sequence(
+                input.notes.receipts.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-execution", vec![crate::preserves_rail::sequence(
-                input.notes.execution_gates.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-execution", vec![crate::codec::sequence(
+                input.notes.execution_gates.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("denied", vec![crate::preserves_rail::sequence(
-                input.notes.denials.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("denied", vec![crate::codec::sequence(
+                input.notes.denials.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-evidence", vec![input.evidence_summary.clone()]),
-            crate::preserves_rail::record("retention-admission", vec![crate::preserves_rail::sequence(
-                input.notes.admission_refs.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-evidence", vec![input.evidence_summary.clone()]),
+            crate::codec::record("retention-admission", vec![crate::codec::sequence(
+                input.notes.admission_refs.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-diagnostics", vec![crate::preserves_rail::sequence(
-                input.notes.admission_diagnostics.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-diagnostics", vec![crate::codec::sequence(
+                input.notes.admission_diagnostics.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-execution-diagnostics", vec![crate::preserves_rail::sequence(
-                input.notes.execution_diagnostics.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-execution-diagnostics", vec![crate::codec::sequence(
+                input.notes.execution_diagnostics.iter().map(crate::codec::string).collect(),
             )]),
         ],
     })
@@ -133,19 +133,19 @@ fn gc_tombstone_value(input: GcReceiptInput<'_>) -> Option<preserves::IOValue> {
             ("retention-authority-evidence", "pass"),
         ],
         details: vec![
-            crate::preserves_rail::record("mode", vec![crate::preserves_rail::string("apply")]),
-            crate::preserves_rail::record("removed-manifests", vec![crate::preserves_rail::sequence(
-                input.removed_manifests.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("mode", vec![crate::codec::string("apply")]),
+            crate::codec::record("removed-manifests", vec![crate::codec::sequence(
+                input.removed_manifests.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention", vec![crate::preserves_rail::sequence(
-                input.notes.receipts.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention", vec![crate::codec::sequence(
+                input.notes.receipts.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-execution", vec![crate::preserves_rail::sequence(
-                input.notes.execution_gates.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-execution", vec![crate::codec::sequence(
+                input.notes.execution_gates.iter().map(crate::codec::string).collect(),
             )]),
-            crate::preserves_rail::record("retention-evidence", vec![input.evidence_summary.clone()]),
-            crate::preserves_rail::record("retention-admission", vec![crate::preserves_rail::sequence(
-                input.notes.admission_refs.iter().map(crate::preserves_rail::string).collect(),
+            crate::codec::record("retention-evidence", vec![input.evidence_summary.clone()]),
+            crate::codec::record("retention-admission", vec![crate::codec::sequence(
+                input.notes.admission_refs.iter().map(crate::codec::string).collect(),
             )]),
         ],
     }))
@@ -159,7 +159,7 @@ struct GcFinishInput<'a> {
     evidence_summary: preserves::IOValue,
 }
 
-fn finish_gc(input: GcFinishInput<'_>) -> crate::error::Result<crate::blocks::ChunkGc> {
+fn finish_gc(input: GcFinishInput<'_>) -> crate::failures::Result<crate::blocks::ChunkGc> {
     let decision = if input.notes.denials.is_empty() { "pass" } else { "deny" };
     let mut removed_manifests = Vec::new();
     let mut removed_chunks = Vec::new();
@@ -207,7 +207,7 @@ fn finish_gc(input: GcFinishInput<'_>) -> crate::error::Result<crate::blocks::Ch
 pub fn gc(
     root: &std::path::Path,
     input: crate::blocks::ChunkGcInput<'_>,
-) -> crate::error::Result<crate::blocks::ChunkGc> {
+) -> crate::failures::Result<crate::blocks::ChunkGc> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     gc_with_root(&root, input)
 }
@@ -215,7 +215,7 @@ pub fn gc(
 pub fn gc_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     input: crate::blocks::ChunkGcInput<'_>,
-) -> crate::error::Result<crate::blocks::ChunkGc> {
+) -> crate::failures::Result<crate::blocks::ChunkGc> {
     crate::blocks::layout::ensure_dirs(root)?;
     let targets = gc_targets(
         root,
@@ -223,13 +223,13 @@ pub fn gc_with_root(
         crate::blocks::layout::pinned_refs(root, &crate::blocks::layout::path("pins/chunks")?)?,
     )?;
     let action = if input.dry_run {
-        crate::retention::ACTION_ELIGIBILITY
+        crate::custody::ACTION_ELIGIBILITY
     } else {
-        crate::retention::ACTION_DELETE
+        crate::custody::ACTION_DELETE
     };
     let requester_ref =
-        crate::retention::destructive_requester_ref(input.retention_evidence, "chunk-store-gc-missing-requester")?;
-    let evidence_summary = crate::retention::destructive_evidence_value(input.retention_evidence)?;
+        crate::custody::destructive_requester_ref(input.retention_evidence, "chunk-store-gc-missing-requester")?;
+    let evidence_summary = crate::custody::destructive_evidence_value(input.retention_evidence)?;
     let retention_root = crate::local_store::RetentionStoreRoot::share_chunk_state(root)?;
     let env = crate::blocks::retire::admission::GcEnv {
         retention_root: &retention_root,
@@ -244,14 +244,14 @@ pub fn gc_with_root(
         notes.consider(&env, crate::blocks::retire::admission::GcObject {
             object_ref: manifest_ref,
             object_kind: "chunk-manifest",
-            retention_class: crate::retention::CLASS_PUBLIC_ARTIFACT,
+            retention_class: crate::custody::CLASS_PUBLIC_ARTIFACT,
         })?;
     }
     for chunk_ref in &targets.chunks {
         notes.consider(&env, crate::blocks::retire::admission::GcObject {
             object_ref: chunk_ref,
             object_kind: "chunk",
-            retention_class: crate::retention::CLASS_DURABLE_VALUE,
+            retention_class: crate::custody::CLASS_DURABLE_VALUE,
         })?;
     }
     finish_gc(GcFinishInput {

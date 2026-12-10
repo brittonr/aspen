@@ -5,30 +5,28 @@ pub(super) fn operation(name: &str, fields: Vec<preserves::IOValue>) -> preserve
 }
 
 pub(super) fn work(value: &molten::system_extension::WorkPresentation) -> preserves::IOValue {
-    molten::preserves_rail::record("node-service-host-work-v1", vec![
-        molten::preserves_rail::string(&value.work_ref),
-        molten::preserves_rail::string(value.class.as_str()),
-        molten::preserves_rail::u64_value(value.generation.get()),
-        molten::preserves_rail::u64_value(value.incarnation.get()),
+    molten::codec::record("node-service-host-work-v1", vec![
+        molten::codec::string(&value.work_ref),
+        molten::codec::string(value.class.as_str()),
+        molten::codec::u64_value(value.generation.get()),
+        molten::codec::u64_value(value.incarnation.get()),
     ])
 }
 
 pub(super) fn payload(value: &molten::system_extension::NativeCallbackValue) -> preserves::IOValue {
-    molten::preserves_rail::record("node-service-host-value-v1", vec![
-        molten::preserves_rail::string(&value.value_ref),
-        molten::preserves_rail::sequence(
-            value.bytes.iter().map(|byte| molten::preserves_rail::u64_value(u64::from(*byte))).collect(),
-        ),
+    molten::codec::record("node-service-host-value-v1", vec![
+        molten::codec::string(&value.value_ref),
+        molten::codec::sequence(value.bytes.iter().map(|byte| molten::codec::u64_value(u64::from(*byte))).collect()),
     ])
 }
 
 pub(super) fn outcome(value: &preserves::IOValue) -> TestResult<preserves::IOValue> {
-    let fields = molten::preserves_rail::simple_record_fields(value, "node-service-host-receipt-v1", 5)?;
-    Ok(molten::preserves_rail::value_to_iovalue(&fields[4]))
+    let fields = molten::codec::simple_record_fields(value, "node-service-host-receipt-v1", 5)?;
+    Ok(molten::codec::value_to_iovalue(&fields[4]))
 }
 
 pub(super) fn text(value: &preserves::Value<preserves::IOValue>) -> TestResult<String> {
-    Ok(molten::preserves_rail::required_string_field(value, "actual node observation")?)
+    Ok(molten::codec::required_string_field(value, "actual node observation")?)
 }
 
 pub(super) fn number(value: &preserves::Value<preserves::IOValue>) -> TestResult<u64> {
@@ -36,7 +34,7 @@ pub(super) fn number(value: &preserves::Value<preserves::IOValue>) -> TestResult
 }
 
 pub(super) fn optional(value: &preserves::Value<preserves::IOValue>) -> TestResult<Option<String>> {
-    let values = molten::preserves_rail::required_sequence_field(value, "optional actual reference")?;
+    let values = molten::codec::required_sequence_field(value, "optional actual reference")?;
     if values.len() > 1 {
         return Err("malformed optional observation".into());
     }
@@ -81,14 +79,14 @@ pub(super) struct Snapshot {
 
 impl Snapshot {
     pub(super) fn parse(value: &preserves::IOValue) -> TestResult<Self> {
-        let fields = molten::preserves_rail::simple_record_fields(value, "node-service-host-status-v1", 4)?;
+        let fields = molten::codec::simple_record_fields(value, "node-service-host-status-v1", 4)?;
         let mut result = Self {
             members: std::collections::BTreeMap::new(),
             work: std::collections::BTreeMap::new(),
             groups: std::collections::BTreeMap::new(),
         };
-        for value in molten::preserves_rail::required_sequence_field(&fields[2], "members")?.iter() {
-            let value = molten::preserves_rail::value_to_iovalue(value);
+        for value in molten::codec::required_sequence_field(&fields[2], "members")?.iter() {
+            let value = molten::codec::value_to_iovalue(value);
             let fields =
                 value.collect_simple_record("host-member-status-v1", None).or_fail("member observation record")?;
             if fields.fields_iter().count() < 9 {
@@ -108,14 +106,14 @@ impl Snapshot {
                 return Err("duplicate member observation".into());
             }
         }
-        for value in molten::preserves_rail::required_sequence_field(&fields[3], "work")?.iter() {
-            let value = molten::preserves_rail::value_to_iovalue(value);
-            let fields = molten::preserves_rail::simple_record_fields(&value, "host-work-status-v1", 10)?;
-            let lineage = molten::preserves_rail::required_sequence_field(&fields[9], "migration lineage")?
+        for value in molten::codec::required_sequence_field(&fields[3], "work")?.iter() {
+            let value = molten::codec::value_to_iovalue(value);
+            let fields = molten::codec::simple_record_fields(&value, "host-work-status-v1", 10)?;
+            let lineage = molten::codec::required_sequence_field(&fields[9], "migration lineage")?
                 .iter()
                 .map(|value| {
-                    let value = molten::preserves_rail::value_to_iovalue(value);
-                    let fields = molten::preserves_rail::simple_record_fields(&value, "host-work-lineage-v1", 5)?;
+                    let value = molten::codec::value_to_iovalue(value);
+                    let fields = molten::codec::simple_record_fields(&value, "host-work-lineage-v1", 5)?;
                     text(&fields[3])
                 })
                 .collect::<TestResult<Vec<_>>>()?;
@@ -133,14 +131,14 @@ impl Snapshot {
                 return Err("duplicate work observation".into());
             }
         }
-        for value in molten::preserves_rail::required_sequence_field(&fields[1], "groups")?.iter() {
-            let value = molten::preserves_rail::value_to_iovalue(value);
-            let fields = molten::preserves_rail::simple_record_fields(&value, "host-group-status-v1", 8)?;
-            let history = molten::preserves_rail::required_sequence_field(&fields[7], "restart history")?
+        for value in molten::codec::required_sequence_field(&fields[1], "groups")?.iter() {
+            let value = molten::codec::value_to_iovalue(value);
+            let fields = molten::codec::simple_record_fields(&value, "host-group-status-v1", 8)?;
+            let history = molten::codec::required_sequence_field(&fields[7], "restart history")?
                 .iter()
                 .map(|value| {
-                    let value = molten::preserves_rail::value_to_iovalue(value);
-                    let fields = molten::preserves_rail::simple_record_fields(&value, "host-attempt-v1", 2)?;
+                    let value = molten::codec::value_to_iovalue(value);
+                    let fields = molten::codec::simple_record_fields(&value, "host-attempt-v1", 2)?;
                     Ok((text(&fields[0])?, number(&fields[1])?))
                 })
                 .collect::<TestResult<Vec<_>>>()?;

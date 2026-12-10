@@ -1,7 +1,7 @@
 fn value(label: &str) -> crate::system_extension::NativeCallbackValue {
-    let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::string(label)).expect("canonical value");
+    let bytes = crate::codec::canonical_bytes(&crate::codec::string(label)).expect("canonical value");
     crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     }
 }

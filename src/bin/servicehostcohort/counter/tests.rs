@@ -1,5 +1,5 @@
 fn reference(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 #[test]

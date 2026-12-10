@@ -41,14 +41,14 @@ pub struct EvaluationInput<'a, Root: ?Sized = std::path::Path> {
 pub fn pin_object(
     root: &std::path::Path,
     input: molten_retention_core::holds::anchor::PinInput,
-) -> crate::error::Result<molten_retention_core::holds::anchor::PinOperation> {
+) -> crate::failures::Result<molten_retention_core::holds::anchor::PinOperation> {
     pin_object_with_root(&super::super::stockroom::open_capability_retention_root(root)?, input)
 }
 
 pub fn pin_object_with_root(
     root: &super::super::CapabilityRetentionRoot,
     input: molten_retention_core::holds::anchor::PinInput,
-) -> crate::error::Result<molten_retention_core::holds::anchor::PinOperation> {
+) -> crate::failures::Result<molten_retention_core::holds::anchor::PinOperation> {
     super::super::stockroom::ensure_store(root)?;
     let pin =
         molten_retention_core::holds::anchor::parse_pin(&molten_retention_core::holds::anchor::pin_value(&input)?)?;
@@ -63,7 +63,7 @@ pub fn pin_object_with_root(
 
 pub fn unpin_object(
     input: UnpinObjectInput<'_>,
-) -> crate::error::Result<molten_retention_core::holds::verdict::Receipt> {
+) -> crate::failures::Result<molten_retention_core::holds::verdict::Receipt> {
     let root = super::super::stockroom::open_capability_retention_root(input.root)?;
     unpin_object_with_root(UnpinObjectInput {
         root: &root,
@@ -77,7 +77,7 @@ pub fn unpin_object(
 
 pub fn unpin_object_with_root(
     input: UnpinObjectInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::holds::verdict::Receipt> {
+) -> crate::failures::Result<molten_retention_core::holds::verdict::Receipt> {
     super::super::stockroom::ensure_store(input.root)?;
     let request = molten_retention_core::holds::anchor::UnpinInput {
         pin_ref: input.pin_ref,
@@ -99,7 +99,7 @@ pub fn unpin_object_with_root(
 
 pub fn reference_index_for_object(
     input: ReferenceIndexForObjectInput<'_>,
-) -> crate::error::Result<molten_retention_core::holds::reach::ReferenceIndex> {
+) -> crate::failures::Result<molten_retention_core::holds::reach::ReferenceIndex> {
     let root = super::super::stockroom::open_capability_retention_root(input.root)?;
     reference_index_for_object_with_root(ReferenceIndexForObjectInput {
         root: &root,
@@ -113,7 +113,7 @@ pub fn reference_index_for_object(
 
 pub fn reference_index_for_object_with_root(
     input: ReferenceIndexForObjectInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::holds::reach::ReferenceIndex> {
+) -> crate::failures::Result<molten_retention_core::holds::reach::ReferenceIndex> {
     super::super::stockroom::ensure_store(input.root)?;
     let query = molten_retention_core::holds::reach::IndexQuery {
         object_ref: input.object_ref,
@@ -128,7 +128,9 @@ pub fn reference_index_for_object_with_root(
     )?)
 }
 
-pub fn evaluate(input: EvaluationInput<'_>) -> crate::error::Result<molten_retention_core::holds::judge::Evaluation> {
+pub fn evaluate(
+    input: EvaluationInput<'_>,
+) -> crate::failures::Result<molten_retention_core::holds::judge::Evaluation> {
     let root = super::super::stockroom::open_capability_retention_root(input.root)?;
     evaluate_with_root(EvaluationInput {
         root: &root,
@@ -149,7 +151,7 @@ pub fn evaluate(input: EvaluationInput<'_>) -> crate::error::Result<molten_reten
 
 pub fn evaluate_with_root(
     input: EvaluationInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::holds::judge::Evaluation> {
+) -> crate::failures::Result<molten_retention_core::holds::judge::Evaluation> {
     super::super::stockroom::ensure_store(input.root)?;
     let request = kernel_evaluation(&input);
     let evaluation =

@@ -33,7 +33,7 @@ const _: () = assert!(JOB_WORKER_CLI_REF_LIMIT <= 100_000);
 
 pub(crate) type JobCommand = command::Top;
 
-pub(crate) fn run_job_command(command: JobCommand) -> molten::error::Result<()> {
+pub(crate) fn run_job_command(command: JobCommand) -> molten::failures::Result<()> {
     match command {
         JobCommand::Install(args) => core::install(args),
         JobCommand::Show(args) => core::show(args),

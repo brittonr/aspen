@@ -9,7 +9,7 @@ pub(super) use self::policy::policy;
 use super::*;
 
 fn reference(value: &str) -> Result<(), super::ImportIssue> {
-    crate::preserves_rail::validate_content_ref(value).map_err(|_| super::ImportIssue::Identity)
+    crate::codec::validate_content_ref(value).map_err(|_| super::ImportIssue::Identity)
 }
 
 pub(super) fn identity(expected: &super::ExpectedCohort, bundle: &super::Bundle) -> Result<(), super::ImportIssue> {

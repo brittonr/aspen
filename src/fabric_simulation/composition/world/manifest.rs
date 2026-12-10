@@ -83,12 +83,12 @@ impl FabricEffectPort for DeterministicPortRouter {
 // r[impl molten.fabric_simulation.same_core]
 // r[impl molten.fabric_simulation.reference_services]
 // r[impl molten.fabric_simulation.fabric_sufficiency]
-pub fn build_reference_simulated_world() -> crate::error::Result<SimulatedWorld> {
+pub fn build_reference_simulated_world() -> crate::failures::Result<SimulatedWorld> {
     Ok(prepare_reference_world()?.world)
 }
 
 // r[impl molten.fabric_simulation.world_manifest]
-pub fn reference_world_manifest() -> crate::error::Result<SimulatedWorldManifest> {
+pub fn reference_world_manifest() -> crate::failures::Result<SimulatedWorldManifest> {
     let profiles = port_profiles();
     let operations = default_operations();
     let nodes = reference_nodes(&profiles)?;
@@ -110,7 +110,7 @@ pub fn reference_world_manifest() -> crate::error::Result<SimulatedWorldManifest
         .iter()
         .find(|profile| profile.class == crate::fabric::FabricPortClass::Transport)
         .map(|profile| profile.port_id.clone())
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference world has no transport port profile"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("reference world has no transport port profile"))?;
     Ok(SimulatedWorldManifest {
         schema: FABRIC_SIMULATION_WORLD_SCHEMA.to_string(),
         runtime_ref: blake3_ref(b"molten-runtime-reference-simulation"),
@@ -153,7 +153,7 @@ pub fn reference_world_manifest() -> crate::error::Result<SimulatedWorldManifest
 }
 
 /// One node per reference system, running the same extension core identity in simulation and live.
-pub(super) fn reference_nodes(profiles: &[SimulatedPortProfile]) -> crate::error::Result<Vec<SimulatedNode>> {
+pub(super) fn reference_nodes(profiles: &[SimulatedPortProfile]) -> crate::failures::Result<Vec<SimulatedNode>> {
     let kinds = [
         crate::fabric::ReferenceSystemKind::TransactionalKeyValue,
         crate::fabric::ReferenceSystemKind::ReplicatedLog,
@@ -193,7 +193,7 @@ pub(super) fn reference_nodes(profiles: &[SimulatedPortProfile]) -> crate::error
 }
 
 // r[impl molten.fabric_simulation.stateful_storage]
-pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::error::Result<SimulatedWorldManifest> {
+pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::failures::Result<SimulatedWorldManifest> {
     let mut manifest = reference_world_manifest()?;
     let kv_node = reference_node_id(crate::fabric::ReferenceSystemKind::TransactionalKeyValue);
     manifest.nodes.retain(|node| node.node_id == kv_node);
@@ -203,7 +203,9 @@ pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::err
         .iter()
         .find(|profile| profile.class == crate::fabric::FabricPortClass::DurableState)
         .map(|profile| profile.port_id.clone())
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference world has no durable-state port profile"))?;
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("reference world has no durable-state port profile")
+        })?;
     let mut faults = Vec::new();
     if is_completion_delayed {
         faults.push(SimulationFaultAction {
@@ -238,7 +240,7 @@ pub fn causal_acknowledgment_manifest(is_completion_delayed: bool) -> crate::err
 // r[impl molten.fabric_simulation.reference_services]
 // r[impl molten.fabric_simulation.evidence]
 // r[impl molten.fabric_simulation.final_validation]
-pub fn run_reference_fixture() -> crate::error::Result<ReferenceFixtureRun> {
+pub fn run_reference_fixture() -> crate::failures::Result<ReferenceFixtureRun> {
     let prepared = prepare_reference_world()?;
     run_prepared_reference_world(prepared, DEFAULT_REFERENCE_SEED)
 }
@@ -248,16 +250,19 @@ pub fn run_reference_fixture() -> crate::error::Result<ReferenceFixtureRun> {
 // r[impl molten.fabric_simulation.reference_services]
 // r[impl molten.fabric_simulation.stateful_transport]
 // r[impl molten.fabric_simulation.stateful_storage]
-pub fn run_reference_world(manifest: &SimulatedWorldManifest, seed: u64) -> crate::error::Result<ReferenceFixtureRun> {
+pub fn run_reference_world(
+    manifest: &SimulatedWorldManifest,
+    seed: u64,
+) -> crate::failures::Result<ReferenceFixtureRun> {
     let prepared = prepare_world_for_manifest(manifest)?;
     run_prepared_reference_world(prepared, seed)
 }
 
 // r[impl molten.fabric_simulation.replay_shrink]
-pub fn replay_reference_fixture(expected: &Run) -> crate::error::Result<ReferenceReplayResult> {
+pub fn replay_reference_fixture(expected: &Run) -> crate::failures::Result<ReferenceReplayResult> {
     let replay = run_reference_fixture()?;
     if replay.world.world_ref != expected.world_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "reference simulation replay world identity differs from the expected run",
         ));
     }

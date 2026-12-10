@@ -9,7 +9,7 @@ mod intent;
 
 /// One result per envelope of a send round, in the round's order.
 pub type ReplicaSendRoundFuture<'a> =
-    std::pin::Pin<Box<dyn Future<Output = Vec<crate::error::Result<String>>> + Send + 'a>>;
+    std::pin::Pin<Box<dyn Future<Output = Vec<crate::failures::Result<String>>> + Send + 'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplicaEffectKind {
@@ -121,28 +121,28 @@ pub trait ReplicaDurabilityEffects {
         term: u64,
         voted_for: Option<&str>,
         is_recovery_required: bool,
-    ) -> crate::error::Result<String>;
+    ) -> crate::failures::Result<String>;
 
     /// Durably record that this member rebuilds after losing its Raft state (`Some(cause)`), or
     /// that its rebuild was admitted (`None`). Recovery replay takes the latest record.
-    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String>;
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String>;
 
     fn persist_entries(
         &mut self,
         truncate_from: Option<u64>,
         entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String>;
+    ) -> crate::failures::Result<String>;
 
-    fn flush_log(&mut self, through_index: u64) -> crate::error::Result<String>;
+    fn flush_log(&mut self, through_index: u64) -> crate::failures::Result<String>;
 
-    fn persist_commit(&mut self, through_index: u64) -> crate::error::Result<String>;
+    fn persist_commit(&mut self, through_index: u64) -> crate::failures::Result<String>;
 
     fn persist_snapshot(
         &mut self,
         snapshot: &ReplicaSnapshot,
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String>;
+    ) -> crate::failures::Result<String>;
 }
 
 pub trait ReplicaTransportEffects {
@@ -166,15 +166,15 @@ pub struct ElectionArm {
 }
 
 pub trait ReplicaTimeEffects {
-    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String>;
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String>;
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String>;
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String>;
 }
 
 pub trait ReplicaApplicationEffects {
-    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::error::Result<String>;
+    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::failures::Result<String>;
 
-    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::error::Result<String>;
+    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::failures::Result<String>;
 }
 
 pub trait ReplicaControlEffects {
@@ -183,7 +183,7 @@ pub trait ReplicaControlEffects {
         request_ref: &str,
         disposition: ProposalDisposition,
         committed_index: Option<u64>,
-    ) -> crate::error::Result<String>;
+    ) -> crate::failures::Result<String>;
 
     fn read_outcome(
         &mut self,
@@ -191,9 +191,9 @@ pub trait ReplicaControlEffects {
         mode: crate::fabric_consistency::ReadMode,
         disposition: ReadDisposition,
         observed_index: u64,
-    ) -> crate::error::Result<String>;
+    ) -> crate::failures::Result<String>;
 
-    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::error::Result<String>;
+    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::failures::Result<String>;
 }
 
 pub trait LiveReplicaEffectPorts:

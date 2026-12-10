@@ -60,7 +60,7 @@ pub fn admit_manifest(
     descriptors: &[crate::fabric::FabricPortDescriptor],
     tier: &crate::fabric::CanonicalExtensionTierAdmission,
     admitted_execution_profiles: &[super::ExecutionProfile],
-) -> crate::error::Result<AdmittedManifest> {
+) -> crate::failures::Result<AdmittedManifest> {
     let registry = crate::fabric::build_fabric_port_registry(descriptors)
         .map_err(|issues| validation_error("system-extension fabric registry", &issues))?;
     let manifest = super::admit_system_extension_manifest(input, super::SystemExtensionAdmissionContext {
@@ -83,7 +83,7 @@ pub fn admit_manifest(
                 requirement.port_id == binding.key.port_id && requirement.version == binding.key.version
             })
             .ok_or_else(|| {
-                crate::error::Failure::invalid_harness(format!(
+                crate::failures::Failure::invalid_harness(format!(
                     "optional binding {}@{} has no admitted requirement",
                     binding.key.port_id, binding.key.version
                 ))
@@ -99,7 +99,7 @@ pub fn admit_manifest(
         &required_port_bindings,
         &optional_port_bindings,
     );
-    let manifest_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let manifest_ref = crate::codec::canonical_hash(&value)?;
     Ok(AdmittedManifest {
         manifest,
         manifest_ref,
@@ -116,11 +116,11 @@ fn system_extension_manifest_value(
     required_bindings: &[crate::fabric::CanonicalPortBinding],
     optional_bindings: &[crate::fabric::CanonicalPortBinding],
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("system-extension-manifest-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_MANIFEST_SCHEMA),
-        field("extension-id", crate::preserves_rail::string(&manifest.extension_id)),
-        field("service-id", crate::preserves_rail::string(&manifest.service_id)),
-        field("implementation-ref", crate::preserves_rail::string(&manifest.implementation_ref)),
+    crate::codec::record("system-extension-manifest-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_MANIFEST_SCHEMA),
+        field("extension-id", crate::codec::string(&manifest.extension_id)),
+        field("service-id", crate::codec::string(&manifest.service_id)),
+        field("implementation-ref", crate::codec::string(&manifest.implementation_ref)),
         field("callbacks", strings_value(manifest.callbacks.iter().map(|callback| callback.as_str()))),
         field(
             "required-port-binding-refs",
@@ -134,15 +134,15 @@ fn system_extension_manifest_value(
         field("policy-refs", strings_value(manifest.policy_refs.iter().map(String::as_str))),
         field("provenance-refs", strings_value(manifest.provenance_refs.iter().map(String::as_str))),
         field("resource-envelope", resource_envelope_value(&manifest.resources)),
-        field("execution-profile", crate::preserves_rail::string(manifest.execution_profile.as_str())),
-        field("state-schema", crate::preserves_rail::string(&manifest.state_schema)),
+        field("execution-profile", crate::codec::string(manifest.execution_profile.as_str())),
+        field("state-schema", crate::codec::string(&manifest.state_schema)),
         field(
             "compatible-state-schemas",
             strings_value(manifest.compatible_state_schemas.iter().map(String::as_str)),
         ),
-        field("evidence-profile-ref", crate::preserves_rail::string(&manifest.evidence_profile_ref)),
-        field("tier-admission-ref", crate::preserves_rail::string(tier_admission_ref)),
-        field("initial-generation", crate::preserves_rail::u64_value(manifest.initial_generation.get())),
+        field("evidence-profile-ref", crate::codec::string(&manifest.evidence_profile_ref)),
+        field("tier-admission-ref", crate::codec::string(tier_admission_ref)),
+        field("initial-generation", crate::codec::u64_value(manifest.initial_generation.get())),
         field("non-claims", strings_value(manifest.non_claims.iter().map(|non_claim| non_claim.as_str()))),
         checks_value(&[
             "canonical-system-extension-manifest",
@@ -174,7 +174,7 @@ pub(crate) struct LifecycleReceiptInput<'a> {
     pub(crate) usage: super::ResourceUsage,
 }
 
-pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::error::Result<LifecycleReceipt> {
+pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::failures::Result<LifecycleReceipt> {
     let LifecycleReceiptInput {
         manifest_ref,
         extension_id,
@@ -184,22 +184,22 @@ pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::erro
         event,
         usage,
     } = input;
-    let value = crate::preserves_rail::record("system-extension-lifecycle-v2", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_LIFECYCLE_SCHEMA),
-        field("manifest-ref", crate::preserves_rail::string(manifest_ref)),
-        field("extension-id", crate::preserves_rail::string(extension_id)),
-        field("service-id", crate::preserves_rail::string(service_id)),
-        field("event", crate::preserves_rail::string(event.kind.as_str())),
-        field("event-generation", crate::preserves_rail::u64_value(event.generation.get())),
-        field("previous-generation", crate::preserves_rail::u64_value(previous.generation.get())),
-        field("next-generation", crate::preserves_rail::u64_value(next.generation.get())),
-        field("event-incarnation", crate::preserves_rail::u64_value(event.incarnation.get())),
-        field("previous-incarnation", crate::preserves_rail::u64_value(previous.incarnation.get())),
-        field("next-incarnation", crate::preserves_rail::u64_value(next.incarnation.get())),
-        field("previous-phase", crate::preserves_rail::string(previous.phase.as_str())),
-        field("next-phase", crate::preserves_rail::string(next.phase.as_str())),
-        field("restart-attempts", crate::preserves_rail::u64_value(next.restart_attempts)),
-        field("health", crate::preserves_rail::string(next.health.as_str())),
+    let value = crate::codec::record("system-extension-lifecycle-v2", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_LIFECYCLE_SCHEMA),
+        field("manifest-ref", crate::codec::string(manifest_ref)),
+        field("extension-id", crate::codec::string(extension_id)),
+        field("service-id", crate::codec::string(service_id)),
+        field("event", crate::codec::string(event.kind.as_str())),
+        field("event-generation", crate::codec::u64_value(event.generation.get())),
+        field("previous-generation", crate::codec::u64_value(previous.generation.get())),
+        field("next-generation", crate::codec::u64_value(next.generation.get())),
+        field("event-incarnation", crate::codec::u64_value(event.incarnation.get())),
+        field("previous-incarnation", crate::codec::u64_value(previous.incarnation.get())),
+        field("next-incarnation", crate::codec::u64_value(next.incarnation.get())),
+        field("previous-phase", crate::codec::string(previous.phase.as_str())),
+        field("next-phase", crate::codec::string(next.phase.as_str())),
+        field("restart-attempts", crate::codec::u64_value(next.restart_attempts)),
+        field("health", crate::codec::string(next.health.as_str())),
         field("checkpoint-ref", optional_string(event.checkpoint_ref.as_deref())),
         field("failure-class", optional_failure(event.failure_class)),
         field("resource-usage", resource_usage_value(usage)),
@@ -211,7 +211,7 @@ pub(crate) fn lifecycle_receipt(input: LifecycleReceiptInput<'_>) -> crate::erro
             "receipt-is-not-consensus-or-durability-proof",
         ]),
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(LifecycleReceipt {
         receipt_ref,
         previous: previous.clone(),

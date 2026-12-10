@@ -101,7 +101,7 @@ pub(super) fn sequence_items(value: &super::Value<super::IoValue>, label: &str) 
     ensure_count_at_most(items.len(), MAX_JOB_STAGE_VALUES, label)?;
     let mut values = Vec::with_capacity(items.len());
     for item in items.iter() {
-        push_bounded(&mut values, crate::preserves_rail::value_to_iovalue(item), MAX_JOB_STAGE_VALUES, label)?;
+        push_bounded(&mut values, crate::codec::value_to_iovalue(item), MAX_JOB_STAGE_VALUES, label)?;
     }
     Ok(values)
 }
@@ -111,19 +111,19 @@ pub(super) fn record_sequence_values(
     value: &super::Value<super::IoValue>,
     label: &str,
 ) -> super::Result<Vec<super::IoValue>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
     ensure_count_at_most(items.len(), MAX_JOB_REFS, label)?;
     let mut values = Vec::with_capacity(items.len());
     for item in items.iter() {
-        push_bounded(&mut values, crate::preserves_rail::value_to_iovalue(item), MAX_JOB_REFS, label)?;
+        push_bounded(&mut values, crate::codec::value_to_iovalue(item), MAX_JOB_REFS, label)?;
     }
     Ok(values)
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> super::IoValue {
-    crate::preserves_rail::sequence(refs.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(refs.iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn validate_node_id(id: &str) -> super::Result<()> {

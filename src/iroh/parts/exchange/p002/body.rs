@@ -38,7 +38,7 @@ pub(super) fn check_primary(input: PrimaryCheck<'_>) -> Result<()> {
         .diagnostics
         .iter()
         .any(|diagnostic| matches!(diagnostic.as_str(), "fork" | "sequence-conflict"));
-    if has_fork_diagnostics && input.fork_policy == crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks {
+    if has_fork_diagnostics && input.fork_policy == crate::lineage::ChainForkPolicy::RejectUnexpectedForks {
         return Err(MoltenError::invalid_harness(
             "chain bundle contains fork diagnostics rejected by production policy",
         ));
@@ -65,7 +65,7 @@ pub(super) fn payloads(
 
 pub(super) fn predicates(
     verify: &ParsedChainVerifyReceipt,
-    predicates: &OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
+    predicates: &OrderedMap<String, crate::lineage::ChainPredicateReceipt>,
 ) -> Result<()> {
     for predicate_ref in &verify.predicate_refs {
         let Some(predicate) = predicates.get(predicate_ref) else {
@@ -85,19 +85,19 @@ pub(super) fn predicates(
 pub(super) fn checkpoints(
     refs: &[String],
     artifacts: &OrderedMap<String, &ChainBundleArtifact>,
-) -> Result<Vec<crate::evidence_chain::ChainCheckpoint>> {
+) -> Result<Vec<crate::lineage::ChainCheckpoint>> {
     refs.iter()
         .map(|checkpoint_ref| {
             let artifact = artifacts.get(checkpoint_ref).ok_or_else(|| {
                 MoltenError::invalid_harness(format!("chain bundle missing checkpoint {checkpoint_ref}"))
             })?;
-            crate::evidence_chain::parse_chain_checkpoint(&artifact.value)
+            crate::lineage::parse_chain_checkpoint(&artifact.value)
         })
         .collect()
 }
 
 pub(super) fn validate_chain_links(
-    links: &OrderedMap<String, crate::evidence_chain::ChainLink>,
+    links: &OrderedMap<String, crate::lineage::ChainLink>,
     verify: &ParsedChainVerifyReceipt,
     anchor_ref: Option<&str>,
     head_ref: Option<&str>,
@@ -123,25 +123,25 @@ pub(super) fn validate_chain_links(
             return Err(MoltenError::invalid_harness("chain bundle link belongs to a different chain scope"));
         }
         if position == 0 && anchor_ref.is_none() {
-            crate::evidence_chain::validate_genesis(link)?;
+            crate::lineage::validate_genesis(link)?;
         }
         if position > 0 {
             let previous_ref = &verify.verified_links[position - 1];
             let previous = links.get(previous_ref).ok_or_else(|| {
                 MoltenError::invalid_harness(format!("chain bundle missing previous link {previous_ref}"))
             })?;
-            crate::evidence_chain::validate_append(previous, link)?;
+            crate::lineage::validate_append(previous, link)?;
         }
     }
     Ok(())
 }
 
 pub(super) fn validate_bundle_checkpoints(
-    chain: &crate::evidence_chain::ChainScope,
-    checkpoints: &[crate::evidence_chain::ChainCheckpoint],
+    chain: &crate::lineage::ChainScope,
+    checkpoints: &[crate::lineage::ChainCheckpoint],
     artifacts: &OrderedMap<String, &ChainBundleArtifact>,
-    links: &OrderedMap<String, crate::evidence_chain::ChainLink>,
-    predicates: &OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
+    links: &OrderedMap<String, crate::lineage::ChainLink>,
+    predicates: &OrderedMap<String, crate::lineage::ChainPredicateReceipt>,
 ) -> Result<()> {
     for checkpoint in checkpoints {
         if &checkpoint.chain != chain {
@@ -165,9 +165,7 @@ pub(super) fn validate_bundle_checkpoints(
         let Some(predicate) = predicates.get(&checkpoint.range_predicate_ref) else {
             return Err(MoltenError::invalid_harness("chain bundle checkpoint range predicate is unavailable"));
         };
-        if predicate.predicate != crate::evidence_chain::CHECKPOINT_COVERS_RANGE_PREDICATE
-            || predicate.decision != "pass"
-        {
+        if predicate.predicate != crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE || predicate.decision != "pass" {
             return Err(MoltenError::invalid_harness(
                 "chain bundle checkpoint range predicate must be a passing checkpoint coverage receipt",
             ));
@@ -198,7 +196,7 @@ pub(super) fn parse_chain_bundle_artifacts(value: &Value<IoValue>) -> Result<Vec
                 "chain bundle artifact ref mismatch: got {actual_ref}, expected {artifact_ref}"
             )));
         }
-        let actual_kind = crate::ledger::artifact_kind(&value);
+        let actual_kind = crate::journal::artifact_kind(&value);
         if actual_kind != kind {
             return Err(MoltenError::invalid_harness(format!(
                 "chain bundle artifact {artifact_ref} kind mismatch: declared {kind}, parsed {actual_kind}"

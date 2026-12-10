@@ -11,7 +11,7 @@ impl Application {
     pub fn open(
         store: Database,
         values: Box<dyn crate::system_extension::NativeCallbackValuePort>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let state = store.load()?.ok_or_else(|| denied(Denial::Missing))?;
         let reference = validated_state_ref(&state)?;
         Ok(Self {
@@ -28,7 +28,7 @@ impl Application {
         &self.reference
     }
 
-    pub fn reload_durable(&mut self) -> crate::error::Result<()> {
+    pub fn reload_durable(&mut self) -> crate::failures::Result<()> {
         let state = self.store.load()?.ok_or_else(|| denied(Denial::Missing))?;
         let reference = validated_state_ref(&state)?;
         self.state = state;
@@ -39,11 +39,11 @@ impl Application {
     pub fn inject_simulated_fault(
         &mut self,
         fault: crate::fabric_durability::SimulatedFault,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.store.inject_simulated_fault(fault)
     }
 
-    pub fn validate_staged(&self, command: &crate::fabric_consistency::raft::Command) -> crate::error::Result<()> {
+    pub fn validate_staged(&self, command: &crate::fabric_consistency::raft::Command) -> crate::failures::Result<()> {
         if command.command_schema_ref != command_schema_ref()? {
             return Err(denied(Denial::Domain));
         }
@@ -55,26 +55,25 @@ impl Application {
         preview_mutation(&self.state, &self.reference, &request, &decisions).map_err(denied).map(|_| ())
     }
 
-    pub(super) fn materialize_command(&mut self, reference: &str) -> crate::error::Result<preserves::IOValue> {
+    pub(super) fn materialize_command(&mut self, reference: &str) -> crate::failures::Result<preserves::IOValue> {
         if self.store.has_command(reference)? {
             return self.store.command(reference);
         }
         let materialized =
             self.values.materialize(reference, MAX_RECORD_BYTES).map_err(|_| denied(Denial::Uncertain))?;
-        if materialized.value_ref != reference
-            || crate::preserves_rail::content_ref_from_bytes(&materialized.bytes) != reference
+        if materialized.value_ref != reference || crate::codec::content_ref_from_bytes(&materialized.bytes) != reference
         {
             return Err(denied(Denial::Domain));
         }
-        let value = crate::preserves_rail::parse_canonical_bytes(&materialized.bytes)?;
+        let value = crate::codec::parse_canonical_bytes(&materialized.bytes)?;
         command::parse_proposal(&value)?;
         self.store.stage(&value)?;
         Ok(value)
     }
 
-    pub(super) fn publish_value(&mut self, value: &preserves::IOValue) -> crate::error::Result<()> {
-        let bytes = crate::preserves_rail::canonical_bytes(value)?;
-        let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    pub(super) fn publish_value(&mut self, value: &preserves::IOValue) -> crate::failures::Result<()> {
+        let bytes = crate::codec::canonical_bytes(value)?;
+        let value_ref = crate::codec::content_ref_from_bytes(&bytes);
         self.values
             .publish(&crate::system_extension::NativeCallbackValue { value_ref, bytes }, MAX_RECORD_BYTES)
             .map_err(|_| denied(Denial::Uncertain))?;
@@ -87,7 +86,7 @@ impl Application {
     pub fn stage_mutation(
         &mut self,
         input: MutationInput<'_>,
-    ) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+    ) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
         self.store.ensure_serving()?;
         let MutationInput {
             request,
@@ -122,7 +121,7 @@ impl Application {
         preview_mutation(&self.state, &self.reference, request, &decisions).map_err(denied)?;
         let value = command::proposal_value(request, &decisions);
         let command_ref = self.store.stage(&value)?;
-        let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+        let bytes = crate::codec::canonical_bytes(&value)?;
         self.values
             .publish(
                 &crate::system_extension::NativeCallbackValue {
@@ -141,7 +140,7 @@ impl Application {
 
     /// No protected consumer effect is performed here. The consumer must obtain
     /// another current observation and exact authorization immediately before dispatch.
-    pub fn admit_snapshot(&self, input: SnapshotInput<'_>) -> crate::error::Result<ScopeAdmissionSnapshot> {
+    pub fn admit_snapshot(&self, input: SnapshotInput<'_>) -> crate::failures::Result<ScopeAdmissionSnapshot> {
         self.store.ensure_serving()?;
         let SnapshotInput {
             request,
@@ -196,9 +195,9 @@ impl Application {
     }
 
     pub fn status(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("collaboration-operator-status-v1", vec![
+        crate::codec::record("collaboration-operator-status-v1", vec![
             status_value(&self.state, &self.reference),
-            crate::preserves_rail::string(if self.store.ensure_serving().is_ok() {
+            crate::codec::string(if self.store.ensure_serving().is_ok() {
                 "loaded-state-not-current-authority"
             } else {
                 "storage-uncertain-no-admission"
@@ -207,13 +206,13 @@ impl Application {
     }
 }
 
-pub fn command_schema_ref() -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("collaboration-command-schema-v1", vec![
-        crate::preserves_rail::string(SCHEMA),
-    ]))
+pub fn command_schema_ref() -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("collaboration-command-schema-v1", vec![crate::codec::string(
+        SCHEMA,
+    )]))
 }
 
-pub fn mutation_resource(mutation: &Mutation) -> crate::error::Result<molten_core::nominal::ResourceRef> {
+pub fn mutation_resource(mutation: &Mutation) -> crate::failures::Result<molten_core::nominal::ResourceRef> {
     let reference = match mutation {
         Mutation::Create(scope) => scope.reference.as_str(),
         Mutation::PutMember { scope, .. }

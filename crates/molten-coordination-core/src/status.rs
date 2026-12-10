@@ -12,11 +12,11 @@ const COORDINATION_NAMESPACE_PREFIX: &str = "coordination";
 
 /// The current status of one key of one primitive.
 pub fn status_fact_for(
-    state: &crate::state::CoordinationState,
-    manifest: &crate::manifest::CoordinationServiceManifest,
+    state: &crate::committed::CoordinationState,
+    manifest: &crate::charter::CoordinationServiceManifest,
     service: &str,
     key: &str,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     match service {
         crate::vocab::SERVICE_LOCK => Ok(state.locks.get(key).map_or_else(
             || molten_preserves_core::build::record("lock-free", vec![molten_preserves_core::build::string(key)]),
@@ -33,7 +33,7 @@ pub fn status_fact_for(
         )),
         crate::vocab::SERVICE_QUEUE => {
             let depth = state.queues.get(key).map_or(Ok(0), |values| {
-                crate::primitive::len_u64(values.len(), "coordination vector length overflow")
+                crate::mechanics::len_u64(values.len(), "coordination vector length overflow")
             })?;
             Ok(molten_preserves_core::build::record("queue-depth", vec![
                 molten_preserves_core::build::string(key),
@@ -44,7 +44,7 @@ pub fn status_fact_for(
             let used = state
                 .semaphores
                 .get(key)
-                .map_or(Ok(0), |values| crate::primitive::len_u64(values.len(), "coordination set length overflow"))?;
+                .map_or(Ok(0), |values| crate::mechanics::len_u64(values.len(), "coordination set length overflow"))?;
             let available = manifest.semaphore_capacity.saturating_sub(used);
             Ok(molten_preserves_core::build::record("semaphore-available", vec![
                 molten_preserves_core::build::string(key),
@@ -64,11 +64,11 @@ pub fn status_fact_for(
 }
 
 fn membership_status_fact(
-    state: &crate::state::CoordinationState,
-    manifest: &crate::manifest::CoordinationServiceManifest,
+    state: &crate::committed::CoordinationState,
+    manifest: &crate::charter::CoordinationServiceManifest,
     service: &str,
     key: &str,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     match service {
         crate::vocab::SERVICE_ELECTION => Ok(state.elections.get(key).map_or_else(
             || molten_preserves_core::build::record("no-leader", vec![molten_preserves_core::build::string(key)]),
@@ -93,7 +93,7 @@ fn membership_status_fact(
                 ])
             },
             |barrier| {
-                let status = molten_preserves_core::build::string(crate::snapshot::barrier_status(barrier.is_released));
+                let status = molten_preserves_core::build::string(crate::capture::barrier_status(barrier.is_released));
                 molten_preserves_core::build::record("barrier", vec![
                     molten_preserves_core::build::string(key),
                     status,
@@ -115,7 +115,7 @@ fn membership_status_fact(
                 ])
             },
         )),
-        _ => Err(crate::error::CoordinationError::Denied("unsupported coordination status service")),
+        _ => Err(crate::denial::CoordinationError::Denied("unsupported coordination status service")),
     }
 }
 
@@ -126,15 +126,15 @@ pub fn coordination_namespace(service: &str) -> String {
 
 /// The engine epoch the in-process control registry runs.
 pub const fn active_engine_epoch() -> u64 {
-    crate::registry::INITIAL_CONSENSUS_ENGINE_EPOCH
+    crate::roster::INITIAL_CONSENSUS_ENGINE_EPOCH
 }
 
 // r[impl molten.coordination.engine_agnostic_evidence]
 pub(crate) fn active_engine_epoch_gate(
-    raft: &crate::registry::ControlRegistryRuntime,
+    raft: &crate::roster::ControlRegistryRuntime,
     operation: &str,
-) -> crate::error::Result<crate::registry::ConsensusEngineEpochGateReceipt> {
-    Ok(crate::registry::consensus_engine_epoch_gate(&crate::registry::ConsensusEngineEpochGateInput {
+) -> crate::denial::Result<crate::roster::ConsensusEngineEpochGateReceipt> {
+    Ok(crate::roster::consensus_engine_epoch_gate(&crate::roster::ConsensusEngineEpochGateInput {
         operation: operation.to_owned(),
         active_profile: raft.manifest.algorithm_profile.clone(),
         active_engine_epoch: active_engine_epoch(),
@@ -147,7 +147,7 @@ pub(crate) fn active_engine_epoch_gate(
 /// A status fact wrapped with the engine profile, version, epoch, and currentness it was observed
 /// under.
 pub fn engine_status_fact(
-    manifest: &crate::registry::RaftGroupManifest,
+    manifest: &crate::roster::RaftGroupManifest,
     engine_epoch: u64,
     fact: &molten_preserves_core::model::PackedValue,
 ) -> molten_preserves_core::model::PackedValue {
@@ -172,11 +172,11 @@ pub fn engine_status_fact(
 /// Admission diagnostics: undeclared service, missing evidence, missing operation id, a local-stale
 /// or linearizable mode the in-process runtime cannot honour, and the active engine epoch gate.
 pub(crate) fn collect_admission_diagnostics(
-    manifest: &crate::manifest::CoordinationServiceManifest,
-    raft: &crate::registry::ControlRegistryRuntime,
-    request: &crate::request::CoordinationRequest,
+    manifest: &crate::charter::CoordinationServiceManifest,
+    raft: &crate::roster::ControlRegistryRuntime,
+    request: &crate::petition::CoordinationRequest,
     diagnostics: &mut impl VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     let mut sink = molten_preserves_core::bounded::DiagnosticSink::new(
         diagnostics,
         crate::vocab::MAX_COORDINATION_DIAGNOSTICS,
@@ -206,7 +206,7 @@ pub(crate) fn collect_admission_diagnostics(
     if request.read_consistency_mode == crate::vocab::READ_CONSISTENCY_LINEARIZABLE {
         sink.push(format!(
             "linearizable coordination consistency unsupported by the in-process coordination runtime: {}",
-            crate::registry::IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED
+            crate::roster::IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED
         ))?;
     }
     let engine_gate = active_engine_epoch_gate(raft, &request.operation)?;
@@ -219,7 +219,7 @@ pub(crate) fn collect_admission_diagnostics(
 /// The canonical refs of a transition's output facts.
 pub(crate) fn transition_output_refs(
     values: &[molten_preserves_core::model::PackedValue],
-) -> crate::error::Result<Vec<String>> {
+) -> crate::denial::Result<Vec<String>> {
     let mut refs = Vec::new();
     for value in values {
         refs.push_limited(

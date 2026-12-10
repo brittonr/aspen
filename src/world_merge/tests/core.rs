@@ -41,7 +41,7 @@ impl WorldMergeObjectPort for TestObjects {
         if self.fail {
             return Err(WorldMergePortError::new("persist", "injected failure"));
         }
-        let root = WorldRootRef::parse(kind, crate::preserves_rail::content_ref_from_bytes(canonical_bytes))
+        let root = WorldRootRef::parse(kind, crate::codec::content_ref_from_bytes(canonical_bytes))
             .map_err(|error| WorldMergePortError::new("identity", format!("{error:?}")))?;
         self.persisted.push(root.clone());
         Ok(root)

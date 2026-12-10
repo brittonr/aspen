@@ -22,18 +22,24 @@ struct SpanData {
     refs: Vec<String>,
 }
 
-fn span_window(manifest: &crate::blocks::ChunkManifest, offset: u64, length: u64) -> crate::error::Result<SpanWindow> {
+fn span_window(
+    manifest: &crate::blocks::ChunkManifest,
+    offset: u64,
+    length: u64,
+) -> crate::failures::Result<SpanWindow> {
     let chunk_size = usize::try_from(manifest.chunk_size).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("manifest chunk size is unsupported on this platform: {error}"))
+        crate::failures::Failure::invalid_harness(format!(
+            "manifest chunk size is unsupported on this platform: {error}"
+        ))
     })?;
     if chunk_size == 0 {
-        return Err(crate::error::Failure::invalid_harness("manifest chunk size must be greater than zero"));
+        return Err(crate::failures::Failure::invalid_harness("manifest chunk size must be greater than zero"));
     }
     let offset_usize = usize::try_from(offset).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("range offset is unsupported on this platform: {error}"))
+        crate::failures::Failure::invalid_harness(format!("range offset is unsupported on this platform: {error}"))
     })?;
     let length_usize = usize::try_from(length).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("range length is unsupported on this platform: {error}"))
+        crate::failures::Failure::invalid_harness(format!("range length is unsupported on this platform: {error}"))
     })?;
     crate::bounded::ensure_count_at_most(
         length_usize,
@@ -42,13 +48,13 @@ fn span_window(manifest: &crate::blocks::ChunkManifest, offset: u64, length: u64
     )?;
     let end = offset
         .checked_add(length)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("range offset and length overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("range offset and length overflow"))?;
     let end_usize = usize::try_from(end).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("range end is unsupported on this platform: {error}"))
+        crate::failures::Failure::invalid_harness(format!("range end is unsupported on this platform: {error}"))
     })?;
     let first = offset_usize
         .checked_div(chunk_size)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("range chunk size must be non-zero"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("range chunk size must be non-zero"))?;
     Ok(SpanWindow {
         chunk_size,
         offset: offset_usize,
@@ -59,7 +65,7 @@ fn span_window(manifest: &crate::blocks::ChunkManifest, offset: u64, length: u64
     })
 }
 
-fn read_span(input: SpanInput<'_>) -> crate::error::Result<SpanData> {
+fn read_span(input: SpanInput<'_>) -> crate::failures::Result<SpanData> {
     let mut bytes = Vec::new();
     let mut refs = Vec::new();
     let mut expected_len = 0usize;
@@ -68,7 +74,7 @@ fn read_span(input: SpanInput<'_>) -> crate::error::Result<SpanData> {
         expected_len = window.expected_len;
         for index in window.first..window.last_exclusive {
             let chunk = input.manifest.chunks.get(index).ok_or_else(|| {
-                crate::error::Failure::invalid_harness(format!("range maps to missing chunk index {index}"))
+                crate::failures::Failure::invalid_harness(format!("range maps to missing chunk index {index}"))
             })?;
             let chunk_bytes = match crate::blocks::read_verified_chunk(input.root, chunk, window.chunk_size) {
                 Ok(bytes) => bytes,
@@ -117,7 +123,7 @@ fn read_span(input: SpanInput<'_>) -> crate::error::Result<SpanData> {
             ],
         );
         crate::blocks::registry::receipt(input.root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     Ok(SpanData { bytes, refs })
 }
@@ -127,7 +133,7 @@ pub fn range_read(
     manifest_ref: &str,
     offset: u64,
     length: u64,
-) -> crate::error::Result<crate::blocks::ChunkRangeRead> {
+) -> crate::failures::Result<crate::blocks::ChunkRangeRead> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     range_read_with_root(&root, manifest_ref, offset, length)
 }
@@ -137,7 +143,7 @@ pub fn range_read_with_root(
     manifest_ref: &str,
     offset: u64,
     length: u64,
-) -> crate::error::Result<crate::blocks::ChunkRangeRead> {
+) -> crate::failures::Result<crate::blocks::ChunkRangeRead> {
     let manifest = crate::blocks::local::readout::read_admitted_manifest(root, "range-read", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     if offset > manifest.total_len || offset.saturating_add(length) > manifest.total_len {
@@ -151,7 +157,7 @@ pub fn range_read_with_root(
             vec![("range-bounds", "fail"), ("deny-out-of-bounds-range", "pass")],
         );
         crate::blocks::registry::receipt(root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     crate::blocks::registry::deny_unsupported_transform(root, "range-read", &manifest, &chunk_refs)?;
     let span = read_span(SpanInput {
@@ -174,8 +180,8 @@ pub fn range_read_with_root(
                 ("redb-index-availability", "pass"),
             ],
             details: vec![
-                crate::preserves_rail::record("offset", vec![crate::preserves_rail::u64_value(offset)]),
-                crate::preserves_rail::record("length", vec![crate::preserves_rail::u64_value(length)]),
+                crate::codec::record("offset", vec![crate::codec::u64_value(offset)]),
+                crate::codec::record("length", vec![crate::codec::u64_value(length)]),
             ],
         });
     crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;

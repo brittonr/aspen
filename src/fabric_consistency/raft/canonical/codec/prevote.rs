@@ -10,7 +10,7 @@ pub(super) const PRE_VOTE_RESPONSE_ARITY: usize = 6;
 pub(super) const TIMEOUT_NOW_ARITY: usize = 4;
 
 // r[impl molten.consensus.raft_pre_vote]
-pub(super) fn pre_vote_message_value(message: &Message) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn pre_vote_message_value(message: &Message) -> crate::failures::Result<preserves::IOValue> {
     Ok(match message {
         Message::PreVote {
             term,
@@ -20,14 +20,14 @@ pub(super) fn pre_vote_message_value(message: &Message) -> crate::error::Result<
             last_log_term,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("pre-vote", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(candidate_id),
-            crate::preserves_rail::string(round_ref),
-            crate::preserves_rail::u64_value(*last_log_index),
-            crate::preserves_rail::u64_value(*last_log_term),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+        } => crate::codec::record("pre-vote", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(candidate_id),
+            crate::codec::string(round_ref),
+            crate::codec::u64_value(*last_log_index),
+            crate::codec::u64_value(*last_log_term),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
         Message::PreVoteResponse {
             term,
@@ -36,33 +36,35 @@ pub(super) fn pre_vote_message_value(message: &Message) -> crate::error::Result<
             granted,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("pre-vote-response", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(voter_id),
-            crate::preserves_rail::string(round_ref),
-            crate::preserves_rail::bool_value(*granted),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+        } => crate::codec::record("pre-vote-response", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(voter_id),
+            crate::codec::string(round_ref),
+            crate::codec::bool_value(*granted),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
         Message::TimeoutNow {
             term,
             leader_id,
             config_epoch,
             fencing_epoch,
-        } => crate::preserves_rail::record("timeout-now", vec![
-            crate::preserves_rail::u64_value(*term),
-            crate::preserves_rail::string(leader_id),
-            crate::preserves_rail::u64_value(*config_epoch),
-            crate::preserves_rail::u64_value(*fencing_epoch),
+        } => crate::codec::record("timeout-now", vec![
+            crate::codec::u64_value(*term),
+            crate::codec::string(leader_id),
+            crate::codec::u64_value(*config_epoch),
+            crate::codec::u64_value(*fencing_epoch),
         ]),
-        _ => return Err(crate::error::Failure::invalid_harness("pre-vote encoding admitted a non-pre-vote message")),
+        _ => {
+            return Err(crate::failures::Failure::invalid_harness("pre-vote encoding admitted a non-pre-vote message"));
+        }
     })
 }
 
 // r[impl molten.consensus.raft_pre_vote]
 pub(super) fn parse_pre_vote_message(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<Option<Message>> {
+) -> crate::failures::Result<Option<Message>> {
     if let Some(fields) = value.collect_simple_record("pre-vote", Some(PRE_VOTE_ARITY)) {
         return Ok(Some(Message::PreVote {
             term: required_u64(&fields[0], "Raft pre-vote term")?,

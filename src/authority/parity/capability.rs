@@ -1,7 +1,7 @@
 //! Capability token, proofset, admission, UCAN, and claim-authority bytes.
 
 use super::*;
-use crate::capability_tokens::*;
+use crate::capabilities_core::*;
 
 /// The claim-authority facade, named for the records it builds.
 mod claim {
@@ -62,7 +62,7 @@ fn request(selector_ref: &str, at_tick: u64) -> CapabilityRequest {
 }
 
 fn ucan(checks: UcanVerificationChecks, proof_refs: Vec<String>) -> IoValue {
-    crate::capability_tokens::ucan_verification_receipt(&UcanVerificationInput {
+    crate::capabilities_core::ucan_verification_receipt(&UcanVerificationInput {
         compact_token_ref: r("compact-token"),
         proofset_ref: r("proofset"),
         proof_refs,
@@ -116,7 +116,7 @@ fn statement(selector_ref: &str) -> claim::Statement {
 
 fn admission_input(selector_ref: &str) -> claim::AdmissionInput {
     let proofset = proofset(selector_ref);
-    let capability = crate::capability_tokens::admit_capability(&proofset, &request(selector_ref, 1));
+    let capability = crate::capabilities_core::admit_capability(&proofset, &request(selector_ref, 1));
     claim::AdmissionInput {
         selector: selector(),
         claim: statement(selector_ref),
@@ -137,7 +137,7 @@ fn admission_input(selector_ref: &str) -> claim::AdmissionInput {
 
 fn claim_cases() -> Vec<(&'static str, IoValue)> {
     let selector_value = claim::subject_selector_value(&selector()).expect("selector");
-    let selector_ref = crate::preserves_rail::canonical_hash(&selector_value).expect("selector ref");
+    let selector_ref = crate::codec::canonical_hash(&selector_value).expect("selector ref");
     let admission = claim::admit(&admission_input(&selector_ref)).expect("claim admission");
     let mismatch = claim::admit(&admission_input(&r("other-selector"))).expect("mismatched admission");
     let decision = claim::decide_use(&claim::UseInput {
@@ -173,21 +173,21 @@ fn claim_cases() -> Vec<(&'static str, IoValue)> {
 
 fn cases() -> Vec<(&'static str, IoValue)> {
     let resource = r("resource-ref");
-    let token_value = crate::capability_tokens::capability_token_value(&CapabilityToken {
+    let token_value = crate::capabilities_core::capability_token_value(&CapabilityToken {
         resource_ref: resource.clone(),
         ..token()
     });
-    let denied = crate::capability_tokens::admit_capability(&proofset(&resource), &request(&resource, 11));
+    let denied = crate::capabilities_core::admit_capability(&proofset(&resource), &request(&resource, 11));
     let failing = UcanVerificationChecks {
         holder_matches: false,
         ..UcanVerificationChecks::all_pass()
     };
-    let imported = crate::capability_tokens::imported_token_authority_denial(&r("token"), "node-control");
+    let imported = crate::capabilities_core::imported_token_authority_denial(&r("token"), "node-control");
     let mut cases = vec![
         ("capability-token", token_value.expect("token value")),
         (
             "capability-proofset",
-            crate::capability_tokens::capability_proofset_value(&proofset(&resource)).expect("proofset"),
+            crate::capabilities_core::capability_proofset_value(&proofset(&resource)).expect("proofset"),
         ),
         ("capability-admission-deny", denied.expect("denied admission").value),
         ("ucan-pass", ucan(UcanVerificationChecks::all_pass(), rs(&["proof"]))),

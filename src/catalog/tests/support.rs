@@ -4,19 +4,19 @@ pub(super) type IoValue = preserves::IOValue;
 pub(super) type Path = std::path::Path;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn count_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn checks_value(names: &[&str]) -> IoValue {
@@ -25,15 +25,15 @@ pub(super) fn checks_value(names: &[&str]) -> IoValue {
 }
 
 pub(crate) fn parse_text(source: &str) -> IoValue {
-    crate::preserves_rail::parse_text(source).expect("parse fixture text")
+    crate::codec::parse_text(source).expect("parse fixture text")
 }
 
 pub(super) fn to_text(value: &IoValue) -> String {
-    crate::preserves_rail::to_text(value).expect("render catalog value")
+    crate::codec::to_text(value).expect("render catalog value")
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> String {
-    crate::preserves_rail::canonical_hash(value).expect("canonical hash")
+    crate::codec::canonical_hash(value).expect("canonical hash")
 }
 
 pub(super) fn test_ref(label: &str) -> String {
@@ -58,8 +58,8 @@ pub(crate) fn install_fixture(
     payload: IoValue,
     dependency_refs: &[String],
     schema_refs: &[String],
-) -> crate::artifacts::ArtifactInstall {
-    crate::artifacts::install_artifact(root, &crate::artifacts::ArtifactInstallInput {
+) -> crate::objects::ArtifactInstall {
+    crate::objects::install_artifact(root, &crate::objects::ArtifactInstallInput {
         kind: kind.to_string(),
         payload,
         schema_refs: schema_refs.to_vec(),
@@ -76,10 +76,10 @@ pub(crate) fn install_fixture(
 /// A stored retention GC chain for one object.
 pub(crate) struct GcCase {
     pub object_ref: String,
-    pub plan: crate::retention::GcPlan,
-    pub apply: crate::retention::GcApply,
-    pub execution: crate::retention::GcExecutionGate,
-    pub audit: crate::retention::GcAudit,
+    pub plan: crate::custody::GcPlan,
+    pub apply: crate::custody::GcApply,
+    pub execution: crate::custody::GcExecutionGate,
+    pub audit: crate::custody::GcAudit,
 }
 
 struct Seed<'a> {
@@ -94,14 +94,14 @@ const OBJECT_KIND: &str = "chunk";
 
 impl Seed<'_> {
     fn admission(&self, kind: &str, suffix: &str) -> String {
-        crate::retention::store_evidence_admission(self.root, &crate::retention::EvidenceAdmissionInput {
+        crate::custody::store_evidence_admission(self.root, &crate::custody::EvidenceAdmissionInput {
             kind,
             decision: "pass",
             requester_ref: &self.requester_ref,
             object_ref: &self.object_ref,
             object_kind: OBJECT_KIND,
-            retention_class: crate::retention::CLASS_DURABLE_VALUE,
-            action: crate::retention::ACTION_DELETE,
+            retention_class: crate::custody::CLASS_DURABLE_VALUE,
+            action: crate::custody::ACTION_DELETE,
             bound_refs: &[test_ref(&format!("{}-{suffix}", self.label))],
             retained_refs: &[],
             remote_refs: &[],
@@ -114,43 +114,43 @@ impl Seed<'_> {
         .admission_ref
     }
 
-    fn evidence(&self) -> crate::retention::DestructiveEvidence {
-        crate::retention::DestructiveEvidence {
+    fn evidence(&self) -> crate::custody::DestructiveEvidence {
+        crate::custody::DestructiveEvidence {
             requester_ref: Some(self.requester_ref.clone()),
-            policy_refs: vec![self.admission(crate::retention::ADMISSION_KIND_POLICY, "policy")],
-            authority_refs: vec![self.admission(crate::retention::ADMISSION_KIND_AUTHORITY, "authority")],
-            evidence_refs: vec![self.admission(crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support")],
+            policy_refs: vec![self.admission(crate::custody::ADMISSION_KIND_POLICY, "policy")],
+            authority_refs: vec![self.admission(crate::custody::ADMISSION_KIND_AUTHORITY, "authority")],
+            evidence_refs: vec![self.admission(crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support")],
             retained_refs: Vec::new(),
             remote_peer_refs: Vec::new(),
             remote_refs: Vec::new(),
-            reference_index_refs: vec![self.admission(crate::retention::ADMISSION_KIND_REFERENCE_INDEX, "index")],
+            reference_index_refs: vec![self.admission(crate::custody::ADMISSION_KIND_REFERENCE_INDEX, "index")],
             remote_gc_refs: Vec::new(),
             remote_clearance_refs: Vec::new(),
             is_reference_index_complete: true,
         }
     }
 
-    fn plan(&self) -> crate::retention::GcPlan {
-        crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+    fn plan(&self) -> crate::custody::GcPlan {
+        crate::custody::store_gc_plan(crate::custody::GcPlanInput {
             root: self.root,
             subsystem: self.subsystem,
             object_ref: &self.object_ref,
             object_kind: OBJECT_KIND,
-            retention_class: crate::retention::CLASS_DURABLE_VALUE,
-            action: crate::retention::ACTION_DELETE,
+            retention_class: crate::custody::CLASS_DURABLE_VALUE,
+            action: crate::custody::ACTION_DELETE,
             evidence: &self.evidence(),
         })
         .expect("store retention GC catalog plan")
     }
 
-    fn execution(&self, apply_ref: &str) -> crate::retention::GcExecutionGate {
-        crate::retention::store_gc_execution_gate(crate::retention::GcExecutionGateInput {
+    fn execution(&self, apply_ref: &str) -> crate::custody::GcExecutionGate {
+        crate::custody::store_gc_execution_gate(crate::custody::GcExecutionGateInput {
             root: self.root,
             subsystem: self.subsystem,
-            action: crate::retention::ACTION_DELETE,
+            action: crate::custody::ACTION_DELETE,
             object_ref: &self.object_ref,
             object_kind: OBJECT_KIND,
-            retention_class: crate::retention::CLASS_DURABLE_VALUE,
+            retention_class: crate::custody::CLASS_DURABLE_VALUE,
             apply_ref: Some(apply_ref),
         })
         .expect("store retention GC catalog execution")
@@ -167,13 +167,13 @@ pub(crate) fn gc_case(root: &Path, label: &str, subsystem: &str) -> GcCase {
         object_ref: test_ref(&format!("{label}-object")),
     };
     let plan = seed.plan();
-    let apply = crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+    let apply = crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
         root,
         plan_ref: &plan.plan_ref,
     })
     .expect("apply retention GC catalog plan");
     let execution = seed.execution(&apply.apply_ref);
-    let audit = crate::retention::audit_gc_execution(crate::retention::GcAuditInput {
+    let audit = crate::custody::audit_gc_execution(crate::custody::GcAuditInput {
         root,
         execution_ref: &execution.execution_ref,
     })
@@ -189,5 +189,5 @@ pub(crate) fn gc_case(root: &Path, label: &str, subsystem: &str) -> GcCase {
 
 /// The `IOValue` of a retention kernel value, for ledger import.
 pub(crate) fn io(value: &molten_preserves_core::model::PackedValue) -> IoValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("artifact value")
+    crate::codec::iovalue_from_packed(value).expect("artifact value")
 }

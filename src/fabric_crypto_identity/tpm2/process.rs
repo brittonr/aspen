@@ -6,7 +6,7 @@ impl Sealed<'_> {
             .executable
             .read_bounded(crate::node_state::MAX_EXECUTABLE_BYTES)
             .map_err(|_| Tpm2IdentityFailure::CapabilityUnavailable)?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != self.policy.executable_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != self.policy.executable_ref {
             return Err(Tpm2IdentityFailure::ToolIdentityMismatch);
         }
         Ok(())

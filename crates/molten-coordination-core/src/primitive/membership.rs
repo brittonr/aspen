@@ -5,13 +5,13 @@
 use crate::prelude::*;
 pub(super) fn prepare_election(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
+    request: &crate::petition::CoordinationRequest,
     now: u64,
-) -> crate::error::Result<super::PreparedMutation> {
+) -> crate::denial::Result<super::PreparedMutation> {
     let (leader, lease_payload) = super::body::election_candidacy(request)?;
     if let Some(existing) = committed.state.elections.get(&request.key) {
         if existing.leader == leader {
-            return Err(crate::error::CoordinationError::Denied("coordination election already has same leader"));
+            return Err(crate::denial::CoordinationError::Denied("coordination election already has same leader"));
         }
         return Err(invalid!(
             "coordination election already led by {} until clock tick {}",
@@ -43,14 +43,14 @@ pub(super) fn prepare_election(
 /// The current leader steps down by presenting its fencing token; any other session is denied.
 pub(super) fn prepare_election_resign(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let token = super::body::payload_token(request)?;
     let election = committed
         .state
         .elections
         .get(&request.key)
-        .ok_or(crate::error::CoordinationError::Denied("coordination election has no leader"))?;
+        .ok_or(crate::denial::CoordinationError::Denied("coordination election has no leader"))?;
     if request.client_session != election.leader {
         return Err(invalid!(
             "coordination election resignation by non-leader {}; leader is {}",
@@ -76,14 +76,14 @@ pub(super) fn prepare_election_resign(
 
 pub(super) fn prepare_barrier(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let participant = request.payload.as_ref().map_or_else(
         || Ok(request.client_session.clone()),
         |payload| super::body::simple_payload_text(payload, "participant"),
     )?;
     let mut state = committed.state.clone();
-    let barrier = state.barriers.entry(request.key.clone()).or_insert_with(|| crate::state::BarrierState {
+    let barrier = state.barriers.entry(request.key.clone()).or_insert_with(|| crate::committed::BarrierState {
         participants: alloc::collections::BTreeSet::new(),
         required: committed.manifest.barrier_parties,
         is_released: false,
@@ -99,7 +99,7 @@ pub(super) fn prepare_barrier(
         super::len_u64(barrier.participants.len(), "coordination set length overflow")? >= barrier.required;
     let fact = molten_preserves_core::build::record("barrier", vec![
         molten_preserves_core::build::string(&request.key),
-        molten_preserves_core::build::string(crate::snapshot::barrier_status(barrier.is_released)),
+        molten_preserves_core::build::string(crate::capture::barrier_status(barrier.is_released)),
         molten_preserves_core::build::u64_value(barrier.required),
     ]);
     Ok(super::PreparedMutation::untokened(state, fact, &[("barrier-deterministic", "pass")]))
@@ -107,11 +107,11 @@ pub(super) fn prepare_barrier(
 
 pub(super) fn prepare_registry_register(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let (endpoint_ref, evidence_ref) = super::body::payload_endpoint(request)?;
     let mut state = committed.state.clone();
-    state.registry.insert(request.key.clone(), crate::state::RegistryEntry {
+    state.registry.insert(request.key.clone(), crate::committed::RegistryEntry {
         endpoint_ref: endpoint_ref.clone(),
         evidence_ref: evidence_ref.clone(),
     });
@@ -126,11 +126,11 @@ pub(super) fn prepare_registry_register(
 
 pub(super) fn prepare_registry_unregister(
     committed: super::Committed<'_>,
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<super::PreparedMutation> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<super::PreparedMutation> {
     let mut state = committed.state.clone();
     if state.registry.remove(&request.key).is_none() {
-        return Err(crate::error::CoordinationError::Denied("coordination registry entry missing"));
+        return Err(crate::denial::CoordinationError::Denied("coordination registry entry missing"));
     }
     let fact =
         molten_preserves_core::build::record("service-unregistered", vec![molten_preserves_core::build::string(

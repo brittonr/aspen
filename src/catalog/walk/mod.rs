@@ -7,26 +7,26 @@ mod reach;
 mod render;
 mod summaries;
 
-use molten_catalog_upgrades_core::catalog::*;
+use molten_catalog_upgrades_core::inventory::*;
 
 type IoValue = preserves::IOValue;
 type Packed = molten_preserves_core::model::PackedValue;
 type Path = std::path::Path;
-type QueryResult = molten_catalog_upgrades_core::catalog::QueryResult;
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
-type ShortIdResolution = molten_catalog_upgrades_core::catalog::ShortIdResolution;
-type Summary = molten_catalog_upgrades_core::catalog::Summary;
+type QueryResult = molten_catalog_upgrades_core::inventory::QueryResult;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type ShortIdResolution = molten_catalog_upgrades_core::inventory::ShortIdResolution;
+type Summary = molten_catalog_upgrades_core::inventory::Summary;
 
 pub(crate) fn packed(value: &IoValue) -> Result<Packed> {
-    crate::preserves_rail::packed_from_iovalue(value)
+    crate::codec::packed_from_iovalue(value)
 }
 
 pub(crate) fn io(value: Packed) -> Result<IoValue> {
-    crate::preserves_rail::iovalue_from_packed(&value)
+    crate::codec::iovalue_from_packed(&value)
 }
 
 fn finish(operation: &str, query: &Packed, items: Vec<Packed>, diagnostics: Vec<String>) -> Result<QueryResult> {
-    Ok(molten_catalog_upgrades_core::catalog::finish_query(operation, query, items, diagnostics)?)
+    Ok(molten_catalog_upgrades_core::inventory::finish_query(operation, query, items, diagnostics)?)
 }
 
 /// The artifact registry and the optional ledger one catalog operation reads.
@@ -42,12 +42,12 @@ impl Stores<'_> {
     }
 
     fn resolve_reference(&self, reference: &str, visibility: &VisibilityInput) -> Result<String> {
-        molten_catalog_upgrades_core::catalog::validate_visibility(visibility)?;
+        molten_catalog_upgrades_core::inventory::validate_visibility(visibility)?;
         reach::resolve_reference(self.registry_root, self.ledger_root, reference, visibility)
     }
 
     pub(crate) fn list(&self, input: &ListInput) -> Result<QueryResult> {
-        let query = molten_catalog_upgrades_core::catalog::list_query(input)?;
+        let query = molten_catalog_upgrades_core::inventory::list_query(input)?;
         let mut items = Vec::new();
         for summary in self.summaries(&input.visibility)? {
             if input.kind.as_ref().is_none_or(|kind| &summary.artifact_kind == kind) {
@@ -58,7 +58,7 @@ impl Stores<'_> {
     }
 
     pub(crate) fn search(&self, input: &SearchInput) -> Result<QueryResult> {
-        let query = molten_catalog_upgrades_core::catalog::search_query(input)?;
+        let query = molten_catalog_upgrades_core::inventory::search_query(input)?;
         let (dependencies, dependents) = (input.include_dependencies, input.include_dependents);
         let scoped = reach::scoped_refs(self.registry_root, &input.root_refs, dependencies, dependents)?;
         let mut items = Vec::new();
@@ -76,7 +76,7 @@ impl Stores<'_> {
             return Ok(true);
         }
         let public_text = render::public_text(self.registry_root, self.ledger_root, summary, visibility)?;
-        Ok(molten_catalog_upgrades_core::catalog::matches_filters(summary, filters, &public_text))
+        Ok(molten_catalog_upgrades_core::inventory::matches_filters(summary, filters, &public_text))
     }
 
     pub(crate) fn view(&self, input: &ViewInput) -> Result<QueryResult> {
@@ -85,7 +85,7 @@ impl Stores<'_> {
             include_payload: input.include_payload,
             redacted: input.redacted,
         };
-        let query = molten_catalog_upgrades_core::catalog::subject_query(operation, &full_ref, &input.visibility)?;
+        let query = molten_catalog_upgrades_core::inventory::subject_query(operation, &full_ref, &input.visibility)?;
         let item = render::view_item(self.registry_root, self.ledger_root, &full_ref, input)?;
         finish("view", &query, vec![item], Vec::new())
     }
@@ -104,9 +104,9 @@ impl Stores<'_> {
 
     fn graph_query(&self, input: &GraphInput, operation: SubjectOperation) -> Result<QueryResult> {
         let full_ref = self.resolve_reference(&input.reference, &input.visibility)?;
-        let query = molten_catalog_upgrades_core::catalog::subject_query(operation, &full_ref, &input.visibility)?;
+        let query = molten_catalog_upgrades_core::inventory::subject_query(operation, &full_ref, &input.visibility)?;
         let refs = reach::graph_refs(self.registry_root, &full_ref, operation)?;
-        let hidden = molten_catalog_upgrades_core::catalog::hidden_set(&input.visibility);
+        let hidden = molten_catalog_upgrades_core::inventory::hidden_set(&input.visibility);
         let summaries = self.summaries(&input.visibility)?;
         let items = refs
             .into_iter()
@@ -127,8 +127,8 @@ impl Stores<'_> {
         let operation = SubjectOperation::Impact {
             transitive: input.transitive,
         };
-        let query = molten_catalog_upgrades_core::catalog::subject_query(operation, &full_ref, &input.visibility)?;
-        let impact = crate::artifacts::impact_query(self.registry_root, &crate::artifacts::ArtifactImpactQueryInput {
+        let query = molten_catalog_upgrades_core::inventory::subject_query(operation, &full_ref, &input.visibility)?;
+        let impact = crate::objects::impact_query(self.registry_root, &crate::objects::ArtifactImpactQueryInput {
             subject_ref: full_ref,
             relation_filters: Vec::new(),
             include_transitive: input.transitive,
@@ -147,7 +147,7 @@ impl Stores<'_> {
     pub(crate) fn receipts(&self, input: &GraphInput) -> Result<QueryResult> {
         let full_ref = self.resolve_reference(&input.reference, &input.visibility)?;
         let operation = SubjectOperation::Receipts;
-        let query = molten_catalog_upgrades_core::catalog::subject_query(operation, &full_ref, &input.visibility)?;
+        let query = molten_catalog_upgrades_core::inventory::subject_query(operation, &full_ref, &input.visibility)?;
         let mut items = Vec::new();
         render::append_registry_receipt_views(self.registry_root, &full_ref, &input.visibility, &mut items)?;
         if let Some(ledger_root) = self.ledger_root {

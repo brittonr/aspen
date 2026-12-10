@@ -21,7 +21,7 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
     is_intent_required: bool,
     planned: &ReplicaState,
     is_after_timeout: bool,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     match effect {
         ReplicaEffect::PersistHardState {
             term,
@@ -37,7 +37,7 @@ pub(super) fn execute_effect<P: LiveReplicaEffectPorts>(
             is_suffix_retained,
         } => ports.persist_snapshot(snapshot, *is_suffix_retained, &ReplicaRetainedState::after(planned, snapshot)),
         ReplicaEffect::Send { .. } => {
-            Err(crate::error::Failure::invalid_harness("live Raft send effects execute only within a send round"))
+            Err(crate::failures::Failure::invalid_harness("live Raft send effects execute only within a send round"))
         }
         ReplicaEffect::ArmElectionTimer { timer_ref } => ports.arm_election_timer(timer_ref, ElectionArm {
             term: planned.current_term,
@@ -84,13 +84,13 @@ pub(super) fn effect_kind(effect: &ReplicaEffect) -> ReplicaEffectKind {
 #[cfg(test)]
 #[test]
 fn transport_failure_diagnostic_is_bounded_at_a_utf8_boundary() {
-    let error = crate::error::Failure::invalid_harness("界".repeat(512));
+    let error = crate::failures::Failure::invalid_harness("界".repeat(512));
     let diagnostic = bounded_transport_diagnostic(&error);
     assert!(diagnostic.len() <= 512);
     assert!(error.to_string().starts_with(&diagnostic));
     assert!(diagnostic.ends_with('界'));
 }
-pub(super) fn bounded_transport_diagnostic(error: &crate::error::Failure) -> String {
+pub(super) fn bounded_transport_diagnostic(error: &crate::failures::Failure) -> String {
     const MAX_BYTES: usize = 512;
     let mut diagnostic = error.to_string();
     let mut end = diagnostic.len().min(MAX_BYTES);

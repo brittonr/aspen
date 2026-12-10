@@ -125,7 +125,7 @@ fn push_delivery_checks(
     request: &super::JobWorkerRequest,
     buffers: &mut DeliveryCheckBuffers,
 ) -> (Option<String>, bool) {
-    let has_message_operation = input.delivery.envelope.operation == crate::remote_dataspace::Operation::Message;
+    let has_message_operation = input.delivery.envelope.operation == crate::meshspace::Operation::Message;
     buffers.push("remote-dataspace-message", has_message_operation);
     if !has_message_operation {
         buffers.note("job worker request was not delivered as a remote dataspace message");
@@ -157,7 +157,7 @@ fn push_input_checks(
     request: &super::JobWorkerRequest,
     buffers: &mut DeliveryCheckBuffers,
 ) -> super::Result<(super::JobExecutionRequest, super::JobAdmissionReceipt)> {
-    let execution_request_ref = crate::preserves_rail::canonical_hash(input.execution_request_value)?;
+    let execution_request_ref = crate::codec::canonical_hash(input.execution_request_value)?;
     let has_execution_request_ref = execution_request_ref == request.execution_request_ref;
     buffers.push("execution-request-ref-binding", has_execution_request_ref);
     if !has_execution_request_ref {
@@ -168,7 +168,7 @@ fn push_input_checks(
     }
     let execution_request = super::parse_job_execution_request_value(input.execution_request_value)?;
 
-    let admission_ref = crate::preserves_rail::canonical_hash(input.admission_receipt_value)?;
+    let admission_ref = crate::codec::canonical_hash(input.admission_receipt_value)?;
     let has_admission_ref = admission_ref == request.admission_ref;
     buffers.push("admission-ref-binding", has_admission_ref);
     if !has_admission_ref {
@@ -270,10 +270,9 @@ fn push_target_state_check(
 ) -> super::Result<()> {
     let source_registry_marker = ["source-registry"];
     let is_request_has_source_registry =
-        crate::preserves_rail::find_named_structural_marker(&request.value, &source_registry_marker)?.is_some();
+        crate::codec::find_named_structural_marker(&request.value, &source_registry_marker)?.is_some();
     let is_execution_has_source_registry =
-        crate::preserves_rail::find_named_structural_marker(&execution_request.value, &source_registry_marker)?
-            .is_some();
+        crate::codec::find_named_structural_marker(&execution_request.value, &source_registry_marker)?.is_some();
     let has_target_state_only = execution_request.target_peer == request.target_peer
         && !is_request_has_source_registry
         && !is_execution_has_source_registry;

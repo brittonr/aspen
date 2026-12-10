@@ -13,83 +13,76 @@ pub(super) struct IngressReceiptValueInput<'a> {
 
 pub(super) fn ingress_envelope_value(
     input: &super::requests::ControlIngressEnvelopeInput<'_>,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     operation_ref: &str,
     transport: &str,
     transport_check: &str,
-) -> crate::error::Result<preserves::IOValue> {
-    Ok(crate::preserves_rail::record("node-control-ingress-envelope-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA),
-        crate::preserves_rail::record("transport", vec![crate::preserves_rail::string(transport)]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(input.topic)]),
-        crate::preserves_rail::record("from-peer", vec![crate::preserves_rail::string(input.from_peer)]),
-        crate::preserves_rail::record("to-node", vec![crate::preserves_rail::string(input.to_node)]),
-        crate::preserves_rail::record("sequence", vec![crate::preserves_rail::string(input.sequence.to_string())]),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(operation_ref)]),
-        crate::preserves_rail::record("request-ref", vec![crate::preserves_rail::string(&request.request_ref)]),
-        crate::preserves_rail::record("request", vec![request.value.clone()]),
-        crate::preserves_rail::record("peer-bootstrap", vec![crate::preserves_rail::sequence(
-            input.peer_bootstrap_refs.iter().map(crate::preserves_rail::string).collect(),
+) -> crate::failures::Result<preserves::IOValue> {
+    Ok(crate::codec::record("node-control-ingress-envelope-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA),
+        crate::codec::record("transport", vec![crate::codec::string(transport)]),
+        crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
+        crate::codec::record("from-peer", vec![crate::codec::string(input.from_peer)]),
+        crate::codec::record("to-node", vec![crate::codec::string(input.to_node)]),
+        crate::codec::record("sequence", vec![crate::codec::string(input.sequence.to_string())]),
+        crate::codec::record("operation", vec![crate::codec::string(operation_ref)]),
+        crate::codec::record("request-ref", vec![crate::codec::string(&request.request_ref)]),
+        crate::codec::record("request", vec![request.value.clone()]),
+        crate::codec::record("peer-bootstrap", vec![crate::codec::sequence(
+            input.peer_bootstrap_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("authority", vec![crate::preserves_rail::sequence(
-            input.authority_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("authority", vec![crate::codec::sequence(
+            input.authority_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::sequence(
-            input.policy_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("policy", vec![crate::codec::sequence(
+            input.policy_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("resource", vec![crate::preserves_rail::sequence(
-            input.resource_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("resource", vec![crate::codec::sequence(
+            input.resource_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::sequence(
-            input.evidence_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("canonical-request-ref"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("canonical-request-ref"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("operation-id-bound"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("operation-id-bound"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string(transport_check),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("transport-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![crate::codec::string(transport_check), crate::codec::string("pass")]),
+            crate::codec::record("check", vec![
+                crate::codec::string("transport-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
 }
 
-pub(super) fn ingress_receipt_value(input: &IngressReceiptValueInput<'_>) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn ingress_receipt_value(
+    input: &IngressReceiptValueInput<'_>,
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
-    Ok(crate::preserves_rail::record("node-control-ingress-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("phase", vec![crate::preserves_rail::string(input.phase)]),
-        crate::preserves_rail::record("transport", vec![crate::preserves_rail::string(input.transport)]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(&input.envelope.topic)]),
-        crate::preserves_rail::record("from-peer", vec![crate::preserves_rail::string(&input.envelope.from_peer)]),
-        crate::preserves_rail::record("to-node", vec![crate::preserves_rail::string(&input.envelope.to_node)]),
-        crate::preserves_rail::record("sequence", vec![crate::preserves_rail::string(
-            input.envelope.sequence.to_string(),
+    Ok(crate::codec::record("node-control-ingress-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("phase", vec![crate::codec::string(input.phase)]),
+        crate::codec::record("transport", vec![crate::codec::string(input.transport)]),
+        crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
+        crate::codec::record("from-peer", vec![crate::codec::string(&input.envelope.from_peer)]),
+        crate::codec::record("to-node", vec![crate::codec::string(&input.envelope.to_node)]),
+        crate::codec::record("sequence", vec![crate::codec::string(input.envelope.sequence.to_string())]),
+        crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
+        crate::codec::record("operation", vec![crate::codec::string(&input.envelope.operation_ref)]),
+        crate::codec::record("request", vec![crate::codec::string(&input.envelope.request.request_ref)]),
+        crate::codec::record("idempotency", vec![super::fields::optional_string(input.idempotency_receipt_ref)]),
+        crate::codec::record("queue", vec![super::fields::optional_string(input.queue_receipt_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("envelope", vec![crate::preserves_rail::string(&input.envelope.envelope_ref)]),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(&input.envelope.operation_ref)]),
-        crate::preserves_rail::record("request", vec![crate::preserves_rail::string(
-            &input.envelope.request.request_ref,
-        )]),
-        crate::preserves_rail::record("idempotency", vec![super::fields::optional_string(
-            input.idempotency_receipt_ref,
-        )]),
-        crate::preserves_rail::record("queue", vec![super::fields::optional_string(input.queue_receipt_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![ingress_check_sequence(input)]),
+        crate::codec::record("checks", vec![ingress_check_sequence(input)]),
     ]))
 }
 
@@ -98,7 +91,7 @@ fn ingress_check_sequence(input: &IngressReceiptValueInput<'_>) -> preserves::IO
     let has_authority = !input.envelope.authority_refs.is_empty() && !input.envelope.request.authority_refs.is_empty();
     let has_policy = !input.envelope.policy_refs.is_empty() && !input.envelope.request.policy_refs.is_empty();
     let has_resource = !input.envelope.resource_refs.is_empty() && !input.envelope.request.resource_refs.is_empty();
-    crate::preserves_rail::sequence(vec![
+    crate::codec::sequence(vec![
         super::stamps::receipt_check_value("peer-bootstrap-bound", super::stamps::pass_if(has_peer_bootstrap)),
         super::stamps::receipt_check_value("authority-before-enqueue", super::stamps::pass_if(has_authority)),
         super::stamps::receipt_check_value(
@@ -121,7 +114,7 @@ fn ingress_check_sequence(input: &IngressReceiptValueInput<'_>) -> preserves::IO
 
 pub fn control_ingress_envelope(
     input: &super::requests::ControlIngressEnvelopeInput<'_>,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
     control_ingress_envelope_for_transport(
         input,
         super::settings::LOCAL_CONTROL_INGRESS_TRANSPORT,
@@ -131,7 +124,7 @@ pub fn control_ingress_envelope(
 
 pub fn control_live_ingress_envelope(
     input: &super::requests::ControlIngressEnvelopeInput<'_>,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
     control_ingress_envelope_for_transport(input, super::settings::LIVE_CONTROL_INGRESS_TRANSPORT, "live-iroh-gossip")
 }
 
@@ -139,8 +132,8 @@ fn control_ingress_envelope_for_transport(
     input: &super::requests::ControlIngressEnvelopeInput<'_>,
     transport: &str,
     transport_check: &str,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
-    let request = crate::node_runtime::parse_control_request(input.request_value)?;
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
+    let request = crate::kernel::parse_control_request(input.request_value)?;
     super::storage::validate_node_id(input.from_peer)?;
     super::storage::validate_node_id(input.to_node)?;
     super::storage::validate_node_id(input.topic)?;
@@ -150,8 +143,8 @@ fn control_ingress_envelope_for_transport(
     super::guards::validate_ingress_refs(input.policy_refs, "node control ingress policy ref")?;
     super::guards::validate_ingress_refs(input.resource_refs, "node control ingress resource ref")?;
     super::guards::validate_ingress_refs(input.evidence_refs, "node control ingress evidence ref")?;
-    let scope_ref = crate::delivery_idempotency::remote_topic_scope_ref(input.topic, input.to_node)?;
-    let operation = crate::delivery_idempotency::derive_operation_id(crate::delivery_idempotency::OperationIdInput {
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(input.topic, input.to_node)?;
+    let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
         producer: input.from_peer.to_string(),
         consumer: input.to_node.to_string(),

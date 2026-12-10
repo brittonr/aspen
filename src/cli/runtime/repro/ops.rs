@@ -1,5 +1,5 @@
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 type Command = super::ReproCommand;
 
 struct FetchInput {
@@ -63,7 +63,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 
 fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<FilePath>) -> Outcome<()> {
     let artifact_value = super::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "export")?;
-    let export_profile = match molten::harness::ReproExportProfile::parse(&profile) {
+    let export_profile = match molten::testbed::ReproExportProfile::parse(&profile) {
         Ok(profile) => profile,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &artifact_value)?;
@@ -81,7 +81,7 @@ fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<
         "--profile".to_string(),
         profile,
     ];
-    if molten::harness::parse_failure(&artifact_value).is_ok() {
+    if molten::testbed::parse_failure(&artifact_value).is_ok() {
         super::bundle::export_failure(&artifact_value, &out, &command, failure_out.as_ref())
     } else {
         super::bundle::export_report(&artifact_value, &out, &command, export_profile, failure_out.as_ref())
@@ -90,7 +90,7 @@ fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<
 
 fn verify(bundle: FilePath, failure_out: Option<FilePath>, receipt_out: Option<FilePath>) -> Outcome<()> {
     let bundle_value = super::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "verify")?;
-    let receipt = match molten::harness::repro_verify_receipt_value(&bundle_value) {
+    let receipt = match molten::testbed::repro_verify_receipt_value(&bundle_value) {
         Ok(receipt) => receipt,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out.as_ref(), "verify", &error, &bundle_value)?;
@@ -126,7 +126,7 @@ fn publish(
     failure_out: Option<FilePath>,
 ) -> Outcome<()> {
     let bundle_value = super::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "publish")?;
-    let published = match molten::iroh_exchange::publish_bundle(&store, &bundle_value, &node) {
+    let published = match molten::netlink::publish_bundle(&store, &bundle_value, &node) {
         Ok(published) => published,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out.as_ref(), "publish", &error, &bundle_value)?;
@@ -139,7 +139,7 @@ fn publish(
 }
 
 fn fetch(input: FetchInput) -> Outcome<()> {
-    let fetched = match molten::iroh_exchange::fetch_bundle(&molten::iroh_exchange::FetchBundleInput {
+    let fetched = match molten::netlink::fetch_bundle(&molten::netlink::FetchBundleInput {
         root: &input.store,
         ticket: &input.ticket,
         expected_bundle_ref: input.expected_bundle_ref.as_deref(),

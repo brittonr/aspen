@@ -17,7 +17,7 @@ pub fn build_envelope(input: EnvelopeInput, session: Option<&SenderSessionView<'
         EnvelopeBuild::Built(envelope) => Ok(*envelope),
         EnvelopeBuild::Denied { receipt_value, .. } => Err(MoltenError::invalid_harness(format!(
             "remote envelope build denied: {}",
-            crate::preserves_rail::to_text(&receipt_value)?
+            crate::codec::to_text(&receipt_value)?
         ))),
     }
 }
@@ -151,7 +151,7 @@ pub(super) fn require_outbound_envelope(envelope: &Envelope, session: Option<&Se
     if let Some(receipt) = outbound_envelope_denial(envelope, session)? {
         return Err(MoltenError::invalid_harness(format!(
             "remote envelope publication denied: {}",
-            crate::preserves_rail::to_text(&receipt)?
+            crate::codec::to_text(&receipt)?
         )));
     }
     Ok(())

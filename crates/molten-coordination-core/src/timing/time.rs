@@ -30,8 +30,8 @@ pub struct SharedClockReading {
 pub trait CoordinationClockPort {
     type Error;
 
-    /// The shell's proof that it admitted a clock: [`crate::runtime::CoordinationRuntime::build`]
-    /// and [`crate::clock::commit_clock_transition`] take one by value. A shell seals its port by
+    /// The shell's proof that it admitted a clock: [`crate::machine::CoordinationRuntime::build`]
+    /// and [`crate::regime::commit_clock_transition`] take one by value. A shell seals its port by
     /// making this a type only it can construct, so code outside the shell can neither build a
     /// runtime on a clock nor move a runtime to a clock (or a shared reading) the shell did not
     /// admit.
@@ -48,17 +48,17 @@ pub trait CoordinationClockPort {
 /// basis, may not regress, and may not pass [`MAX_COORDINATION_TIME_TICKS`], so every lease expiry
 /// stays representable.
 pub fn admit_time_sample(
-    state: &crate::state::CoordinationState,
+    state: &crate::committed::CoordinationState,
     sample: &CoordinationTimeSample,
-) -> crate::error::Result<u64> {
+) -> crate::denial::Result<u64> {
     if sample.time_basis_ref != state.time_basis_ref {
-        return Err(crate::error::CoordinationError::TimeBasisMismatch {
+        return Err(crate::denial::CoordinationError::TimeBasisMismatch {
             sample_basis_ref: sample.time_basis_ref.clone(),
             committed_basis_ref: state.time_basis_ref.clone(),
         });
     }
     if sample.ticks < state.time_ticks {
-        return Err(crate::error::CoordinationError::TimeRegression {
+        return Err(crate::denial::CoordinationError::TimeRegression {
             sample_ticks: sample.ticks,
             committed_ticks: state.time_ticks,
         });
@@ -67,33 +67,33 @@ pub fn admit_time_sample(
     Ok(sample.ticks)
 }
 
-fn ensure_time_representable(ticks: u64) -> crate::error::Result<()> {
+fn ensure_time_representable(ticks: u64) -> crate::denial::Result<()> {
     if ticks > crate::vocab::MAX_COORDINATION_TIME_TICKS {
-        return Err(crate::error::CoordinationError::TimeExhausted { ticks });
+        return Err(crate::denial::CoordinationError::TimeExhausted { ticks });
     }
     Ok(())
 }
 
 /// Lease expiry for a lock acquire or election granted at clock reading `now`. `ttl` is the
 /// requested lease length; without one the lease lasts [`DEFAULT_COORDINATION_LEASE_TICKS`].
-pub fn lease_expiry(ttl: Option<u64>, now: u64) -> crate::error::Result<u64> {
+pub fn lease_expiry(ttl: Option<u64>, now: u64) -> crate::denial::Result<u64> {
     let ttl = ttl.unwrap_or(crate::vocab::DEFAULT_COORDINATION_LEASE_TICKS);
     if ttl == 0 || ttl > crate::vocab::MAX_COORDINATION_LEASE_TICKS {
-        return Err(crate::error::CoordinationError::LeaseTtl { ttl });
+        return Err(crate::denial::CoordinationError::LeaseTtl { ttl });
     }
     now.checked_add(ttl)
-        .ok_or(crate::error::CoordinationError::Denied("coordination lease expiry overflows clock ticks"))
+        .ok_or(crate::denial::CoordinationError::Denied("coordination lease expiry overflows clock ticks"))
 }
 
 /// The two samples a clock basis change records, from one shared reading of both bases. The
 /// retiring reading may not regress below the committed time.
 pub fn clock_transition_samples(
-    state: &crate::state::CoordinationState,
+    state: &crate::committed::CoordinationState,
     next_time_basis_ref: &str,
     reading: SharedClockReading,
-) -> crate::error::Result<(CoordinationTimeSample, CoordinationTimeSample)> {
+) -> crate::denial::Result<(CoordinationTimeSample, CoordinationTimeSample)> {
     if reading.retiring_ticks < state.time_ticks {
-        return Err(crate::error::CoordinationError::RetiringReadingRegression {
+        return Err(crate::denial::CoordinationError::RetiringReadingRegression {
             reading_ticks: reading.retiring_ticks,
             committed_ticks: state.time_ticks,
         });
@@ -115,11 +115,11 @@ pub fn clock_transition_samples(
 /// expiry minus `from.ticks`, the latest observation of the retiring basis, saturating at zero.
 /// Fencing state is untouched.
 pub fn rebase_coordination_time(
-    state: &crate::state::CoordinationState,
+    state: &crate::committed::CoordinationState,
     from: &CoordinationTimeSample,
     to: &CoordinationTimeSample,
-) -> crate::error::Result<crate::state::CoordinationState> {
-    crate::refs::validate_ref(&to.time_basis_ref, "coordination clock transition basis ref")?;
+) -> crate::denial::Result<crate::committed::CoordinationState> {
+    crate::refcheck::validate_ref(&to.time_basis_ref, "coordination clock transition basis ref")?;
     ensure_time_representable(to.ticks)?;
     let mut next = state.clone();
     for lock in next.locks.values_mut() {
@@ -134,8 +134,8 @@ pub fn rebase_coordination_time(
 }
 
 /// `new_start` plus the lease's remaining TTL at `observed_old_ticks`, saturating that TTL at zero.
-pub fn reanchored_expiry(expires_at: u64, observed_old_ticks: u64, new_start: u64) -> crate::error::Result<u64> {
+pub fn reanchored_expiry(expires_at: u64, observed_old_ticks: u64, new_start: u64) -> crate::denial::Result<u64> {
     new_start
         .checked_add(expires_at.saturating_sub(observed_old_ticks))
-        .ok_or(crate::error::CoordinationError::Denied("coordination lease re-anchoring overflows clock ticks"))
+        .ok_or(crate::denial::CoordinationError::Denied("coordination lease re-anchoring overflows clock ticks"))
 }

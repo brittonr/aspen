@@ -31,7 +31,7 @@ fn live_adapter_keeps_unconsumed_oversized_input_unknown_without_completion_clai
     let input = vec![0_u8; usize::try_from(PIPE_OVERFLOW_INPUT_BYTES).expect("fixture input fits the host")];
     let mut oversized_request = request(script_arguments("exit 0"));
     oversized_request.limits.stdin_max_bytes = PIPE_OVERFLOW_INPUT_BYTES;
-    oversized_request.stdin_ref = Some(crate::preserves_rail::content_ref_from_bytes(&input));
+    oversized_request.stdin_ref = Some(crate::codec::content_ref_from_bytes(&input));
     let mut oversized_descriptor = descriptor(ExecutionProfileKind::LiveBoundedProcess);
     oversized_descriptor.max_stdin_bytes = PIPE_OVERFLOW_INPUT_BYTES;
     let (profile, request) = canonicalize_request_with_descriptor(&oversized_descriptor, oversized_request);

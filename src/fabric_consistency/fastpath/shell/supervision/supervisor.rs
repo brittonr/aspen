@@ -58,7 +58,7 @@ where
     T: super::FastPathTransport,
     R: super::FastPathRouter,
     B: super::ProposalBuffer,
-    F: FnMut() -> crate::error::Result<super::FastPathPorts<T, R, B>>,
+    F: FnMut() -> crate::failures::Result<super::FastPathPorts<T, R, B>>,
 {
     /// Validate `policy` and start the service beside `replica` over the ports `factory` binds;
     /// each restart binds fresh ports from the same factory.
@@ -67,7 +67,7 @@ where
         replica: &P,
         policy: super::SupervisionPolicy,
         mut factory: F,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         policy.validate()?;
         let service = super::FastPathService::start(decision, replica, factory()?)?;
         Ok(Self {
@@ -94,7 +94,7 @@ where
         self.phase
     }
 
-    pub fn status(&self) -> crate::error::Result<SupervisionStatus> {
+    pub fn status(&self) -> crate::failures::Result<SupervisionStatus> {
         Ok(SupervisionStatus {
             phase: self.phase,
             restarts: self.restarts,
@@ -148,7 +148,7 @@ where
     }
 
     /// Roll the acceleration back; the service stays original-only and is never restarted.
-    pub fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String> {
+    pub fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
         if !matches!(self.phase, SupervisionPhase::Stopped | SupervisionPhase::Draining { .. }) {
             self.phase = SupervisionPhase::RolledBack;
         }
@@ -169,7 +169,7 @@ where
     /// Record a failure and fall back to the original path: back off within the budget, or
     /// exhaust it. A failure while draining stops the service; an exhausted or rolled-back
     /// service is already original-only and stays so.
-    fn fail(&mut self, error: &crate::error::Failure) {
+    fn fail(&mut self, error: &crate::failures::Failure) {
         self.failures = self.failures.saturating_add(1);
         self.last_failure = Some(error.to_string());
         tracing::warn!(target: "molten_fastpath", %error, failures = self.failures, "fast-path shell failed");

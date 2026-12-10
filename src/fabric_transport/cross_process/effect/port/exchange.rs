@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn run_exchange(input: ExchangeInput<'_>) -> crate::error::Result<FrameEvidence> {
+pub(super) fn run_exchange(input: ExchangeInput<'_>) -> crate::failures::Result<FrameEvidence> {
     let ExchangeInput {
         profile,
         protocol,
@@ -24,12 +24,12 @@ pub(super) fn run_exchange(input: ExchangeInput<'_>) -> crate::error::Result<Fra
     let timeout = client.timeout;
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Runtime::new().map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("cross-process effect runtime creation failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("cross-process effect runtime creation failed: {error}"))
         })?;
         runtime.block_on(exchange_frame(input, &payload, timeout))
     })
     .join()
-    .map_err(|_| crate::error::Failure::invalid_harness("cross-process effect worker panicked"))?
+    .map_err(|_| crate::failures::Failure::invalid_harness("cross-process effect worker panicked"))?
 }
 
 pub(super) fn matching_exchange_evidence(

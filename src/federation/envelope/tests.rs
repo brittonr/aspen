@@ -1,5 +1,5 @@
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 fn adapter(scope: &crate::node_state::Scope) -> crate::fabric_crypto_identity::IrohEd25519<'_> {
     let profile = crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::production_ed25519_profile(
@@ -133,7 +133,7 @@ fn production_signing_rejects_fixture_profile_even_with_a_real_key_handle() {
         reference("fixture"),
     ))
     .unwrap();
-    let payload = crate::preserves_rail::record("candidate", Vec::new());
+    let payload = crate::codec::record("candidate", Vec::new());
     assert!(
         super::signatures::sign_record(&adapter, &super::signatures::SigningInput {
             profile: &fixture,

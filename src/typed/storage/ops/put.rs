@@ -197,11 +197,11 @@ pub(super) fn payload_parts(root: &Path, value_bytes: &[u8]) -> Result<PayloadPa
             details: vec![record("payload", vec![string("inline"), u64_value(value_len)])],
         });
     }
-    let put = crate::chunk_store::put_bytes(
+    let put = crate::blocks::put_bytes(
         &chunk_root(root),
         "typed-storage-value",
         value_bytes,
-        crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE,
+        crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
     )?;
     Ok(PayloadParts {
         value: record("content-ref", vec![string(&put.manifest_ref), u64_value(value_len)]),

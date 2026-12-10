@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) type FilePath = std::path::PathBuf;
-pub(super) type Outcome<T> = molten::error::Result<T>;
+pub(super) type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) const COVERAGE_FIELDS: usize = 5;
 pub(super) const EXEMPTION_FIELDS: usize = 3;

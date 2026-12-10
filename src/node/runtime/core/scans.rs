@@ -38,7 +38,7 @@ pub(super) fn admitted_gate_scan(input: &NodeRuntimeStartInput, gate: &Validated
 
 pub(super) fn fixture_gate_scan(
     input: &NodeRuntimeStartInput,
-    fixture: &crate::octet_gate::UnqualifiedFixtureGate,
+    fixture: &crate::quality::UnqualifiedFixtureGate,
 ) -> Result<GateScan> {
     if input.source_gate_receipt_refs.as_slice() != [fixture.gate_ref()]
         || input.source_gate_receipt_values.as_slice() != std::slice::from_ref(fixture.value())

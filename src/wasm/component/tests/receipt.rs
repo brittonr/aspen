@@ -121,8 +121,8 @@ fn stale_cross_profile_and_overclaiming_receipts_fail_closed() {
 
     let mut self_consistent_stale = receipt.clone();
     self_consistent_stale.input.profile_ref = super::support::fixture_ref("other-profile");
-    self_consistent_stale.receipt_ref = crate::preserves_rail::canonical_hash(&value(&self_consistent_stale))
-        .expect("self-consistent stale receipt hash");
+    self_consistent_stale.receipt_ref =
+        crate::codec::canonical_hash(&value(&self_consistent_stale)).expect("self-consistent stale receipt hash");
     assert!(validate_against(&self_consistent_stale, &expected_input).is_err());
 
     let mut stale = receipt.clone();
@@ -137,7 +137,7 @@ fn stale_cross_profile_and_overclaiming_receipts_fail_closed() {
 
     let mut overclaim = receipt;
     overclaim.non_claims.retain(|claim| claim != "not-behavioral-correctness");
-    overclaim.receipt_ref = crate::preserves_rail::canonical_hash(&value(&overclaim)).expect("tampered receipt hash");
+    overclaim.receipt_ref = crate::codec::canonical_hash(&value(&overclaim)).expect("tampered receipt hash");
     assert!(validate(&overclaim).is_err());
 }
 

@@ -1,11 +1,11 @@
 //! Batched coordination requests: one envelope of requests with per-operation ids and an optional
 //! compare-state precondition, applied in order or denied as a whole before any side effect.
 
+use crate::chronology::CoordinationClockPort;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::registry::CommandScreen;
-use crate::time::CoordinationClockPort;
+use crate::roster::CommandScreen;
 
 const COORDINATION_BATCH_ENVELOPE_SCHEMA: &str = "molten.coordination.batch-envelope.v1";
 const COORDINATION_BATCH_FIELD_COUNT: u64 = 8;
@@ -33,18 +33,18 @@ pub struct CoordinationBatchEnvelope {
 pub struct CoordinationBatchApplyResult {
     pub decision: String,
     pub batch_ref: String,
-    pub report: crate::report::CoordinationApplyReport,
-    pub results: Vec<crate::runtime::CoordinationApplyResult>,
+    pub report: crate::tally::CoordinationApplyReport,
+    pub results: Vec<crate::machine::CoordinationApplyResult>,
     pub evidence_values: Vec<molten_preserves_core::model::PackedValue>,
 }
 
 // r[impl molten.coordination.batched_control_plane_operations]
 pub fn coordination_batch_envelope_value(
     input: &CoordinationBatchEnvelopeInput,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::refs::validate_ref(&input.batch_id_ref, "coordination batch id ref")?;
-    crate::refs::validate_optional_ref(input.compare_state_ref.as_deref(), "coordination batch compare state ref")?;
-    crate::refs::validate_refs(&input.policy_refs, "coordination batch policy ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::refcheck::validate_ref(&input.batch_id_ref, "coordination batch id ref")?;
+    crate::refcheck::validate_optional_ref(input.compare_state_ref.as_deref(), "coordination batch compare state ref")?;
+    crate::refcheck::validate_refs(&input.policy_refs, "coordination batch policy ref")?;
     validate_batch_requests(&input.requests)?;
     let compare_declared = if input.compare_state_ref.is_some() {
         "pass"
@@ -79,7 +79,7 @@ pub fn coordination_batch_envelope_value(
 
 pub fn parse_coordination_batch_envelope(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationBatchEnvelope> {
+) -> crate::denial::Result<CoordinationBatchEnvelope> {
     let fields = crate::values::simple_record(value, "coordination-batch-envelope-v1", COORDINATION_BATCH_FIELD_COUNT)?;
     crate::values::require_schema(&fields[0], COORDINATION_BATCH_ENVELOPE_SCHEMA, "coordination batch schema")?;
     let batch_id_ref = crate::values::record_ref(&fields[1], "batch-id")?;
@@ -95,12 +95,12 @@ pub fn parse_coordination_batch_envelope(
     )?;
     validate_batch_requests(&requests)?;
     if request_refs_for(&requests) != request_refs {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "coordination batch request refs do not match embedded requests",
         ));
     }
     if operation_ids_for(&requests)? != operation_ids {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "coordination batch operation ids do not match embedded requests",
         ));
     }
@@ -120,10 +120,10 @@ pub fn parse_coordination_batch_envelope(
 /// duplicate operation ids, and each request's admission; any preflight diagnostic denies the whole
 /// batch.
 pub fn apply_coordination_batch<C: CoordinationClockPort>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     envelope_value: &molten_preserves_core::model::PackedValue,
     screen: &dyn CommandScreen,
-) -> core::result::Result<CoordinationBatchApplyResult, crate::runtime::RuntimeError<C::Error>> {
+) -> core::result::Result<CoordinationBatchApplyResult, crate::machine::RuntimeError<C::Error>> {
     let envelope = parse_coordination_batch_envelope(envelope_value)?;
     let preflight = batch_preflight(runtime, &envelope)?;
     if !preflight.diagnostics.is_empty() {
@@ -132,7 +132,7 @@ pub fn apply_coordination_batch<C: CoordinationClockPort>(
     let mut evidence_values = vec![envelope.value.clone()];
     let mut results = Vec::with_capacity(envelope.requests.len());
     for request in &envelope.requests {
-        results.push(crate::apply::apply_coordination_request(runtime, request, screen)?);
+        results.push(crate::pipeline::apply_coordination_request(runtime, request, screen)?);
     }
     let decision = if results.iter().all(|result| result.receipt.decision == "pass") {
         "pass"
@@ -145,7 +145,7 @@ pub fn apply_coordination_batch<C: CoordinationClockPort>(
         .flat_map(|result| result.assertions.iter().map(|assertion| assertion.assertion_ref.clone()))
         .collect::<Vec<_>>();
     evidence_values.extend(results.iter().flat_map(|result| result.evidence_values.iter().cloned()));
-    let final_state = crate::snapshot::snapshot_from_state(&runtime.state)?;
+    let final_state = crate::capture::snapshot_from_state(&runtime.state)?;
     evidence_values.push(final_state.value.clone());
     let (report, report_value) =
         batch_report(runtime, decision, &final_state.state_ref, (&receipt_refs, &assertion_refs), &evidence_values)?;
@@ -160,14 +160,14 @@ pub fn apply_coordination_batch<C: CoordinationClockPort>(
 }
 
 fn batch_report<C>(
-    runtime: &crate::runtime::CoordinationRuntime<C>,
+    runtime: &crate::machine::CoordinationRuntime<C>,
     decision: &str,
     final_state_ref: &str,
     refs: (&[String], &[String]),
     evidence_values: &[molten_preserves_core::model::PackedValue],
-) -> crate::error::Result<(crate::report::CoordinationApplyReport, molten_preserves_core::model::PackedValue)> {
+) -> crate::denial::Result<(crate::tally::CoordinationApplyReport, molten_preserves_core::model::PackedValue)> {
     let evidence_refs = evidence_values.iter().map(crate::values::canonical_hash).collect::<Vec<_>>();
-    let report_value = crate::report::coordination_apply_report_value(crate::report::ApplyReportValueInput {
+    let report_value = crate::tally::coordination_apply_report_value(crate::tally::ApplyReportValueInput {
         decision,
         manifest_ref: &runtime.manifest.manifest_ref,
         final_state_ref,
@@ -175,19 +175,19 @@ fn batch_report<C>(
         assertion_refs: refs.1,
         evidence_refs: &evidence_refs,
     })?;
-    Ok((crate::report::parse_coordination_apply_report(&report_value)?, report_value))
+    Ok((crate::tally::parse_coordination_apply_report(&report_value)?, report_value))
 }
 
 struct BatchPreflight {
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
+    snapshot: crate::capture::CoordinationStateSnapshot,
     diagnostics: Vec<String>,
 }
 
 fn batch_preflight<C>(
-    runtime: &crate::runtime::CoordinationRuntime<C>,
+    runtime: &crate::machine::CoordinationRuntime<C>,
     envelope: &CoordinationBatchEnvelope,
-) -> crate::error::Result<BatchPreflight> {
-    let snapshot = crate::snapshot::snapshot_from_state(&runtime.state)?;
+) -> crate::denial::Result<BatchPreflight> {
+    let snapshot = crate::capture::snapshot_from_state(&runtime.state)?;
     let mut diagnostics = Vec::new();
     if let Some(compare_state_ref) = envelope.compare_state_ref.as_deref()
         && compare_state_ref != snapshot.state_ref
@@ -200,20 +200,25 @@ fn batch_preflight<C>(
     let mut operation_ids = alloc::collections::BTreeSet::new();
     diagnostics.reserve(envelope.requests.len());
     for request_value in &envelope.requests {
-        let request = crate::request::parse_coordination_request(request_value)?;
+        let request = crate::petition::parse_coordination_request(request_value)?;
         if !operation_ids.insert(request.operation_id_ref.clone()) {
             diagnostics.push(format!("duplicate coordination batch operation id {}", request.operation_id_ref));
         }
-        crate::status::collect_admission_diagnostics(&runtime.manifest, &runtime.raft, &request, &mut diagnostics)?;
+        crate::gatekeeping::collect_admission_diagnostics(
+            &runtime.manifest,
+            &runtime.raft,
+            &request,
+            &mut diagnostics,
+        )?;
     }
     Ok(BatchPreflight { snapshot, diagnostics })
 }
 
 fn denied_batch<C>(
-    runtime: &crate::runtime::CoordinationRuntime<C>,
+    runtime: &crate::machine::CoordinationRuntime<C>,
     envelope: CoordinationBatchEnvelope,
     preflight: BatchPreflight,
-) -> crate::error::Result<CoordinationBatchApplyResult> {
+) -> crate::denial::Result<CoordinationBatchApplyResult> {
     let mut evidence_values = vec![envelope.value.clone(), preflight.snapshot.value.clone()];
     let state_ref = &preflight.snapshot.state_ref;
     let (report, report_value) = batch_report(runtime, "deny", state_ref, (&[], &[]), &evidence_values)?;
@@ -227,27 +232,27 @@ fn denied_batch<C>(
     })
 }
 
-fn validate_batch_requests(requests: &[molten_preserves_core::model::PackedValue]) -> crate::error::Result<()> {
+fn validate_batch_requests(requests: &[molten_preserves_core::model::PackedValue]) -> crate::denial::Result<()> {
     molten_preserves_core::bounded::ensure_count_at_most(
         requests.len(),
         crate::vocab::MAX_COORDINATION_ITEMS,
         "coordination batch requests",
     )?;
     if requests.is_empty() {
-        return Err(crate::error::CoordinationError::Denied("coordination batch requires at least one request"));
+        return Err(crate::denial::CoordinationError::Denied("coordination batch requires at least one request"));
     }
     requests
         .iter()
-        .try_for_each(|request| crate::request::parse_coordination_request(request).map(|_| ()))
+        .try_for_each(|request| crate::petition::parse_coordination_request(request).map(|_| ()))
 }
 
 fn request_refs_for(requests: &[molten_preserves_core::model::PackedValue]) -> Vec<String> {
     requests.iter().map(crate::values::canonical_hash).collect()
 }
 
-fn operation_ids_for(requests: &[molten_preserves_core::model::PackedValue]) -> crate::error::Result<Vec<String>> {
+fn operation_ids_for(requests: &[molten_preserves_core::model::PackedValue]) -> crate::denial::Result<Vec<String>> {
     requests
         .iter()
-        .map(|request| crate::request::parse_coordination_request(request).map(|parsed| parsed.operation_id_ref))
+        .map(|request| crate::petition::parse_coordination_request(request).map(|parsed| parsed.operation_id_ref))
         .collect()
 }

@@ -15,19 +15,19 @@ impl RedbReplicaPort {
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
         last_step: Option<CompactionStep>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if snapshot.snapshot_ref != snapshot_ref(snapshot)? {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft snapshot identity mismatch before persistence",
             ));
         }
         let value = snapshot_value(snapshot);
-        let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-        let content_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let bytes = crate::codec::canonical_bytes(&value)?;
+        let content_ref = crate::codec::content_ref_from_bytes(&bytes);
         self.append_value(
-            crate::preserves_rail::record("raft-snapshot-suffix-v1", vec![
-                crate::preserves_rail::string(&snapshot.snapshot_ref),
-                crate::preserves_rail::bool_value(is_suffix_retained),
+            crate::codec::record("raft-snapshot-suffix-v1", vec![
+                crate::codec::string(&snapshot.snapshot_ref),
+                crate::codec::bool_value(is_suffix_retained),
             ]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )?;
@@ -51,7 +51,7 @@ impl RedbReplicaPort {
         }
         validate_retained_suffix(snapshot, retained)?;
         let base_sequence = self.adapter.state().next_log_sequence().map_err(|issue| {
-            crate::error::Failure::invalid_harness(format!("live Raft compaction base sequence denied: {issue:?}"))
+            crate::failures::Failure::invalid_harness(format!("live Raft compaction base sequence denied: {issue:?}"))
         })?;
         // Only one entry is encoded at a time: neither an append nor its temporary canonical
         // value grows with the retained suffix. The footer is the completion boundary.
@@ -70,7 +70,7 @@ impl RedbReplicaPort {
             .durable_log
             .last()
             .ok_or_else(|| {
-                crate::error::Failure::invalid_harness("synchronized live Raft compaction base header missing")
+                crate::failures::Failure::invalid_harness("synchronized live Raft compaction base header missing")
             })?
             .value_ref
             .clone();
@@ -79,9 +79,9 @@ impl RedbReplicaPort {
         }
         for (offset, entry) in retained.entries.iter().enumerate() {
             self.append_value(
-                crate::preserves_rail::record("raft-log-mutation-v1", vec![
-                    crate::preserves_rail::record("none", Vec::new()),
-                    crate::preserves_rail::sequence(vec![canonical::entry_value(entry)]),
+                crate::codec::record("raft-log-mutation-v1", vec![
+                    crate::codec::record("none", Vec::new()),
+                    crate::codec::sequence(vec![canonical::entry_value(entry)]),
                 ]),
                 crate::fabric_durability::DurabilityLevel::MachineLoss,
             )?;
@@ -90,9 +90,7 @@ impl RedbReplicaPort {
             }
         }
         base_ref = self.append_value(
-            crate::preserves_rail::record("raft-compaction-end-v1", vec![crate::preserves_rail::string(
-                &base_value_ref,
-            )]),
+            crate::codec::record("raft-compaction-end-v1", vec![crate::codec::string(&base_value_ref)]),
             crate::fabric_durability::DurabilityLevel::MachineLoss,
         )?;
         // r[impl molten.consensus.disk_loss_rebuild_entry]
@@ -114,11 +112,11 @@ impl RedbReplicaPort {
             .adapter
             .truncate_snapshot_covered(generation, &snapshot.snapshot_ref, base_sequence, Some(&authority_ref))?
             .transition_ref;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-snapshot-compaction-v1", vec![
-            crate::preserves_rail::string(&snapshot_transition_ref),
-            crate::preserves_rail::string(&base_ref),
-            crate::preserves_rail::string(&retire_ref),
-            crate::preserves_rail::string(&truncate_ref),
+        crate::codec::canonical_hash(&crate::codec::record("raft-snapshot-compaction-v1", vec![
+            crate::codec::string(&snapshot_transition_ref),
+            crate::codec::string(&base_ref),
+            crate::codec::string(&retire_ref),
+            crate::codec::string(&truncate_ref),
         ]))
     }
 }
@@ -127,14 +125,16 @@ impl RedbReplicaPort {
 fn validate_retained_suffix(
     snapshot: &ReplicaSnapshot,
     retained: &ReplicaRetainedState<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let is_contiguous = retained
         .entries
         .iter()
         .zip(snapshot.last_included_index.saturating_add(1)..)
         .all(|(entry, expected)| entry.index == expected && entry.term >= snapshot.last_included_term);
     if !is_contiguous || retained.term < snapshot.last_included_term {
-        return Err(crate::error::Failure::invalid_harness("live Raft compaction base does not continue its snapshot"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft compaction base does not continue its snapshot",
+        ));
     }
     Ok(())
 }
@@ -144,10 +144,10 @@ fn validate_retained_suffix(
 fn retained_commit_index(
     records: &[crate::fabric_durability::LogRecord],
     snapshot_boundary: u64,
-) -> crate::error::Result<u64> {
+) -> crate::failures::Result<u64> {
     let mut committed = snapshot_boundary;
     for record in records {
-        let decoded = crate::preserves_rail::strict_canonical_decode(&record.value)?;
+        let decoded = crate::codec::strict_canonical_decode(&record.value)?;
         if let Some(fields) = decoded.value.collect_simple_record("raft-commit-boundary-v1", Some(1)) {
             committed = committed.max(canonical::required_u64(&fields[0], "compaction commit boundary")?);
         }

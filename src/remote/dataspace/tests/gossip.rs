@@ -6,7 +6,7 @@ fn two_peer_harness_records_replay_and_gate_receipt() {
     let harness = two_peer_service_ready_harness(&root, evidence_fixture()).expect("two peer harness");
     assert!(harness.observed_events.iter().any(|event| matches!(event, RuntimeEvent::AssertionObserved { .. })));
     assert!(harness.replayed_events.iter().any(|event| matches!(event, RuntimeEvent::AssertionObserved { .. })));
-    assert_eq!(crate::ledger::artifact_kind(&harness.receipt_value), "remote-dataspace-gate-receipt");
+    assert_eq!(crate::journal::artifact_kind(&harness.receipt_value), "remote-dataspace-gate-receipt");
 }
 
 // r[verify molten.runtime_spine.record_pattern_subset]
@@ -17,9 +17,9 @@ fn the_service_ready_consumer_keeps_matching_a_record_with_an_extra_field() {
     peer_b.apply_step(&RuntimeStep::Observe {
         actor: "consumer".to_owned(),
         pattern: RuntimeValue::new(
-            crate::runtime::RuntimePattern::record("service-ready", vec![crate::runtime::RecordPatternEntry {
+            crate::engine::RuntimePattern::record("service-ready", vec![crate::engine::RecordPatternEntry {
                 position: 0,
-                pattern: Box::new(crate::runtime::RuntimePattern::wildcard("service")),
+                pattern: Box::new(crate::engine::RuntimePattern::wildcard("service")),
             }])
             .to_value(),
         ),

@@ -3,7 +3,7 @@ pub fn advance_generation(
     store: &mut crate::world_witness::store::Database<'_>,
     mut input: crate::world_witness::Transition<'_>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<crate::world_witness::Outcome> {
+) -> crate::failures::Result<crate::world_witness::Outcome> {
     if input.currentness.selected_profile != molten_core::world_witness::AssuranceProfile::LocalGenerationV1 {
         return Err(crate::world_witness::store::failure("local publication requires local-generation-v1"));
     }
@@ -39,7 +39,7 @@ fn publish(
     staged: &super::durable::Stage,
     input: &crate::world_witness::Transition<'_>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<crate::world_witness::Outcome> {
+) -> crate::failures::Result<crate::world_witness::Outcome> {
     let receipt = staged.receipt(None, crate::world_witness::records::RoleDecision::Admitted)?;
     let reference = crate::world_witness::records::receipt::identity(&receipt)?;
     let mut recheck = Recheck {
@@ -76,8 +76,10 @@ impl<A: crate::world_witness::FreshAdmission> crate::world_witness::WitnessReche
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
         retained: molten_core::world_witness::RetainedWitnessState,
-    ) -> crate::error::Result<(crate::world_head::WorldHeadFreshAdmission, molten_core::world_witness::CurrentnessInput)>
-    {
+    ) -> crate::failures::Result<(
+        crate::world_head::WorldHeadFreshAdmission,
+        molten_core::world_witness::CurrentnessInput,
+    )> {
         if self.authority.witness_policy_ref()? != super::durable::policy_identity(&self.template.policy)? {
             return Err(crate::world_witness::store::failure("installed witness policy changed before local CAS"));
         }

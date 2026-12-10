@@ -4,7 +4,7 @@ mod harness;
 mod producers;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(label)).expect("canonical fixture identity")
+    crate::codec::canonical_hash(&crate::codec::string(label)).expect("canonical fixture identity")
 }
 
 /// Distinct-process peer entry for product producers under the unit-test
@@ -40,11 +40,11 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue
         provenance_ref: reference("test build attestation closure"),
         artifacts: Vec::new(),
     };
-    let validation = crate::preserves_rail::record("qualification-test-source-fixture-v1", Vec::new());
+    let validation = crate::codec::record("qualification-test-source-fixture-v1", Vec::new());
     let observed_subjects = model::subjects(&binding).expect("test subjects");
     let mut source = ReadbackSource {
         binding_ref: reference("test binding"),
-        validation_ref: crate::preserves_rail::canonical_hash(&validation).expect("test gate ref"),
+        validation_ref: crate::codec::canonical_hash(&validation).expect("test gate ref"),
         binding,
         observed_subjects,
         observed_receipts: std::collections::BTreeMap::new(),
@@ -53,7 +53,7 @@ fn fixture_source(scenarios: &[Scenario]) -> (ReadbackSource, preserves::IOValue
         let value = recorded(&source, validation.clone(), *scenario);
         source.observed_receipts.insert(
             scenario.id().to_string(),
-            crate::preserves_rail::canonical_hash(&value).expect("actually executed native fixture ref"),
+            crate::codec::canonical_hash(&value).expect("actually executed native fixture ref"),
         );
     }
     (source, validation)
@@ -158,8 +158,7 @@ fn matrix_target(capability: NativeProducer) -> &'static str {
 /// Malformed or invented (sequential/repeated-nibble) digests are not the
 /// identity of any real artifact.
 fn is_placeholder_ref(reference: &str) -> bool {
-    crate::preserves_rail::validate_content_ref(reference).is_err()
-        || crate::hardening_core::is_placeholder_ref(reference)
+    crate::codec::validate_content_ref(reference).is_err() || crate::hardening_core::is_placeholder_ref(reference)
 }
 
 // Every fixed scenario has exactly one checked-in matrix row with its exact
@@ -172,7 +171,7 @@ fn evidence_matrix_rows_bind_every_scenario_plan() {
     for scenario in Scenario::ALL {
         let definition = scenario.definition();
         let row = matrix::scenario_entry(scenario);
-        let plan_ref = crate::preserves_rail::canonical_hash(&fixture(scenario).expect("plan")).expect("plan ref");
+        let plan_ref = crate::codec::canonical_hash(&fixture(scenario).expect("plan")).expect("plan ref");
         assert_eq!(row.requirement_id, definition.requirement, "{}", definition.id);
         assert_eq!(row.coverage_kind, definition.coverage_kind, "{}", definition.id);
         assert_eq!(row.evidence_scope, "integration", "{}", definition.id);
@@ -197,5 +196,5 @@ fn checked_in_evidence_matrix_has_no_placeholder_refs_or_aliased_commands() {
     // Negative controls: the old sequential refs and aliasing are recognised.
     assert!(is_placeholder_ref("blake3:0000000000000000000000000000000000000000000000000000000000000101"));
     assert!(is_placeholder_ref("blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-    assert!(!is_placeholder_ref(&crate::preserves_rail::content_ref_from_bytes(b"actual bytes")));
+    assert!(!is_placeholder_ref(&crate::codec::content_ref_from_bytes(b"actual bytes")));
 }

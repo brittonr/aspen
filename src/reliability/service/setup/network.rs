@@ -42,10 +42,10 @@ impl Transport {
         &self,
         authority: &super::access::Authorization,
         protocol_ref: &str,
-    ) -> crate::error::Result<Runtime> {
+    ) -> crate::failures::Result<Runtime> {
         authority.require("serve")?;
         if self.peers.len() != 2 || !(1..=30_000).contains(&self.timeout_ms) {
-            return Err(crate::error::Failure::invalid_harness("transport requires exactly two bounded peers"));
+            return Err(crate::failures::Failure::invalid_harness("transport requires exactly two bounded peers"));
         }
         let capability = self.capability(authority)?;
         let profile = self.profile.clone().into_profile()?;
@@ -59,7 +59,7 @@ impl Transport {
                 descriptor: protocol.clone(),
             },
         )
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("protocol registration failed: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("protocol registration failed: {error}")))?;
         if !registration.state().protocols.values().any(|registered| {
             registered.descriptor == protocol
                 && registered.phase == crate::fabric_transport::ProtocolRegistrationPhase::Active
@@ -69,7 +69,7 @@ impl Transport {
             || !admission.profile_active
             || !admission.listener_ready
         {
-            return Err(crate::error::Failure::invalid_harness("protocol registration is not actively admitted"));
+            return Err(crate::failures::Failure::invalid_harness("protocol registration is not actively admitted"));
         }
         let endpoints = self.peer_endpoints()?;
         let listener = crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
@@ -88,12 +88,12 @@ impl Transport {
         })
         .await?;
         if listener.handoff().descriptor_ref != self.local_descriptor_ref {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live listener descriptor differs from signed configuration",
             ));
         }
         if listener.state().phase != crate::fabric_transport::CrossProcessListenerPhase::Ready {
-            return Err(crate::error::Failure::invalid_harness("bound transport listener is not ready"));
+            return Err(crate::failures::Failure::invalid_harness("bound transport listener is not ready"));
         }
         // `peer_endpoints` preserves the configured peer order, so each endpoint pairs with its peer.
         let peers = endpoints
@@ -112,7 +112,7 @@ impl Transport {
                     request_ref: peer.request_ref.clone(),
                 }))
             })
-            .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+            .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
         let transport = crate::fabric_consistency::raft::ReplicaTransportPort::new(
             protocol_ref.to_string(),
             peers,
@@ -128,21 +128,21 @@ impl Transport {
     /// The configured voters a listener for this transport admits, keyed by node id.
     pub fn admitted_peers(
         &self,
-    ) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::AdmittedPeer>> {
+    ) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::AdmittedPeer>> {
         Ok(admitted_peers(&self.peer_endpoints()?, &self.peer_context_ref))
     }
 
     /// Each configured peer's signed endpoint descriptor, bounded before parsing.
     pub fn peer_endpoints(
         &self,
-    ) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
+    ) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
         self.peers
             .iter()
             .map(|(node, peer)| {
                 if peer.endpoint.len() > 65_536 {
-                    return Err(crate::error::Failure::invalid_harness("peer endpoint frame bound"));
+                    return Err(crate::failures::Failure::invalid_harness("peer endpoint frame bound"));
                 }
-                let value = crate::preserves_rail::parse_canonical_bytes(&peer.endpoint)?;
+                let value = crate::codec::parse_canonical_bytes(&peer.endpoint)?;
                 Ok((node.clone(), crate::fabric_transport::cross_process::parse_endpoint(&value)?))
             })
             .collect()
@@ -151,21 +151,21 @@ impl Transport {
     fn capability(
         &self,
         authority: &super::access::Authorization,
-    ) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+    ) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
         let root = authority.root.secrets()?;
         let path = crate::node_state::RelativePath::parse(&self.key_file)?;
         if root.unix_mode(&path)?.is_none_or(|mode| mode & 0o777 != 0o600) {
-            return Err(crate::error::Failure::invalid_harness("transport key must be owner-only mode 0600"));
+            return Err(crate::failures::Failure::invalid_harness("transport key must be owner-only mode 0600"));
         }
         let bytes: [u8; 32] = serde_json::from_slice(&root.read(&path, 4096)?)
-            .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
+            .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         let key = iroh::SecretKey::from_bytes(&bytes);
         let grant = authority.grant.grant();
         if key.public().to_string() == grant.probe_public_key
             || key.public().to_string() == grant.client_public_key
             || key.public().to_string() == authority.grant.operator_public_key()
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "transport key must be purpose-separated from probe and client",
             ));
         }
@@ -181,12 +181,12 @@ impl Transport {
     pub(crate) fn admitted(
         &self,
         capability: crate::fabric_transport::EndpointCapability,
-    ) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+    ) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
         let Some(admission) = &self.unicast_bind else {
             return Ok(capability);
         };
         if admission.bind_addr != self.bind_addr || admission.bind_addr.ip() != self.client_bind_addr.ip() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "admitted unicast bind differs from the configured listener or client address",
             ));
         }

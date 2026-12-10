@@ -47,12 +47,12 @@ fn remote_assertion_is_session_owned_and_owner_is_readable_from_evidence() {
     let delivery = session_assert_delivery(&root, payload);
     let mut sessions = RemoteSessionRegistry::new();
     let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
-    crate::preserves_rail::validate_content_ref(&session.session_ref).expect("session ref is canonical");
+    crate::codec::validate_content_ref(&session.session_ref).expect("session ref is canonical");
     let mut state = RuntimeState::new(1);
     let applied = session_admit(&mut state, &sessions, &session.session_ref, &delivery);
     assert_eq!(applied.owner, remote_session_owner(session_fixture_peer(), session_fixture_topic(), 1));
     let asserted_value =
-        crate::runtime::runtime_value(&record("service-ready", vec![string("db")])).expect("runtime value");
+        crate::engine::runtime_value(&record("service-ready", vec![string("db")])).expect("runtime value");
     assert!(applied.events.iter().any(|event| matches!(event, RuntimeEvent::AssertionCommitted { actor, value }
             if actor == &applied.owner && value == &asserted_value)));
     let snapshot = state.snapshot();
@@ -63,8 +63,8 @@ fn remote_assertion_is_session_owned_and_owner_is_readable_from_evidence() {
         .expect("session-owned assertion lives in runtime state");
     assert_eq!(assertion.value, asserted_value);
     let applied_assertion = applied.applied_assertion_value.expect("applied assertion record");
-    assert_eq!(crate::ledger::artifact_kind(&applied_assertion), "remote-dataspace-applied-assertion");
-    let text = crate::preserves_rail::to_text(&applied_assertion).expect("applied assertion text");
+    assert_eq!(crate::journal::artifact_kind(&applied_assertion), "remote-dataspace-applied-assertion");
+    let text = crate::codec::to_text(&applied_assertion).expect("applied assertion text");
     assert!(text.contains(&applied.owner), "{text}");
     assert!(text.contains(&session.session_ref), "{text}");
     assert!(text.contains("owner-is-receiving-session"), "{text}");
@@ -75,7 +75,7 @@ fn session_close_retracts_peer_facts_and_notifies_observers() {
     // r[verify molten.runtime_spine.remote_assertion_ownership]
     let root = temp_dir("remote-dataspace-session-close");
     let payload = record("service-ready", vec![string("db")]);
-    let pattern = crate::runtime::runtime_value(&payload).expect("observer pattern");
+    let pattern = crate::engine::runtime_value(&payload).expect("observer pattern");
     let delivery = session_assert_delivery(&root, payload);
     let mut sessions = RemoteSessionRegistry::new();
     let session = sessions.open_session(session_fixture_peer(), session_fixture_topic(), 1).expect("open session");
@@ -135,13 +135,11 @@ fn late_delivery_to_closed_session_denies_before_staging() {
                 denied.diagnostics
             );
             assert_eq!(
-                crate::ledger::artifact_kind(&denied.admission_receipt_value),
+                crate::journal::artifact_kind(&denied.admission_receipt_value),
                 "remote-dataspace-admission-receipt"
             );
             assert!(
-                crate::preserves_rail::to_text(&denied.admission_receipt_value)
-                    .expect("deny receipt text")
-                    .contains("deny")
+                crate::codec::to_text(&denied.admission_receipt_value).expect("deny receipt text").contains("deny")
             );
         }
         SessionAdmission::Applied(applied) => panic!("late delivery must not apply: {:?}", applied.events),
@@ -154,8 +152,8 @@ fn unknown_declared_owner_denies_before_staging() {
     let sessions = RemoteSessionRegistry::new();
     let root = temp_dir("remote-dataspace-session-unknown-owner");
     let delivery = session_assert_delivery(&root, record("service-ready", vec![string("db")]));
-    let unknown_ref = crate::preserves_rail::canonical_hash(&record("unknown-session", vec![string("peer:b")]))
-        .expect("unknown session ref");
+    let unknown_ref =
+        crate::codec::canonical_hash(&record("unknown-session", vec![string("peer:b")])).expect("unknown session ref");
     let mut state = RuntimeState::new(1);
     let before_ref = state.snapshot().snapshot_ref();
     match admit_and_apply_delivered_envelope_for_session(

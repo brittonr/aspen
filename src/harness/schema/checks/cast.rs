@@ -3,9 +3,9 @@ use preserves::ValueImpl;
 pub fn validate_actor_registry_evidence(
     suite: &super::model::Suite,
     observations: &[super::observed::Observation],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if !suite.actors_explicit {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "missing explicit actor registry fixture; inferred actors cannot satisfy evidence gates",
         ));
     }
@@ -25,11 +25,11 @@ pub fn validate_actor_registry_evidence(
     Ok(())
 }
 
-pub fn actor_ids_for_step(step: &crate::harness::nucleus::CoreStep) -> Vec<&str> {
+pub fn actor_ids_for_step(step: &crate::testbed::nucleus::CoreStep) -> Vec<&str> {
     step.actor_ids()
 }
 
-fn actor_ids_for_event(event: &preserves::IOValue) -> crate::error::Result<Vec<String>> {
+fn actor_ids_for_event(event: &preserves::IOValue) -> crate::failures::Result<Vec<String>> {
     if let Some(actors) = message_participants(event)? {
         return Ok(actors);
     }
@@ -51,7 +51,7 @@ fn actor_ids_for_event(event: &preserves::IOValue) -> crate::error::Result<Vec<S
     Ok(Vec::new())
 }
 
-fn message_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn message_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(message) = event.collect_simple_record("message-delivered", Some(3)) {
         return Ok(Some(vec![
             super::fields::required_string(&message[0], "message sender")?,
@@ -64,7 +64,7 @@ fn message_participants(event: &preserves::IOValue) -> crate::error::Result<Opti
     Ok(None)
 }
 
-fn assertion_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn assertion_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(observed) = event.collect_simple_record("assertion-observed", Some(3)) {
         return Ok(Some(vec![
             super::fields::required_string(&observed[0], "assertion observer")?,
@@ -86,11 +86,11 @@ fn assertion_participants(event: &preserves::IOValue) -> crate::error::Result<Op
     Ok(None)
 }
 
-fn effect_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn effect_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(request) = event.collect_simple_record("effect-request", None) {
         let arity = request.fields_iter().count();
         if arity != 3 && arity != 4 {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "effect-request arity must be 3 or 4, got {arity}"
             )));
         }
@@ -99,7 +99,7 @@ fn effect_participants(event: &preserves::IOValue) -> crate::error::Result<Optio
     if let Some(response) = event.collect_simple_record("effect-response", None) {
         let arity = response.fields_iter().count();
         if arity != 4 && arity != 5 {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "effect-response arity must be 4 or 5, got {arity}"
             )));
         }
@@ -111,13 +111,13 @@ fn effect_participants(event: &preserves::IOValue) -> crate::error::Result<Optio
     Ok(None)
 }
 
-fn decision_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn decision_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if event.collect_simple_record("admission-decision-v1", None).is_none() {
         return Ok(None);
     }
     let decision = super::vetting::parse_admission_decision_event(event)?;
     let mut actors = vec![decision.request.actor];
-    if matches!(&decision.request.action, crate::runtime::AdmissionAction::Send)
+    if matches!(&decision.request.action, crate::engine::AdmissionAction::Send)
         && let Some(target) = decision.request.target
     {
         actors.push(target);
@@ -125,22 +125,22 @@ fn decision_participants(event: &preserves::IOValue) -> crate::error::Result<Opt
     Ok(Some(actors))
 }
 
-fn boundary_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(input) = event.collect_simple_record("actor-input-v1", Some(9)) {
-        let actor_value = crate::preserves_rail::value_to_iovalue(&input[1]);
+        let actor_value = crate::codec::value_to_iovalue(&input[1]);
         let actor = super::fields::simple_record(&actor_value, "actor", 2)?;
         return Ok(Some(vec![super::fields::required_string(&actor[0], "actor input actor")?]));
     }
     if let Some(request) = event.collect_simple_record("hostcall-request-v1", None) {
         let arity = request.fields_iter().count();
         if arity != 9 && arity != 11 && arity != 15 {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "hostcall-request arity must be 9, 11, or 15, got {arity}"
             )));
         }
         let parsed_request = super::vetting::parse_admission_request(&request[4])?;
         let mut actors = vec![parsed_request.actor];
-        if matches!(&parsed_request.action, crate::runtime::AdmissionAction::Send)
+        if matches!(&parsed_request.action, crate::engine::AdmissionAction::Send)
             && let Some(target) = parsed_request.target
         {
             actors.push(target);
@@ -157,7 +157,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::error::Result<Opt
     Ok(None)
 }
 
-fn receipt_participants(event: &preserves::IOValue) -> crate::error::Result<Option<Vec<String>>> {
+fn receipt_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(receipt) = event.collect_simple_record("steel-execution-receipt-v1", None) {
         return Ok(Some(vec![super::fields::required_record_string(
             &receipt[1],
@@ -180,17 +180,17 @@ fn require_declared_actor(
     actor: &str,
     context: &str,
     observation: Option<usize>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if actor_ids.contains(actor) {
         return Ok(());
     }
     let location = observation.map_or_else(String::new, |position| format!(" at observation {position}"));
-    Err(crate::error::Failure::invalid_harness(format!(
+    Err(crate::failures::Failure::invalid_harness(format!(
         "actor {actor} in {context}{location} is not declared in explicit actor registry"
     )))
 }
 
-pub(super) fn infer_actor_registry(steps: &[crate::harness::nucleus::CoreStep]) -> Vec<super::model::ActorDecl> {
+pub(super) fn infer_actor_registry(steps: &[crate::testbed::nucleus::CoreStep]) -> Vec<super::model::ActorDecl> {
     let mut ids = std::collections::BTreeSet::new();
     for step in steps {
         for actor in actor_ids_for_step(step) {

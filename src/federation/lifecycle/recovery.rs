@@ -5,7 +5,7 @@ pub(super) fn save(
     sequence: u64,
     session: &molten_core::federation::Session,
     scope: &crate::node_state::Scope,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let is_terminal = matches!(
         session.phase,
         molten_core::federation::SessionPhase::Committed | molten_core::federation::SessionPhase::Denied
@@ -18,24 +18,24 @@ pub(super) fn save(
     let before = service.active.values().filter(|prior| prior.session_ref < session.session_ref);
     let after = service.active.values().filter(|prior| prior.session_ref > session.session_ref);
     let sessions = before.chain((!is_terminal).then_some(session)).chain(after);
-    let value = crate::preserves_rail::record("federation-recovery-v1", vec![
-        crate::preserves_rail::string(service.manifest.manifest_ref()),
-        crate::preserves_rail::u64_value(service.host.state().generation.get()),
-        crate::preserves_rail::u64_value(sequence),
-        crate::preserves_rail::sequence(sessions.map(super::checkpoint::encode).collect()),
+    let value = crate::codec::record("federation-recovery-v1", vec![
+        crate::codec::string(service.manifest.manifest_ref()),
+        crate::codec::u64_value(service.host.state().generation.get()),
+        crate::codec::u64_value(sequence),
+        crate::codec::sequence(sessions.map(super::checkpoint::encode).collect()),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if u64::try_from(bytes.len()).map_err(|_| invalid("checkpoint byte overflow"))? > MAX_CHECKPOINT_BYTES {
         return Err(invalid("checkpoint exceeds retained byte bound"));
     }
     scope.write(&path()?, &bytes)
 }
 
-pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::Scope) -> crate::error::Result<()> {
+pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::Scope) -> crate::failures::Result<()> {
     if !scope.try_exists(&path()?)? {
         return Ok(());
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(&scope.read(&path()?, MAX_CHECKPOINT_BYTES)?)?;
+    let value = crate::codec::parse_canonical_bytes(&scope.read(&path()?, MAX_CHECKPOINT_BYTES)?)?;
     let fields = value
         .collect_simple_record("federation-recovery-v1", Some(4))
         .ok_or_else(|| invalid("malformed federation checkpoint"))?;
@@ -46,8 +46,7 @@ pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::S
     }
     let mut active = std::collections::BTreeMap::new();
     for value in super::checkpoint::items(&fields[3], service.manifest.bounds().concurrent_sessions)? {
-        let session =
-            super::checkpoint::decode(&crate::preserves_rail::value_to_iovalue(&value), service.manifest.bounds())?;
+        let session = super::checkpoint::decode(&crate::codec::value_to_iovalue(&value), service.manifest.bounds())?;
         if session.generation != service.host.state().generation.get()
             || matches!(
                 session.phase,
@@ -67,9 +66,9 @@ pub(super) fn restore(service: &mut super::Service, scope: &crate::node_state::S
     service.active = active;
     Ok(())
 }
-fn path() -> crate::error::Result<crate::node_state::RelativePath> {
+fn path() -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse("federation-recovery.preserves")
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

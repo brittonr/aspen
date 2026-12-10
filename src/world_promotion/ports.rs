@@ -3,7 +3,7 @@ use molten_core::world_head::WorldHeadState;
 use molten_core::world_promotion::*;
 
 use super::CanonicalWorldPromotionRecord;
-use crate::error::Result;
+use crate::failures::Result;
 
 /// One validated operator mutation. The store applies it in a single write transaction only while
 /// the branch head is still `validated_head` and the grant nonce is still unconsumed, consuming the

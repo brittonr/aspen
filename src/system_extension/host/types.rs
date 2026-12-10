@@ -106,13 +106,13 @@ impl DispatchResult {
     pub fn require_executed(
         self,
         label: &str,
-    ) -> crate::error::Result<(super::CallbackReceipt, super::CallbackOutcome)> {
+    ) -> crate::failures::Result<(super::CallbackReceipt, super::CallbackOutcome)> {
         match self {
             Self::Executed { receipt, outcome, .. } => Ok((receipt, outcome)),
-            Self::Deferred { decision, .. } => Err(crate::error::Failure::invalid_harness(format!(
+            Self::Deferred { decision, .. } => Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension {label} callback was deferred: {decision:?}"
             ))),
-            Self::Failed { receipt, lifecycle } => Err(crate::error::Failure::invalid_harness(format!(
+            Self::Failed { receipt, lifecycle } => Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension {label} callback failed: callback={} lifecycle={} decision={} diagnostic={}",
                 receipt.receipt_ref,
                 lifecycle.receipt_ref,

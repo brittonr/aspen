@@ -1,23 +1,23 @@
-pub fn executor_preflights_value(suite: &super::model::Suite) -> crate::error::Result<preserves::IOValue> {
+pub fn executor_preflights_value(suite: &super::model::Suite) -> crate::failures::Result<preserves::IOValue> {
     validate_executor_preflight_inputs(suite)?;
-    Ok(crate::preserves_rail::record("executor-preflights-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
-        crate::preserves_rail::sequence(
+    Ok(crate::codec::record("executor-preflights-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
+        crate::codec::sequence(
             suite
                 .actors
                 .iter()
                 .map(|actor| executor_preflight_value(actor, &allowed_hostcalls_for_actor(suite, actor)))
-                .collect::<crate::error::Result<Vec<_>>>()?,
+                .collect::<crate::failures::Result<Vec<_>>>()?,
         ),
     ]))
 }
 
-pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate::error::Result<()> {
+pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate::failures::Result<()> {
     for actor in &suite.actors {
         match (&actor.kind, &actor.executor) {
             (super::model::ActorKind::Native, None) => {}
             (super::model::ActorKind::Native, Some(_)) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "native actor {} must not declare non-native executor preflight fixture",
                     actor.id
                 )));
@@ -39,19 +39,19 @@ pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate:
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "remote-proxy")?;
             }
             (super::model::ActorKind::Steel, None) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "steel actor {} missing reviewed Steel executor preflight fixture",
                     actor.id
                 )));
             }
             (super::model::ActorKind::Wasm, None) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "wasm actor {} missing Wasm executor preflight fixture",
                     actor.id
                 )));
             }
             (super::model::ActorKind::Adapter, None) | (super::model::ActorKind::RemoteProxy, None) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "executor kind {} requires executor adapter preflight and remains disabled in local harness",
                     actor.kind.as_str()
                 )));
@@ -60,7 +60,7 @@ pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate:
             | (super::model::ActorKind::Wasm, Some(_))
             | (super::model::ActorKind::Adapter, Some(_))
             | (super::model::ActorKind::RemoteProxy, Some(_)) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "actor {} kind {} has mismatched executor preflight fixture",
                     actor.id,
                     actor.kind.as_str()
@@ -76,11 +76,11 @@ fn validate_required_hostcalls_allowed(
     actor: &super::model::ActorDecl,
     allowed_hostcalls: &[String],
     executor_name: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let required_hostcalls = hostcalls_required_by_steps(suite, &actor.id);
     for operation in required_hostcalls {
         if !allowed_hostcalls.iter().any(|allowed| allowed.as_str() == operation.as_str()) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "hostcall operation {operation} is not allowed by {executor_name} executor preflight for actor {}",
                 actor.id
             )));
@@ -92,9 +92,9 @@ fn validate_required_hostcalls_allowed(
 pub(super) fn executor_preflight_value(
     actor: &super::model::ActorDecl,
     allowed_hostcalls: &[String],
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let sandbox = executor_sandbox_value(&actor.kind);
-    let sandbox_ref = crate::preserves_rail::canonical_hash(&sandbox)?;
+    let sandbox_ref = crate::codec::canonical_hash(&sandbox)?;
     let conformance_refs: Vec<std::string::String> = executor_conformance_refs(allowed_hostcalls)?;
     let (artifact_ref, receipts, checks) = match (&actor.kind, &actor.executor) {
         (super::model::ActorKind::Native, None) => (None, Vec::new(), executor_preflight_checks(&actor.kind).to_vec()),
@@ -119,65 +119,54 @@ pub(super) fn executor_preflight_value(
             (Some(endpoint_ref), vec![receipt], remote_proxy_executor_preflight_checks().to_vec())
         }
         _ => {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "unsupported executor preflight fixture for actor {} kind {}",
                 actor.id,
                 actor.kind.as_str()
             )));
         }
     };
-    Ok(crate::preserves_rail::record("executor-preflight-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA),
-        crate::preserves_rail::record("actor", vec![crate::preserves_rail::string(&actor.id)]),
-        crate::preserves_rail::record("kind", vec![crate::preserves_rail::string(actor.kind.as_str())]),
-        crate::preserves_rail::record("artifact-ref", vec![super::events::optional_string_value(
-            artifact_ref.as_deref(),
-        )]),
-        crate::preserves_rail::record("sandbox-ref", vec![crate::preserves_rail::string(sandbox_ref)]),
-        crate::preserves_rail::record("allowed-hostcalls", vec![crate::preserves_rail::sequence(
+    Ok(crate::codec::record("executor-preflight-v1", vec![
+        crate::codec::string(crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA),
+        crate::codec::record("actor", vec![crate::codec::string(&actor.id)]),
+        crate::codec::record("kind", vec![crate::codec::string(actor.kind.as_str())]),
+        crate::codec::record("artifact-ref", vec![super::events::optional_string_value(artifact_ref.as_deref())]),
+        crate::codec::record("sandbox-ref", vec![crate::codec::string(sandbox_ref)]),
+        crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
             allowed_hostcalls
                 .iter()
-                .map(|hostcall: &String| crate::preserves_rail::string(hostcall.as_str()))
+                .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
                 .collect::<Vec<_>>(),
         )]),
-        crate::preserves_rail::record("conformance-suites", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::string(&conformance_refs[0]),
-        ])]),
-        crate::preserves_rail::record("executor-receipts", vec![crate::preserves_rail::sequence(receipts)]),
+        crate::codec::record("conformance-suites", vec![crate::codec::sequence(vec![crate::codec::string(
+            &conformance_refs[0],
+        )])]),
+        crate::codec::record("executor-receipts", vec![crate::codec::sequence(receipts)]),
         super::calls::hostcall_checks_value(&checks),
     ]))
 }
 
-pub(super) fn executor_conformance_refs(allowed_hostcalls: &[String]) -> crate::error::Result<Vec<String>> {
-    Ok(vec![crate::preserves_rail::canonical_hash(
-        &executor_conformance_suite_value(allowed_hostcalls),
-    )?])
+pub(super) fn executor_conformance_refs(allowed_hostcalls: &[String]) -> crate::failures::Result<Vec<String>> {
+    Ok(vec![crate::codec::canonical_hash(&executor_conformance_suite_value(
+        allowed_hostcalls,
+    ))?])
 }
 
 fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::record("executor-conformance-suite-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_EXECUTOR_CONFORMANCE_SCHEMA),
-        crate::preserves_rail::record("boundary", vec![crate::preserves_rail::string(
-            "molten.runtime.executor-hostcall-boundary.v1",
+    crate::codec::record("executor-conformance-suite-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_EXECUTOR_CONFORMANCE_SCHEMA),
+        crate::codec::record("boundary", vec![crate::codec::string("molten.runtime.executor-hostcall-boundary.v1")]),
+        crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
+            allowed_hostcalls.iter().map(|hostcall| crate::codec::string(hostcall.as_str())).collect::<Vec<_>>(),
         )]),
-        crate::preserves_rail::record("allowed-hostcalls", vec![crate::preserves_rail::sequence(
-            allowed_hostcalls
-                .iter()
-                .map(|hostcall| crate::preserves_rail::string(hostcall.as_str()))
-                .collect::<Vec<_>>(),
+        crate::codec::record("actor-input", vec![crate::codec::string(crate::codec::RUNTIME_ACTOR_INPUT_SCHEMA)]),
+        crate::codec::record("hostcall-request", vec![crate::codec::string(
+            crate::codec::RUNTIME_HOSTCALL_REQUEST_SCHEMA,
         )]),
-        crate::preserves_rail::record("actor-input", vec![crate::preserves_rail::string(
-            crate::preserves_rail::RUNTIME_ACTOR_INPUT_SCHEMA,
+        crate::codec::record("hostcall-decision", vec![crate::codec::string(
+            crate::codec::RUNTIME_HOSTCALL_DECISION_SCHEMA,
         )]),
-        crate::preserves_rail::record("hostcall-request", vec![crate::preserves_rail::string(
-            crate::preserves_rail::RUNTIME_HOSTCALL_REQUEST_SCHEMA,
-        )]),
-        crate::preserves_rail::record("hostcall-decision", vec![crate::preserves_rail::string(
-            crate::preserves_rail::RUNTIME_HOSTCALL_DECISION_SCHEMA,
-        )]),
-        crate::preserves_rail::record("actor-output", vec![crate::preserves_rail::string(
-            crate::preserves_rail::RUNTIME_ACTOR_OUTPUT_SCHEMA,
-        )]),
+        crate::codec::record("actor-output", vec![crate::codec::string(crate::codec::RUNTIME_ACTOR_OUTPUT_SCHEMA)]),
         super::calls::hostcall_checks_value(&[
             "canonical-preserves",
             "hostcall-admission-binding",
@@ -189,10 +178,10 @@ fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::
 }
 
 fn executor_sandbox_value(kind: &super::model::ActorKind) -> preserves::IOValue {
-    crate::preserves_rail::record("executor-sandbox-v1", vec![
-        crate::preserves_rail::record("kind", vec![crate::preserves_rail::string(kind.as_str())]),
-        crate::preserves_rail::record("ambient-io", vec![crate::preserves_rail::bool_value(false)]),
-        crate::preserves_rail::record("hostcalls-only", vec![crate::preserves_rail::bool_value(true)]),
+    crate::codec::record("executor-sandbox-v1", vec![
+        crate::codec::record("kind", vec![crate::codec::string(kind.as_str())]),
+        crate::codec::record("ambient-io", vec![crate::codec::bool_value(false)]),
+        crate::codec::record("hostcalls-only", vec![crate::codec::bool_value(true)]),
     ])
 }
 
@@ -276,7 +265,7 @@ fn hostcalls_required_by_steps(suite: &super::model::Suite, actor_id: &str) -> V
     let mut hostcalls = std::collections::BTreeSet::new();
     for step in &suite.steps {
         if step.primary_actor() == actor_id {
-            hostcalls.insert(crate::harness::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string());
+            hostcalls.insert(crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str().to_string());
         }
     }
     hostcalls.into_iter().collect()

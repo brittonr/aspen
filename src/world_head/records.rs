@@ -23,8 +23,8 @@ use molten_core::world_head::WorldHeadStatementRef;
 use molten_core::world_head::WorldHeadTransitionPlan;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod claim;
 mod encoding;

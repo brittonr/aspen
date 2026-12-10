@@ -28,11 +28,11 @@ pub enum Invocation {
     Reconcile(String),
 }
 
-pub fn decode(bytes: &[u8], command: &str, logical_tick: u64) -> crate::error::Result<Invocation> {
+pub fn decode(bytes: &[u8], command: &str, logical_tick: u64) -> crate::failures::Result<Invocation> {
     if bytes.len() > MAX_OPERATION_BYTES {
         return Err(super::invalid("service host operation exceeds byte bound"));
     }
-    let value = crate::preserves_rail::strict_canonical_decode(bytes)?.value;
+    let value = crate::codec::strict_canonical_decode(bytes)?.value;
     let tag = format!("node-service-host-{command}-v1");
     let count = match command {
         "status" => 0,
@@ -42,8 +42,7 @@ pub fn decode(bytes: &[u8], command: &str, logical_tick: u64) -> crate::error::R
         "supervise" => 4,
         _ => return Err(super::invalid("unknown service host command")),
     };
-    let fields: Vec<Field> =
-        crate::preserves_rail::simple_record_fields(&value, &tag, count)?.fields_iter().cloned().collect();
+    let fields: Vec<Field> = crate::codec::simple_record_fields(&value, &tag, count)?.fields_iter().cloned().collect();
     match command {
         "status" => Ok(Invocation::Status),
         "install" => Ok(Invocation::Install(text(&fields[0])?)),
@@ -66,16 +65,16 @@ pub fn decode(bytes: &[u8], command: &str, logical_tick: u64) -> crate::error::R
 
 type Field = preserves::Value<preserves::IOValue>;
 
-fn readmit(fields: &[Field]) -> crate::error::Result<Invocation> {
+fn readmit(fields: &[Field]) -> crate::failures::Result<Invocation> {
     let member = text(&fields[0])?;
-    let value = crate::preserves_rail::value_to_iovalue(&fields[1]);
+    let value = crate::codec::value_to_iovalue(&fields[1]);
     if fields[1].as_string().is_some() {
         return Ok(Invocation::Readmit {
             member,
             work_ref: reference(&fields[1])?,
         });
     }
-    let input = crate::preserves_rail::simple_record_fields(&value, "node-service-host-migrated-work-v1", 3)?;
+    let input = crate::codec::simple_record_fields(&value, "node-service-host-migrated-work-v1", 3)?;
     Ok(Invocation::Migrate {
         member,
         input: crate::node_service_hosting::MigratedWorkInput {
@@ -86,7 +85,7 @@ fn readmit(fields: &[Field]) -> crate::error::Result<Invocation> {
     })
 }
 
-fn supervise(fields: &[Field]) -> crate::error::Result<Invocation> {
+fn supervise(fields: &[Field]) -> crate::failures::Result<Invocation> {
     let failure = match text(&fields[3])?.as_str() {
         "none" => None,
         "retryable" => Some(crate::system_extension::FailureClass::Retryable),
@@ -107,10 +106,10 @@ fn supervise(fields: &[Field]) -> crate::error::Result<Invocation> {
     })
 }
 
-fn delivery(fields: &[Field], logical_tick: u64) -> crate::error::Result<Invocation> {
-    let value = crate::preserves_rail::value_to_iovalue(&fields[2]);
-    let input = crate::preserves_rail::simple_record_fields(&value, "node-service-host-delivery-v1", 2)?;
-    let claims = crate::preserves_rail::required_sequence_field(&input[0], "delivery claim")?;
+fn delivery(fields: &[Field], logical_tick: u64) -> crate::failures::Result<Invocation> {
+    let value = crate::codec::value_to_iovalue(&fields[2]);
+    let input = crate::codec::simple_record_fields(&value, "node-service-host-delivery-v1", 2)?;
+    let claims = crate::codec::required_sequence_field(&input[0], "delivery claim")?;
     if claims.len() > 1 {
         return Err(super::invalid("delivery requires at most one claim"));
     }
@@ -123,9 +122,9 @@ fn delivery(fields: &[Field], logical_tick: u64) -> crate::error::Result<Invocat
     })))
 }
 
-fn work(value: &Field) -> crate::error::Result<crate::system_extension::WorkPresentation> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "node-service-host-work-v1", 4)?;
+fn work(value: &Field) -> crate::failures::Result<crate::system_extension::WorkPresentation> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "node-service-host-work-v1", 4)?;
     let class = match text(&fields[1])?.as_str() {
         "durable" => crate::system_extension::WorkClass::Durable,
         "runtime-local" => crate::system_extension::WorkClass::RuntimeLocal,
@@ -139,17 +138,17 @@ fn work(value: &Field) -> crate::error::Result<crate::system_extension::WorkPres
     })
 }
 
-fn payload(value: &Field) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "node-service-host-value-v1", 2)?;
-    let values = crate::preserves_rail::required_sequence_field(&fields[1], "materialized payload")?;
+fn payload(value: &Field) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "node-service-host-value-v1", 2)?;
+    let values = crate::codec::required_sequence_field(&fields[1], "materialized payload")?;
     if values.len() > crate::node_service_hosting::MAX_HOST_PAYLOAD_BYTES {
         return Err(super::invalid("materialized payload exceeds byte bound"));
     }
     let bytes = values
         .iter()
         .map(|field| u8::try_from(number(field)?).map_err(|_| super::invalid("payload value is outside byte range")))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let payload = crate::system_extension::NativeCallbackValue {
         value_ref: reference(&fields[0])?,
         bytes,
@@ -159,9 +158,9 @@ fn payload(value: &Field) -> crate::error::Result<crate::system_extension::Nativ
     Ok(payload)
 }
 
-fn ingress(value: &Field) -> crate::error::Result<crate::system_extension::NativeIngressEnvelope> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "node-service-host-ingress-v1", 13)?;
+fn ingress(value: &Field) -> crate::failures::Result<crate::system_extension::NativeIngressEnvelope> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "node-service-host-ingress-v1", 13)?;
     Ok(crate::system_extension::NativeIngressEnvelope {
         schema: crate::system_extension::NATIVE_INGRESS_SCHEMA.to_string(),
         request_ref: reference(&fields[0])?,
@@ -187,19 +186,19 @@ fn ingress(value: &Field) -> crate::error::Result<crate::system_extension::Nativ
     })
 }
 
-fn text(value: &Field) -> crate::error::Result<String> {
-    let text = crate::preserves_rail::required_string_field(value, "service host operation field")?;
+fn text(value: &Field) -> crate::failures::Result<String> {
+    let text = crate::codec::required_string_field(value, "service host operation field")?;
     if text.len() > 4096 {
         return Err(super::invalid("operation text exceeds bound"));
     }
     Ok(text)
 }
 
-fn reference(value: &Field) -> crate::error::Result<String> {
-    crate::preserves_rail::required_content_ref_string(value, "service host operation reference")
+fn reference(value: &Field) -> crate::failures::Result<String> {
+    crate::codec::required_content_ref_string(value, "service host operation reference")
 }
 
-fn number(value: &Field) -> crate::error::Result<u64> {
+fn number(value: &Field) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| super::invalid("operation field requires u64"))?
@@ -210,8 +209,8 @@ fn number(value: &Field) -> crate::error::Result<u64> {
 mod tests {
     #[test]
     fn command_substitution_and_trailing_bytes_are_rejected() {
-        let value = crate::preserves_rail::record("node-service-host-status-v1", Vec::new());
-        let mut bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical status");
+        let value = crate::codec::record("node-service-host-status-v1", Vec::new());
+        let mut bytes = crate::codec::canonical_bytes(&value).expect("canonical status");
         assert!(matches!(super::decode(&bytes, "status", 7), Ok(super::Invocation::Status)));
         assert!(super::decode(&bytes, "install", 7).is_err());
         bytes.push(0);
@@ -220,13 +219,12 @@ mod tests {
 
     #[test]
     fn payload_reference_cannot_substitute_different_materialized_bytes() {
-        let value = crate::preserves_rail::record("node-service-host-value-v1", vec![
-            crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(b"admitted")),
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::u64_value(0)]),
+        let value = crate::codec::record("node-service-host-value-v1", vec![
+            crate::codec::string(crate::codec::content_ref_from_bytes(b"admitted")),
+            crate::codec::sequence(vec![crate::codec::u64_value(0)]),
         ]);
-        let envelope = crate::preserves_rail::record("test-envelope", vec![value]);
-        let fields =
-            crate::preserves_rail::simple_record_fields(&envelope, "test-envelope", 1).expect("payload envelope");
+        let envelope = crate::codec::record("test-envelope", vec![value]);
+        let fields = crate::codec::simple_record_fields(&envelope, "test-envelope", 1).expect("payload envelope");
         assert!(super::payload(&fields[0]).is_err());
     }
 }

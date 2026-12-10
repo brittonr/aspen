@@ -32,7 +32,7 @@ pub(super) fn publish_outcome_values(
                 let receipt = attempt.receipt.insert(receipt);
                 let is_invalid = receipt.value_ref != value.value_ref
                     || receipt.byte_count != value.bytes.len() as u64
-                    || crate::preserves_rail::validate_content_ref(&receipt.publication_ref).is_err()
+                    || crate::codec::validate_content_ref(&receipt.publication_ref).is_err()
                     || receipt.publication_ref.len() > publication_ref.capacity();
                 // Keep the original receipt, even when it cannot be admitted.
                 if !is_invalid {

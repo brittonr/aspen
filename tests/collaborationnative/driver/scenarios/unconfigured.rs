@@ -22,17 +22,17 @@ pub(super) fn run(cohort: &crate::producer::Cohort) -> crate::producer::Result<p
         return Err("source-admitted reopen changed the unconfigured native bridge state".into());
     }
     let ready = readiness(cohort, &session)?;
-    Ok(molten::preserves_rail::record("collaboration-native-unconfigured-observation-v1", vec![
-        molten::preserves_rail::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
-        molten::preserves_rail::sequence(ready),
-        molten::preserves_rail::record("historical-peer-scope-input-v1", vec![
-            molten::preserves_rail::u64_value(session.nodes[metadata_actor].index),
+    Ok(molten::codec::record("collaboration-native-unconfigured-observation-v1", vec![
+        molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
+        molten::codec::sequence(ready),
+        molten::codec::record("historical-peer-scope-input-v1", vec![
+            molten::codec::u64_value(session.nodes[metadata_actor].index),
             session.intent.observation.value(),
         ]),
-        molten::preserves_rail::u64_value(session.nodes[0].index),
+        molten::codec::u64_value(session.nodes[0].index),
         session.native_status,
-        molten::preserves_rail::string(&session.work.presentation.work_ref),
-        molten::preserves_rail::string(session.intent.prepared.request.reference.as_str()),
+        molten::codec::string(&session.work.presentation.work_ref),
+        molten::codec::string(session.intent.prepared.request.reference.as_str()),
         delivered,
         live,
         bridge,
@@ -40,14 +40,14 @@ pub(super) fn run(cohort: &crate::producer::Cohort) -> crate::producer::Result<p
         reopened_bridge,
         molten::system_extension::canonical_instance_record(&before)?.value,
         molten::system_extension::canonical_instance_record(&after)?.value,
-        molten::preserves_rail::sequence(vec![
+        molten::codec::sequence(vec![
             initial_absence,
             started_absence,
             delivered_absence,
             closed_absence,
             reopened_absence,
         ]),
-        molten::preserves_rail::string(
+        molten::codec::string(
             "target-0-explicitly-unconfigured-peer-observation-is-historical-input-not-target-currentness-or-authority; no-scope-provider-or-protected-completion-observed; bounded-experimental-observations-not-production-or-global-exactly-once-proof",
         ),
     ]))
@@ -118,7 +118,7 @@ fn readiness(
     for (owner, replica) in session.nodes.iter().zip(&cohort.nodes) {
         let name = owner.log.file_name().and_then(|name| name.to_str()).ok_or("owned serving log name")?;
         let bytes = replica.root.read(&molten::node_state::RelativePath::parse(name)?, 16 * 1024 * 1024)?;
-        ready.push(molten::preserves_rail::parse_text(crate::driver::flow::value(
+        ready.push(molten::codec::parse_text(crate::driver::flow::value(
             std::str::from_utf8(&bytes)?,
             crate::driver::READY,
         )?)?);
@@ -137,21 +137,21 @@ fn absent(fixture: &crate::producer::Node) -> crate::producer::Result<preserves:
         if ledger.root().entry_kind_optional(&molten::local_store::Locator::parse(namespace)?)?.is_some() {
             return Err(format!("unconfigured native target created its {role} namespace").into());
         }
-        resources.push(molten::preserves_rail::record("capability-namespace-observation-v1", vec![
-            molten::preserves_rail::string(role),
-            molten::preserves_rail::string(namespace),
-            molten::preserves_rail::string("absent"),
+        resources.push(molten::codec::record("capability-namespace-observation-v1", vec![
+            molten::codec::string(role),
+            molten::codec::string(namespace),
+            molten::codec::string("absent"),
         ]));
     }
-    Ok(molten::preserves_rail::sequence(resources))
+    Ok(molten::codec::sequence(resources))
 }
 
 fn require_unrouted(receipt: &preserves::IOValue) -> crate::producer::Result<()> {
-    let fields = molten::preserves_rail::simple_record_fields(receipt, "node-service-host-receipt-v1", 5)?;
-    let delivered = molten::preserves_rail::value_to_iovalue(&fields[4]);
-    let fields = molten::preserves_rail::simple_record_fields(&delivered, "node-service-host-delivered-v1", 2)?;
-    let outcome = molten::preserves_rail::value_to_iovalue(&fields[1]);
-    let fields = molten::preserves_rail::simple_record_fields(&outcome, "node-service-host-effect-outcome-v1", 1)?;
+    let fields = molten::codec::simple_record_fields(receipt, "node-service-host-receipt-v1", 5)?;
+    let delivered = molten::codec::value_to_iovalue(&fields[4]);
+    let fields = molten::codec::simple_record_fields(&delivered, "node-service-host-delivered-v1", 2)?;
+    let outcome = molten::codec::value_to_iovalue(&fields[1]);
+    let fields = molten::codec::simple_record_fields(&outcome, "node-service-host-effect-outcome-v1", 1)?;
     if crate::driver::operations::wire::text(&fields[0])? != "unrouted" {
         return Err("unconfigured native delivery did not report exact Unrouted disposition".into());
     }
@@ -183,13 +183,12 @@ fn require_request(
     }
     let reference = native.state_ref.as_deref().ok_or("actual native bridge state missing")?;
     let member = crate::driver::scenarios::admission::readback::member(status)?;
-    let states = molten::preserves_rail::required_sequence_field(&member[5], "actual native state")?;
-    if states.len() != 1 || molten::preserves_rail::required_string_field(&states[0], "native state ref")? != reference
-    {
+    let states = molten::codec::required_sequence_field(&member[5], "actual native state")?;
+    if states.len() != 1 || molten::codec::required_string_field(&states[0], "native state ref")? != reference {
         return Err("actual public native state differs from its journal".into());
     }
     let bridge = crate::driver::scenarios::admission::readback::materialize(fixture, reference)?;
-    let fields = molten::preserves_rail::simple_record_fields(&bridge, "collaboration-native-bridge-v1", 5)?;
+    let fields = molten::codec::simple_record_fields(&bridge, "collaboration-native-bridge-v1", 5)?;
     let previous = crate::driver::scenarios::admission::readback::member(&session.native_status)?;
     let sequence = crate::driver::operations::wire::number(&fields[3])?;
     if sequence != native.callback_sequence
@@ -205,8 +204,8 @@ fn require_request(
     {
         return Err("unconfigured bridge did not retain exactly its genuine Request callback".into());
     }
-    let last = molten::preserves_rail::value_to_iovalue(&fields[4]);
-    let last = molten::preserves_rail::simple_record_fields(&last, "optional", 1)?;
+    let last = molten::codec::value_to_iovalue(&fields[4]);
+    let last = molten::codec::simple_record_fields(&last, "optional", 1)?;
     if crate::driver::operations::wire::text(&last[0])? != session.intent.prepared.request.reference.as_str() {
         return Err("actual Request callback did not consume the intended staged request".into());
     }
@@ -216,17 +215,17 @@ fn require_request(
 /// Unknown work may retain its Request callback receipt; that is not an effect completion.
 fn work_receipt(status: &preserves::IOValue, reference: &str) -> crate::producer::Result<String> {
     let status = crate::driver::scenarios::admission::readback::status(status)?;
-    for work in molten::preserves_rail::required_sequence_field(&status[3], "actual work")?.iter() {
-        let work = molten::preserves_rail::value_to_iovalue(work);
-        let fields = molten::preserves_rail::simple_record_fields(&work, "host-work-status-v1", 10)?;
+    for work in molten::codec::required_sequence_field(&status[3], "actual work")?.iter() {
+        let work = molten::codec::value_to_iovalue(work);
+        let fields = molten::codec::simple_record_fields(&work, "host-work-status-v1", 10)?;
         if crate::driver::operations::wire::text(&fields[1])? != reference {
             continue;
         }
-        let receipts = molten::preserves_rail::required_sequence_field(&fields[4], "Request observation receipt")?;
+        let receipts = molten::codec::required_sequence_field(&fields[4], "Request observation receipt")?;
         let [receipt] = receipts.as_slice() else {
             return Err("unrouted Request lacks its one observed callback receipt".into());
         };
-        return Ok(molten::preserves_rail::required_string_field(receipt, "Request observation receipt")?);
+        return Ok(molten::codec::required_string_field(receipt, "Request observation receipt")?);
     }
     Err("unrouted Request work is absent".into())
 }

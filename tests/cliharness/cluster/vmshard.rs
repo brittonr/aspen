@@ -1,7 +1,7 @@
 use crate::suite::support::*;
 
 fn write_cli_preserves(path: &std::path::Path, value: &preserves::IOValue) -> CliResult<()> {
-    std::fs::write(path, molten::preserves_rail::to_text(value)?)?;
+    std::fs::write(path, molten::codec::to_text(value)?)?;
     Ok(())
 }
 
@@ -15,7 +15,7 @@ struct SyntheticVmInputs {
 }
 
 fn synthetic_node_evidence(dir: &std::path::Path, node: &str) -> CliResult<(std::path::PathBuf, String)> {
-    let evidence = molten::nixos_vm::node_evidence_value(&molten::nixos_vm::NixosVmNodeEvidenceInput {
+    let evidence = molten::machine::node_evidence_value(&molten::machine::NixosVmNodeEvidenceInput {
         node,
         state_root: "/var/lib/molten",
         identity_receipt_ref: None,
@@ -28,12 +28,12 @@ fn synthetic_node_evidence(dir: &std::path::Path, node: &str) -> CliResult<(std:
     })?;
     let path = dir.join(format!("{node}-evidence.preserves"));
     write_cli_preserves(&path, &evidence)?;
-    Ok((path, molten::preserves_rail::canonical_hash(&evidence)?))
+    Ok((path, molten::codec::canonical_hash(&evidence)?))
 }
 
 fn write_synthetic_vm_inputs(dir: &std::path::Path) -> CliResult<SyntheticVmInputs> {
     let nodes = ["node_a".to_string(), "node_b".to_string()];
-    let topology_value = molten::nixos_vm::topology_value(&molten::nixos_vm::NixosVmTopologyInput {
+    let topology_value = molten::machine::topology_value(&molten::machine::NixosVmTopologyInput {
         nodes: &nodes,
         package_ref: "store:/nix/store/example-molten",
         package_path: "/nix/store/example-molten",
@@ -45,8 +45,8 @@ fn write_synthetic_vm_inputs(dir: &std::path::Path) -> CliResult<SyntheticVmInpu
     write_cli_preserves(&topology, &topology_value)?;
     let evidence = nodes.iter().map(|node| synthetic_node_evidence(dir, node)).collect::<CliResult<Vec<_>>>()?;
     let node_refs = evidence.iter().map(|(_, reference)| reference.clone()).collect::<Vec<_>>();
-    let topology_ref = molten::preserves_rail::canonical_hash(&topology_value)?;
-    let test_run_value = molten::nixos_vm::test_run_value(&molten::nixos_vm::NixosVmTestRunInput {
+    let topology_ref = molten::codec::canonical_hash(&topology_value)?;
+    let test_run_value = molten::machine::test_run_value(&molten::machine::NixosVmTestRunInput {
         decision: "pass",
         topology_ref: &topology_ref,
         scenario: "cli-synthetic",
@@ -115,7 +115,7 @@ fn cli_nixos_vm_shard_run_derives_denial_from_unobserved_synthetic_inputs() -> C
 
     let derived = run_synthetic_shard(&inputs, &shard, &[])?;
     assert_failure(&derived, "synthetic shard inputs deny");
-    let shard_text = molten::preserves_rail::to_text(&read_preserves(&shard)?)?;
+    let shard_text = molten::codec::to_text(&read_preserves(&shard)?)?;
     assert!(shard_text.contains("nixos-vm-shard-run-v1"));
     assert!(shard_text.contains("decision \"deny\""));
     assert!(shard_text.contains("evidence-scope \"diagnostic-only\""));
@@ -138,7 +138,7 @@ fn cli_nixos_vm_shard_run_derives_denial_from_unobserved_synthetic_inputs() -> C
         .arg(&aggregate)
         .output()?;
     assert_failure(&aggregate_output, "aggregate over a denied diagnostic-only shard denies");
-    let aggregate_text = molten::preserves_rail::to_text(&read_preserves(&aggregate)?)?;
+    let aggregate_text = molten::codec::to_text(&read_preserves(&aggregate)?)?;
     assert!(aggregate_text.contains("nixos-vm-multinode-aggregate-v1"));
     assert!(aggregate_text.contains("decision \"deny\""));
     assert!(aggregate_text.contains("vm-aggregate-denied-shard:nixos-vm-live-control"));
@@ -158,7 +158,7 @@ fn cli_nixos_vm_shard_run_derives_denial_from_unobserved_synthetic_inputs() -> C
         .arg(&legacy_aggregate)
         .output()?;
     assert_failure(&legacy_output, "aggregate denies a legacy claimed-pass shard");
-    let legacy_text = molten::preserves_rail::to_text(&read_preserves(&legacy_aggregate)?)?;
+    let legacy_text = molten::codec::to_text(&read_preserves(&legacy_aggregate)?)?;
     assert!(legacy_text.contains("vm-aggregate-obsolete-shard-field:claimed-decision:"));
     assert!(legacy_text.contains("vm-aggregate-missing-shard:nixos-vm-live-control"));
     Ok(())
@@ -176,5 +176,5 @@ fn legacy_claimed_pass_shard_text(topology_ref: &str) -> String {
 }
 
 fn cli_vm_ref(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }

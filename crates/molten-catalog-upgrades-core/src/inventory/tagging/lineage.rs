@@ -1,7 +1,7 @@
 //! Provenance record, build record, build verification and receipt labels; upgrade plan and
 //! receipt labels.
 
-use molten_evidence_proof_core::provenance::*;
+use molten_evidence_proof_core::origin::*;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
 

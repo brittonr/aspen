@@ -1,35 +1,35 @@
 use super::*;
 
-pub(super) type ChunkManifest = crate::chunk_store::ChunkManifest;
-pub(super) type ChunkTransforms = crate::chunk_store::ChunkTransforms;
+pub(super) type ChunkManifest = crate::blocks::ChunkManifest;
+pub(super) type ChunkTransforms = crate::blocks::ChunkTransforms;
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type Map<K, V> = std::collections::BTreeMap<K, V>;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Set<T> = std::collections::BTreeSet<T>;
 
 pub(super) fn content_ref_from_blake3_hash(hash: blake3::Hash) -> String {
-    crate::preserves_rail::content_ref_from_blake3_hash(hash)
+    crate::codec::content_ref_from_blake3_hash(hash)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub const READ_SCHEMA: &str = "molten.operator.gateway-read-receipt.v1";

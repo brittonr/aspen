@@ -79,7 +79,7 @@ fn chain_verify_denies_duplicate_sequence_conflicts_and_tampered_payload_refs() 
         "missing-payload",
     ));
     let tampered_link = parse_chain_link(&tampered_value).expect("parse tampered payload link");
-    crate::ledger::import_artifact(&tamper_root, &tampered_value).expect("raw import tampered payload link");
+    crate::journal::import_artifact(&tamper_root, &tampered_value).expect("raw import tampered payload link");
     let tampered = verify_chain_segment(&tamper_root, &tamper_chain, None, Some(&tampered_link.link_ref))
         .expect("verify tampered payload ref");
     assert_eq!(tampered.decision, "fail");
@@ -90,7 +90,7 @@ fn chain_verify_denies_duplicate_sequence_conflicts_and_tampered_payload_refs() 
 fn checkpoint_anchor_and_signed_receipt_refs_protect_reachable_chain_evidence_from_gc() {
     let fixture = checkpoint_fixture("chain-checkpoint-retention-proof");
     let unrelated =
-        crate::ledger::import_artifact(&fixture.root, &record("unanchored-test-artifact", vec![string("remove-me")]))
+        crate::journal::import_artifact(&fixture.root, &record("unanchored-test-artifact", vec![string("remove-me")]))
             .expect("import unanchored artifact");
     let reachable = fixture.reachable_refs();
     pin_refs(&fixture.root, &reachable);
@@ -101,16 +101,16 @@ fn checkpoint_anchor_and_signed_receipt_refs_protect_reachable_chain_evidence_fr
         "unanchored-chain-gc",
         &unrelated.artifact_ref,
         &unrelated.artifact_kind,
-        crate::retention::CLASS_PUBLIC_ARTIFACT,
+        crate::custody::CLASS_PUBLIC_ARTIFACT,
     );
     let apply_ref = delete_apply_ref_for(
         &fixture.root,
         &unrelated.artifact_ref,
         &unrelated.artifact_kind,
-        crate::retention::CLASS_PUBLIC_ARTIFACT,
+        crate::custody::CLASS_PUBLIC_ARTIFACT,
         &retention_evidence,
     );
-    let gc = crate::ledger::gc(&fixture.root, crate::ledger::GcInput {
+    let gc = crate::journal::gc(&fixture.root, crate::journal::GcInput {
         dry_run: false,
         retention_evidence: &retention_evidence,
         apply_refs: std::slice::from_ref(&apply_ref),
@@ -118,16 +118,16 @@ fn checkpoint_anchor_and_signed_receipt_refs_protect_reachable_chain_evidence_fr
     .expect("ledger gc unanchored artifact");
     assert_eq!(gc.decision, "pass");
     assert!(gc.removed_refs.contains(&unrelated.artifact_ref));
-    assert!(crate::ledger::read_artifact(&fixture.root, &unrelated.artifact_ref).is_err());
+    assert!(crate::journal::read_artifact(&fixture.root, &unrelated.artifact_ref).is_err());
     assert_refs_available(&fixture.root, &reachable);
     verify_signed_chain_receipt(
-        &crate::ledger::read_artifact(&fixture.root, &fixture.signed_append_ref).expect("signed append retained"),
+        &crate::journal::read_artifact(&fixture.root, &fixture.signed_append_ref).expect("signed append retained"),
         "root",
         "key",
     )
     .expect("verify retained signed append receipt");
     verify_signed_chain_receipt(
-        &crate::ledger::read_artifact(&fixture.root, &fixture.signed_verify_ref).expect("signed verify retained"),
+        &crate::journal::read_artifact(&fixture.root, &fixture.signed_verify_ref).expect("signed verify retained"),
         "root",
         "key",
     )
@@ -253,23 +253,23 @@ fn signed_receipt_refs(
     let signed_append = sign_chain_receipt(second_append_receipt, "node:local", "root", "key", append_parent_refs)
         .expect("sign append receipt");
     let signed_append_ref =
-        crate::ledger::import_artifact(root, &signed_append).expect("import signed append").artifact_ref;
+        crate::journal::import_artifact(root, &signed_append).expect("import signed append").artifact_ref;
     let signed_verify =
         sign_chain_receipt(verify_receipt, "node:local", "root", "key", std::slice::from_ref(&signed_append_ref))
             .expect("sign verify receipt");
     let signed_verify_ref =
-        crate::ledger::import_artifact(root, &signed_verify).expect("import signed verify").artifact_ref;
+        crate::journal::import_artifact(root, &signed_verify).expect("import signed verify").artifact_ref;
     (signed_append_ref, signed_verify_ref)
 }
 
 fn pin_refs(root: &Path, refs: &[String]) {
     for artifact_ref in refs {
-        crate::ledger::pin_artifact(root, artifact_ref).expect("pin reachable chain artifact");
+        crate::journal::pin_artifact(root, artifact_ref).expect("pin reachable chain artifact");
     }
 }
 
 fn assert_refs_available(root: &Path, refs: &[String]) {
     for artifact_ref in refs {
-        crate::ledger::read_artifact(root, artifact_ref).expect("reachable chain artifact remains available");
+        crate::journal::read_artifact(root, artifact_ref).expect("reachable chain artifact remains available");
     }
 }

@@ -5,7 +5,7 @@ use molten_core::world_promotion::*;
 
 use super::fixture::*;
 use super::*;
-use crate::error::Result;
+use crate::failures::Result;
 
 impl PromotionReservationPort for Runtime {
     fn admit_promotion_reservation(
@@ -177,7 +177,7 @@ fn activation_rechecks_policy_and_reconciles_unknown_outcomes() {
     assert_eq!(unresolved.activation_calls, 1);
     assert_eq!(unresolved.activation_reconcile_calls, 1);
     let receipt = unresolved.receipt_bytes.last().expect("unknown activation outcome receipt");
-    crate::preserves_rail::strict_canonical_decode(receipt).expect("canonical activation outcome receipt");
+    crate::codec::strict_canonical_decode(receipt).expect("canonical activation outcome receipt");
     assert!(contains_bytes(receipt, b"activation-outcome"));
     assert!(contains_bytes(receipt, b"unknown"));
     assert!(!contains_bytes(receipt, b"secret="));

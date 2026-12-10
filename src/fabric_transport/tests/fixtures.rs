@@ -155,14 +155,14 @@ pub(super) fn canonical_profile_descriptor_and_readback_are_bounded_and_payload_
     assert_eq!(descriptor.class, crate::fabric::FabricPortClass::Transport);
     assert_eq!(descriptor.port_id, FABRIC_TRANSPORT_PORT_ID);
     assert!(descriptor.authority_requirements.contains(&crate::fabric::FabricAuthority::ProtocolOwnership));
-    let profile_text = crate::preserves_rail::to_text(&profile.value).expect("profile text");
+    let profile_text = crate::codec::to_text(&profile.value).expect("profile text");
     assert!(profile_text.contains("does-not-prove-durable-delivery"));
     assert!(!profile_text.contains("iroh::Connection"));
 
     let mut adapter = DeterministicAdapter::new(profile).expect("simulated adapter");
     let _events = apply_setup(&mut adapter);
     let status = adapter.status().expect("transport status");
-    let status_text = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert_eq!(status.active_protocols, 1);
     assert_eq!(status.active_sessions, 1);
     assert_eq!(status.active_streams, 1);

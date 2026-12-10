@@ -1,9 +1,9 @@
 use super::*;
 
 pub(super) struct Evidence {
-    pub(super) inbox: Option<crate::node_runtime::ControlRequest>,
+    pub(super) inbox: Option<crate::kernel::ControlRequest>,
     pub(super) queue: Option<ControlQueueReceipt>,
-    pub(super) dispatch: Option<crate::node_runtime::ControlReceipt>,
+    pub(super) dispatch: Option<crate::kernel::ControlReceipt>,
     pub(super) has_dispatch_gap: bool,
     pub(super) has_conflict: bool,
 }
@@ -11,19 +11,19 @@ pub(super) struct Evidence {
 impl Evidence {
     pub(super) fn read(
         root: &crate::node_state::DirectoryRoot,
-        request: &crate::node_runtime::ControlRequest,
-    ) -> crate::error::Result<Self> {
+        request: &crate::kernel::ControlRequest,
+    ) -> crate::failures::Result<Self> {
         let inbox = read_optional(root, &super::super::paths::control_inbox_path(&request.request_ref)?)?
-            .map(|value| crate::node_runtime::parse_control_request(&value))
+            .map(|value| crate::kernel::parse_control_request(&value))
             .transpose()?;
         let queue = read_optional(root, &super::super::paths::queue_receipt_path(&request.request_ref)?)?
             .map(|value| parse_control_queue_receipt(&value))
             .transpose()?;
         let dispatch = read_optional(root, &super::super::paths::control_outbox_receipt_path(&request.request_ref)?)?
-            .map(|value| crate::node_runtime::parse_control_receipt(&value))
+            .map(|value| crate::kernel::parse_control_receipt(&value))
             .transpose()?;
         let archived = read_optional(root, &super::super::paths::control_outbox_request_path(&request.request_ref)?)?
-            .map(|value| crate::node_runtime::parse_control_request(&value))
+            .map(|value| crate::kernel::parse_control_request(&value))
             .transpose()?;
         let dispatch_queue = read_optional(root, &super::super::paths::dispatch_receipt_path(&request.request_ref)?)?
             .map(|value| parse_control_queue_receipt(&value))
@@ -71,7 +71,7 @@ impl Evidence {
 
     pub(super) fn dispatch_observation<'a>(
         &'a self,
-        request: &'a crate::node_runtime::ControlRequest,
+        request: &'a crate::kernel::ControlRequest,
     ) -> PublicationObservation<'a> {
         if self.has_conflict {
             return PublicationObservation::Conflict;
@@ -91,8 +91,8 @@ impl Evidence {
     fn validate_queue_location(
         &self,
         _root: &crate::node_state::DirectoryRoot,
-        request: &crate::node_runtime::ControlRequest,
-    ) -> crate::error::Result<()> {
+        request: &crate::kernel::ControlRequest,
+    ) -> crate::failures::Result<()> {
         let Some(queue) = &self.queue else {
             return Ok(());
         };
@@ -105,10 +105,14 @@ impl Evidence {
                 "node-control-outbox-path",
                 &super::super::paths::control_outbox_receipt_path(&request.request_ref)?.display(),
             )?,
-            _ => return Err(crate::error::Failure::invalid_harness("unsupported publication queue observation phase")),
+            _ => {
+                return Err(crate::failures::Failure::invalid_harness(
+                    "unsupported publication queue observation phase",
+                ));
+            }
         };
         if queue.location_ref != expected {
-            return Err(crate::error::Failure::invalid_harness("queue observation location conflicts with request"));
+            return Err(crate::failures::Failure::invalid_harness("queue observation location conflicts with request"));
         }
         Ok(())
     }
@@ -117,10 +121,10 @@ impl Evidence {
 pub(super) fn read_optional(
     root: &crate::node_state::DirectoryRoot,
     path: &crate::node_state::RelativePath,
-) -> crate::error::Result<Option<preserves::IOValue>> {
+) -> crate::failures::Result<Option<preserves::IOValue>> {
     match root.entry_kind(path)? {
         None => Ok(None),
         Some(crate::node_state::EntryKind::RegularFile) => super::super::storage::read_preserves(root, path).map(Some),
-        Some(_) => Err(crate::error::Failure::invalid_harness("publication observation is not a regular file")),
+        Some(_) => Err(crate::failures::Failure::invalid_harness("publication observation is not a regular file")),
     }
 }

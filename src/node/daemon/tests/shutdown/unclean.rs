@@ -11,19 +11,19 @@ pub(super) fn interrupted_root(label: &str) -> std::path::PathBuf {
 pub(super) fn restart(
     root: &std::path::Path,
     unclean_restart: super::super::requests::UncleanRestart,
-) -> crate::error::Result<super::super::outcomes::Run> {
+) -> crate::failures::Result<super::super::outcomes::Run> {
     let state_root = crate::node_state::DirectoryRoot::open_existing(root).expect("node capability");
     super::super::running::run_local_fixture_with_restart_for_tests(&state_root, unclean_restart)
 }
 
-fn current_binding(root: &std::path::Path) -> crate::node_runtime::NodeRunBinding {
+fn current_binding(root: &std::path::Path) -> crate::kernel::NodeRunBinding {
     let state_root = crate::node_state::DirectoryRoot::open_existing(root).expect("node capability");
     super::super::tracking::current_node_run_binding(&state_root).expect("current run binding")
 }
 
-fn health(root: &std::path::Path) -> crate::node_runtime::NodeHealthReceipt {
+fn health(root: &std::path::Path) -> crate::kernel::NodeHealthReceipt {
     let bytes = std::fs::read_to_string(root.join(super::super::settings::HEALTH_FILE)).expect("health bytes");
-    crate::node_runtime::parse_node_health_receipt(&crate::preserves_rail::parse_text(&bytes).expect("health text"))
+    crate::kernel::parse_node_health_receipt(&crate::codec::parse_text(&bytes).expect("health text"))
         .expect("health receipt")
 }
 
@@ -65,7 +65,7 @@ pub(super) fn write_killed_service_lock(
         &lock_value,
     )
     .expect("write service lock");
-    crate::preserves_rail::canonical_hash(&lock_value).expect("service lock ref")
+    crate::codec::canonical_hash(&lock_value).expect("service lock ref")
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn classify_recovers_an_interrupted_run_without_writing_a_shutdown_receipt() {
     assert_eq!(classification_binding(&value, 3, "run"), Some(previous.run_ref.clone()));
     let binding_ref = super::super::running::fixture_source_gate_for_tests().expect("fixture gate").binding_ref;
     assert_eq!(classification_field(&value, 4, "classifier"), binding_ref);
-    let text = crate::preserves_rail::to_text(&value).expect("classification text");
+    let text = crate::codec::to_text(&value).expect("classification text");
     assert!(text.contains("\"services\" \"stateless\""), "{text}");
     assert!(text.contains("\"ledger\" \"durable-local\""), "{text}");
 
@@ -107,7 +107,7 @@ fn classify_retires_the_lock_of_a_killed_serve_run() {
     let run = restart(&root, super::super::requests::UncleanRestart::Classify).expect("classified restart");
     let value = super::super::storage::read_ledger_artifact(&root, &run.unclean_classification_ref.expect("ref"))
         .expect("imported receipt");
-    let text = crate::preserves_rail::to_text(&value).expect("classification text");
+    let text = crate::codec::to_text(&value).expect("classification text");
     assert!(text.contains(&lock_ref), "the killed run's service lock is classified evidence");
     assert!(!root.join(super::super::settings::CONTROL_SERVICE_LOCK_FILE).exists());
 

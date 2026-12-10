@@ -3,7 +3,7 @@ use super::*;
 impl Listener {
     // r[impl molten.fabric_transport.cross_process_listener]
     // r[impl molten.fabric_transport.cross_process_session]
-    pub async fn bind(input: ListenerInput) -> crate::error::Result<Self> {
+    pub async fn bind(input: ListenerInput) -> crate::failures::Result<Self> {
         validate_listener_input(&input)?;
         Self::bind_admitted(input, None).await
     }
@@ -11,7 +11,7 @@ impl Listener {
     pub(super) async fn bind_admitted(
         input: ListenerInput,
         direct: Option<&DirectStreamBounds>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let alpn = input.protocol.alpn.as_bytes().to_vec();
         let bind = input.capability.bind_evidence(input.bind_addr);
         let endpoint = match direct {
@@ -109,10 +109,12 @@ impl Listener {
 
     /// Admit one more remote endpoint, for peers whose identity is learned after binding. The
     /// table stays bounded with distinct identities; a denied admission leaves it unchanged.
-    pub fn admit_peer(&mut self, peer_id: String, peer: AdmittedPeer) -> crate::error::Result<()> {
+    pub fn admit_peer(&mut self, peer_id: String, peer: AdmittedPeer) -> crate::failures::Result<()> {
         let mut admitted = self.admitted_peers.clone();
         if admitted.insert(peer_id, peer).is_some() {
-            return Err(crate::error::Failure::invalid_harness("cross-process listener peer id is already admitted"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "cross-process listener peer id is already admitted",
+            ));
         }
         validate_admitted_peers(&admitted)?;
         self.admitted_peers = admitted;
@@ -126,7 +128,7 @@ impl Listener {
         session_ref: &str,
         request_ref: &str,
         timeout: std::time::Duration,
-    ) -> crate::error::Result<FrameEvidence> {
+    ) -> crate::failures::Result<FrameEvidence> {
         Ok(self.accept_one_frame(session_ref, request_ref, timeout).await?.evidence)
     }
 
@@ -136,7 +138,7 @@ impl Listener {
         session_ref: &str,
         request_ref: &str,
         timeout: std::time::Duration,
-    ) -> crate::error::Result<ReceivedFrame> {
+    ) -> crate::failures::Result<ReceivedFrame> {
         validate_exchange_refs(session_ref, request_ref)?;
         self.accept_one_derived_frame(session_ref, timeout, |_| Ok(request_ref.to_string())).await
     }
@@ -149,16 +151,16 @@ impl Listener {
         session_ref: &str,
         timeout: std::time::Duration,
         derive_request_ref: F,
-    ) -> crate::error::Result<ReceivedFrame>
+    ) -> crate::failures::Result<ReceivedFrame>
     where
-        F: FnOnce(&[u8]) -> crate::error::Result<String>,
+        F: FnOnce(&[u8]) -> crate::failures::Result<String>,
     {
         let derive = |_peer_id: &str, payload: &[u8]| derive_request_ref(payload);
         match self.poll_one_derived_frame(session_ref, timeout, derive).await? {
             ListenerPoll::Received(received) => Ok(received),
             ListenerPoll::Rejected(rejection) => Err(rejection.failure),
             ListenerPoll::Idle => {
-                Err(crate::error::Failure::invalid_harness("cross-process listener accept timed out"))
+                Err(crate::failures::Failure::invalid_harness("cross-process listener accept timed out"))
             }
         }
     }
@@ -175,9 +177,9 @@ impl Listener {
         session_ref: &str,
         timeout: std::time::Duration,
         derive_request_ref: F,
-    ) -> crate::error::Result<ListenerPoll>
+    ) -> crate::failures::Result<ListenerPoll>
     where
-        F: FnOnce(&str, &[u8]) -> crate::error::Result<String>,
+        F: FnOnce(&str, &[u8]) -> crate::failures::Result<String>,
     {
         // A session marked by an earlier poll that nobody retired stays counted: drain refuses it.
         self.in_flight_session = false;
@@ -192,24 +194,25 @@ impl Listener {
         session_ref: &str,
         timeout: std::time::Duration,
         derive_request_ref: F,
-    ) -> crate::error::Result<ListenerPoll>
+    ) -> crate::failures::Result<ListenerPoll>
     where
-        F: FnOnce(&str, &[u8]) -> crate::error::Result<String>,
+        F: FnOnce(&str, &[u8]) -> crate::failures::Result<String>,
     {
-        crate::preserves_rail::validate_content_ref(session_ref)?;
+        crate::codec::validate_content_ref(session_ref)?;
         if !self.state.is_ready() {
-            return Err(crate::error::Failure::invalid_harness("cross-process listener is not ready"));
+            return Err(crate::failures::Failure::invalid_harness("cross-process listener is not ready"));
         }
         let incoming = match tokio::time::timeout(timeout, self.endpoint.accept()).await {
             Err(_) => return Ok(ListenerPoll::Idle),
-            Ok(incoming) => incoming
-                .ok_or_else(|| crate::error::Failure::invalid_harness("cross-process listener closed before accept"))?,
+            Ok(incoming) => incoming.ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("cross-process listener closed before accept")
+            })?,
         };
         let connection = match tokio::time::timeout(timeout, incoming).await {
             Err(_) => {
                 return Ok(rejected(
                     ConnectionRejectionKind::Handshake,
-                    crate::error::Failure::invalid_harness("cross-process listener handshake timed out"),
+                    crate::failures::Failure::invalid_harness("cross-process listener handshake timed out"),
                 ));
             }
             Ok(Err(failure)) => return Ok(rejected(ConnectionRejectionKind::Handshake, error(failure))),
@@ -225,7 +228,9 @@ impl Listener {
             connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
             return Ok(rejected(
                 ConnectionRejectionKind::UnadmittedPeer,
-                crate::error::Failure::invalid_harness("cross-process listener refused an unadmitted remote endpoint"),
+                crate::failures::Failure::invalid_harness(
+                    "cross-process listener refused an unadmitted remote endpoint",
+                ),
             ));
         };
         let remote_transport_identity_ref = blake3_ref(connection.remote_id().to_string().as_bytes());

@@ -19,8 +19,8 @@ fn refs_or_placeholder(refs: &[String], kind: &str, job_ref: &str) -> Vec<String
     refs.to_vec()
 }
 
-fn artifact_input(dag: &super::JobDag, stage_deps: &[String]) -> crate::artifacts::ArtifactInstallInput {
-    crate::artifacts::ArtifactInstallInput {
+fn artifact_input(dag: &super::JobDag, stage_deps: &[String]) -> crate::objects::ArtifactInstallInput {
+    crate::objects::ArtifactInstallInput {
         kind: JOB_ARTIFACT_KIND.to_string(),
         payload: dag.value.clone(),
         schema_refs: dag.schema_refs.clone(),
@@ -36,8 +36,8 @@ fn artifact_input(dag: &super::JobDag, stage_deps: &[String]) -> crate::artifact
 pub fn install_job_dag(registry_root: &super::FilePath, value: &super::IoValue) -> super::Result<JobInstall> {
     let dag = super::parse_job_dag_value(value)?;
     let stage_deps = dag.nodes.iter().filter_map(|node| node.stage_artifact_ref.clone()).collect::<Vec<_>>();
-    let install = crate::artifacts::install_artifact(registry_root, &artifact_input(&dag, &stage_deps))?;
-    let artifact_receipt_ref = crate::preserves_rail::canonical_hash(&install.receipt_value)?;
+    let install = crate::objects::install_artifact(registry_root, &artifact_input(&dag, &stage_deps))?;
+    let artifact_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
     let evidence_refs = vec![artifact_receipt_ref];
     let diagnostics = install
         .missing_dependencies

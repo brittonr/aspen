@@ -5,7 +5,7 @@ use super::*;
 
 /// `canonical_hash(string(label))`: the capture's `r(label)`.
 pub(super) fn r(label: &str) -> String {
-    hashed(&crate::preserves_rail::string(label))
+    hashed(&crate::codec::string(label))
 }
 
 pub(super) fn ids(names: &[&str]) -> Vec<String> {
@@ -13,7 +13,7 @@ pub(super) fn ids(names: &[&str]) -> Vec<String> {
 }
 
 pub(super) fn u64s(items: &[u64]) -> IoValue {
-    crate::preserves_rail::sequence(items.iter().copied().map(crate::preserves_rail::u64_value).collect())
+    crate::codec::sequence(items.iter().copied().map(crate::codec::u64_value).collect())
 }
 
 fn plain_node(id: &str, kind: &str, config: IoValue) -> IoValue {
@@ -22,18 +22,18 @@ fn plain_node(id: &str, kind: &str, config: IoValue) -> IoValue {
 }
 
 fn source_node() -> IoValue {
-    let values = crate::preserves_rail::record("values", vec![u64s(&[1, 2, 3])]);
-    plain_node("source", "source", crate::preserves_rail::record("source", vec![values]))
+    let values = crate::codec::record("values", vec![u64s(&[1, 2, 3])]);
+    plain_node("source", "source", crate::codec::record("source", vec![values]))
 }
 
 fn materialize_node() -> IoValue {
-    let inline = crate::preserves_rail::string("inline");
-    plain_node("out", "materialize", crate::preserves_rail::record("materialize", vec![inline]))
+    let inline = crate::codec::string("inline");
+    plain_node("out", "materialize", crate::codec::record("materialize", vec![inline]))
 }
 
 fn op(arguments: &[&str]) -> IoValue {
-    let arguments = arguments.iter().map(|argument| crate::preserves_rail::string(*argument)).collect();
-    crate::preserves_rail::record("op", arguments)
+    let arguments = arguments.iter().map(|argument| crate::codec::string(*argument)).collect();
+    crate::codec::record("op", arguments)
 }
 
 fn stream(from_node: &str, to_node: &str) -> IoValue {

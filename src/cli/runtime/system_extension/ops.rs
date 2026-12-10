@@ -10,7 +10,7 @@ struct PlannedArtifact {
 pub(super) fn run_fixture(
     profile: molten::system_extension::ExecutionProfile,
     out: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let run = molten::system_extension::run_executable(profile)?;
     let plan = plan_fixture_artifacts(&run)?;
     write_artifacts(&out, &plan)?;
@@ -25,16 +25,16 @@ pub(super) fn run_fixture(
     Ok(())
 }
 
-pub(super) fn show(status: std::path::PathBuf) -> molten::error::Result<()> {
-    let metadata = std::fs::metadata(&status).map_err(molten::error::Failure::from)?;
+pub(super) fn show(status: std::path::PathBuf) -> molten::failures::Result<()> {
+    let metadata = std::fs::metadata(&status).map_err(molten::failures::Failure::from)?;
     if metadata.len() > MAX_STATUS_ARTIFACT_BYTES {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "system-extension status artifact is {} bytes; maximum is {MAX_STATUS_ARTIFACT_BYTES}",
             metadata.len()
         )));
     }
-    let source = std::fs::read_to_string(&status).map_err(molten::error::Failure::from)?;
-    let value = molten::preserves_rail::parse_text(&source)?;
+    let source = std::fs::read_to_string(&status).map_err(molten::failures::Failure::from)?;
+    let value = molten::codec::parse_text(&source)?;
     let readback = molten::system_extension::parse_operator_status_readback(&value)?;
     println!(
         "system-extension status extension={} service={} generation={} phase={} profile={} health={} restarts={} invocations={} checkpoint={} ref={}",
@@ -54,7 +54,7 @@ pub(super) fn show(status: std::path::PathBuf) -> molten::error::Result<()> {
 
 fn plan_fixture_artifacts(
     run: &molten::system_extension::ExecutableRun,
-) -> molten::error::Result<Vec<PlannedArtifact>> {
+) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let mut artifacts = vec![
         planned("manifest.preserves", &run.manifest_value)?,
         planned("upgraded-status.preserves", &run.upgraded_status.value)?,
@@ -79,21 +79,21 @@ fn plan_fixture_artifacts(
 fn planned(
     relative_path: impl Into<std::path::PathBuf>,
     value: &preserves::IOValue,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     Ok(PlannedArtifact {
         relative_path: relative_path.into(),
-        content: molten::preserves_rail::to_text(value)?,
+        content: molten::codec::to_text(value)?,
     })
 }
 
-fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::error::Result<()> {
-    std::fs::create_dir_all(root).map_err(molten::error::Failure::from)?;
+fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
+    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
     for artifact in artifacts {
         let path = root.join(&artifact.relative_path);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
         }
-        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::error::Failure::from)?;
+        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
     }
     Ok(())
 }

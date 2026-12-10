@@ -1,11 +1,11 @@
-pub(crate) fn submit(args: super::command::refs::Submit) -> molten::error::Result<()> {
+pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Result<()> {
     let executable = super::io::content_arg(&args.executable, "executable")?;
     let inputs = args
         .inputs
         .iter()
         .map(|input| super::io::content_arg(input, "input"))
-        .collect::<molten::error::Result<Vec<_>>>()?;
-    let value = molten::job_dag::job_ref_submission_value(molten::job_dag::BlobRefJobSubmissionValueInput {
+        .collect::<molten::failures::Result<Vec<_>>>()?;
+    let value = molten::workload::job_ref_submission_value(molten::workload::BlobRefJobSubmissionValueInput {
         job_id: &args.job_id,
         operation_id: &args.operation_id,
         executable,
@@ -20,7 +20,7 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::error::Resul
         provenance_refs: &args.provenance_refs,
         evidence_refs: &args.evidence_refs,
     })?;
-    let submission = molten::job_dag::parse_job_ref_submission_value(&value)?;
+    let submission = molten::workload::parse_job_ref_submission_value(&value)?;
     super::io::emit_job_analysis(&value, args.out.as_ref())?;
     eprintln!(
         "job ref-submit ok job={} submission={} inputs={}",
@@ -31,9 +31,9 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::error::Resul
     Ok(())
 }
 
-pub(crate) fn execute(args: super::command::refs::Execute) -> molten::error::Result<()> {
+pub(crate) fn execute(args: super::command::refs::Execute) -> molten::failures::Result<()> {
     let submission_value = super::io::read_preserves_file(&args.submission)?;
-    let executed = molten::job_dag::execute_blob_ref_job(molten::job_dag::BlobRefJobExecuteInput {
+    let executed = molten::workload::execute_blob_ref_job(molten::workload::BlobRefJobExecuteInput {
         chunk_root: &args.chunks,
         submission_value: &submission_value,
         ledger_root: args.ledger.as_deref(),
@@ -49,18 +49,18 @@ pub(crate) fn execute(args: super::command::refs::Execute) -> molten::error::Res
     if executed.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "job ref-execute denied: {}",
             executed.diagnostics.join("; ")
         )))
     }
 }
 
-pub(crate) fn status(args: super::command::refs::Status) -> molten::error::Result<()> {
-    for entry in molten::ledger::list_artifacts(&args.ledger)? {
+pub(crate) fn status(args: super::command::refs::Status) -> molten::failures::Result<()> {
+    for entry in molten::journal::list_artifacts(&args.ledger)? {
         let value = match entry.artifact_kind.as_str() {
             "job-dag-receipt" | "job-ref-receipt" | "job-worker-receipt" | "job-worker-schedule-receipt" => {
-                molten::ledger::read_artifact(&args.ledger, &entry.artifact_ref)?
+                molten::journal::read_artifact(&args.ledger, &entry.artifact_ref)?
             }
             _ => continue,
         };
@@ -75,10 +75,10 @@ pub(crate) fn status(args: super::command::refs::Status) -> molten::error::Resul
     Ok(())
 }
 
-pub(crate) fn receipt_show(args: super::command::refs::ReceiptShow) -> molten::error::Result<()> {
-    let value = molten::ledger::read_artifact(&args.ledger, &args.receipt_ref)?;
-    println!("{}", molten::job_dag::receipt_summary(&value)?);
-    println!("{}", molten::preserves_rail::to_text(&value)?);
+pub(crate) fn receipt_show(args: super::command::refs::ReceiptShow) -> molten::failures::Result<()> {
+    let value = molten::journal::read_artifact(&args.ledger, &args.receipt_ref)?;
+    println!("{}", molten::workload::receipt_summary(&value)?);
+    println!("{}", molten::codec::to_text(&value)?);
     Ok(())
 }
 
@@ -86,8 +86,8 @@ fn maybe_print_schedule(
     artifact_ref: &str,
     value: &preserves::IOValue,
     job: Option<&str>,
-) -> molten::error::Result<bool> {
-    let Ok(schedule) = molten::job_dag::parse_job_worker_schedule_receipt_value(value) else {
+) -> molten::failures::Result<bool> {
+    let Ok(schedule) = molten::workload::parse_job_worker_schedule_receipt_value(value) else {
         return Ok(false);
     };
     if job.is_none_or(|job_ref| schedule.job_ref == job_ref) {
@@ -106,8 +106,8 @@ fn maybe_print_worker(
     artifact_ref: &str,
     value: &preserves::IOValue,
     job: Option<&str>,
-) -> molten::error::Result<bool> {
-    let Ok(worker) = molten::job_dag::parse_job_worker_receipt_value(value) else {
+) -> molten::failures::Result<bool> {
+    let Ok(worker) = molten::workload::parse_job_worker_receipt_value(value) else {
         return Ok(false);
     };
     if job.is_none_or(|job_ref| worker.job_ref.as_deref() == Some(job_ref)) {
@@ -122,9 +122,9 @@ fn maybe_print_worker(
     Ok(true)
 }
 
-fn print_receipt(artifact_ref: &str, value: &preserves::IOValue, job: Option<&str>) -> molten::error::Result<()> {
-    let receipt = molten::job_dag::parse_job_receipt(value)
-        .or_else(|_| molten::job_dag::parse_blob_ref_job_receipt_value(value))?;
+fn print_receipt(artifact_ref: &str, value: &preserves::IOValue, job: Option<&str>) -> molten::failures::Result<()> {
+    let receipt = molten::workload::parse_job_receipt(value)
+        .or_else(|_| molten::workload::parse_blob_ref_job_receipt_value(value))?;
     if job.is_none_or(|job_ref| receipt.job_ref.as_deref() == Some(job_ref)) {
         println!(
             "{} {} {} {} {}",

@@ -16,7 +16,7 @@ pub(super) fn duplicate_control_live_send(
     state_root: &crate::node_state::DirectoryRoot,
     ticket: &super::entitlements::ControlLiveTicket,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Option<super::transits::ControlLiveSend>> {
+) -> crate::failures::Result<Option<super::transits::ControlLiveSend>> {
     let (transport_receipt_value, transport_receipt_ref, send_receipt_ref) =
         pass_send_receipt_refs(input, ticket, envelope)?;
     let send_path = super::paths::control_live_send_receipt_path(&send_receipt_ref)?;
@@ -26,7 +26,7 @@ pub(super) fn duplicate_control_live_send(
     let prior_send_value = super::storage::read_preserves(state_root, &send_path)?;
     let prior_send = super::receipts::parse_control_live_send_receipt(&prior_send_value)?;
     if prior_send.receipt_ref != send_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness("node control live send prior receipt path is stale"));
+        return Err(crate::failures::Failure::invalid_harness("node control live send prior receipt path is stale"));
     }
     if prior_send.decision != "pass" || prior_send.envelope_ref != envelope.envelope_ref {
         return Ok(None);
@@ -43,7 +43,7 @@ pub(super) fn duplicate_control_live_send(
             prior_send_receipt_ref: &send_receipt_ref,
             diagnostics: &diagnostics,
         })?;
-    let duplicate_receipt_ref = crate::preserves_rail::canonical_hash(&duplicate_receipt_value)?;
+    let duplicate_receipt_ref = crate::codec::canonical_hash(&duplicate_receipt_value)?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_live_send_duplicate_receipt_path(&duplicate_receipt_ref)?,
@@ -73,7 +73,7 @@ fn pass_send_receipt_refs(
     input: &super::offers::ControlLiveSendInput<'_>,
     ticket: &super::entitlements::ControlLiveTicket,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<(preserves::IOValue, String, String)> {
+) -> crate::failures::Result<(preserves::IOValue, String, String)> {
     let transport_receipt_value =
         super::transports::live_transport_receipt_value(&super::transports::LiveTransportReceiptValueInput {
             operation: "publish",
@@ -88,7 +88,7 @@ fn pass_send_receipt_refs(
             effective_join_timeout_ms: Some(super::tuning::effective_live_send_join_timeout_ms(input)),
             diagnostics: &[],
         })?;
-    let transport_receipt_ref = crate::preserves_rail::canonical_hash(&transport_receipt_value)?;
+    let transport_receipt_ref = crate::codec::canonical_hash(&transport_receipt_value)?;
     let send_receipt_value = super::sends::live_send_receipt_value(&super::sends::LiveSendReceiptValueInput {
         decision: "pass",
         from_peer: input.from_peer,
@@ -101,13 +101,13 @@ fn pass_send_receipt_refs(
         effective_join_timeout_ms: super::tuning::effective_live_send_join_timeout_ms(input),
         diagnostics: &[],
     })?;
-    let send_receipt_ref = crate::preserves_rail::canonical_hash(&send_receipt_value)?;
+    let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
     Ok((transport_receipt_value, transport_receipt_ref, send_receipt_ref))
 }
 
 pub(super) fn denied_control_live_send_with_diagnostics(
     denied: DeniedLiveSendInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveSend> {
+) -> crate::failures::Result<super::transits::ControlLiveSend> {
     let send_receipt_value = super::sends::live_send_receipt_value(&super::sends::LiveSendReceiptValueInput {
         decision: "deny",
         from_peer: denied.input.from_peer,
@@ -120,7 +120,7 @@ pub(super) fn denied_control_live_send_with_diagnostics(
         effective_join_timeout_ms: super::tuning::effective_live_send_join_timeout_ms(denied.input),
         diagnostics: &denied.diagnostics,
     })?;
-    let send_receipt_ref = crate::preserves_rail::canonical_hash(&send_receipt_value)?;
+    let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
     if let Some(state_root) = denied.state_root {
         super::storage::import_artifact(state_root, denied.input.receiver_ticket_value)?;
         super::writers::write_ingress_envelope_and_verify(state_root, &denied.ticket.topic, &denied.envelope)?;

@@ -2,8 +2,8 @@ use super::Client;
 use super::ClientConfig;
 use super::LocalTier;
 use super::TierPut;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadSource {
@@ -90,7 +90,7 @@ impl CachedClient {
     }
 
     pub async fn put(&mut self, key: &str, bytes: &[u8]) -> Result<CachedObjectObservation> {
-        let object_ref = crate::preserves_rail::content_ref_from_bytes(bytes);
+        let object_ref = crate::codec::content_ref_from_bytes(bytes);
         let remote = self.remote.put(key, bytes).await?;
         let cached = matches!(self.tier.put(&object_ref, bytes)?, TierPut::Cached(_));
         Ok(CachedObjectObservation {
@@ -110,7 +110,7 @@ impl CachedClient {
             });
         }
         let bytes = self.remote.get(key).await?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != expected_ref {
             return Err(Failure::invalid_harness("remote object does not match the expected content identity"));
         }
         self.tier.put(expected_ref, &bytes)?;
@@ -126,7 +126,7 @@ impl CachedClient {
             return Ok(bytes);
         }
         let bytes = self.remote.get(key).await?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != expected_ref {
             return Err(Failure::invalid_harness("remote object does not match the expected content identity"));
         }
         Ok(bytes)
@@ -137,7 +137,7 @@ impl CachedClient {
             return Ok(bytes);
         }
         let bytes = self.remote.get(key).await?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != expected_ref {
             return Err(Failure::invalid_harness("remote object does not match the expected content identity"));
         }
         self.tier.put(expected_ref, &bytes)?;
@@ -154,7 +154,7 @@ impl CachedClient {
     }
 
     pub fn cache_verified(&mut self, bytes: &[u8]) -> Result<TierPut> {
-        let object_ref = crate::preserves_rail::content_ref_from_bytes(bytes);
+        let object_ref = crate::codec::content_ref_from_bytes(bytes);
         self.tier.put(&object_ref, bytes)
     }
 
@@ -175,7 +175,7 @@ impl CachedClient {
         if let Some(bytes) =
             self.tier.get_bounded(&raw_ref, expected_length).map_err(|_| ContentFailure::AdapterFailure)?
         {
-            if crate::chunk_store::hash_chunk(&bytes, chunk_size) == chunk_ref {
+            if crate::blocks::hash_chunk(&bytes, chunk_size) == chunk_ref {
                 return Ok(bytes);
             }
             return Err(ContentFailure::CorruptChunk);
@@ -190,7 +190,7 @@ impl CachedClient {
     ) -> std::result::Result<CachedObjectObservation, molten_core::content_store_adapter::ContentFailure> {
         use molten_core::content_store_adapter::ContentFailure;
         let remote = self.remote.put_classified(key, bytes).await?;
-        let object_ref = crate::preserves_rail::content_ref_from_bytes(bytes);
+        let object_ref = crate::codec::content_ref_from_bytes(bytes);
         let cached = matches!(
             self.tier.put(&object_ref, bytes).map_err(|_| ContentFailure::TransportDisconnected)?,
             TierPut::Cached(_)
@@ -269,7 +269,7 @@ mod tests {
         let endpoint = format!("http://{}", listener.local_addr().expect("address"));
         let temporary = tempfile::tempdir().expect("tier");
         let mut tier = LocalTier::open(temporary.path(), 1024, false).expect("tier");
-        let expected = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let expected = crate::codec::content_ref_from_bytes(b"hello");
         tier.put(&expected, b"hello").expect("seed local cache");
         let client = CachedClient::connect(config(endpoint), tier).expect("client");
         assert_eq!(client.get("objects/hello", &expected).await.expect("local get"), b"hello");
@@ -297,7 +297,7 @@ mod tests {
         .expect("client");
         let observation = client.put("objects/live-roundtrip", b"live").await.expect("put");
         assert_eq!(observation.bytes, 4);
-        let expected = crate::preserves_rail::content_ref_from_bytes(b"live");
+        let expected = crate::codec::content_ref_from_bytes(b"live");
         client.evict_local(&expected).expect("force remote roundtrip");
         assert_eq!(client.get("objects/live-roundtrip", &expected).await.expect("get"), b"live");
     }
@@ -308,7 +308,7 @@ mod tests {
         let tier = LocalTier::open(temporary.path(), 1024, false).expect("tier");
         let endpoint = server(vec![b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello"]).await;
         let mut client = CachedClient::connect(config(endpoint), tier).expect("client");
-        let expected = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let expected = crate::codec::content_ref_from_bytes(b"hello");
         let mut recorder = LatencyRecorder::default();
         recorder
             .record(&client.get_timed("objects/hello", &expected).await.expect("remote"))
@@ -329,7 +329,7 @@ mod tests {
         let tier = LocalTier::open(temporary.path(), 1024, false).expect("tier");
         let endpoint = server(vec![b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nwrong"]).await;
         let mut client = CachedClient::connect(config(endpoint), tier).expect("client");
-        let expected = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let expected = crate::codec::content_ref_from_bytes(b"hello");
         assert!(client.get_and_cache("objects/hello", &expected).await.is_err());
         assert!(client.tier.get(&expected).expect("tier").is_none());
     }
@@ -338,11 +338,11 @@ mod tests {
     async fn cold_get_at_capacity_is_verified_remote_only() {
         let temporary = tempfile::tempdir().expect("tier");
         let mut tier = LocalTier::open(temporary.path(), 5, false).expect("tier");
-        let first = crate::preserves_rail::content_ref_from_bytes(b"first");
+        let first = crate::codec::content_ref_from_bytes(b"first");
         tier.put(&first, b"first").expect("fill tier");
         let endpoint = server(vec![b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello"]).await;
         let mut client = CachedClient::connect(config(endpoint), tier).expect("client");
-        let second = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let second = crate::codec::content_ref_from_bytes(b"hello");
         assert_eq!(client.get_and_cache("objects/second", &second).await.expect("cold get"), b"hello");
         assert_eq!(client.local_tier_bytes(), 5);
         assert!(client.contains(&first).expect("first resident"));

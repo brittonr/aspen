@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn encode_log_record(record: &LogRecord) -> crate::error::Result<Vec<u8>> {
+pub(super) fn encode_log_record(record: &LogRecord) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     push_byte(&mut bytes, encode_level(record.durability));
     push_blob(&mut bytes, record.value_ref.as_bytes())?;
@@ -14,7 +14,7 @@ pub(super) fn decode_log_record(
     profile: &DurableStateProfile,
     durable_bytes: u64,
     quota_bytes: u64,
-) -> crate::error::Result<(LogRecord, u64)> {
+) -> crate::failures::Result<(LogRecord, u64)> {
     let mut cursor = ByteCursor::new(bytes);
     let durability = decode_level(cursor.take_byte()?)?;
     let value_ref_bytes = cursor.take_blob()?;
@@ -22,7 +22,7 @@ pub(super) fn decode_log_record(
         return Err(adapter_validation_error("restore", &[DurabilityIssue::MalformedContentRef("value-ref")]));
     }
     let value_ref = std::str::from_utf8(value_ref_bytes).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("durable adapter string is not UTF-8: {error}"))
+        crate::failures::Failure::invalid_harness(format!("durable adapter string is not UTF-8: {error}"))
     })?;
     let value = cursor.take_blob()?;
     cursor.finish()?;

@@ -14,16 +14,16 @@ pub fn canonical_ebpf_window(
     window: &EbpfWindow,
     context: &ObservationContext,
     now: u64,
-) -> crate::error::Result<EbpfArtifacts> {
+) -> crate::failures::Result<EbpfArtifacts> {
     let projection = project_ebpf_window(profile, adapter, window, context, now)
-        .map_err(|_| crate::error::Failure::invalid_harness("Linux observation window denied"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("Linux observation window denied"))?;
     let mut samples = Vec::with_capacity(projection.samples.len());
     for sample in &projection.samples {
         let descriptor = adapter
             .mappings
             .iter()
             .find(|mapping| mapping.descriptor.descriptor_ref == sample.descriptor_ref)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("Linux observation descriptor missing"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("Linux observation descriptor missing"))?;
         let seed = metric_sample(profile, &descriptor.descriptor, sample, now)?;
         let mut canonical = seed.artifact;
         canonical.sample_ref = seed.artifact_ref;

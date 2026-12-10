@@ -35,12 +35,11 @@ pub(super) fn build(
         installation_ref,
         bindings,
     })?;
-    let authority =
-        molten::preserves_rail::record("collaboration-native-authority-v1", vec![molten::preserves_rail::string(
-            "operator-scope-authority",
-        )]);
+    let authority = molten::codec::record("collaboration-native-authority-v1", vec![molten::codec::string(
+        "operator-scope-authority",
+    )]);
     let bytes = molten::collaboration_scope::native_runtime::encode(&input, &authority)?;
-    let runtime_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let runtime_ref = molten::codec::content_ref_from_bytes(&bytes);
     source.root.write_new(&molten::node_state::RelativePath::parse(super::RUNTIME)?, &bytes)?;
     let effects = effects(service, &manifest, &input, runtime_ref)?;
     Ok((input, effects))
@@ -48,8 +47,8 @@ pub(super) fn build(
 
 /// The declared cohort's exact membership identity.
 fn membership(cohort: &super::transport::Cohort) -> super::Result<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("collaboration-native-membership-v1", vec![
-        molten::preserves_rail::sequence(cohort.nodes.iter().map(molten::preserves_rail::string).collect()),
+    molten::codec::canonical_hash(&molten::codec::record("collaboration-native-membership-v1", vec![
+        molten::codec::sequence(cohort.nodes.iter().map(molten::codec::string).collect()),
     ]))
     .map_err(Into::into)
 }
@@ -59,16 +58,16 @@ fn installation(
     manifest: &molten::system_extension::AdmittedManifest,
     service: &molten::node_service_host::codec::ExtensionInput,
 ) -> super::Result<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("collaboration-installation-v1", vec![
-        molten::preserves_rail::string(super::SERVICE),
-        molten::preserves_rail::string(manifest.manifest_ref()),
-        molten::preserves_rail::u64_value(1),
-        molten::preserves_rail::u64_value(service.manifest.resources.max_inflight_bytes),
-        molten::preserves_rail::sequence(
+    molten::codec::canonical_hash(&molten::codec::record("collaboration-installation-v1", vec![
+        molten::codec::string(super::SERVICE),
+        molten::codec::string(manifest.manifest_ref()),
+        molten::codec::u64_value(1),
+        molten::codec::u64_value(service.manifest.resources.max_inflight_bytes),
+        molten::codec::sequence(
             manifest
                 .required_port_bindings()
                 .iter()
-                .map(|binding| molten::preserves_rail::string(&binding.binding_ref))
+                .map(|binding| molten::codec::string(&binding.binding_ref))
                 .collect(),
         ),
     ]))
@@ -211,15 +210,13 @@ fn replica(
 ) -> super::Result<molten::live_reliability::service::Replica> {
     let transport = mechanisms.transport.clone().into_profile()?;
     let protocol = mechanisms.protocol.clone().into_descriptor(&transport)?;
-    let protocol_ref = molten::preserves_rail::canonical_hash(&molten::preserves_rail::record(
-        "collaboration-native-protocol-v1",
-        vec![
-            molten::preserves_rail::string(&protocol.protocol_id),
-            molten::preserves_rail::string(&protocol.version),
-            molten::preserves_rail::string(&protocol.alpn),
-            molten::preserves_rail::u64_value(protocol.generation),
-        ],
-    ))?;
+    let protocol_ref =
+        molten::codec::canonical_hash(&molten::codec::record("collaboration-native-protocol-v1", vec![
+            molten::codec::string(&protocol.protocol_id),
+            molten::codec::string(&protocol.version),
+            molten::codec::string(&protocol.alpn),
+            molten::codec::u64_value(protocol.generation),
+        ]))?;
     let time = mechanisms.time.clone().into_descriptor()?;
     let durability = mechanisms.durable.clone().into_profile()?;
     let mut profile = molten::live_reliability::service::Replica {

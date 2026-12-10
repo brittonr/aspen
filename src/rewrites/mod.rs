@@ -5,8 +5,8 @@ type CompoundClass = preserves::CompoundClass;
 type Record<T> = preserves::Record<T>;
 type Value<T> = preserves::Value<T>;
 type ValueClass = preserves::ValueClass;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
+type MoltenError = crate::failures::Failure;
+type Result<T> = crate::failures::Result<T>;
 
 use preserves::ValueImpl;
 
@@ -43,35 +43,35 @@ pub use self::preview::preview;
 pub use self::upgrade::apply_with_upgrade_plan;
 
 fn bool_value(value: bool) -> IoValue {
-    crate::preserves_rail::bool_value(value)
+    crate::codec::bool_value(value)
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 const MAX_REWRITE_ITEMS: usize = 4_096;

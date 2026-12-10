@@ -45,20 +45,18 @@ impl Replay {
         }
         crate::system_extension::admit_callback_value(input.record, super::super::HOST_PAYLOAD_BYTES)
             .map_err(|_| super::super::invalid("component host replay record identity is stale"))?;
-        let record =
-            crate::preserves_rail::parse_canonical_bytes(&input.record.bytes).map_err(super::super::convert)?;
-        let fields = crate::preserves_rail::simple_record_fields(&record, "component-host-completion-v1", 8)
+        let record = crate::codec::parse_canonical_bytes(&input.record.bytes).map_err(super::super::convert)?;
+        let fields = crate::codec::simple_record_fields(&record, "component-host-completion-v1", 8)
             .map_err(super::super::convert)?;
-        let intent = crate::preserves_rail::required_content_ref(&fields[6], "component host replay intent")
+        let intent = crate::codec::required_content_ref(&fields[6], "component host replay intent")
             .map_err(super::super::convert)?;
         let response = super::super::decode_host_response(input.response_bytes, &request)?;
         if !response.response().evidence_refs.iter().any(|reference| reference == intent.as_str()) {
             return Err(super::super::invalid("component host replay response names another intent"));
         }
-        let response_ref = crate::preserves_rail::content_ref_from_bytes(input.response_bytes);
+        let response_ref = crate::codec::content_ref_from_bytes(input.response_bytes);
         let expected = completion(&self.session, &request, &response_ref, intent.as_str())?;
-        if crate::preserves_rail::canonical_hash(&expected).map_err(super::super::convert)? != input.expected_record_ref
-        {
+        if crate::codec::canonical_hash(&expected).map_err(super::super::convert)? != input.expected_record_ref {
             return Err(super::super::invalid("component host replay scope, lifecycle, request or response diverged"));
         }
         Ok(response)
@@ -71,19 +69,15 @@ pub(super) fn completion(
     response_ref: &str,
     intent_ref: &str,
 ) -> super::Result<preserves::IOValue> {
-    Ok(crate::preserves_rail::record("component-host-completion-v1", vec![
+    Ok(crate::codec::record("component-host-completion-v1", vec![
         super::context::scope_value(&session.scope),
-        crate::preserves_rail::u64_value(session.generation),
-        crate::preserves_rail::u64_value(session.incarnation),
-        crate::preserves_rail::u64_value(request.sequence()),
-        crate::preserves_rail::string(request.request_ref()),
-        crate::preserves_rail::string(response_ref),
-        crate::preserves_rail::string(intent_ref),
-        crate::preserves_rail::string(super::context::recording_ref(
-            &session.scope,
-            session.generation,
-            session.incarnation,
-        )?),
+        crate::codec::u64_value(session.generation),
+        crate::codec::u64_value(session.incarnation),
+        crate::codec::u64_value(request.sequence()),
+        crate::codec::string(request.request_ref()),
+        crate::codec::string(response_ref),
+        crate::codec::string(intent_ref),
+        crate::codec::string(super::context::recording_ref(&session.scope, session.generation, session.incarnation)?),
     ]))
 }
 
@@ -91,8 +85,8 @@ pub(super) fn entry(
     scope: &super::Scope,
     request: &super::super::HostRequest,
     response_ref: String,
-) -> crate::deterministic_replay::EffectLogEntry {
-    crate::deterministic_replay::EffectLogEntry {
+) -> crate::playback::EffectLogEntry {
+    crate::playback::EffectLogEntry {
         sequence: request.sequence(),
         effect_kind: "blob-get".to_string(),
         run_identity_ref: scope.run_ref.clone(),

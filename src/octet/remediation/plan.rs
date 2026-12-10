@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn remediation_plan_value(input: &PlanValueInput<'_>) -> IoValue {
     record("octet-remediation-plan-v1", vec![
-        string(crate::preserves_rail::OCTET_REMEDIATION_PLAN_SCHEMA),
+        string(crate::codec::OCTET_REMEDIATION_PLAN_SCHEMA),
         record("workspace", vec![run_metrics_value(input.workspace)]),
         record("lib", vec![optional_run_metrics_value(input.lib_metrics)]),
         record("focused-object-corpus", vec![optional_object_corpus_value(input.focused_object_corpus)]),

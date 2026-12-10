@@ -6,7 +6,7 @@ use molten_catalog_upgrades_core::*;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-type Rail = crate::preserves_rail::BoundarySchemaSpec;
+type Rail = crate::codec::BoundarySchemaSpec;
 
 fn token(label: &str) -> String {
     molten_preserves_core::build::content_ref_from_bytes(label.as_bytes())
@@ -68,22 +68,20 @@ fn kernel_outcome(
     check: fn(&PackedValue) -> molten_catalog_upgrades_core::failure::Result<()>,
     value: &PackedValue,
 ) -> Result<(), String> {
-    check(value).map_err(|error| crate::error::Failure::from_kernel(error).to_string())
+    check(value).map_err(|error| crate::failures::Failure::from_kernel(error).to_string())
 }
 
 fn rail_outcome(spec: &Rail, value: &PackedValue) -> Result<(), String> {
-    let io = crate::preserves_rail::iovalue_from_packed(value).expect("value as IOValue");
-    crate::preserves_rail::validate_boundary_schema(&io, spec)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    let io = crate::codec::iovalue_from_packed(value).expect("value as IOValue");
+    crate::codec::validate_boundary_schema(&io, spec).map(|_| ()).map_err(|error| error.to_string())
 }
 
 fn contract_value() -> PackedValue {
-    super::fixtures::storage_contract(plugin::PLUGIN_PROFILE_PRODUCTION, "1.0.0").value
+    super::fixtures::storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0").value
 }
 
 fn receipt_value() -> PackedValue {
-    let contract = super::fixtures::storage_contract(plugin::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
+    let contract = super::fixtures::storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
     let manifest_value = super::fixtures::manifest_value_with_refs(core::slice::from_ref(&contract.contract_ref));
     super::fixtures::grant_hostcall_value(&manifest_value, &contract)
 }
@@ -116,18 +114,18 @@ fn assert_same_frame(
 #[test]
 fn kernel_frames_use_the_rail_schema_refs() {
     let rail = [
-        crate::preserves_rail::boundary_schema_ref(&crate::preserves_rail::PLUGIN_HOSTCALL_RECEIPT_BOUNDARY_SCHEMA),
-        crate::preserves_rail::boundary_schema_ref(&crate::preserves_rail::PLUGIN_EXTENSION_CONTRACT_BOUNDARY_SCHEMA),
+        crate::codec::boundary_schema_ref(&crate::codec::PLUGIN_HOSTCALL_RECEIPT_BOUNDARY_SCHEMA),
+        crate::codec::boundary_schema_ref(&crate::codec::PLUGIN_EXTENSION_CONTRACT_BOUNDARY_SCHEMA),
     ]
     .map(|reference| reference.expect("rail schema ref").as_str().to_owned());
-    assert_eq!(plugin::border::schema_refs(), rail);
+    assert_eq!(extension::border::schema_refs(), rail);
 }
 
 #[test]
 fn hostcall_receipt_frame_matches_the_rail() {
     let value = receipt_value();
-    let spec = &crate::preserves_rail::PLUGIN_HOSTCALL_RECEIPT_BOUNDARY_SCHEMA;
-    let denials = assert_same_frame(&value, spec, plugin::border::check_hostcall_receipt, &[]);
+    let spec = &crate::codec::PLUGIN_HOSTCALL_RECEIPT_BOUNDARY_SCHEMA;
+    let denials = assert_same_frame(&value, spec, extension::border::check_hostcall_receipt, &[]);
     assert!(denials > 200, "only {denials} mutations were denied");
 }
 
@@ -162,8 +160,8 @@ fn descriptor_mutations(contract: &PackedValue) -> Vec<(usize, PackedValue)> {
 #[test]
 fn contract_frame_matches_the_rail() {
     let value = contract_value();
-    let spec = &crate::preserves_rail::PLUGIN_EXTENSION_CONTRACT_BOUNDARY_SCHEMA;
+    let spec = &crate::codec::PLUGIN_EXTENSION_CONTRACT_BOUNDARY_SCHEMA;
     let extra = descriptor_mutations(&value);
-    let denials = assert_same_frame(&value, spec, plugin::border::check_contract, &extra);
+    let denials = assert_same_frame(&value, spec, extension::border::check_contract, &extra);
     assert!(denials > 200, "only {denials} mutations were denied");
 }

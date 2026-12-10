@@ -4,7 +4,7 @@ use molten_catalog_upgrades_core::*;
 use molten_preserves_core::model::*;
 
 pub(super) fn test_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn temp_dir(label: &str) -> std::path::PathBuf {
@@ -19,7 +19,7 @@ pub(super) fn temp_dir(label: &str) -> std::path::PathBuf {
     dir
 }
 
-pub(super) fn storage_contract(profile: &str, version: &str) -> plugin::PluginContract {
+pub(super) fn storage_contract(profile: &str, version: &str) -> extension::PluginContract {
     let refs = [
         "storage-read-authority",
         "storage-resource",
@@ -34,7 +34,7 @@ pub(super) fn storage_contract(profile: &str, version: &str) -> plugin::PluginCo
         "storage-output-schema",
     ]
     .map(test_ref);
-    let descriptor = plugin::PluginHostcallDescriptorInput {
+    let descriptor = extension::PluginHostcallDescriptorInput {
         operation: "storage.read",
         descriptor_ref: &descriptor_ref,
         input_schema_ref: &input_schema_ref,
@@ -51,33 +51,33 @@ pub(super) fn storage_contract(profile: &str, version: &str) -> plugin::PluginCo
         "extension-property-suite",
     ]
     .map(test_ref);
-    let value = plugin::plugin_contract_value(&plugin::PluginContractInput {
+    let value = extension::plugin_contract_value(&extension::PluginContractInput {
         extension_id: "plugin-extension:storage",
         version,
-        compatible_host_abi: plugin::PLUGIN_HOST_ABI_VERSION,
+        compatible_host_abi: extension::PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &["start".to_owned(), "health".to_owned()],
         hostcall_descriptors: &[descriptor],
-        conformance: plugin::PluginConformanceInput {
+        conformance: extension::PluginConformanceInput {
             positive_suite_ref: &positive,
             negative_suite_ref: &negative,
             property_suite_ref: &property,
         },
         policy_refs: &[test_ref("extension-policy")],
         supply_chain_refs: &[test_ref("extension-supply")],
-        production_profile: profile == plugin::PLUGIN_PROFILE_PRODUCTION,
+        production_profile: profile == extension::PLUGIN_PROFILE_PRODUCTION,
     })
     .expect("contract value");
-    plugin::parse_plugin_contract(&value).expect("parse contract")
+    extension::parse_plugin_contract(&value).expect("parse contract")
 }
 
 pub(super) fn manifest_value_with_refs(extension_contract_refs: &[String]) -> PackedValue {
-    plugin::plugin_manifest_value(&plugin::PluginManifestInput {
+    extension::plugin_manifest_value(&extension::PluginManifestInput {
         plugin_id: "plugin:extension",
         artifact_ref: &test_ref("extension-artifact"),
-        abi: plugin::PLUGIN_HOST_ABI_VERSION,
+        abi: extension::PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &["start".to_owned(), "health".to_owned(), "remove".to_owned()],
         effect_manifest_refs: &[test_ref("effect-extension")],
-        hostcall_refs: &[plugin::storage_read_hostcall_ref()],
+        hostcall_refs: &[extension::storage_read_hostcall_ref()],
         schema_refs: &[test_ref("schema")],
         policy_refs: &[test_ref("policy")],
         resource_refs: &[test_ref("resource")],
@@ -87,9 +87,12 @@ pub(super) fn manifest_value_with_refs(extension_contract_refs: &[String]) -> Pa
     .expect("manifest with contract refs")
 }
 
-fn grant(manifest: &plugin::PluginManifest, contract: &plugin::PluginContract) -> plugin::PluginCapabilityGrant {
+fn grant(
+    manifest: &extension::PluginManifest,
+    contract: &extension::PluginContract,
+) -> extension::PluginCapabilityGrant {
     let descriptor = &contract.hostcall_descriptors[0];
-    let value = plugin::plugin_capability_grant_value(&plugin::PluginCapabilityGrantInput {
+    let value = extension::plugin_capability_grant_value(&extension::PluginCapabilityGrantInput {
         plugin_ref: &manifest.plugin_ref,
         plugin_id: &manifest.plugin_id,
         manifest_ref: &manifest.manifest_ref,
@@ -105,7 +108,7 @@ fn grant(manifest: &plugin::PluginManifest, contract: &plugin::PluginContract) -
         policy_refs: &manifest.policy_refs,
         issuer_ref: &test_ref("grant-issuer"),
         proof_refs: &[test_ref("grant-proof")],
-        attenuation: plugin::PluginCapabilityGrantAttenuationInput {
+        attenuation: extension::PluginCapabilityGrantAttenuationInput {
             delegated_scope: &descriptor.resource_refs[0],
             current_delegation_depth: 0,
             max_delegation_depth: 2,
@@ -118,14 +121,14 @@ fn grant(manifest: &plugin::PluginManifest, contract: &plugin::PluginContract) -
         replay_class: &descriptor.replay_class,
     })
     .expect("grant value");
-    plugin::parse_plugin_capability_grant(&value).expect("parse grant")
+    extension::parse_plugin_capability_grant(&value).expect("parse grant")
 }
 
 /// A passing contract hostcall receipt with a matching grant.
-pub(super) fn grant_hostcall_value(manifest_value: &PackedValue, contract: &plugin::PluginContract) -> PackedValue {
-    let manifest = plugin::parse_plugin_manifest(manifest_value).expect("manifest");
+pub(super) fn grant_hostcall_value(manifest_value: &PackedValue, contract: &extension::PluginContract) -> PackedValue {
+    let manifest = extension::parse_plugin_manifest(manifest_value).expect("manifest");
     let descriptor = &contract.hostcall_descriptors[0];
-    plugin::plugin_hostcall_receipt_value(&plugin::HostcallReceiptInput {
+    extension::plugin_hostcall_receipt_value(&extension::HostcallReceiptInput {
         manifest_value,
         operation: &descriptor.operation,
         hostcall_ref: &descriptor.descriptor_ref,
@@ -137,7 +140,7 @@ pub(super) fn grant_hostcall_value(manifest_value: &PackedValue, contract: &plug
         extension_contracts: core::slice::from_ref(contract),
         input_schema_ref: Some(&descriptor.input_schema_ref),
         output_schema_ref: Some(&descriptor.output_schema_ref),
-        evaluation_turn: plugin::PLUGIN_INITIAL_TURN,
+        evaluation_turn: extension::PLUGIN_INITIAL_TURN,
     })
     .expect("hostcall with grant")
 }

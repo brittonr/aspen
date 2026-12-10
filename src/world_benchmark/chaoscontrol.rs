@@ -2,8 +2,8 @@ use chaoscontrol_snapshot_descriptor::SnapshotDescriptor;
 use chaoscontrol_snapshot_descriptor::validate_descriptor;
 use molten_core::world_benchmark::*;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChaosControlSnapshotSharingObservation {
@@ -50,7 +50,7 @@ pub fn instrument_chaoscontrol_snapshot(
     descriptor: &SnapshotDescriptor,
     observation: &ChaosControlSnapshotSharingObservation,
 ) -> Result<ChaosControlSnapshotBenchmarkObservation> {
-    crate::preserves_rail::validate_content_ref(&observation.observation_ref)
+    crate::codec::validate_content_ref(&observation.observation_ref)
         .map_err(|_| Failure::invalid_harness("ChaosControl sharing observation ref is invalid"))?;
     if observation.page_size_bytes == 0 || !descriptor.topology.memory_bytes.is_multiple_of(observation.page_size_bytes)
     {

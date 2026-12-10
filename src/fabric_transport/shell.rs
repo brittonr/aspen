@@ -13,10 +13,10 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric::FabricPortError;
 use crate::fabric::FabricPortResult;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 // r[impl molten.modularity.fabric_boundary.shell]
 
@@ -44,7 +44,7 @@ impl<A: TransportCommandShell> RegisteredTransportEffectPort<A> {
     }
 
     pub fn register(&mut self, request_ref: String, command: TransportCommand) -> Result<()> {
-        crate::preserves_rail::validate_content_ref(&request_ref)?;
+        crate::codec::validate_content_ref(&request_ref)?;
         if self.requests.insert(request_ref.clone(), command).is_some() {
             return Err(Failure::invalid_harness(format!("transport request {request_ref} is already registered")));
         }

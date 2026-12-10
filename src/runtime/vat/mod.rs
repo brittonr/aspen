@@ -72,7 +72,7 @@ use self::types::string;
 use self::types::to_text;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 
 #[cfg(test)]
 mod tests;

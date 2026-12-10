@@ -3,7 +3,7 @@ pub(super) async fn notify_followers(
     node_a: &mut super::super::Node,
     node_b: &mut super::super::Node,
     node_c: &mut super::super::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let session_b = node_b.session_ref.clone();
     let session_c = node_c.session_ref.clone();
     let heartbeat = node_a.service.handle_event(crate::fabric_consistency::raft::ReplicaEvent::HeartbeatTimeout);

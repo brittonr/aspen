@@ -150,17 +150,17 @@ pub fn read_idempotency_receipt(root: &std::path::Path, receipt_ref: &str) -> Re
     let Some(bytes) = table.get(receipt_ref).map_err(store_error)? else {
         return Err(MoltenError::invalid_harness(format!("unknown delivery idempotency receipt {receipt_ref}")));
     };
-    crate::preserves_rail::parse_canonical_bytes(bytes.value())
+    crate::codec::parse_canonical_bytes(bytes.value())
 }
 
 pub fn retry_receipt_value(operation: &OperationId, window: &Window, diagnostics: &[String]) -> Result<IoValue> {
     validate_diagnostics(diagnostics)?;
     Ok(record("retry-receipt-v1", vec![
-        string(crate::preserves_rail::DELIVERY_RETRY_RECEIPT_SCHEMA),
+        string(crate::codec::DELIVERY_RETRY_RECEIPT_SCHEMA),
         record("operation", vec![string(&operation.operation_ref)]),
         record("scope", vec![string(&operation.scope_ref)]),
         record("window", vec![string(&window.window_ref)]),
-        record("retry-after-sequence", vec![crate::preserves_rail::u64_value(window.next_sequence)]),
+        record("retry-after-sequence", vec![crate::codec::u64_value(window.next_sequence)]),
         record("diagnostics", vec![strings_sequence(diagnostics)]),
         checks_value(&[("retry-before-side-effects", "pass"), ("sequence-window-bound", "pass")]),
     ]))
@@ -172,7 +172,7 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
         .ok_or_else(|| MoltenError::invalid_harness("expected <delivery-idempotency-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
-        crate::preserves_rail::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA,
+        crate::codec::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA,
         "delivery idempotency receipt schema",
     )?;
     let decision = record_string(&fields[1], "decision")?;
@@ -181,7 +181,7 @@ pub fn parse_receipt(value: &IoValue) -> Result<Receipt> {
     validate_side_effect(&side_effect)?;
     require_check(&parse_checks(&fields[9])?, "dedup-before-commit", "delivery idempotency receipt")?;
     Ok(Receipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         operation_ref: record_ref(&fields[2], "operation")?,
         scope_ref: record_ref(&fields[3], "scope")?,
@@ -198,10 +198,10 @@ pub fn parse_dedup_entry(value: &IoValue) -> Result<DedupEntry> {
     let fields = value
         .collect_simple_record("dedup-entry-v1", Some(13))
         .ok_or_else(|| MoltenError::invalid_harness("expected <dedup-entry-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::DELIVERY_DEDUP_ENTRY_SCHEMA, "delivery dedup entry schema")?;
+    require_schema(&fields[0], crate::codec::DELIVERY_DEDUP_ENTRY_SCHEMA, "delivery dedup entry schema")?;
     require_check(&parse_checks(&fields[12])?, "first-receipt-bound", "delivery dedup entry")?;
     Ok(DedupEntry {
-        entry_ref: crate::preserves_rail::canonical_hash(value)?,
+        entry_ref: crate::codec::canonical_hash(value)?,
         dedup_key: record_ref(&fields[1], "dedup-key")?,
         operation_ref: record_ref(&fields[2], "operation")?,
         scope_ref: record_ref(&fields[3], "scope")?,
@@ -264,15 +264,11 @@ pub fn summary(value: &IoValue) -> Result<String> {
         ));
     }
     if let Some(fields) = value.collect_simple_record("retry-receipt-v1", Some(7)) {
-        require_schema(
-            &fields[0],
-            crate::preserves_rail::DELIVERY_RETRY_RECEIPT_SCHEMA,
-            "delivery retry receipt schema",
-        )?;
+        require_schema(&fields[0], crate::codec::DELIVERY_RETRY_RECEIPT_SCHEMA, "delivery retry receipt schema")?;
         require_check(&parse_checks(&fields[6])?, "retry-before-side-effects", "delivery retry receipt")?;
         return Ok(format!(
             "delivery retry receipt ref={} operation={} scope={} retry_after_sequence={} diagnostics={}",
-            crate::preserves_rail::canonical_hash(value)?,
+            crate::codec::canonical_hash(value)?,
             record_ref(&fields[1], "operation")?,
             record_ref(&fields[2], "scope")?,
             record_u64(&fields[4], "retry-after-sequence")?,

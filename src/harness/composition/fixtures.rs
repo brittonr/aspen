@@ -24,7 +24,7 @@ pub(crate) fn idle_usage() -> ResourceUsage {
     }
 }
 
-pub(crate) fn running_state() -> Result<LifecycleState, crate::error::Failure> {
+pub(crate) fn running_state() -> Result<LifecycleState, crate::failures::Failure> {
     let installed = plan_lifecycle_transition(
         &LifecycleState::absent(),
         &LifecycleEvent::simple(
@@ -35,7 +35,7 @@ pub(crate) fn running_state() -> Result<LifecycleState, crate::error::Failure> {
         idle_usage(),
         MAX_RESTART_ATTEMPTS,
     )
-    .map_err(|issues| crate::error::Failure::invalid_harness(format!("install denied: {issues:?}")))?;
+    .map_err(|issues| crate::failures::Failure::invalid_harness(format!("install denied: {issues:?}")))?;
     let mut state = installed;
     for kind in [
         LifecycleEventKind::Admit,
@@ -50,7 +50,7 @@ pub(crate) fn running_state() -> Result<LifecycleState, crate::error::Failure> {
             idle_usage(),
             MAX_RESTART_ATTEMPTS,
         )
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("transition denied: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("transition denied: {issues:?}")))?;
     }
     Ok(state)
 }
@@ -66,30 +66,30 @@ pub(crate) fn failure_event(state: &LifecycleState) -> LifecycleEvent {
     }
 }
 
-pub(crate) fn restart(state: &LifecycleState) -> Result<LifecycleState, crate::error::Failure> {
+pub(crate) fn restart(state: &LifecycleState) -> Result<LifecycleState, crate::failures::Failure> {
     let failed = plan_lifecycle_transition(state, &failure_event(state), idle_usage(), MAX_RESTART_ATTEMPTS)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("the member fails: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the member fails: {issues:?}")))?;
     let restarting = plan_lifecycle_transition(
         &failed,
         &LifecycleEvent::simple(LifecycleEventKind::BeginRestart, state.generation, state.incarnation),
         idle_usage(),
         MAX_RESTART_ATTEMPTS,
     )
-    .map_err(|issues| crate::error::Failure::invalid_harness(format!("the member restarts: {issues:?}")))?;
+    .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the member restarts: {issues:?}")))?;
     let starting = plan_lifecycle_transition(
         &restarting,
         &LifecycleEvent::simple(LifecycleEventKind::BeginStart, state.generation, restarting.incarnation),
         idle_usage(),
         MAX_RESTART_ATTEMPTS,
     )
-    .map_err(|issues| crate::error::Failure::invalid_harness(format!("the member starts: {issues:?}")))?;
+    .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the member starts: {issues:?}")))?;
     plan_lifecycle_transition(
         &starting,
         &LifecycleEvent::simple(LifecycleEventKind::StartSucceeded, state.generation, starting.incarnation),
         idle_usage(),
         MAX_RESTART_ATTEMPTS,
     )
-    .map_err(|issues| crate::error::Failure::invalid_harness(format!("the member runs again: {issues:?}")))
+    .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the member runs again: {issues:?}")))
 }
 
 pub(crate) fn facade_state(phase: &str, incarnation: u64) -> FacadeRuntimeState {

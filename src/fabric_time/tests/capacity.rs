@@ -20,7 +20,7 @@ impl EffectPort for RecordingEffects {
             return Err(crate::fabric::FabricPortError::capability("injected allocation failure"));
         }
         if let Some(error) = self.failures.get(&reservation.job_id) {
-            if error.class() == crate::error::FailureClass::UncertainExternalOutcome {
+            if error.class() == crate::failures::FailureClass::UncertainExternalOutcome {
                 self.uncertain.push(reservation.job_id.clone());
             }
             return Err(error.clone());
@@ -197,7 +197,7 @@ pub(super) fn a_later_batch_item_failure_keeps_earlier_allocations_committed() {
             request("job-c", 1, 512),
         ]))
         .expect_err("second item fails");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::CapabilityUnavailable), "{error}");
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::CapabilityUnavailable), "{error}");
     assert!(error.to_string().contains("reservation allocation failed for job-b"), "{error}");
     assert_eq!(runtime.effects_mut().allocated, vec!["job-a".to_string()], "the batch stops at the failed item");
     assert_eq!(runtime.state().pool.reserved_units, 2, "item 1 stays committed");
@@ -234,8 +234,8 @@ pub(super) fn an_uncertain_batch_allocation_keeps_its_class_and_holds_capacity_u
             request("job-c", 1, 512),
         ]))
         .expect_err("uncertain allocation");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::UncertainExternalOutcome), "{error}");
-    assert!(!matches!(error, crate::error::Failure::InvalidHarness(_)));
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::UncertainExternalOutcome), "{error}");
+    assert!(!matches!(error, crate::failures::Failure::InvalidHarness(_)));
     assert_eq!(runtime.effects_mut().allocated, vec!["job-a".to_string()]);
     assert_eq!(runtime.effects_mut().uncertain, vec!["job-b".to_string()]);
     assert_eq!(runtime.state().pool.reserved_units, 3, "uncertain capacity stays held");
@@ -269,7 +269,7 @@ pub(super) fn a_definite_single_allocation_failure_keeps_its_port_class() {
         .insert("job-a".to_string(), crate::fabric::FabricPortError::transport("adapter unreachable"));
     let mut runtime = Owner::new(state(), effects);
     let error = runtime.reserve(&request("job-a", 1, 512)).expect_err("allocation failure");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::TransportFailure));
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::TransportFailure));
     assert_eq!(runtime.state().pool.reserved_units, 0);
     assert!(runtime.state().reservations.is_empty());
 }

@@ -1,4 +1,4 @@
-type Result<T> = molten::error::Result<T>;
+type Result<T> = molten::failures::Result<T>;
 
 pub(crate) struct Items<T> {
     values: Vec<T>,
@@ -17,7 +17,7 @@ impl<T> Items<T> {
 
     pub(crate) fn push(&mut self, value: T) -> Result<()> {
         if self.values.len() >= self.maximum {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "{} count exceeds {}",
                 self.label, self.maximum
             )));
@@ -46,9 +46,9 @@ impl<T: PartialEq> Items<T> {
 
 pub(crate) fn install(args: super::command::base::Install) -> Result<()> {
     let value = super::io::read_preserves_file(&args.dag)?;
-    let installed = molten::job_dag::install_job_dag(&args.registry, &value)?;
+    let installed = molten::workload::install_job_dag(&args.registry, &value)?;
     if let Some(path) = args.artifact_out.as_ref() {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&value)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&value)?)?;
     }
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &installed.receipt_value)?;
     println!(
@@ -62,17 +62,17 @@ pub(crate) fn install(args: super::command::base::Install) -> Result<()> {
 }
 
 pub(crate) fn show(args: super::command::base::Show) -> Result<()> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(&args.registry, &args.job)?;
-    println!("{}", molten::job_dag::dag_summary(&dag));
-    println!("{}", molten::preserves_rail::to_text(&dag.value)?);
+    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    println!("{}", molten::workload::dag_summary(&dag));
+    println!("{}", molten::codec::to_text(&dag.value)?);
     Ok(())
 }
 
 pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
     let request = args.output_request.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.registry.join("job-chunks"));
-    let run = molten::job_dag::run_job_dag(&dag, &molten::job_dag::JobRunOptions {
+    let run = molten::workload::run_job_dag(&dag, &molten::workload::JobRunOptions {
         registry_root: &args.registry,
         storage_root: &args.storage,
         cache_root: &args.cache,
@@ -80,7 +80,7 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
         ledger_root: args.ledger.as_deref(),
         output_request: request,
     })?;
-    let output_text = molten::preserves_rail::to_text(&run.output_value)?;
+    let output_text = molten::codec::to_text(&run.output_value)?;
     super::io::write_optional_output(args.out.as_ref(), &output_text)?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job receipt", &run.receipt_value)?;
     eprintln!(
@@ -94,9 +94,9 @@ pub(crate) fn run(args: super::command::base::Run) -> Result<()> {
 }
 
 pub(crate) fn plan(args: super::command::base::Plan) -> Result<()> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
     let request = args.output_request.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
-    let plan = molten::job_dag::plan_job_dag(&dag, request.as_ref())?;
+    let plan = molten::workload::plan_job_dag(&dag, request.as_ref())?;
     super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job plan receipt", &plan.receipt_value)?;
     eprintln!("job plan ok job={} plan={} stages={}", plan.job_ref, plan.plan_ref, plan.stage_order.len());
@@ -104,9 +104,9 @@ pub(crate) fn plan(args: super::command::base::Plan) -> Result<()> {
 }
 
 pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
     let request = args.output_request.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
-    let profile = molten::job_dag::profile_job_dag(&dag, request.as_ref(), args.cache.as_deref())?;
+    let profile = molten::workload::profile_job_dag(&dag, request.as_ref(), args.cache.as_deref())?;
     super::io::emit_job_analysis(&profile.value, args.out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job profile receipt", &profile.receipt_value)?;
     eprintln!(
@@ -117,9 +117,9 @@ pub(crate) fn profile(args: super::command::base::Profile) -> Result<()> {
 }
 
 pub(crate) fn fusion_preview(args: super::command::base::FusionPreview) -> Result<()> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(&args.registry, &args.job)?;
+    let dag = molten::workload::read_job_dag_file_or_registry(&args.registry, &args.job)?;
     let request = args.output_request.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
-    let fusion = molten::job_dag::fusion_preview_job_dag(&dag, request.as_ref())?;
+    let fusion = molten::workload::fusion_preview_job_dag(&dag, request.as_ref())?;
     super::io::emit_job_analysis(&fusion.value, args.out.as_ref())?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "job fusion receipt", &fusion.receipt_value)?;
     eprintln!(

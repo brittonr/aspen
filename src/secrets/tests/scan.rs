@@ -11,8 +11,8 @@ type TestCase = hegel::TestCase;
 
 /// The text rule the structural scan replaced: the text form contains `<label`.
 fn text_marker(value: &IoValue) -> bool {
-    let rendered = crate::preserves_rail::to_text(value).expect("text");
-    molten_catalog_upgrades_core::secrets::SENSITIVE_RECORD_LABELS
+    let rendered = crate::codec::to_text(value).expect("text");
+    molten_catalog_upgrades_core::vault::SENSITIVE_RECORD_LABELS
         .iter()
         .any(|label| rendered.contains(&format!("<{label}")))
 }
@@ -90,7 +90,7 @@ const FRAGMENTS: [&str; 20] = [
 /// up to three fragments, including bare-symbol punctuation and quoting characters.
 fn token(tc: &TestCase) -> String {
     if tc.draw(hegel::generators::booleans()) {
-        let labels = molten_catalog_upgrades_core::secrets::SENSITIVE_RECORD_LABELS;
+        let labels = molten_catalog_upgrades_core::vault::SENSITIVE_RECORD_LABELS;
         return tc.draw(hegel::generators::sampled_from(labels)).to_string();
     }
     (0..3).map(|_| tc.draw(hegel::generators::sampled_from(FRAGMENTS.as_slice()))).collect()

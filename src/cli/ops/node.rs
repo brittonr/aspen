@@ -18,7 +18,7 @@ mod workflow;
 
 pub(crate) type Command = command::Top;
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         command::Top::Init(input) => lifecycle::init(input),
         command::Top::Run(input) => lifecycle::run(input),

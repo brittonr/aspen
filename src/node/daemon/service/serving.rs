@@ -2,7 +2,7 @@
 
 pub fn serve_control(
     input: &super::requests::ControlServeInput<'_>,
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     admit_pacing(input)?;
     serve_control_with_wait(input, &super::pacing::LiveServiceWait::open()?)
 }
@@ -15,7 +15,7 @@ pub fn serve_control(
 pub(super) fn serve_control_with_wait(
     input: &super::requests::ControlServeInput<'_>,
     wait: &dyn super::pacing::ServiceWaitPort,
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     let stop_marker = admit_pacing(input)?;
     let started_ms = wait.now_ms();
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
@@ -41,7 +41,7 @@ fn ended_early_idle(served: &super::outcomes::ControlServe, max_ticks: u64) -> b
 // r[impl molten.node.control_service_pacing]
 pub(super) fn admit_pacing(
     input: &super::requests::ControlServeInput<'_>,
-) -> crate::error::Result<Option<crate::node_state::RelativePath>> {
+) -> crate::failures::Result<Option<crate::node_state::RelativePath>> {
     super::guards::validate_service_tick_interval(input.tick_interval_ms)?;
     input.stop_marker.map(crate::node_state::RelativePath::parse).transpose()
 }
@@ -52,7 +52,7 @@ pub(super) fn serve_control_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
     wait: &dyn super::pacing::ServiceWaitPort,
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     admit_pacing(input)?;
     super::storage::validate_node_id(input.topic)?;
     super::storage::ensure_state_layout(state_root)?;
@@ -123,7 +123,7 @@ fn tick_service_run(
     startup_receipt_ref: &str,
     service_lock_ref: &str,
     wait: &dyn super::pacing::ServiceWaitPort,
-) -> crate::error::Result<ServiceRunParts> {
+) -> crate::failures::Result<ServiceRunParts> {
     let stop_marker = admit_pacing(input)?;
     let max_ticks = super::guards::validate_service_tick_limit(input.max_ticks)?;
     let max_requests_per_tick = super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
@@ -145,10 +145,10 @@ fn tick_service_run(
 fn exhausted_restart_denial(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
-    startup: &crate::node_runtime::NodeStartupReceipt,
+    startup: &crate::kernel::NodeStartupReceipt,
     supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
     inherited_supervisor_receipt_refs: &[String],
-) -> crate::error::Result<Option<super::outcomes::ControlServe>> {
+) -> crate::failures::Result<Option<super::outcomes::ControlServe>> {
     let Some(policy) = supervisor_policy else {
         return Ok(None);
     };

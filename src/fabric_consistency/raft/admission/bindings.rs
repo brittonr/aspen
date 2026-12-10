@@ -2,9 +2,9 @@ use super::*;
 
 pub(super) fn validate_port_bindings(
     mut bindings: Vec<ReplicaPortBinding>,
-) -> crate::error::Result<Vec<ReplicaPortBinding>> {
+) -> crate::failures::Result<Vec<ReplicaPortBinding>> {
     if bindings.len() != REQUIRED_REPLICA_PORTS.len() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "live Raft startup requires exactly {} admitted fabric port bindings",
             REQUIRED_REPLICA_PORTS.len()
         )));
@@ -22,14 +22,14 @@ pub(super) fn validate_port_bindings(
         )
         .map_err(super::replica_failure)?;
         if !unique.insert((binding.port_id.as_str(), binding.version.as_str())) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft startup contains a duplicate fabric port binding",
             ));
         }
     }
     for (port_id, version) in REQUIRED_REPLICA_PORTS {
         if !unique.contains(&(port_id, version)) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "live Raft startup is missing required fabric port {port_id}@{version}"
             )));
         }

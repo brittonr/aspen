@@ -122,7 +122,7 @@ pub fn evaluate_vm_shard_run(input: &NixosVmShardRunInput<'_>) -> Result<NixosVm
     Ok(NixosVmShardRunReceipt {
         decision: decision.to_string(),
         evidence_scope: evidence_scope.to_string(),
-        shard_ref: crate::preserves_rail::canonical_hash(&value)?,
+        shard_ref: crate::codec::canonical_hash(&value)?,
         derivation_ref,
         diagnostics,
         value,
@@ -162,7 +162,7 @@ pub(super) fn shard_run_value(input: &NixosVmShardRunInput<'_>, facts: &ShardFac
         record("transport", vec![sequence(facts.transport_refs.iter().map(string).collect())]),
         record("children", vec![sequence(facts.child_refs.iter().map(string).collect())]),
         record("diagnostic-logs", vec![sequence(input.diagnostic_log_refs.iter().map(string).collect())]),
-        record("unavailable", vec![crate::preserves_rail::bool_value(input.unavailable)]),
+        record("unavailable", vec![crate::codec::bool_value(input.unavailable)]),
         record("diagnostics", vec![sequence(facts.diagnostics.iter().map(string).collect())]),
         record("caveats", vec![sequence(input.caveats.iter().map(string).collect())]),
     ];
@@ -199,7 +199,7 @@ pub(super) fn shard_checks_value(facts: &ShardCheckFacts<'_>) -> IoValue {
 
 /// Canonical ref binding every shard field except the derivation ref itself.
 pub(super) fn shard_derivation_ref(fields: &[IoValue]) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&record("nixos-vm-shard-derivation-v1", vec![sequence(fields.to_vec())]))
+    crate::codec::canonical_hash(&record("nixos-vm-shard-derivation-v1", vec![sequence(fields.to_vec())]))
 }
 
 pub(super) fn observation_value(observation: &NodeObservation) -> IoValue {

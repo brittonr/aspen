@@ -81,7 +81,7 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
         closure_refs: vec![root_ref.clone(), dependency_ref.clone()],
         missing_refs: Vec::new(),
         closure_hash: digest('c'),
-        receipt_value: crate::preserves_rail::record("fixture-closure", Vec::new()),
+        receipt_value: crate::codec::record("fixture-closure", Vec::new()),
     };
     let edges = vec![crate::objects::ArtifactDependencyEdge {
         edge_ref: digest('d'),
@@ -92,7 +92,7 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
         required: true,
         scope: "runtime".to_string(),
         evidence_refs: Vec::new(),
-        value: crate::preserves_rail::record("fixture-edge", Vec::new()),
+        value: crate::codec::record("fixture-edge", Vec::new()),
     }];
     let artifact_graph = project_artifact_closure(&closure, &edges).expect("artifact projection");
     assert_eq!(artifact_graph.roots.len(), 1);
@@ -108,7 +108,7 @@ fn fixture_job_dag() -> crate::workload::JobDag {
         stage_artifact_ref: Some(digest('d')),
         input_ports: Vec::new(),
         output_ports: vec!["out".to_string()],
-        config: crate::preserves_rail::record("fixture-config", Vec::new()),
+        config: crate::codec::record("fixture-config", Vec::new()),
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
@@ -120,7 +120,7 @@ fn fixture_job_dag() -> crate::workload::JobDag {
         stage_artifact_ref: None,
         input_ports: vec!["in".to_string()],
         output_ports: Vec::new(),
-        config: crate::preserves_rail::record("fixture-config", Vec::new()),
+        config: crate::codec::record("fixture-config", Vec::new()),
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
@@ -144,7 +144,7 @@ fn fixture_job_dag() -> crate::workload::JobDag {
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
-        value: crate::preserves_rail::record("fixture-job", Vec::new()),
+        value: crate::codec::record("fixture-job", Vec::new()),
     }
 }
 

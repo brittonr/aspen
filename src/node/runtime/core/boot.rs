@@ -91,13 +91,12 @@ pub(super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInput) -> Res
     let mut validation_refs = Vec::with_capacity(input.source_gate_receipt_values.len());
     let mut diagnostics = Vec::new();
     for (index, value) in input.source_gate_receipt_values.iter().enumerate() {
-        let validation =
-            crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
-                consumer: "node-startup".to_string(),
-                subject_ref: config_ref.to_string(),
-                receipt_value: Some(value.clone()),
-                source_scope: Vec::new(),
-            })?;
+        let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+            consumer: "node-startup".to_string(),
+            subject_ref: config_ref.to_string(),
+            receipt_value: Some(value.clone()),
+            source_scope: Vec::new(),
+        })?;
         if let Some(expected_ref) = input.source_gate_receipt_refs.get(index)
             && validation.gate_receipt_ref.as_ref() != Some(expected_ref)
         {
@@ -177,7 +176,7 @@ pub fn start_node_runtime_with_source_gate(
 // r[impl molten.operator_dogfood_node_workflow.spec.unqualified_fixture_gate]
 pub(crate) fn start_node_runtime_with_unqualified_fixture_gate(
     input: &NodeRuntimeStartInput,
-    fixture: &crate::octet_gate::UnqualifiedFixtureGate,
+    fixture: &crate::quality::UnqualifiedFixtureGate,
 ) -> Result<NodeRuntimeStart> {
     start_node_runtime_with_gate(input, StartGate::UnqualifiedFixture(fixture))
 }
@@ -186,7 +185,7 @@ pub(crate) fn start_node_runtime_with_unqualified_fixture_gate(
 pub(super) enum StartGate<'a> {
     Scan,
     Authenticated(&'a ValidatedNodeSourceGate),
-    UnqualifiedFixture(&'a crate::octet_gate::UnqualifiedFixtureGate),
+    UnqualifiedFixture(&'a crate::quality::UnqualifiedFixtureGate),
 }
 
 pub(super) fn start_node_runtime_with_gate(

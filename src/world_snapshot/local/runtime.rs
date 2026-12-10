@@ -7,12 +7,12 @@ use redb::ReadableTable;
 use super::local::LocalLogicalSnapshot;
 use super::localprofile::LogicalRuntimeImage;
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::engine::RuntimeState;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::local_store::DurableStoreRoot;
 use crate::local_store::Locator;
 use crate::node_state::DirectoryRoot;
-use crate::runtime::RuntimeState;
 
 const TABLE: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("logical_runtime_restore_v1");
 const STATE_STEPS: &[SnapshotComponentKind] = &[
@@ -131,15 +131,13 @@ impl RuntimeStore {
                 ));
             }
             if let Some(previous) = table.get("activation").map_err(store_error)? {
-                let decoded = crate::preserves_rail::strict_canonical_decode(previous.value())?;
-                let fields =
-                    crate::preserves_rail::simple_record_fields(&decoded.value, "runtime-spine-activation-v1", 6)?;
+                let decoded = crate::codec::strict_canonical_decode(previous.value())?;
+                let fields = crate::codec::simple_record_fields(&decoded.value, "runtime-spine-activation-v1", 6)?;
                 let previous_generation = fields[4]
                     .as_u64()
                     .ok_or_else(|| Failure::invalid_harness("retained activation generation missing"))?
                     .map_err(store_error)?;
-                if crate::preserves_rail::required_string_field(&fields[0], "retained activation descriptor")?
-                    != descriptor_ref
+                if crate::codec::required_string_field(&fields[0], "retained activation descriptor")? != descriptor_ref
                     || previous_generation == 0
                     || generation < previous_generation
                     || (generation == previous_generation && previous.value() != activation)
@@ -179,7 +177,7 @@ impl LogicalSnapshotRestorePort for LocalLogicalSnapshot {
             .verified
             .get(&component.kind)
             .ok_or_else(|| Failure::invalid_harness("unverified runtime component"))?;
-        let identity = crate::preserves_rail::content_ref_from_bytes(bytes);
+        let identity = crate::codec::content_ref_from_bytes(bytes);
         if identity != materialization.observation_ref || identity != component.identity {
             return Err(Failure::invalid_harness("runtime component materialization changed"));
         }
@@ -218,17 +216,14 @@ impl LogicalSnapshotRestorePort for LocalLogicalSnapshot {
         if state.admission_ref.as_ref() != Some(&admission.admission_ref) {
             return Err(Failure::invalid_harness("runtime activation currentness changed"));
         }
-        let activation = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-            "runtime-spine-activation-v1",
-            vec![
-                crate::preserves_rail::string(descriptor_ref),
-                crate::preserves_rail::string(&self.destination_ref),
-                crate::preserves_rail::string(runtime_state_ref),
-                crate::preserves_rail::string(&admission.admission_ref),
-                crate::preserves_rail::u64_value(admission.generation),
-                crate::preserves_rail::string("unresolved-effects-not-dispatched"),
-            ],
-        ))?;
+        let activation = crate::codec::canonical_bytes(&crate::codec::record("runtime-spine-activation-v1", vec![
+            crate::codec::string(descriptor_ref),
+            crate::codec::string(&self.destination_ref),
+            crate::codec::string(runtime_state_ref),
+            crate::codec::string(&admission.admission_ref),
+            crate::codec::u64_value(admission.generation),
+            crate::codec::string("unresolved-effects-not-dispatched"),
+        ]))?;
         {
             let super::local::RestoreState {
                 store,
@@ -258,7 +253,7 @@ impl LogicalSnapshotRestorePort for LocalLogicalSnapshot {
         if stored != image_bytes {
             return Err(Failure::invalid_harness("activated image readback differs"));
         }
-        Ok(crate::preserves_rail::content_ref_from_bytes(&activation))
+        Ok(crate::codec::content_ref_from_bytes(&activation))
     }
 }
 

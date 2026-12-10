@@ -105,7 +105,7 @@ fn policy(expected: &ExpectedGuestExecution) -> Result<(chaoscontrol_smr::SmrWor
         replayed,
     ];
     for reference in references.into_iter().flatten() {
-        crate::preserves_rail::validate_content_ref(reference).map_err(|_| ImportIssue::Policy)?;
+        crate::codec::validate_content_ref(reference).map_err(|_| ImportIssue::Policy)?;
     }
     let plan = chaoscontrol_smr::admit_profile(&expected.workload).map_err(|_| ImportIssue::Policy)?;
     let profile_ref = expected.protocol.admit().map_err(|_| ImportIssue::Policy)?;

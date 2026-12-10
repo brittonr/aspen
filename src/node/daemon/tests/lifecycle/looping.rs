@@ -35,8 +35,8 @@ fn control_loop_processes_queue_idempotently_and_stops_on_shutdown() {
     .expect("run one status request");
     assert_eq!(first_loop.processed_request_refs, vec![status_request.request_ref.clone()]);
     assert!(!first_loop.has_stopped);
-    assert_eq!(crate::ledger::artifact_kind(&first_loop.loop_receipt_value), "node-control-loop-receipt");
-    assert_eq!(crate::ledger::artifact_kind(&first_loop.heartbeat_receipt_value), "node-control-heartbeat-receipt");
+    assert_eq!(crate::journal::artifact_kind(&first_loop.loop_receipt_value), "node-control-loop-receipt");
+    assert_eq!(crate::journal::artifact_kind(&first_loop.heartbeat_receipt_value), "node-control-heartbeat-receipt");
 
     super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {
         state_root: &root,
@@ -71,7 +71,7 @@ fn control_loop_processes_queue_idempotently_and_stops_on_shutdown() {
     .expect_err("stopped node loop denied");
     assert!(after_stop.to_string().contains("active node lock"));
 
-    let kinds = crate::ledger::list_artifacts(&root.join("ledger"))
+    let kinds = crate::journal::list_artifacts(&root.join("ledger"))
         .expect("list loop ledger")
         .into_iter()
         .map(|entry| entry.artifact_kind)
@@ -107,7 +107,7 @@ fn historical_shutdown_duplicate_preserves_current_active_run() {
     })
     .expect("shutdown first run");
     assert!(first.has_stopped);
-    let adapter_paths = crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS
+    let adapter_paths = crate::kernel::REQUIRED_RUNTIME_ADAPTERS
         .iter()
         .map(|name| root.join(format!("receipts/adapter-shutdown-{name}.preserves")))
         .collect::<Vec<_>>();
@@ -172,9 +172,7 @@ fn duplicate_request_with_conflicting_archive_fails_closed() {
     super::super::storage::write_preserves(
         &state_root,
         &super::super::paths::control_outbox_request_path(&status_request.request_ref).expect("outbox request path"),
-        &crate::preserves_rail::record("tampered-node-control-request", vec![crate::preserves_rail::string(
-            "conflict",
-        )]),
+        &crate::codec::record("tampered-node-control-request", vec![crate::codec::string("conflict")]),
     )
     .expect("tamper archived request");
     let duplicate = super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {

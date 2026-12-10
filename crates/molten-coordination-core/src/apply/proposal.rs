@@ -4,7 +4,7 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::registry::CommandScreen;
+use crate::roster::CommandScreen;
 
 const COORDINATION_COMMIT_INTENT_SCHEMA: &str = "molten.coordination.commit-intent.v1";
 
@@ -15,7 +15,7 @@ const COORDINATION_COMMIT_INTENT_SCHEMA: &str = "molten.coordination.commit-inte
 pub(super) struct CommitIntent {
     pub(super) intent_ref: String,
     pub(super) value: molten_preserves_core::model::PackedValue,
-    pub(super) unbound_snapshot: crate::snapshot::CoordinationStateSnapshot,
+    pub(super) unbound_snapshot: crate::capture::CoordinationStateSnapshot,
 }
 
 /// The fields a commit intent binds.
@@ -24,8 +24,8 @@ pub struct CommitIntentValueInput<'a> {
     pub request_ref: &'a str,
     pub before_state_ref: &'a str,
     pub unbound_after_state_ref: &'a str,
-    pub token_claim: Option<&'a crate::state::CoordinationTokenClaim>,
-    pub time_sample: &'a crate::time::CoordinationTimeSample,
+    pub token_claim: Option<&'a crate::committed::CoordinationTokenClaim>,
+    pub time_sample: &'a crate::chronology::CoordinationTimeSample,
 }
 
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
@@ -35,11 +35,11 @@ pub struct CommitIntentValueInput<'a> {
 /// deterministic.
 pub fn coordination_commit_intent_value(
     input: CommitIntentValueInput<'_>,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::refs::validate_ref(input.request_ref, "coordination commit intent request ref")?;
-    crate::refs::validate_ref(input.before_state_ref, "coordination commit intent before state ref")?;
-    crate::refs::validate_ref(input.unbound_after_state_ref, "coordination commit intent unbound after state ref")?;
-    crate::refs::validate_ref(&input.time_sample.time_basis_ref, "coordination commit intent time basis ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::refcheck::validate_ref(input.request_ref, "coordination commit intent request ref")?;
+    crate::refcheck::validate_ref(input.before_state_ref, "coordination commit intent before state ref")?;
+    crate::refcheck::validate_ref(input.unbound_after_state_ref, "coordination commit intent unbound after state ref")?;
+    crate::refcheck::validate_ref(&input.time_sample.time_basis_ref, "coordination commit intent time basis ref")?;
     let claims = input.token_claim.map_or_else(Vec::new, |claim| vec![token_claim_value(claim)]);
     let time = &input.time_sample;
     Ok(molten_preserves_core::build::record("coordination-commit-intent-v1", vec![
@@ -64,7 +64,7 @@ pub fn coordination_commit_intent_value(
     ]))
 }
 
-fn token_claim_value(claim: &crate::state::CoordinationTokenClaim) -> molten_preserves_core::model::PackedValue {
+fn token_claim_value(claim: &crate::committed::CoordinationTokenClaim) -> molten_preserves_core::model::PackedValue {
     molten_preserves_core::build::record("token-claim", vec![
         molten_preserves_core::build::string(&claim.service),
         molten_preserves_core::build::string(&claim.key),
@@ -76,15 +76,15 @@ fn token_claim_value(claim: &crate::state::CoordinationTokenClaim) -> molten_pre
 }
 
 pub(super) fn commit_intent_for(
-    request: &crate::request::CoordinationRequest,
-    before_snapshot: &crate::snapshot::CoordinationStateSnapshot,
-    transition: &crate::primitive::PrimitiveTransitionResult,
-) -> crate::error::Result<CommitIntent> {
+    request: &crate::petition::CoordinationRequest,
+    before_snapshot: &crate::capture::CoordinationStateSnapshot,
+    transition: &crate::mechanics::PrimitiveTransitionResult,
+) -> crate::denial::Result<CommitIntent> {
     let time_sample = transition
         .time_sample
         .as_ref()
-        .ok_or(crate::error::CoordinationError::Denied("passing coordination transition carries no clock sample"))?;
-    let unbound_snapshot = crate::snapshot::snapshot_from_state(&transition.after_state)?;
+        .ok_or(crate::denial::CoordinationError::Denied("passing coordination transition carries no clock sample"))?;
+    let unbound_snapshot = crate::capture::snapshot_from_state(&transition.after_state)?;
     let value = coordination_commit_intent_value(CommitIntentValueInput {
         request_ref: &request.request_ref,
         before_state_ref: &before_snapshot.state_ref,
@@ -102,14 +102,14 @@ pub(super) fn commit_intent_for(
 /// Proposes `set-coordination-state` for the request's key, targeting the intent, through the
 /// registry.
 pub(super) fn propose_change<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: &crate::request::CoordinationRequest,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: &crate::petition::CoordinationRequest,
     intent: &CommitIntent,
     screen: &dyn CommandScreen,
-) -> crate::error::Result<crate::registry::ControlRegistryProposal> {
-    let command = crate::registry::control_registry_command_value(&crate::registry::ControlRegistryCommandInput {
+) -> crate::denial::Result<crate::roster::ControlRegistryProposal> {
+    let command = crate::roster::control_registry_command_value(&crate::roster::ControlRegistryCommandInput {
         operation: "set-coordination-state".to_owned(),
-        namespace: crate::status::coordination_namespace(&request.service),
+        namespace: crate::gatekeeping::coordination_namespace(&request.service),
         name: request.key.clone(),
         target_ref: Some(intent.intent_ref.clone()),
     })?;
@@ -118,7 +118,7 @@ pub(super) fn propose_change<C>(
         request.operation_id_ref.clone(),
         intent.intent_ref.clone(),
     ];
-    let envelope = crate::registry::raft_command_envelope_value(&crate::registry::RaftCommandEnvelopeInput {
+    let envelope = crate::roster::raft_command_envelope_value(&crate::roster::RaftCommandEnvelopeInput {
         group_ref: runtime.raft.manifest.manifest_ref.clone(),
         client_session: request.client_session.clone(),
         sequence: runtime.next_sequence,
@@ -128,5 +128,5 @@ pub(super) fn propose_change<C>(
         resource_refs: request.resource_refs.clone(),
         evidence_refs,
     })?;
-    Ok(crate::registry::propose_control_registry_command(&mut runtime.raft, &envelope, screen)?)
+    Ok(crate::roster::propose_control_registry_command(&mut runtime.raft, &envelope, screen)?)
 }

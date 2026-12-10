@@ -29,7 +29,7 @@ pub struct Experimental {
 /// Builds and admits every mechanism before returning serializable configuration.
 /// Group membership, exact peer identities, sockets, roots, and effect authority remain explicit in
 /// the caller.
-pub fn experimental(input: ExperimentalInput) -> crate::error::Result<Experimental> {
+pub fn experimental(input: ExperimentalInput) -> crate::failures::Result<Experimental> {
     let transport = transport_definition(&input)?;
     let durable = durable_definition(&input)?;
     let time = time_definition(&input)?;
@@ -50,21 +50,21 @@ pub fn experimental(input: ExperimentalInput) -> crate::error::Result<Experiment
     Ok(profiles)
 }
 
-fn decode<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> crate::error::Result<T> {
+fn decode<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> crate::failures::Result<T> {
     serde_json::from_value(value).map_err(|error| super::invalid(format!("experimental mechanism: {error}")))
 }
 
 /// Identity covers the entire domain-separated definition, before its own reference is inserted.
 pub(in crate::live_reliability::service) fn referenced(
     mut definition: serde_json::Value,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     let projection = super::super::super::checker::canonical_value(&definition).map_err(super::invalid)?;
-    let value = crate::preserves_rail::record("molten.experimental.mechanism-definition.v1", vec![projection]);
-    definition["profile_ref"] = serde_json::json!(crate::preserves_rail::canonical_hash(&value)?);
+    let value = crate::codec::record("molten.experimental.mechanism-definition.v1", vec![projection]);
+    definition["profile_ref"] = serde_json::json!(crate::codec::canonical_hash(&value)?);
     Ok(definition)
 }
 
-fn transport_definition(input: &ExperimentalInput) -> crate::error::Result<serde_json::Value> {
+fn transport_definition(input: &ExperimentalInput) -> crate::failures::Result<serde_json::Value> {
     referenced(serde_json::json!({
         "schema": crate::fabric_transport::TRANSPORT_PROFILE_SCHEMA, "profile_id": input.service_id,
         "adapter_kind": "iroh-live", "capabilities": ["bidirectional-streams"],
@@ -78,7 +78,7 @@ fn transport_definition(input: &ExperimentalInput) -> crate::error::Result<serde
 
 /// The live Raft port appends log mutations at `buffered` and makes them durable with a
 /// `machine-loss` flush, so the store admits both levels.
-fn durable_definition(input: &ExperimentalInput) -> crate::error::Result<serde_json::Value> {
+fn durable_definition(input: &ExperimentalInput) -> crate::failures::Result<serde_json::Value> {
     referenced(serde_json::json!({
         "schema": crate::fabric_durability::DURABLE_STATE_PROFILE_SCHEMA, "profile_id": input.service_id,
         "adapter_kind": "live-redb", "supported_levels": ["buffered", "machine-loss"],
@@ -89,7 +89,7 @@ fn durable_definition(input: &ExperimentalInput) -> crate::error::Result<serde_j
     }))
 }
 
-fn time_definition(input: &ExperimentalInput) -> crate::error::Result<serde_json::Value> {
+fn time_definition(input: &ExperimentalInput) -> crate::failures::Result<serde_json::Value> {
     referenced(serde_json::json!({
         "schema": crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA, "profile_id": input.service_id,
         "kind": "live", "supported_domains": ["wall-clock", "monotonic", "logical", "virtual"],
@@ -106,7 +106,7 @@ fn time_definition(input: &ExperimentalInput) -> crate::error::Result<serde_json
 fn protocol_definition(
     input: &ExperimentalInput,
     profile: &serde_json::Value,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     let framing = referenced(serde_json::json!({
         "profile_id": input.protocol_id, "max_frame_bytes": 65536,
         "length_prefix_bytes": 8, "payload_hash_required": true
@@ -125,7 +125,7 @@ fn protocol_definition(
 fn namespace_definition(
     input: &ExperimentalInput,
     profile: &serde_json::Value,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     Ok(serde_json::json!({
         "schema": crate::fabric_durability::DURABLE_STATE_NAMESPACE_SCHEMA, "profile_ref": profile["profile_ref"],
         "adapter_id": input.adapter_id, "namespace_id": input.namespace_id, "generation": 1,
@@ -142,13 +142,13 @@ fn namespace_definition(
 /// snapshot covers in this namespace, bound to the service, namespace and signed registration
 /// authority. It grants no other retention.
 // r[impl molten.consensus.durable_log_compaction]
-fn retention_authority_ref(input: &ExperimentalInput) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
+fn retention_authority_ref(input: &ExperimentalInput) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(
         "molten.experimental.raft-snapshot-retention-authority.v1",
         vec![
-            crate::preserves_rail::string(&input.service_id),
-            crate::preserves_rail::string(&input.namespace_id),
-            crate::preserves_rail::string(&input.registration_authority_ref),
+            crate::codec::string(&input.service_id),
+            crate::codec::string(&input.namespace_id),
+            crate::codec::string(&input.registration_authority_ref),
         ],
     ))
 }

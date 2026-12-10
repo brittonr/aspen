@@ -23,9 +23,9 @@ pub struct DeterministicAdapter {
 
 impl DeterministicAdapter {
     // r[impl molten.fabric_transport.live_sim_parity]
-    pub fn new(profile: Profile) -> crate::error::Result<Self> {
+    pub fn new(profile: Profile) -> crate::failures::Result<Self> {
         if profile.profile.adapter_kind != TransportAdapterKind::DeterministicSimulation {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "deterministic transport adapter requires a deterministic-simulation profile",
             ));
         }
@@ -44,7 +44,7 @@ impl DeterministicAdapter {
         &self.profile
     }
 
-    pub fn status(&self) -> crate::error::Result<StatusReadback> {
+    pub fn status(&self) -> crate::failures::Result<StatusReadback> {
         status_readback(&self.profile, &self.state, self.latest_evidence_ref.as_deref())
     }
 
@@ -53,11 +53,11 @@ impl DeterministicAdapter {
         &mut self,
         command: &TransportCommand,
         fault: Option<SimulatedFault>,
-    ) -> crate::error::Result<Transition> {
+    ) -> crate::failures::Result<Transition> {
         match fault {
             None => self.execute(command),
             Some(SimulatedFault::LocalOverload) => {
-                Err(crate::error::Failure::invalid_harness("simulated transport overload before adapter I/O"))
+                Err(crate::failures::Failure::invalid_harness("simulated transport overload before adapter I/O"))
             }
             Some(SimulatedFault::RemoteRefusal) => {
                 self.fail_for_command(command, TransportFailureClass::RemoteRefusal, true)
@@ -67,7 +67,7 @@ impl DeterministicAdapter {
             Some(SimulatedFault::DisconnectAfterSubmission) => {
                 let _submitted = self.execute(command)?;
                 let session_id = command_session_id(command).cloned().ok_or_else(|| {
-                    crate::error::Failure::invalid_harness("disconnect-after-submission requires a session command")
+                    crate::failures::Failure::invalid_harness("disconnect-after-submission requires a session command")
                 })?;
                 self.fail_session(command.operation_id(), &session_id, TransportFailureClass::Disconnect, false)
             }
@@ -77,7 +77,7 @@ impl DeterministicAdapter {
         }
     }
 
-    fn execute(&mut self, command: &TransportCommand) -> crate::error::Result<Transition> {
+    fn execute(&mut self, command: &TransportCommand) -> crate::failures::Result<Transition> {
         let transition = apply_transport_command(&self.profile.profile, &self.state, command)
             .map_err(|issues| adapter_validation_error("simulated transport command", &issues))?;
         self.apply_transition(transition)
@@ -88,9 +88,9 @@ impl DeterministicAdapter {
         command: &TransportCommand,
         class: TransportFailureClass,
         delivery_definitive: bool,
-    ) -> crate::error::Result<Transition> {
+    ) -> crate::failures::Result<Transition> {
         let session_id = command_session_id(command).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("simulated transport fault requires a session command")
+            crate::failures::Failure::invalid_harness("simulated transport fault requires a session command")
         })?;
         self.fail_session(command.operation_id(), session_id, class, delivery_definitive)
     }
@@ -101,7 +101,7 @@ impl DeterministicAdapter {
         session_id: &ScopedTransportId,
         class: TransportFailureClass,
         delivery_definitive: bool,
-    ) -> crate::error::Result<Transition> {
+    ) -> crate::failures::Result<Transition> {
         let command = TransportCommand::FailSession {
             operation_id: operation_id.to_string(),
             session_id: session_id.clone(),
@@ -111,7 +111,7 @@ impl DeterministicAdapter {
         self.execute(&command)
     }
 
-    fn apply_transition(&mut self, transition: TransportTransition) -> crate::error::Result<Transition> {
+    fn apply_transition(&mut self, transition: TransportTransition) -> crate::failures::Result<Transition> {
         let canonical = crate::fabric_transport::transition(&self.profile, transition)?;
         self.state = canonical.state.clone();
         self.latest_evidence_ref = Some(canonical.transition_ref.clone());

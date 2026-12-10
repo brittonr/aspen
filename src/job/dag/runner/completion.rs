@@ -53,7 +53,7 @@ fn collect_final_run_outputs(input: &CompleteInput<'_>, roots: Vec<String>) -> s
             super::fields::extend_cloned_bounded(&mut final_refs, refs, super::fields::MAX_JOB_REFS, "job final refs")?;
         }
     }
-    let value = crate::preserves_rail::sequence(final_values);
+    let value = crate::codec::sequence(final_values);
     let refs = ensure_final_output_ref(final_refs, &value)?;
     Ok(FinalRunOutputs { refs, value })
 }
@@ -80,7 +80,7 @@ fn ensure_final_output_ref(mut final_refs: Vec<String>, output_value: &super::Io
     if final_refs.is_empty() {
         super::fields::push_bounded(
             &mut final_refs,
-            crate::preserves_rail::canonical_hash(output_value)?,
+            crate::codec::canonical_hash(output_value)?,
             super::fields::MAX_JOB_REFS,
             "job final refs",
         )?;

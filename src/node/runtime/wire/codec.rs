@@ -4,7 +4,7 @@ pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
     let fields = value
         .collect_simple_record("node-health-receipt-v1", Some(11))
         .ok_or_else(|| MoltenError::invalid_harness("expected <node-health-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::NODE_HEALTH_RECEIPT_SCHEMA, "node health receipt")?;
+    require_schema(&fields[0], crate::codec::NODE_HEALTH_RECEIPT_SCHEMA, "node health receipt")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "canonical-receipt", "node health receipt")?;
     Ok(NodeHealthReceipt {
@@ -286,5 +286,5 @@ pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &s
 }
 
 pub(super) fn validate_adapter_name(name: &str) -> Result<()> {
-    molten_service_fsm_core::node_runtime::validate_adapter_name(name).map_err(MoltenError::from_kernel)
+    molten_service_fsm_core::bindings::validate_adapter_name(name).map_err(MoltenError::from_kernel)
 }

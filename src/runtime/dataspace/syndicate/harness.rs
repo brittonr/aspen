@@ -21,9 +21,9 @@ impl BoundedPush<Event> for Vec<Event> {
         let next = self
             .len()
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("syndicate event count overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("syndicate event count overflow"))?;
         if next > MAX_SYNDICATE_EVENTS {
-            return Err(crate::error::Failure::invalid_harness("syndicate events exceeded bound"));
+            return Err(crate::failures::Failure::invalid_harness("syndicate events exceeded bound"));
         }
         self.push(event);
         Ok(())
@@ -35,9 +35,9 @@ impl BoundedPush<String> for Vec<String> {
         let next = self
             .len()
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("syndicate diagnostic count overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("syndicate diagnostic count overflow"))?;
         if next > MAX_SYNDICATE_DIAGNOSTICS {
-            return Err(crate::error::Failure::invalid_harness("syndicate diagnostics exceeded bound"));
+            return Err(crate::failures::Failure::invalid_harness("syndicate diagnostics exceeded bound"));
         }
         self.push(diagnostic);
         Ok(())
@@ -160,7 +160,7 @@ impl ReferenceHarness {
             }
             Step::Send { .. } | Step::Clock { .. } | Step::Random { .. } => usize::default(),
         };
-        u64::try_from(count).map_err(|_| crate::error::Failure::invalid_harness("syndicate fanout count overflow"))
+        u64::try_from(count).map_err(|_| crate::failures::Failure::invalid_harness("syndicate fanout count overflow"))
     }
 
     // r[impl molten.syndicate_dataspace.facet_cleanup]
@@ -196,7 +196,7 @@ impl ReferenceHarness {
             assertion_refs,
             observer_refs,
             message_refs,
-            cause: crate::runtime::RuntimeTurnCause::Cleanup,
+            cause: crate::engine::RuntimeTurnCause::Cleanup,
         })
     }
 

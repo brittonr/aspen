@@ -5,7 +5,7 @@ use cap_fs_ext::OpenOptionsFollowExt;
 
 use super::*;
 
-pub(super) fn validate_path(value: &str, max_path_bytes: usize) -> crate::error::Result<()> {
+pub(super) fn validate_path(value: &str, max_path_bytes: usize) -> crate::failures::Result<()> {
     if value.is_empty() {
         return Err(invalid("materialization member path cannot be empty"));
     }
@@ -38,14 +38,14 @@ pub(super) fn validate_path(value: &str, max_path_bytes: usize) -> crate::error:
     Ok(())
 }
 
-pub(super) fn create_staging_root(dir: &cap_std::fs::Dir, stage_path: &std::path::Path) -> crate::error::Result<()> {
+pub(super) fn create_staging_root(dir: &cap_std::fs::Dir, stage_path: &std::path::Path) -> crate::failures::Result<()> {
     match entry_kind(dir, std::path::Path::new(STAGING_DIRECTORY))? {
-        None => dir.create_dir(STAGING_DIRECTORY).map_err(crate::error::Failure::from)?,
+        None => dir.create_dir(STAGING_DIRECTORY).map_err(crate::failures::Failure::from)?,
         Some(MemberKind::Directory) => {}
         Some(_) => return Err(invalid("materialization staging root must be a real directory")),
     }
     ensure_no_symlink_components(dir, stage_path.parent())?;
-    dir.create_dir(stage_path).map_err(crate::error::Failure::from)?;
+    dir.create_dir(stage_path).map_err(crate::failures::Failure::from)?;
     create_directory_tree(dir, Some(&stage_path.join(STAGING_TREE_DIRECTORY)))?;
     Ok(())
 }
@@ -53,7 +53,7 @@ pub(super) fn create_staging_root(dir: &cap_std::fs::Dir, stage_path: &std::path
 pub(super) fn create_directory_tree(
     dir: &cap_std::fs::Dir,
     path: Option<&std::path::Path>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(path) = path else {
         return Ok(());
     };
@@ -64,7 +64,7 @@ pub(super) fn create_directory_tree(
         };
         current.push(component);
         match entry_kind(dir, &current)? {
-            None => dir.create_dir(&current).map_err(crate::error::Failure::from)?,
+            None => dir.create_dir(&current).map_err(crate::failures::Failure::from)?,
             Some(MemberKind::Directory) => {}
             Some(_) => return Err(invalid("materialization parent is a symlink or non-directory entry")),
         }
@@ -76,7 +76,7 @@ pub(super) fn create_directory_tree_recording(
     dir: &cap_std::fs::Dir,
     path: Option<&std::path::Path>,
     created: &mut impl crate::bounded::VecSink<std::path::PathBuf>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(path) = path else {
         return Ok(());
     };
@@ -88,7 +88,7 @@ pub(super) fn create_directory_tree_recording(
         current.push(component);
         match entry_kind(dir, &current)? {
             None => {
-                dir.create_dir(&current).map_err(crate::error::Failure::from)?;
+                dir.create_dir(&current).map_err(crate::failures::Failure::from)?;
                 created.push_item(current.clone());
             }
             Some(MemberKind::Directory) => {}
@@ -101,7 +101,7 @@ pub(super) fn create_directory_tree_recording(
 pub(super) fn ensure_no_symlink_components(
     dir: &cap_std::fs::Dir,
     path: Option<&std::path::Path>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(path) = path else {
         return Ok(());
     };
@@ -120,11 +120,14 @@ pub(super) fn ensure_no_symlink_components(
     Ok(())
 }
 
-pub(super) fn entry_kind(dir: &cap_std::fs::Dir, path: &std::path::Path) -> crate::error::Result<Option<MemberKind>> {
+pub(super) fn entry_kind(
+    dir: &cap_std::fs::Dir,
+    path: &std::path::Path,
+) -> crate::failures::Result<Option<MemberKind>> {
     match dir.symlink_metadata(path) {
         Ok(metadata) => Ok(Some(member_kind(&metadata.file_type()))),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(crate::error::Failure::from(error)),
+        Err(error) => Err(crate::failures::Failure::from(error)),
     }
 }
 
@@ -150,34 +153,34 @@ pub(super) fn write_create_new(
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
     bytes: &[u8],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     ensure_no_symlink_components(dir, path.parent())?;
     let mut options = cap_std::fs::OpenOptions::new();
     options.write(true).create_new(true).follow(cap_fs_ext::FollowSymlinks::No);
-    let mut file = dir.open_with(path, &options).map_err(crate::error::Failure::from)?;
-    file.write_all(bytes).map_err(crate::error::Failure::from)?;
-    file.flush().map_err(crate::error::Failure::from)
+    let mut file = dir.open_with(path, &options).map_err(crate::failures::Failure::from)?;
+    file.write_all(bytes).map_err(crate::failures::Failure::from)?;
+    file.flush().map_err(crate::failures::Failure::from)
 }
 
 pub(super) fn read_regular_file_bounded(
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
     max_bytes: u64,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     ensure_no_symlink_components(dir, path.parent())?;
     if entry_kind(dir, path)? != Some(MemberKind::RegularFile) {
         return Err(invalid("materialization read target must be a regular file"));
     }
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
-    let mut file = dir.open_with(path, &options).map_err(crate::error::Failure::from)?;
+    let mut file = dir.open_with(path, &options).map_err(crate::failures::Failure::from)?;
     read_bounded(&mut file, max_bytes)
 }
 
-pub(super) fn read_bounded(reader: &mut impl Read, max_bytes: u64) -> crate::error::Result<Vec<u8>> {
+pub(super) fn read_bounded(reader: &mut impl Read, max_bytes: u64) -> crate::failures::Result<Vec<u8>> {
     let read_limit = max_bytes.checked_add(1).ok_or_else(|| invalid("materialization read bound overflow"))?;
     let mut bytes = Vec::new();
-    reader.take(read_limit).read_to_end(&mut bytes).map_err(crate::error::Failure::from)?;
+    reader.take(read_limit).read_to_end(&mut bytes).map_err(crate::failures::Failure::from)?;
     if u64::try_from(bytes.len()).map_err(|_| invalid("materialization read size does not fit u64"))? > max_bytes {
         return Err(invalid("materialization read exceeded configured byte bound"));
     }
@@ -190,18 +193,18 @@ pub(super) struct PublicationState {
     pub(super) published: bool,
 }
 
-fn restore_current_backup(dir: &cap_std::fs::Dir, state: &PublicationState) -> crate::error::Result<()> {
+fn restore_current_backup(dir: &cap_std::fs::Dir, state: &PublicationState) -> crate::failures::Result<()> {
     let Some(backup) = state.backup_path.as_ref() else {
         return Ok(());
     };
-    dir.rename(backup, dir, &state.final_path).map_err(crate::error::Failure::from)
+    dir.rename(backup, dir, &state.final_path).map_err(crate::failures::Failure::from)
 }
 
 pub(super) fn setup_failure(
     dir: &cap_std::fs::Dir,
     created_directories: &[std::path::PathBuf],
-    primary: crate::error::Failure,
-) -> crate::error::Failure {
+    primary: crate::failures::Failure,
+) -> crate::failures::Failure {
     match rollback_created_directories(dir, created_directories) {
         Ok(()) => primary,
         Err(rollback) => invalid(format!(
@@ -215,8 +218,8 @@ pub(super) fn publication_failure(
     current: &PublicationState,
     prior: &[PublicationState],
     created_directories: &[std::path::PathBuf],
-    primary: crate::error::Failure,
-) -> crate::error::Failure {
+    primary: crate::failures::Failure,
+) -> crate::failures::Failure {
     let current_result = restore_current_backup(dir, current);
     let prior_result = rollback_publication(dir, prior);
     let directory_result = rollback_created_directories(dir, created_directories);
@@ -232,8 +235,8 @@ pub(super) fn rollback_failure(
     dir: &cap_std::fs::Dir,
     states: &[PublicationState],
     created_directories: &[std::path::PathBuf],
-    primary: crate::error::Failure,
-) -> crate::error::Failure {
+    primary: crate::failures::Failure,
+) -> crate::failures::Failure {
     let publication_result = rollback_publication(dir, states);
     let directory_result = rollback_created_directories(dir, created_directories);
     match (publication_result, directory_result) {
@@ -247,7 +250,7 @@ pub(super) fn rollback_failure(
 fn rollback_created_directories(
     dir: &cap_std::fs::Dir,
     created_directories: &[std::path::PathBuf],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut diagnostics = Vec::with_capacity(created_directories.len());
     for directory in created_directories.iter().rev() {
         match dir.remove_dir(directory) {
@@ -263,7 +266,7 @@ fn rollback_created_directories(
     }
 }
 
-fn rollback_publication(dir: &cap_std::fs::Dir, states: &[PublicationState]) -> crate::error::Result<()> {
+fn rollback_publication(dir: &cap_std::fs::Dir, states: &[PublicationState]) -> crate::failures::Result<()> {
     // Each publication state reports at most one remove and one restore failure.
     const DIAGNOSTICS_PER_STATE: usize = 2;
     let mut diagnostics = Vec::with_capacity(states.len().saturating_mul(DIAGNOSTICS_PER_STATE));
@@ -288,6 +291,6 @@ fn rollback_publication(dir: &cap_std::fs::Dir, states: &[PublicationState]) -> 
     }
 }
 
-pub(super) fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message.into())
+pub(super) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message.into())
 }

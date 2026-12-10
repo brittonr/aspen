@@ -60,7 +60,7 @@ impl PublicProbeKey {
 impl ProbeKey {
     // r[impl molten.testing.live_reliability_client_root]
     /// Admits a probe-key file; a public document must carry the exact schema and a valid key.
-    pub fn admit(file: ProbeKeyFile) -> crate::error::Result<Self> {
+    pub fn admit(file: ProbeKeyFile) -> crate::failures::Result<Self> {
         let document = match file {
             ProbeKeyFile::Secret(secret) => return Ok(Self::Secret(secret)),
             ProbeKeyFile::Public(document) => document,
@@ -83,7 +83,7 @@ impl ProbeKey {
 }
 
 /// Explicit node-owner provisioning, never invoked by runtime admission or source-gate loading.
-pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput) -> crate::error::Result<()> {
+pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput) -> crate::failures::Result<()> {
     let operator = iroh::SecretKey::from_bytes(&input.operator_secret);
     if input.policy.operator_public_key != operator.public().to_string()
         || input.grant.probe_public_key != input.probe.public_key()
@@ -117,11 +117,11 @@ pub fn provision(root: &crate::node_state::DirectoryRoot, input: ProvisionInput)
     Ok(())
 }
 
-pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<super::VerifiedGrant> {
+pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<super::VerifiedGrant> {
     load_at(root, wall_clock_ms()?)
 }
 
-pub fn load_at(root: &crate::node_state::DirectoryRoot, now_ms: u64) -> crate::error::Result<super::VerifiedGrant> {
+pub fn load_at(root: &crate::node_state::DirectoryRoot, now_ms: u64) -> crate::failures::Result<super::VerifiedGrant> {
     let secrets = root.secrets()?;
     let issuer: String = protected(&secrets, TRUST)?;
     let policy = protected(&secrets, POLICY)?;
@@ -132,7 +132,7 @@ pub fn load_at(root: &crate::node_state::DirectoryRoot, now_ms: u64) -> crate::e
 pub fn load_probe_key(
     root: &crate::node_state::DirectoryRoot,
     grant: &super::VerifiedGrant,
-) -> crate::error::Result<iroh::SecretKey> {
+) -> crate::failures::Result<iroh::SecretKey> {
     grant.verify_current(root)?;
     let bytes: [u8; 32] = protected(&root.secrets()?, PROBE)?;
     let key = iroh::SecretKey::from_bytes(&bytes);
@@ -142,14 +142,17 @@ pub fn load_probe_key(
     Ok(key)
 }
 
-fn path(name: &str) -> crate::error::Result<crate::node_state::RelativePath> {
+fn path(name: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse(name)
 }
 
 /// Mode and bytes come from one no-follow opened handle, so a leaf swapped between the mode check
 /// and the read can never be admitted.
 // r[impl molten.runtime_spine.admission_and_capability_hardening]
-fn protected<T: serde::de::DeserializeOwned>(scope: &crate::node_state::Scope, name: &str) -> crate::error::Result<T> {
+fn protected<T: serde::de::DeserializeOwned>(
+    scope: &crate::node_state::Scope,
+    name: &str,
+) -> crate::failures::Result<T> {
     let crate::node_state::FileObservation::Regular(file) = scope.observe_file(&path(name)?)? else {
         return Err(super::denied("coordination authority must be owner-only mode 0600"));
     };
@@ -161,22 +164,26 @@ fn protected<T: serde::de::DeserializeOwned>(scope: &crate::node_state::Scope, n
     serde_json::from_slice(&file.read_bounded(LIMIT)?).map_err(|e| super::denied(e.to_string()))
 }
 
-fn persist<T: serde::Serialize>(scope: &crate::node_state::Scope, name: &str, value: &T) -> crate::error::Result<()> {
+fn persist<T: serde::Serialize>(
+    scope: &crate::node_state::Scope,
+    name: &str,
+    value: &T,
+) -> crate::failures::Result<()> {
     let bytes = serde_json::to_vec(value).map_err(|e| super::denied(e.to_string()))?;
     scope.write_restricted(&path(name)?, &bytes, 0o600)
 }
 
 /// Wall time for grant validity windows, read only through the admitted fabric-time live clock.
-pub fn wall_clock_ms() -> crate::error::Result<u64> {
+pub fn wall_clock_ms() -> crate::failures::Result<u64> {
     let observation = wall_clock()?.observe_wall()?;
     Ok(observation.unix_nanos / NANOS_PER_MILLI)
 }
 
-fn wall_clock() -> crate::error::Result<crate::fabric_time::LiveClockAdapter> {
+fn wall_clock() -> crate::failures::Result<crate::fabric_time::LiveClockAdapter> {
     let profile = crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
         schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: CLOCK_PROFILE_ID.to_string(),
-        profile_ref: crate::preserves_rail::content_ref_from_bytes(CLOCK_PROFILE_ID.as_bytes()),
+        profile_ref: crate::codec::content_ref_from_bytes(CLOCK_PROFILE_ID.as_bytes()),
         kind: crate::fabric_time::TimeProfileKind::Live,
         supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
         max_duration_ticks: CLOCK_MAX_TICKS,

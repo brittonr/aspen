@@ -111,26 +111,23 @@ fn unavailable_duplicate_round_trips_without_rewriting_original() {
     assert_eq!(historical, claimed.transition);
     assert_ne!(historical.token, extended.transition.token);
 
-    let canonical = crate::preserves_rail::parse_canonical_bytes(&duplicate.receipt.bytes).expect("canonical replay");
+    let canonical = crate::codec::parse_canonical_bytes(&duplicate.receipt.bytes).expect("canonical replay");
     assert_eq!(canonical, duplicate.receipt.value);
     assert!(
-        crate::preserves_rail::contains_structural_content_ref(&canonical, &historical.operation_ref)
+        crate::codec::contains_structural_content_ref(&canonical, &historical.operation_ref)
             .expect("original operation identity")
     );
     assert!(
-        !crate::preserves_rail::contains_structural_content_ref(&canonical, &extended.transition.operation_ref)
+        !crate::codec::contains_structural_content_ref(&canonical, &extended.transition.operation_ref)
             .expect("no replacement operation")
     );
-    let original = crate::preserves_rail::parse_canonical_bytes(&original_receipt_bytes).expect("historical receipt");
+    let original = crate::codec::parse_canonical_bytes(&original_receipt_bytes).expect("historical receipt");
     assert_eq!(original, claimed.receipt.value);
-    assert_eq!(
-        crate::preserves_rail::canonical_bytes(&original).expect("unchanged old bytes"),
-        original_receipt_bytes
-    );
+    assert_eq!(crate::codec::canonical_bytes(&original).expect("unchanged old bytes"), original_receipt_bytes);
 
     let mut malformed = serde_json::to_value(&decoded).expect("replay JSON");
     malformed["token"] = serde_json::json!({ "token_ref": reference('f') });
     assert!(serde_json::from_value::<DeliveryTransition>(malformed).is_err());
     let truncated = &duplicate.receipt.bytes[..duplicate.receipt.bytes.len() - 1];
-    assert!(crate::preserves_rail::parse_canonical_bytes(truncated).is_err());
+    assert!(crate::codec::parse_canonical_bytes(truncated).is_err());
 }

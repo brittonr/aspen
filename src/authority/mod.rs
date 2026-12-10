@@ -17,14 +17,14 @@ mod tests;
 /// pre-extraction message.
 pub(crate) fn authority_kernel_failure(
     error: molten_capability_authority_core::denial::AuthorityError,
-) -> crate::error::Failure {
-    crate::error::Failure::from_kernel(error)
+) -> crate::failures::Failure {
+    crate::failures::Failure::from_kernel(error)
 }
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
-type RuntimeAssertion = crate::runtime::RuntimeAssertion;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type RuntimeAssertion = crate::engine::RuntimeAssertion;
 
 pub use molten_capability_authority_core::delegation::AuthorityGrantCurrentness;
 pub use molten_capability_authority_core::delegation::CAPABILITY_SCOPE_NON_CLAIM;
@@ -52,7 +52,7 @@ fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Res
 }
 
 fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::preserves_rail::packed_from_iovalue(value)
+    crate::codec::packed_from_iovalue(value)
 }
 
 fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
@@ -60,7 +60,7 @@ fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
 }
 
 fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::preserves_rail::iovalue_from_packed(value)
+    crate::codec::iovalue_from_packed(value)
 }
 
 pub fn identity_value(input: IdentityValueInput<'_>) -> Result<IoValue> {

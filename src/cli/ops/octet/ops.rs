@@ -1,6 +1,6 @@
 type Artifacts = super::command::Artifacts;
 type Command = super::OctetCommand;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 type Remediation = super::command::Remediation;
 type Review = super::command::Review;
 type SourceGate = super::command::SourceGate;
@@ -12,13 +12,13 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             profile,
             receipt_out,
         } => {
-            let evaluation = molten::octet_gate::evaluate_octet_gate(&molten::octet_gate::OctetGateInput {
+            let evaluation = molten::quality::evaluate_octet_gate(&molten::quality::OctetGateInput {
                 artifacts_dir: artifacts.clone(),
                 profile,
             })?;
             super::io::emit_named_receipt(receipt_out.as_ref(), "octet gate receipt", &evaluation.receipt_value)?;
             if evaluation.decision != "pass" {
-                return Err(molten::error::Failure::invalid_harness(format!(
+                return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet gate denied receipt={} artifacts={}",
                     evaluation.receipt_ref,
                     artifacts.display()
@@ -43,7 +43,7 @@ fn run_remediation(command: Remediation) -> Outcome<()> {
             focused_object_corpus,
             receipt_out,
         } => {
-            let plan = molten::octet_remediation::build_plan(&molten::octet_remediation::PlanInput {
+            let plan = molten::remediator::build_plan(&molten::remediator::PlanInput {
                 artifacts_dir: artifacts,
                 lib_artifacts_dir: lib_artifacts,
                 focused_object_corpus,
@@ -66,7 +66,7 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
         } => {
             let receipt_value = super::io::read_preserves_file(&gate_receipt)?;
             let validation =
-                molten::octet_gate::validate_octet_source_gate(&molten::octet_gate::OctetSourceGateValidationInput {
+                molten::quality::validate_octet_source_gate(&molten::quality::OctetSourceGateValidationInput {
                     consumer,
                     subject_ref: subject,
                     receipt_value: Some(receipt_value),
@@ -74,7 +74,7 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
                 })?;
             super::io::emit_named_receipt(receipt_out.as_ref(), "octet source gate validation", &validation.value)?;
             if validation.decision != "pass" {
-                return Err(molten::error::Failure::invalid_harness(format!(
+                return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet source gate validation denied receipt={}",
                     validation.validation_ref
                 )));
@@ -93,7 +93,7 @@ fn run_artifacts(command: Artifacts) -> Outcome<()> {
             receipt_out,
         } => {
             let imported =
-                molten::octet_gate::import_octet_artifacts_to_ledger(&molten::octet_gate::OctetArtifactLedgerInput {
+                molten::quality::import_octet_artifacts_to_ledger(&molten::quality::OctetArtifactLedgerInput {
                     artifacts_dir: artifacts,
                     ledger_root: ledger.clone(),
                 })?;
@@ -123,14 +123,13 @@ fn run_review(command: Review) -> Outcome<()> {
             finding_keys,
             rationale,
         } => {
-            let review =
-                molten::octet_gate::build_octet_review_manifest(&molten::octet_gate::OctetReviewManifestInput {
-                    profile,
-                    expires_at,
-                    finding_keys,
-                    rationale,
-                })?;
-            super::io::write_file(&out, &molten::preserves_rail::to_text(&review.review_value)?)?;
+            let review = molten::quality::build_octet_review_manifest(&molten::quality::OctetReviewManifestInput {
+                profile,
+                expires_at,
+                finding_keys,
+                rationale,
+            })?;
+            super::io::write_file(&out, &molten::codec::to_text(&review.review_value)?)?;
             println!("octet review manifest {} written to {}", review.review_ref, out.display());
             Ok(())
         }

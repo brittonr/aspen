@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> crate::error::Result<()> {
+pub(super) async fn run(root: &std::path::Path, node_id: &str, phase: &str) -> crate::failures::Result<()> {
     let storage = root.join(node_id);
     let mut node = start_node(root, node_id, phase, &storage).await?;
     let listener = node.listener.take().ok_or_else(|| invalid("participant listener missing"))?;
@@ -63,7 +63,7 @@ async fn start_node(
     node_id: &str,
     phase: &str,
     storage: &std::path::Path,
-) -> crate::error::Result<live_cluster::Node> {
+) -> crate::failures::Result<live_cluster::Node> {
     let secret = match node_id {
         "node-a" => 101,
         "node-b" => 103,
@@ -80,7 +80,7 @@ async fn start_node(
                 crate::fabric_transport::parse_endpoint(&read(&file(root, phase, node, "endpoint"))?)?,
             ))
         })
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     let group = crate::fabric_consistency::raft::tests::active_group_for(
         crate::collaboration_scope::EXTENSION_ID,
         &crate::collaboration_scope::fixtures::reference("collaboration-process-manifest"),
@@ -91,7 +91,7 @@ async fn start_node(
         live_cluster::setup::recover_node_at_root(&group, node_id, listener, &endpoints, storage).await
     }
 }
-fn open_progress(storage: &std::path::Path, phase: &str) -> crate::error::Result<flow::Progress> {
+fn open_progress(storage: &std::path::Path, phase: &str) -> crate::failures::Result<flow::Progress> {
     let replay_root = storage.join("replay");
     let replay = crate::collaboration_scope::NonceLedger::new(if phase == "fresh" {
         crate::collaboration_scope::fixtures::open_store(&replay_root)?
@@ -100,7 +100,7 @@ fn open_progress(storage: &std::path::Path, phase: &str) -> crate::error::Result
     });
     Ok(flow::Progress::new(replay, phase == "recover"))
 }
-async fn wait_signal(path: &std::path::Path) -> crate::error::Result<()> {
+async fn wait_signal(path: &std::path::Path) -> crate::failures::Result<()> {
     for _ in 0..POLLS {
         if path.is_file() {
             return Ok(());
@@ -109,7 +109,7 @@ async fn wait_signal(path: &std::path::Path) -> crate::error::Result<()> {
     }
     Err(invalid("participant start deadline"))
 }
-async fn election(node: &mut live_cluster::Node) -> crate::error::Result<()> {
+async fn election(node: &mut live_cluster::Node) -> crate::failures::Result<()> {
     let timer_ref = node.service.state().active_election_timer_ref.clone();
     applied(node.service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref }).await)
 }
@@ -119,7 +119,7 @@ async fn recover(
     node_id: &str,
     step: usize,
     mut has_campaigned: bool,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if !matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_)) {
         signal(&file(root, "recover", node_id, "reconciled"));
     }
@@ -150,7 +150,7 @@ async fn checkpoint(
     root: &std::path::Path,
     phase: &str,
     node_id: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let application = node
         .service
         .ports()
@@ -180,13 +180,13 @@ async fn checkpoint(
         return Err(invalid("experimental service was production promoted"));
     }
     write(&file(root, phase, node_id, "state"), &state)?;
-    let evidence = crate::preserves_rail::record("collaboration-process-evidence-v1", vec![
-        crate::preserves_rail::u64_value(u64::from(std::process::id())),
-        crate::preserves_rail::string(node_id),
-        crate::preserves_rail::string(phase),
-        crate::preserves_rail::u64_value(node.service.state().current_term),
-        crate::preserves_rail::u64_value(node.service.state().last_applied),
-        crate::preserves_rail::string("actual-iroh-redb-not-production-admission"),
+    let evidence = crate::codec::record("collaboration-process-evidence-v1", vec![
+        crate::codec::u64_value(u64::from(std::process::id())),
+        crate::codec::string(node_id),
+        crate::codec::string(phase),
+        crate::codec::u64_value(node.service.state().current_term),
+        crate::codec::u64_value(node.service.state().last_applied),
+        crate::codec::string("actual-iroh-redb-not-production-admission"),
     ]);
     write(&file(root, phase, node_id, "evidence"), &evidence)?;
     signal(&file(root, phase, node_id, "done"));

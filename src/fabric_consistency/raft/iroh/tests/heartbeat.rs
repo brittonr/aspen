@@ -21,7 +21,7 @@ pub(in crate::fabric_consistency::raft) struct LeaderPorts<T = ReplicaTransportP
 }
 
 impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
-    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.recording.persist_rebuild_marker(rebuild)
     }
 
@@ -30,7 +30,7 @@ impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
         term: u64,
         voted_for: Option<&str>,
         is_recovery_required: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.recording.persist_hard_state(term, voted_for, is_recovery_required)
     }
 
@@ -38,15 +38,15 @@ impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
         &mut self,
         truncate_from: Option<u64>,
         entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.recording.persist_entries(truncate_from, entries)
     }
 
-    fn flush_log(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, through_index: u64) -> crate::failures::Result<String> {
         self.recording.flush_log(through_index)
     }
 
-    fn persist_commit(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, through_index: u64) -> crate::failures::Result<String> {
         self.recording.persist_commit(through_index)
     }
 
@@ -55,7 +55,7 @@ impl<T> ReplicaDurabilityEffects for LeaderPorts<T> {
         snapshot: &ReplicaSnapshot,
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.recording.persist_snapshot(snapshot, is_suffix_retained, retained)
     }
 }
@@ -67,21 +67,21 @@ impl<T: ReplicaTransportEffects> ReplicaTransportEffects for LeaderPorts<T> {
 }
 
 impl<T> ReplicaTimeEffects for LeaderPorts<T> {
-    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String> {
         self.recording.arm_election_timer(timer_ref, arm)
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         self.recording.arm_heartbeat_timer()
     }
 }
 
 impl<T> ReplicaApplicationEffects for LeaderPorts<T> {
-    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::failures::Result<String> {
         self.recording.restore_snapshot(snapshot)
     }
 
-    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
+    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::failures::Result<String> {
         self.recording.apply_committed(entries)
     }
 }
@@ -92,7 +92,7 @@ impl<T> ReplicaControlEffects for LeaderPorts<T> {
         request_ref: &str,
         disposition: ProposalDisposition,
         committed_index: Option<u64>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.recording.proposal_outcome(request_ref, disposition, committed_index)
     }
 
@@ -102,11 +102,11 @@ impl<T> ReplicaControlEffects for LeaderPorts<T> {
         mode: crate::fabric_consistency::ReadMode,
         disposition: ReadDisposition,
         observed_index: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.recording.read_outcome(request_ref, mode, disposition, observed_index)
     }
 
-    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::error::Result<String> {
+    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::failures::Result<String> {
         self.recording.lifecycle_changed(lifecycle)
     }
 }

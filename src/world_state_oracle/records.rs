@@ -1,8 +1,8 @@
 use molten_core::world_state_oracle::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const ORACLE_SOURCE_RECORD: &str = "molten-semantic-state-oracle-source-v1";
 pub const ORACLE_OBSERVATION_RECORD: &str = "molten-semantic-state-oracle-observation-v1";
@@ -119,7 +119,7 @@ pub fn canonical_oracle_projection(projection: &OracleEvidenceProjection) -> Res
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalOracleRecord> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_ORACLE_RECORD_BYTES {
         return Err(Failure::invalid_harness("oracle record exceeds its canonical byte bound"));
     }
@@ -182,15 +182,15 @@ fn boolean(value: bool) -> IOValue {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn field(label: &'static str, value: IOValue) -> IOValue {
@@ -198,5 +198,5 @@ fn field(label: &'static str, value: IOValue) -> IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

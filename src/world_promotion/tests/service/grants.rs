@@ -34,7 +34,7 @@ fn promote_with(
     request: &WorldPromotionRequest,
     grant: WorldPromotionGrant,
     observed_unix_seconds: u64,
-) -> crate::error::Result<WorldPromotionOutcome> {
+) -> crate::failures::Result<WorldPromotionOutcome> {
     promote_world(request, WorldPromotionPorts {
         current: &mut PresentedGrant {
             grant,

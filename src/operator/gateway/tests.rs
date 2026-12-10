@@ -5,11 +5,11 @@ type Ordering = std::sync::atomic::Ordering;
 type PathBuf = std::path::PathBuf;
 
 fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 const CHUNK_SIZE: u64 = 4;
@@ -50,9 +50,8 @@ fn visibility() -> Visibility {
 fn manifest_fixture() -> (PathBuf, ChunkManifest, Map<String, Vec<u8>>) {
     let root = temp_root("range");
     let body = b"abcdefghi";
-    let put = crate::chunk_store::put_bytes(&root, "artifact", body, CHUNK_SIZE).expect("put");
-    let manifest =
-        crate::chunk_store::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref)).expect("manifest");
+    let put = crate::blocks::put_bytes(&root, "artifact", body, CHUNK_SIZE).expect("put");
+    let manifest = crate::blocks::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref)).expect("manifest");
     let chunk_size = usize::try_from(CHUNK_SIZE).expect("fixture chunk size fits usize");
     let chunks = manifest
         .chunks

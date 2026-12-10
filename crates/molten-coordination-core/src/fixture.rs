@@ -2,11 +2,11 @@
 
 use molten_preserves_core::bounded::PushLimited;
 
+use crate::chronology::CoordinationClockPort;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::registry::CommandScreen;
-use crate::time::CoordinationClockPort;
+use crate::roster::CommandScreen;
 
 /// The canonical ref of a fixture label's bytes.
 pub fn fixture_ref(label: &str) -> String {
@@ -41,14 +41,13 @@ pub struct FixtureRequestInput<'a> {
 
 pub fn fixture_request(
     input: FixtureRequestInput<'_>,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    let scope =
-        crate::operation_id::control_command_scope_ref(&fixture_ref("coordination-group"), input.client_session)?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    let scope = crate::dedup::control_command_scope_ref(&fixture_ref("coordination-group"), input.client_session)?;
     let payload_ref = input
         .payload
         .as_ref()
         .map_or_else(|| fixture_ref("coordination-empty-payload"), crate::values::canonical_hash);
-    let operation_id = crate::operation_id::derive_operation_id(crate::operation_id::OperationIdInput {
+    let operation_id = crate::dedup::derive_operation_id(crate::dedup::OperationIdInput {
         scope_ref: scope,
         producer: input.client_session.to_owned(),
         consumer: format!("coordination:{}:{}", input.service, input.key),
@@ -57,7 +56,7 @@ pub fn fixture_request(
         payload_ref,
         policy_refs: input.refs.policy_refs.to_vec(),
     })?;
-    crate::request::coordination_request_value(&crate::request::CoordinationRequestInput {
+    crate::petition::coordination_request_value(&crate::petition::CoordinationRequestInput {
         service: input.service.to_owned(),
         operation: input.operation.to_owned(),
         key: input.key.to_owned(),
@@ -72,11 +71,11 @@ pub fn fixture_request(
 }
 
 /// The fixture manifest, bound to the built-in control-registry fixture group.
-pub fn coordination_fixture_manifest_value() -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    let group_ref = crate::values::canonical_hash(&crate::registry::control_registry_fixture_manifest_value()?);
-    crate::manifest::coordination_service_manifest_value(&crate::manifest::CoordinationServiceManifestInput {
+pub fn coordination_fixture_manifest_value() -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    let group_ref = crate::values::canonical_hash(&crate::roster::control_registry_fixture_manifest_value()?);
+    crate::charter::coordination_service_manifest_value(&crate::charter::CoordinationServiceManifestInput {
         service_id: crate::vocab::DEFAULT_COORDINATION_SERVICE_ID.to_owned(),
-        services: crate::manifest::supported_services(),
+        services: crate::charter::supported_services(),
         control_group_ref: group_ref,
         queue_capacity: crate::vocab::DEFAULT_COORDINATION_QUEUE_CAPACITY,
         semaphore_capacity: crate::vocab::DEFAULT_COORDINATION_SEMAPHORE_CAPACITY,
@@ -89,7 +88,7 @@ pub fn coordination_fixture_manifest_value() -> crate::error::Result<molten_pres
 
 fn case_requests(
     refs: &CoordinationRefSlices<'_>,
-) -> crate::error::Result<Vec<molten_preserves_core::model::PackedValue>> {
+) -> crate::denial::Result<Vec<molten_preserves_core::model::PackedValue>> {
     let token = molten_preserves_core::build::record("token", vec![molten_preserves_core::build::u64_value(0)]);
     let item = molten_preserves_core::build::record("item", vec![molten_preserves_core::build::string("job-1")]);
     let endpoint = molten_preserves_core::build::record("endpoint", vec![
@@ -125,10 +124,10 @@ fn case_requests(
 /// `manifest_value` with a deterministic clock (outside tests, frozen at tick zero on the fixture
 /// basis).
 pub fn run_coordination_fixture<C: CoordinationClockPort>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     manifest_value: &molten_preserves_core::model::PackedValue,
     screen: &dyn CommandScreen,
-) -> core::result::Result<crate::runtime::CoordinationFixtureRun, crate::runtime::RuntimeError<C::Error>> {
+) -> core::result::Result<crate::machine::CoordinationFixtureRun, crate::machine::RuntimeError<C::Error>> {
     let auth = vec![fixture_ref("coordination-authority")];
     let resources = vec![fixture_ref("coordination-resource")];
     let policies = vec![fixture_ref("coordination-policy")];
@@ -140,7 +139,7 @@ pub fn run_coordination_fixture<C: CoordinationClockPort>(
     let mut evidence_values = vec![manifest_value.clone()];
     let mut refs_seen = FixtureRefs::default();
     for request_value in case_requests(&refs)? {
-        let result = crate::apply::apply_coordination_request(runtime, &request_value, screen)?;
+        let result = crate::pipeline::apply_coordination_request(runtime, &request_value, screen)?;
         evidence_values.push(request_value);
         evidence_values.extend(result.evidence_values.iter().cloned());
         refs_seen.record(&result)?;
@@ -149,12 +148,12 @@ pub fn run_coordination_fixture<C: CoordinationClockPort>(
         receipt_refs,
         assertion_refs,
     } = refs_seen;
-    let final_state = crate::snapshot::snapshot_from_state(&runtime.state)?;
+    let final_state = crate::capture::snapshot_from_state(&runtime.state)?;
     let report_value =
-        crate::report::fixture_report_value(manifest_value, &final_state.state_ref, &receipt_refs, &assertion_refs);
+        crate::tally::fixture_report_value(manifest_value, &final_state.state_ref, &receipt_refs, &assertion_refs);
     evidence_values.push(final_state.value.clone());
     evidence_values.push(report_value.clone());
-    Ok(crate::runtime::CoordinationFixtureRun {
+    Ok(crate::machine::CoordinationFixtureRun {
         decision: "pass".to_owned(),
         manifest_ref: crate::values::canonical_hash(manifest_value),
         final_state_ref: final_state.state_ref,
@@ -173,7 +172,7 @@ struct FixtureRefs {
 }
 
 impl FixtureRefs {
-    fn record(&mut self, result: &crate::runtime::CoordinationApplyResult) -> crate::error::Result<()> {
+    fn record(&mut self, result: &crate::machine::CoordinationApplyResult) -> crate::denial::Result<()> {
         let receipt_ref = result.receipt.receipt_ref.clone();
         self.receipt_refs.push_limited(
             receipt_ref,

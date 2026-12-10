@@ -1,4 +1,4 @@
-pub(crate) fn class(args: super::command::base::Class) -> molten::error::Result<()> {
+pub(crate) fn class(args: super::command::base::Class) -> molten::failures::Result<()> {
     let super::command::base::Class {
         class_name,
         minimum_age_seconds,
@@ -10,7 +10,7 @@ pub(crate) fn class(args: super::command::base::Class) -> molten::error::Result<
         has_compaction,
         out,
     } = args;
-    let value = molten::retention::class_profile_value(&molten::retention::ClassProfileInput {
+    let value = molten::custody::class_profile_value(&molten::custody::ClassProfileInput {
         class_name: class_name.clone(),
         minimum_age_seconds,
         maximum_age_seconds,
@@ -20,7 +20,7 @@ pub(crate) fn class(args: super::command::base::Class) -> molten::error::Result<
         has_remote_gc_plan,
         can_compact: has_compaction,
     })?;
-    let profile = molten::retention::parse_class_profile(&value)?;
+    let profile = molten::custody::parse_class_profile(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -29,7 +29,7 @@ pub(crate) fn class(args: super::command::base::Class) -> molten::error::Result<
     Ok(())
 }
 
-pub(crate) fn pin(args: super::command::base::Pin) -> molten::error::Result<()> {
+pub(crate) fn pin(args: super::command::base::Pin) -> molten::failures::Result<()> {
     let super::command::base::Pin {
         root,
         object_ref,
@@ -45,7 +45,7 @@ pub(crate) fn pin(args: super::command::base::Pin) -> molten::error::Result<()> 
         pin_out,
         receipt_out,
     } = args;
-    let operation = molten::retention::pin_object(&root, molten::retention::PinInput {
+    let operation = molten::custody::pin_object(&root, molten::custody::PinInput {
         object_ref,
         object_kind,
         retention_class,
@@ -69,7 +69,7 @@ pub(crate) fn pin(args: super::command::base::Pin) -> molten::error::Result<()> 
     Ok(())
 }
 
-pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::error::Result<()> {
+pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::failures::Result<()> {
     let super::command::base::Unpin {
         root,
         pin_ref,
@@ -79,7 +79,7 @@ pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::error::Result<
         has_authority,
         receipt_out,
     } = args;
-    let receipt = molten::retention::unpin_object(molten::retention::UnpinObjectInput {
+    let receipt = molten::custody::unpin_object(molten::custody::UnpinObjectInput {
         root: &root,
         pin_ref: &pin_ref,
         requester_ref: &requester_ref,
@@ -95,7 +95,7 @@ pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::error::Result<
     Ok(())
 }
 
-pub(crate) fn admit(args: super::command::base::Admit) -> molten::error::Result<()> {
+pub(crate) fn admit(args: super::command::base::Admit) -> molten::failures::Result<()> {
     let super::command::base::Admit {
         root,
         kind,
@@ -114,7 +114,7 @@ pub(crate) fn admit(args: super::command::base::Admit) -> molten::error::Result<
         diagnostics,
         out,
     } = args;
-    let admission = molten::retention::store_evidence_admission(&root, &molten::retention::EvidenceAdmissionInput {
+    let admission = molten::custody::store_evidence_admission(&root, &molten::custody::EvidenceAdmissionInput {
         kind: &kind,
         decision: &decision,
         requester_ref: &requester_ref,

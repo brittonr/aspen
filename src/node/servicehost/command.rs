@@ -32,7 +32,7 @@ pub struct Arguments {
     pub preview_load: bool,
 }
 
-pub fn run(command: Subcommand) -> crate::error::Result<()> {
+pub fn run(command: Subcommand) -> crate::failures::Result<()> {
     let (name, args) = match command {
         Subcommand::Install(args) => ("install", args),
         Subcommand::Status(args) => ("status", args),
@@ -44,15 +44,15 @@ pub fn run(command: Subcommand) -> crate::error::Result<()> {
         Subcommand::Reconcile(args) => ("reconcile", args),
     };
     let receipt = invoke(name, args)?;
-    println!("{}", crate::preserves_rail::to_text(&receipt)?);
+    println!("{}", crate::codec::to_text(&receipt)?);
     Ok(())
 }
 
-pub fn invoke(name: &str, args: Arguments) -> crate::error::Result<preserves::IOValue> {
+pub fn invoke(name: &str, args: Arguments) -> crate::failures::Result<preserves::IOValue> {
     let root = crate::node_state::DirectoryRoot::open_existing(&args.state_root)?;
-    let gate = crate::node_daemon::admit_startup_source_gate_with_root(&root)?;
+    let gate = crate::daemon_core::admit_startup_source_gate_with_root(&root)?;
     let admission = root.read(&crate::node_state::RelativePath::parse(&args.admission)?, 16_777_216)?;
-    let bundle_ref = crate::preserves_rail::content_ref_from_bytes(&admission);
+    let bundle_ref = crate::codec::content_ref_from_bytes(&admission);
     let bundle = super::codec::decode(&admission, &bundle_ref)?;
     let load = load_request(&bundle_ref, gate.validation_ref(), args.logical_tick)?;
     if args.preview_load {
@@ -85,11 +85,11 @@ pub fn invoke(name: &str, args: Arguments) -> crate::error::Result<preserves::IO
     drop(host);
     drop(materialized.files);
     drop(materialized.directories);
-    Ok(crate::preserves_rail::record("node-service-host-receipt-v1", vec![
-        crate::preserves_rail::string(name),
-        crate::preserves_rail::string(&bundle_ref),
-        crate::preserves_rail::u64_value(args.logical_tick),
-        crate::preserves_rail::string(super::authority::request_ref(&bundle_ref, &preview)?),
+    Ok(crate::codec::record("node-service-host-receipt-v1", vec![
+        crate::codec::string(name),
+        crate::codec::string(&bundle_ref),
+        crate::codec::u64_value(args.logical_tick),
+        crate::codec::string(super::authority::request_ref(&bundle_ref, &preview)?),
         outcome,
     ]))
 }
@@ -103,7 +103,7 @@ type Groups = std::collections::BTreeMap<String, crate::system_extension::Recove
 pub(super) fn hosting_input<'a>(
     operation: &'a super::operation::Invocation,
     groups: &'a Groups,
-) -> crate::error::Result<crate::node_service_hosting::preview::Input<'a>> {
+) -> crate::failures::Result<crate::node_service_hosting::preview::Input<'a>> {
     Ok(match operation {
         super::operation::Invocation::Install(group) => crate::node_service_hosting::preview::Input::Install(
             groups
@@ -148,7 +148,7 @@ pub(super) fn execute(
     operation: super::operation::Invocation,
     groups: &Groups,
     tick: u64,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     match operation {
         super::operation::Invocation::Status => return host.status(tick),
         super::operation::Invocation::Install(group) => host.install(
@@ -167,8 +167,8 @@ pub(super) fn execute(
         }
         super::operation::Invocation::Deliver(input) => {
             let result = host.deliver(&input)?;
-            return Ok(crate::preserves_rail::record("node-service-host-delivered-v1", vec![
-                crate::preserves_rail::string(result.admission.acknowledgement_ref),
+            return Ok(crate::codec::record("node-service-host-delivered-v1", vec![
+                crate::codec::string(result.admission.acknowledgement_ref),
                 effect_outcome(&result.effects),
             ]));
         }
@@ -182,7 +182,7 @@ pub(super) fn execute(
             host.reconcile(&group, tick)?;
         }
     }
-    Ok(crate::preserves_rail::record("node-service-host-committed-v1", Vec::new()))
+    Ok(crate::codec::record("node-service-host-committed-v1", Vec::new()))
 }
 
 /// The effect disposition an operator needs to tell an unrouted effect from a completed one.
@@ -192,39 +192,37 @@ pub(super) fn execute(
 /// depends on exactly that distinction.
 fn effect_outcome(disposition: &crate::node_service_hosting::NativeEffectDisposition) -> preserves::IOValue {
     match disposition {
-        crate::node_service_hosting::NativeEffectDisposition::NotRequested => crate::preserves_rail::record(
-            "node-service-host-effect-outcome-v1",
-            vec![crate::preserves_rail::string("not-requested")],
-        ),
-        crate::node_service_hosting::NativeEffectDisposition::Unrouted => crate::preserves_rail::record(
-            "node-service-host-effect-outcome-v1",
-            vec![crate::preserves_rail::string("unrouted")],
-        ),
+        crate::node_service_hosting::NativeEffectDisposition::NotRequested => {
+            crate::codec::record("node-service-host-effect-outcome-v1", vec![crate::codec::string("not-requested")])
+        }
+        crate::node_service_hosting::NativeEffectDisposition::Unrouted => {
+            crate::codec::record("node-service-host-effect-outcome-v1", vec![crate::codec::string("unrouted")])
+        }
         crate::node_service_hosting::NativeEffectDisposition::Completed(completions) => {
-            crate::preserves_rail::record("node-service-host-effect-outcome-v1", vec![
-                crate::preserves_rail::string("completed"),
-                crate::preserves_rail::sequence(completions.iter().map(crate::preserves_rail::string).collect()),
+            crate::codec::record("node-service-host-effect-outcome-v1", vec![
+                crate::codec::string("completed"),
+                crate::codec::sequence(completions.iter().map(crate::codec::string).collect()),
             ])
         }
     }
 }
 
 fn claim_value(claim: crate::system_extension::DeliveryClaim) -> preserves::IOValue {
-    crate::preserves_rail::record("node-service-host-claim-v1", vec![
-        crate::preserves_rail::string(claim.claim_ref),
-        crate::preserves_rail::string(claim.class.as_str()),
-        crate::preserves_rail::u64_value(claim.generation.get()),
-        crate::preserves_rail::u64_value(claim.incarnation.get()),
+    crate::codec::record("node-service-host-claim-v1", vec![
+        crate::codec::string(claim.claim_ref),
+        crate::codec::string(claim.class.as_str()),
+        crate::codec::u64_value(claim.generation.get()),
+        crate::codec::u64_value(claim.incarnation.get()),
     ])
 }
 
 pub fn request_value(request: &crate::node_service_hosting::OperationRequest) -> preserves::IOValue {
-    crate::preserves_rail::record("node-service-host-operation-request-v1", vec![
-        crate::preserves_rail::string(&request.operation),
-        crate::preserves_rail::string(&request.subject),
-        crate::preserves_rail::u64_value(request.logical_tick),
-        crate::preserves_rail::string(&request.state_ref),
-        crate::preserves_rail::string(&request.input_ref),
+    crate::codec::record("node-service-host-operation-request-v1", vec![
+        crate::codec::string(&request.operation),
+        crate::codec::string(&request.subject),
+        crate::codec::u64_value(request.logical_tick),
+        crate::codec::string(&request.state_ref),
+        crate::codec::string(&request.input_ref),
     ])
 }
 
@@ -233,9 +231,9 @@ pub fn load_request(
     bundle_ref: &str,
     source_validation_ref: &str,
     logical_tick: u64,
-) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
-    crate::preserves_rail::ContentRef::parse(bundle_ref)?;
-    crate::preserves_rail::ContentRef::parse(source_validation_ref)?;
+) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
+    crate::codec::ContentRef::parse(bundle_ref)?;
+    crate::codec::ContentRef::parse(source_validation_ref)?;
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "load".to_string(),
         subject: bundle_ref.to_string(),

@@ -1,13 +1,13 @@
 use super::*;
 
 pub trait BoundLiveReplicaEffectPorts: LiveReplicaEffectPorts {
-    fn validate_start(&self, plan: &ReplicaStartPlan) -> crate::error::Result<()>;
+    fn validate_start(&self, plan: &ReplicaStartPlan) -> crate::failures::Result<()>;
 }
 
 impl<D, N, T, A, C> BoundLiveReplicaEffectPorts for ReplicaPortBundle<D, N, T, A, C>
 where Self: LiveReplicaEffectPorts
 {
-    fn validate_start(&self, plan: &ReplicaStartPlan) -> crate::error::Result<()> {
+    fn validate_start(&self, plan: &ReplicaStartPlan) -> crate::failures::Result<()> {
         validate_replica_runtime_identity_for_start(self.identity(), plan).map_err(replica_failure)
     }
 }
@@ -32,7 +32,7 @@ pub type ConcreteReplicaAdapterSet<S, H> = ReplicaAdapterSet<
 pub fn assemble_scoped_concrete_replica<S, H>(
     identity: ReplicaRuntimePortIdentity,
     adapters: ConcreteReplicaAdapterSet<S, H>,
-) -> crate::error::Result<ConcreteReplicaPortBundle<S, H>>
+) -> crate::failures::Result<ConcreteReplicaPortBundle<S, H>>
 where
     S: crate::fabric_time::CryptographicEntropySource,
     H: CommittedBatchHandler,
@@ -44,7 +44,7 @@ where
 pub fn validate_concrete_replica_port_identity<S, H>(
     identity: &ReplicaRuntimePortIdentity,
     adapters: &ConcreteReplicaAdapterSet<S, H>,
-) -> crate::error::Result<()>
+) -> crate::failures::Result<()>
 where
     S: crate::fabric_time::CryptographicEntropySource,
     H: CommittedBatchHandler,
@@ -68,7 +68,7 @@ where
         && identity.service_generation == control.service_generation()
         && identity.supervision_ref == control.supervision_ref();
     if !is_exact {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft concrete adapter identity does not match the runtime port cohort",
         ));
     }
@@ -76,7 +76,7 @@ where
 }
 
 impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for ReplicaPortBundle<D, N, T, A, C> {
-    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.durability.persist_rebuild_marker(rebuild)
     }
 
@@ -85,7 +85,7 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
         term: u64,
         voted_for: Option<&str>,
         is_recovery_required: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.durability.persist_hard_state(term, voted_for, is_recovery_required)
     }
 
@@ -93,15 +93,15 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
         &mut self,
         truncate_from: Option<u64>,
         entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.durability.persist_entries(truncate_from, entries)
     }
 
-    fn flush_log(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, through_index: u64) -> crate::failures::Result<String> {
         self.durability.flush_log(through_index)
     }
 
-    fn persist_commit(&mut self, through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, through_index: u64) -> crate::failures::Result<String> {
         self.durability.persist_commit(through_index)
     }
 
@@ -110,7 +110,7 @@ impl<D: ReplicaDurabilityEffects, N, T, A, C> ReplicaDurabilityEffects for Repli
         snapshot: &ReplicaSnapshot,
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.durability.persist_snapshot(snapshot, is_suffix_retained, retained)
     }
 }
@@ -122,21 +122,21 @@ impl<D, N: ReplicaTransportEffects, T, A, C> ReplicaTransportEffects for Replica
 }
 
 impl<D, N, T: ReplicaTimeEffects, A, C> ReplicaTimeEffects for ReplicaPortBundle<D, N, T, A, C> {
-    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String> {
         self.time.arm_election_timer(timer_ref, arm)
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         self.time.arm_heartbeat_timer()
     }
 }
 
 impl<D, N, T, A: ReplicaApplicationEffects, C> ReplicaApplicationEffects for ReplicaPortBundle<D, N, T, A, C> {
-    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, snapshot: &ReplicaSnapshot) -> crate::failures::Result<String> {
         self.application.restore_snapshot(snapshot)
     }
 
-    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
+    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::failures::Result<String> {
         self.application.apply_committed(entries)
     }
 }
@@ -147,7 +147,7 @@ impl<D, N, T, A, C: ReplicaControlEffects> ReplicaControlEffects for ReplicaPort
         request_ref: &str,
         disposition: ProposalDisposition,
         committed_index: Option<u64>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.control.proposal_outcome(request_ref, disposition, committed_index)
     }
 
@@ -157,11 +157,11 @@ impl<D, N, T, A, C: ReplicaControlEffects> ReplicaControlEffects for ReplicaPort
         mode: ReadMode,
         disposition: ReadDisposition,
         observed_index: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.control.read_outcome(request_ref, mode, disposition, observed_index)
     }
 
-    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::error::Result<String> {
+    fn lifecycle_changed(&mut self, lifecycle: ReplicaLifecycle) -> crate::failures::Result<String> {
         self.control.lifecycle_changed(lifecycle)
     }
 }

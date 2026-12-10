@@ -21,19 +21,19 @@ pub(super) fn value_input(
 pub(super) fn apply_ref(
     root: &std::path::Path,
     key_ref: &str,
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
 ) -> String {
-    let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+    let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root,
         subsystem: "eval-cache-invalidate",
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
-        action: crate::retention::ACTION_TOMBSTONE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
+        action: crate::custody::ACTION_TOMBSTONE,
         evidence,
     })
     .expect("store cache invalidation plan");
-    crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+    crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
         root,
         plan_ref: &plan.plan_ref,
     })
@@ -41,7 +41,7 @@ pub(super) fn apply_ref(
     .apply_ref
 }
 
-pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::retention::DestructiveEvidence {
+pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::custody::DestructiveEvidence {
     let requester_ref = test_ref(&format!("retention-requester-{label}"));
     let summaries = list(root, &ListFilter::default()).expect("list cache for retention evidence");
     let mut policy_refs = Vec::with_capacity(summaries.len());
@@ -51,7 +51,7 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
     for summary in summaries {
         policy_refs.push(store_admission(
             root,
-            crate::retention::ADMISSION_KIND_POLICY,
+            crate::custody::ADMISSION_KIND_POLICY,
             label,
             &requester_ref,
             &summary.key_ref,
@@ -60,7 +60,7 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
         ));
         authority_refs.push(store_admission(
             root,
-            crate::retention::ADMISSION_KIND_AUTHORITY,
+            crate::custody::ADMISSION_KIND_AUTHORITY,
             label,
             &requester_ref,
             &summary.key_ref,
@@ -69,7 +69,7 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
         ));
         evidence_refs.push(store_admission(
             root,
-            crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+            crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
             label,
             &requester_ref,
             &summary.key_ref,
@@ -78,7 +78,7 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
         ));
         reference_index_refs.push(store_admission(
             root,
-            crate::retention::ADMISSION_KIND_REFERENCE_INDEX,
+            crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
             label,
             &requester_ref,
             &summary.key_ref,
@@ -86,7 +86,7 @@ pub(super) fn retention_evidence(root: &std::path::Path, label: &str) -> crate::
             true,
         ));
     }
-    crate::retention::DestructiveEvidence {
+    crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,
         authority_refs,
@@ -110,14 +110,14 @@ pub(super) fn store_admission(
     remote_refs: &[String],
     is_reference_index_complete: bool,
 ) -> String {
-    crate::retention::store_evidence_admission(root, &crate::retention::EvidenceAdmissionInput {
+    crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
         requester_ref,
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
-        action: crate::retention::ACTION_TOMBSTONE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
+        action: crate::custody::ACTION_TOMBSTONE,
         bound_refs: &[test_ref(&format!("{kind}-{label}"))],
         retained_refs: &[],
         remote_refs,

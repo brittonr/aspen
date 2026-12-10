@@ -1,4 +1,4 @@
-pub(crate) fn shutdown(input: super::command::health::Shutdown) -> molten::error::Result<()> {
+pub(crate) fn shutdown(input: super::command::health::Shutdown) -> molten::failures::Result<()> {
     let super::command::health::Shutdown {
         startup,
         adapters,
@@ -7,21 +7,20 @@ pub(crate) fn shutdown(input: super::command::health::Shutdown) -> molten::error
         receipt_out,
     } = input;
     let adapter_receipts = parse_adapter_receipt_args(&adapters)?;
-    let receipt =
-        molten::node_runtime::node_shutdown_receipt_value(&molten::node_runtime::ShutdownReceiptValueInput {
-            decision: "pass",
-            startup_receipt_ref: &startup,
-            adapter_receipts: &adapter_receipts,
-            drained_job_refs: &drained_jobs,
-            index_receipt_refs: &index_receipt_refs,
-            diagnostics: &[],
-        })?;
+    let receipt = molten::kernel::node_shutdown_receipt_value(&molten::kernel::ShutdownReceiptValueInput {
+        decision: "pass",
+        startup_receipt_ref: &startup,
+        adapter_receipts: &adapter_receipts,
+        drained_job_refs: &drained_jobs,
+        index_receipt_refs: &index_receipt_refs,
+        diagnostics: &[],
+    })?;
     super::core::emit_named_receipt(receipt_out.as_ref(), "node shutdown receipt", &receipt)?;
-    println!("node shutdown receipt={}", molten::preserves_rail::canonical_hash(&receipt)?);
+    println!("node shutdown receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())
 }
 
-pub(crate) fn restart(input: super::command::health::Restart) -> molten::error::Result<()> {
+pub(crate) fn restart(input: super::command::health::Restart) -> molten::failures::Result<()> {
     let super::command::health::Restart {
         startup_receipt,
         shutdown,
@@ -31,33 +30,29 @@ pub(crate) fn restart(input: super::command::health::Restart) -> molten::error::
         receipt_out,
     } = input;
     let startup_value = super::core::read_preserves_file(&startup_receipt)?;
-    let startup = molten::node_runtime::parse_node_startup_receipt(&startup_value)?;
-    let receipt = molten::node_runtime::node_restart_health_receipt_value(
-        &molten::node_runtime::RestartHealthReceiptValueInput {
-            startup_receipt: &startup,
-            shutdown_receipt_ref: shutdown.as_deref(),
-            index_receipt_refs: &index_receipt_refs,
-            head_refs: &head_refs,
-            open_job_refs: &open_job_refs,
-            diagnostics: &[],
-        },
-    )?;
+    let startup = molten::kernel::parse_node_startup_receipt(&startup_value)?;
+    let receipt = molten::kernel::node_restart_health_receipt_value(&molten::kernel::RestartHealthReceiptValueInput {
+        startup_receipt: &startup,
+        shutdown_receipt_ref: shutdown.as_deref(),
+        index_receipt_refs: &index_receipt_refs,
+        head_refs: &head_refs,
+        open_job_refs: &open_job_refs,
+        diagnostics: &[],
+    })?;
     super::core::emit_named_receipt(receipt_out.as_ref(), "node health receipt", &receipt)?;
-    println!("node health receipt={}", molten::preserves_rail::canonical_hash(&receipt)?);
+    println!("node health receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())
 }
 
-fn parse_adapter_receipt_args(
-    args: &[String],
-) -> molten::error::Result<Vec<molten::node_runtime::NodeAdapterReceiptRef>> {
+fn parse_adapter_receipt_args(args: &[String]) -> molten::failures::Result<Vec<molten::kernel::NodeAdapterReceiptRef>> {
     args.iter()
         .map(|arg| {
             let (name, receipt_ref) = arg.split_once('=').ok_or_else(|| {
-                molten::error::Failure::invalid_harness(format!(
+                molten::failures::Failure::invalid_harness(format!(
                     "node adapter receipt arg `{arg}` must be name=blake3:ref"
                 ))
             })?;
-            Ok(molten::node_runtime::NodeAdapterReceiptRef {
+            Ok(molten::kernel::NodeAdapterReceiptRef {
                 name: name.to_string(),
                 receipt_ref: receipt_ref.to_string(),
             })

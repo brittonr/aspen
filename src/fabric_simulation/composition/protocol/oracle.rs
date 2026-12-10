@@ -74,15 +74,15 @@ pub(super) struct OracleCounterDocument {
     resets_on_generation: bool,
 }
 
-pub(super) fn profile_term<T: Copy>(value: &str, terms: &[(&str, T)]) -> crate::error::Result<T> {
+pub(super) fn profile_term<T: Copy>(value: &str, terms: &[(&str, T)]) -> crate::failures::Result<T> {
     terms.iter().find(|(name, _)| *name == value).map(|(_, term)| *term).ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("unsupported protocol oracle profile term {value}"))
+        crate::failures::Failure::invalid_harness(format!("unsupported protocol oracle profile term {value}"))
     })
 }
 
 pub(super) fn parse_profile_services(
     documents: Vec<OracleServiceDocument>,
-) -> crate::error::Result<Vec<molten_core::protocol_oracle::ServiceProfile>> {
+) -> crate::failures::Result<Vec<molten_core::protocol_oracle::ServiceProfile>> {
     let levels = [
         ("local", molten_core::protocol_oracle::SafetyLevel::Local),
         ("pairwise", molten_core::protocol_oracle::SafetyLevel::Pairwise),
@@ -101,7 +101,7 @@ pub(super) fn parse_profile_services(
                 .safety
                 .iter()
                 .map(|level| profile_term(level, &levels))
-                .collect::<crate::error::Result<_>>()?,
+                .collect::<crate::failures::Result<_>>()?,
             physical_layout: profile_term(&service.physical_layout, &[
                 ("semantic-only", molten_core::protocol_oracle::PhysicalLayout::SemanticOnly),
                 ("canonical-physical", molten_core::protocol_oracle::PhysicalLayout::CanonicalPhysical),
@@ -114,7 +114,7 @@ pub(super) fn parse_profile_services(
 
 pub(super) fn parse_novelty_fields(
     fields: &[String],
-) -> crate::error::Result<Vec<molten_core::protocol_oracle::NoveltyField>> {
+) -> crate::failures::Result<Vec<molten_core::protocol_oracle::NoveltyField>> {
     let terms = [
         ("service", molten_core::protocol_oracle::NoveltyField::Service),
         ("participant", molten_core::protocol_oracle::NoveltyField::Participant),
@@ -131,12 +131,12 @@ pub(super) fn parse_novelty_fields(
 // r[impl molten.fabric_simulation.protocol_projection]
 pub fn parse_protocol_oracle_profile(
     json: &str,
-) -> crate::error::Result<molten_core::protocol_oracle::ProtocolOracleProfile> {
+) -> crate::failures::Result<molten_core::protocol_oracle::ProtocolOracleProfile> {
     use molten_core::protocol_oracle::*;
     let document: OracleProfileDocument = serde_json::from_str(json)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("protocol oracle profile JSON: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("protocol oracle profile JSON: {error}")))?;
     if document.schema != ORACLE_PROFILE_SCHEMA || document.projection_schema != PROJECTION_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness("protocol oracle profile schema mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("protocol oracle profile schema mismatch"));
     }
     let services = parse_profile_services(document.services)?;
     let liveness = document.liveness;
@@ -188,14 +188,14 @@ pub fn parse_protocol_oracle_profile(
     };
     let issues = validate_oracle_profile(&profile);
     if !issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("protocol oracle profile denied: {issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("protocol oracle profile denied: {issues:?}")));
     }
     Ok(profile)
 }
 
 /// The reviewed reference protocol oracle profile.
-pub fn reference_protocol_oracle_profile() -> crate::error::Result<molten_core::protocol_oracle::ProtocolOracleProfile>
-{
+pub fn reference_protocol_oracle_profile()
+-> crate::failures::Result<molten_core::protocol_oracle::ProtocolOracleProfile> {
     parse_protocol_oracle_profile(REFERENCE_PROTOCOL_ORACLE_PROFILE)
 }
 
@@ -222,12 +222,12 @@ pub(super) fn evaluate_protocol_trace(
     prepared: &PreparedReferenceWorld,
     trace: ProtocolTrace,
     context: &ProtocolRunContext<'_>,
-) -> crate::error::Result<ProtocolRunEvidence> {
+) -> crate::failures::Result<ProtocolRunEvidence> {
     use molten_core::protocol_oracle::*;
     let mut profile = reference_protocol_oracle_profile()?;
     profile.participants.retain(|participant| prepared.hosts.contains_key(&participant.participant));
     let counters = admit_counters(&profile.counters, &trace.counters)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("protocol counters denied: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("protocol counters denied: {issues:?}")))?;
     let liveness_facts = trace
         .tracks
         .iter()
@@ -243,7 +243,7 @@ pub(super) fn evaluate_protocol_trace(
         })
         .collect::<Vec<_>>();
     let cohort = assemble_cohort(&profile, trace.projections)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("protocol cohort denied: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("protocol cohort denied: {issues:?}")))?;
     let manifest = &prepared.world.admitted.manifest;
     let choice_material =
         context.choice_records.iter().map(|record| record.selected.choice_id.as_str()).collect::<Vec<_>>();

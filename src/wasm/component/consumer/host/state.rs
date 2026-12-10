@@ -6,7 +6,7 @@ const PUBLICATIONS_PER_EFFECT: usize = 5;
 pub struct RecordedEffect {
     pub record: crate::system_extension::NativeCallbackValue,
     pub response_bytes: Vec<u8>,
-    pub entry: crate::deterministic_replay::EffectLogEntry,
+    pub entry: crate::playback::EffectLogEntry,
 }
 
 /// A live Session publication, including attempts without an accepted receipt.

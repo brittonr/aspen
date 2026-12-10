@@ -4,8 +4,8 @@ use super::*;
 use crate::prelude::*;
 
 // r[verify molten.runtime_spine.turn_causality]
-type Cause = crate::turn::RuntimeTurnCause;
-type CauseIssue = crate::turn::RuntimeCauseIssue;
+type Cause = crate::journal::RuntimeTurnCause;
+type CauseIssue = crate::journal::RuntimeCauseIssue;
 
 const TURN_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER_TURN_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

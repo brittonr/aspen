@@ -14,7 +14,7 @@ struct ApplyRefMatchInput<'a> {
 fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
     let mut fallback_ref = None;
     for apply_ref in input.apply_refs {
-        let Ok(apply) = crate::retention::read_gc_apply_with_root(input.root, apply_ref) else {
+        let Ok(apply) = crate::custody::read_gc_apply_with_root(input.root, apply_ref) else {
             if fallback_ref.is_none() {
                 fallback_ref = Some(apply_ref.as_str());
             }
@@ -39,7 +39,7 @@ fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
 pub(super) struct GcEnv<'a> {
     pub(super) retention_root: &'a crate::local_store::RetentionStoreRoot,
     pub(super) is_dry_run: bool,
-    pub(super) evidence: &'a crate::retention::DestructiveEvidence,
+    pub(super) evidence: &'a crate::custody::DestructiveEvidence,
     pub(super) apply_refs: &'a [String],
     pub(super) action: &'a str,
     pub(super) requester_ref: &'a str,
@@ -63,9 +63,9 @@ pub(super) struct GcNotes {
 }
 
 impl GcNotes {
-    pub(super) fn consider(&mut self, env: &GcEnv<'_>, object: GcObject<'_>) -> crate::error::Result<()> {
+    pub(super) fn consider(&mut self, env: &GcEnv<'_>, object: GcObject<'_>) -> crate::failures::Result<()> {
         let admission =
-            crate::retention::admit_destructive_evidence_with_root(crate::retention::DestructiveAdmissionInput {
+            crate::custody::admit_destructive_evidence_with_root(crate::custody::DestructiveAdmissionInput {
                 root: env.retention_root,
                 evidence: env.evidence,
                 object_ref: object.object_ref,
@@ -74,7 +74,7 @@ impl GcNotes {
                 action: env.action,
             })?;
         self.note_admission(&admission)?;
-        let evaluation = crate::retention::evaluate_with_root(crate::retention::EvaluationInput {
+        let evaluation = crate::custody::evaluate_with_root(crate::custody::EvaluationInput {
             root: env.retention_root,
             object_ref: object.object_ref,
             object_kind: object.object_kind,
@@ -111,7 +111,7 @@ impl GcNotes {
         Ok(())
     }
 
-    fn note_admission(&mut self, admission: &crate::retention::DestructiveAdmission) -> crate::error::Result<()> {
+    fn note_admission(&mut self, admission: &crate::custody::DestructiveAdmission) -> crate::failures::Result<()> {
         for diagnostic in &admission.diagnostics {
             crate::bounded::push(
                 &mut self.admission_diagnostics,
@@ -131,7 +131,7 @@ impl GcNotes {
         Ok(())
     }
 
-    fn note_execution(&mut self, env: &GcEnv<'_>, object: GcObject<'_>) -> crate::error::Result<bool> {
+    fn note_execution(&mut self, env: &GcEnv<'_>, object: GcObject<'_>) -> crate::failures::Result<bool> {
         let apply_ref = matching_apply_ref(ApplyRefMatchInput {
             root: env.retention_root,
             apply_refs: env.apply_refs,
@@ -141,16 +141,15 @@ impl GcNotes {
             object_kind: object.object_kind,
             retention_class: object.retention_class,
         });
-        let execution_gate =
-            crate::retention::store_gc_execution_gate_with_root(crate::retention::GcExecutionGateInput {
-                root: env.retention_root,
-                subsystem: "chunk-gc",
-                action: env.action,
-                object_ref: object.object_ref,
-                object_kind: object.object_kind,
-                retention_class: object.retention_class,
-                apply_ref,
-            })?;
+        let execution_gate = crate::custody::store_gc_execution_gate_with_root(crate::custody::GcExecutionGateInput {
+            root: env.retention_root,
+            subsystem: "chunk-gc",
+            action: env.action,
+            object_ref: object.object_ref,
+            object_kind: object.object_kind,
+            retention_class: object.retention_class,
+            apply_ref,
+        })?;
         crate::bounded::push(
             &mut self.execution_gates,
             execution_gate.execution_ref.clone(),

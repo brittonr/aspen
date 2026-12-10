@@ -4,9 +4,9 @@ pub const UNTIL: u64 = 1_000;
 pub const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
-pub fn profile() -> crate::error::Result<crate::fabric_transport::Profile> {
+pub fn profile() -> crate::failures::Result<crate::fabric_transport::Profile> {
     crate::fabric_transport::profile(&crate::fabric_transport::TransportProfile {
         schema: crate::fabric_transport::TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "federated-pull-live-v1".to_string(),
@@ -58,7 +58,7 @@ pub fn protocol() -> crate::fabric_transport::ProtocolDescriptor {
 }
 fn capability(
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
-) -> crate::error::Result<crate::fabric_transport::cross_process::EndpointCapability> {
+) -> crate::failures::Result<crate::fabric_transport::cross_process::EndpointCapability> {
     let key = adapter.resolve_or_generate(
         crate::fabric_crypto_identity::KeyPurpose::TransportEndpoint,
         &reference("federated-pull-live-transport-key-policy"),
@@ -73,7 +73,7 @@ fn capability(
 pub async fn listen(
     role: &str,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
-) -> crate::error::Result<crate::fabric_transport::cross_process::Listener> {
+) -> crate::failures::Result<crate::fabric_transport::cross_process::Listener> {
     crate::fabric_transport::cross_process::Listener::bind(crate::fabric_transport::cross_process::ListenerInput {
         profile: profile()?,
         protocol: protocol(),
@@ -102,7 +102,7 @@ pub fn client(
     endpoint: crate::fabric_transport::cross_process::Endpoint,
     session: &str,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
-) -> crate::error::Result<crate::fabric_transport::cross_process::ClientInput> {
+) -> crate::failures::Result<crate::fabric_transport::cross_process::ClientInput> {
     let descriptor = &endpoint.descriptor;
     let expected = crate::fabric_transport::ExpectedEndpointBinding {
         profile_id: descriptor.profile_id.clone(),
@@ -131,15 +131,15 @@ pub fn client(
     })
 }
 pub fn evidence(frame: &crate::fabric_transport::cross_process::FrameEvidence) -> preserves::IOValue {
-    crate::preserves_rail::record("federation-live-transport-v1", vec![
-        crate::preserves_rail::string(&frame.descriptor_ref),
-        crate::preserves_rail::string(&frame.session_ref),
-        crate::preserves_rail::string(&frame.request_ref),
-        crate::preserves_rail::string(&frame.payload_ref),
-        crate::preserves_rail::string(&frame.acknowledgement_ref),
-        crate::preserves_rail::string(&frame.remote_transport_identity_ref),
-        crate::preserves_rail::u64_value(frame.payload_bytes),
-        crate::preserves_rail::u64_value(frame.automatic_retry_count),
-        crate::preserves_rail::string(&frame.cleanup_evidence_ref),
+    crate::codec::record("federation-live-transport-v1", vec![
+        crate::codec::string(&frame.descriptor_ref),
+        crate::codec::string(&frame.session_ref),
+        crate::codec::string(&frame.request_ref),
+        crate::codec::string(&frame.payload_ref),
+        crate::codec::string(&frame.acknowledgement_ref),
+        crate::codec::string(&frame.remote_transport_identity_ref),
+        crate::codec::u64_value(frame.payload_bytes),
+        crate::codec::u64_value(frame.automatic_retry_count),
+        crate::codec::string(&frame.cleanup_evidence_ref),
     ])
 }

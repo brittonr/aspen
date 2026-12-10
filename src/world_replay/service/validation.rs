@@ -4,8 +4,8 @@ use molten_core::world_replay::*;
 
 use super::super::*;
 use super::support::validate_ref;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub(super) fn validate_initial_profile(
     profile: &WorldReplayProfile,

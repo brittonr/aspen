@@ -20,7 +20,7 @@ const PRE_EXTRACTION_REFS: [(&str, &str); 12] = [
 ];
 
 /// The refs the fixtures produce now, labelled as in [`PRE_EXTRACTION_REFS`].
-fn observed_refs() -> crate::error::Result<Vec<(&'static str, String)>> {
+fn observed_refs() -> crate::failures::Result<Vec<(&'static str, String)>> {
     let snapshot = super::run_vat_snapshot_fixture()?;
     Ok(vec![
         ("vat-run", super::run_vat_fixture()?.run_ref),

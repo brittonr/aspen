@@ -6,11 +6,11 @@ use molten_preserves_core::model::*;
 
 use super::codec::*;
 use super::model::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// The synthetic `blake3:` ref of a fixture label.
 pub(crate) fn synthetic_ref(label: &str) -> String {

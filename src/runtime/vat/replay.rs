@@ -8,11 +8,9 @@ pub fn run_vat_replay_fixture() -> Result<VatReplayFixture> {
     let changed_sequence = case_run(RunCase::Sequence)?;
     let changed_policy = case_run(RunCase::Policy)?;
     let changed_state = case_run(RunCase::State)?;
-    let generic_pass =
-        crate::deterministic_replay::verify_fixture_value(crate::deterministic_replay::ReplayFixtureVariant::Baseline)?;
-    let generic_deny = crate::deterministic_replay::verify_fixture_value(
-        crate::deterministic_replay::ReplayFixtureVariant::ChangedEffectResponse,
-    )?;
+    let generic_pass = crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::Baseline)?;
+    let generic_deny =
+        crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::ChangedEffectResponse)?;
     let generic_first_divergence = generic_deny
         .first_divergence
         .clone()

@@ -49,7 +49,7 @@ fn adapter_status_binds_the_resolved_handle_ref_without_key_material() {
     let status = adapter.redacted_status(KeyPurpose::TransportEndpoint, Vec::new()).expect("status");
     assert_eq!(status.status.handle_ref.as_deref(), Some(key.handle.handle.handle_ref.as_str()));
     assert!(status.value.collect_simple_record("fabric-crypto-status-v2", None).is_some());
-    let status_text = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert!(status_text.contains(CRYPTO_STATUS_HANDLE_SCHEMA));
     assert!(status_text.contains(&key.handle.handle.handle_ref));
     let secret_record = namespace
@@ -69,7 +69,7 @@ fn rotated_generations_have_distinct_status_handle_refs() {
     assert_eq!(first_status.status.handle_ref.as_deref(), Some(first.handle_ref.as_str()));
     assert_ne!(first_status.status.handle_ref, second_status.status.handle_ref);
     assert_ne!(first_status.status_ref, second_status.status_ref);
-    assert_eq!(crate::ledger::artifact_kind(&first_status.value), "fabric-crypto-status");
+    assert_eq!(crate::journal::artifact_kind(&first_status.value), "fabric-crypto-status");
 }
 
 // r[verify molten.crypto_identity.status_handle_reference]
@@ -79,9 +79,9 @@ fn status_without_a_handle_keeps_the_v1_record_and_raw_handles_are_denied() {
     let handle = generation_handle(&profile, GENERATION_ONE);
     let legacy = status(&status_input(&handle, None)).expect("v1 status");
     assert!(legacy.value.collect_simple_record("fabric-crypto-status-v1", None).is_some());
-    let legacy_text = crate::preserves_rail::to_text(&legacy.value).expect("v1 status text");
+    let legacy_text = crate::codec::to_text(&legacy.value).expect("v1 status text");
     assert!(legacy_text.contains(CRYPTO_STATUS_SCHEMA));
     assert!(!legacy_text.contains("handle-ref"));
-    assert_eq!(crate::ledger::artifact_kind(&legacy.value), "fabric-crypto-status");
+    assert_eq!(crate::journal::artifact_kind(&legacy.value), "fabric-crypto-status");
     assert!(status(&status_input(&handle, Some("ed25519-secret:00".to_string()))).is_err());
 }

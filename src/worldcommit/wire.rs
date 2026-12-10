@@ -6,8 +6,8 @@ use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_commit::WorldRootRef;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const WORLD_COMMIT_RECORD: &str = "molten-world-commit-v1";
 pub const WORLD_COMMIT_CAPTURE_RECEIPT_RECORD: &str = "molten-world-commit-capture-receipt-v1";
@@ -66,7 +66,7 @@ pub fn canonical_world_commit(core: &WorldCommitCore, bounds: &WorldCommitBounds
     let normalized =
         molten_core::world_commit::validate_and_normalize_core(core, bounds).map_err(core_validation_error)?;
     let value = world_commit_value(&normalized);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     let commit_ref = molten_core::world_commit::identify_world_commit(&bytes)
         .map_err(|issue| Failure::invalid_harness(format!("world commit identity denied: {issue:?}")))?;
     Ok(CanonicalWorldCommit {
@@ -78,28 +78,20 @@ pub fn canonical_world_commit(core: &WorldCommitCore, bounds: &WorldCommitBounds
 }
 
 pub fn world_commit_value(core: &WorldCommitCore) -> IOValue {
-    crate::preserves_rail::record(WORLD_COMMIT_RECORD, vec![
-        crate::preserves_rail::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
-        crate::preserves_rail::record("version", vec![crate::preserves_rail::string(core.version.as_str())]),
-        crate::preserves_rail::record("profile", vec![
-            crate::preserves_rail::string(core.profile.kind.as_str()),
-            crate::preserves_rail::string(core.profile.profile_ref.as_str()),
-            crate::preserves_rail::optional_ref_value(
-                core.profile.cohort_ref.as_ref().map(|reference| reference.as_str()),
-            ),
+    crate::codec::record(WORLD_COMMIT_RECORD, vec![
+        crate::codec::string(molten_core::world_commit::WORLD_COMMIT_SCHEMA),
+        crate::codec::record("version", vec![crate::codec::string(core.version.as_str())]),
+        crate::codec::record("profile", vec![
+            crate::codec::string(core.profile.kind.as_str()),
+            crate::codec::string(core.profile.profile_ref.as_str()),
+            crate::codec::optional_ref_value(core.profile.cohort_ref.as_ref().map(|reference| reference.as_str())),
         ]),
-        crate::preserves_rail::record("parents", vec![crate::preserves_rail::sequence(
-            core.parents.iter().map(|parent| crate::preserves_rail::string(parent.as_str())).collect(),
+        crate::codec::record("parents", vec![crate::codec::sequence(
+            core.parents.iter().map(|parent| crate::codec::string(parent.as_str())).collect(),
         )]),
-        crate::preserves_rail::record("roots", vec![crate::preserves_rail::sequence(
-            core.roots.iter().map(root_value).collect(),
-        )]),
-        crate::preserves_rail::record("completeness", vec![crate::preserves_rail::sequence(
-            core.completeness
-                .required_roots
-                .iter()
-                .map(|kind| crate::preserves_rail::string(kind.as_str()))
-                .collect(),
+        crate::codec::record("roots", vec![crate::codec::sequence(core.roots.iter().map(root_value).collect())]),
+        crate::codec::record("completeness", vec![crate::codec::sequence(
+            core.completeness.required_roots.iter().map(|kind| crate::codec::string(kind.as_str())).collect(),
         )]),
     ])
 }
@@ -166,8 +158,8 @@ pub struct CanonicalCaptureReceipt {
 pub fn canonical_capture_receipt(receipt: &CaptureReceipt) -> Result<CanonicalCaptureReceipt> {
     validate_capture_receipt(receipt)?;
     let value = capture_receipt_value(receipt);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-    let receipt_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = crate::codec::canonical_bytes(&value)?;
+    let receipt_ref = crate::codec::content_ref_from_bytes(&bytes);
     Ok(CanonicalCaptureReceipt {
         receipt: receipt.clone(),
         receipt_ref,
@@ -195,7 +187,7 @@ pub fn denied_capture_receipt(
 }
 
 fn validate_capture_receipt(receipt: &CaptureReceipt) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(&receipt.profile_ref)?;
+    crate::codec::validate_content_ref(&receipt.profile_ref)?;
     if receipt.persisted_roots.len() > molten_core::world_commit::MAX_WORLD_COMMIT_ROOTS {
         return Err(Failure::invalid_harness("world commit capture receipt root count exceeds bound"));
     }
@@ -229,50 +221,47 @@ fn validate_capture_receipt(receipt: &CaptureReceipt) -> Result<()> {
 }
 
 fn capture_receipt_value(receipt: &CaptureReceipt) -> IOValue {
-    crate::preserves_rail::record(WORLD_COMMIT_CAPTURE_RECEIPT_RECORD, vec![
-        crate::preserves_rail::string(molten_core::world_commit::WORLD_COMMIT_CAPTURE_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(receipt.decision.as_str())]),
-        crate::preserves_rail::record("commit-ref", vec![crate::preserves_rail::optional_ref_value(
+    crate::codec::record(WORLD_COMMIT_CAPTURE_RECEIPT_RECORD, vec![
+        crate::codec::string(molten_core::world_commit::WORLD_COMMIT_CAPTURE_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(receipt.decision.as_str())]),
+        crate::codec::record("commit-ref", vec![crate::codec::optional_ref_value(
             receipt.commit_ref.as_ref().map(WorldCommitRef::as_str),
         )]),
-        crate::preserves_rail::record("profile-ref", vec![crate::preserves_rail::string(&receipt.profile_ref)]),
-        crate::preserves_rail::record("persisted-roots", vec![crate::preserves_rail::sequence(
+        crate::codec::record("profile-ref", vec![crate::codec::string(&receipt.profile_ref)]),
+        crate::codec::record("persisted-roots", vec![crate::codec::sequence(
             receipt.persisted_roots.iter().map(root_value).collect(),
         )]),
-        crate::preserves_rail::record("revision-fences", vec![crate::preserves_rail::sequence(
+        crate::codec::record("revision-fences", vec![crate::codec::sequence(
             receipt
                 .revision_fences
                 .iter()
                 .map(|fence| {
-                    crate::preserves_rail::record("revision-fence", vec![
-                        crate::preserves_rail::string(fence.root_kind.as_str()),
-                        crate::preserves_rail::string(&fence.source_id),
-                        crate::preserves_rail::u64_value(fence.observed_revision),
+                    crate::codec::record("revision-fence", vec![
+                        crate::codec::string(fence.root_kind.as_str()),
+                        crate::codec::string(&fence.source_id),
+                        crate::codec::u64_value(fence.observed_revision),
                     ])
                 })
                 .collect(),
         )]),
-        crate::preserves_rail::record("publication", vec![crate::preserves_rail::string(receipt.publication.as_str())]),
-        crate::preserves_rail::record("issues", vec![crate::preserves_rail::sequence(
-            receipt.issues.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("publication", vec![crate::codec::string(receipt.publication.as_str())]),
+        crate::codec::record("issues", vec![crate::codec::sequence(
+            receipt.issues.iter().map(crate::codec::string).collect(),
         )]),
         non_claims_value(),
     ])
 }
 
 pub(crate) fn root_value(root: &WorldRootRef) -> IOValue {
-    crate::preserves_rail::record("typed-root", vec![
-        crate::preserves_rail::string(root.kind().as_str()),
-        crate::preserves_rail::string(root.as_str()),
+    crate::codec::record("typed-root", vec![
+        crate::codec::string(root.kind().as_str()),
+        crate::codec::string(root.as_str()),
     ])
 }
 
 pub(crate) fn non_claims_value() -> IOValue {
-    crate::preserves_rail::record("non-claims", vec![crate::preserves_rail::sequence(
-        WORLD_COMMIT_NON_CLAIMS
-            .iter()
-            .map(|non_claim| crate::preserves_rail::string(non_claim.as_str()))
-            .collect(),
+    crate::codec::record("non-claims", vec![crate::codec::sequence(
+        WORLD_COMMIT_NON_CLAIMS.iter().map(|non_claim| crate::codec::string(non_claim.as_str())).collect(),
     )])
 }
 

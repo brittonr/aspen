@@ -50,7 +50,7 @@ fn profile() -> molten_raft_core::model::ReplicaProfile {
 pub(super) fn start_group(
     voters: molten_raft_core::model::StaticVoterCount,
     ids: &[String],
-) -> crate::error::Result<Vec<molten_raft_core::model::ReplicaState>> {
+) -> crate::failures::Result<Vec<molten_raft_core::model::ReplicaState>> {
     let profile = profile();
     molten_raft_core::admission::validate_profile(&profile, voters).map_err(raft_failure)?;
     let membership = molten_raft_core::model::StaticMembership {
@@ -78,7 +78,7 @@ pub(super) fn start_group(
         .collect()
 }
 
-fn raft_failure(error: molten_raft_core::denial::ReplicaError) -> crate::error::Failure {
+fn raft_failure(error: molten_raft_core::denial::ReplicaError) -> crate::failures::Failure {
     crate::fabric_consistency::raft::replica_failure(error)
 }
 
@@ -86,7 +86,7 @@ fn raft_failure(error: molten_raft_core::denial::ReplicaError) -> crate::error::
 /// a fresh election timer and no volatile leadership or replication state.
 pub(super) fn restarted(
     durable: &molten_raft_core::model::ReplicaState,
-) -> crate::error::Result<molten_raft_core::model::ReplicaState> {
+) -> crate::failures::Result<molten_raft_core::model::ReplicaState> {
     let mut state = durable.clone();
     state.role = molten_raft_core::model::ReplicaRole::Follower;
     state.lifecycle = molten_raft_core::model::ReplicaLifecycle::Running;
@@ -109,7 +109,7 @@ pub(super) fn restarted(
             term: state.current_term,
             sequence: state.election_timer_sequence,
         })
-        .map_err(|error| crate::error::Failure::Preserves(error.detail().to_owned()))?;
+        .map_err(|error| crate::failures::Failure::Preserves(error.detail().to_owned()))?;
     molten_raft_core::transition::validate_recovered_replica_state(
         &state,
         &crate::fabric_consistency::raft::CanonicalReplicaIdentity,

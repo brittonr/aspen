@@ -128,22 +128,22 @@ fn assert_restarted(receipts: &[Participant], recovered_ids: &std::collections::
     }
 }
 
-fn five_child_invocation() -> crate::error::Result<Option<(String, std::path::PathBuf, ChildMode)>> {
+fn five_child_invocation() -> crate::failures::Result<Option<(String, std::path::PathBuf, ChildMode)>> {
     let Some(node_id) = std::env::var_os(CHILD_NODE_ENV) else {
         return Ok(None);
     };
     let node_id = node_id
         .into_string()
-        .map_err(|_| crate::error::Failure::invalid_harness("five-voter child node ID is not UTF-8"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("five-voter child node ID is not UTF-8"))?;
     if !VOTERS.contains(&node_id.as_str()) {
-        return Err(crate::error::Failure::invalid_harness("five-voter child is outside static membership"));
+        return Err(crate::failures::Failure::invalid_harness("five-voter child is outside static membership"));
     }
     let run_directory = std::env::var_os(CHILD_RUN_DIRECTORY_ENV)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("five-voter child is missing its run directory"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("five-voter child is missing its run directory"))?;
     let mode = match std::env::var(CHILD_MODE_ENV).as_deref() {
         Ok("fresh") => ChildMode::Fresh,
         Ok("recover") => ChildMode::Recover,
-        _ => return Err(crate::error::Failure::invalid_harness("five-voter child mode is absent or invalid")),
+        _ => return Err(crate::failures::Failure::invalid_harness("five-voter child mode is absent or invalid")),
     };
     Ok(Some((node_id, std::path::PathBuf::from(run_directory), mode)))
 }
@@ -183,7 +183,7 @@ fn five_diagnostics(run_directory: &std::path::Path) -> String {
         .join("\n")
 }
 
-fn clear_five_phase_files(run_directory: &std::path::Path) -> crate::error::Result<()> {
+fn clear_five_phase_files(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     for name in [
         START_FILE,
         COMMITTED_ALL_FILE,

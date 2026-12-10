@@ -117,7 +117,7 @@ pub(super) fn validate_invalidate_input(input: &InvalidateInput) -> Result<()> {
         validate_operation(operation)?;
     }
     validate_refs(&input.apply_refs, "invalidate apply ref")?;
-    crate::retention::validate_destructive_evidence(&input.retention_evidence)?;
+    crate::custody::validate_destructive_evidence(&input.retention_evidence)?;
     Ok(())
 }
 

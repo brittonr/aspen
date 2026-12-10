@@ -68,8 +68,8 @@ pub(super) fn assert_turn_receipt_binds_transition(
             "missing turn receipt check {required_check}"
         );
     }
-    crate::error::validate_content_ref(&receipt.input_ref).expect("input ref");
-    crate::error::validate_content_ref(&receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&receipt.input_ref).expect("input ref");
+    crate::denial::validate_content_ref(&receipt.receipt_ref).expect("receipt ref");
     assert_eq!(molten_preserves_core::build::canonical_hash(&receipt.value), receipt.receipt_ref);
 }
 
@@ -91,7 +91,7 @@ fn assertion_visibility_preserves_duplicates_until_final_owner() {
     let both = evaluate_assertion_visibility(&state.snapshot(), &ready, &live);
     assert!(both.is_visible);
     assert_eq!(both.visible_owner_refs.len(), 2);
-    crate::error::validate_content_ref(&both.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&both.receipt.receipt_ref).expect("receipt ref");
 
     state.apply_step(&RuntimeStep::Retract {
         actor: "owner-a".into(),

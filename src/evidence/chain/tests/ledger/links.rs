@@ -1,11 +1,11 @@
 use super::*;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 #[test]
@@ -135,16 +135,16 @@ fn chain_ledger_append_stores_links_indexes_heads_and_receipts() {
     let append_predicates = record_ref_sequence(&append_receipt[7], "predicates").expect("append predicates");
     assert_eq!(append_predicates, vec![genesis_append.predicate_receipt_ref.clone()]);
     let append_predicate = parse_chain_predicate_receipt(
-        &crate::ledger::read_artifact(&root, &genesis_append.predicate_receipt_ref).expect("append predicate receipt"),
+        &crate::journal::read_artifact(&root, &genesis_append.predicate_receipt_ref).expect("append predicate receipt"),
     )
     .expect("parse append predicate");
     assert_eq!(append_predicate.predicate, GENESIS_VALID_PREDICATE);
     assert_eq!(
-        crate::ledger::read_artifact(&root, &genesis_append.link_ref).expect("stored genesis"),
+        crate::journal::read_artifact(&root, &genesis_append.link_ref).expect("stored genesis"),
         genesis_value
     );
     assert_eq!(
-        crate::ledger::read_artifact(&root, &genesis_append.receipt_ref).expect("stored append receipt"),
+        crate::journal::read_artifact(&root, &genesis_append.receipt_ref).expect("stored append receipt"),
         genesis_append.receipt_value
     );
 
@@ -264,7 +264,7 @@ fn chain_verify_receipt_passes_for_anchor_to_head_segment() {
     assert!(predicate_names.contains(&DESCENDS_FROM_ANCHOR_PREDICATE.to_string()));
     assert!(predicate_names.contains(&CHECKPOINT_COVERS_RANGE_PREDICATE.to_string()));
     assert_eq!(
-        crate::ledger::read_artifact(&root, &verified.receipt_ref).expect("stored verify receipt"),
+        crate::journal::read_artifact(&root, &verified.receipt_ref).expect("stored verify receipt"),
         verified.receipt_value
     );
 }

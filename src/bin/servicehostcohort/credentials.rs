@@ -30,7 +30,7 @@ pub enum Format {
     Packed,
 }
 
-pub(super) fn authorize(args: Arguments) -> molten::error::Result<()> {
+pub(super) fn authorize(args: Arguments) -> molten::failures::Result<()> {
     let root = molten::node_state::DirectoryRoot::open_existing(&args.cohort)?;
     let trust_bytes = super::source::read_input(&args.source_trust, 16_384)?;
     if root.read(&molten::node_state::RelativePath::parse("source-gate-trust.json")?, 16_384)? != trust_bytes {
@@ -41,9 +41,9 @@ pub(super) fn authorize(args: Arguments) -> molten::error::Result<()> {
     if trust.get("output").and_then(serde_json::Value::as_str) != args.signed_output.to_str() {
         return Err(super::invalid("explicit signed output differs from independently selected cohort"));
     }
-    let validation = molten::node_daemon::verify_selected_node_output_with_root(&root)?;
+    let validation = molten::daemon_core::verify_selected_node_output_with_root(&root)?;
     let bytes = root.read(&molten::node_state::RelativePath::parse("admission.preserves")?, 16_777_216)?;
-    let bundle_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
     let bundle = molten::node_service_host::codec::decode(&bytes, &bundle_ref)?;
     if bundle
         .services
@@ -86,14 +86,11 @@ pub(super) fn authorize(args: Arguments) -> molten::error::Result<()> {
     }
     println!(
         "{}",
-        molten::preserves_rail::to_text(&molten::preserves_rail::record(
-            "experimental-exact-invocation-authored-v1",
-            vec![
-                molten::preserves_rail::string(&bundle_ref),
-                molten::preserves_rail::string(reference),
-                molten::preserves_rail::string("signature-is-not-execution-evidence"),
-            ]
-        ))?
+        molten::codec::to_text(&molten::codec::record("experimental-exact-invocation-authored-v1", vec![
+            molten::codec::string(&bundle_ref),
+            molten::codec::string(reference),
+            molten::codec::string("signature-is-not-execution-evidence"),
+        ]))?
     );
     Ok(())
 }
@@ -101,24 +98,24 @@ pub(super) fn authorize(args: Arguments) -> molten::error::Result<()> {
 fn request(
     path: &std::path::Path,
     format: Format,
-) -> molten::error::Result<molten::node_service_hosting::OperationRequest> {
+) -> molten::failures::Result<molten::node_service_hosting::OperationRequest> {
     let bytes = super::source::read_input(path, 65_536)?;
     let value = match format {
-        Format::Packed => molten::preserves_rail::strict_canonical_decode(&bytes)?.value,
-        Format::Text => molten::preserves_rail::parse_text(
+        Format::Packed => molten::codec::strict_canonical_decode(&bytes)?.value,
+        Format::Text => molten::codec::parse_text(
             std::str::from_utf8(&bytes).map_err(|_| super::invalid("preview request text is not UTF-8"))?,
         )?,
     };
-    let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-operation-request-v1", 5)?;
+    let fields = molten::codec::simple_record_fields(&value, "node-service-host-operation-request-v1", 5)?;
     let number = fields[2]
         .as_u64()
         .ok_or_else(|| super::invalid("logical tick must be u64"))?
         .map_err(|_| super::invalid("logical tick is out of range"))?;
     Ok(molten::node_service_hosting::OperationRequest {
-        operation: molten::preserves_rail::required_string_field(&fields[0], "operation")?,
-        subject: molten::preserves_rail::required_string_field(&fields[1], "subject")?,
+        operation: molten::codec::required_string_field(&fields[0], "operation")?,
+        subject: molten::codec::required_string_field(&fields[1], "subject")?,
         logical_tick: number,
-        state_ref: molten::preserves_rail::required_content_ref_string(&fields[3], "state ref")?,
-        input_ref: molten::preserves_rail::required_content_ref_string(&fields[4], "input ref")?,
+        state_ref: molten::codec::required_content_ref_string(&fields[3], "state ref")?,
+        input_ref: molten::codec::required_content_ref_string(&fields[4], "input ref")?,
     })
 }

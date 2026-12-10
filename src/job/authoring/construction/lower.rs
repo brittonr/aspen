@@ -93,7 +93,7 @@ fn construction_payload(node: &choregraph_nickel::construction::model::projectio
         if !node.configuration.is_empty() {
             return Err(MoltenError::invalid_harness("constructed non-source stage has configuration"));
         }
-        return Ok(crate::preserves_rail::sequence(Vec::new()));
+        return Ok(crate::codec::sequence(Vec::new()));
     }
     let Some(choregraph_nickel::construction::model::projection::ExpandedExpression::Literal {
         value: serde_json::Value::Array(values),
@@ -107,9 +107,9 @@ fn construction_payload(node: &choregraph_nickel::construction::model::projectio
         let number = value
             .as_u64()
             .ok_or_else(|| MoltenError::invalid_harness("constructed source value is not an exact u64"))?;
-        encoded.push(crate::preserves_rail::u64_value(number));
+        encoded.push(crate::codec::u64_value(number));
     }
-    Ok(crate::preserves_rail::sequence(encoded))
+    Ok(crate::codec::sequence(encoded))
 }
 
 fn construction_lookup<'a, T>(map: &'a OrderedMap<u64, T>, id: u64, label: &str) -> Result<&'a T> {
@@ -164,17 +164,17 @@ pub(super) struct ConstructionProvenance<'a> {
 pub(super) fn construction_provenance(sources: ConstructionProvenance<'_>) -> Result<IoValue> {
     let origins = serde_json::to_string(sources.origins)
         .map_err(|error| MoltenError::invalid_harness(format!("construction origins: {error}")))?;
-    Ok(crate::preserves_rail::record("job-construction-lowering-v1", vec![
-        crate::preserves_rail::string("molten.job-construction-lowering.v1"),
-        crate::preserves_rail::string(SELECTED_SEQUENCE_PROFILE),
-        crate::preserves_rail::string(&sources.binding.association),
-        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(sources.evaluator_binding)),
-        crate::preserves_rail::string(sources.worker_ref),
-        crate::preserves_rail::string(sources.registry_ref),
-        crate::preserves_rail::string(sources.lowerer_ref),
-        crate::preserves_rail::string(&sources.dag.job_ref),
-        crate::preserves_rail::string(origins),
-        crate::preserves_rail::string(
+    Ok(crate::codec::record("job-construction-lowering-v1", vec![
+        crate::codec::string("molten.job-construction-lowering.v1"),
+        crate::codec::string(SELECTED_SEQUENCE_PROFILE),
+        crate::codec::string(&sources.binding.association),
+        crate::codec::string(crate::codec::content_ref_from_bytes(sources.evaluator_binding)),
+        crate::codec::string(sources.worker_ref),
+        crate::codec::string(sources.registry_ref),
+        crate::codec::string(sources.lowerer_ref),
+        crate::codec::string(&sources.dag.job_ref),
+        crate::codec::string(origins),
+        crate::codec::string(
             "Choregraph construction over nickel-eval captured evaluation; bindings are linkage, not execution authority",
         ),
     ]))

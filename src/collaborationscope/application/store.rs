@@ -13,14 +13,14 @@ impl Database {
     pub fn new(
         adapter: crate::fabric_durability::RedbDurableStateAdapter,
         domain: crate::fabric_durability::AtomicityDomain,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::from_storage(super::storage::Backend::Live(Box::new(adapter)), domain)
     }
 
     pub fn simulated(
         adapter: crate::fabric_durability::SimulatedDurableStateAdapter,
         domain: crate::fabric_durability::AtomicityDomain,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::from_storage(
             super::storage::Backend::Simulation {
                 adapter: Box::new(adapter),
@@ -34,7 +34,7 @@ impl Database {
     fn from_storage(
         adapter: super::storage::Backend,
         domain: crate::fabric_durability::AtomicityDomain,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let descriptor = &adapter.state().descriptor;
         if adapter.health() != crate::fabric_durability::AdapterHealth::Serving
             || domain.adapter_id != descriptor.adapter_id
@@ -58,14 +58,14 @@ impl Database {
     pub fn inject_simulated_fault(
         &mut self,
         fault: crate::fabric_durability::SimulatedFault,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.adapter.inject(fault)
     }
-    pub(crate) fn ensure_serving(&self) -> crate::error::Result<()> {
+    pub(crate) fn ensure_serving(&self) -> crate::failures::Result<()> {
         self.check_health()
     }
 
-    pub fn load(&self) -> crate::error::Result<Option<State>> {
+    pub fn load(&self) -> crate::failures::Result<Option<State>> {
         self.check_health()?;
         self.adapter
             .state()
@@ -78,7 +78,7 @@ impl Database {
             .transpose()
     }
 
-    pub fn initialize(&mut self, state: &State) -> crate::error::Result<()> {
+    pub fn initialize(&mut self, state: &State) -> crate::failures::Result<()> {
         validated_state_ref(state)?;
         if self.load()?.is_some() {
             return Err(denied(Denial::Conflict));
@@ -93,13 +93,13 @@ impl Database {
         before: &StateRef,
         state: &State,
         receipt: &preserves::IOValue,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.check_health()?;
         validated_state_ref(state)?;
         let state_value = state_value(state);
-        let receipt_ref = crate::preserves_rail::canonical_hash(receipt)?;
-        let state_bytes = crate::preserves_rail::canonical_bytes(&state_value)?;
-        let receipt_bytes = crate::preserves_rail::canonical_bytes(receipt)?;
+        let receipt_ref = crate::codec::canonical_hash(receipt)?;
+        let state_bytes = crate::codec::canonical_bytes(&state_value)?;
+        let receipt_bytes = crate::codec::canonical_bytes(receipt)?;
         if state_bytes.len() as u64 > MAX_RECORD_BYTES || receipt_bytes.len() as u64 > MAX_RECORD_BYTES {
             return Err(denied(Denial::Bound));
         }
@@ -107,7 +107,7 @@ impl Database {
             crate::fabric_durability::OrderedMutation::Put {
                 key: STATE_KEY.to_vec(),
                 value: state_bytes,
-                value_ref: crate::preserves_rail::canonical_hash(&state_value)?,
+                value_ref: crate::codec::canonical_hash(&state_value)?,
                 precondition: crate::fabric_durability::ValuePrecondition::ValueRef(before.as_str().to_string()),
             },
             crate::fabric_durability::OrderedMutation::Put {
@@ -135,18 +135,15 @@ impl Database {
         &self,
         receipt: &preserves::IOValue,
         receipt_ref: &str,
-    ) -> crate::error::Result<Vec<crate::fabric_durability::OrderedMutation>> {
+    ) -> crate::failures::Result<Vec<crate::fabric_durability::OrderedMutation>> {
         let fields = decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
         let mut requests = std::collections::BTreeSet::new();
         for value in decode::items(&fields[4], MAX_OPERATIONS)? {
             requests.insert(decode::string(&value)?);
         }
-        let value =
-            crate::preserves_rail::record("collaboration-operation-result-v1", vec![crate::preserves_rail::string(
-                receipt_ref,
-            )]);
-        let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-        let reference = crate::preserves_rail::canonical_hash(&value)?;
+        let value = crate::codec::record("collaboration-operation-result-v1", vec![crate::codec::string(receipt_ref)]);
+        let bytes = crate::codec::canonical_bytes(&value)?;
+        let reference = crate::codec::canonical_hash(&value)?;
         // At most one result mutation per decoded request, already bounded by MAX_OPERATIONS.
         Ok(requests
             .into_iter()
@@ -161,12 +158,12 @@ impl Database {
             .collect())
     }
 
-    pub fn has_result(&self, request: &str) -> crate::error::Result<bool> {
+    pub fn has_result(&self, request: &str) -> crate::failures::Result<bool> {
         self.check_health()?;
         Ok(self.adapter.state().ordered.contains_key(format!("collaboration/result/{request}").as_bytes()))
     }
 
-    pub fn result(&self, request: &str) -> crate::error::Result<String> {
+    pub fn result(&self, request: &str) -> crate::failures::Result<String> {
         self.check_health()?;
         let key = format!("collaboration/result/{request}").into_bytes();
         let value = self.adapter.state().ordered.get(&key).ok_or_else(|| denied(Denial::Missing))?;
@@ -175,9 +172,9 @@ impl Database {
         decode::string(&fields[0])
     }
 
-    pub(crate) fn receipt(&self, reference: &str) -> crate::error::Result<preserves::IOValue> {
+    pub(crate) fn receipt(&self, reference: &str) -> crate::failures::Result<preserves::IOValue> {
         self.check_health()?;
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
         let key = format!("collaboration/receipt/{reference}").into_bytes();
         let value = self.adapter.state().ordered.get(&key).ok_or_else(|| denied(Denial::Missing))?;
         if value.value_ref != reference {
@@ -186,8 +183,8 @@ impl Database {
         decode_value(&value.value, &value.value_ref)
     }
 
-    pub fn stage(&mut self, value: &preserves::IOValue) -> crate::error::Result<String> {
-        let reference = crate::preserves_rail::canonical_hash(value)?;
+    pub fn stage(&mut self, value: &preserves::IOValue) -> crate::failures::Result<String> {
+        let reference = crate::codec::canonical_hash(value)?;
         let key = format!("collaboration/command/{reference}").into_bytes();
         self.check_health()?;
         if let Some(existing) = self.adapter.state().ordered.get(&key) {
@@ -203,12 +200,12 @@ impl Database {
         Ok(reference)
     }
 
-    pub fn has_command(&self, reference: &str) -> crate::error::Result<bool> {
+    pub fn has_command(&self, reference: &str) -> crate::failures::Result<bool> {
         self.check_health()?;
         Ok(self.adapter.state().ordered.contains_key(format!("collaboration/command/{reference}").as_bytes()))
     }
 
-    pub fn command(&self, reference: &str) -> crate::error::Result<preserves::IOValue> {
+    pub fn command(&self, reference: &str) -> crate::failures::Result<preserves::IOValue> {
         self.check_health()?;
         let key = format!("collaboration/command/{reference}").into_bytes();
         let value = self.adapter.state().ordered.get(&key).ok_or_else(|| denied(Denial::Missing))?;
@@ -228,9 +225,9 @@ impl Database {
         if self.adapter.state().ordered.len() >= MAX_OPERATIONS {
             return Err(basalt::ucan::HolderInvocationReplayError::Denied);
         }
-        let value = crate::preserves_rail::record("collaboration-replay-admission-v1", vec![
-            crate::preserves_rail::string(key_ref),
-            crate::preserves_rail::string(digest),
+        let value = crate::codec::record("collaboration-replay-admission-v1", vec![
+            crate::codec::string(key_ref),
+            crate::codec::string(digest),
         ]);
         self.put(key, &value, crate::fabric_durability::ValuePrecondition::Missing)
             .map(|_| ())
@@ -242,9 +239,9 @@ impl Database {
         key: Vec<u8>,
         value: &preserves::IOValue,
         precondition: crate::fabric_durability::ValuePrecondition,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.check_health()?;
-        let bytes = crate::preserves_rail::canonical_bytes(value)?;
+        let bytes = crate::codec::canonical_bytes(value)?;
         if bytes.len() as u64 > MAX_RECORD_BYTES {
             return Err(denied(Denial::Bound));
         }
@@ -254,7 +251,7 @@ impl Database {
             mutations: vec![crate::fabric_durability::OrderedMutation::Put {
                 key,
                 value: bytes,
-                value_ref: crate::preserves_rail::canonical_hash(value)?,
+                value_ref: crate::codec::canonical_hash(value)?,
                 precondition,
             }],
             durability: crate::fabric_durability::DurabilityLevel::MachineLoss,
@@ -266,7 +263,7 @@ impl Database {
         Ok(outcome.transition_ref)
     }
 
-    fn check_health(&self) -> crate::error::Result<()> {
+    fn check_health(&self) -> crate::failures::Result<()> {
         if self.adapter.health() != crate::fabric_durability::AdapterHealth::Serving {
             return Err(denied(Denial::Uncertain));
         }
@@ -274,12 +271,12 @@ impl Database {
     }
 }
 
-fn decode_value(bytes: &[u8], reference: &str) -> crate::error::Result<preserves::IOValue> {
+fn decode_value(bytes: &[u8], reference: &str) -> crate::failures::Result<preserves::IOValue> {
     if bytes.len() as u64 > MAX_RECORD_BYTES {
         return Err(denied(Denial::Bound));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
-    if crate::preserves_rail::canonical_hash(&value)? != reference {
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
+    if crate::codec::canonical_hash(&value)? != reference {
         return Err(denied(Denial::Domain));
     }
     Ok(value)

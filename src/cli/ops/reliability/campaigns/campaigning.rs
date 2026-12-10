@@ -17,16 +17,16 @@ struct Finished {
     issues: Vec<String>,
 }
 
-pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
+pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     let config: molten::live_reliability::campaign::config::Selection = super::read(&paths.config)?;
     let admitted = molten::live_reliability::campaign::config::admit(config)?;
     let out = prepare(&paths.out)?;
     // The admitted selection, which the summary binds by digest: what an evidence bundle derives
     // the run's scenario, cohort and plan from.
     let selection = serde_json::to_vec_pretty(&admitted.config)
-        .map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?;
     std::fs::write(out.join(molten::live_reliability::campaign::content::SELECTION_FILE), &selection)
-        .map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
     let inputs = out.join("import-inputs");
     super::write(&inputs.join("checker.json"), &admitted.config.checker)?;
     super::write(&inputs.join("identities.json"), &admitted.config.identities)?;
@@ -54,17 +54,17 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
         };
         scenario(&molten::live_reliability::campaign::effects::Session::new(&admitted, ports), &out, false)?
     };
-    std::fs::write(out.join("effects.jsonl"), &effects).map_err(molten::error::Failure::from)?;
+    std::fs::write(out.join("effects.jsonl"), &effects).map_err(molten::failures::Failure::from)?;
     let summary = summary(&admitted.config, paths.dry_run, &finished, (&effects, &selection));
     super::write(&out.join("summary.json"), &summary)?;
     println!(
         "{}",
-        serde_json::to_string(&summary).map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))?
+        serde_json::to_string(&summary).map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?
     );
     // A dry run has no member readiness material, so it is never bounded-live evidence; it
     // succeeds once the driver completed and the summary states what a live run would lack.
     if !paths.dry_run && finished.classification != "bounded-live-valid" {
-        return Err(molten::error::Failure::invalid_harness(format!("campaign {}", finished.classification)));
+        return Err(molten::failures::Failure::invalid_harness(format!("campaign {}", finished.classification)));
     }
     Ok(())
 }
@@ -95,18 +95,18 @@ fn summary(
 }
 
 /// The output directory: created, or existing and empty.
-fn prepare(out: &std::path::Path) -> molten::error::Result<std::path::PathBuf> {
-    std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
-    let mut entries = std::fs::read_dir(out).map_err(molten::error::Failure::from)?;
+fn prepare(out: &std::path::Path) -> molten::failures::Result<std::path::PathBuf> {
+    std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
+    let mut entries = std::fs::read_dir(out).map_err(molten::failures::Failure::from)?;
     if entries.next().is_some() {
-        return Err(molten::error::Failure::invalid_harness("campaign output directory is not empty"));
+        return Err(molten::failures::Failure::invalid_harness("campaign output directory is not empty"));
     }
     directory(&out.join("import-inputs"))?;
     Ok(out.to_path_buf())
 }
 
-fn directory(path: &std::path::Path) -> molten::error::Result<std::path::PathBuf> {
-    std::fs::create_dir_all(path).map_err(molten::error::Failure::from)?;
+fn directory(path: &std::path::Path) -> molten::failures::Result<std::path::PathBuf> {
+    std::fs::create_dir_all(path).map_err(molten::failures::Failure::from)?;
     Ok(path.to_path_buf())
 }
 
@@ -114,7 +114,7 @@ fn scenario(
     session: &molten::live_reliability::campaign::effects::Session<'_>,
     out: &std::path::Path,
     dry_run: bool,
-) -> molten::error::Result<(Finished, Vec<u8>)> {
+) -> molten::failures::Result<(Finished, Vec<u8>)> {
     let endpoints = session.admitted.endpoints();
     let finished = match &session.config().scenario {
         molten::live_reliability::campaign::config::Scenario::Workload { .. } => {
@@ -160,7 +160,7 @@ fn transcribed<T: serde::Serialize>(
     name: &str,
     transcript: &T,
     validated: Result<(), molten::live_reliability::campaign::Denial>,
-) -> molten::error::Result<Finished> {
+) -> molten::failures::Result<Finished> {
     super::write(&out.join(name), transcript)?;
     let issues: Vec<String> = validated.err().map(|denial| denial.0).into_iter().collect();
     Ok(Finished {

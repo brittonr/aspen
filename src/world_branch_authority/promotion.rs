@@ -9,8 +9,8 @@ use molten_core::world_promotion::WorldReleaseReservationRef;
 use molten_core::world_promotion::WorldReleaseState;
 use molten_core::world_promotion::validate_reservation_set;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 // r[impl molten.world_branch_authority.activation]
 pub fn bind_world_branch_promotion_reservation(

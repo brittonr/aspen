@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn callback_receipt(input: CallbackReceiptInput<'_>) -> crate::error::Result<CallbackReceipt> {
+pub(crate) fn callback_receipt(input: CallbackReceiptInput<'_>) -> crate::failures::Result<CallbackReceipt> {
     let approved_effects = if input.decision == CallbackExecutionDecision::Succeeded {
         input.outcome.map_or_else(Vec::new, |outcome| outcome.effects.clone())
     } else {
@@ -9,18 +9,18 @@ pub(crate) fn callback_receipt(input: CallbackReceiptInput<'_>) -> crate::error:
     let effect_values = approved_effects.iter().map(effect_value).collect::<Vec<_>>();
     let mut effect_refs = Vec::with_capacity(effect_values.len());
     for value in &effect_values {
-        effect_refs.push(crate::preserves_rail::canonical_hash(value)?);
+        effect_refs.push(crate::codec::canonical_hash(value)?);
     }
     let output_refs = input.outcome.map_or(&[][..], |outcome| outcome.output_refs.as_slice());
-    let execution_binding_value = crate::preserves_rail::record("system-extension-execution-binding-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
-        field("manifest-ref", crate::preserves_rail::string(input.manifest_ref)),
-        field("execution-profile", crate::preserves_rail::string(input.execution_profile.as_str())),
-        field("callback", crate::preserves_rail::string(input.invocation.callback.as_str())),
-        field("generation", crate::preserves_rail::u64_value(input.invocation.generation.get())),
-        field("sequence", crate::preserves_rail::u64_value(input.invocation.sequence)),
-        field("event-ref", crate::preserves_rail::string(&input.invocation.event_ref)),
-        field("decision", crate::preserves_rail::string(input.decision.as_str())),
+    let execution_binding_value = crate::codec::record("system-extension-execution-binding-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
+        field("manifest-ref", crate::codec::string(input.manifest_ref)),
+        field("execution-profile", crate::codec::string(input.execution_profile.as_str())),
+        field("callback", crate::codec::string(input.invocation.callback.as_str())),
+        field("generation", crate::codec::u64_value(input.invocation.generation.get())),
+        field("sequence", crate::codec::u64_value(input.invocation.sequence)),
+        field("event-ref", crate::codec::string(&input.invocation.event_ref)),
+        field("decision", crate::codec::string(input.decision.as_str())),
         field("output-refs", strings_value(output_refs.iter().map(String::as_str))),
         field("effect-refs", strings_value(effect_refs.iter().map(String::as_str))),
         checks_value(&[
@@ -30,18 +30,18 @@ pub(crate) fn callback_receipt(input: CallbackReceiptInput<'_>) -> crate::error:
             "outcome-validated-before-effect-release",
         ]),
     ]);
-    let execution_binding_ref = crate::preserves_rail::canonical_hash(&execution_binding_value)?;
-    let value = crate::preserves_rail::record("system-extension-callback-receipt-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
-        field("manifest-ref", crate::preserves_rail::string(input.manifest_ref)),
-        field("extension-id", crate::preserves_rail::string(input.extension_id)),
-        field("service-id", crate::preserves_rail::string(input.service_id)),
-        field("callback", crate::preserves_rail::string(input.invocation.callback.as_str())),
-        field("generation", crate::preserves_rail::u64_value(input.invocation.generation.get())),
-        field("sequence", crate::preserves_rail::u64_value(input.invocation.sequence)),
-        field("event-ref", crate::preserves_rail::string(&input.invocation.event_ref)),
-        field("execution-binding-ref", crate::preserves_rail::string(&execution_binding_ref)),
-        field("decision", crate::preserves_rail::string(input.decision.as_str())),
+    let execution_binding_ref = crate::codec::canonical_hash(&execution_binding_value)?;
+    let value = crate::codec::record("system-extension-callback-receipt-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_CALLBACK_SCHEMA),
+        field("manifest-ref", crate::codec::string(input.manifest_ref)),
+        field("extension-id", crate::codec::string(input.extension_id)),
+        field("service-id", crate::codec::string(input.service_id)),
+        field("callback", crate::codec::string(input.invocation.callback.as_str())),
+        field("generation", crate::codec::u64_value(input.invocation.generation.get())),
+        field("sequence", crate::codec::u64_value(input.invocation.sequence)),
+        field("event-ref", crate::codec::string(&input.invocation.event_ref)),
+        field("execution-binding-ref", crate::codec::string(&execution_binding_ref)),
+        field("decision", crate::codec::string(input.decision.as_str())),
         field("output-refs", strings_value(output_refs.iter().map(String::as_str))),
         field("effect-refs", strings_value(effect_refs.iter().map(String::as_str))),
         field("state-ref", optional_string(input.outcome.and_then(|outcome| outcome.state_ref.as_deref()))),
@@ -57,7 +57,7 @@ pub(crate) fn callback_receipt(input: CallbackReceiptInput<'_>) -> crate::error:
             "success-is-not-semantic-correctness-proof",
         ]),
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(CallbackReceipt {
         receipt_ref,
         execution_binding_ref,
@@ -93,33 +93,33 @@ pub(crate) fn effect_completion(
     binding: &crate::fabric::CanonicalPortBinding,
     effect: &super::TypedEffectRequest,
     output: &PortEffectOutput,
-) -> crate::error::Result<EffectCompletion> {
-    crate::preserves_rail::validate_content_ref(&output.output_ref)?;
+) -> crate::failures::Result<EffectCompletion> {
+    crate::codec::validate_content_ref(&output.output_ref)?;
     if output.output_schema_ref != effect.output_schema_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "system-extension effect completion schema mismatch: actual={} expected={}",
             output.output_schema_ref, effect.output_schema_ref
         )));
     }
     if let Some(materialized) = &output.materialized_output {
-        crate::preserves_rail::validate_content_ref(&materialized.value_ref)?;
-        let observed_ref = crate::preserves_rail::content_ref_from_bytes(&materialized.bytes);
+        crate::codec::validate_content_ref(&materialized.value_ref)?;
+        let observed_ref = crate::codec::content_ref_from_bytes(&materialized.bytes);
         if materialized.value_ref != output.output_ref || observed_ref != materialized.value_ref {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system-extension materialized effect output identity mismatch",
             ));
         }
     }
-    let value = crate::preserves_rail::record("system-extension-effect-completion-v2", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA),
-        field("callback-receipt-ref", crate::preserves_rail::string(callback_receipt_ref)),
-        field("binding-ref", crate::preserves_rail::string(&binding.binding_ref)),
-        field("port-id", crate::preserves_rail::string(&binding.binding.key.port_id)),
-        field("port-version", crate::preserves_rail::string(&binding.binding.key.version)),
-        field("request-ref", crate::preserves_rail::string(&effect.request_ref)),
-        field("generation", crate::preserves_rail::u64_value(effect.generation.get())),
-        field("output-schema-ref", crate::preserves_rail::string(&output.output_schema_ref)),
-        field("output-ref", crate::preserves_rail::string(&output.output_ref)),
+    let value = crate::codec::record("system-extension-effect-completion-v2", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA),
+        field("callback-receipt-ref", crate::codec::string(callback_receipt_ref)),
+        field("binding-ref", crate::codec::string(&binding.binding_ref)),
+        field("port-id", crate::codec::string(&binding.binding.key.port_id)),
+        field("port-version", crate::codec::string(&binding.binding.key.version)),
+        field("request-ref", crate::codec::string(&effect.request_ref)),
+        field("generation", crate::codec::u64_value(effect.generation.get())),
+        field("output-schema-ref", crate::codec::string(&output.output_schema_ref)),
+        field("output-ref", crate::codec::string(&output.output_ref)),
         field("output-value", optional_native_callback_value(output.materialized_output.as_ref())),
         checks_value(&[
             "exact-bound-port-routed",
@@ -129,7 +129,7 @@ pub(crate) fn effect_completion(
             "completion-is-not-durability-proof",
         ]),
     ]);
-    let completion_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let completion_ref = crate::codec::canonical_hash(&value)?;
     Ok(EffectCompletion {
         completion_ref,
         callback_receipt_ref: callback_receipt_ref.to_string(),
@@ -180,18 +180,18 @@ pub(crate) struct StateMigrationReceiptInput<'a> {
 
 pub(crate) fn canonical_state_migration_receipt(
     input: StateMigrationReceiptInput<'_>,
-) -> crate::error::Result<StateMigrationReceipt> {
-    let value = crate::preserves_rail::record("system-extension-state-migration-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA),
-        field("operation", crate::preserves_rail::string(input.operation.as_str())),
-        field("extension-id", crate::preserves_rail::string(input.extension_id)),
-        field("service-id", crate::preserves_rail::string(input.service_id)),
-        field("previous-manifest-ref", crate::preserves_rail::string(input.previous_manifest_ref)),
-        field("next-manifest-ref", crate::preserves_rail::string(input.next_manifest_ref)),
-        field("source-schema", crate::preserves_rail::string(input.source_schema)),
-        field("target-schema", crate::preserves_rail::string(input.target_schema)),
-        field("checkpoint-ref", crate::preserves_rail::string(input.checkpoint_ref)),
-        field("generation", crate::preserves_rail::u64_value(input.generation)),
+) -> crate::failures::Result<StateMigrationReceipt> {
+    let value = crate::codec::record("system-extension-state-migration-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA),
+        field("operation", crate::codec::string(input.operation.as_str())),
+        field("extension-id", crate::codec::string(input.extension_id)),
+        field("service-id", crate::codec::string(input.service_id)),
+        field("previous-manifest-ref", crate::codec::string(input.previous_manifest_ref)),
+        field("next-manifest-ref", crate::codec::string(input.next_manifest_ref)),
+        field("source-schema", crate::codec::string(input.source_schema)),
+        field("target-schema", crate::codec::string(input.target_schema)),
+        field("checkpoint-ref", crate::codec::string(input.checkpoint_ref)),
+        field("generation", crate::codec::u64_value(input.generation)),
         checks_value(&[
             "state-schema-compatible",
             "generation-created",
@@ -199,7 +199,7 @@ pub(crate) fn canonical_state_migration_receipt(
             "migration-receipt-is-not-durability-proof",
         ]),
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(StateMigrationReceipt {
         receipt_ref,
         operation: input.operation,
@@ -227,27 +227,27 @@ pub fn service_readiness(
     service_id: &str,
     state: &super::LifecycleState,
     boundary_ref: &str,
-) -> crate::error::Result<ServiceReadiness> {
+) -> crate::failures::Result<ServiceReadiness> {
     let is_ready = state.phase == super::LifecyclePhase::Running && state.health == super::HealthState::Healthy;
     let action = if is_ready { "publish" } else { "withdraw" };
-    let value = crate::preserves_rail::record("system-extension-readiness-v1", vec![
-        crate::preserves_rail::string(super::SYSTEM_EXTENSION_READINESS_SCHEMA),
-        field("manifest-ref", crate::preserves_rail::string(manifest_ref)),
-        field("extension-id", crate::preserves_rail::string(extension_id)),
-        field("service-id", crate::preserves_rail::string(service_id)),
-        field("generation", crate::preserves_rail::u64_value(state.generation.get())),
-        field("phase", crate::preserves_rail::string(state.phase.as_str())),
-        field("health", crate::preserves_rail::string(state.health.as_str())),
-        field("ready", crate::preserves_rail::bool_value(is_ready)),
-        field("action", crate::preserves_rail::string(action)),
-        field("boundary-ref", crate::preserves_rail::string(boundary_ref)),
+    let value = crate::codec::record("system-extension-readiness-v1", vec![
+        crate::codec::string(super::SYSTEM_EXTENSION_READINESS_SCHEMA),
+        field("manifest-ref", crate::codec::string(manifest_ref)),
+        field("extension-id", crate::codec::string(extension_id)),
+        field("service-id", crate::codec::string(service_id)),
+        field("generation", crate::codec::u64_value(state.generation.get())),
+        field("phase", crate::codec::string(state.phase.as_str())),
+        field("health", crate::codec::string(state.health.as_str())),
+        field("ready", crate::codec::bool_value(is_ready)),
+        field("action", crate::codec::string(action)),
+        field("boundary-ref", crate::codec::string(boundary_ref)),
         checks_value(&[
             "generation-fenced-readiness",
             "failed-or-stopped-withdrawn",
             "readiness-is-not-authority",
         ]),
     ]);
-    let readiness_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let readiness_ref = crate::codec::canonical_hash(&value)?;
     Ok(ServiceReadiness {
         readiness_ref,
         service_id: service_id.to_string(),

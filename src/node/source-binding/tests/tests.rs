@@ -135,14 +135,14 @@ fn closure_cache_key_binds_every_measurement_input() {
 }
 
 /// Test-only accepted source over the synthetic gate receipt; no producer is authenticated.
-pub(in super::super) fn fixture() -> crate::error::Result<super::Accepted> {
-    let gate_value = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests()?;
-    let gate_ref = crate::preserves_rail::canonical_hash(&gate_value)?;
-    let validation_value = crate::preserves_rail::record("node-source-fixture-validation-v1", vec![
-        crate::preserves_rail::string("explicit-test-only-no-producer-authentication"),
-        crate::preserves_rail::string(&gate_ref),
+pub(in super::super) fn fixture() -> crate::failures::Result<super::Accepted> {
+    let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests()?;
+    let gate_ref = crate::codec::canonical_hash(&gate_value)?;
+    let validation_value = crate::codec::record("node-source-fixture-validation-v1", vec![
+        crate::codec::string("explicit-test-only-no-producer-authentication"),
+        crate::codec::string(&gate_ref),
     ]);
-    let validation_ref = crate::preserves_rail::canonical_hash(&validation_value)?;
+    let validation_ref = crate::codec::canonical_hash(&validation_value)?;
     Ok(super::Accepted {
         binding_ref: validation_ref.clone(),
         gate_ref,

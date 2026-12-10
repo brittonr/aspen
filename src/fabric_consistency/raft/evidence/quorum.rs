@@ -4,7 +4,7 @@ pub(super) fn read_quorum(
     before: &ReplicaState,
     event: &ReplicaEvent,
     source_ref: String,
-) -> crate::error::Result<Option<(u64, ValidatedReplicaQuorum)>> {
+) -> crate::failures::Result<Option<(u64, ValidatedReplicaQuorum)>> {
     let ReplicaEvent::Message { envelope } = event else {
         return Ok(None);
     };
@@ -20,7 +20,7 @@ pub(super) fn read_quorum(
     let pending = before
         .pending_reads
         .get(request_ref)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("read-currentness evidence lost its pending read"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("read-currentness evidence lost its pending read"))?;
     let mut acknowledgement_members = pending.acknowledgements.iter().cloned().collect::<Vec<_>>();
     acknowledgement_members.push(follower_id.clone());
     let validated = validate_replica_quorum(&ReplicaQuorum {

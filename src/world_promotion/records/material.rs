@@ -17,8 +17,8 @@ pub struct WorldEffectIntentMaterial {
 
 // r[impl molten.world_promotion.plan]
 pub fn canonical_intent_material(material: &WorldEffectIntentMaterial) -> Result<CanonicalWorldPromotionRecord> {
-    canonical(crate::preserves_rail::record(INTENT_MATERIAL_RECORD, vec![
-        crate::preserves_rail::string(WORLD_EFFECT_INTENT_MATERIAL_SCHEMA),
+    canonical(crate::codec::record(INTENT_MATERIAL_RECORD, vec![
+        crate::codec::string(WORLD_EFFECT_INTENT_MATERIAL_SCHEMA),
         named("semantic-ref", string(material.semantic_ref.as_str())),
         named("handler-ref", string(material.handler_ref.as_str())),
         named("adapter-ref", string(material.adapter_ref.as_str())),
@@ -29,8 +29,8 @@ pub fn canonical_intent_material(material: &WorldEffectIntentMaterial) -> Result
 /// Parses canonical intent material into the intent it addresses; the intent
 /// reference is derived from the bytes, never read from them.
 pub fn parse_intent_material(bytes: &[u8]) -> Result<WorldEffectIntent> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(&decoded.value, INTENT_MATERIAL_RECORD, MATERIAL_FIELDS)?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, INTENT_MATERIAL_RECORD, MATERIAL_FIELDS)?;
     require_schema(&fields[0], WORLD_EFFECT_INTENT_MATERIAL_SCHEMA)?;
     let material = WorldEffectIntentMaterial {
         semantic_ref: WorldSemanticIntentRef::new(content_ref(&fields[1], "semantic-ref")?).map_err(reference_error)?,

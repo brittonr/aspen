@@ -11,7 +11,7 @@ pub fn run_scenario(
     definitions: &GroupDefinitions,
     scenario: FailureScenario,
     variant: ScenarioVariant,
-) -> Result<ScenarioFacts, crate::error::Failure> {
+) -> Result<ScenarioFacts, crate::failures::Failure> {
     match scenario {
         FailureScenario::MemberFailureWithDependentRestart => member_failure(definitions),
         FailureScenario::DelayedPreRestartEventDelivery => delayed_delivery(definitions, variant),
@@ -24,7 +24,7 @@ pub fn run_scenario(
     }
 }
 
-fn member_failure(definitions: &GroupDefinitions) -> Result<ScenarioFacts, crate::error::Failure> {
+fn member_failure(definitions: &GroupDefinitions) -> Result<ScenarioFacts, crate::failures::Failure> {
     let stateful = running_state()?;
     let worker = running_state()?;
     let exit = RecoveryExit {
@@ -38,7 +38,7 @@ fn member_failure(definitions: &GroupDefinitions) -> Result<ScenarioFacts, crate
         history: &[],
         now_tick: 10,
     })
-    .map_err(|issue| crate::error::Failure::invalid_harness(format!("the group plan denied: {issue:?}")))?;
+    .map_err(|issue| crate::failures::Failure::invalid_harness(format!("the group plan denied: {issue:?}")))?;
     let stateful_after = restart(&stateful)?;
     let worker_after = restart(&worker)?;
     // The recovery group stops the affected members from the end and restarts
@@ -63,7 +63,7 @@ fn member_failure(definitions: &GroupDefinitions) -> Result<ScenarioFacts, crate
 fn delayed_delivery(
     definitions: &GroupDefinitions,
     variant: ScenarioVariant,
-) -> Result<ScenarioFacts, crate::error::Failure> {
+) -> Result<ScenarioFacts, crate::failures::Failure> {
     let stateful = running_state()?;
     let after = match variant {
         ScenarioVariant::FencingRemoved => stateful.clone(),
@@ -83,7 +83,7 @@ fn delayed_delivery(
     Ok(facts)
 }
 
-fn durable_readmission() -> Result<ScenarioFacts, crate::error::Failure> {
+fn durable_readmission() -> Result<ScenarioFacts, crate::failures::Failure> {
     let stateful = running_state()?;
     let after = restart(&stateful)?;
     let durable = WorkPresentation {
@@ -119,7 +119,7 @@ fn durable_readmission() -> Result<ScenarioFacts, crate::error::Failure> {
     Ok(facts)
 }
 
-fn uncertain_effect() -> Result<ScenarioFacts, crate::error::Failure> {
+fn uncertain_effect() -> Result<ScenarioFacts, crate::failures::Failure> {
     let profile = durable_profile();
     let state = molten_core::fabric_durability::DurableState::empty(durable_descriptor());
     let transaction_id = "composition-transaction".to_string();
@@ -132,7 +132,7 @@ fn uncertain_effect() -> Result<ScenarioFacts, crate::error::Failure> {
     };
     let reserved =
         molten_core::fabric_durability::apply_effect_transaction(&profile, &state, &reserve).map_err(|issues| {
-            crate::error::Failure::invalid_harness(format!("the effect transaction is not reserved: {issues:?}"))
+            crate::failures::Failure::invalid_harness(format!("the effect transaction is not reserved: {issues:?}"))
         })?;
     let uncertain = molten_core::fabric_durability::apply_effect_transaction(
         &profile,
@@ -143,7 +143,7 @@ fn uncertain_effect() -> Result<ScenarioFacts, crate::error::Failure> {
         },
     )
     .map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("the uncertain outcome is not recorded: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("the uncertain outcome is not recorded: {issues:?}"))
     })?;
     let phase = uncertain.next.effects.get(&transaction_id).map(|transaction| transaction.phase);
     let blind_repeat = molten_core::fabric_durability::apply_effect_transaction(&profile, &uncertain.next, &reserve);
@@ -153,7 +153,7 @@ fn uncertain_effect() -> Result<ScenarioFacts, crate::error::Failure> {
     Ok(facts)
 }
 
-fn queue_overload() -> Result<ScenarioFacts, crate::error::Failure> {
+fn queue_overload() -> Result<ScenarioFacts, crate::failures::Failure> {
     let envelope = resource_envelope();
     let usage = ResourceUsage {
         concurrent_callbacks: envelope.max_concurrent_callbacks,
@@ -164,7 +164,7 @@ fn queue_overload() -> Result<ScenarioFacts, crate::error::Failure> {
         effect_requests: 0,
     };
     let plan = plan_resource_admission(&envelope, usage, REQUEST_BYTES)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("the admission denied: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("the admission denied: {issues:?}")))?;
     let mut facts = ScenarioFacts::empty();
     facts.sibling_progressed = true;
     facts.overload_denied = plan.decision == AdmissionDecision::Reject;
@@ -174,7 +174,7 @@ fn queue_overload() -> Result<ScenarioFacts, crate::error::Failure> {
 fn restart_storm(
     definitions: &GroupDefinitions,
     variant: ScenarioVariant,
-) -> Result<ScenarioFacts, crate::error::Failure> {
+) -> Result<ScenarioFacts, crate::failures::Failure> {
     let mut history: Vec<RecoveryAttempt> = Vec::with_capacity(RESTART_HISTORY_CAPACITY);
     let mut is_terminated = false;
     for tick in [10_u64, 20, 30, 40, 50] {
@@ -189,7 +189,7 @@ fn restart_storm(
             history: &history,
             now_tick: tick,
         })
-        .map_err(|issue| crate::error::Failure::invalid_harness(format!("the group plan denied: {issue:?}")))?;
+        .map_err(|issue| crate::failures::Failure::invalid_harness(format!("the group plan denied: {issue:?}")))?;
         if matches!(plan.decision, RecoveryDecision::EscalateGroup | RecoveryDecision::Quarantine) {
             is_terminated = true;
             break;

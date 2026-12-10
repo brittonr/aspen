@@ -81,12 +81,12 @@ fn worker_request_value() -> IoValue {
 fn worker_envelope_matches_base_capture() {
     let payload = worker_request_value();
     let request = parse_job_worker_request_value(&payload).expect("worker request");
-    let envelope = crate::remote_dataspace::incoming_envelope_fixture(crate::remote_dataspace::EnvelopeInput {
+    let envelope = crate::meshspace::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
         from_peer: "peer:parity-source".to_owned(),
         from_actor: "parity-worker".to_owned(),
         to_peer: "peer:parity".to_owned(),
         topic: "molten.job.worker".to_owned(),
-        operation: crate::remote_dataspace::Operation::Message,
+        operation: crate::meshspace::Operation::Message,
         payload,
         content_refs: Vec::new(),
         capability_refs: request.authority_refs,

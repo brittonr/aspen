@@ -7,11 +7,11 @@ pub(super) fn invalidation_requires_retention_pass_before_tombstone() {
     let output = record("fingerprint", vec![string("retained")]);
     let put = put(&root, &key, &value_input(TIER_PURE, STATUS_PASS, Some(output.clone()), &key, &[]))
         .expect("put retained cache value");
-    crate::retention::pin_object(&root, crate::retention::PinInput {
+    crate::custody::pin_object(&root, crate::custody::PinInput {
         object_ref: put.key.key_ref.clone(),
         object_kind: "eval-cache-key".to_string(),
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE.to_string(),
-        source: crate::retention::SOURCE_EVALUATION_CACHE.to_string(),
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE.to_string(),
+        source: crate::custody::SOURCE_EVALUATION_CACHE.to_string(),
         reason: "cache hold".to_string(),
         owner_ref: test_ref("retention-owner"),
         expiry_ref: None,
@@ -103,8 +103,7 @@ pub(super) fn invalidation_denies_retained_reference_evidence() {
 #[test]
 pub(super) fn helper_keys_cover_schema_and_artifact_operations() {
     let shape = record("shape", vec![string("string")]);
-    let (_normalized, shape_ref, fingerprint) =
-        crate::schema_identity::structural_fingerprint(&shape).expect("fingerprint");
+    let (_normalized, shape_ref, fingerprint) = crate::descriptor::structural_fingerprint(&shape).expect("fingerprint");
     let key = schema_fingerprint_key_input(&shape_ref, &test_ref("tool"), "v1", &[test_ref("policy")])
         .expect("schema fingerprint key");
     assert_eq!(key.operation, "schema-fingerprint");

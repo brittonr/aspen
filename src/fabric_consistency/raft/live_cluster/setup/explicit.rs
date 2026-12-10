@@ -30,18 +30,20 @@ fn election_floor(tick: std::time::Duration, send_timeout: std::time::Duration) 
 fn election_ticks_above_floor(
     tick: std::time::Duration,
     send_timeout: std::time::Duration,
-) -> crate::error::Result<(u64, u64)> {
+) -> crate::failures::Result<(u64, u64)> {
     if tick.is_zero() {
-        return Err(crate::error::Failure::invalid_harness("explicit cohort tick must be positive"));
+        return Err(crate::failures::Failure::invalid_harness("explicit cohort tick must be positive"));
     }
     let minimum = election_floor(tick, send_timeout)
         .and_then(|floor| floor.as_nanos().checked_div(tick.as_nanos()))
         .and_then(|floor_ticks| u64::try_from(floor_ticks).ok())
         .and_then(|floor_ticks| floor_ticks.checked_add(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("explicit cohort send bound exceeds the tick range"))?;
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("explicit cohort send bound exceeds the tick range")
+        })?;
     let maximum = minimum
         .checked_mul(2)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("explicit cohort election bound overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("explicit cohort election bound overflow"))?;
     Ok((minimum, maximum))
 }
 
@@ -64,7 +66,7 @@ impl ExplicitNodeTransport {
         bind_addr: std::net::SocketAddr,
         tick: std::time::Duration,
         send_timeout: std::time::Duration,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let transport = Self {
             capability,
             bind_addr,
@@ -78,23 +80,23 @@ impl ExplicitNodeTransport {
 
     /// Deny election bounds whose minimum does not exceed the election floor, whose maximum is
     /// below the minimum, or whose maximum exceeds the time profile's duration cap.
-    fn validate(&self, max_duration_ticks: u64) -> crate::error::Result<()> {
+    fn validate(&self, max_duration_ticks: u64) -> crate::failures::Result<()> {
         let (minimum, maximum) = self.election_ticks;
         let floor = election_floor(self.tick, self.send_timeout);
         let shortest = u32::try_from(minimum).ok().and_then(|ticks| self.tick.checked_mul(ticks));
         let is_above_floor = matches!((shortest, floor), (Some(shortest), Some(floor)) if shortest > floor);
         if !is_above_floor {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "explicit cohort election minimum must exceed twice one send round plus a heartbeat",
             ));
         }
         if maximum < minimum {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "explicit cohort election maximum is below its minimum",
             ));
         }
         if maximum > max_duration_ticks {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "explicit cohort election maximum exceeds the admitted time profile",
             ));
         }
@@ -110,7 +112,7 @@ pub(in crate::fabric_consistency::raft) async fn build_explicit_node_at_root(
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     durability_root: &std::path::Path,
     explicit: (&ExplicitNodeTransport, bool),
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let (transport, is_recovery) = explicit;
     transport.validate(timer_profile().max_duration_ticks)?;
     let mode = if is_recovery {

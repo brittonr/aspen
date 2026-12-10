@@ -1,5 +1,5 @@
 type Command = super::ReportCommand;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -10,14 +10,14 @@ pub(super) fn run(command: Command) -> Outcome<()> {
         }
         Command::Validate { report, failure_out } => {
             let report_value = super::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "validate")?;
-            let validation = match molten::harness::validate_report_value(&report_value) {
+            let validation = match molten::testbed::validate_report_value(&report_value) {
                 Ok(validation) => validation,
                 Err(error) => {
                     super::io::write_optional_report_failure(failure_out.as_ref(), "validate", &error, &report_value)?;
                     return Err(error);
                 }
             };
-            let replay = match molten::harness::replay_report_value(&report_value) {
+            let replay = match molten::testbed::replay_report_value(&report_value) {
                 Ok(replay) => replay,
                 Err(error) => {
                     super::io::write_optional_report_failure(failure_out.as_ref(), "validate", &error, &report_value)?;
@@ -38,29 +38,29 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn report_show_summary(report_value: &preserves::IOValue) -> Outcome<String> {
-    let report_error = match molten::harness::report_summary(report_value) {
+    let report_error = match molten::testbed::report_summary(report_value) {
         Ok(summary) => return Ok(summary),
         Err(error) => error,
     };
-    if let Ok(summary) = molten::harness::failure_summary(report_value) {
+    if let Ok(summary) = molten::testbed::failure_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::harness::repro_bundle_summary(report_value) {
+    if let Ok(summary) = molten::testbed::repro_bundle_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::harness::receipt_summary(report_value) {
+    if let Ok(summary) = molten::testbed::receipt_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::harness::repro_verify_receipt_summary(report_value) {
+    if let Ok(summary) = molten::testbed::repro_verify_receipt_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::evidence::signed_receipt_summary(report_value) {
+    if let Ok(summary) = molten::proofs::signed_receipt_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::secrets::fixture_report_summary(report_value) {
+    if let Ok(summary) = molten::vault::fixture_report_summary(report_value) {
         return Ok(summary);
     }
-    if let Ok(summary) = molten::secrets::secrets_summary(report_value) {
+    if let Ok(summary) = molten::vault::secrets_summary(report_value) {
         return Ok(summary);
     }
     if let Ok(summary) = crate::cli_remote::remote_dataspace_gate_summary(report_value) {

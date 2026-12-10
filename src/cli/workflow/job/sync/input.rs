@@ -1,4 +1,4 @@
-fn synthetic_ref(kind: &str, subject: &str) -> molten::error::Result<String> {
+fn synthetic_ref(kind: &str, subject: &str) -> molten::failures::Result<String> {
     crate::cli_job::io::synthetic_ref(kind, subject)
 }
 
@@ -42,11 +42,11 @@ pub(super) fn request(
     stages: &[String],
     target_peer: &str,
     extra_evidence_refs: &[String],
-) -> molten::error::Result<preserves::IOValue> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(source_registry, job)?;
+) -> molten::failures::Result<preserves::IOValue> {
+    let dag = molten::workload::read_job_dag_file_or_registry(source_registry, job)?;
     let mut evidence_refs = vec![synthetic_ref("sync-evidence", &dag.job_ref)?];
     evidence_refs.extend(extra_evidence_refs.iter().cloned());
-    molten::job_dag::job_sync_request_value(molten::job_dag::SyncRequestValueInput {
+    molten::workload::job_sync_request_value(molten::workload::SyncRequestValueInput {
         job_ref: &dag.job_ref,
         stage_ids: stages,
         target_peer,
@@ -56,12 +56,12 @@ pub(super) fn request(
     })
 }
 
-pub(super) fn admission(input: AdmissionInput<'_>) -> molten::error::Result<preserves::IOValue> {
+pub(super) fn admission(input: AdmissionInput<'_>) -> molten::failures::Result<preserves::IOValue> {
     let mut policy_refs = input.policy_refs;
     let mut capability_refs = input.capability_refs;
     let mut evidence_refs = input.evidence_refs;
     let mut resource_refs = input.resource_refs;
-    let dag = molten::job_dag::read_job_dag_file_or_registry(input.target_registry, input.job)?;
+    let dag = molten::workload::read_job_dag_file_or_registry(input.target_registry, input.job)?;
     let sync_ref = match input.sync_ref {
         Some(value) => value.to_string(),
         None => synthetic_ref("sync-evidence", &dag.job_ref)?,
@@ -88,7 +88,7 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::error::Result<pres
             resource_refs.push(synthetic_ref("admission-resource", &format!("{}:{index}", dag.job_ref))?);
         }
     }
-    molten::job_dag::job_admission_request_value(molten::job_dag::AdmissionRequestValueInput {
+    molten::workload::job_admission_request_value(molten::workload::AdmissionRequestValueInput {
         job_ref: &dag.job_ref,
         sync_ref: &sync_ref,
         stage_ids: input.stages,
@@ -100,8 +100,8 @@ pub(super) fn admission(input: AdmissionInput<'_>) -> molten::error::Result<pres
     })
 }
 
-pub(super) fn execution(input: ExecutionInput<'_>) -> molten::error::Result<preserves::IOValue> {
-    let admission = molten::job_dag::parse_job_admission_receipt_value(input.admission_value)?;
+pub(super) fn execution(input: ExecutionInput<'_>) -> molten::failures::Result<preserves::IOValue> {
+    let admission = molten::workload::parse_job_admission_receipt_value(input.admission_value)?;
     let selected_stages = if input.stages.is_empty() {
         admission.stage_order.clone()
     } else {
@@ -123,8 +123,10 @@ pub(super) fn execution(input: ExecutionInput<'_>) -> molten::error::Result<pres
     })
 }
 
-pub(super) fn from_admission_ref(input: ExecutionFromAdmissionInput<'_>) -> molten::error::Result<preserves::IOValue> {
-    let dag = molten::job_dag::read_job_dag_file_or_registry(input.target_registry, input.job)?;
+pub(super) fn from_admission_ref(
+    input: ExecutionFromAdmissionInput<'_>,
+) -> molten::failures::Result<preserves::IOValue> {
+    let dag = molten::workload::read_job_dag_file_or_registry(input.target_registry, input.job)?;
     let admission_ref = match input.admission_ref {
         Some(value) => value.to_string(),
         None => synthetic_ref("missing-admission-receipt", &dag.job_ref)?,
@@ -132,7 +134,7 @@ pub(super) fn from_admission_ref(input: ExecutionFromAdmissionInput<'_>) -> molt
     let storage_profile = synthetic_ref("target-storage-profile", &dag.job_ref)?;
     let cache_profile = synthetic_ref("target-cache-profile", &dag.job_ref)?;
     let chunk_profile = synthetic_ref("target-chunk-profile", &dag.job_ref)?;
-    molten::job_dag::job_execution_request_value(molten::job_dag::ExecutionRequestValueInput {
+    molten::workload::job_execution_request_value(molten::workload::ExecutionRequestValueInput {
         job_ref: &dag.job_ref,
         admission_ref: &admission_ref,
         stage_ids: input.stages,

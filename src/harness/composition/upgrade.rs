@@ -1,13 +1,13 @@
 use super::*;
 
 /// Deterministic counterpart of the node's drain/checkpoint/recover/activate sequence.
-pub(super) fn run(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::error::Failure> {
+pub(super) fn run(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::failures::Failure> {
     let before = running_state()?;
     let draining = step(&before, LifecycleEventKind::BeginDrain)?;
     let drained = step(&draining, LifecycleEventKind::DrainSucceeded)?;
     let checkpointing = step(&drained, LifecycleEventKind::BeginCheckpoint)?;
-    let checkpoint = crate::preserves_rail::record("composition-state-v1", vec![crate::preserves_rail::u64_value(7)]);
-    let checkpoint_ref = crate::preserves_rail::canonical_hash(&checkpoint)?;
+    let checkpoint = crate::codec::record("composition-state-v1", vec![crate::codec::u64_value(7)]);
+    let checkpoint_ref = crate::codec::canonical_hash(&checkpoint)?;
     let checkpointed = transition(&checkpointing, LifecycleEvent {
         kind: LifecycleEventKind::CheckpointSucceeded,
         generation: before.generation,
@@ -24,9 +24,9 @@ pub(super) fn run(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::erro
         checkpoint_ref: None,
         failure_class: None,
     })?;
-    let transformed = crate::preserves_rail::record("composition-state-v2", vec![
-        crate::preserves_rail::u64_value(7),
-        crate::preserves_rail::string(&checkpoint_ref),
+    let transformed = crate::codec::record("composition-state-v2", vec![
+        crate::codec::u64_value(7),
+        crate::codec::string(&checkpoint_ref),
     ]);
     let materialized = if variant == ScenarioVariant::MigrationSkipped {
         checkpoint
@@ -71,13 +71,13 @@ pub(super) fn run(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::erro
     Ok(facts)
 }
 
-fn step(state: &LifecycleState, kind: LifecycleEventKind) -> Result<LifecycleState, crate::error::Failure> {
+fn step(state: &LifecycleState, kind: LifecycleEventKind) -> Result<LifecycleState, crate::failures::Failure> {
     transition(state, LifecycleEvent::simple(kind, state.generation, state.incarnation))
 }
 
-fn transition(state: &LifecycleState, event: LifecycleEvent) -> Result<LifecycleState, crate::error::Failure> {
+fn transition(state: &LifecycleState, event: LifecycleEvent) -> Result<LifecycleState, crate::failures::Failure> {
     plan_lifecycle_transition(state, &event, idle_usage(), MAX_RESTART_ATTEMPTS)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("composition upgrade denied: {issues:?}")))
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("composition upgrade denied: {issues:?}")))
 }
 
 #[cfg(test)]

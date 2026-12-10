@@ -61,7 +61,7 @@ fn executable_fixture_runs_real_callbacks_under_two_admitted_profiles() {
 #[test]
 fn status_readback_is_canonical_bounded_and_excludes_secret_material() {
     let run = run_executable(ExecutionProfile::SandboxedComponent).expect("sandboxed executable fixture");
-    let text = crate::preserves_rail::to_text(&run.final_status.value).expect("status text");
+    let text = crate::codec::to_text(&run.final_status.value).expect("status text");
 
     assert!(run.final_status.status_ref.starts_with("blake3:"));
     assert!(text.contains("system-extension-status-v1"));
@@ -73,7 +73,7 @@ fn status_readback_is_canonical_bounded_and_excludes_secret_material() {
     assert!(!text.contains("environment-variable"));
 
     let malformed_text = text.replacen("stopped", "secret phase value", 1);
-    let malformed = crate::preserves_rail::parse_text(&malformed_text).expect("malformed status syntax");
+    let malformed = crate::codec::parse_text(&malformed_text).expect("malformed status syntax");
     let error = parse_operator_status_readback(&malformed).expect_err("unknown phase must not render");
     assert!(error.to_string().contains("unsupported system-extension phase"));
 }

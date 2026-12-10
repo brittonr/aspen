@@ -75,7 +75,7 @@ fn fast_input(endpoint: Endpoint, peer: &str) -> Input {
     input
 }
 
-fn port_with(input: Input) -> crate::error::Result<Port> {
+fn port_with(input: Input) -> crate::failures::Result<Port> {
     Port::new([(NODE_B.to_owned(), input)].into(), timeout())
 }
 

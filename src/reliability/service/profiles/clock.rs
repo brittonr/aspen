@@ -10,7 +10,7 @@ pub struct SchedulerPolicyDto {
 }
 
 impl SchedulerPolicyDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_time::SchedulerPolicy> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_time::SchedulerPolicy> {
         Ok(crate::fabric_time::SchedulerPolicy {
             ordering: super::choice(
                 &self.ordering,
@@ -69,7 +69,7 @@ pub struct TimeProfileDescriptorDto {
 }
 
 impl TimeProfileDescriptorDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_time::TimeProfileDescriptor> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_time::TimeProfileDescriptor> {
         Ok(crate::fabric_time::TimeProfileDescriptor {
             schema: self.schema,
             profile_id: self.profile_id,
@@ -117,7 +117,7 @@ impl TimeProfileDescriptorDto {
             )?,
         })
     }
-    pub fn into_descriptor(self) -> crate::error::Result<crate::fabric_time::Profile> {
+    pub fn into_descriptor(self) -> crate::failures::Result<crate::fabric_time::Profile> {
         crate::fabric_time::admit_profile(&self.into_raw()?)
     }
 }

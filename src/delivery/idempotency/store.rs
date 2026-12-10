@@ -9,7 +9,7 @@ pub(super) fn suppressed_decision_from_law(
     let result = suppressed_decision(db, operation, window, law.kind.as_str(), law.diagnostics.clone())?;
     if matches!(law.kind, IdempotencyDecisionKind::Retry) {
         let retry_value = retry_receipt_value(&result.operation, &result.window, &result.receipt.diagnostics)?;
-        let retry_ref = crate::preserves_rail::canonical_hash(&retry_value)?;
+        let retry_ref = crate::codec::canonical_hash(&retry_value)?;
         store_raw_receipt(db, &retry_ref, &retry_value)?;
     }
     Ok(result)
@@ -58,7 +58,7 @@ pub(super) fn read_or_create_window(
     let read_txn = db.begin_read().map_err(store_error)?;
     let windows = read_txn.open_table(STORE_WINDOWS).map_err(store_error)?;
     if let Some(bytes) = windows.get(scope_ref).map_err(store_error)? {
-        let value = crate::preserves_rail::parse_canonical_bytes(bytes.value())?;
+        let value = crate::codec::parse_canonical_bytes(bytes.value())?;
         return parse_window(&value);
     }
     drop(windows);
@@ -67,7 +67,7 @@ pub(super) fn read_or_create_window(
     let window = parse_window(&value)?;
     let write_txn = db.begin_write().map_err(store_error)?;
     {
-        let bytes = crate::preserves_rail::canonical_bytes(&window.value)?;
+        let bytes = crate::codec::canonical_bytes(&window.value)?;
         let mut windows = write_txn.open_table(STORE_WINDOWS).map_err(store_error)?;
         windows.insert(scope_ref, bytes.as_slice()).map_err(store_error)?;
     }
@@ -81,7 +81,7 @@ pub(super) fn read_entry_from_store(db: &redb::Database, dedup_key: &str) -> Res
     let Some(bytes) = entries.get(dedup_key).map_err(store_error)? else {
         return Ok(None);
     };
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes.value())?;
+    let value = crate::codec::parse_canonical_bytes(bytes.value())?;
     parse_dedup_entry(&value).map(Some)
 }
 
@@ -95,17 +95,17 @@ pub(super) fn store_first_decision(
     let write_txn = db.begin_write().map_err(store_error)?;
     {
         let mut windows = write_txn.open_table(STORE_WINDOWS).map_err(store_error)?;
-        let window_bytes = crate::preserves_rail::canonical_bytes(&window.value)?;
+        let window_bytes = crate::codec::canonical_bytes(&window.value)?;
         windows.insert(window.scope_ref.as_str(), window_bytes.as_slice()).map_err(store_error)?;
     }
     {
         let mut entries = write_txn.open_table(STORE_ENTRIES).map_err(store_error)?;
-        let entry_bytes = crate::preserves_rail::canonical_bytes(&entry.value)?;
+        let entry_bytes = crate::codec::canonical_bytes(&entry.value)?;
         entries.insert(entry.dedup_key.as_str(), entry_bytes.as_slice()).map_err(store_error)?;
     }
     {
         let mut receipts = write_txn.open_table(STORE_RECEIPTS).map_err(store_error)?;
-        let receipt_bytes = crate::preserves_rail::canonical_bytes(&receipt.value)?;
+        let receipt_bytes = crate::codec::canonical_bytes(&receipt.value)?;
         receipts.insert(receipt.receipt_ref.as_str(), receipt_bytes.as_slice()).map_err(store_error)?;
     }
     {
@@ -127,7 +127,7 @@ pub(super) fn store_raw_receipt(db: &redb::Database, receipt_ref: &str, receipt_
     let write_txn = db.begin_write().map_err(store_error)?;
     {
         let mut receipts = write_txn.open_table(STORE_RECEIPTS).map_err(store_error)?;
-        let bytes = crate::preserves_rail::canonical_bytes(receipt_value)?;
+        let bytes = crate::codec::canonical_bytes(receipt_value)?;
         receipts.insert(receipt_ref, bytes.as_slice()).map_err(store_error)?;
     }
     write_txn.commit().map_err(store_error)
@@ -140,13 +140,13 @@ pub(super) fn dedup_entry_value(input: DedupEntryValueInput<'_>) -> Result<IoVal
     }
     require_ref(input.first_receipt_ref, "delivery dedup first receipt ref")?;
     Ok(record("dedup-entry-v1", vec![
-        string(crate::preserves_rail::DELIVERY_DEDUP_ENTRY_SCHEMA),
+        string(crate::codec::DELIVERY_DEDUP_ENTRY_SCHEMA),
         record("dedup-key", vec![string(input.dedup_key)]),
         record("operation", vec![string(&input.operation.operation_ref)]),
         record("scope", vec![string(&input.operation.scope_ref)]),
         record("producer", vec![string(&input.operation.producer)]),
         record("consumer", vec![string(&input.operation.consumer)]),
-        record("sequence", vec![crate::preserves_rail::u64_value(input.operation.sequence)]),
+        record("sequence", vec![crate::codec::u64_value(input.operation.sequence)]),
         record("intent", vec![string(&input.operation.intent)]),
         record("payload", vec![string(&input.operation.payload_ref)]),
         record("semantic-result", vec![optional_ref_value(input.semantic_result_ref)]),
@@ -182,7 +182,7 @@ pub(super) fn idempotency_receipt_value(input: IdempotencyReceiptValueInput<'_>)
     validate_side_effect(input.side_effect)?;
     validate_diagnostics(input.diagnostics)?;
     Ok(record("delivery-idempotency-receipt-v1", vec![
-        string(crate::preserves_rail::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA),
+        string(crate::codec::DELIVERY_IDEMPOTENCY_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("operation", vec![string(input.operation_ref)]),
         record("scope", vec![string(input.scope_ref)]),
@@ -191,7 +191,7 @@ pub(super) fn idempotency_receipt_value(input: IdempotencyReceiptValueInput<'_>)
         record("semantic-result", vec![optional_ref_value(input.semantic_result_ref)]),
         record("side-effect", vec![string(input.side_effect)]),
         record("diagnostics", vec![strings_sequence(input.diagnostics)]),
-        record("checks", vec![crate::preserves_rail::sequence(
+        record("checks", vec![crate::codec::sequence(
             input
                 .checks
                 .iter()
@@ -214,11 +214,11 @@ pub(super) struct IdempotencyReceiptValueInput<'a> {
 }
 
 pub(super) fn dedup_key_ref(operation: &OperationId) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&record("dedup-key-v1", vec![
+    crate::codec::canonical_hash(&record("dedup-key-v1", vec![
         record("scope", vec![string(&operation.scope_ref)]),
         record("producer", vec![string(&operation.producer)]),
         record("consumer", vec![string(&operation.consumer)]),
-        record("sequence", vec![crate::preserves_rail::u64_value(operation.sequence)]),
+        record("sequence", vec![crate::codec::u64_value(operation.sequence)]),
         record("intent", vec![string(&operation.intent)]),
     ]))
 }
@@ -283,7 +283,7 @@ pub(super) fn validate_refs(refs: &[String], label: &str) -> Result<()> {
 }
 
 pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
+    crate::codec::validate_content_ref(reference).map_err(|error| {
         MoltenError::invalid_harness(format!(
             "unsupported {label} {reference}; expected canonical content ref: {error}"
         ))

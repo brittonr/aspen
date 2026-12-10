@@ -83,10 +83,8 @@ const ENGINE_EPOCH: u64 = 1;
 const MAX_TRACKED: usize = crate::fabric_consistency::fastpath::shell::MAX_TRACKED_OPERATIONS;
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-shell-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("test ref")
+    crate::codec::canonical_hash(&crate::codec::record("fastpath-shell-test-ref", vec![crate::codec::string(label)]))
+        .expect("test ref")
 }
 
 /// The command schema every test command binds; base proposals require a content ref.
@@ -167,15 +165,15 @@ struct MemoryAcceptance {
 }
 
 impl crate::fabric_consistency::fastpath::shell::AcceptanceDurability for MemoryAcceptance {
-    fn persist(&mut self, record: &Record) -> crate::error::Result<String> {
+    fn persist(&mut self, record: &Record) -> crate::failures::Result<String> {
         if self.is_failing {
-            return Err(crate::error::Failure::invalid_harness("injected durability failure"));
+            return Err(crate::failures::Failure::invalid_harness("injected durability failure"));
         }
         self.records.push(record.clone());
         Ok(test_ref(&format!("durable-{}-{}", record.acceleration_view, record.position)))
     }
 
-    fn install(&mut self, view: u64) -> crate::error::Result<()> {
+    fn install(&mut self, view: u64) -> crate::failures::Result<()> {
         self.records.clear();
         self.view = view;
         Ok(())

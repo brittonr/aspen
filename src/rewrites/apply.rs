@@ -6,8 +6,8 @@ use super::*;
 pub(super) fn diff_items(root: &Path, input: &RewritePlanInput, query: &RewriteQuery) -> Result<Vec<RewriteDiff>> {
     let mut diffs = Vec::new();
     for rewrite_match in &query.matches {
-        let artifact = crate::artifacts::read_artifact(root, &rewrite_match.artifact_ref)?;
-        let payload = crate::artifacts::read_payload(root, &artifact.artifact_ref)?;
+        let artifact = crate::objects::read_artifact(root, &rewrite_match.artifact_ref)?;
+        let payload = crate::objects::read_payload(root, &artifact.artifact_ref)?;
         let old_payload_ref = canonical_hash(&payload)?;
         let RewriteReplacement::StringValue { from, to } = &input.replacement;
         let mut paths = Vec::new();
@@ -87,7 +87,7 @@ pub fn apply(root: &Path, input: &RewritePlanInput) -> Result<RewriteApply> {
     let query_receipt_ref = canonical_hash(&preview.query.receipt_value)?;
     let mut installed = Vec::new();
     for diff in &preview.diffs {
-        let artifact = crate::artifacts::read_artifact(root, &diff.artifact_ref)?;
+        let artifact = crate::objects::read_artifact(root, &diff.artifact_ref)?;
         let mut policy_refs = sorted_unique_refs(&merge_refs(&artifact.policy_refs, &input.policy_refs));
         policy_refs.push(preview.plan_ref.clone());
         policy_refs = sorted_unique_refs(&policy_refs);
@@ -97,7 +97,7 @@ pub fn apply(root: &Path, input: &RewritePlanInput) -> Result<RewriteApply> {
         evidence_refs.extend(input.transcript_refs.as_slice().iter().cloned());
         evidence_refs.extend(input.schema_migration_recipe_refs.as_slice().iter().cloned());
         evidence_refs = sorted_unique_refs(&evidence_refs);
-        let install = crate::artifacts::install_artifact(root, &crate::artifacts::ArtifactInstallInput {
+        let install = crate::objects::install_artifact(root, &crate::objects::ArtifactInstallInput {
             kind: artifact.kind,
             payload: diff.new_payload.clone(),
             schema_refs: artifact.schema_refs,
@@ -154,14 +154,14 @@ pub struct RewriteUpgradePlanInput<'a> {
     pub initiator_ref: &'a str,
     pub capability_refs: &'a [String],
     pub policy_refs: &'a [String],
-    pub source_gate: &'a crate::node_daemon::AuthenticatedGate,
+    pub source_gate: &'a crate::daemon_core::AuthenticatedGate,
 }
 
 pub fn parse_rewrite_receipt(value: &IoValue) -> Result<RewriteReceipt> {
     let fields = value
         .collect_simple_record("rewrite-receipt-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <rewrite-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::REWRITE_RECEIPT_SCHEMA, "rewrite receipt")?;
+    require_schema(&fields[0], crate::codec::REWRITE_RECEIPT_SCHEMA, "rewrite receipt")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "canonical-receipt", "rewrite receipt")?;
     Ok(RewriteReceipt {
@@ -186,14 +186,14 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
         ));
     }
     if let Some(fields) = value.collect_simple_record("rewrite-plan-v1", Some(11)) {
-        require_schema(&fields[0], crate::preserves_rail::REWRITE_PLAN_SCHEMA, "rewrite plan")?;
+        require_schema(&fields[0], crate::codec::REWRITE_PLAN_SCHEMA, "rewrite plan")?;
         let diffs = value_to_iovalue(&fields[5]);
         let diff_record = simple_record(&diffs, "diffs", 1)?;
         let diff_count = required_sequence(&diff_record[0], "rewrite plan diffs")?.len();
         return Ok(format!("rewrite plan ref={} diffs={diff_count}", canonical_hash(value)?));
     }
     if let Some(fields) = value.collect_simple_record("rewrite-query-v1", Some(6)) {
-        require_schema(&fields[0], crate::preserves_rail::REWRITE_QUERY_SCHEMA, "rewrite query")?;
+        require_schema(&fields[0], crate::codec::REWRITE_QUERY_SCHEMA, "rewrite query")?;
         return Ok(format!("rewrite query ref={}", canonical_hash(value)?));
     }
     Err(MoltenError::invalid_harness("unsupported rewrite artifact for show"))
@@ -202,7 +202,7 @@ pub fn rewrite_summary(value: &IoValue) -> Result<String> {
 pub fn rewrite_query_value(input: &RewriteQueryInput) -> Result<IoValue> {
     validate_query_input(input)?;
     Ok(record("rewrite-query-v1", vec![
-        string(crate::preserves_rail::REWRITE_QUERY_SCHEMA),
+        string(crate::codec::REWRITE_QUERY_SCHEMA),
         record("scope", vec![
             refs_sequence(&sorted_unique_refs(&input.root_refs)),
             bool_value(input.include_dependencies),

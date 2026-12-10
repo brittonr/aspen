@@ -108,10 +108,10 @@ pub(super) fn required_record_u64(value: &Value<IoValue>, label: &str, field: &s
     required_u64(&record[0], field)
 }
 
-pub(super) fn required_chain_scope(value: &Value<IoValue>) -> Result<crate::evidence_chain::ChainScope> {
+pub(super) fn required_chain_scope(value: &Value<IoValue>) -> Result<crate::lineage::ChainScope> {
     let value = value_to_iovalue(value);
     let chain = simple_record(&value, "chain", 3)?;
-    Ok(crate::evidence_chain::ChainScope::new(
+    Ok(crate::lineage::ChainScope::new(
         required_record_string(&chain[0], "scope", "chain scope")?,
         required_record_string(&chain[1], "id", "chain id")?,
         required_record_string(&chain[2], "epoch", "chain epoch")?,

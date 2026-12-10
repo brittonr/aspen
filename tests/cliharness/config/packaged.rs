@@ -114,8 +114,8 @@ fn packaged_control_gate_validation(
         .output()?;
     assert_no_workspace_diagnostic(&output, "packaged source-gate validation");
     let validation = read_preserves(&receipt)?;
-    assert_eq!(molten::ledger::artifact_kind(&validation), "octet-source-gate-validation");
-    Ok((output, molten::preserves_rail::to_text(&validation)?))
+    assert_eq!(molten::journal::artifact_kind(&validation), "octet-source-gate-validation");
+    Ok((output, molten::codec::to_text(&validation)?))
 }
 
 /// Replaces the gate receipt's Octet configuration hash with a different well-formed one.
@@ -134,7 +134,7 @@ fn with_foreign_config_hash(text: &str) -> CliResult<String> {
 #[test]
 fn packaged_source_gate_validation_outside_repository_binds_built_workspace() -> CliResult<()> {
     let (dir, cwd) = outside_repository("packaged-source-gate")?;
-    let clean = molten::preserves_rail::to_text(&molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests()?)?;
+    let clean = molten::codec::to_text(&molten::quality::synthetic_clean_octet_gate_receipt_for_tests()?)?;
     let gate = dir.join("gate.preserves");
     std::fs::write(&gate, &clean)?;
     let (pass, pass_text) = packaged_control_gate_validation(&cwd, &gate)?;
@@ -170,21 +170,21 @@ fn foreign_checkout(label: &str) -> CliResult<(test_support::ProcessWorkspace, s
 fn packaged_source_gate_validation_ignores_foreign_manifests_in_working_directory() -> CliResult<()> {
     let (dir, cwd) = foreign_checkout("packaged-foreign-cwd")?;
     let built_gate = dir.join("built-gate.preserves");
-    let clean = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests()?;
-    std::fs::write(&built_gate, molten::preserves_rail::to_text(&clean)?)?;
+    let clean = molten::quality::synthetic_clean_octet_gate_receipt_for_tests()?;
+    std::fs::write(&built_gate, molten::codec::to_text(&clean)?)?;
     let (pass, pass_text) = packaged_control_gate_validation(&cwd, &built_gate)?;
     assert_success(&pass, "validation beside foreign manifests binds the built configuration");
     assert!(stdout(&pass).contains("octet source gate validation pass"), "{pass_text}");
 
     // A receipt for the working directory's configuration is not a receipt for this executable.
     let cwd_root = cap_std::fs::Dir::open_ambient_dir(&cwd, cap_std::ambient_authority())?;
-    let cwd_gate = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+    let cwd_gate = molten::quality::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
         CLI_OBJECT_CORPUS.as_bytes(),
         &cwd_root,
         &cwd_root,
     )?;
     let foreign = dir.join("cwd-config-gate.preserves");
-    std::fs::write(&foreign, molten::preserves_rail::to_text(&cwd_gate)?)?;
+    std::fs::write(&foreign, molten::codec::to_text(&cwd_gate)?)?;
     let (deny, deny_text) = packaged_control_gate_validation(&cwd, &foreign)?;
     assert!(!deny.status.success(), "a gate for the working directory's configuration must deny");
     assert!(deny_text.contains("config hash is stale or missing"), "{deny_text}");

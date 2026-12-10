@@ -11,8 +11,8 @@ type Frame = crate::fabric_consistency::fastpath::shell::FastPathFrame;
 const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// Names `node-a` as the sender of any bytes, bypassing the wire decoder.
-fn any_bytes_from_node_a(bytes: &[u8]) -> crate::error::Result<(String, String)> {
-    Ok((super::NODE_A.to_owned(), crate::preserves_rail::content_ref_from_bytes(bytes)))
+fn any_bytes_from_node_a(bytes: &[u8]) -> crate::failures::Result<(String, String)> {
+    Ok((super::NODE_A.to_owned(), crate::codec::content_ref_from_bytes(bytes)))
 }
 
 /// The service over a listener admitting `node-a`, sending to it as `node-a`.

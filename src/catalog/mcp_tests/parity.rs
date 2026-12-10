@@ -8,14 +8,14 @@ fn pinned(hexes: [&str; 3]) -> (String, String, String) {
     (request, response, receipt)
 }
 
-fn observed(request: &IoValue, call: &crate::catalog_mcp::Call) -> (String, String, String) {
+fn observed(request: &IoValue, call: &crate::inventory_api::Call) -> (String, String, String) {
     (canonical_hash(request), call.response_ref.clone(), canonical_hash(&call.receipt_value))
 }
 
 #[test]
 fn empty_registry_calls_match_capture() {
-    let registry = crate::catalog::tests::support::temp_dir("catalog-mcp-parity-empty");
-    let big = crate::preserves_rail::parse_text("<min-length 18446744073709551616>").expect("big integer");
+    let registry = crate::inventory::tests::support::temp_dir("catalog-mcp-parity-empty");
+    let big = crate::codec::parse_text("<min-length 18446744073709551616>").expect("big integer");
     let cases = [
         (request("catalog.install", vec![arg("kind", "doc")]), [
             "f7a287f3645e3746db3edae6b4797b3be0afdfa7ad1d8810f78f323a3cc90753",
@@ -46,11 +46,11 @@ fn empty_registry_calls_match_capture() {
 
 #[test]
 fn redacted_view_and_chunk_store_calls_match_capture() {
-    let root = crate::catalog::tests::support::temp_dir("catalog-mcp-parity-populated");
+    let root = crate::inventory::tests::support::temp_dir("catalog-mcp-parity-populated");
     let registry = root.join("registry");
-    let payload = crate::catalog::tests::support::parse_text("<doc <secret \"do-not-render\">>");
-    let secret = crate::catalog::tests::support::install_fixture(&registry, "doc", payload, &[], &[]);
-    let include_payload = record("payload", vec![crate::preserves_rail::bool_value(true)]);
+    let payload = crate::inventory::tests::support::parse_text("<doc <secret \"do-not-render\">>");
+    let secret = crate::inventory::tests::support::install_fixture(&registry, "doc", payload, &[], &[]);
+    let include_payload = record("payload", vec![crate::codec::bool_value(true)]);
     let view = request("catalog.view", vec![arg("reference", &secret.artifact_ref), include_payload]);
     let viewed = super::support::call(&registry, None, &view);
     assert_eq!(
@@ -62,12 +62,13 @@ fn redacted_view_and_chunk_store_calls_match_capture() {
         ])
     );
     let chunks = root.join("chunks");
-    let first = crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("put");
-    crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("put");
-    crate::chunk_store::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
-    crate::chunk_store::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
+    let first = crate::blocks::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("put");
+    crate::blocks::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("put");
+    crate::blocks::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
+    crate::blocks::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
     let status = request("catalog.chunk_store", Vec::new());
-    let call = crate::catalog_mcp::call_with_chunk_store(&registry, None, Some(&chunks), &status).expect("chunk call");
+    let call =
+        crate::inventory_api::call_with_chunk_store(&registry, None, Some(&chunks), &status).expect("chunk call");
     assert_eq!(
         observed(&status, &call),
         pinned([

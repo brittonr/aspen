@@ -8,14 +8,14 @@ fn main() {
     }
 }
 
-fn run() -> molten::error::Result<()> {
+fn run() -> molten::failures::Result<()> {
     let mut bytes = Vec::new();
     std::io::stdin()
         .take(molten::collaboration_scope::MAX_RECORD_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| molten::error::Failure::invalid_harness("collaboration native input unavailable"))?;
+        .map_err(|_| molten::failures::Failure::invalid_harness("collaboration native input unavailable"))?;
     if bytes.len() as u64 > molten::collaboration_scope::MAX_RECORD_BYTES {
-        return Err(molten::error::Failure::invalid_harness("collaboration native input bound"));
+        return Err(molten::failures::Failure::invalid_harness("collaboration native input bound"));
     }
     let envelope = molten::system_extension::decode_callback_envelope(
         &bytes,
@@ -27,8 +27,8 @@ fn run() -> molten::error::Result<()> {
     let encoded = molten::system_extension::encode_callback_outcome(&outcome)?;
     std::io::stdout()
         .write_all(&encoded)
-        .map_err(|_| molten::error::Failure::invalid_harness("collaboration native output unavailable"))?;
+        .map_err(|_| molten::failures::Failure::invalid_harness("collaboration native output unavailable"))?;
     std::io::stdout()
         .flush()
-        .map_err(|_| molten::error::Failure::invalid_harness("collaboration native output unavailable"))
+        .map_err(|_| molten::failures::Failure::invalid_harness("collaboration native output unavailable"))
 }

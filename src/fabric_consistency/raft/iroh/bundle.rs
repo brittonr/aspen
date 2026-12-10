@@ -13,11 +13,11 @@ const ASSEMBLY_CONTROL_CAPACITY: usize = 4;
 struct AssemblyApplicationHandler;
 
 impl CommittedBatchHandler for AssemblyApplicationHandler {
-    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("assembled-application-snapshot-evidence"))
     }
 
-    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, _batch: &CommittedBatch) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("assembled-application-evidence"))
     }
 }

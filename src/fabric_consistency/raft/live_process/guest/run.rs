@@ -20,7 +20,7 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         input: &GuestInput,
         launch: &GuestLaunch,
         emitter: &'a mut Emitter<W>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let group = crate::fabric_consistency::raft::tests::active_group();
         let reopen_term = (launch.mode == GuestMode::Recover).then(|| node.service.state().current_term);
         let workload = Workload::new(input, &node.service.state().node_id)?;
@@ -41,12 +41,12 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
 
     /// Run until the deadline and return whether this participant completed its workload share.
     // r[impl molten.testing.chaoscontrol_smr_profile]
-    pub(super) async fn run(mut self, run_for: std::time::Duration) -> crate::error::Result<bool> {
+    pub(super) async fn run(mut self, run_for: std::time::Duration) -> crate::failures::Result<bool> {
         let listener = self
             .node
             .listener
             .take()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("guest listener is absent"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("guest listener is absent"))?;
         let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
             session_ref: self.node.session_ref.clone(),
             accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
@@ -78,12 +78,12 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         self.finish(listener, abandoned_sessions).await
     }
 
-    async fn turn(&mut self, event: ReplicaEvent) -> crate::error::Result<()> {
+    async fn turn(&mut self, event: ReplicaEvent) -> crate::failures::Result<()> {
         match self.node.service.handle_event(event).await {
             ReplicaExecutionOutcome::Applied(applied) => self.observe(&applied)?,
             ReplicaExecutionOutcome::Denied { .. } => self.denied += 1,
             ReplicaExecutionOutcome::Failed(failed) => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "guest effect {} failed: {}",
                     failed.failed_kind.as_str(),
                     failed.diagnostic
@@ -93,7 +93,7 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         self.observe_role()
     }
 
-    fn observe(&mut self, applied: &ExecutedReplicaTransition) -> crate::error::Result<()> {
+    fn observe(&mut self, applied: &ExecutedReplicaTransition) -> crate::failures::Result<()> {
         let term = applied.next.current_term;
         if !applied.transport_failures.is_empty() {
             let failures = u64::try_from(applied.transport_failures.len()).unwrap_or(u64::MAX);
@@ -107,7 +107,7 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         self.export(&applied.observations)
     }
 
-    fn export(&mut self, observations: &[ReplicaEffectObservation]) -> crate::error::Result<()> {
+    fn export(&mut self, observations: &[ReplicaEffectObservation]) -> crate::failures::Result<()> {
         let applied = &self.node.service.ports().application.handler().applied_request_refs;
         for record in self.exporter.export(applied, observations, &self.workload)? {
             self.emitter.emit(&record)?;
@@ -115,7 +115,7 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
         Ok(())
     }
 
-    fn observe_role(&mut self) -> crate::error::Result<()> {
+    fn observe_role(&mut self) -> crate::failures::Result<()> {
         let state = self.node.service.state();
         let term = state.current_term;
         if state.role == ReplicaRole::Leader && self.leader_term != Some(term) {
@@ -137,9 +137,9 @@ impl<'a, W: std::io::Write> Driver<'a, W> {
     /// Sessions that shutdown cancelled mid-exchange are reported as `abandoned_sessions`.
     async fn finish(
         mut self,
-        listener: crate::error::Result<crate::fabric_transport::Listener>,
+        listener: crate::failures::Result<crate::fabric_transport::Listener>,
         abandoned_sessions: u64,
-    ) -> crate::error::Result<bool> {
+    ) -> crate::failures::Result<bool> {
         let state = self.node.service.state();
         let (term, commit_index, last_applied) = (state.current_term, state.commit_index, state.last_applied);
         let role = state.role.as_str().to_string();

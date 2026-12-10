@@ -1,7 +1,7 @@
 pub(super) async fn start(
     root: &crate::node_state::DirectoryRoot,
     mut admitted: super::AdmittedPlan,
-) -> crate::error::Result<super::super::Parts> {
+) -> crate::failures::Result<super::super::Parts> {
     let input = &admitted.input;
     let replay = replay(root, input)?;
     let authority = admitted.authority.bind(root, &admitted.time, replay)?;
@@ -60,7 +60,7 @@ pub(super) async fn start(
 fn durable(
     root: &crate::node_state::DirectoryRoot,
     input: &crate::live_reliability::service::Durability,
-) -> crate::error::Result<crate::fabric_durability::RedbDurableStateAdapter> {
+) -> crate::failures::Result<crate::fabric_durability::RedbDurableStateAdapter> {
     let profile = input.profile.clone().into_profile()?;
     let namespace = input.namespace.clone().into_descriptor(&profile)?;
     let store = crate::local_store::DurableStoreRoot::from_ledger(
@@ -73,7 +73,7 @@ fn durable(
 fn replay(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
-) -> crate::error::Result<super::super::super::Database> {
+) -> crate::failures::Result<super::super::super::Database> {
     let adapter = durable(root, &input.replay_store)?;
     let domain = adapter.state().descriptor.atomicity_domain.clone();
     super::super::super::Database::new(adapter, domain)
@@ -83,7 +83,7 @@ fn application(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
     has_committed_history: bool,
-) -> crate::error::Result<super::super::super::Application> {
+) -> crate::failures::Result<super::super::super::Application> {
     let adapter = durable(root, &input.scope_store)?;
     let domain = adapter.state().descriptor.atomicity_domain.clone();
     let mut store = super::super::super::Database::new(adapter, domain)?;
@@ -107,7 +107,7 @@ fn application(
     super::super::super::Application::open(store, Box::new(values))
 }
 
-fn genesis(input: &super::Input) -> crate::error::Result<super::super::super::State> {
+fn genesis(input: &super::Input) -> crate::failures::Result<super::super::super::State> {
     let genesis = input.genesis.as_ref().ok_or_else(|| super::codec::invalid("missing explicit empty genesis"))?;
     Ok(super::super::super::State {
         scopes: std::collections::BTreeMap::new(),

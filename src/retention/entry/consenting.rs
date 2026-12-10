@@ -13,14 +13,14 @@ pub struct DestructiveAdmissionInput<'a, Root: ?Sized = std::path::Path> {
 pub fn store_evidence_admission(
     root: &std::path::Path,
     input: &molten_retention_core::screen::consent::EvidenceAdmissionInput<'_>,
-) -> crate::error::Result<molten_retention_core::screen::consent::EvidenceAdmission> {
+) -> crate::failures::Result<molten_retention_core::screen::consent::EvidenceAdmission> {
     store_evidence_admission_with_root(&super::super::stockroom::open_capability_retention_root(root)?, input)
 }
 
 pub fn store_evidence_admission_with_root(
     root: &super::super::CapabilityRetentionRoot,
     input: &molten_retention_core::screen::consent::EvidenceAdmissionInput<'_>,
-) -> crate::error::Result<molten_retention_core::screen::consent::EvidenceAdmission> {
+) -> crate::failures::Result<molten_retention_core::screen::consent::EvidenceAdmission> {
     super::super::stockroom::ensure_store(root)?;
     let value = molten_retention_core::screen::consent::evidence_admission_value(input)?;
     let admission = molten_retention_core::screen::consent::parse_evidence_admission(&value)?;
@@ -31,7 +31,7 @@ pub fn store_evidence_admission_with_root(
 
 pub fn admit_destructive_evidence(
     input: DestructiveAdmissionInput<'_>,
-) -> crate::error::Result<molten_retention_core::screen::gatekeeper::DestructiveAdmission> {
+) -> crate::failures::Result<molten_retention_core::screen::gatekeeper::DestructiveAdmission> {
     let root = super::super::stockroom::open_capability_retention_root(input.root)?;
     admit_destructive_evidence_with_root(DestructiveAdmissionInput {
         root: &root,
@@ -45,7 +45,7 @@ pub fn admit_destructive_evidence(
 
 pub fn admit_destructive_evidence_with_root(
     input: DestructiveAdmissionInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::screen::gatekeeper::DestructiveAdmission> {
+) -> crate::failures::Result<molten_retention_core::screen::gatekeeper::DestructiveAdmission> {
     super::super::stockroom::ensure_store(input.root)?;
     let request = molten_retention_core::screen::gatekeeper::DestructiveAdmissionInput {
         evidence: input.evidence,

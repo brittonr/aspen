@@ -7,11 +7,11 @@ pub(super) const FAIL_COUNT: u64 = 1;
 pub(super) const SKIP_COUNT: u64 = 0;
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn requirement(id: &str, changed: bool) -> crate::requirement_traceability::RequirementInput {
-    crate::requirement_traceability::RequirementInput {
+pub(super) fn requirement(id: &str, changed: bool) -> crate::trace_core::RequirementInput {
+    crate::trace_core::RequirementInput {
         id: id.to_string(),
         source: "cairn/specs/testing-harness/spec.md".to_string(),
         kind: "evidence".to_string(),

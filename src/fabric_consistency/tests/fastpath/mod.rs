@@ -37,7 +37,7 @@ fn every_core_rejection_family_maps_to_a_malformed_observation_with_its_typed_re
         ),
     ];
     for (failure, reason) in cases {
-        assert_eq!(failure.class(), Some(crate::error::FailureClass::MalformedObservation), "{failure}");
+        assert_eq!(failure.class(), Some(crate::failures::FailureClass::MalformedObservation), "{failure}");
         assert_eq!(failure.to_string(), format!("malformed observation: fast-path model rejected input: {reason}"));
     }
 }
@@ -62,7 +62,7 @@ fn a_rejected_recovery_transition_surfaces_through_the_shell_as_a_classified_fai
     )
     .map_err(crate::fabric_consistency::fastpath::failure);
     let failure = resumed.expect_err("resume before any marker is rejected");
-    assert_eq!(failure.class(), Some(crate::error::FailureClass::MalformedObservation));
+    assert_eq!(failure.class(), Some(crate::failures::FailureClass::MalformedObservation));
     assert!(failure.to_string().ends_with("view-change-recovery:resume-before-marker"), "{failure}");
 
     let paused = crate::fabric_consistency::fastpath::transition_recovery(

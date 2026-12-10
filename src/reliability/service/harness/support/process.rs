@@ -30,11 +30,15 @@ pub(super) struct Host {
 
 impl Host {
     /// Start one host for `node_root`; its log and serve outcome go to `run` under `label`.
-    pub(super) fn spawn(node_root: &std::path::Path, run: &std::path::Path, label: &str) -> crate::error::Result<Self> {
+    pub(super) fn spawn(
+        node_root: &std::path::Path,
+        run: &std::path::Path,
+        label: &str,
+    ) -> crate::failures::Result<Self> {
         let outcome = run.join(format!("{label}.outcome"));
-        let log = std::fs::File::create(run.join(format!("{label}.log"))).map_err(crate::error::Failure::from)?;
-        let error_log = log.try_clone().map_err(crate::error::Failure::from)?;
-        let child = std::process::Command::new(std::env::current_exe().map_err(crate::error::Failure::from)?)
+        let log = std::fs::File::create(run.join(format!("{label}.log"))).map_err(crate::failures::Failure::from)?;
+        let error_log = log.try_clone().map_err(crate::failures::Failure::from)?;
+        let child = std::process::Command::new(std::env::current_exe().map_err(crate::failures::Failure::from)?)
             .args(["--exact", ENTRY, "--nocapture", "--test-threads", "1"])
             .env(NODE_ROOT_ENV, node_root)
             .env(OUTCOME_ENV, &outcome)
@@ -42,27 +46,27 @@ impl Host {
             .stdout(log)
             .stderr(error_log)
             .spawn()
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Self {
             child: Some(child),
             outcome,
         })
     }
 
-    pub(super) fn is_running(&mut self) -> crate::error::Result<bool> {
+    pub(super) fn is_running(&mut self) -> crate::failures::Result<bool> {
         let Some(child) = self.child.as_mut() else {
             return Ok(false);
         };
-        Ok(child.try_wait().map_err(crate::error::Failure::from)?.is_none())
+        Ok(child.try_wait().map_err(crate::failures::Failure::from)?.is_none())
     }
 
     /// Wait for the host to exit on its own within `bound`; a host still running is killed and
     /// reported as an error.
-    pub(super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::error::Result<Exit> {
+    pub(super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::failures::Result<Exit> {
         let child = self.child.as_mut().ok_or_else(|| super::cohort::invalid("host process already reaped"))?;
         let mut deadline = crate::fabric_time::SupervisionDeadline::after(bound)?;
         while !deadline.is_expired()? {
-            if let Some(status) = child.try_wait().map_err(crate::error::Failure::from)? {
+            if let Some(status) = child.try_wait().map_err(crate::failures::Failure::from)? {
                 self.child = None;
                 let outcome = std::fs::read_to_string(&self.outcome).unwrap_or_default();
                 return Ok(Exit {
@@ -108,9 +112,9 @@ fn host_child_entry() {
 
 /// `molten reliability service serve` for one node root, with the fixture source the node runs
 /// started with standing in for full source admission on this thread.
-fn serve(node_root: &std::path::Path) -> crate::error::Result<()> {
+fn serve(node_root: &std::path::Path) -> crate::failures::Result<()> {
     let root = crate::node_state::DirectoryRoot::open_existing(node_root)?;
-    let source = crate::node_daemon::fixture_source_gate_for_tests()?;
+    let source = crate::daemon_core::fixture_source_gate_for_tests()?;
     crate::live_reliability::readiness::current::fixture_source::install(source.clone());
     let authorization = super::super::Authorization::load(&root)?;
     authorization.require("serve")?;
@@ -120,6 +124,6 @@ fn serve(node_root: &std::path::Path) -> crate::error::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     runtime.block_on(async { configuration.assemble(authorization, source, group).await?.serve().await })
 }

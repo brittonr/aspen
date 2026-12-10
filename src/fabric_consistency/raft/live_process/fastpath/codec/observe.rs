@@ -29,7 +29,7 @@ fn supervision_phase(phase: Supervision) -> String {
 }
 
 impl super::turn::Replica {
-    pub(super) fn observe(&self) -> crate::error::Result<super::state::NodeState> {
+    pub(super) fn observe(&self) -> crate::failures::Result<super::state::NodeState> {
         let state = self.state();
         let marker_schema_ref = crate::fabric_consistency::fastpath::shell::marker_schema_ref()?;
         let log = state
@@ -52,8 +52,8 @@ impl super::turn::Replica {
         let service = &self.parts.node.service;
         let record_refs = service.evidence().records().iter().map(|record| record.evidence_ref.as_str());
         let evidence_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-live-base-evidence-v1", vec![
-                crate::preserves_rail::sequence(record_refs.map(crate::preserves_rail::string).collect()),
+            crate::codec::canonical_hash(&crate::codec::record("fastpath-live-base-evidence-v1", vec![
+                crate::codec::sequence(record_refs.map(crate::codec::string).collect()),
             ]))?;
         Ok(super::state::NodeState {
             node_id: self.node_id.clone(),
@@ -72,7 +72,7 @@ impl super::turn::Replica {
         })
     }
 
-    fn shell_state(&self) -> crate::error::Result<super::state::ShellState> {
+    fn shell_state(&self) -> crate::failures::Result<super::state::ShellState> {
         let storage = self.parts.storage.namespace(molten_node_host::node_state::NamespaceKind::Storage)?;
         let has_table = crate::fabric_consistency::raft::FastAcceptanceTable::exists(&storage)?;
         let Some(shell) = self.parts.shell.as_ref() else {
@@ -89,7 +89,7 @@ impl super::turn::Replica {
                 node.accepted()
                     .iter()
                     .map(crate::fabric_consistency::fastpath::shell::request_ref)
-                    .collect::<crate::error::Result<Vec<_>>>()
+                    .collect::<crate::failures::Result<Vec<_>>>()
             })
             .transpose()?
             .unwrap_or_default();
@@ -104,7 +104,7 @@ impl super::turn::Replica {
             is_order_broken: status.is_order_promise_broken,
             fault: status.fault.map(|fault| format!("{fault:?}")).unwrap_or_default(),
             inflight: u64::try_from(status.inflight_attempts)
-                .map_err(|_| crate::error::Failure::invalid_harness("fast-path in-flight count exceeds its bound"))?,
+                .map_err(|_| crate::failures::Failure::invalid_harness("fast-path in-flight count exceeds its bound"))?,
             counters: status.counters,
             accepted,
             has_table,

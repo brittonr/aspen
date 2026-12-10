@@ -1,17 +1,17 @@
 //! Envelope shell: the envelope lives in the `no_std` dataspace kernel; this module keeps its
 //! serde DTO, whose subject and body travel as Preserves text.
 
-pub use molten_dataspace_core::envelope::ActorId;
-pub use molten_dataspace_core::envelope::Capability;
-pub use molten_dataspace_core::envelope::ContentRef;
-pub use molten_dataspace_core::envelope::Envelope;
-pub use molten_dataspace_core::envelope::EnvelopeBoundary;
-pub use molten_dataspace_core::envelope::EnvelopeInput;
-pub use molten_dataspace_core::envelope::EvidenceRef;
+pub use molten_dataspace_core::carrier::ActorId;
+pub use molten_dataspace_core::carrier::Capability;
+pub use molten_dataspace_core::carrier::ContentRef;
+pub use molten_dataspace_core::carrier::Envelope;
+pub use molten_dataspace_core::carrier::EnvelopeBoundary;
+pub use molten_dataspace_core::carrier::EnvelopeInput;
+pub use molten_dataspace_core::carrier::EvidenceRef;
 
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
-type RailContentRef = crate::preserves_rail::ContentRef;
+type MoltenError = crate::failures::Failure;
+type Result<T> = crate::failures::Result<T>;
+type RailContentRef = crate::codec::ContentRef;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeDto {
@@ -36,9 +36,9 @@ fn kernel_ref(reference: &RailContentRef) -> Result<ContentRef> {
 
 impl EnvelopeTextBridge for Envelope {
     fn from_dto(dto: EnvelopeDto) -> Result<Self> {
-        molten_dataspace_core::envelope::validate_version(dto.version)?;
-        let subject = super::runtime_value(&crate::preserves_rail::parse_text(&dto.subject_preserves)?)?;
-        let body = super::runtime_value(&crate::preserves_rail::parse_text(&dto.body_preserves)?)?;
+        molten_dataspace_core::carrier::validate_version(dto.version)?;
+        let subject = super::runtime_value(&crate::codec::parse_text(&dto.subject_preserves)?)?;
+        let body = super::runtime_value(&crate::codec::parse_text(&dto.body_preserves)?)?;
         Ok(Self::new(EnvelopeInput {
             sender: dto.sender,
             subject,
@@ -53,8 +53,8 @@ impl EnvelopeTextBridge for Envelope {
         Ok(EnvelopeDto {
             version: self.version,
             sender: self.sender.clone(),
-            subject_preserves: crate::preserves_rail::to_text(&super::runtime_value_iovalue(&self.subject)?)?,
-            body_preserves: crate::preserves_rail::to_text(&super::runtime_value_iovalue(&self.body)?)?,
+            subject_preserves: crate::codec::to_text(&super::runtime_value_iovalue(&self.subject)?)?,
+            body_preserves: crate::codec::to_text(&super::runtime_value_iovalue(&self.body)?)?,
             blob_refs: self.blob_refs.iter().cloned().map(RailContentRef::from).collect(),
             capabilities: self.capabilities.clone(),
             evidence_refs: self.evidence_refs.clone(),

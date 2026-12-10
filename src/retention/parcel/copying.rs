@@ -1,29 +1,29 @@
 //! Copies the explained GC and retention artifacts into a bundle's artifact groups.
 
 type Shelf<'a> = super::super::stockroom::Shelf<'a>;
-type Reader = fn(&Shelf<'_>, &str) -> crate::error::Result<molten_preserves_core::model::PackedValue>;
+type Reader = fn(&Shelf<'_>, &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue>;
 
-fn plan(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn plan(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::sweep::draft::read_gc_plan(store, reference)?.value)
 }
 
-fn apply(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn apply(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::sweep::commit::read_gc_apply(store, reference)?.value)
 }
 
-fn execution(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn execution(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::sweep::launch::read_gc_execution_gate(store, reference)?.value)
 }
 
-fn audit(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn audit(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::sweep::trail::read_gc_audit(store, reference)?.value)
 }
 
-fn receipt(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn receipt(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::holds::verdict::read_receipt(store, reference)?.value)
 }
 
-fn tombstone(store: &Shelf<'_>, reference: &str) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn tombstone(store: &Shelf<'_>, reference: &str) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::holds::verdict::read_tombstone(store, reference)?.value)
 }
 
@@ -32,7 +32,7 @@ pub(super) fn export_groups(
     store: &Shelf<'_>,
     bundle_root: &crate::local_store::ArtifactStoreRoot,
     explain: &molten_retention_core::review::survey::CandidateExplain,
-) -> crate::error::Result<(Vec<String>, Vec<String>)> {
+) -> crate::failures::Result<(Vec<String>, Vec<String>)> {
     let groups: [(&str, &[String], Reader); 6] = [
         ("gc-plans", &explain.gc_plan_refs, plan),
         ("gc-applies", &explain.gc_apply_refs, apply),

@@ -9,7 +9,7 @@ pub fn observe_current_head<T: crate::world_witness::provider::Transport, P: cra
     store: &crate::world_witness::store::Database<'_>,
     provider: &mut crate::world_witness::provider::Index<T, P>,
     mut read: ReadInput<'_>,
-) -> crate::error::Result<molten_core::world_witness::CurrentnessAdmission> {
+) -> crate::failures::Result<molten_core::world_witness::CurrentnessAdmission> {
     let canonical = crate::world_head::canonical_world_head_claim(&read.claim.claim)?;
     if canonical.bytes != read.claim.bytes || canonical.claim_ref != read.claim.claim_ref {
         return Err(crate::world_witness::store::failure("current head claim is not canonical"));

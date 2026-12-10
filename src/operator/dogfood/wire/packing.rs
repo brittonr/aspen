@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn install_job_parts(source: &Path, policy_refs: &[String], capability_refs: &[String]) -> Result<JobParts> {
     let stages = install_stage_artifacts(source, policy_refs, capability_refs)?;
     let dag = job_graph_value(&stages, policy_refs)?;
-    let installed = crate::job_dag::install_job_dag(source, &dag)?;
+    let installed = crate::workload::install_job_dag(source, &dag)?;
     let provenance_refs = vec![
         stages.base_ref,
         stages.source_ref,
@@ -21,9 +21,9 @@ pub(super) fn install_stage_artifacts(
     policy_refs: &[String],
     capability_refs: &[String],
 ) -> Result<StageArtifacts> {
-    let base = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let base = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "schema".to_string(),
-        payload: crate::preserves_rail::record("schema", vec![crate::preserves_rail::string("dogfood-job-base")]),
+        payload: crate::codec::record("schema", vec![crate::codec::string("dogfood-job-base")]),
         schema_refs: vec![dogfood_ref("job-schema")?],
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
@@ -32,9 +32,9 @@ pub(super) fn install_stage_artifacts(
         installer_ref: dogfood_ref("job-installer")?,
         capability_refs: capability_refs.to_vec(),
     })?;
-    let source_stage = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let source_stage = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
-        payload: crate::job_dag::builtin_stage_operation_value("source")?,
+        payload: crate::workload::builtin_stage_operation_value("source")?,
         schema_refs: vec![dogfood_ref("job-stage-schema")?],
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
@@ -43,9 +43,9 @@ pub(super) fn install_stage_artifacts(
         installer_ref: dogfood_ref("job-stage-installer")?,
         capability_refs: capability_refs.to_vec(),
     })?;
-    let map_stage = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let map_stage = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
-        payload: crate::job_dag::builtin_stage_operation_value("identity")?,
+        payload: crate::workload::builtin_stage_operation_value("identity")?,
         schema_refs: vec![dogfood_ref("job-stage-schema")?],
         dependency_refs: vec![base.artifact_ref.clone()],
         effect_manifest_ref: None,
@@ -62,31 +62,31 @@ pub(super) fn install_stage_artifacts(
 }
 
 pub(super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[String]) -> Result<IoValue> {
-    let source_node = crate::job_dag::job_node_value(crate::job_dag::NodeValueInput {
+    let source_node = crate::workload::job_node_value(crate::workload::NodeValueInput {
         id: "source",
         kind: "source",
         stage_artifact_ref: Some(&stages.source_ref),
         input_ports: &[],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("source", vec![crate::preserves_rail::record("values", vec![
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::string("dogfood-job")]),
-        ])]),
+        config: crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(
+            vec![crate::codec::string("dogfood-job")],
+        )])]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
     })?;
-    let map_node = crate::job_dag::job_node_value(crate::job_dag::NodeValueInput {
+    let map_node = crate::workload::job_node_value(crate::workload::NodeValueInput {
         id: "map",
         kind: "map",
         stage_artifact_ref: Some(&stages.map_ref),
         input_ports: &["in".to_string()],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("op", vec![crate::preserves_rail::string("identity")]),
+        config: crate::codec::record("op", vec![crate::codec::string("identity")]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
     })?;
-    let edge = crate::job_dag::job_edge_value(crate::job_dag::EdgeValueInput {
+    let edge = crate::workload::job_edge_value(crate::workload::EdgeValueInput {
         from_node: "source",
         from_port: "out",
         to_node: "map",
@@ -95,7 +95,7 @@ pub(super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[String]) -
         partitioning: "single",
         materialization: "stream",
     })?;
-    crate::job_dag::job_dag_value(crate::job_dag::DagValueInput {
+    crate::workload::job_dag_value(crate::workload::DagValueInput {
         nodes: vec![source_node, map_node],
         edges: vec![edge],
         output_roots: &["map".to_string()],
@@ -110,7 +110,7 @@ pub(super) fn provenance_values(artifact_refs: &[String]) -> Result<Vec<IoValue>
     let mut values = Vec::with_capacity(artifact_refs.len());
     for artifact_ref in artifact_refs {
         values.push_limited_value(
-            crate::provenance::synthetic_reviewed_record(artifact_ref)?,
+            crate::lineage_meta::synthetic_reviewed_record(artifact_ref)?,
             MAX_OPERATOR_REFS,
             "dogfood sync provenance",
         )?;
@@ -119,7 +119,7 @@ pub(super) fn provenance_values(artifact_refs: &[String]) -> Result<Vec<IoValue>
 }
 
 pub(super) fn sync_job_stack(input: JobSyncInput<'_>) -> Result<String> {
-    let sync_request = crate::job_dag::job_sync_request_value(crate::job_dag::SyncRequestValueInput {
+    let sync_request = crate::workload::job_sync_request_value(crate::workload::SyncRequestValueInput {
         job_ref: &input.parts.job_ref,
         stage_ids: &[],
         target_peer: "peer:dogfood",
@@ -127,58 +127,60 @@ pub(super) fn sync_job_stack(input: JobSyncInput<'_>) -> Result<String> {
         capability_refs: input.capability_refs,
         evidence_refs: &[dogfood_ref("job-sync-evidence")?],
     })?;
-    let sync = crate::job_dag::sync_loopback(crate::job_dag::SyncLoopbackInput {
+    let sync = crate::workload::sync_loopback(crate::workload::SyncLoopbackInput {
         source_registry: input.source,
         target_registry: input.target,
         request_value: &sync_request,
         provenance_values: &input.parts.provenance_values,
         build_verification_values: &[],
     })?;
-    crate::preserves_rail::canonical_hash(&sync.receipt_value)
+    crate::codec::canonical_hash(&sync.receipt_value)
 }
 
 pub(super) fn admit_job_stack(input: JobAdmissionInput<'_>) -> Result<JobAdmissionParts> {
     let authority_ref =
         install_job_execute_authority_context(input.target, input.job_ref, input.policy_refs, input.capability_refs)?;
     let fixture_gate = dogfood_fixture_gate()?;
-    let admission_request = crate::job_dag::job_admission_request_value(crate::job_dag::AdmissionRequestValueInput {
-        job_ref: input.job_ref,
-        sync_ref: input.sync_ref,
-        stage_ids: &[],
-        target_peer: "peer:dogfood",
-        policy_refs: input.policy_refs,
-        capability_refs: std::slice::from_ref(&authority_ref),
-        evidence_refs: &[input.sync_ref.to_string(), fixture_gate.gate_ref().to_string()],
-        resource_refs: input.resource_refs,
-    })?;
-    let admission = crate::job_dag::admission_loopback_with_unqualified_fixture_gate(
+    let admission_request =
+        crate::workload::job_admission_request_value(crate::workload::AdmissionRequestValueInput {
+            job_ref: input.job_ref,
+            sync_ref: input.sync_ref,
+            stage_ids: &[],
+            target_peer: "peer:dogfood",
+            policy_refs: input.policy_refs,
+            capability_refs: std::slice::from_ref(&authority_ref),
+            evidence_refs: &[input.sync_ref.to_string(), fixture_gate.gate_ref().to_string()],
+            resource_refs: input.resource_refs,
+        })?;
+    let admission = crate::workload::admission_loopback_with_unqualified_fixture_gate(
         input.target,
         &admission_request,
         &fixture_gate,
     )?;
     Ok(JobAdmissionParts {
         authority_ref,
-        receipt_ref: crate::preserves_rail::canonical_hash(&admission.receipt_value)?,
+        receipt_ref: crate::codec::canonical_hash(&admission.receipt_value)?,
         receipt_value: admission.receipt_value,
         stage_order: admission.plan.stage_order,
     })
 }
 
 pub(super) fn execute_job_stack(input: JobExecutionInput<'_>) -> Result<JobExecutionParts> {
-    let execution_request = crate::job_dag::job_execution_request_value(crate::job_dag::ExecutionRequestValueInput {
-        job_ref: input.job_ref,
-        admission_ref: &input.admission.receipt_ref,
-        stage_ids: &input.admission.stage_order,
-        target_peer: "peer:dogfood",
-        storage_profile_ref: &dogfood_ref("job-storage-profile")?,
-        cache_profile_ref: &dogfood_ref("job-cache-profile")?,
-        chunk_profile_ref: &dogfood_ref("job-chunk-profile")?,
-        policy_refs: input.policy_refs,
-        capability_refs: std::slice::from_ref(&input.admission.authority_ref),
-        resource_refs: input.resource_refs,
-    })?;
-    let request_ref = crate::preserves_rail::canonical_hash(&execution_request)?;
-    let execution = crate::job_dag::execution_loopback(crate::job_dag::ExecutionLoopbackInput {
+    let execution_request =
+        crate::workload::job_execution_request_value(crate::workload::ExecutionRequestValueInput {
+            job_ref: input.job_ref,
+            admission_ref: &input.admission.receipt_ref,
+            stage_ids: &input.admission.stage_order,
+            target_peer: "peer:dogfood",
+            storage_profile_ref: &dogfood_ref("job-storage-profile")?,
+            cache_profile_ref: &dogfood_ref("job-cache-profile")?,
+            chunk_profile_ref: &dogfood_ref("job-chunk-profile")?,
+            policy_refs: input.policy_refs,
+            capability_refs: std::slice::from_ref(&input.admission.authority_ref),
+            resource_refs: input.resource_refs,
+        })?;
+    let request_ref = crate::codec::canonical_hash(&execution_request)?;
+    let execution = crate::workload::execution_loopback(crate::workload::ExecutionLoopbackInput {
         target_registry: input.target,
         storage_root: &input.state_root.join("job-storage"),
         cache_root: &input.state_root.join("job-cache"),
@@ -213,8 +215,8 @@ pub(super) fn run_gc_workflow(input: GcWorkflowInput<'_>) -> Result<GcRun> {
         remote_ref: &remote_ref,
         remote_refs: &remote_refs,
         object_kind: "chunk",
-        class: crate::retention::CLASS_DURABLE_VALUE,
-        action: crate::retention::ACTION_DELETE,
+        class: crate::custody::CLASS_DURABLE_VALUE,
+        action: crate::custody::ACTION_DELETE,
     };
     let admissions = gc_admissions(seed)?;
     let flow = gc_flow(input, seed, &admissions.evidence)?;
@@ -246,30 +248,30 @@ pub(super) struct GcSeed<'a> {
 }
 
 pub(super) struct GcAdmissions {
-    pub(super) policy: crate::retention::EvidenceAdmission,
-    pub(super) authority: crate::retention::EvidenceAdmission,
-    pub(super) support: crate::retention::EvidenceAdmission,
-    pub(super) index: crate::retention::EvidenceAdmission,
-    pub(super) remote_gc: crate::retention::EvidenceAdmission,
-    pub(super) clearance: crate::retention::RemoteGcClearance,
-    pub(super) evidence: crate::retention::DestructiveEvidence,
+    pub(super) policy: crate::custody::EvidenceAdmission,
+    pub(super) authority: crate::custody::EvidenceAdmission,
+    pub(super) support: crate::custody::EvidenceAdmission,
+    pub(super) index: crate::custody::EvidenceAdmission,
+    pub(super) remote_gc: crate::custody::EvidenceAdmission,
+    pub(super) clearance: crate::custody::RemoteGcClearance,
+    pub(super) evidence: crate::custody::DestructiveEvidence,
 }
 
 pub(super) struct GcFlow {
-    pub(super) plan: crate::retention::GcPlan,
-    pub(super) apply: crate::retention::GcApply,
-    pub(super) execution: crate::retention::GcExecutionGate,
-    pub(super) audit: crate::retention::GcAudit,
-    pub(super) explain: crate::retention::CandidateExplain,
-    pub(super) bundle: crate::retention::CandidateBundle,
-    pub(super) profile: crate::retention::CandidateBundleProfile,
-    pub(super) verify: crate::retention::CandidateBundleVerify,
+    pub(super) plan: crate::custody::GcPlan,
+    pub(super) apply: crate::custody::GcApply,
+    pub(super) execution: crate::custody::GcExecutionGate,
+    pub(super) audit: crate::custody::GcAudit,
+    pub(super) explain: crate::custody::CandidateExplain,
+    pub(super) bundle: crate::custody::CandidateBundle,
+    pub(super) profile: crate::custody::CandidateBundleProfile,
+    pub(super) verify: crate::custody::CandidateBundleVerify,
 }
 
 pub(super) struct GcFinishInput {
     pub(super) object_ref: String,
     pub(super) flow: GcFlow,
-    pub(super) mcp_call: crate::catalog_mcp::Call,
+    pub(super) mcp_call: crate::inventory_api::Call,
     pub(super) catalog_receipt_ref: String,
     pub(super) artifact_refs: Vec<String>,
     pub(super) bundle_diagnostics: Vec<String>,
@@ -280,7 +282,7 @@ pub(super) fn store_gc_fixture(
     kind: &str,
     label: &str,
     remote_refs: &[String],
-) -> Result<crate::retention::EvidenceAdmission> {
+) -> Result<crate::custody::EvidenceAdmission> {
     store_retention_admission_fixture(RetentionAdmissionFixtureInput {
         root: seed.root,
         kind,

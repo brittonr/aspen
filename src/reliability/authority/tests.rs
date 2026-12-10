@@ -156,7 +156,7 @@ fn leader_admits_write(
     request: &serde_json::Value,
     invocation: &super::SignedInvocation,
     leader_term: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::verify_request(grant, request, invocation)?;
     super::consume_nonce(root, invocation)?;
     super::require_write_fence(invocation, leader_term)

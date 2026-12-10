@@ -3,7 +3,7 @@ use super::*;
 pub(super) const WORKFLOW: &str = "release-evidence-fixture";
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn field(path: &str, value: &str, is_ref: bool) -> EvidenceField {
@@ -39,7 +39,7 @@ fn equal_canonical_refs_pass() {
     let comparison = compare(&input).expect("drift comparison");
     assert_eq!(comparison.decision, "pass");
     assert!(comparison.diagnostics.is_empty());
-    assert!(crate::preserves_rail::validate_content_ref(&comparison.receipt_ref).is_ok());
+    assert!(crate::codec::validate_content_ref(&comparison.receipt_ref).is_ok());
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn stale_variance_declaration_is_rejected() {
 
 #[test]
 fn artifact_summary_uses_canonical_ref_not_rendered_text() {
-    let artifact = crate::preserves_rail::record("fixture", vec![crate::preserves_rail::string("same")]);
+    let artifact = crate::codec::record("fixture", vec![crate::codec::string("same")]);
     let left = artifact_summary(WORKFLOW, &artifact).expect("left artifact summary");
     let right = artifact_summary(WORKFLOW, &artifact).expect("right artifact summary");
     let comparison = compare(&ComparisonInput {

@@ -13,7 +13,9 @@ impl ReplicaFrameSource for DelayedSource {
         let frame = self.source.poll_frame(session_ref, timeout);
         Box::pin(async move {
             if let Some(release) = release {
-                release.await.map_err(|_| crate::error::Failure::invalid_harness("delayed source owner exited"))?;
+                release
+                    .await
+                    .map_err(|_| crate::failures::Failure::invalid_harness("delayed source owner exited"))?;
             }
             frame.await
         })

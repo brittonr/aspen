@@ -31,12 +31,12 @@ pub async fn receive_record(
     listener: &mut crate::fabric_transport::cross_process::Listener,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     input: ReceiveInput<'_>,
-) -> crate::error::Result<VerifiedRecord> {
+) -> crate::failures::Result<VerifiedRecord> {
     let mut verified = None;
     let generation = listener.handoff().descriptor.generation;
     let frame = listener
         .accept_one_derived_frame(input.session_ref, input.timeout, |bytes| {
-            let request_ref = crate::preserves_rail::content_ref_from_bytes(bytes);
+            let request_ref = crate::codec::content_ref_from_bytes(bytes);
             let record = match super::wire::decode(bytes, &input.verification, input.maximum_bytes) {
                 Ok(record) => record,
                 Err(error) => {
@@ -68,7 +68,7 @@ pub async fn receive_record(
         })
         .await?;
     let (record, verification) = verified.ok_or_else(|| {
-        crate::error::Failure::invalid_harness("federation transport completed without verified record")
+        crate::failures::Failure::invalid_harness("federation transport completed without verified record")
     })?;
     Ok(VerifiedRecord {
         record,
@@ -83,8 +83,8 @@ pub async fn send_record(
     record: &super::signatures::SignedRecord,
     maximum_bytes: u64,
     timeout: std::time::Duration,
-) -> crate::error::Result<crate::fabric_transport::cross_process::FrameEvidence> {
+) -> crate::failures::Result<crate::fabric_transport::cross_process::FrameEvidence> {
     let bytes = super::wire::encode(record, maximum_bytes)?;
-    client.request_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    client.request_ref = crate::codec::content_ref_from_bytes(&bytes);
     crate::fabric_transport::cross_process::exchange_frame(client, &bytes, timeout).await
 }

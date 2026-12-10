@@ -9,12 +9,12 @@
 //! Former shard items stay public at their old `molten::blocks::` paths:
 //!
 //! ```
-//! let put: fn(&std::path::Path, &str, &[u8], u64) -> molten::error::Result<molten::blocks::ChunkPut> =
+//! let put: fn(&std::path::Path, &str, &[u8], u64) -> molten::failures::Result<molten::blocks::ChunkPut> =
 //!     molten::blocks::put_bytes;
-//! let parse: fn(&preserves::IOValue, Option<&str>) -> molten::error::Result<molten::blocks::ChunkManifest> =
+//! let parse: fn(&preserves::IOValue, Option<&str>) -> molten::failures::Result<molten::blocks::ChunkManifest> =
 //!     molten::blocks::parse_manifest_value;
 //! let _ = (put, parse, molten::blocks::evaluate_chunk_availability);
-//! assert_eq!(molten::blocks::FIXED_V1_CHUNKER, molten::chunk_store::FIXED_V1_CHUNKER);
+//! assert_eq!(molten::blocks::FIXED_V1_CHUNKER, molten::blocks::FIXED_V1_CHUNKER);
 //! assert_eq!(molten::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE, 64 * 1024);
 //! let _: Option<molten::blocks::ChunkTraversalSyncPlan> = None;
 //! let _: Option<molten::blocks::RemoteRangeReadbackReceipt> = None;
@@ -146,18 +146,18 @@ pub(crate) fn read_verified_chunk(
     root: &CapabilityChunkRoot,
     chunk: &ChunkRef,
     chunk_size: usize,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let path = layout::chunk_path(&chunk.chunk_ref)?;
     let bytes = root.root().read(&path)?;
     let actual_ref = hash_chunk(&bytes, chunk_size);
     if actual_ref != chunk.chunk_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk hash mismatch: got {actual_ref}, expected {}",
             chunk.chunk_ref
         )));
     }
     if bytes.len() as u64 != chunk.length {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk length mismatch: got {}, expected {}",
             bytes.len(),
             chunk.length
@@ -174,5 +174,5 @@ pub(crate) fn hash_chunk(bytes: &[u8], chunk_size: usize) -> String {
     hasher.update(integrity::chunk_domain(chunk_size).as_bytes());
     hasher.update(b"\0");
     hasher.update(bytes);
-    crate::preserves_rail::content_ref_from_blake3_hash(hasher.finalize())
+    crate::codec::content_ref_from_blake3_hash(hasher.finalize())
 }

@@ -1,7 +1,7 @@
 //! Fencing-token installation for lock and election claims, with its refusals.
 
-fn claim(service: &str, key: &str, token: u64) -> crate::state::CoordinationTokenClaim {
-    crate::state::CoordinationTokenClaim {
+fn claim(service: &str, key: &str, token: u64) -> crate::committed::CoordinationTokenClaim {
+    crate::committed::CoordinationTokenClaim {
         service: service.to_owned(),
         key: key.to_owned(),
         owner: "owner".to_owned(),
@@ -14,7 +14,7 @@ fn claim(service: &str, key: &str, token: u64) -> crate::state::CoordinationToke
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
 #[test]
 fn lock_and_election_claims_install_the_entry_carrying_the_bound_token_ref() {
-    let mut state = crate::state::CoordinationState::default();
+    let mut state = crate::committed::CoordinationState::default();
     crate::tokens::install_token_claim(
         &mut state,
         &claim(crate::vocab::SERVICE_LOCK, "resource:a", 4),
@@ -58,7 +58,7 @@ fn claims_for_tokenless_services_or_current_holders_are_refused() {
         &super::support::content_ref('6'),
     )
     .expect_err("displacing claim");
-    assert_eq!(error, crate::error::CoordinationError::DisplacedHolder {
+    assert_eq!(error, crate::denial::CoordinationError::DisplacedHolder {
         service: crate::vocab::SERVICE_LOCK.to_owned(),
         key: "resource:lock".to_owned(),
     });

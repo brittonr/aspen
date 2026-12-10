@@ -8,7 +8,7 @@ struct BoundaryEvidence<'a> {
 
 struct ExpectedBoundary<'a> {
     suite: &'a super::model::Suite,
-    step: &'a crate::harness::nucleus::CoreStep,
+    step: &'a crate::testbed::nucleus::CoreStep,
     position: usize,
     observation: &'a super::observed::Observation,
     context: super::observed::HostcallEvidenceContext<'a>,
@@ -18,10 +18,10 @@ struct ExpectedBoundary<'a> {
 
 struct RuntimeBoundary<'a> {
     suite: &'a super::model::Suite,
-    step: &'a crate::harness::nucleus::CoreStep,
+    step: &'a crate::testbed::nucleus::CoreStep,
     position: usize,
     observation: &'a super::observed::Observation,
-    decision: &'a crate::runtime::AdmissionDecision,
+    decision: &'a crate::engine::AdmissionDecision,
     runtime_events: &'a [preserves::IOValue],
 }
 
@@ -31,9 +31,9 @@ pub fn validate_hostcall_evidence(
     policy_gate: &super::observed::PolicyGateEvidence,
     capability_gate: &super::observed::CapabilityGateEvidence,
     budget_gate: &super::observed::BudgetGateEvidence,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if observations.len() != suite.steps.len() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "hostcall evidence observation count {} does not match suite step count {}",
             observations.len(),
             suite.steps.len()
@@ -54,15 +54,15 @@ pub fn validate_hostcall_evidence(
 fn validate_boundary_observation(
     evidence: BoundaryEvidence<'_>,
     position: usize,
-    step: &crate::harness::nucleus::CoreStep,
+    step: &crate::testbed::nucleus::CoreStep,
     observation: &super::observed::Observation,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let step_ref = validated_step_ref(position, step, observation)?;
     let (actor_output_index, actor_output_event) = actor_output_slot(position, observation)?;
     boundary_order(position, observation, actor_output_event)?;
     let admission = super::vetting::parse_admission_decision_event(&observation.events[0])?;
     let authority = admission.authority.as_ref().ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "missing capability authority evidence for hostcall decision at observation {position}"
         ))
     })?;
@@ -99,12 +99,12 @@ fn validate_boundary_observation(
 
 fn validated_step_ref(
     position: usize,
-    step: &crate::harness::nucleus::CoreStep,
+    step: &crate::testbed::nucleus::CoreStep,
     observation: &super::observed::Observation,
-) -> crate::error::Result<String> {
-    let step_ref = crate::preserves_rail::canonical_hash(&super::events::step_value(step)?)?;
+) -> crate::failures::Result<String> {
+    let step_ref = crate::codec::canonical_hash(&super::events::step_value(step)?)?;
     if observation.step_ref != step_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "hostcall step ref mismatch at observation {position}"
         )));
     }
@@ -114,9 +114,9 @@ fn validated_step_ref(
 fn actor_output_slot(
     position: usize,
     observation: &super::observed::Observation,
-) -> crate::error::Result<(usize, &preserves::IOValue)> {
+) -> crate::failures::Result<(usize, &preserves::IOValue)> {
     if observation.events.len() < 5 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "missing executor hostcall boundary evidence at observation {position}"
         )));
     }
@@ -126,7 +126,7 @@ fn actor_output_slot(
         observation.events.len() - 1
     };
     let Some(actor_output_event) = observation.events.as_slice().get(actor_output_index) else {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "missing final actor output at observation {position}"
         )));
     };
@@ -137,20 +137,20 @@ fn boundary_order(
     position: usize,
     observation: &super::observed::Observation,
     actor_output_event: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if super::tape::event_boundary(&observation.events[1]) != super::observed::EventBoundary::ActorInput
         || super::tape::event_boundary(&observation.events[2]) != super::observed::EventBoundary::HostcallRequest
         || super::tape::event_boundary(&observation.events[3]) != super::observed::EventBoundary::HostcallDecision
         || super::tape::event_boundary(actor_output_event) != super::observed::EventBoundary::ActorOutput
     {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "executor hostcall boundary order mismatch at observation {position}"
         )));
     }
     Ok(())
 }
 
-fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::error::Result<()> {
+fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::failures::Result<()> {
     let expected_input = super::calls::actor_input_value(input.suite, input.step, input.context)?;
     require_hostcall_event(input.position, "actor-input", &input.observation.events[1], &expected_input)?;
     let expected_request =
@@ -165,7 +165,7 @@ fn validate_expected_boundary(input: &ExpectedBoundary<'_>) -> crate::error::Res
     require_hostcall_event(input.position, "hostcall-decision", &input.observation.events[3], &expected_decision)
 }
 
-fn validate_runtime_boundary(input: &RuntimeBoundary<'_>) -> crate::error::Result<()> {
+fn validate_runtime_boundary(input: &RuntimeBoundary<'_>) -> crate::failures::Result<()> {
     super::scheme::validate_steel_execution_evidence(
         input.suite,
         input.step,
@@ -188,13 +188,13 @@ fn require_hostcall_event(
     kind: &str,
     actual: &preserves::IOValue,
     expected: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if actual == expected {
         return Ok(());
     }
-    Err(crate::error::Failure::invalid_harness(format!(
+    Err(crate::failures::Failure::invalid_harness(format!(
         "{kind} evidence mismatch at observation {position}: got {}, expected {}",
-        crate::preserves_rail::canonical_hash(actual)?,
-        crate::preserves_rail::canonical_hash(expected)?
+        crate::codec::canonical_hash(actual)?,
+        crate::codec::canonical_hash(expected)?
     )))
 }

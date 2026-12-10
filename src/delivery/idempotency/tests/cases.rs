@@ -219,10 +219,8 @@ fn hegel_like_no_global_sequence_invariant_for_independent_scopes() {
 }
 
 pub(super) fn fake_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fake-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("fake ref")
+    crate::codec::canonical_hash(&crate::codec::record("fake-ref", vec![crate::codec::string(label)]))
+        .expect("fake ref")
 }
 
 pub(super) fn temp_dir(name: &str) -> std::path::PathBuf {

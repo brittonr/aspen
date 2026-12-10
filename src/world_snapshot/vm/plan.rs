@@ -3,10 +3,10 @@
 use preserves::IOValue;
 use vm_cohort_core as vm;
 
-use crate::preserves_rail::record;
-use crate::preserves_rail::sequence;
-use crate::preserves_rail::string;
-use crate::preserves_rail::u64_value;
+use crate::codec::record;
+use crate::codec::sequence;
+use crate::codec::string;
+use crate::codec::u64_value;
 
 /// The identity projection of a VM Cohort plan. Every struct is destructured exhaustively (no `..`)
 /// and every enum is matched without a wildcard, so an upstream field or variant change fails to

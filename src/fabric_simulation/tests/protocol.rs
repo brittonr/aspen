@@ -6,9 +6,9 @@ const GENERATED_PROTOCOL_ORACLE_PROFILE: &str =
 fn canonical_iovalue(value: &molten_core::protocol_oracle::CanonicalValue) -> preserves::IOValue {
     match value {
         molten_core::protocol_oracle::CanonicalValue::Integer(integer) => {
-            crate::preserves_rail::u64_value(u64::try_from(*integer).expect("unsigned"))
+            crate::codec::u64_value(u64::try_from(*integer).expect("unsigned"))
         }
-        molten_core::protocol_oracle::CanonicalValue::String(text) => crate::preserves_rail::string(text),
+        molten_core::protocol_oracle::CanonicalValue::String(text) => crate::codec::string(text),
         molten_core::protocol_oracle::CanonicalValue::Symbol(name) => preserves::IOValue::symbol(name.clone()),
         molten_core::protocol_oracle::CanonicalValue::Bytes(_) => panic!("projections carry no byte strings"),
         molten_core::protocol_oracle::CanonicalValue::Record { label, fields } => preserves::IOValue::record(
@@ -16,7 +16,7 @@ fn canonical_iovalue(value: &molten_core::protocol_oracle::CanonicalValue) -> pr
             fields.iter().map(canonical_iovalue).collect(),
         ),
         molten_core::protocol_oracle::CanonicalValue::Sequence(items) => {
-            crate::preserves_rail::sequence(items.iter().map(canonical_iovalue).collect())
+            crate::codec::sequence(items.iter().map(canonical_iovalue).collect())
         }
     }
 }
@@ -45,7 +45,7 @@ fn the_core_projection_encoding_is_the_preserves_canonical_encoding() {
         reported_invariants: vec!["log-offsets-contiguous".to_string()],
     };
     let value = molten_core::protocol_oracle::projection_value(&projection);
-    let preserves_bytes = crate::preserves_rail::canonical_bytes(&canonical_iovalue(&value)).expect("canonical bytes");
+    let preserves_bytes = crate::codec::canonical_bytes(&canonical_iovalue(&value)).expect("canonical bytes");
     assert_eq!(molten_core::protocol_oracle::encode_canonical(&value), preserves_bytes);
 }
 

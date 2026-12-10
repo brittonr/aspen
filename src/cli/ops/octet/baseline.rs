@@ -28,7 +28,7 @@ pub(crate) enum Command {
     },
 }
 
-pub(super) fn run(command: Command) -> molten::error::Result<()> {
+pub(super) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         Command::Write {
             artifacts,
@@ -38,13 +38,13 @@ pub(super) fn run(command: Command) -> molten::error::Result<()> {
             target_next,
         } => {
             let baseline =
-                molten::octet_gate::build_octet_warning_baseline(&molten::octet_gate::OctetWarningBaselineInput {
+                molten::quality::build_octet_warning_baseline(&molten::quality::OctetWarningBaselineInput {
                     artifacts_dir: artifacts,
                     created_at,
                     expires_at,
                     target_next,
                 })?;
-            super::io::write_file(&out, &molten::preserves_rail::to_text(&baseline.baseline_value)?)?;
+            super::io::write_file(&out, &molten::codec::to_text(&baseline.baseline_value)?)?;
             println!(
                 "octet warning baseline {} written to {} findings={} critical={}",
                 baseline.baseline_ref,
@@ -66,9 +66,9 @@ pub(super) fn run(command: Command) -> molten::error::Result<()> {
             let review_values = reviews
                 .iter()
                 .map(|path| super::io::read_preserves_file(path))
-                .collect::<molten::error::Result<Vec<_>>>()?;
+                .collect::<molten::failures::Result<Vec<_>>>()?;
             let evaluation =
-                molten::octet_gate::check_octet_warning_baseline(&molten::octet_gate::OctetBaselineCheckInput {
+                molten::quality::check_octet_warning_baseline(&molten::quality::OctetBaselineCheckInput {
                     artifacts_dir: artifacts.clone(),
                     baseline_value,
                     profile,
@@ -77,7 +77,7 @@ pub(super) fn run(command: Command) -> molten::error::Result<()> {
                 })?;
             super::io::emit_named_receipt(receipt_out.as_ref(), "octet baseline receipt", &evaluation.receipt_value)?;
             if evaluation.decision != "pass" {
-                return Err(molten::error::Failure::invalid_harness(format!(
+                return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet baseline denied receipt={} artifacts={}",
                     evaluation.receipt_ref,
                     artifacts.display()

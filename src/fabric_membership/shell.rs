@@ -24,10 +24,12 @@ pub struct AdmittedProviderSnapshot {
 // r[impl molten.fabric_membership.authority_separation]
 pub fn observe_provider(
     provider: &mut dyn MembershipPlacementProvider,
-) -> crate::error::Result<AdmittedProviderSnapshot> {
-    let snapshot = provider.snapshot().map_err(crate::error::Failure::from)?;
+) -> crate::failures::Result<AdmittedProviderSnapshot> {
+    let snapshot = provider.snapshot().map_err(crate::failures::Failure::from)?;
     if provider.provider_kind() != snapshot.profile.provider_kind {
-        return Err(crate::error::Failure::invalid_harness("membership provider kind differs from its source profile"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "membership provider kind differs from its source profile",
+        ));
     }
     let profile = profile(&snapshot.profile)?;
     let membership = canonical_membership_view(

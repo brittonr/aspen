@@ -1,6 +1,6 @@
 //! The lifecycle vocabulary: entity kinds, states and actions, with their canonical names.
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

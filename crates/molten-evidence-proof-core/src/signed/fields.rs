@@ -1,6 +1,6 @@
 //! Field readers for signed receipts and keys, with the signed-receipt diagnostics.
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

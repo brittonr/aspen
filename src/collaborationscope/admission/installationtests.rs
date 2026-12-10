@@ -103,7 +103,7 @@ fn active(declared: &crate::fabric_consistency::Group) -> crate::fabric_consiste
     crate::fabric_consistency::apply_outcome(declared, &plan, &outcome).expect("active collaboration group")
 }
 
-fn denial(result: crate::error::Result<Installation>) -> String {
+fn denial(result: crate::failures::Result<Installation>) -> String {
     result.map(|_| ()).expect_err("installation denied").to_string()
 }
 

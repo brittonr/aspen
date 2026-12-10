@@ -45,12 +45,11 @@ pub(super) fn submit_and_dispatch(
     .expect("dispatch request")
 }
 
-fn assert_status_dispatch(root: &std::path::Path) -> crate::node_runtime::ControlRequest {
+fn assert_status_dispatch(root: &std::path::Path) -> crate::kernel::ControlRequest {
     let request = super::super::running::status_request().expect("status request");
     let dispatched = submit_and_dispatch(root, &request.value);
     assert_eq!(dispatched.operation, "status");
-    let receipt =
-        crate::node_runtime::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt");
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.request_ref, request.request_ref);
     assert_ledger_contains(root, &[
@@ -63,7 +62,7 @@ fn assert_status_dispatch(root: &std::path::Path) -> crate::node_runtime::Contro
 }
 
 fn assert_ledger_contains(root: &std::path::Path, expected: &[&str]) {
-    let kinds = crate::ledger::list_artifacts(&root.join("ledger"))
+    let kinds = crate::journal::list_artifacts(&root.join("ledger"))
         .expect("list ledger")
         .into_iter()
         .map(|entry| entry.artifact_kind)
@@ -73,9 +72,9 @@ fn assert_ledger_contains(root: &std::path::Path, expected: &[&str]) {
     }
 }
 
-fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::node_runtime::ControlRequest) {
+fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::kernel::ControlRequest) {
     let target_ref = super::super::storage::local_ref("install-target", "fixture").expect("target ref");
-    let install_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: Some(&target_ref),
         payload_ref: None,
@@ -86,25 +85,24 @@ fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::node_ru
     })
     .expect("install request");
     let dispatch = submit_and_dispatch(root, &install_value);
-    let receipt = crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("install receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("install receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("requires payload ref")));
 }
 
-fn assert_missing_authority_denied(root: &std::path::Path, status: &crate::node_runtime::ControlRequest) {
-    let missing_authority =
-        crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
-            operation: "status",
-            target_ref: None,
-            payload_ref: None,
-            authority_refs: &[],
-            policy_refs: &status.policy_refs,
-            resource_refs: &status.resource_refs,
-            evidence_refs: &[],
-        })
-        .expect("missing authority request");
+fn assert_missing_authority_denied(root: &std::path::Path, status: &crate::kernel::ControlRequest) {
+    let missing_authority = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
+        operation: "status",
+        target_ref: None,
+        payload_ref: None,
+        authority_refs: &[],
+        policy_refs: &status.policy_refs,
+        resource_refs: &status.resource_refs,
+        evidence_refs: &[],
+    })
+    .expect("missing authority request");
     let dispatch = submit_and_dispatch(root, &missing_authority);
-    let receipt = crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("missing receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("missing receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority refs missing")));
 }
@@ -112,8 +110,7 @@ fn assert_missing_authority_denied(root: &std::path::Path, status: &crate::node_
 fn assert_shutdown_dispatch(root: &std::path::Path) {
     let request = super::super::running::shutdown_request().expect("shutdown request");
     let dispatch = submit_and_dispatch(root, &request.value);
-    let receipt =
-        crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("shutdown receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("shutdown receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(!root.join(super::super::settings::CONTROL_LOCK_FILE).exists());
 }

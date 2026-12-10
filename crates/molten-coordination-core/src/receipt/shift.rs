@@ -47,7 +47,7 @@ impl ParsedReceiptTransition {
     }
 }
 
-pub fn validate_transition_kind(value: &str) -> crate::error::Result<()> {
+pub fn validate_transition_kind(value: &str) -> crate::denial::Result<()> {
     match value {
         TRANSITION_KIND_ADVANCE
         | TRANSITION_KIND_DENY_PRESERVE
@@ -58,22 +58,22 @@ pub fn validate_transition_kind(value: &str) -> crate::error::Result<()> {
     }
 }
 
-fn validate_transition_refs(input: ReceiptTransitionInput<'_>) -> crate::error::Result<()> {
+fn validate_transition_refs(input: ReceiptTransitionInput<'_>) -> crate::denial::Result<()> {
     validate_transition_kind(input.kind)?;
-    crate::refs::validate_ref(input.before_state_ref, "coordination transition before state ref")?;
-    crate::refs::validate_optional_ref(input.after_state_ref, "coordination transition after state ref")?;
-    crate::refs::validate_optional_ref(input.preserved_state_ref, "coordination transition preserved state ref")?;
-    crate::refs::validate_refs(input.output_refs, "coordination transition output ref")?;
-    crate::refs::validate_optional_ref(
+    crate::refcheck::validate_ref(input.before_state_ref, "coordination transition before state ref")?;
+    crate::refcheck::validate_optional_ref(input.after_state_ref, "coordination transition after state ref")?;
+    crate::refcheck::validate_optional_ref(input.preserved_state_ref, "coordination transition preserved state ref")?;
+    crate::refcheck::validate_refs(input.output_refs, "coordination transition output ref")?;
+    crate::refcheck::validate_optional_ref(
         input.control_plane_intent_ref,
         "coordination transition control-plane intent ref",
     )?;
-    crate::refs::validate_optional_ref(input.prior_receipt_ref, "coordination transition prior receipt ref")
+    crate::refcheck::validate_optional_ref(input.prior_receipt_ref, "coordination transition prior receipt ref")
 }
 
 pub(crate) fn coordination_transition_value(
     input: ReceiptTransitionInput<'_>,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_transition_refs(input)?;
     Ok(molten_preserves_core::build::record("transition", vec![
         molten_preserves_core::build::record("kind", vec![molten_preserves_core::build::string(input.kind)]),
@@ -99,7 +99,7 @@ pub(crate) fn coordination_transition_value(
 
 pub(crate) fn parse_coordination_transition(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<ParsedReceiptTransition> {
+) -> crate::denial::Result<ParsedReceiptTransition> {
     let fields = crate::values::simple_record(value, "transition", COORDINATION_TRANSITION_FIELD_COUNT)?;
     let kind = crate::values::record_string(&fields[0], "kind")?;
     validate_transition_kind(&kind)?;
@@ -126,7 +126,7 @@ pub fn validate_receipt_transition(
     decision: &str,
     state_ref: &str,
     transition: ReceiptTransitionInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     validate_transition_refs(transition)?;
     match transition.kind {
         TRANSITION_KIND_ADVANCE => validate_advance_transition(decision, state_ref, transition),
@@ -136,7 +136,7 @@ pub fn validate_receipt_transition(
         TRANSITION_KIND_DUPLICATE_REPLAY | TRANSITION_KIND_READ_OBSERVE => {
             validate_no_advance_transition(state_ref, transition)
         }
-        _ => Err(crate::error::CoordinationError::Denied("unsupported coordination transition kind")),
+        _ => Err(crate::denial::CoordinationError::Denied("unsupported coordination transition kind")),
     }
 }
 
@@ -144,17 +144,17 @@ fn validate_advance_transition(
     decision: &str,
     state_ref: &str,
     transition: ReceiptTransitionInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     if decision != "pass" {
-        return Err(crate::error::CoordinationError::Denied("advance transition requires pass decision"));
+        return Err(crate::denial::CoordinationError::Denied("advance transition requires pass decision"));
     }
     if transition.after_state_ref != Some(state_ref) || transition.preserved_state_ref.is_some() {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "advance transition must bind after-state as receipt state",
         ));
     }
     if transition.control_plane_intent_ref.is_none() {
-        return Err(crate::error::CoordinationError::Denied("advance transition must bind control-plane intent"));
+        return Err(crate::denial::CoordinationError::Denied("advance transition must bind control-plane intent"));
     }
     Ok(())
 }
@@ -163,16 +163,19 @@ fn validate_preserved_transition(
     decision: &str,
     state_ref: &str,
     transition: ReceiptTransitionInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::denial::Result<()> {
     if decision != "deny" {
-        return Err(crate::error::CoordinationError::Denied("preserved transition requires deny decision"));
+        return Err(crate::denial::CoordinationError::Denied("preserved transition requires deny decision"));
     }
     validate_no_advance_transition(state_ref, transition)
 }
 
-fn validate_no_advance_transition(state_ref: &str, transition: ReceiptTransitionInput<'_>) -> crate::error::Result<()> {
+fn validate_no_advance_transition(
+    state_ref: &str,
+    transition: ReceiptTransitionInput<'_>,
+) -> crate::denial::Result<()> {
     if transition.after_state_ref.is_some() || transition.preserved_state_ref != Some(state_ref) {
-        return Err(crate::error::CoordinationError::Denied(
+        return Err(crate::denial::CoordinationError::Denied(
             "no-advance transition must bind preserved-state as receipt state",
         ));
     }

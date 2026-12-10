@@ -17,19 +17,19 @@ pub struct HostObservation {
 
 impl HostObservation {
     pub fn value(&self) -> preserves::IOValue {
-        molten::preserves_rail::record(LABEL, vec![
-            molten::preserves_rail::string(&self.endpoint_id),
-            molten::preserves_rail::string(&self.hostname),
-            molten::preserves_rail::string(&self.kernel),
-            molten::preserves_rail::string(&self.machine_ref),
-            molten::preserves_rail::string(&self.binary_ref),
+        molten::codec::record(LABEL, vec![
+            molten::codec::string(&self.endpoint_id),
+            molten::codec::string(&self.hostname),
+            molten::codec::string(&self.kernel),
+            molten::codec::string(&self.machine_ref),
+            molten::codec::string(&self.binary_ref),
         ])
     }
 
     pub fn parse(bytes: &[u8]) -> TestResult<Self> {
-        let value = molten::preserves_rail::parse_canonical_bytes(bytes)?;
+        let value = molten::codec::parse_canonical_bytes(bytes)?;
         let fields = value.collect_simple_record(LABEL, Some(5)).ok_or("not a direct-stream host observation")?;
-        let text = |index: usize| molten::preserves_rail::required_string_field(&fields[index], LABEL);
+        let text = |index: usize| molten::codec::required_string_field(&fields[index], LABEL);
         Ok(Self {
             endpoint_id: text(0)?,
             hostname: text(1)?,

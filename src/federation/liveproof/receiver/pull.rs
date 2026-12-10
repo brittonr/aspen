@@ -9,8 +9,8 @@ struct Cells {
 /// Receiver-local capabilities and the expected artifact head selected for one pull.
 struct Stage<'a> {
     cells: &'a Cells,
-    quarantine: &'a crate::chunk_store::CapabilityChunkRoot,
-    registry: &'a crate::ledger::CapabilityLedgerRoot,
+    quarantine: &'a crate::blocks::CapabilityChunkRoot,
+    registry: &'a crate::journal::CapabilityLedgerRoot,
     durable: &'a crate::node_state::Scope,
     content_profile: &'a molten_core::content_store_adapter::ContentAdapterProfile,
     head: &'a str,
@@ -28,7 +28,7 @@ pub(super) fn execute(
     service: &mut crate::mesh::lifecycle::Service,
     listener: &mut crate::fabric_transport::cross_process::Listener,
     input: super::Pull<'_>,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let cells = Cells::default();
     let quarantine = input.root.chunk_store()?;
     let registry = input.root.ledger_store()?;
@@ -40,8 +40,8 @@ pub(super) fn execute(
         proofset: input.proofset,
         origins: &cells.completed,
     })?;
-    let schema = crate::preserves_rail::boundary_schema_ref(&super::super::setup::profiles::ARTIFACT_SCHEMA)?;
-    let head = crate::preserves_rail::canonical_hash(&super::super::setup::profiles::artifact())?;
+    let schema = crate::codec::boundary_schema_ref(&super::super::setup::profiles::ARTIFACT_SCHEMA)?;
+    let head = crate::codec::canonical_hash(&super::super::setup::profiles::artifact())?;
     let (graph, request) = super::super::setup::dagports::request(
         &head,
         &input.session.session_ref,
@@ -90,7 +90,7 @@ fn ports<'a>(
     input: &'a super::Pull<'_>,
     listener: &'a mut crate::fabric_transport::cross_process::Listener,
     stage: &'a Stage<'_>,
-) -> crate::error::Result<Ports<'a>> {
+) -> crate::failures::Result<Ports<'a>> {
     let transport = transport(input, listener, stage)?;
     let content = crate::mesh::transfer::quarantine::VerificationPort {
         staged: &stage.cells.staged,
@@ -124,7 +124,7 @@ fn transport<'a>(
     input: &'a super::Pull<'_>,
     listener: &'a mut crate::fabric_transport::cross_process::Listener,
     stage: &'a Stage<'_>,
-) -> crate::error::Result<crate::mesh::transfer::dagnetwork::NetworkDagPort<'a>> {
+) -> crate::failures::Result<crate::mesh::transfer::dagnetwork::NetworkDagPort<'a>> {
     Ok(crate::mesh::transfer::dagnetwork::NetworkDagPort {
         runtime: input.runtime,
         client: super::super::setup::transport::client(
@@ -167,11 +167,11 @@ fn conclude(
     stage: &Stage<'_>,
     outcome: crate::mesh::transfer::execution::PullOutcome,
     policy: &mut crate::mesh::admission::rules::PolicyPort<'_>,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     if outcome.session.phase != molten_core::federation::SessionPhase::Committed || outcome.imports.len() != 1 {
         return Err(super::super::invalid("live receiver did not commit exactly one admitted import"));
     }
-    let readback = crate::ledger::read_artifact_with_root(stage.registry, stage.head)?;
+    let readback = crate::journal::read_artifact_with_root(stage.registry, stage.head)?;
     super::super::terminal::compare(
         &service.manifest,
         input.inventory,
@@ -204,9 +204,9 @@ fn conclude(
                     .ok_or_else(|| super::super::invalid("receiver omitted send evidence"))?,
             ),
             super::super::setup::transport::evidence(object.origin().transport()),
-            crate::preserves_rail::record("federation-live-role-processes-v1", vec![
-                crate::preserves_rail::u64_value(input.peer.process_id),
-                crate::preserves_rail::u64_value(u64::from(std::process::id())),
+            crate::codec::record("federation-live-role-processes-v1", vec![
+                crate::codec::u64_value(input.peer.process_id),
+                crate::codec::u64_value(u64::from(std::process::id())),
             ]),
         ],
         dag: outcome.dag.canonical_receipt.value,
@@ -232,7 +232,7 @@ fn conclude(
 fn supervision(
     service: &crate::mesh::lifecycle::Service,
     dag_ref: &str,
-) -> crate::error::Result<Vec<preserves::IOValue>> {
+) -> crate::failures::Result<Vec<preserves::IOValue>> {
     let callback = service
         .host
         .evidence()

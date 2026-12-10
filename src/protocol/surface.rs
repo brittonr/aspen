@@ -3,11 +3,11 @@
 //! shell always reported, through `Failure::from_kernel`.
 
 type Value = molten_preserves_core::model::PackedValue;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 type Kernel = molten_protocol_session_core::denial::ProtocolError;
 
-fn failure(error: Kernel) -> crate::error::Failure {
-    crate::error::Failure::from_kernel(error)
+fn failure(error: Kernel) -> crate::failures::Failure {
+    crate::failures::Failure::from_kernel(error)
 }
 
 pub fn protocol_comm_value(input: &super::ProtocolCommInput) -> Result<Value> {

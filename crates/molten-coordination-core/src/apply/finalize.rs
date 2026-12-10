@@ -4,15 +4,15 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::registry::CommandScreen;
+use crate::roster::CommandScreen;
 
 pub(super) fn commit_prepared_mutation<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: crate::request::CoordinationRequest,
-    before_snapshot: crate::snapshot::CoordinationStateSnapshot,
-    transition: crate::primitive::PrimitiveTransitionResult,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: crate::petition::CoordinationRequest,
+    before_snapshot: crate::capture::CoordinationStateSnapshot,
+    transition: crate::mechanics::PrimitiveTransitionResult,
     screen: &dyn CommandScreen,
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     let intent = super::proposal::commit_intent_for(&request, &before_snapshot, &transition)?;
     let proposal = super::proposal::propose_change(runtime, &request, &intent, screen)?;
     if proposal.decision != "pass" {
@@ -30,20 +30,20 @@ pub(super) fn commit_prepared_mutation<C>(
 }
 
 struct Success {
-    request: crate::request::CoordinationRequest,
-    before_snapshot: crate::snapshot::CoordinationStateSnapshot,
-    transition: crate::primitive::PrimitiveTransitionResult,
+    request: crate::petition::CoordinationRequest,
+    before_snapshot: crate::capture::CoordinationStateSnapshot,
+    transition: crate::mechanics::PrimitiveTransitionResult,
     intent: super::proposal::CommitIntent,
-    proposal: crate::registry::ControlRegistryProposal,
+    proposal: crate::roster::ControlRegistryProposal,
 }
 
 struct SuccessParts {
     token: Option<crate::tokens::FencingToken>,
-    receipt: crate::receipt::CoordinationReceipt,
-    assertion: crate::assertion::CoordinationStatusAssertion,
+    receipt: crate::voucher::CoordinationReceipt,
+    assertion: crate::projection::CoordinationStatusAssertion,
 }
 
-fn pass_checks(transition: &crate::primitive::PrimitiveTransitionResult) -> Vec<(&'static str, &'static str)> {
+fn pass_checks(transition: &crate::mechanics::PrimitiveTransitionResult) -> Vec<(&'static str, &'static str)> {
     let mut checks = vec![
         ("coordination-request-bound", "pass"),
         ("control-plane-command", "pass"),
@@ -65,27 +65,31 @@ fn pass_checks(transition: &crate::primitive::PrimitiveTransitionResult) -> Vec<
 /// The status assertion binds the control-plane commit receipt, so the coordination receipt lists
 /// the exact ref of the assertion that is emitted.
 fn success_parts<C>(
-    runtime: &crate::runtime::CoordinationRuntime<C>,
+    runtime: &crate::machine::CoordinationRuntime<C>,
     success: &Success,
-    committed: (&crate::state::CoordinationState, &crate::snapshot::CoordinationStateSnapshot),
+    committed: (&crate::committed::CoordinationState, &crate::capture::CoordinationStateSnapshot),
     token: Option<crate::tokens::FencingToken>,
-) -> crate::error::Result<SuccessParts> {
+) -> crate::denial::Result<SuccessParts> {
     let Success {
         request, transition, ..
     } = success;
     let (state, snapshot) = committed;
     let proposal_ref = &success.proposal.commit_receipt.receipt_ref;
     let base = if token.is_some() {
-        crate::status::status_fact_for(state, &runtime.manifest, &request.service, &request.key)?
+        crate::gatekeeping::status_fact_for(state, &runtime.manifest, &request.service, &request.key)?
     } else {
         transition.status_fact.clone()
     };
-    let fact = crate::status::engine_status_fact(&runtime.raft.manifest, crate::status::active_engine_epoch(), &base);
+    let fact = crate::gatekeeping::engine_status_fact(
+        &runtime.raft.manifest,
+        crate::gatekeeping::active_engine_epoch(),
+        &base,
+    );
     let assertion = super::observe::status_assertion_for(request, &fact, &snapshot.state_ref, proposal_ref)?;
     let assertion_refs = vec![assertion.assertion_ref.clone()];
-    let output_refs = crate::status::transition_output_refs(core::slice::from_ref(&fact))?;
+    let output_refs = crate::gatekeeping::transition_output_refs(core::slice::from_ref(&fact))?;
     let token_ref = token.as_ref().map(|item| item.token_ref.as_str());
-    let receipt_value = crate::receipt::coordination_receipt_value(crate::receipt::ReceiptValueInput {
+    let receipt_value = crate::voucher::coordination_receipt_value(crate::voucher::ReceiptValueInput {
         decision: "pass",
         service: &request.service,
         operation: &request.operation,
@@ -94,8 +98,8 @@ fn success_parts<C>(
         raft_receipt_ref: Some(proposal_ref),
         token_ref,
         state_ref: &snapshot.state_ref,
-        transition: crate::receipt::ReceiptTransitionInput {
-            kind: crate::receipt::TRANSITION_KIND_ADVANCE,
+        transition: crate::voucher::ReceiptTransitionInput {
+            kind: crate::voucher::TRANSITION_KIND_ADVANCE,
             before_state_ref: &success.before_snapshot.state_ref,
             after_state_ref: Some(&snapshot.state_ref),
             preserved_state_ref: None,
@@ -107,7 +111,7 @@ fn success_parts<C>(
         diagnostics: &[],
         checks: &pass_checks(transition),
     })?;
-    let receipt = crate::receipt::parse_coordination_receipt(&receipt_value)?;
+    let receipt = crate::voucher::parse_coordination_receipt(&receipt_value)?;
     Ok(SuccessParts {
         token,
         receipt,
@@ -118,8 +122,8 @@ fn success_parts<C>(
 fn success_values(
     success: &Success,
     parts: &SuccessParts,
-    snapshot: &crate::snapshot::CoordinationStateSnapshot,
-) -> crate::error::Result<Vec<molten_preserves_core::model::PackedValue>> {
+    snapshot: &crate::capture::CoordinationStateSnapshot,
+) -> crate::denial::Result<Vec<molten_preserves_core::model::PackedValue>> {
     let proposal = &success.proposal;
     let mut evidence_values = vec![
         proposal.envelope.value.clone(),
@@ -129,8 +133,8 @@ fn success_values(
     if let Some(log_entry) = &proposal.log_entry {
         evidence_values.push(log_entry.value.clone());
     }
-    let epoch = crate::registry::INITIAL_CONSENSUS_ENGINE_EPOCH;
-    evidence_values.push(crate::registry::normalized_raft_commit_receipt_value(&proposal.commit_receipt, epoch)?);
+    let epoch = crate::roster::INITIAL_CONSENSUS_ENGINE_EPOCH;
+    evidence_values.push(crate::roster::normalized_raft_commit_receipt_value(&proposal.commit_receipt, epoch)?);
     evidence_values.extend(proposal.predicates.iter().map(|value| value.value.clone()));
     evidence_values.push(success.intent.value.clone());
     if success.intent.unbound_snapshot.state_ref != snapshot.state_ref {
@@ -148,9 +152,9 @@ fn success_values(
 }
 
 fn record_success<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     success: Success,
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     runtime.advance_sequence()?;
     let commit_receipt_ref = success.proposal.commit_receipt.receipt_ref.clone();
     let mut state = success.transition.after_state.clone();
@@ -160,7 +164,7 @@ fn record_success<C>(
         .as_ref()
         .map(|claim| crate::tokens::bind_token_claim(&mut state, claim, &commit_receipt_ref))
         .transpose()?;
-    let snapshot = crate::snapshot::snapshot_from_state(&state)?;
+    let snapshot = crate::capture::snapshot_from_state(&state)?;
     let parts = success_parts(runtime, &success, (&state, &snapshot), token)?;
     runtime.state = state;
     let evidence_values = success_values(&success, &parts, &snapshot)?;
@@ -169,7 +173,7 @@ fn record_success<C>(
     }
     runtime.receipts.push(parts.receipt.clone());
     runtime.assertions.push(parts.assertion.clone());
-    let result = crate::runtime::CoordinationApplyResult {
+    let result = crate::machine::CoordinationApplyResult {
         receipt: parts.receipt,
         request: success.request.clone(),
         token: parts.token,

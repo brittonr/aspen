@@ -6,7 +6,7 @@ const ENV: &str = "onix-home-lan-3vm-v1";
 const CLASSES: [&str; 2] = ["crash-and-restart", "elections"];
 
 fn binding(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn site(environment: &str, source_binding_ref: &str) -> super::contentfixtures::Site {
@@ -32,7 +32,7 @@ fn assembled(class: &str, environment: &str, source_binding_ref: &str) -> super:
 fn policy(
     evidence: &[&super::bundle::Assembled],
     source_binding_ref: &str,
-) -> molten_coordination_core::registry::ConsensusEngineProductionPolicy {
+) -> molten_coordination_core::roster::ConsensusEngineProductionPolicy {
     let bound = evidence
         .iter()
         .map(|assembled| (assembled.bundle.class.clone(), assembled.evidence_ref.clone()))
@@ -44,11 +44,11 @@ fn policy(
         "evidence": bound, "rollback_posture": "rollback-supported",
     }]});
     let value = crate::fabric_consistency::raft::source::production_policy_value(&registration, ENV).expect("policy");
-    molten_coordination_core::registry::parse_consensus_engine_production_policy(&value).expect("parsed policy")
+    molten_coordination_core::roster::parse_consensus_engine_production_policy(&value).expect("parsed policy")
 }
 
 fn check(
-    policy: &molten_coordination_core::registry::ConsensusEngineProductionPolicy,
+    policy: &molten_coordination_core::roster::ConsensusEngineProductionPolicy,
     bundles: &[&super::bundle::Assembled],
 ) -> Vec<String> {
     let verified = bundles

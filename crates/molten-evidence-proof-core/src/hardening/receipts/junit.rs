@@ -1,6 +1,6 @@
 //! CI test-run receipts: a nextest run bound to its source, config, metadata and JUnit refs.
 
-use crate::error::*;
+use crate::denial::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
 #[cfg(not(test))]

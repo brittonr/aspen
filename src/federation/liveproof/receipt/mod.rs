@@ -17,19 +17,19 @@ pub struct PublicContext {
 }
 impl PublicContext {
     pub fn value(&self, profile: &crate::fabric_crypto_identity::Profile) -> preserves::IOValue {
-        crate::preserves_rail::record("federation-public-context-v1", vec![
+        crate::codec::record("federation-public-context-v1", vec![
             profile.value.clone(),
-            crate::preserves_rail::string(&self.provider_key),
-            crate::preserves_rail::string(&self.provider_ref),
-            crate::preserves_rail::string(&self.receiver_key),
-            crate::preserves_rail::string(&self.receiver_ref),
-            crate::preserves_rail::u64_value(self.provider_generation),
-            crate::preserves_rail::u64_value(self.receiver_generation),
-            crate::preserves_rail::u64_value(self.service_generation),
-            crate::preserves_rail::string(&self.context_ref),
-            crate::preserves_rail::string(&self.policy_ref),
-            crate::preserves_rail::u64_value(self.observed_at),
-            crate::preserves_rail::u64_value(self.max_age),
+            crate::codec::string(&self.provider_key),
+            crate::codec::string(&self.provider_ref),
+            crate::codec::string(&self.receiver_key),
+            crate::codec::string(&self.receiver_ref),
+            crate::codec::u64_value(self.provider_generation),
+            crate::codec::u64_value(self.receiver_generation),
+            crate::codec::u64_value(self.service_generation),
+            crate::codec::string(&self.context_ref),
+            crate::codec::string(&self.policy_ref),
+            crate::codec::u64_value(self.observed_at),
+            crate::codec::u64_value(self.max_age),
         ])
     }
     fn verification<'a>(
@@ -92,7 +92,7 @@ pub fn seal(
     context: &PublicContext,
     evidence: &Evidence,
     signing: &crate::mesh::envelope::signatures::SigningInput<'_>,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     if signing.handle.public_key_ref != context.receiver_ref
         || signing.context_ref != context.context_ref
         || signing.policy_ref != context.policy_ref
@@ -107,9 +107,9 @@ pub fn seal(
             ..*signing
         })?;
     let signature =
-        crate::preserves_rail::parse_canonical_bytes(&crate::mesh::envelope::wire::encode(&signature, MAXIMUM_BYTES)?)?;
-    let bundle = crate::preserves_rail::record("federation-detached-bundle-v1", vec![body, signature]);
-    let bytes = crate::preserves_rail::canonical_bytes(&bundle)?;
+        crate::codec::parse_canonical_bytes(&crate::mesh::envelope::wire::encode(&signature, MAXIMUM_BYTES)?)?;
+    let bundle = crate::codec::record("federation-detached-bundle-v1", vec![body, signature]);
+    let bytes = crate::codec::canonical_bytes(&bundle)?;
     verify(adapter, context, &bytes)?;
     Ok(bytes)
 }
@@ -122,21 +122,21 @@ pub fn verify(
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     context: &PublicContext,
     bytes: &[u8],
-) -> crate::error::Result<VerifiedBundle> {
+) -> crate::failures::Result<VerifiedBundle> {
     if u64::try_from(bytes.len()).ok().is_none_or(|length| length > MAXIMUM_BYTES) {
         return Err(invalid("detached bundle exceeds byte bound"));
     }
-    let bundle = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let bundle = crate::codec::parse_canonical_bytes(bytes)?;
     let outer = bundle
         .collect_simple_record("federation-detached-bundle-v1", Some(2))
         .ok_or_else(|| invalid("malformed detached bundle"))?;
-    let body = crate::preserves_rail::value_to_iovalue(&outer[0]);
+    let body = crate::codec::value_to_iovalue(&outer[0]);
     let fields = body
         .collect_simple_record("federation-detached-evidence-v1", Some(11))
         .ok_or_else(|| invalid("malformed detached evidence"))?;
     let fields = fields.fields_iter().cloned().collect::<Vec<preserves::Value<preserves::IOValue>>>();
     let expected_context = context.value(adapter.profile());
-    if crate::preserves_rail::value_to_iovalue(&fields[0]) != expected_context {
+    if crate::codec::value_to_iovalue(&fields[0]) != expected_context {
         return Err(invalid("detached public context differs from trusted context"));
     }
     let seal_input = context.verification(adapter.profile(), molten_core::federation::RecordPurpose::Receipt, false);
@@ -148,15 +148,15 @@ pub fn verify(
     let inventory = verified(adapter, &fields[1], context, molten_core::federation::RecordPurpose::Inventory, true)?;
     let request = verified(adapter, &fields[2], context, molten_core::federation::RecordPurpose::Request, false)?;
     let response = verified(adapter, &fields[3], context, molten_core::federation::RecordPurpose::Response, true)?;
-    let artifact = crate::preserves_rail::value_to_iovalue(&fields[9]);
-    let artifact_ref = crate::preserves_rail::canonical_hash(&artifact)?;
+    let artifact = crate::codec::value_to_iovalue(&fields[9]);
+    let artifact_ref = crate::codec::canonical_hash(&artifact)?;
     checks::correlate(&inventory, &request, &response, &artifact_ref)?;
     validate_evidence(&fields, &artifact_ref, context.service_generation)?;
     Ok(VerifiedBundle {
-        bundle_ref: crate::preserves_rail::canonical_hash(&bundle)?,
-        context_ref: crate::preserves_rail::canonical_hash(&expected_context)?,
+        bundle_ref: crate::codec::canonical_hash(&bundle)?,
+        context_ref: crate::codec::canonical_hash(&expected_context)?,
         artifact_ref,
-        import_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::value_to_iovalue(&fields[8]))?,
+        import_ref: crate::codec::canonical_hash(&crate::codec::value_to_iovalue(&fields[8]))?,
     })
 }
 
@@ -164,30 +164,29 @@ fn body(
     context: &PublicContext,
     profile: &crate::fabric_crypto_identity::Profile,
     evidence: &Evidence,
-) -> crate::error::Result<preserves::IOValue> {
-    let record = |signed| {
-        crate::preserves_rail::parse_canonical_bytes(&crate::mesh::envelope::wire::encode(signed, MAXIMUM_BYTES)?)
-    };
-    Ok(crate::preserves_rail::record("federation-detached-evidence-v1", vec![
+) -> crate::failures::Result<preserves::IOValue> {
+    let record =
+        |signed| crate::codec::parse_canonical_bytes(&crate::mesh::envelope::wire::encode(signed, MAXIMUM_BYTES)?);
+    Ok(crate::codec::record("federation-detached-evidence-v1", vec![
         context.value(profile),
         record(&evidence.inventory)?,
         record(&evidence.request)?,
         record(&evidence.response)?,
-        crate::preserves_rail::sequence(evidence.transport.clone()),
+        crate::codec::sequence(evidence.transport.clone()),
         evidence.dag.clone(),
         evidence.content.clone(),
-        crate::preserves_rail::sequence(evidence.admission.clone()),
+        crate::codec::sequence(evidence.admission.clone()),
         evidence.import.clone(),
         evidence.registry_readback.clone(),
-        crate::preserves_rail::sequence(evidence.supervised.clone()),
+        crate::codec::sequence(evidence.supervised.clone()),
     ]))
 }
 fn decode(
     value: &preserves::Value<preserves::IOValue>,
     input: &crate::mesh::envelope::signatures::VerificationInput<'_>,
-) -> crate::error::Result<crate::mesh::envelope::signatures::SignedRecord> {
+) -> crate::failures::Result<crate::mesh::envelope::signatures::SignedRecord> {
     crate::mesh::envelope::wire::decode(
-        &crate::preserves_rail::canonical_bytes(&crate::preserves_rail::value_to_iovalue(value))?,
+        &crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(value))?,
         input,
         MAXIMUM_BYTES,
     )
@@ -198,7 +197,7 @@ fn verified(
     context: &PublicContext,
     purpose: molten_core::federation::RecordPurpose,
     provider: bool,
-) -> crate::error::Result<crate::mesh::envelope::signatures::SignedRecord> {
+) -> crate::failures::Result<crate::mesh::envelope::signatures::SignedRecord> {
     let input = context.verification(adapter.profile(), purpose, provider);
     let record = decode(value, &input)?;
     crate::mesh::envelope::signatures::verify_record(adapter, &record, &input)?;
@@ -208,24 +207,24 @@ fn validate_evidence(
     fields: &[preserves::Value<preserves::IOValue>],
     artifact_ref: &str,
     generation: u64,
-) -> crate::error::Result<()> {
-    let imported = crate::preserves_rail::value_to_iovalue(&fields[8]);
+) -> crate::failures::Result<()> {
+    let imported = crate::codec::value_to_iovalue(&fields[8]);
     let imported = imported
         .collect_simple_record("federation-import-complete-v1", Some(5))
         .ok_or_else(|| invalid("bundle lacks completed local import receipt"))?;
     let imported = imported.fields_iter().cloned().collect::<Vec<preserves::Value<preserves::IOValue>>>();
-    let dag = crate::preserves_rail::value_to_iovalue(&fields[5]);
+    let dag = crate::codec::value_to_iovalue(&fields[5]);
     if imported[2].as_string().as_deref() != Some(artifact_ref)
         || imported[1].as_u64().and_then(|number| number.ok()) != Some(generation)
         || imported[3].as_string().as_deref() != Some(checks::dag_ref(&dag)?.as_str())
     {
         return Err(invalid("import receipt does not bind artifact and DAG receipt"));
     }
-    let wire = crate::preserves_rail::value_to_iovalue(&fields[2]);
+    let wire = crate::codec::value_to_iovalue(&fields[2]);
     let wire = wire
         .collect_simple_record("federation-wire-v1", Some(6))
         .ok_or_else(|| invalid("missing signed fetch"))?;
-    let fetch = crate::preserves_rail::value_to_iovalue(&wire[4]);
+    let fetch = crate::codec::value_to_iovalue(&wire[4]);
     let fetch = fetch
         .collect_simple_record("federation-fetch-v1", Some(4))
         .ok_or_else(|| invalid("missing fetch session"))?;
@@ -238,7 +237,7 @@ fn validate_evidence(
     checks::gates(&gates, &imported)?;
     checks::content(fields)?;
     for gate in gates {
-        let reference = crate::preserves_rail::canonical_hash(&crate::preserves_rail::value_to_iovalue(&gate))?;
+        let reference = crate::codec::canonical_hash(&crate::codec::value_to_iovalue(&gate))?;
         if !refs.iter().any(|value| value.as_string().as_deref() == Some(reference.as_str())) {
             return Err(invalid("local admission evidence is not bound by import receipt"));
         }
@@ -247,6 +246,6 @@ fn validate_evidence(
     checks::supervision(fields, generation)?;
     Ok(())
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

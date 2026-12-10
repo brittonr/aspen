@@ -1,7 +1,7 @@
 //! Restart decisions with bounded, named backoff profiles.
 
 use super::health::*;
-use crate::error::*;
+use crate::denial::*;
 use crate::phases::values::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]

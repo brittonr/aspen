@@ -2,7 +2,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
 use super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn pinned_objects_are_not_delete_eligible_until_unpinned() {
@@ -169,7 +169,7 @@ fn tombstone_summary_preserves_audit_without_secret_content() {
     })
     .expect("redact");
     let tombstone = evaluation.tombstone.expect("tombstone");
-    let text = crate::preserves_rail::to_text(&io_value_of(&tombstone.value)).expect("text");
+    let text = crate::codec::to_text(&io_value_of(&tombstone.value)).expect("text");
     assert!(text.contains("redacted-or-deleted"));
     assert!(!text.contains("plaintext"));
     let summary = summary(&tombstone.value).expect("summary");

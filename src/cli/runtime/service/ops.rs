@@ -1,6 +1,6 @@
 type Command = super::ServiceCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -18,7 +18,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 
 fn run_runtime_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
     let suite_value = super::io::read_preserves_file(&suite)?;
-    let run = molten::service_runtime::run_suite_value(&suite_value)?;
+    let run = molten::worker_core::run_suite_value(&suite_value)?;
     super::io::write_service_runtime_run(&out, &suite_value, &run)?;
     println!(
         "service runtime run report={} suite={} lifecycle={} readiness={} out={}",
@@ -32,8 +32,8 @@ fn run_runtime_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
 }
 
 fn run_two_service(out: FilePath) -> Outcome<()> {
-    let suite_value = molten::service_runtime::two_service_suite_value()?;
-    let run = molten::service_runtime::run_suite_value(&suite_value)?;
+    let suite_value = molten::worker_core::two_service_suite_value()?;
+    let run = molten::worker_core::run_suite_value(&suite_value)?;
     super::io::write_service_runtime_run(&out, &suite_value, &run)?;
     println!(
         "service runtime two-service report={} suite={} lifecycle={} readiness={} out={}",
@@ -48,7 +48,7 @@ fn run_two_service(out: FilePath) -> Outcome<()> {
 
 fn supervise_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
     let suite_value = super::io::read_preserves_file(&suite)?;
-    let run = molten::service_supervision::run_service_supervision_suite_value(&suite_value)?;
+    let run = molten::watchdog::run_service_supervision_suite_value(&suite_value)?;
     super::io::write_service_supervision_run(&out, &suite_value, &run)?;
     println!(
         "service supervision run report={} suite={} monitors={} cleanup={} out={}",
@@ -62,8 +62,8 @@ fn supervise_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
 }
 
 fn run_supervision_fixture(out: FilePath) -> Outcome<()> {
-    let suite_value = molten::service_supervision::supervision_fixture_suite_value()?;
-    let run = molten::service_supervision::run_service_supervision_suite_value(&suite_value)?;
+    let suite_value = molten::watchdog::supervision_fixture_suite_value()?;
+    let run = molten::watchdog::run_service_supervision_suite_value(&suite_value)?;
     super::io::write_service_supervision_run(&out, &suite_value, &run)?;
     println!(
         "service supervision fixture report={} suite={} monitors={} cleanup={} out={}",
@@ -78,20 +78,20 @@ fn run_supervision_fixture(out: FilePath) -> Outcome<()> {
 
 fn show_runtime(report: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
-    println!("{}", molten::service_runtime::summary(&value)?);
+    println!("{}", molten::worker_core::summary(&value)?);
     Ok(())
 }
 
 fn show_supervision(report: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
-    println!("{}", molten::service_supervision::service_supervision_summary(&value)?);
+    println!("{}", molten::watchdog::service_supervision_summary(&value)?);
     Ok(())
 }
 
 fn gate_supervision(report: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
-    let gate = molten::service_supervision::gate_service_supervision_report(&value)?;
-    let receipt = molten::preserves_rail::iovalue_from_packed(&gate.value)?;
+    let gate = molten::watchdog::gate_service_supervision_report(&value)?;
+    let receipt = molten::codec::iovalue_from_packed(&gate.value)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "service supervision gate receipt", &receipt)?;
     println!(
         "service supervision gate {} report={} suite={} restart={} monitors={} cleanup={} diagnostics={}",
@@ -108,7 +108,7 @@ fn gate_supervision(report: FilePath, receipt_out: Option<FilePath>) -> Outcome<
 
 fn replay_runtime(report: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
-    let replay = molten::service_runtime::replay_report(&value)?;
+    let replay = molten::worker_core::replay_report(&value)?;
     println!(
         "service runtime replay {} expected={} actual={}",
         replay.decision, replay.expected_report_ref, replay.actual_report_ref
@@ -118,7 +118,7 @@ fn replay_runtime(report: FilePath) -> Outcome<()> {
 
 fn replay_supervision(report: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&report)?;
-    let replay = molten::service_supervision::replay_service_supervision_report(&value)?;
+    let replay = molten::watchdog::replay_service_supervision_report(&value)?;
     println!(
         "service supervision replay {} expected={} actual={}",
         replay.decision, replay.expected_report_ref, replay.actual_report_ref

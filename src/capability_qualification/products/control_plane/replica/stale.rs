@@ -2,7 +2,7 @@
 //! re-elected leader, how that leader handles each, and the answers the stale
 //! process receives.
 
-pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crate::error::Result<()> {
+pub(super) async fn send_probes(node: &mut super::Node, stale_term: u64) -> crate::failures::Result<()> {
     let state = node.service.state();
     let append = crate::fabric_consistency::raft::Message::AppendEntries {
         term: stale_term,
@@ -86,7 +86,7 @@ pub(super) async fn handle_probe(
     run_directory: &std::path::Path,
     probe: super::super::receipt::Probe,
     event: crate::fabric_consistency::raft::ReplicaEvent,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let before = node.service.state().clone();
     let outcome = node.service.handle_event(event).await;
     let after = node.service.state();
@@ -112,7 +112,7 @@ pub(super) fn record_rejection(
     run_directory: &std::path::Path,
     event: &crate::fabric_consistency::raft::ReplicaEvent,
     stale_term: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let crate::fabric_consistency::raft::ReplicaEvent::Message { envelope } = event else {
         return Ok(());
     };

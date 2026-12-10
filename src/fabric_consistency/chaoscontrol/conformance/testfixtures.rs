@@ -1,7 +1,7 @@
 //! Shared bounded fixtures for the conformance fault and safety tests.
 
 pub(super) fn id(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(label)).expect("canonical fixture identity")
+    crate::codec::canonical_hash(&crate::codec::string(label)).expect("canonical fixture identity")
 }
 
 pub(super) fn plan() -> chaoscontrol_smr::SmrWorkloadPlan {

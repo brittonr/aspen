@@ -31,7 +31,7 @@ pub(super) fn endpoint_file(run_directory: &std::path::Path, node_id: &str) -> s
     run_directory.join(format!("{node_id}-fast-endpoint.preserves"))
 }
 
-fn capability(position: usize) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+fn capability(position: usize) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     crate::fabric_transport::EndpointCapability::from_secret_bytes(
         [FAST_SECRET_BYTES[position]; crate::fabric_transport::IROH_SECRET_KEY_BYTES],
         super::super::super::tests::test_ref("fastpath-live-listener-capability"),
@@ -39,7 +39,7 @@ fn capability(position: usize) -> crate::error::Result<crate::fabric_transport::
 }
 
 /// Bind the fast-path listener of voter `position` on loopback, admitting exactly `voters`.
-pub(super) async fn bind(position: usize, voters: &[&str]) -> crate::error::Result<crate::fabric_transport::Listener> {
+pub(super) async fn bind(position: usize, voters: &[&str]) -> crate::failures::Result<crate::fabric_transport::Listener> {
     let capability = capability(position)?;
     let address = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, TEMPLATE_PORT));
     let template = crate::fabric_transport::cross_process::tests::derived_endpoint(
@@ -122,7 +122,7 @@ impl LiveWire {
         node_id: &str,
         listener: crate::fabric_transport::Listener,
         endpoints: &Endpoints,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let peers = endpoints
             .iter()
             .filter(|(peer, _)| peer.as_str() != node_id)
@@ -132,7 +132,7 @@ impl LiveWire {
             .values()
             .next()
             .map(|input| input.session_ref.clone())
-            .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live wire has no peers"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live wire has no peers"))?;
         let timeout = std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS);
         let port = std::sync::Arc::new(crate::fabric_consistency::raft::FastPathTransportPort::new(
             peers.clone(),
@@ -195,7 +195,7 @@ impl LiveWire {
     }
 
     /// Stop ingress and close the fast-path listener; queued outbound frames are abandoned.
-    pub(super) async fn shutdown(&self) -> crate::error::Result<()> {
+    pub(super) async fn shutdown(&self) -> crate::failures::Result<()> {
         let inbound = {
             let mut inner = self.inner.borrow_mut();
             inner.links.clear();
@@ -244,7 +244,7 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for LiveWire 
         Box::pin(async move { queued })
     }
 
-    fn receive_frame(&mut self) -> crate::error::Result<Option<Frame>> {
+    fn receive_frame(&mut self) -> crate::failures::Result<Option<Frame>> {
         let mut inner = self.inner.borrow_mut();
         let is_isolated = inner.is_isolated;
         let Some(inbound) = inner.inbound.as_mut() else {

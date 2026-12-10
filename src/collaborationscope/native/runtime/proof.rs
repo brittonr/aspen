@@ -8,7 +8,7 @@ pub(super) fn complete(
     runtime: &super::Driver,
     command: &crate::fabric_consistency::raft::Command,
     effect: &crate::system_extension::TypedEffectRequest,
-) -> crate::error::Result<Option<crate::system_extension::PortEffectOutput>> {
+) -> crate::failures::Result<Option<crate::system_extension::PortEffectOutput>> {
     let application = runtime.application();
     application.store.ensure_serving()?;
     let replica = runtime.service.state();
@@ -36,8 +36,8 @@ pub(super) fn complete(
         record,
     };
     let value = completion_value(runtime, command, effect, committed)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-    let reference = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = crate::codec::canonical_bytes(&value)?;
+    let reference = crate::codec::content_ref_from_bytes(&bytes);
     Ok(Some(crate::system_extension::PortEffectOutput {
         output_schema_ref: super::super::COMMIT_OUTPUT_SCHEMA.to_string(),
         output_ref: reference.clone(),
@@ -52,39 +52,39 @@ fn completion_value(
     command: &crate::fabric_consistency::raft::Command,
     effect: &crate::system_extension::TypedEffectRequest,
     committed: Committed<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let position = position_value(runtime.service.state(), committed.index, committed.record)?;
-    Ok(crate::preserves_rail::record("collaboration-committed-command-v1", vec![
-        crate::preserves_rail::string(&effect.request_ref),
-        crate::preserves_rail::string(&command.command_ref),
-        crate::preserves_rail::string(&command.request_ref),
-        crate::preserves_rail::string(committed.reference),
+    Ok(crate::codec::record("collaboration-committed-command-v1", vec![
+        crate::codec::string(&effect.request_ref),
+        crate::codec::string(&command.command_ref),
+        crate::codec::string(&command.request_ref),
+        crate::codec::string(committed.reference),
         committed.value,
-        crate::preserves_rail::string(runtime.application().state_ref().as_str()),
+        crate::codec::string(runtime.application().state_ref().as_str()),
         position,
-        crate::preserves_rail::string("committed-outcome-not-authority-or-exactly-once-or-production-proof"),
+        crate::codec::string("committed-outcome-not-authority-or-exactly-once-or-production-proof"),
     ]))
 }
 fn position_value(
     replica: &crate::fabric_consistency::raft::ReplicaState,
     index: u64,
     record: &crate::fabric_consistency::raft::ReplicaRecord,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let quorum = record
         .quorum_evidence_ref
         .as_deref()
         .ok_or_else(|| super::super::denied(super::super::Denial::Partition))?;
-    Ok(crate::preserves_rail::record("collaboration-live-commit-position-v1", vec![
-        crate::preserves_rail::string(&replica.profile.group_binding_ref),
-        crate::preserves_rail::u64_value(replica.profile.service_generation),
-        crate::preserves_rail::u64_value(index),
-        crate::preserves_rail::u64_value(replica.commit_index),
-        crate::preserves_rail::u64_value(replica.last_applied),
-        crate::preserves_rail::string(&record.evidence_ref),
-        crate::preserves_rail::string(quorum),
+    Ok(crate::codec::record("collaboration-live-commit-position-v1", vec![
+        crate::codec::string(&replica.profile.group_binding_ref),
+        crate::codec::u64_value(replica.profile.service_generation),
+        crate::codec::u64_value(index),
+        crate::codec::u64_value(replica.commit_index),
+        crate::codec::u64_value(replica.last_applied),
+        crate::codec::string(&record.evidence_ref),
+        crate::codec::string(quorum),
     ]))
 }
-fn validate_request(receipt: &preserves::IOValue, request: &str) -> crate::error::Result<()> {
+fn validate_request(receipt: &preserves::IOValue, request: &str) -> crate::failures::Result<()> {
     let fields = super::super::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
     let requests = super::super::decode::items(&fields[4], super::super::MAX_OPERATIONS)?;
     if !requests.iter().any(|value| value.as_string().is_some_and(|value| value == request)) {

@@ -1,21 +1,21 @@
 // The shell tests name the kernel's runtime types by the short names the extracted state shards
 // used to declare in this module's scope.
-type ActorId = crate::runtime::ActorId;
-type CapabilityContext = crate::runtime::CapabilityContext;
-type Envelope = crate::runtime::Envelope;
-type Event = crate::runtime::RuntimeEvent;
-type Message = crate::runtime::RuntimeMessage;
-type PredicateDecision = crate::runtime::PredicateDecision;
-type RuntimePattern = crate::runtime::RuntimePattern;
-type Step = crate::runtime::RuntimeStep;
-type Value = crate::runtime::RuntimeValue;
+type ActorId = crate::engine::ActorId;
+type CapabilityContext = crate::engine::CapabilityContext;
+type Envelope = crate::engine::Envelope;
+type Event = crate::engine::RuntimeEvent;
+type Message = crate::engine::RuntimeMessage;
+type PredicateDecision = crate::engine::PredicateDecision;
+type RuntimePattern = crate::engine::RuntimePattern;
+type Step = crate::engine::RuntimeStep;
+type Value = crate::engine::RuntimeValue;
 
 use super::*;
 
-type Capability = crate::runtime::Capability;
-type ContentRef = crate::runtime::ContentRef;
-type EnvelopeInput = crate::runtime::EnvelopeInput;
-type EvidenceRef = crate::runtime::EvidenceRef;
+type Capability = crate::engine::Capability;
+type ContentRef = crate::engine::ContentRef;
+type EnvelopeInput = crate::engine::EnvelopeInput;
+type EvidenceRef = crate::engine::EvidenceRef;
 
 const THROTTLE_MAX_FANOUT: usize = 1;
 
@@ -26,10 +26,10 @@ fn local_routes_matching_envelope_subject() {
         sender: ActorId::parse("actor:producer").expect("sender"),
         subject: subject.clone(),
         body: Value::string("ready"),
-        blob_refs: vec![ContentRef::parse(&crate::preserves_rail::content_ref_from_bytes(b"payload")).expect("blob")],
+        blob_refs: vec![ContentRef::parse(&crate::codec::content_ref_from_bytes(b"payload")).expect("blob")],
         capabilities: vec![Capability::parse("send:service.ready").expect("capability")],
         evidence_refs: vec![
-            EvidenceRef::parse(crate::preserves_rail::content_ref_from_bytes(b"route-evidence")).expect("evidence"),
+            EvidenceRef::parse(crate::codec::content_ref_from_bytes(b"route-evidence")).expect("evidence"),
         ],
     })
     .expect("envelope");
@@ -74,7 +74,7 @@ fn local_adapter_routes_wildcard_patterns_and_rejects_unsupported_bindings() {
     let unsupported = adapter
         .observe_pattern(ActorId::parse("actor:bad-consumer").expect("bad consumer"), RuntimePattern::wildcard(""));
     assert!(unsupported.is_err());
-    let denied = crate::runtime::evaluate_pattern_match(&RuntimePattern::wildcard(""), &subject);
+    let denied = crate::engine::evaluate_pattern_match(&RuntimePattern::wildcard(""), &subject);
     assert!(!denied.is_match);
     assert_eq!(denied.receipt.decision, PredicateDecision::Deny);
     assert!(denied.receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("binding must not be empty")));
@@ -264,10 +264,10 @@ fn syndicate_empty_trace_remains_diagnostic_only() {
 #[test]
 fn values_and_events_expose_stable_content_refs() {
     let value = Value::string("service.ready");
-    crate::preserves_rail::validate_content_ref(value.value_ref()).expect("value ref shape");
+    crate::codec::validate_content_ref(value.value_ref()).expect("value ref shape");
     assert_eq!(
         value.value_ref(),
-        crate::preserves_rail::canonical_hash(&crate::runtime::runtime_value_iovalue(&value).expect("iovalue"))
+        crate::codec::canonical_hash(&crate::engine::runtime_value_iovalue(&value).expect("iovalue"))
             .expect("canonical value ref")
     );
 
@@ -276,7 +276,7 @@ fn values_and_events_expose_stable_content_refs() {
         to: "consumer".to_string(),
         body: value.clone(),
     };
-    crate::preserves_rail::validate_content_ref(&message.message_ref()).expect("message ref shape");
+    crate::codec::validate_content_ref(&message.message_ref()).expect("message ref shape");
     let mut state = RuntimeState::new(7);
     state.apply_step(&Step::Send {
         from: "producer".to_string(),
@@ -284,7 +284,7 @@ fn values_and_events_expose_stable_content_refs() {
         body: value.clone(),
     });
     let snapshot_ref = state.snapshot().snapshot_ref();
-    crate::preserves_rail::validate_content_ref(&snapshot_ref).expect("snapshot ref shape");
+    crate::codec::validate_content_ref(&snapshot_ref).expect("snapshot ref shape");
 
     let event = Event::MessageDelivered {
         from: "producer".to_string(),
@@ -292,6 +292,6 @@ fn values_and_events_expose_stable_content_refs() {
         body: value,
     };
     let event_ref = event.event_ref();
-    crate::preserves_rail::validate_content_ref(&event_ref).expect("event ref shape");
+    crate::codec::validate_content_ref(&event_ref).expect("event ref shape");
     assert_eq!(event_ref, event.event_ref());
 }

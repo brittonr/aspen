@@ -47,7 +47,7 @@ fn assert_diagnostic_case(dir: &std::path::Path, report: &std::path::Path) -> Cl
         .output()?;
     assert_success(&diagnostic, "redacted diagnostic export");
     let diagnostic_bundle = read_preserves(&diagnostic_out.join("refs.preserves"))?;
-    let parsed_diagnostic = molten::harness::parse_repro_bundle(&diagnostic_bundle)?;
+    let parsed_diagnostic = molten::testbed::parse_repro_bundle(&diagnostic_bundle)?;
     assert_eq!(parsed_diagnostic.export_profile.as_deref(), Some("redacted-diagnostic"));
     assert_eq!(parsed_diagnostic.loss_classification.as_deref(), Some("diagnostic-only"));
     assert!(diagnostic_out.join("redaction-transform-receipt.preserves").exists());
@@ -80,7 +80,7 @@ fn prepare_private_case(
         .output()?;
     assert_success(&encrypted, "encrypted private export");
     let encrypted_bundle = read_preserves(&encrypted_out.join("refs.preserves"))?;
-    let parsed_encrypted = molten::harness::parse_repro_bundle(&encrypted_bundle)?;
+    let parsed_encrypted = molten::testbed::parse_repro_bundle(&encrypted_bundle)?;
     assert_eq!(parsed_encrypted.loss_classification.as_deref(), Some("requires-reveal"));
     let denied_unpack = molten_cmd()
         .args(["test", "repro", "unpack"])
@@ -117,8 +117,7 @@ fn assert_reveal_cases(
     assert_failure(&legacy_unpack, "encrypted unpack with legacy reveal ref");
     assert!(stderr(&legacy_unpack).contains("does not bind an encrypted repro reference"));
 
-    let wrong_reveal_ref =
-        molten::preserves_rail::canonical_hash(&molten::preserves_rail::string("wrong-encrypted-ref"))?;
+    let wrong_reveal_ref = molten::codec::canonical_hash(&molten::codec::string("wrong-encrypted-ref"))?;
     let stale_reveal_path = write_reveal_case(
         dir,
         "stale-reveal.preserves",
@@ -168,28 +167,26 @@ fn write_reveal_case(
     encrypted_ref: Option<&str>,
     plaintext: &str,
 ) -> CliResult<std::path::PathBuf> {
-    let reveal = molten::secrets::reveal_receipt_value(&molten::secrets::RevealReceiptInput {
+    let reveal = molten::vault::reveal_receipt_value(&molten::vault::RevealReceiptInput {
         secret_ref: secret_ref.to_string(),
         encrypted_ref: encrypted_ref.map(|ref_value| ref_value.to_string()),
-        requester_ref: molten::preserves_rail::canonical_hash(&molten::preserves_rail::string("cli-requester"))?,
+        requester_ref: molten::codec::canonical_hash(&molten::codec::string("cli-requester"))?,
         purpose: "export".to_string(),
-        plaintext_ref: Some(molten::preserves_rail::canonical_hash(&molten::preserves_rail::string(plaintext))?),
+        plaintext_ref: Some(molten::codec::canonical_hash(&molten::codec::string(plaintext))?),
         commitment_ref: secret_ref.to_string(),
-        authority_refs: vec![molten::preserves_rail::canonical_hash(
-            &molten::preserves_rail::string("reveal-authority"),
-        )?],
-        policy_refs: vec![molten::preserves_rail::canonical_hash(
-            &molten::preserves_rail::string("reveal-policy"),
-        )?],
-        resource_refs: vec![molten::preserves_rail::canonical_hash(
-            &molten::preserves_rail::string("reveal-resource"),
-        )?],
-        effect_handle_refs: vec![molten::preserves_rail::canonical_hash(
-            &molten::preserves_rail::string("reveal-effect-handle"),
-        )?],
+        authority_refs: vec![molten::codec::canonical_hash(&molten::codec::string(
+            "reveal-authority",
+        ))?],
+        policy_refs: vec![molten::codec::canonical_hash(&molten::codec::string("reveal-policy"))?],
+        resource_refs: vec![molten::codec::canonical_hash(&molten::codec::string(
+            "reveal-resource",
+        ))?],
+        effect_handle_refs: vec![molten::codec::canonical_hash(&molten::codec::string(
+            "reveal-effect-handle",
+        ))?],
         revocation_refs: Vec::new(),
     })?;
     let reveal_path = dir.join(name);
-    std::fs::write(&reveal_path, molten::preserves_rail::to_text(&reveal)?)?;
+    std::fs::write(&reveal_path, molten::codec::to_text(&reveal)?)?;
     Ok(reveal_path)
 }

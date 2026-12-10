@@ -41,8 +41,8 @@ use super::canonical_world_head_transition_receipt;
 use super::world_head_artifact_statement;
 use super::world_head_authentication_scope;
 use super::world_head_signer_role;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod admission;
 mod execute;

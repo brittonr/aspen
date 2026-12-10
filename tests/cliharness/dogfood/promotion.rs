@@ -76,7 +76,7 @@ pub(super) fn write_promotion_summary(
     if let Some(stdout_name) = stdout_name {
         std::fs::write(dir.join(stdout_name), stdout(&summary))?;
     }
-    let parsed = molten::operator_dogfood::parse_release_promotion_summary(&read_preserves(&summary_path)?)?;
+    let parsed = molten::pilot::parse_release_promotion_summary(&read_preserves(&summary_path)?)?;
     assert_eq!(parsed.decision, expected_decision);
     Ok(PromotionRefs {
         promotion_ref: parsed.promotion_ref,
@@ -106,7 +106,7 @@ pub(super) fn archive_case(dir: &std::path::Path, promotion: &PromotionSummary) 
         .output()?;
     assert_success(&release_export, "dogfood release-export");
     assert!(stdout(&release_export).contains("release-export manifest="));
-    let parsed_export = molten::operator_dogfood::parse_release_export_manifest(&read_preserves(&manifest)?)?;
+    let parsed_export = molten::pilot::parse_release_export_manifest(&read_preserves(&manifest)?)?;
     assert_eq!(parsed_export.promotion_summary_ref, promotion.summary_ref);
 
     let verify_path = dir.join("release-export-verify.preserves");
@@ -118,7 +118,7 @@ pub(super) fn archive_case(dir: &std::path::Path, promotion: &PromotionSummary) 
         .output()?;
     assert_success(&verify, "dogfood release-export-verify");
     assert!(stdout(&verify).contains("decision=pass"));
-    let parsed_verify = molten::operator_dogfood::parse_release_export_verify_receipt(&read_preserves(&verify_path)?)?;
+    let parsed_verify = molten::pilot::parse_release_export_verify_receipt(&read_preserves(&verify_path)?)?;
     assert_eq!(parsed_verify.decision, "pass");
     Ok(ArchiveCase {
         manifest,
@@ -167,7 +167,7 @@ pub(super) fn verify_archive_deny(
         .arg(&receipt_path)
         .output()?;
     assert_success(&verify, "dogfood release-export-verify emits deny receipt");
-    let parsed = molten::operator_dogfood::parse_release_export_verify_receipt(&read_preserves(&receipt_path)?)?;
+    let parsed = molten::pilot::parse_release_export_verify_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(parsed.decision, "deny");
     Ok(())
 }
@@ -196,8 +196,7 @@ pub(super) fn wrong_signer_denial(dir: &std::path::Path, base: &BaseOutputs, mem
     add_member_args(&mut verify, members);
     let output = verify.output()?;
     assert_success(&output, "dogfood release-bundle-verify wrong signer");
-    let receipt =
-        molten::operator_dogfood::parse_release_evidence_bundle_verify_receipt(&read_preserves(&receipt_path)?)?;
+    let receipt = molten::pilot::parse_release_evidence_bundle_verify_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("signer")));
     Ok(())
@@ -266,7 +265,7 @@ pub(super) fn revoked_promotion_denial(dir: &std::path::Path, keys: &Keys, bundl
     release_receipt_args(&mut command, &write_release_receipts(dir)?);
     let revoked_promotion = command.output()?;
     assert_success(&revoked_promotion, "dogfood release-promote revoked key emits deny receipt");
-    let receipt = molten::operator_dogfood::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
+    let receipt = molten::pilot::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(receipt.decision, "deny");
     Ok(())
 }

@@ -14,7 +14,7 @@ pub(super) fn time_for(
     time_profile: crate::fabric_time::AdmittedTimeProfile,
     entropy_binding_ref: String,
     explicit: Option<&ExplicitNodeTransport>,
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
     tokio::sync::mpsc::Receiver<ReplicaEvent>,
 )> {
@@ -25,7 +25,7 @@ pub(super) fn time_for(
         .ok()
         .filter(|capacity| *capacity > 0)
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("live Raft inbox needs a positive admitted queue depth")
+            crate::failures::Failure::invalid_harness("live Raft inbox needs a positive admitted queue depth")
         })?;
     let (sender, receiver) = tokio::sync::mpsc::channel(capacity);
     let config = time_config(group, node_id, time_profile, entropy_binding_ref, explicit);

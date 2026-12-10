@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-pub(super) use molten::error::Failure;
-pub(super) use molten::error::Result;
+pub(super) use molten::failures::Failure;
+pub(super) use molten::failures::Result;
 pub(super) use molten::world_branch_authority::encode_receipt;
 pub(super) use molten::world_branch_authority::plan_receipt;
 pub(super) use molten_core::world_branch_authority::CapabilityKind;

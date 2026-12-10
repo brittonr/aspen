@@ -3,7 +3,7 @@ use super::*;
 pub fn apply_delivered_envelope(state: &mut RuntimeState, envelope: &Envelope) -> Result<Vec<RuntimeEvent>> {
     validate_envelope_identity(envelope)?;
     let actor = remote_actor_id(envelope);
-    let payload = crate::runtime::runtime_value(&envelope.payload)?;
+    let payload = crate::engine::runtime_value(&envelope.payload)?;
     let step = remote_operation_step(envelope, &actor, payload)?;
     Ok(state.apply_step(&step))
 }
@@ -39,7 +39,7 @@ pub fn admit_and_apply_delivered_envelope_idempotent(
     state: &mut RuntimeState,
     delivery: &Delivery,
     evidence: &DeliveryEvidence,
-    gap_policy: crate::delivery_idempotency::GapPolicy,
+    gap_policy: crate::dedupe::GapPolicy,
 ) -> Result<IdempotentApplied> {
     validate_delivery_evidence(&delivery.envelope, evidence)?;
     let transport_receipt_ref = canonical_hash(&delivery.receipt_value)?;
@@ -55,13 +55,10 @@ pub fn admit_and_apply_delivered_envelope_idempotent(
         diagnostics: Vec::new(),
     });
     let admission_receipt_ref = canonical_hash(&admission_receipt_value)?;
-    let idempotency = crate::delivery_idempotency::check(crate::delivery_idempotency::CheckInput {
+    let idempotency = crate::dedupe::check(crate::dedupe::CheckInput {
         root: idempotency_root,
-        scope_profile: crate::delivery_idempotency::SCOPE_REMOTE_TOPIC,
-        scope_ref: &crate::delivery_idempotency::remote_topic_scope_ref(
-            &delivery.envelope.topic,
-            &delivery.envelope.to_peer,
-        )?,
+        scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
+        scope_ref: &crate::dedupe::remote_topic_scope_ref(&delivery.envelope.topic, &delivery.envelope.to_peer)?,
         producer: &remote_actor_id(&delivery.envelope),
         consumer: &delivery.envelope.to_peer,
         sequence: delivery.envelope.sequence,
@@ -135,13 +132,13 @@ pub fn delivery_log_with_idempotency_receipts(
     let mut entries = Vec::with_capacity(deliveries.len());
     for (index, delivery) in deliveries.iter().enumerate() {
         let mut fields = vec![
-            crate::preserves_rail::u64_value(index as u64),
+            crate::codec::u64_value(index as u64),
             record("envelope", vec![delivery.envelope.value.clone()]),
             record("transport-receipt", vec![delivery.receipt_value.clone()]),
             record("operation-ref", vec![string(&delivery.envelope.operation_ref)]),
         ];
         if let Some(receipt) = idempotency_receipts.get(index) {
-            let parsed = crate::delivery_idempotency::parse_receipt(receipt)?;
+            let parsed = crate::dedupe::parse_receipt(receipt)?;
             if parsed.operation_ref != delivery.envelope.operation_ref {
                 return Err(MoltenError::invalid_harness("remote delivery log idempotency operation ref mismatch"));
             }
@@ -153,7 +150,7 @@ pub fn delivery_log_with_idempotency_receipts(
     let idempotency_status = if idempotency_receipts.is_empty() { "n/a" } else { "pass" };
     let value = record("remote-dataspace-delivery-log-v1", vec![
         string(DELIVERY_LOG_SCHEMA),
-        record("replayable", vec![crate::preserves_rail::bool_value(replayable)]),
+        record("replayable", vec![crate::codec::bool_value(replayable)]),
         record("entries", vec![sequence(entries)]),
         record("checks", vec![sequence(vec![
             record("check", vec![string("recorded-canonical-envelopes"), string("pass")]),
@@ -170,7 +167,7 @@ pub fn delivery_log_with_idempotency_receipts(
     })
 }
 
-pub(super) fn validate_replay_idempotency_receipt(receipt: &crate::delivery_idempotency::Receipt) -> Result<()> {
+pub(super) fn validate_replay_idempotency_receipt(receipt: &crate::dedupe::Receipt) -> Result<()> {
     match receipt.decision.as_str() {
         "first" => Ok(()),
         "duplicate" if receipt.prior_receipt_ref.is_some() => Ok(()),
@@ -283,7 +280,7 @@ pub fn turn_journal_context_ref(delivery: &Delivery) -> Result<String> {
         record("to-peer", vec![string(&delivery.envelope.to_peer)]),
         record("topic", vec![string(&delivery.envelope.topic)]),
         record("operation", vec![string(delivery.envelope.operation.as_str())]),
-        record("delivery-sequence", vec![crate::preserves_rail::u64_value(delivery.envelope.sequence)]),
+        record("delivery-sequence", vec![crate::codec::u64_value(delivery.envelope.sequence)]),
         record("operation-ref", vec![string(&delivery.envelope.operation_ref)]),
     ]);
     canonical_hash(&context)

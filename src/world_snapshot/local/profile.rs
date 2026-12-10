@@ -12,9 +12,9 @@ use molten_preserves_core::model::PackedValue;
 use preserves::IOValue;
 use preserves::ValueImpl;
 
-use crate::error::Failure;
-use crate::error::Result;
-use crate::runtime::RuntimeSnapshot;
+use crate::engine::RuntimeSnapshot;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const LOCAL_LOGICAL_RUNTIME_PROFILE: &str = "runtime-spine-committed-turn-v1";
 pub const MAX_LOCAL_LOGICAL_IMAGE_BYTES: u64 = 16 * 1_048_576;
@@ -22,14 +22,14 @@ pub const MAX_LOCAL_LOGICAL_IMAGE_BYTES: u64 = 16 * 1_048_576;
 pub struct LogicalRuntimeImage {
     pub snapshot: RuntimeSnapshot,
     pub history: Vec<PackedValue>,
-    pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
+    pub unresolved_effects: Vec<crate::engine::RuntimeEvent>,
     pub policy_ref: String,
 }
 
 pub fn local_logical_profile_ref() -> Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("logical-runtime-profile-v1", vec![
-        crate::preserves_rail::string(LOCAL_LOGICAL_RUNTIME_PROFILE),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("logical-runtime-profile-v1", vec![crate::codec::string(
+        LOCAL_LOGICAL_RUNTIME_PROFILE,
+    )]))
 }
 
 /// Observe the executing process, not an operator-supplied descriptor.
@@ -82,26 +82,24 @@ fn measure_local_logical_cohort() -> Result<SnapshotCohort> {
             CohortFactKind::EffectProfile => "runtime-state/effect-sequence/unresolved-no-dispatch",
             _ => return Err(Failure::invalid_harness("unsupported local runtime cohort fact")),
         };
-        let identity =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("runtime-cohort-fact-v1", vec![
-                crate::preserves_rail::string(kind.as_str()),
-                crate::preserves_rail::string(meaning),
-            ]))?;
+        let identity = crate::codec::canonical_hash(&crate::codec::record("runtime-cohort-fact-v1", vec![
+            crate::codec::string(kind.as_str()),
+            crate::codec::string(meaning),
+        ]))?;
         facts.push(CohortFact { kind: *kind, identity });
     }
-    let cohort_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("runtime-cohort-v1", vec![
-        crate::preserves_rail::sequence(
+    let cohort_ref =
+        crate::codec::canonical_hash(&crate::codec::record("runtime-cohort-v1", vec![crate::codec::sequence(
             facts
                 .iter()
                 .map(|fact| {
-                    crate::preserves_rail::record("fact", vec![
-                        crate::preserves_rail::string(fact.kind.as_str()),
-                        crate::preserves_rail::string(&fact.identity),
+                    crate::codec::record("fact", vec![
+                        crate::codec::string(fact.kind.as_str()),
+                        crate::codec::string(&fact.identity),
                     ])
                 })
                 .collect(),
-        ),
-    ]))?;
+        )]))?;
     Ok(SnapshotCohort {
         cohort_ref: SnapshotCohortRef::new(cohort_ref)
             .map_err(|error| Failure::invalid_harness(format!("cohort: {error:?}")))?,
@@ -128,18 +126,18 @@ impl LogicalRuntimeImage {
         if bytes.len() as u64 > MAX_LOCAL_LOGICAL_IMAGE_BYTES {
             return Err(Failure::invalid_harness("runtime image exceeds byte bound"));
         }
-        let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-        let f = crate::preserves_rail::simple_record_fields(&decoded.value, "runtime-spine-image-v1", 4)?;
-        let snapshot_value = crate::preserves_rail::value_to_iovalue(&f[0]);
+        let decoded = crate::codec::strict_canonical_decode(bytes)?;
+        let f = crate::codec::simple_record_fields(&decoded.value, "runtime-spine-image-v1", 4)?;
+        let snapshot_value = crate::codec::value_to_iovalue(&f[0]);
         let image = Self {
-            snapshot: RuntimeSnapshot::from_canonical_bytes(&crate::preserves_rail::canonical_bytes(&snapshot_value)?)?,
+            snapshot: RuntimeSnapshot::from_canonical_bytes(&crate::codec::canonical_bytes(&snapshot_value)?)?,
             history: parse_values(&f[1])?
                 .as_slice()
                 .iter()
-                .map(crate::preserves_rail::packed_from_iovalue)
+                .map(crate::codec::packed_from_iovalue)
                 .collect::<Result<Vec<_>>>()?,
             unresolved_effects: parse_values(&f[2])?.as_slice().iter().map(parse_effect).collect::<Result<Vec<_>>>()?,
-            policy_ref: crate::preserves_rail::required_string_field(&f[3], "image policy")?,
+            policy_ref: crate::codec::required_string_field(&f[3], "image policy")?,
         };
         if image.canonical_bytes()? != bytes {
             return Err(Failure::invalid_harness("runtime image is not normalized"));
@@ -149,16 +147,16 @@ impl LogicalRuntimeImage {
 
     fn validate(&self) -> Result<()> {
         self.snapshot.validate_for_restore()?;
-        crate::preserves_rail::validate_content_ref(&self.policy_ref)?;
+        crate::codec::validate_content_ref(&self.policy_ref)?;
         if self.history.len() > 4096 || self.unresolved_effects.len() > 4096 {
             return Err(Failure::invalid_harness("runtime image exceeds resume bounds"));
         }
         let mut previous = None;
         for event in &self.unresolved_effects {
-            let crate::runtime::RuntimeEvent::EffectRequest { sequence, .. } = event else {
+            let crate::engine::RuntimeEvent::EffectRequest { sequence, .. } = event else {
                 return Err(Failure::invalid_harness("unresolved runtime effect is not a request"));
             };
-            parse_effect(&crate::preserves_rail::iovalue_from_packed(&event.to_value())?)?;
+            parse_effect(&crate::codec::iovalue_from_packed(&event.to_value())?)?;
             if *sequence >= self.snapshot.effect_sequence || previous.is_some_and(|prior| prior >= *sequence) {
                 return Err(Failure::invalid_harness("unresolved effect sequence is crossed or non-normalized"));
             }
@@ -228,7 +226,7 @@ pub(super) fn image_descriptor(
         .projections(&cohort)?
         .into_iter()
         .map(|(kind, bytes)| {
-            let identity = crate::preserves_rail::content_ref_from_bytes(&bytes);
+            let identity = crate::codec::content_ref_from_bytes(&bytes);
             let root = kind
                 .root_kind()
                 .map(|root| WorldRootRef::parse(root, identity.clone()))
@@ -254,7 +252,7 @@ pub(super) fn image_descriptor(
     })
 }
 
-fn effects(events: &[crate::runtime::RuntimeEvent]) -> PackedValue {
+fn effects(events: &[crate::engine::RuntimeEvent]) -> PackedValue {
     build::sequence(events.iter().map(|event| event.to_value()).collect())
 }
 
@@ -265,12 +263,12 @@ fn parse_values(value: &preserves::Value<IOValue>) -> Result<Vec<IOValue>> {
     if values.len() > 4096 {
         return Err(Failure::invalid_harness("runtime image entry bound"));
     }
-    Ok(values.as_slice().iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(values.as_slice().iter().map(crate::codec::value_to_iovalue).collect())
 }
 
-fn parse_effect(value: &IOValue) -> Result<crate::runtime::RuntimeEvent> {
-    use crate::runtime::RuntimeEffect;
-    use crate::runtime::RuntimeEvent;
+fn parse_effect(value: &IOValue) -> Result<crate::engine::RuntimeEvent> {
+    use crate::engine::RuntimeEffect;
+    use crate::engine::RuntimeEvent;
     let fields = value
         .collect_simple_record("runtime-event-effect-request-v1", None)
         .ok_or_else(|| Failure::invalid_harness("expected complete unresolved runtime effect request"))?;
@@ -278,7 +276,7 @@ fn parse_effect(value: &IOValue) -> Result<crate::runtime::RuntimeEvent> {
     if arity != 3 && arity != 4 {
         return Err(Failure::invalid_harness("unresolved effect request arity"));
     }
-    let effect = match crate::preserves_rail::required_string_field(&fields[0], "effect")?.as_str() {
+    let effect = match crate::codec::required_string_field(&fields[0], "effect")?.as_str() {
         "clock" if arity == 3 => RuntimeEffect::Clock,
         "random" if arity == 4 => RuntimeEffect::Random,
         _ => return Err(Failure::invalid_harness("unsupported unresolved effect profile")),
@@ -291,7 +289,7 @@ fn parse_effect(value: &IOValue) -> Result<crate::runtime::RuntimeEvent> {
     };
     Ok(RuntimeEvent::EffectRequest {
         effect,
-        actor: crate::preserves_rail::required_string_field(&fields[1], "effect actor")?,
+        actor: crate::codec::required_string_field(&fields[1], "effect actor")?,
         sequence: number(&fields[2])?,
         upper: if arity == 4 { Some(number(&fields[3])?) } else { None },
     })

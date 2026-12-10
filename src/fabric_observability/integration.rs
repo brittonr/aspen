@@ -39,14 +39,17 @@ pub fn system_extension_health_input(
 }
 
 // r[impl molten.fabric_observability.health_scope]
-pub fn node_health_input(input: HealthProjectionInput<'_>, node_decision: &str) -> crate::error::Result<HealthInput> {
+pub fn node_health_input(
+    input: HealthProjectionInput<'_>,
+    node_decision: &str,
+) -> crate::failures::Result<HealthInput> {
     let state = match node_decision {
         "pass" | "healthy" => HealthState::Healthy,
         "degraded" => HealthState::Degraded,
         "unavailable" | "stopped" => HealthState::Unavailable,
         "deny" | "failed" => HealthState::Failed,
         other => {
-            return Err(crate::error::Failure::invalid_harness(format!("unsupported node health decision {other}")));
+            return Err(crate::failures::Failure::invalid_harness(format!("unsupported node health decision {other}")));
         }
     };
     Ok(HealthInput {
@@ -69,7 +72,7 @@ pub struct CounterSampleInput<'a> {
 }
 
 // r[impl molten.fabric_observability.adapter_contract]
-pub fn runtime_counter_sample(input: CounterSampleInput<'_>) -> crate::error::Result<Artifact<MetricSample>> {
+pub fn runtime_counter_sample(input: CounterSampleInput<'_>) -> crate::failures::Result<Artifact<MetricSample>> {
     let CounterSampleInput {
         profile,
         descriptor,
@@ -113,7 +116,7 @@ pub struct SnapshotBuildInput<'a> {
 pub fn bounded_operator_snapshot(
     profile: &ObservationProfile,
     input: SnapshotBuildInput<'_>,
-) -> crate::error::Result<Artifact<ObservationSnapshot>> {
+) -> crate::failures::Result<Artifact<ObservationSnapshot>> {
     let snapshot = ObservationSnapshot {
         schema: OBSERVATION_SNAPSHOT_SCHEMA.to_string(),
         snapshot_id: input.snapshot_id.to_string(),
@@ -153,7 +156,7 @@ fn health_projection_ref(input: &HealthProjectionInput<'_>, generation: u64, sta
         "{}\0{}\0{}\0{}\0{}",
         input.source_ref, generation, input.observed_tick, input.valid_until_tick, state
     );
-    crate::preserves_rail::content_ref_from_bytes(identity.as_bytes())
+    crate::codec::content_ref_from_bytes(identity.as_bytes())
 }
 
 fn sorted_refs(mut refs: Vec<String>) -> Vec<String> {

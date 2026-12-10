@@ -1,7 +1,7 @@
 use super::*;
 
 impl RedbReplicaPort {
-    pub(super) fn recovery_snapshot(&self) -> crate::error::Result<Option<(Vec<u8>, Option<u64>)>> {
+    pub(super) fn recovery_snapshot(&self) -> crate::failures::Result<Option<(Vec<u8>, Option<u64>)>> {
         let Some(coverage) =
             self.adapter.state().snapshots.values().map(|snapshot| snapshot.covered_log_sequence).max()
         else {
@@ -19,7 +19,9 @@ impl RedbReplicaPort {
                 if snapshot.last_included_index == previous.last_included_index
                     && snapshot.snapshot_ref != previous.snapshot_ref
                 {
-                    return Err(crate::error::Failure::invalid_harness("equal-boundary recovery snapshots conflict"));
+                    return Err(crate::failures::Failure::invalid_harness(
+                        "equal-boundary recovery snapshots conflict",
+                    ));
                 }
                 if snapshot.last_included_index <= previous.last_included_index {
                     continue;

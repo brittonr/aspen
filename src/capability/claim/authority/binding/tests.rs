@@ -6,7 +6,7 @@
 use super::*;
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn refs(label: &str) -> Vec<String> {
@@ -24,8 +24,8 @@ fn selector() -> SubjectSelector {
     }
 }
 
-fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capability_tokens::CapabilityAdmissionReceipt {
-    let token = crate::capability_tokens::CapabilityToken {
+fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capabilities_core::CapabilityAdmissionReceipt {
+    let token = crate::capabilities_core::CapabilityToken {
         token_kind: molten_capability_authority_core::credential::claim::CLAIM_TOKEN_KIND.to_string(),
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -43,7 +43,7 @@ fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capabili
         delegation_refs: refs("delegation"),
         evidence_refs: refs("token-evidence"),
     };
-    let proofset = crate::capability_tokens::CapabilityProofset {
+    let proofset = crate::capabilities_core::CapabilityProofset {
         holder_ref: local_ref("holder"),
         session_ref: local_ref("session"),
         context_ref: local_ref("context"),
@@ -64,14 +64,14 @@ fn capability_admission(selector_ref: &str, claim_kind: &str) -> crate::capabili
         resource_refs: &refs("local-resource"),
     })
     .expect("request");
-    crate::capability_tokens::admit_capability(&proofset, &request).expect("capability admission")
+    crate::capabilities_core::admit_capability(&proofset, &request).expect("capability admission")
 }
 
 /// A passing admission of `claim_kind` for the exact test selector.
 fn admitted(claim_kind: &str) -> Admission {
     let selector = selector();
-    let selector_ref = crate::preserves_rail::canonical_hash(&subject_selector_value(&selector).expect("selector"))
-        .expect("selector ref");
+    let selector_ref =
+        crate::codec::canonical_hash(&subject_selector_value(&selector).expect("selector")).expect("selector ref");
     let claim = Statement {
         issuer_ref: local_ref("issuer"),
         holder_ref: local_ref("holder"),
@@ -132,9 +132,7 @@ fn is_kind_mismatch(admission: &Admission, required_claim_kind: &str) -> bool {
 
 /// The previous check, kept as the oracle for the inputs where both must agree.
 fn text_scan_matches(admission: &Admission, required_claim_kind: &str) -> bool {
-    crate::preserves_rail::to_text(&admission.value)
-        .expect("admission text")
-        .contains(required_claim_kind)
+    crate::codec::to_text(&admission.value).expect("admission text").contains(required_claim_kind)
 }
 
 // r[verify molten.claim_authority.downstream_consumption]
@@ -169,10 +167,9 @@ fn use_admits_kinds_the_text_syntax_escapes() {
 #[test]
 fn use_denies_a_forged_admission_that_only_mentions_the_kind() {
     let mut forged = admitted("class-membership");
-    forged.value = crate::preserves_rail::record("authority-claim-admission-v1", vec![crate::preserves_rail::record(
-        "scope",
-        vec![crate::preserves_rail::string("class-membership")],
-    )]);
+    forged.value = crate::codec::record("authority-claim-admission-v1", vec![crate::codec::record("scope", vec![
+        crate::codec::string("class-membership"),
+    ])]);
     assert!(text_scan_matches(&forged, "class-membership"));
     assert!(is_kind_mismatch(&forged, "class-membership"));
 }

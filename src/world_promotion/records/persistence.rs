@@ -12,8 +12,8 @@ pub fn canonical_persistence(
     persistence: &WorldPromotionPersistence,
 ) -> Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&persistence.non_claims)?;
-    canonical(crate::preserves_rail::record(RECONCILIATION_RECORD, vec![
-        crate::preserves_rail::string(WORLD_PROMOTION_RECONCILIATION_SCHEMA),
+    canonical(crate::codec::record(RECONCILIATION_RECORD, vec![
+        crate::codec::string(WORLD_PROMOTION_RECONCILIATION_SCHEMA),
         named("plan-ref", string(plan.plan_ref.as_str())),
         named("state", string(persistence_state(persistence.shared.state()))),
         named("quarantine", string(quarantine(persistence.shared.quarantine()))),

@@ -4,14 +4,14 @@ pub(super) const PROFILE_FILE: &str = "bundle-profile.preserves";
 pub(super) const REDACTED_DIR: &str = "redacted";
 
 /// A bundle-relative path admitted by the materialization path rules.
-pub(super) fn bundle_path(path: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn bundle_path(path: &str) -> crate::failures::Result<crate::local_store::Locator> {
     // r[impl molten.filesystem_materialization.archive_members]
     crate::materialization::Path::parse_within(path, crate::materialization::DEFAULT_MAX_MATERIALIZATION_PATH_BYTES)?;
     crate::local_store::Locator::parse(path)
 }
 
 /// `artifacts/<directory>/<ref>.preserves`.
-pub(super) fn artifact_path(directory: &str, reference: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn artifact_path(directory: &str, reference: &str) -> crate::failures::Result<crate::local_store::Locator> {
     let name = super::super::stockroom::ref_file_name(reference)?;
     bundle_path(&format!("artifacts/{directory}/{name}.preserves"))
 }
@@ -21,8 +21,8 @@ pub(super) fn write_value(
     root: &crate::local_store::ArtifactStoreRoot,
     path: &crate::local_store::Locator,
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<()> {
-    write_text(root, path, crate::preserves_rail::to_text(&crate::preserves_rail::iovalue_from_packed(value)?)?)
+) -> crate::failures::Result<()> {
+    write_text(root, path, crate::codec::to_text(&crate::codec::iovalue_from_packed(value)?)?)
 }
 
 /// Materializes a text member at `path` under the bundle materialization policy.
@@ -30,7 +30,7 @@ pub(super) fn write_text(
     root: &crate::local_store::ArtifactStoreRoot,
     path: &crate::local_store::Locator,
     text: String,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     // r[impl molten.filesystem_materialization.root]
     let payload = [crate::materialization::Payload::new(
         materialization_path(path)?,
@@ -43,19 +43,19 @@ pub(super) fn write_text(
     Ok(())
 }
 
-fn materialization_path(path: &crate::local_store::Locator) -> crate::error::Result<String> {
+fn materialization_path(path: &crate::local_store::Locator) -> crate::failures::Result<String> {
     let components = path
         .as_path()
         .components()
         .map(|component| {
             let std::path::Component::Normal(component) = component else {
-                return Err(crate::error::Failure::invalid_harness("retention bundle path is not normalized"));
+                return Err(crate::failures::Failure::invalid_harness("retention bundle path is not normalized"));
             };
             component
                 .to_str()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("retention bundle path must be UTF-8"))
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("retention bundle path must be UTF-8"))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(components.join("/"))
 }
 
@@ -63,15 +63,15 @@ fn materialization_path(path: &crate::local_store::Locator) -> crate::error::Res
 pub(super) fn read_value(
     root: &crate::local_store::ArtifactStoreRoot,
     path: &crate::local_store::Locator,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::preserves_rail::packed_from_iovalue(&read_io(root, path)?)
+) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
+    crate::codec::packed_from_iovalue(&read_io(root, path)?)
 }
 
 pub(super) fn read_io(
     root: &crate::local_store::ArtifactStoreRoot,
     path: &crate::local_store::Locator,
-) -> crate::error::Result<preserves::IOValue> {
-    crate::preserves_rail::parse_text(&root.root().read_to_string(path)?)
+) -> crate::failures::Result<preserves::IOValue> {
+    crate::codec::parse_text(&root.root().read_to_string(path)?)
 }
 
 /// The `.preserves` files of `artifacts/<directory>` with their names, in listing order; none when
@@ -79,7 +79,7 @@ pub(super) fn read_io(
 pub(super) fn artifact_files(
     root: &crate::local_store::ArtifactStoreRoot,
     directory: &str,
-) -> crate::error::Result<Vec<(String, crate::local_store::Locator)>> {
+) -> crate::failures::Result<Vec<(String, crate::local_store::Locator)>> {
     let group = bundle_path(&format!("artifacts/{directory}"))?;
     if !root.root().try_exists(&group)? {
         return Ok(Vec::new());

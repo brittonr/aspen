@@ -31,7 +31,7 @@ pub struct JobStageRun {
 
 /// Options of a run under capability-rooted node state: chunks only, no cache or ledger.
 pub(super) struct CapabilityJobRunOptions<'a> {
-    pub(super) chunk_root: &'a crate::chunk_store::CapabilityChunkRoot,
+    pub(super) chunk_root: &'a crate::blocks::CapabilityChunkRoot,
 }
 
 /// The stage receipts and the outputs of every executed node, by node index.
@@ -94,7 +94,7 @@ where F: FnMut(&super::JobOutputRequest, &super::JobNode, &[super::IoValue]) -> 
         stage_receipt_refs: &stages.receipt_refs,
     })?;
     if let Some(ledger_root) = mode.ledger_root {
-        crate::ledger::import_artifact(ledger_root, &finish.receipt_value)?;
+        crate::journal::import_artifact(ledger_root, &finish.receipt_value)?;
     }
     Ok(JobRun {
         job_ref: dag.job_ref.clone(),
@@ -130,9 +130,9 @@ where
         let node = super::fields::find_job_node(&dag.nodes, node_id)?;
         let inputs = stage_inputs(dag, node, &stages.outputs_by_index, plan)?;
         let stage = (mode.stage)(request, node, &inputs)?;
-        let receipt_ref = crate::preserves_rail::canonical_hash(&stage.receipt_value)?;
+        let receipt_ref = crate::codec::canonical_hash(&stage.receipt_value)?;
         if let Some(ledger_root) = mode.ledger_root {
-            crate::ledger::import_artifact(ledger_root, &stage.receipt_value)?;
+            crate::journal::import_artifact(ledger_root, &stage.receipt_value)?;
         }
         record_stage(&mut stages, plan, node_id, receipt_ref, stage)?;
     }

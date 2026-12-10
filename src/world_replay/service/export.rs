@@ -5,8 +5,8 @@ use molten_core::world_replay::*;
 use super::super::*;
 use super::model::WorldReplayExportOutcome;
 use super::support::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 // r[impl molten.world_replay.capsule]
 pub fn export_world_replay_capsule(

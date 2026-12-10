@@ -1,9 +1,9 @@
 use molten_core::dag_sync::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric_transport::*;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub(super) fn scoped_id(opaque_ref: &str) -> ScopedTransportId {
     ScopedTransportId {

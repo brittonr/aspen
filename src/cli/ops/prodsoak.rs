@@ -7,6 +7,6 @@ mod ops;
 
 pub(crate) type ProdSoakCommand = command::Command;
 
-pub(crate) fn run_prod_soak_command(command: ProdSoakCommand) -> molten::error::Result<()> {
+pub(crate) fn run_prod_soak_command(command: ProdSoakCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

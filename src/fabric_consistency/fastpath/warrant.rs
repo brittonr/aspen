@@ -11,7 +11,7 @@ use molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort;
 
 type Admission = molten_fastpath_core::acceleration::warrant::BaseProductionAdmission;
 type Denial = molten_fastpath_core::acceleration::warrant::BaseProductionDenial;
-type Decision = molten_coordination_core::registry::ConsensusEngineProductionAdmissionDecision;
+type Decision = molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision;
 type Request<'a> = molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionRequest<'a>;
 
 /// The base production-admission port bound to the registered live Raft engine's decision.

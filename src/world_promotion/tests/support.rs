@@ -10,7 +10,7 @@ use molten_node_host::node_state::NamespaceKind;
 use molten_node_host::node_state::Scope;
 
 use super::super::*;
-use crate::error::Result;
+use crate::failures::Result;
 use crate::world_head::WorldHeadFreshAdmission;
 use crate::world_head::WorldHeadMutationOutcome;
 use crate::world_head::WorldHeadStatePort;

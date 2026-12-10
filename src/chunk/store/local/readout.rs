@@ -1,6 +1,9 @@
 //! Manifest reads, object reads, manifest verification, and missing-chunk scans.
 
-pub fn read_manifest(root: &std::path::Path, manifest_ref: &str) -> crate::error::Result<crate::blocks::ChunkManifest> {
+pub fn read_manifest(
+    root: &std::path::Path,
+    manifest_ref: &str,
+) -> crate::failures::Result<crate::blocks::ChunkManifest> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     read_manifest_with_root(&root, manifest_ref)
 }
@@ -8,9 +11,9 @@ pub fn read_manifest(root: &std::path::Path, manifest_ref: &str) -> crate::error
 pub fn read_manifest_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkManifest> {
+) -> crate::failures::Result<crate::blocks::ChunkManifest> {
     let bytes = root.root().read(&crate::blocks::layout::manifest_path(manifest_ref)?)?;
-    let value = crate::preserves_rail::parse_canonical_bytes(&bytes)?;
+    let value = crate::codec::parse_canonical_bytes(&bytes)?;
     crate::blocks::parse_manifest_value(&value, Some(manifest_ref))
 }
 
@@ -20,7 +23,7 @@ pub(in crate::blocks) fn read_admitted_manifest(
     root: &crate::blocks::CapabilityChunkRoot,
     operation: &str,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkManifest> {
+) -> crate::failures::Result<crate::blocks::ChunkManifest> {
     match read_manifest_with_root(root, manifest_ref) {
         Ok(manifest) => Ok(manifest),
         Err(error) => {
@@ -40,7 +43,10 @@ pub(in crate::blocks) fn read_admitted_manifest(
     }
 }
 
-pub fn verify_manifest(root: &std::path::Path, manifest_ref: &str) -> crate::error::Result<crate::blocks::ChunkVerify> {
+pub fn verify_manifest(
+    root: &std::path::Path,
+    manifest_ref: &str,
+) -> crate::failures::Result<crate::blocks::ChunkVerify> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     verify_manifest_with_root(&root, manifest_ref)
 }
@@ -48,7 +54,7 @@ pub fn verify_manifest(root: &std::path::Path, manifest_ref: &str) -> crate::err
 pub fn verify_manifest_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkVerify> {
+) -> crate::failures::Result<crate::blocks::ChunkVerify> {
     let manifest = read_admitted_manifest(root, "chunk-verify", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     crate::blocks::registry::deny_unsupported_transform(root, "chunk-verify", &manifest, &chunk_refs)?;
@@ -76,9 +82,9 @@ pub fn verify_manifest_with_root(
                 ("reconstructed-total-length", "pass"),
                 ("redb-index-availability", "pass"),
             ],
-            details: vec![crate::preserves_rail::record("total-len", vec![
-                crate::preserves_rail::u64_value(manifest.total_len),
-            ])],
+            details: vec![crate::codec::record("total-len", vec![crate::codec::u64_value(
+                manifest.total_len,
+            )])],
         });
     crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkVerify {
@@ -89,7 +95,7 @@ pub fn verify_manifest_with_root(
     })
 }
 
-pub fn read_object(root: &std::path::Path, manifest_ref: &str) -> crate::error::Result<crate::blocks::ChunkRead> {
+pub fn read_object(root: &std::path::Path, manifest_ref: &str) -> crate::failures::Result<crate::blocks::ChunkRead> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     read_object_with_root(&root, manifest_ref)
 }
@@ -97,7 +103,7 @@ pub fn read_object(root: &std::path::Path, manifest_ref: &str) -> crate::error::
 pub fn read_object_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::ChunkRead> {
+) -> crate::failures::Result<crate::blocks::ChunkRead> {
     let manifest = read_admitted_manifest(root, "fetch", manifest_ref)?;
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     crate::blocks::registry::deny_unsupported_transform(root, "fetch", &manifest, &chunk_refs)?;
@@ -130,9 +136,9 @@ pub fn read_object_with_root(
                 ("reconstructed-total-length", "pass"),
                 ("redb-index-availability", "pass"),
             ],
-            details: vec![crate::preserves_rail::record("total-len", vec![
-                crate::preserves_rail::u64_value(bytes.len() as u64),
-            ])],
+            details: vec![crate::codec::record("total-len", vec![crate::codec::u64_value(
+                bytes.len() as u64,
+            )])],
         });
     crate::blocks::registry::update::index_manifest_available(root, &manifest, &receipt_value)?;
     Ok(crate::blocks::ChunkRead {
@@ -142,7 +148,7 @@ pub fn read_object_with_root(
     })
 }
 
-pub fn missing_chunks(root: &std::path::Path, manifest_ref: &str) -> crate::error::Result<Vec<String>> {
+pub fn missing_chunks(root: &std::path::Path, manifest_ref: &str) -> crate::failures::Result<Vec<String>> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     missing_chunks_with_root(&root, manifest_ref)
 }
@@ -150,7 +156,7 @@ pub fn missing_chunks(root: &std::path::Path, manifest_ref: &str) -> crate::erro
 pub fn missing_chunks_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let manifest = read_manifest_with_root(root, manifest_ref)?;
     let mut missing = Vec::new();
     let mut available = Vec::new();

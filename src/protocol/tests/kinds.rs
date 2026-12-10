@@ -6,7 +6,7 @@ use super::*;
 fn ledger_catalog_and_mcp_classify_protocol_records() {
     let lifecycle = request_response_lifecycle().expect("lifecycle");
     let gate = gate_protocol_session_lifecycle(gate_input(&lifecycle)).expect("protocol session gate");
-    let kind = |value: &Value| crate::ledger::artifact_kind(&io(value));
+    let kind = |value: &Value| crate::journal::artifact_kind(&io(value));
     assert_eq!(kind(&lifecycle.manifest_value), "protocol-manifest");
     assert_eq!(kind(&lifecycle.install.value), "protocol-install-receipt");
     assert_eq!(kind(&gate.value), "protocol-session-gate-receipt");
@@ -17,24 +17,19 @@ fn ledger_catalog_and_mcp_classify_protocol_records() {
     let dir = temp_dir("catalog");
     let registry = dir.join("registry");
     let ledger_root = dir.join("ledger");
-    let imported = crate::ledger::import_artifact(&ledger_root, &io(&lifecycle.install.value)).expect("ledger import");
+    let imported = crate::journal::import_artifact(&ledger_root, &io(&lifecycle.install.value)).expect("ledger import");
     assert_eq!(imported.artifact_kind, "protocol-install-receipt");
-    let listed = crate::catalog::list(&registry, Some(&ledger_root), &ListInput {
+    let listed = crate::inventory::list(&registry, Some(&ledger_root), &ListInput {
         kind: Some("protocol-install-receipt".to_string()),
         visibility: VisibilityInput::default(),
     })
     .expect("catalog list");
     assert_eq!(listed.items.len(), 1);
-    let kind_filter =
-        crate::preserves_rail::record("kind", vec![crate::preserves_rail::string("protocol-install-receipt")]);
-    let request = crate::catalog_mcp::mcp_request_value("catalog.list", vec![kind_filter]).expect("mcp request");
-    let mcp = crate::catalog_mcp::call(&registry, Some(&ledger_root), &request).expect("mcp call");
+    let kind_filter = crate::codec::record("kind", vec![crate::codec::string("protocol-install-receipt")]);
+    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![kind_filter]).expect("mcp request");
+    let mcp = crate::inventory_api::call(&registry, Some(&ledger_root), &request).expect("mcp call");
     assert_eq!(mcp.decision, "pass");
-    assert!(
-        crate::preserves_rail::to_text(&mcp.response_value)
-            .expect("render mcp")
-            .contains("protocol-install-receipt")
-    );
+    assert!(crate::codec::to_text(&mcp.response_value).expect("render mcp").contains("protocol-install-receipt"));
 }
 
 #[hegel::test(test_cases = 16)]

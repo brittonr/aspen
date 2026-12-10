@@ -13,7 +13,7 @@ pub struct CandidateExplainInput<'a, Root: ?Sized = std::path::Path> {
 
 pub fn explain_candidate(
     input: CandidateExplainInput<'_>,
-) -> crate::error::Result<molten_retention_core::review::survey::CandidateExplain> {
+) -> crate::failures::Result<molten_retention_core::review::survey::CandidateExplain> {
     let root = super::super::stockroom::open_capability_retention_root(input.root)?;
     explain_candidate_with_root(CandidateExplainInput {
         root: &root,
@@ -27,7 +27,7 @@ pub fn explain_candidate(
 
 pub fn explain_candidate_with_root(
     input: CandidateExplainInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::review::survey::CandidateExplain> {
+) -> crate::failures::Result<molten_retention_core::review::survey::CandidateExplain> {
     let request = molten_retention_core::review::survey::CandidateExplainInput {
         object_ref: input.object_ref,
         object_kind: input.object_kind,

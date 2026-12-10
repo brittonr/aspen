@@ -26,15 +26,15 @@ impl super::Issuer {
         for token in input.revoked_tokens {
             basalt::ucan::CompactToken::new(token).map_err(|error| format!("{error:?}"))?;
         }
-        Ok(molten::preserves_rail::record("collaboration-operator-trust-v1", vec![
-            molten::preserves_rail::string(self.issuer_did()?),
-            molten::preserves_rail::string(super::hex(&self.issuer_key)),
-            molten::preserves_rail::string(self.holder_did()),
-            molten::preserves_rail::string(super::hex(&self.holder_key)),
-            molten::preserves_rail::sequence(input.policies.iter().map(molten::preserves_rail::string).collect()),
-            molten::preserves_rail::sequence(input.revoked_tokens.iter().map(molten::preserves_rail::string).collect()),
-            molten::preserves_rail::u64_value(input.logical_position),
-            molten::preserves_rail::u64_value(input.unix_seconds),
+        Ok(molten::codec::record("collaboration-operator-trust-v1", vec![
+            molten::codec::string(self.issuer_did()?),
+            molten::codec::string(super::hex(&self.issuer_key)),
+            molten::codec::string(self.holder_did()),
+            molten::codec::string(super::hex(&self.holder_key)),
+            molten::codec::sequence(input.policies.iter().map(molten::codec::string).collect()),
+            molten::codec::sequence(input.revoked_tokens.iter().map(molten::codec::string).collect()),
+            molten::codec::u64_value(input.logical_position),
+            molten::codec::u64_value(input.unix_seconds),
         ]))
     }
 
@@ -49,9 +49,9 @@ impl super::Issuer {
         root.create_dir_all(&molten::node_state::RelativePath::parse("operator-scope-authority/credentials")?)?;
         root.write(
             &molten::node_state::RelativePath::parse("operator-scope-authority/current.preserves")?,
-            &molten::preserves_rail::canonical_bytes(&value)?,
+            &molten::codec::canonical_bytes(&value)?,
         )?;
-        let reference = molten::preserves_rail::canonical_hash(&value)?;
+        let reference = molten::codec::canonical_hash(&value)?;
         molten_core::nominal::RevocationRef::new(reference).map_err(|error| format!("{error:?}").into())
     }
 
@@ -102,20 +102,20 @@ pub fn write_credential(
     known_read: &molten::collaboration_scope::RequestRef,
     credential: &Credential,
 ) -> super::Result<()> {
-    molten::preserves_rail::validate_content_ref(effect_ref)?;
+    molten::codec::validate_content_ref(effect_ref)?;
     let digest = effect_ref.strip_prefix("blake3:").ok_or("effect digest prefix")?;
-    let value = molten::preserves_rail::record("collaboration-operator-credential-v1", vec![
-        molten::preserves_rail::string(effect_ref),
-        molten::preserves_rail::string(known_read.as_str()),
-        molten::preserves_rail::string(&credential.token),
-        molten::preserves_rail::string(super::hex(&credential.nonce)),
-        molten::preserves_rail::string(super::hex(&credential.signature)),
+    let value = molten::codec::record("collaboration-operator-credential-v1", vec![
+        molten::codec::string(effect_ref),
+        molten::codec::string(known_read.as_str()),
+        molten::codec::string(&credential.token),
+        molten::codec::string(super::hex(&credential.nonce)),
+        molten::codec::string(super::hex(&credential.signature)),
     ]);
     // Publication is content-addressed and idempotent: republishing the same exact credential
     // must not fail, and a different credential for the same effect lands under its own digest.
     root.write(
         &molten::node_state::RelativePath::parse(&format!("operator-scope-authority/credentials/{digest}.preserves"))?,
-        &molten::preserves_rail::canonical_bytes(&value)?,
+        &molten::codec::canonical_bytes(&value)?,
     )?;
     Ok(())
 }

@@ -57,7 +57,7 @@ fn scripted_frame(label: &str) -> Frame {
 }
 
 fn spoofed() -> Polled {
-    Err(Rejected::Unauthenticated(crate::error::Failure::invalid_harness(
+    Err(Rejected::Unauthenticated(crate::failures::Failure::invalid_harness(
         "fast-path frame sender differs from the authenticated remote endpoint's admitted peer",
     )))
 }

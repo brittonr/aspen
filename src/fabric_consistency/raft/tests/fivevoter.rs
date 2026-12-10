@@ -12,7 +12,7 @@ pub(crate) fn five_voter_group() -> crate::fabric_consistency::Group {
 pub(super) fn start_with(
     group: &crate::fabric_consistency::Group,
     voters: &[&str],
-) -> crate::error::Result<super::ReplicaStartPlan> {
+) -> crate::failures::Result<super::ReplicaStartPlan> {
     plan_live_replica_start(ReplicaStartInput {
         node_id: NODE_A.to_string(),
         membership: StaticMembership {

@@ -1,7 +1,7 @@
 use super::*;
 
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 #[test]
@@ -17,8 +17,8 @@ fn local_iroh_publish_fetch_verifies_bundle_refs() {
               [<assert "a" "ready">]>"#,
     )
     .expect("parse suite");
-    let run = crate::harness::run_suite_value(&suite).expect("run suite");
-    let bundle = crate::harness::sealed_repro_bundle_value_with_command(&run.report_value, &["molten".to_string()])
+    let run = crate::testbed::run_suite_value(&suite).expect("run suite");
+    let bundle = crate::testbed::sealed_repro_bundle_value_with_command(&run.report_value, &["molten".to_string()])
         .expect("seal bundle");
     let published = publish_bundle_with_root(&root, &bundle, "node:local").expect("publish bundle");
     let fetched = fetch_bundle_with_root(&FetchBundleInput {
@@ -48,11 +48,11 @@ fn local_iroh_chain_segment_publish_fetch_imports_verified_artifacts() {
     let source = temp_dir("chain-source");
     let destination = temp_dir("chain-destination");
     let iroh = temp_dir("chain-iroh");
-    let chain = crate::evidence_chain::ChainScope::new("test-chain", "artifact-a", "epoch-1");
+    let chain = crate::lineage::ChainScope::new("test-chain", "artifact-a", "epoch-1");
     let genesis = append_test_link(&source, &chain, None, "payload-a");
     let second = append_test_link(&source, &chain, Some(&genesis), "payload-b");
     let policy_ref = ref_for("checkpoint-policy");
-    crate::evidence_chain::publish_chain_anchor(
+    crate::lineage::publish_chain_anchor(
         &source,
         &chain,
         &genesis.link_ref,
@@ -61,9 +61,9 @@ fn local_iroh_chain_segment_publish_fetch_imports_verified_artifacts() {
     )
     .expect("publish anchor");
     let verified =
-        crate::evidence_chain::verify_chain_segment(&source, &chain, Some(&genesis.link_ref), Some(&second.link_ref))
+        crate::lineage::verify_chain_segment(&source, &chain, Some(&genesis.link_ref), Some(&second.link_ref))
             .expect("verify range");
-    crate::evidence_chain::accept_chain_checkpoint(&source, &crate::evidence_chain::ChainCheckpointInput {
+    crate::lineage::accept_chain_checkpoint(&source, &crate::lineage::ChainCheckpointInput {
         chain: chain.clone(),
         prior_checkpoint_ref: None,
         anchor_link_ref: genesis.link_ref.clone(),
@@ -84,7 +84,7 @@ fn local_iroh_chain_segment_publish_fetch_imports_verified_artifacts() {
         anchor_ref: Some(&genesis.link_ref),
         expected_head: Some(&second.link_ref),
         node: "node:source",
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect("publish chain segment");
     let fetched = fetch_chain_segment(&FetchChainSegmentInput {
@@ -93,11 +93,11 @@ fn local_iroh_chain_segment_publish_fetch_imports_verified_artifacts() {
         expected_bundle_ref: Some(&published.bundle_ref),
         peer: "peer:source",
         ledger_root: &destination,
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect("fetch chain segment");
     assert_eq!(published.bundle_ref, fetched.bundle_ref);
-    let destination_index = crate::evidence_chain::build_chain_index(&destination).expect("destination index");
+    let destination_index = crate::lineage::build_chain_index(&destination).expect("destination index");
     assert_eq!(destination_index.heads_for_chain(&chain), vec![second.link_ref.clone()]);
     assert_eq!(destination_index.anchor_links_for_chain(&chain), vec![genesis.link_ref.clone()]);
     assert_eq!(destination_index.checkpoint_heads_for_chain(&chain), vec![second.link_ref.clone()]);
@@ -108,11 +108,11 @@ fn fetched_chain_segment_rejects_missing_checkpoint_predicate_artifact() {
     let source = temp_dir("chain-missing-predicate-source");
     let destination = temp_dir("chain-missing-predicate-destination");
     let iroh = temp_dir("chain-missing-predicate-iroh");
-    let chain = crate::evidence_chain::ChainScope::new("test-chain", "artifact-missing-predicate", "epoch-1");
+    let chain = crate::lineage::ChainScope::new("test-chain", "artifact-missing-predicate", "epoch-1");
     let genesis = append_test_link(&source, &chain, None, "payload-a");
     let second = append_test_link(&source, &chain, Some(&genesis), "payload-b");
     let policy_ref = ref_for("checkpoint-policy");
-    crate::evidence_chain::publish_chain_anchor(
+    crate::lineage::publish_chain_anchor(
         &source,
         &chain,
         &genesis.link_ref,
@@ -121,9 +121,9 @@ fn fetched_chain_segment_rejects_missing_checkpoint_predicate_artifact() {
     )
     .expect("publish anchor");
     let verified =
-        crate::evidence_chain::verify_chain_segment(&source, &chain, Some(&genesis.link_ref), Some(&second.link_ref))
+        crate::lineage::verify_chain_segment(&source, &chain, Some(&genesis.link_ref), Some(&second.link_ref))
             .expect("verify range");
-    crate::evidence_chain::accept_chain_checkpoint(&source, &crate::evidence_chain::ChainCheckpointInput {
+    crate::lineage::accept_chain_checkpoint(&source, &crate::lineage::ChainCheckpointInput {
         chain: chain.clone(),
         prior_checkpoint_ref: None,
         anchor_link_ref: genesis.link_ref,
@@ -143,7 +143,7 @@ fn fetched_chain_segment_rejects_missing_checkpoint_predicate_artifact() {
         anchor_ref: None,
         expected_head: Some(&second.link_ref),
         node: "node:source",
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect("publish chain segment");
     let bundle_bytes = std::fs::read(blob_path(&iroh, &published.bundle_ref).expect("blob path")).expect("read bundle");
@@ -160,7 +160,7 @@ fn fetched_chain_segment_rejects_missing_checkpoint_predicate_artifact() {
         expected_bundle_ref: Some(&published.bundle_ref),
         peer: "peer:source",
         ledger_root: &destination,
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect_err("missing predicate rejected");
     assert!(error.to_string().contains("predicate"));
@@ -171,7 +171,7 @@ fn fetched_chain_segment_rejects_tampered_bundle_bytes() {
     let source = temp_dir("chain-tamper-source");
     let destination = temp_dir("chain-tamper-destination");
     let iroh = temp_dir("chain-tamper-iroh");
-    let chain = crate::evidence_chain::ChainScope::new("test-chain", "artifact-tamper", "epoch-1");
+    let chain = crate::lineage::ChainScope::new("test-chain", "artifact-tamper", "epoch-1");
     let genesis = append_test_link(&source, &chain, None, "payload-a");
     let published = publish_chain_segment(&PublishChainSegmentInput {
         iroh_root: &iroh,
@@ -180,7 +180,7 @@ fn fetched_chain_segment_rejects_tampered_bundle_bytes() {
         anchor_ref: None,
         expected_head: Some(&genesis.link_ref),
         node: "node:source",
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect("publish chain segment");
     std::fs::write(blob_path(&iroh, &published.bundle_ref).expect("blob path"), b"tampered").expect("tamper blob");
@@ -190,7 +190,7 @@ fn fetched_chain_segment_rejects_tampered_bundle_bytes() {
         expected_bundle_ref: Some(&published.bundle_ref),
         peer: "peer:source",
         ledger_root: &destination,
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect_err("tampered bundle rejected");
     assert!(!error.to_string().is_empty());
@@ -200,7 +200,7 @@ fn fetched_chain_segment_rejects_tampered_bundle_bytes() {
 fn fetched_forked_chain_segment_requires_diagnostic_policy() {
     let source = temp_dir("chain-fork-source");
     let iroh = temp_dir("chain-fork-iroh");
-    let chain = crate::evidence_chain::ChainScope::new("test-chain", "artifact-fork", "epoch-1");
+    let chain = crate::lineage::ChainScope::new("test-chain", "artifact-fork", "epoch-1");
     let genesis = import_test_link(&source, &chain, None, "payload-a");
     let first_child = import_test_link(&source, &chain, Some(&genesis), "payload-b");
     let _second_child = import_test_link(&source, &chain, Some(&genesis), "payload-c");
@@ -211,7 +211,7 @@ fn fetched_forked_chain_segment_requires_diagnostic_policy() {
         anchor_ref: None,
         expected_head: Some(&first_child.link_ref),
         node: "node:source",
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RetainForkEvidence,
+        fork_policy: crate::lineage::ChainForkPolicy::RetainForkEvidence,
     })
     .expect("publish retained-fork segment");
     let production_destination = temp_dir("chain-fork-prod-destination");
@@ -221,7 +221,7 @@ fn fetched_forked_chain_segment_requires_diagnostic_policy() {
         expected_bundle_ref: Some(&published.bundle_ref),
         peer: "peer:source",
         ledger_root: &production_destination,
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RejectUnexpectedForks,
+        fork_policy: crate::lineage::ChainForkPolicy::RejectUnexpectedForks,
     })
     .expect_err("production policy rejects fetched forks");
     assert!(production_error.to_string().contains("fork diagnostics"));
@@ -232,10 +232,10 @@ fn fetched_forked_chain_segment_requires_diagnostic_policy() {
         expected_bundle_ref: Some(&published.bundle_ref),
         peer: "peer:source",
         ledger_root: &diagnostic_destination,
-        fork_policy: crate::evidence_chain::ChainForkPolicy::RetainForkEvidence,
+        fork_policy: crate::lineage::ChainForkPolicy::RetainForkEvidence,
     })
     .expect("diagnostic policy retains fetched forks");
-    let diagnostic_index = crate::evidence_chain::build_chain_index(&diagnostic_destination).expect("diagnostic index");
+    let diagnostic_index = crate::lineage::build_chain_index(&diagnostic_destination).expect("diagnostic index");
     assert!(diagnostic_index.heads_for_chain(&chain).contains(&first_child.link_ref));
     assert!(!diagnostic_index.fork_evidence_for_chain(&chain).is_empty());
 }
@@ -268,12 +268,12 @@ fn remove_bundle_artifacts_of_kind(bundle: &IoValue, removed_kind: &str) -> IoVa
 
 fn append_test_link(
     root: &Path,
-    chain: &crate::evidence_chain::ChainScope,
-    previous: Option<&crate::evidence_chain::ChainLink>,
+    chain: &crate::lineage::ChainScope,
+    previous: Option<&crate::lineage::ChainLink>,
     payload_label: &str,
-) -> crate::evidence_chain::ChainLink {
+) -> crate::lineage::ChainLink {
     let value = test_link_value(root, chain, previous, payload_label);
-    let link = crate::evidence_chain::parse_chain_link(&value).expect("parse link");
-    crate::evidence_chain::append_chain_link(root, &value).expect("append link");
+    let link = crate::lineage::parse_chain_link(&value).expect("parse link");
+    crate::lineage::append_chain_link(root, &value).expect("append link");
     link
 }

@@ -23,7 +23,7 @@ const EFFECT_REQUEST_BYTES: &[u8] = b"native-effect-request-v2";
 
 fn value(bytes: &[u8]) -> NativeCallbackValue {
     NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
+        value_ref: crate::codec::content_ref_from_bytes(bytes),
         bytes: bytes.to_vec(),
     }
 }

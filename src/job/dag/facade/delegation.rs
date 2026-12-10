@@ -61,8 +61,8 @@ pub fn validate_worker_schedule_replay(
 /// A remote-dataspace message envelope carrying a worker request to its target peer.
 pub fn job_worker_envelope_with_evidence(
     input: JobWorkerEnvelopeInput<'_>,
-    session: Option<&crate::remote_dataspace::SenderSessionView<'_>>,
-) -> super::Result<crate::remote_dataspace::EnvelopeBuild> {
+    session: Option<&crate::meshspace::SenderSessionView<'_>>,
+) -> super::Result<crate::meshspace::EnvelopeBuild> {
     let request = parse_job_worker_request_value(input.request_value)?;
     if input.to_peer != request.target_peer {
         return Err(super::MoltenError::invalid_harness(format!(
@@ -70,16 +70,16 @@ pub fn job_worker_envelope_with_evidence(
             input.to_peer, request.target_peer
         )));
     }
-    let envelope = crate::remote_dataspace::EnvelopeInput {
+    let envelope = crate::meshspace::EnvelopeInput {
         from_peer: input.from_peer.to_string(),
         from_actor: input.from_actor.to_string(),
         to_peer: input.to_peer.to_string(),
         topic: input.topic.to_string(),
-        operation: crate::remote_dataspace::Operation::Message,
+        operation: crate::meshspace::Operation::Message,
         payload: input.request_value.clone(),
         content_refs: Vec::new(),
         capability_refs: request.authority_refs.clone(),
         evidence_refs: super::fields::sorted_unique(&request.evidence_refs),
     };
-    crate::remote_dataspace::build_envelope_with_evidence(envelope, session)
+    crate::meshspace::build_envelope_with_evidence(envelope, session)
 }

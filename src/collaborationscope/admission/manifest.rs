@@ -12,7 +12,7 @@ pub struct AdmissionContext<'a> {
 pub fn admit_extension(
     input: &crate::system_extension::SystemExtensionManifestInput,
     context: AdmissionContext<'_>,
-) -> crate::error::Result<crate::system_extension::AdmittedManifest> {
+) -> crate::failures::Result<crate::system_extension::AdmittedManifest> {
     if input.extension_id != EXTENSION_ID
         || input.state_schema != SCHEMA
         || input.resources.max_inflight_bytes == 0

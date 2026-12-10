@@ -2,16 +2,18 @@
 
 pub fn parse_control_live_workflow_bundle_apply_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleApplyReceipt> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleApplyReceipt> {
     let fields = value
         .collect_simple_record("node-control-live-workflow-bundle-apply-receipt-v1", Some(17))
         .or_else(|| value.collect_simple_record("node-control-live-workflow-bundle-apply-receipt-v1", Some(15)))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-workflow-bundle-apply-receipt-v1 ...>")
+            crate::failures::Failure::invalid_harness(
+                "expected <node-control-live-workflow-bundle-apply-receipt-v1 ...>",
+            )
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
         "node control live workflow bundle apply receipt",
     )?;
     let gate_receipt_ref = super::fields::record_optional_ref_string(&fields[4], "gate-receipt")?;
@@ -24,7 +26,7 @@ pub fn parse_control_live_workflow_bundle_apply_receipt(
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleApplyReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         bundle_ref: super::fields::record_ref_string(&fields[3], "bundle")?,
         gate_receipt_ref,
@@ -41,17 +43,17 @@ pub fn parse_control_live_workflow_bundle_apply_receipt(
 
 pub fn parse_control_live_workflow_bundle_reconcile_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleReconcileReceipt> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleReconcileReceipt> {
     let fields = value
         .collect_simple_record("node-control-live-workflow-bundle-reconcile-receipt-v1", Some(13))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness(
+            crate::failures::Failure::invalid_harness(
                 "expected <node-control-live-workflow-bundle-reconcile-receipt-v1 ...>",
             )
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
         "node control live workflow bundle reconcile receipt",
     )?;
     let send_receipt_ref = super::fields::record_optional_ref_string(&fields[4], "send-receipt")?;
@@ -65,7 +67,7 @@ pub fn parse_control_live_workflow_bundle_reconcile_receipt(
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleReconcileReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         apply_receipt_ref: super::fields::record_ref_string(&fields[2], "apply-receipt")?,
         bundle_ref: super::fields::record_ref_string(&fields[3], "bundle")?,
@@ -82,13 +84,13 @@ pub fn parse_control_live_workflow_bundle_reconcile_receipt(
 
 pub fn parse_control_ingress_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::transits::ControlIngressReceipt> {
+) -> crate::failures::Result<super::transits::ControlIngressReceipt> {
     let fields = value
         .collect_simple_record("node-control-ingress-receipt-v1", Some(15))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-ingress-receipt-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-ingress-receipt-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
         "node control ingress receipt",
     )?;
     let idempotency_receipt_ref = super::fields::record_optional_ref_string(&fields[11], "idempotency")?;
@@ -97,7 +99,7 @@ pub fn parse_control_ingress_receipt(
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::transits::ControlIngressReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         phase: super::fields::record_string(&fields[2], "phase")?,
         transport: super::fields::record_string(&fields[3], "transport")?,
@@ -116,20 +118,20 @@ pub fn parse_control_ingress_receipt(
 
 pub fn parse_control_queue_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::transits::ControlQueueReceipt> {
+) -> crate::failures::Result<super::transits::ControlQueueReceipt> {
     let fields = value
         .collect_simple_record("node-control-queue-receipt-v1", Some(9))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-queue-receipt-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-queue-receipt-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA,
         "node control queue receipt",
     )?;
     let _checks = super::fields::record_sequence_len(&fields[8], "checks")?;
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::transits::ControlQueueReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         phase: super::fields::record_string(&fields[2], "phase")?,
         operation: super::fields::record_string(&fields[3], "operation")?,
@@ -141,14 +143,14 @@ pub fn parse_control_queue_receipt(
 
 pub fn parse_control_live_send_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::transits::ControlLiveSendReceipt> {
+) -> crate::failures::Result<super::transits::ControlLiveSendReceipt> {
     let fields = value
         .collect_simple_record("node-control-live-send-receipt-v1", Some(15))
         .or_else(|| value.collect_simple_record("node-control-live-send-receipt-v1", Some(13)))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-live-send-receipt-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-live-send-receipt-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
         "node control live send receipt",
     )?;
     let transport_receipt_ref = super::fields::record_optional_string(&fields[10], "transport-receipt")?;
@@ -156,7 +158,7 @@ pub fn parse_control_live_send_receipt(
         super::guards::validate_ingress_ref(reference, "node control live send transport receipt ref")?;
     }
     Ok(super::transits::ControlLiveSendReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision: super::fields::record_string(&fields[1], "decision")?,
         topic: super::fields::record_string(&fields[3], "topic")?,
         from_peer: super::fields::record_string(&fields[4], "from-peer")?,

@@ -36,7 +36,7 @@ pub(super) fn rkyv_manifest_admits_current_validated_sidecar() {
     })
     .expect("admission");
     assert_eq!(admission.decision, RKYV_DECISION_ADMIT);
-    let text = crate::preserves_rail::to_text(&admission.value).expect("admission text");
+    let text = crate::codec::to_text(&admission.value).expect("admission text");
     assert!(text.contains("archive-bytes-not-identity"));
 }
 

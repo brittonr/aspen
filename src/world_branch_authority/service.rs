@@ -12,8 +12,8 @@ use molten_core::world_branch_authority::valid_content_ref;
 
 use super::ports::*;
 use super::records::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const LINEAR_OPERATION_DOMAIN: &str = "onixresearch.molten.world-branch-authority.linear-operation.v1";
 

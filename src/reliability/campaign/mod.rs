@@ -132,9 +132,9 @@ impl core::fmt::Display for Denial {
 
 impl core::error::Error for Denial {}
 
-impl From<Denial> for crate::error::Failure {
+impl From<Denial> for crate::failures::Failure {
     fn from(denial: Denial) -> Self {
-        crate::error::Failure::invalid_harness(denial.to_string())
+        crate::failures::Failure::invalid_harness(denial.to_string())
     }
 }
 

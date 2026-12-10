@@ -22,9 +22,9 @@ pub(super) fn demand(
 }
 
 pub(super) fn demand_set(demands: &[crate::dataspace::ServiceDemandAssertion]) -> crate::dataspace::ServiceDemandSet {
-    let assertions: Vec<crate::turn::RuntimeAssertion> = demands
+    let assertions: Vec<crate::journal::RuntimeAssertion> = demands
         .iter()
-        .map(|demand| crate::turn::RuntimeAssertion {
+        .map(|demand| crate::journal::RuntimeAssertion {
             actor: demand.demander_ref.clone(),
             value: demand.to_assertion_value(),
             facet: None,

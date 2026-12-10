@@ -8,9 +8,9 @@ pub struct CapabilityCallbackValuePort {
 }
 
 impl CapabilityCallbackValuePort {
-    pub fn new(namespace: crate::node_state::Scope) -> crate::error::Result<Self> {
+    pub fn new(namespace: crate::node_state::Scope) -> crate::failures::Result<Self> {
         if namespace.kind() != crate::node_state::NamespaceKind::Ledger {
-            return Err(crate::error::Failure::invalid_harness("callback values require a ledger namespace"));
+            return Err(crate::failures::Failure::invalid_harness("callback values require a ledger namespace"));
         }
         namespace.create_dir_all(&crate::node_state::RelativePath::parse("values")?)?;
         Ok(Self { namespace })
@@ -71,21 +71,21 @@ impl NativeCallbackValuePort for CapabilityCallbackValuePort {
                 "callback value length is not representable",
             )
         })?;
-        let receipt = crate::preserves_rail::record("callback-value-publication-v1", vec![
-            crate::preserves_rail::string(&value.value_ref),
-            crate::preserves_rail::u64_value(byte_count),
-            crate::preserves_rail::string("process-visible-not-durable"),
+        let receipt = crate::codec::record("callback-value-publication-v1", vec![
+            crate::codec::string(&value.value_ref),
+            crate::codec::u64_value(byte_count),
+            crate::codec::string("process-visible-not-durable"),
         ]);
         Ok(super::ValuePublicationReceipt {
             value_ref: value.value_ref.clone(),
-            publication_ref: crate::preserves_rail::canonical_hash(&receipt).map_err(read_failure)?,
+            publication_ref: crate::codec::canonical_hash(&receipt).map_err(read_failure)?,
             byte_count,
         })
     }
 }
 
 fn value_path(value_ref: &str) -> std::result::Result<crate::node_state::RelativePath, super::ValuePortFailure> {
-    crate::preserves_rail::validate_content_ref(value_ref).map_err(read_failure)?;
+    crate::codec::validate_content_ref(value_ref).map_err(read_failure)?;
     let digest = value_ref.strip_prefix("blake3:").ok_or_else(|| {
         super::ValuePortFailure::new(
             super::ValuePortFailureKind::IdentityMismatch,
@@ -95,7 +95,7 @@ fn value_path(value_ref: &str) -> std::result::Result<crate::node_state::Relativ
     crate::node_state::RelativePath::parse(&format!("values/{digest}.preserves")).map_err(read_failure)
 }
 
-fn read_failure(_error: crate::error::Failure) -> super::ValuePortFailure {
+fn read_failure(_error: crate::failures::Failure) -> super::ValuePortFailure {
     super::ValuePortFailure::new(
         super::ValuePortFailureKind::RejectedBeforeAcceptance,
         "capability callback value access failed",

@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn record_run_evidence(
     input: &ExecutionInput,
     mut planned: PlannedRun,
-) -> crate::error::Result<RunEvidence> {
+) -> crate::failures::Result<RunEvidence> {
     let mut phases = run_lifecycle_phases(input, &planned.plan, &mut planned.artifacts)?;
     collect_child_diagnostics(&phases.child_executions, &mut phases.diagnostics);
     let mut child_receipt_refs = Vec::new();
@@ -14,7 +14,7 @@ pub(super) fn record_run_evidence(
         .nodes
         .iter()
         .map(|node| capture_node_artifacts(node, &mut planned.artifacts, &mut child_receipt_refs))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let cleanup_observation = cleanup_state_roots(&planned.plan)?;
     let child_process_refs = phases.child_executions.iter().map(|child| child.process_ref.clone()).collect::<Vec<_>>();
     child_receipt_refs.extend(child_process_refs.iter().cloned());
@@ -22,7 +22,7 @@ pub(super) fn record_run_evidence(
     child_receipt_refs.dedup();
     let cleanup_input = run_cleanup_input(&planned, &phases, child_process_refs.clone(), cleanup_observation);
     let cleanup = cleanup_value(&cleanup_input)?;
-    let cleanup_ref = crate::preserves_rail::canonical_hash(&cleanup)?;
+    let cleanup_ref = crate::codec::canonical_hash(&cleanup)?;
     push_artifact(&mut planned.artifacts, CLEANUP_FILE, CLEANUP_KIND, cleanup)?;
 
     let lifecycle = build_lifecycle_artifacts(LifecycleArtifactsInput {
@@ -96,7 +96,7 @@ pub(super) fn local_executable_run(
     cleanup_input: &CleanupInput,
     cleanup_ref: &str,
     phases: &LifecyclePhases,
-) -> crate::error::Result<crate::multinode_core::LocalMultiprocessExecutableRunReceipt> {
+) -> crate::failures::Result<crate::multinode_core::LocalMultiprocessExecutableRunReceipt> {
     crate::multinode_core::build_local_multiprocess_executable_run(
         &crate::multinode_core::LocalMultiprocessExecutableRunInput {
             plan: planned.local_plan_input.clone(),
@@ -120,7 +120,7 @@ pub(super) fn local_executable_run(
 
 /// Builds and records the parent receipt, writes the artifacts, run index, and verification, and
 /// writes a failure repro bundle when the parent or the verification denies.
-pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate::error::Result<Execution> {
+pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate::failures::Result<Execution> {
     let RunEvidence {
         plan: mut planned,
         child_executions,
@@ -136,7 +136,7 @@ pub(super) fn finish_run(input: &ExecutionInput, evidence: RunEvidence) -> crate
     let diagnostic_log_refs = child_executions
         .iter()
         .map(|child| child_log_ref(child, &input.output_directory, &planned.plan))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let observed_kinds = observed_artifact_kinds(&planned.artifacts);
     diagnostics.sort();
     diagnostics.dedup();
@@ -240,13 +240,13 @@ pub(super) fn write_run_index_and_verification(
     input: &ExecutionInput,
     artifacts: Vec<PreparedArtifact>,
     plan: &crate::cluster::Plan,
-) -> crate::error::Result<RunVerificationReceipt> {
+) -> crate::failures::Result<RunVerificationReceipt> {
     write_prepared_artifacts(&input.output_directory, &artifacts)?;
     let entries =
         append_log_entries(&input.output_directory, artifacts.into_iter().map(|item| item.entry).collect(), plan)?;
     let index_text = render_run_index(&entries);
     let index_path = input.output_directory.join(RUN_INDEX_FILE);
-    std::fs::write(&index_path, &index_text).map_err(crate::error::Failure::from)?;
+    std::fs::write(&index_path, &index_text).map_err(crate::failures::Failure::from)?;
     let index_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &index_text);
     let assessment = assess_indexed_run_directory(&input.output_directory, &entries);
     let verification = run_verification_value(&index_ref, &assessment)?;
@@ -258,7 +258,7 @@ pub(super) fn write_run_index_and_verification(
 pub(super) fn write_failure_bundle(
     input: &ExecutionInput,
     failure_input: &crate::multinode_core::FailureReproBundleInput,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let bundle = crate::multinode_core::build_failure_repro_bundle(failure_input)?;
     let bundle_verification = crate::multinode_core::verify_failure_repro_bundle(failure_input)?;
     write_preserves_path(&input.output_directory.join(FAILURE_BUNDLE_FILE), &bundle.value)?;

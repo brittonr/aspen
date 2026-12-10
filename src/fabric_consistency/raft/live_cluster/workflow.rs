@@ -4,7 +4,11 @@ mod propagation;
 
 /// Elect the first node with the second node's pre-vote and vote, without handling the initial
 /// appends: the timeout opens a pre-vote round, and node B's grant starts the real election.
-pub(super) async fn elect_node_a(node_a: &mut Node, node_b: &mut Node, node_c: &mut Node) -> crate::error::Result<()> {
+pub(super) async fn elect_node_a(
+    node_a: &mut Node,
+    node_b: &mut Node,
+    node_c: &mut Node,
+) -> crate::failures::Result<()> {
     let timer_ref = node_a.service.state().active_election_timer_ref.clone();
     let pre_vote_b = broadcast_from_a(node_a, node_b, node_c, ReplicaEvent::ElectionTimeout { timer_ref }).await?;
     let grant = answer_from_b(node_a, node_b, pre_vote_b).await?;
@@ -20,7 +24,7 @@ async fn broadcast_from_a(
     node_b: &mut Node,
     node_c: &mut Node,
     event: ReplicaEvent,
-) -> crate::error::Result<ReceivedReplicaEvent> {
+) -> crate::failures::Result<ReceivedReplicaEvent> {
     let session_b = node_b.session_ref.clone();
     let session_c = node_c.session_ref.clone();
     let handled = node_a.service.handle_event(event);
@@ -37,7 +41,7 @@ pub(super) async fn replicate_request(
     node_b: &mut Node,
     node_c: &mut Node,
     request_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     replicate_until_commit(node_a, node_b, node_c, request_ref).await?;
     propagation::notify_followers(node_a, node_b, node_c).await
 }
@@ -48,7 +52,7 @@ pub(super) async fn replicate_until_commit(
     node_b: &mut Node,
     node_c: &mut Node,
     request_ref: &str,
-) -> crate::error::Result<ExecutedReplicaTransition> {
+) -> crate::failures::Result<ExecutedReplicaTransition> {
     let session_b = node_b.session_ref.clone();
     let session_c = node_c.session_ref.clone();
     let proposal = node_a.service.handle_event(ReplicaEvent::Propose {
@@ -76,7 +80,7 @@ pub(super) async fn quorum_read(
     node_b: &mut Node,
     node_c: &mut Node,
     request_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let (_, probe_b) = start_quorum_read(node_a, node_b, node_c, request_ref).await?;
     let response = answer_from_b(node_a, node_b, probe_b).await?;
     let outcome = node_a.service.handle_event(response.event).await;
@@ -86,7 +90,7 @@ pub(super) async fn quorum_read(
         {
             Ok(())
         }
-        applied @ ReplicaExecutionOutcome::Applied(_) => Err(crate::error::Failure::invalid_harness(format!(
+        applied @ ReplicaExecutionOutcome::Applied(_) => Err(crate::failures::Failure::invalid_harness(format!(
             "live cluster quorum read produced no current outcome: {applied:?}"
         ))),
         other => require_applied(other),
@@ -98,7 +102,7 @@ pub(super) async fn start_quorum_read(
     node_b: &mut Node,
     node_c: &mut Node,
     request_ref: &str,
-) -> crate::error::Result<(ExecutedReplicaTransition, ReceivedReplicaEvent)> {
+) -> crate::failures::Result<(ExecutedReplicaTransition, ReceivedReplicaEvent)> {
     let session_b = node_b.session_ref.clone();
     let session_c = node_c.session_ref.clone();
     let read = node_a.service.handle_event(ReplicaEvent::Read {
@@ -119,7 +123,7 @@ pub(super) async fn answer_from_b(
     node_a: &mut Node,
     node_b: &mut Node,
     received_b: ReceivedReplicaEvent,
-) -> crate::error::Result<ReceivedReplicaEvent> {
+) -> crate::failures::Result<ReceivedReplicaEvent> {
     let session_a = node_a.session_ref.clone();
     let answer = node_b.service.handle_event(received_b.event);
     let receive_a = receive_replica_event(&mut node_a.listener, &session_a, timeout());
@@ -133,7 +137,7 @@ pub(super) async fn snapshot_catch_up(
     node_b: &mut Node,
     node_c: &mut Node,
     application_state_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     require_applied(
         node_a
             .service
@@ -191,7 +195,7 @@ pub(super) async fn replicate_request_observed(
     request_ref: &str,
     command_ref: &str,
     command_schema_ref: &str,
-) -> crate::error::Result<Vec<ObservedApply>> {
+) -> crate::failures::Result<Vec<ObservedApply>> {
     let session_b = node_b.session_ref.clone();
     let session_c = node_c.session_ref.clone();
     let proposal = node_a.service.handle_event(ReplicaEvent::Propose {
@@ -252,9 +256,9 @@ fn observed(
     request_ref: &str,
     next: &ReplicaState,
     observations: &[ReplicaEffectObservation],
-) -> crate::error::Result<ObservedApply> {
+) -> crate::failures::Result<ObservedApply> {
     if !next.log.iter().any(|entry| entry.request_ref == request_ref && !entry.is_leader_noop()) {
-        return Err(crate::error::Failure::invalid_harness("committed request entry is missing"));
+        return Err(crate::failures::Failure::invalid_harness("committed request entry is missing"));
     }
     let handler = node.service.ports().application.handler();
     let command_index = handler
@@ -262,12 +266,12 @@ fn observed(
         .iter()
         .position(|applied| applied == request_ref)
         .and_then(|position| u64::try_from(position).ok()?.checked_add(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("committed request was not applied"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("committed request was not applied"))?;
     let receipt_ref = observations
         .iter()
         .find(|observation| observation.kind == ReplicaEffectKind::ApplyCommitted)
         .map(|observation| observation.evidence_ref.clone())
-        .ok_or_else(|| crate::error::Failure::invalid_harness("application receipt observation is missing"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("application receipt observation is missing"))?;
     Ok(ObservedApply {
         node_id: node_id.to_string(),
         request_ref: request_ref.to_string(),
@@ -279,13 +283,13 @@ fn observed(
 
 pub(super) fn require_applied_transition(
     outcome: ReplicaExecutionOutcome,
-) -> crate::error::Result<ExecutedReplicaTransition> {
+) -> crate::failures::Result<ExecutedReplicaTransition> {
     match outcome {
         ReplicaExecutionOutcome::Applied(applied) => Ok(applied),
         ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-            Err(crate::error::Failure::invalid_harness(format!("live cluster turn denied: {diagnostic}")))
+            Err(crate::failures::Failure::invalid_harness(format!("live cluster turn denied: {diagnostic}")))
         }
-        ReplicaExecutionOutcome::Failed(failed) => Err(crate::error::Failure::invalid_harness(format!(
+        ReplicaExecutionOutcome::Failed(failed) => Err(crate::failures::Failure::invalid_harness(format!(
             "live cluster effect {} failed: {}",
             failed.failed_kind.as_str(),
             failed.diagnostic
@@ -293,6 +297,6 @@ pub(super) fn require_applied_transition(
     }
 }
 
-fn require_applied(outcome: ReplicaExecutionOutcome) -> crate::error::Result<()> {
+fn require_applied(outcome: ReplicaExecutionOutcome) -> crate::failures::Result<()> {
     require_applied_transition(outcome).map(|_applied| ())
 }

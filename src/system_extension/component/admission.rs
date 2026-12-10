@@ -79,11 +79,11 @@ impl Installation {
             &self.facts,
             &self.import_grants,
         )?;
-        let resource = crate::preserves_rail::record("component-extension-resources-v1", vec![
-            crate::preserves_rail::string(self.admitted.manifest_ref()),
-            crate::preserves_rail::string(crate::wasm_component::r#ref(&self.profile)),
+        let resource = crate::codec::record("component-extension-resources-v1", vec![
+            crate::codec::string(self.admitted.manifest_ref()),
+            crate::codec::string(crate::wasm_component::r#ref(&self.profile)),
         ]);
-        let resource_ref = crate::preserves_rail::canonical_hash(&resource)
+        let resource_ref = crate::codec::canonical_hash(&resource)
             .map_err(|error| crate::wasm_component::Denial::new(error.to_string()))?;
         let binding_count = self.admitted.all_binding_refs().count();
         if binding_count > MAX_INSTALLED_BINDING_REFS {

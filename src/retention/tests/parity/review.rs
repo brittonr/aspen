@@ -1,6 +1,6 @@
 //! Candidate explanation, bundle export, disclosure profiles, redaction, and verification.
 
-use crate::retention::*;
+use crate::custody::*;
 
 fn note_file(ledger: &mut super::Ledger, label: &str, file: &std::path::Path) {
     let text = std::fs::read_to_string(file).expect("read bundle file");

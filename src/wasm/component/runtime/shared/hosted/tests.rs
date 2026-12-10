@@ -10,7 +10,7 @@ impl crate::wasm_component::EffectRequestHost for ProtectedHost {
 }
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn grant() -> crate::wasm_component::ImportGrant {
@@ -25,13 +25,13 @@ fn grant() -> crate::wasm_component::ImportGrant {
 }
 
 fn request(grant: &crate::wasm_component::ImportGrant) -> Vec<u8> {
-    let payload = crate::preserves_rail::record("blob-get", vec![crate::preserves_rail::string(reference("blob"))]);
-    let effect = crate::effects::effect_request_value(&crate::effects::EffectRequestInput {
+    let payload = crate::codec::record("blob-get", vec![crate::codec::string(reference("blob"))]);
+    let effect = crate::actions::effect_request_value(&crate::actions::EffectRequestInput {
         artifact_ref: reference("artifact"),
         effect_id: "blob.get".to_string(),
         operation: "get".to_string(),
-        handler_profile: crate::effects::HANDLER_PROFILE_PRODUCTION.to_string(),
-        input_ref: crate::preserves_rail::canonical_hash(&payload).expect("payload identity"),
+        handler_profile: crate::actions::HANDLER_PROFILE_PRODUCTION.to_string(),
+        input_ref: crate::codec::canonical_hash(&payload).expect("payload identity"),
         capability_refs: vec![reference("capability")],
         evidence_refs: Vec::new(),
     })

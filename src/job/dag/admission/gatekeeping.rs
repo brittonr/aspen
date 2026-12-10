@@ -54,7 +54,7 @@ pub fn admission_plan_value(
 fn admission_plan_with_gate(
     target_registry: &super::FilePath,
     request_value: &super::IoValue,
-    fixture: Option<&crate::octet_gate::UnqualifiedFixtureGate>,
+    fixture: Option<&crate::quality::UnqualifiedFixtureGate>,
 ) -> super::Result<JobAdmissionPlan> {
     let request = super::parse_job_admission_request_value(request_value)?;
     let mut diagnostics = Vec::new();
@@ -107,7 +107,7 @@ fn finish_plan(input: PlanOutcomeInput) -> super::Result<JobAdmissionPlan> {
             checks: &checks,
         },
     ))?;
-    let plan_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let plan_ref = crate::codec::canonical_hash(&value)?;
     let receipt_value = admission_receipt_value(ReceiptInput {
         operation: "admit-plan",
         decision,
@@ -189,7 +189,7 @@ pub fn admission_loopback(
 pub(crate) fn admission_loopback_with_unqualified_fixture_gate(
     target_registry: &super::FilePath,
     request_value: &super::IoValue,
-    fixture: &crate::octet_gate::UnqualifiedFixtureGate,
+    fixture: &crate::quality::UnqualifiedFixtureGate,
 ) -> super::Result<JobAdmissionLoopback> {
     loopback_receipt_for(admission_plan_with_gate(target_registry, request_value, Some(fixture))?)
 }
@@ -239,7 +239,7 @@ fn loopback_receipt_for(plan: JobAdmissionPlan) -> super::Result<JobAdmissionLoo
         diagnostics: &plan.diagnostics,
         checks: &checks,
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobAdmissionLoopback {
         receipt_ref,
         plan,

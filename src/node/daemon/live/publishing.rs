@@ -2,7 +2,7 @@
 
 pub async fn publish_control_live_ingress(
     input: &super::requests::ControlLiveIngressPublishInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveIngressPublish> {
+) -> crate::failures::Result<super::transits::ControlLiveIngressPublish> {
     super::storage::validate_node_id(input.node_id)?;
     let envelope = super::delivery::parse_control_ingress_envelope(input.envelope_value)?;
     let mut diagnostics = Vec::new();
@@ -17,10 +17,10 @@ pub async fn publish_control_live_ingress(
     if diagnostics.is_empty() {
         input
             .sender
-            .broadcast(crate::preserves_rail::canonical_bytes(&envelope.value)?.into())
+            .broadcast(crate::codec::canonical_bytes(&envelope.value)?.into())
             .await
             .map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("live Iroh node control publish failed: {error}"))
+                crate::failures::Failure::invalid_harness(format!("live Iroh node control publish failed: {error}"))
             })?;
     }
     let receipt_value =
@@ -37,7 +37,7 @@ pub async fn publish_control_live_ingress(
             effective_join_timeout_ms: input.effective_join_timeout_ms,
             diagnostics: &diagnostics,
         })?;
-    let transport_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(super::transits::ControlLiveIngressPublish {
         envelope_ref: envelope.envelope_ref,
         transport_receipt_ref,
@@ -47,7 +47,7 @@ pub async fn publish_control_live_ingress(
 
 fn envelope_for_loopback(
     input: &super::requests::ControlLiveLoopbackInput<'_>,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
     super::ingresses::control_live_ingress_envelope(&super::requests::ControlIngressEnvelopeInput {
         request_value: input.request_value,
         from_peer: input.from_peer,
@@ -64,7 +64,7 @@ fn envelope_for_loopback(
 
 pub async fn control_live_iroh_loopback(
     input: &super::requests::ControlLiveLoopbackInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveLoopback> {
+) -> crate::failures::Result<super::transits::ControlLiveLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::ensure_state_layout(&state_root)?;
@@ -86,17 +86,16 @@ pub async fn control_live_iroh_loopback(
         .accept(iroh_gossip::ALPN, sender_gossip.clone())
         .spawn();
     let mut receiver_topic = receiver_gossip.subscribe(topic_id, vec![sender_id]).await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh receiver subscribe failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh receiver subscribe failed: {error}"))
     })?;
     let sender_topic = sender_gossip
         .subscribe_and_join(topic_id, vec![receiver_id])
         .await
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh sender join failed: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh sender join failed: {error}")))?;
     let (sender, _receiver_unused) = sender_topic.split();
-    receiver_topic
-        .joined()
-        .await
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh receiver join failed: {error}")))?;
+    receiver_topic.joined().await.map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("live Iroh receiver join failed: {error}"))
+    })?;
     let published = publish_control_live_ingress(&super::requests::ControlLiveIngressPublishInput {
         sender: &sender,
         envelope_value: &envelope.value,
@@ -113,13 +112,13 @@ pub async fn control_live_iroh_loopback(
     )
     .await
     .map_err(|_| {
-        crate::error::Failure::invalid_harness("live Iroh node control loopback timed out waiting for envelope")
+        crate::failures::Failure::invalid_harness("live Iroh node control loopback timed out waiting for envelope")
     })??;
     receiver_router.shutdown().await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh receiver router shutdown failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh receiver router shutdown failed: {error}"))
     })?;
     sender_router.shutdown().await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh sender router shutdown failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh sender router shutdown failed: {error}"))
     })?;
     Ok(super::transits::ControlLiveLoopback {
         envelope_ref: envelope.envelope_ref,

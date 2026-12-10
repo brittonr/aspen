@@ -42,7 +42,7 @@ fn client_root(
     label: &str,
     grant_of: &str,
     probe: crate::live_reliability::authority::ProbeKey,
-) -> crate::error::Result<(crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot)> {
+) -> crate::failures::Result<(crate::test_support::ProcessWorkspace, crate::node_state::DirectoryRoot)> {
     let now = crate::live_reliability::authority::wall_clock_ms()?;
     let lowered = super::lower(&super::super::cohorttests::cohort(), &super::super::cohorttests::keys(), now)?;
     let (workspace, root) = super::super::cohorttests::root(label);

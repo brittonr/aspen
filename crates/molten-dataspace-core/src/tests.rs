@@ -115,20 +115,20 @@ fn a_denied_step_rolls_back_with_the_shell_rendered_reason() {
 #[test]
 fn causes_demands_and_envelopes_keep_the_shell_refs() {
     let causes = [
-        crate::turn::RuntimeTurnCause::PriorTurn {
+        crate::journal::RuntimeTurnCause::PriorTurn {
             turn_ref: content("turn"),
         },
-        crate::turn::RuntimeTurnCause::Cleanup,
-        crate::turn::RuntimeTurnCause::LinkedTaskRelease {
+        crate::journal::RuntimeTurnCause::Cleanup,
+        crate::journal::RuntimeTurnCause::LinkedTaskRelease {
             task_ref: content("task"),
-            reason: crate::turn::TaskReleaseReason::Cancelled,
+            reason: crate::journal::TaskReleaseReason::Cancelled,
         },
-        crate::turn::RuntimeTurnCause::PeriodicActivation { period_ticks: 5 },
-        crate::turn::RuntimeTurnCause::Delay {
+        crate::journal::RuntimeTurnCause::PeriodicActivation { period_ticks: 5 },
+        crate::journal::RuntimeTurnCause::Delay {
             causing_turn_ref: content("turn"),
             amount_ticks: 9,
         },
-        crate::turn::RuntimeTurnCause::external("outside"),
+        crate::journal::RuntimeTurnCause::external("outside"),
     ];
     for (index, cause) in causes.iter().enumerate() {
         assert_eq!(canonical_hash(&cause.to_value()), goldens::golden(&format!("cause{index}")));
@@ -140,13 +140,13 @@ fn causes_demands_and_envelopes_keep_the_shell_refs() {
         operation_identity: "operation:one".into(),
     };
     assert_eq!(demand.to_assertion_value().value_ref(), goldens::golden("demand"));
-    let envelope = crate::envelope::Envelope::new(crate::envelope::EnvelopeInput {
-        sender: crate::envelope::ActorId::parse("actor:alice").expect("sender"),
+    let envelope = crate::carrier::Envelope::new(crate::carrier::EnvelopeInput {
+        sender: crate::carrier::ActorId::parse("actor:alice").expect("sender"),
         subject: demo_value("subject"),
         body: demo_value("body"),
-        blob_refs: vec![crate::envelope::ContentRef::parse(&content("blob")).expect("blob")],
-        capabilities: vec![crate::envelope::Capability::parse("send:subject").expect("capability")],
-        evidence_refs: vec![crate::envelope::EvidenceRef::parse(content("evidence")).expect("evidence")],
+        blob_refs: vec![crate::carrier::ContentRef::parse(&content("blob")).expect("blob")],
+        capabilities: vec![crate::carrier::Capability::parse("send:subject").expect("capability")],
+        evidence_refs: vec![crate::carrier::EvidenceRef::parse(content("evidence")).expect("evidence")],
     })
     .expect("envelope");
     assert_eq!(envelope.canonical_hash(), goldens::golden("envelope"));

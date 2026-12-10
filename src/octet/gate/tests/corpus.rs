@@ -49,12 +49,12 @@ pub(super) fn imports_raw_octet_artifacts_and_derived_evidence_to_ledger() {
     .expect("import octet artifacts");
 
     assert_eq!(imported.decision, "pass");
-    let kinds = crate::ledger::list_artifacts(&ledger_root)
+    let kinds = crate::journal::list_artifacts(&ledger_root)
         .expect("list ledger")
         .into_iter()
         .map(|entry| {
-            let value = crate::ledger::read_artifact(&ledger_root, &entry.artifact_ref).expect("read ledger artifact");
-            crate::ledger::artifact_kind(&value).to_string()
+            let value = crate::journal::read_artifact(&ledger_root, &entry.artifact_ref).expect("read ledger artifact");
+            crate::journal::artifact_kind(&value).to_string()
         })
         .collect::<Vec<_>>();
     assert!(kinds.iter().any(|kind| kind == "octet-command-artifact"));

@@ -73,7 +73,7 @@ fn ci_receipts_deny_inconsistent_counts() {
             profile_id: "nightly".to_owned(),
             ..ci_input("pass", counts(1, 1, 0))
         }),
-        Err(crate::error::EvidenceError::invalid("unsupported semantic profile nightly"))
+        Err(crate::denial::EvidenceError::invalid("unsupported semantic profile nightly"))
     );
 }
 

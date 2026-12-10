@@ -3,8 +3,8 @@ use molten_core::world_promotion::*;
 use redb::ReadableTable;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::world_head::parse_canonical_world_head_state;
 use crate::world_promotion::WorldOperatorMutation;
 use crate::world_promotion::canonical_attempt;

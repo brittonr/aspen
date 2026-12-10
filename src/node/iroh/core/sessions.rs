@@ -61,7 +61,7 @@ impl<'a> RouterEvaluator<'a> {
         }
     }
 
-    pub(super) fn evaluate(mut self) -> crate::error::Result<RouterEvaluation> {
+    pub(super) fn evaluate(mut self) -> crate::failures::Result<RouterEvaluation> {
         let is_dispatchable = self.collect_admission_diagnostics()?;
         let mutation = if is_dispatchable {
             self.dispatch_operation()?
@@ -74,7 +74,7 @@ impl<'a> RouterEvaluator<'a> {
         })
     }
 
-    fn collect_admission_diagnostics(&mut self) -> crate::error::Result<bool> {
+    fn collect_admission_diagnostics(&mut self) -> crate::failures::Result<bool> {
         let is_alpn_valid = collect_alpn_diagnostic(&self.input.alpn, &mut self.diagnostics).is_ok();
         let is_handler_valid = collect_handler_diagnostic(&self.input.handler_kind, &mut self.diagnostics).is_ok();
         let is_owner_valid = collect_handler_diagnostic(&self.input.owner_namespace, &mut self.diagnostics).is_ok();
@@ -106,7 +106,7 @@ impl<'a> RouterEvaluator<'a> {
             && !self.input.evidence_refs.is_empty()
     }
 
-    fn collect_alpn_registry_diagnostics(&mut self) -> crate::error::Result<()> {
+    fn collect_alpn_registry_diagnostics(&mut self) -> crate::failures::Result<()> {
         let Some(entry) = lookup_alpn_registry_entry(&self.input.alpn)? else {
             if self.input.operation != "unsupported-alpn" {
                 push_diagnostic(&mut self.diagnostics, "ALPN is not in reviewed registry")?;
@@ -125,7 +125,7 @@ impl<'a> RouterEvaluator<'a> {
         Ok(())
     }
 
-    fn dispatch_operation(&mut self) -> crate::error::Result<RouterMutation> {
+    fn dispatch_operation(&mut self) -> crate::failures::Result<RouterMutation> {
         match self.input.operation.as_str() {
             "install" => self.install_operation(),
             "replace" => self.replace_operation(),
@@ -138,7 +138,7 @@ impl<'a> RouterEvaluator<'a> {
         }
     }
 
-    fn install_operation(&mut self) -> crate::error::Result<RouterMutation> {
+    fn install_operation(&mut self) -> crate::failures::Result<RouterMutation> {
         if let Some(current_generation) = self.current_generation() {
             push_diagnostic(&mut self.diagnostics, "ALPN already registered; use replace with current generation")?;
             return Ok(self.denied(Some(current_generation)));
@@ -155,7 +155,7 @@ impl<'a> RouterEvaluator<'a> {
         })
     }
 
-    fn replace_operation(&mut self) -> crate::error::Result<RouterMutation> {
+    fn replace_operation(&mut self) -> crate::failures::Result<RouterMutation> {
         let Some(current_generation) = self.current_generation() else {
             push_diagnostic(&mut self.diagnostics, "cannot replace unknown ALPN")?;
             return Ok(self.denied(None));
@@ -176,7 +176,7 @@ impl<'a> RouterEvaluator<'a> {
         })
     }
 
-    fn remove_operation(&mut self) -> crate::error::Result<RouterMutation> {
+    fn remove_operation(&mut self) -> crate::failures::Result<RouterMutation> {
         let Some(current_generation) = self.current_generation() else {
             push_diagnostic(&mut self.diagnostics, "cannot remove unknown ALPN")?;
             return Ok(self.denied(None));
@@ -195,7 +195,7 @@ impl<'a> RouterEvaluator<'a> {
         })
     }
 
-    fn unsupported_alpn_operation(&mut self) -> crate::error::Result<RouterMutation> {
+    fn unsupported_alpn_operation(&mut self) -> crate::failures::Result<RouterMutation> {
         if self.current_generation().is_some() {
             push_diagnostic(&mut self.diagnostics, "ALPN is registered; unsupported-alpn denial is not applicable")?;
             return Ok(self.denied(None));
@@ -213,7 +213,7 @@ impl<'a> RouterEvaluator<'a> {
         self.registry.handlers.get(&self.input.alpn).map(|handler| handler.generation)
     }
 
-    fn is_replacement_admitted(&mut self, current_generation: u64) -> crate::error::Result<bool> {
+    fn is_replacement_admitted(&mut self, current_generation: u64) -> crate::failures::Result<bool> {
         let expected_generation = Some(current_generation);
         if self.input.prior_generation != expected_generation {
             push_diagnostic(
@@ -234,7 +234,7 @@ impl<'a> RouterEvaluator<'a> {
         Ok(true)
     }
 
-    fn is_remove_admitted(&mut self, current_generation: u64) -> crate::error::Result<bool> {
+    fn is_remove_admitted(&mut self, current_generation: u64) -> crate::failures::Result<bool> {
         let expected_generation = Some(current_generation);
         if self.input.prior_generation != expected_generation {
             push_diagnostic(

@@ -9,7 +9,7 @@ const RETAINED_MAX_BYTES: u64 = 16_777_216;
 pub(super) fn load_measured(
     root: &crate::node_state::DirectoryRoot,
     measurement: super::Measurement,
-) -> crate::error::Result<super::Accepted> {
+) -> crate::failures::Result<super::Accepted> {
     let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
     let trust_bytes = root.read(&path, 16_384)?;
     let trust: super::Trust = serde_json::from_slice(&trust_bytes)
@@ -42,8 +42,8 @@ pub(super) fn load_measured(
     }
     let gate_text = std::str::from_utf8(&gate_bytes)
         .map_err(|error| super::invalid(format!("produced gate receipt is not UTF-8: {error}")))?;
-    let gate_value = crate::preserves_rail::parse_text(gate_text)?;
-    let gate_ref = crate::octet_gate::validate_produced_octet_gate_receipt(&gate_value)?;
+    let gate_value = crate::codec::parse_text(gate_text)?;
+    let gate_ref = crate::quality::validate_produced_octet_gate_receipt(&gate_value)?;
     accepted(&binding, binding_ref, gate_ref, gate_value, &executing_ref)
 }
 
@@ -51,7 +51,7 @@ pub(super) fn load_measured(
 /// retained policy, profile and closure bytes against the binding.
 pub(super) fn read_retained(
     output: &cap_std::fs::Dir,
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     molten_core::startup_binding::Binding,
     String,
     &'static molten_core::startup_binding::closure::Profile,
@@ -67,11 +67,11 @@ pub(super) fn read_retained(
         (profile.file, binding.dependencies_ref.as_str()),
     ] {
         let retained = super::measure::read(output, path, RETAINED_MAX_BYTES)?;
-        if crate::preserves_rail::content_ref_from_bytes(&retained) != expected {
+        if crate::codec::content_ref_from_bytes(&retained) != expected {
             return Err(super::invalid(format!("source binding retained {path} identity mismatch")));
         }
     }
-    Ok((binding, crate::preserves_rail::content_ref_from_bytes(&bytes), profile))
+    Ok((binding, crate::codec::content_ref_from_bytes(&bytes), profile))
 }
 
 /// The declared closure, checked against its graphs and against the output's signed Nix closure:
@@ -82,7 +82,7 @@ pub(super) fn runtime_closure(
     output_path: &std::path::Path,
     profile: &molten_core::startup_binding::closure::Profile,
     output_closure: &[String],
-) -> crate::error::Result<molten_core::startup_binding::closure::Closure> {
+) -> crate::failures::Result<molten_core::startup_binding::closure::Closure> {
     let measured = super::closure::read(output, profile)?;
     molten_core::startup_binding::closure::validate_output_closure(
         &measured,
@@ -93,7 +93,7 @@ pub(super) fn runtime_closure(
     Ok(measured)
 }
 
-fn validate_trust(trust: &super::Trust) -> crate::error::Result<()> {
+fn validate_trust(trust: &super::Trust) -> crate::failures::Result<()> {
     if trust.schema != "molten-node-source-trust-v1" || !trust.nix.is_absolute() {
         return Err(super::invalid("unsupported source trust or non-absolute verifier capability"));
     }
@@ -103,7 +103,7 @@ fn validate_trust(trust: &super::Trust) -> crate::error::Result<()> {
 
 fn measure_artifacts(
     root: &cap_std::fs::Dir,
-) -> crate::error::Result<(Vec<molten_core::startup_binding::Artifact>, Vec<u8>)> {
+) -> crate::failures::Result<(Vec<molten_core::startup_binding::Artifact>, Vec<u8>)> {
     let mut artifacts = Vec::with_capacity(molten_core::startup_binding::REQUIRED_ROLES.len());
     for (role, directory) in [("primary-cohort", "primary"), ("library-cohort", "library")] {
         artifacts.push(molten_core::startup_binding::Artifact {
@@ -116,7 +116,7 @@ fn measure_artifacts(
     for (role, bytes) in [("gate-receipt", &gate), ("remediation-receipt", &remediation)] {
         artifacts.push(molten_core::startup_binding::Artifact {
             role: role.to_string(),
-            content_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
+            content_ref: crate::codec::content_ref_from_bytes(bytes),
         });
     }
     Ok((artifacts, gate))
@@ -132,16 +132,16 @@ pub(super) fn accepted(
     gate_ref: String,
     gate_value: preserves::IOValue,
     executing_ref: &str,
-) -> crate::error::Result<super::Accepted> {
-    let validation_value = crate::preserves_rail::record("node-source-binding-validation-v2", vec![
-        crate::preserves_rail::string(&binding.schema),
-        crate::preserves_rail::string(&binding.producer_profile),
-        crate::preserves_rail::string(&binding_ref),
-        crate::preserves_rail::string(executing_ref),
-        crate::preserves_rail::string(&gate_ref),
-        crate::preserves_rail::string(&binding.provenance_ref),
+) -> crate::failures::Result<super::Accepted> {
+    let validation_value = crate::codec::record("node-source-binding-validation-v2", vec![
+        crate::codec::string(&binding.schema),
+        crate::codec::string(&binding.producer_profile),
+        crate::codec::string(&binding_ref),
+        crate::codec::string(executing_ref),
+        crate::codec::string(&gate_ref),
+        crate::codec::string(&binding.provenance_ref),
     ]);
-    let validation_ref = crate::preserves_rail::canonical_hash(&validation_value)?;
+    let validation_ref = crate::codec::canonical_hash(&validation_value)?;
     Ok(super::Accepted {
         binding_ref,
         gate_ref,

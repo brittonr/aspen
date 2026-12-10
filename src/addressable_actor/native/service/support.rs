@@ -15,7 +15,7 @@ impl crate::addressable_actor::ActorStatusPort for Status {
     }
 }
 
-pub(super) fn problem(error: impl std::fmt::Debug) -> crate::error::Failure {
+pub(super) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
     super::invalid(format!("native actor consumer: {error:?}"))
 }
 
@@ -23,16 +23,15 @@ pub(super) fn operation_input(
     fence: &super::Fence,
     operation_id: &str,
     operation: &ActorOperation,
-) -> crate::error::Result<String> {
-    let input_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("native-actor-operation-v1", vec![
-            crate::preserves_rail::string(operation_id),
-            crate::preserves_rail::string(operation.kind()),
-            crate::preserves_rail::string(&fence.actor_key_ref),
-            crate::preserves_rail::string(&fence.placement_ref),
-            crate::preserves_rail::u64_value(fence.generation),
-            crate::preserves_rail::u64_value(fence.lifecycle_sequence),
-        ]))?;
+) -> crate::failures::Result<String> {
+    let input_ref = crate::codec::canonical_hash(&crate::codec::record("native-actor-operation-v1", vec![
+        crate::codec::string(operation_id),
+        crate::codec::string(operation.kind()),
+        crate::codec::string(&fence.actor_key_ref),
+        crate::codec::string(&fence.placement_ref),
+        crate::codec::u64_value(fence.generation),
+        crate::codec::u64_value(fence.lifecycle_sequence),
+    ]))?;
     let input_ref = identify_actor_operation(&input_ref, operation);
     Ok(input_ref)
 }

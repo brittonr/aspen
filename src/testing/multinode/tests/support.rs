@@ -50,7 +50,7 @@ fn declarative_scenario_fixture_derives_stable_metadata() {
     let first = derive_scenario_metadata(&fixture, &execution_profiles(), &topology_profiles).expect("first metadata");
     let second =
         derive_scenario_metadata(&fixture, &execution_profiles(), &topology_profiles).expect("second metadata");
-    let rendered = crate::preserves_rail::to_text(&first.value).expect("render metadata");
+    let rendered = crate::codec::to_text(&first.value).expect("render metadata");
 
     assert_eq!(first.decision, PASS_DECISION);
     assert_eq!(first.metadata_ref, second.metadata_ref);
@@ -86,7 +86,7 @@ fn topology_profile_matrix_binds_profiles_and_membership_scope() {
     // r[verify molten.testing.multinode.topology_profile_matrix]
     let profiles = default_topology_profiles();
     let matrix = build_topology_matrix(&profiles).expect("topology matrix");
-    let rendered = crate::preserves_rail::to_text(&matrix.value).expect("render matrix");
+    let rendered = crate::codec::to_text(&matrix.value).expect("render matrix");
 
     assert_eq!(matrix.decision, PASS_DECISION);
     assert_eq!(matrix.profile_refs.len(), REQUIRED_DEFAULT_TOPOLOGY_PROFILE_COUNT);
@@ -169,7 +169,7 @@ fn reconciliation_gate_passes_converged_nodes_and_declared_variance() {
         variance_ref: Some(local_ref("variance:clock")),
     });
     let gate = evaluate_reconciliation(&input).expect("reconciliation gate");
-    let rendered = crate::preserves_rail::to_text(&gate.value).expect("render reconciliation");
+    let rendered = crate::codec::to_text(&gate.value).expect("render reconciliation");
 
     assert_eq!(gate.decision, PASS_DECISION);
     assert!(gate.diagnostics.is_empty());

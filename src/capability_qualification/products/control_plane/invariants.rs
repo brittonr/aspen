@@ -6,7 +6,7 @@
 pub(super) fn check_fresh(
     evidence: &mut super::super::Evidence,
     fresh: &super::lifecycle::Fresh,
-) -> crate::error::Result<super::receipt::CommitQuorum> {
+) -> crate::failures::Result<super::receipt::CommitQuorum> {
     let reported = fresh.replicas.iter().map(|replica| replica.process_id).collect::<std::collections::BTreeSet<_>>();
     evidence.check(
         "three-distinct-replica-processes",
@@ -80,7 +80,7 @@ pub(super) fn check_recovered_processes(
             replica
                 .recovery
                 .as_ref()
-                .is_some_and(|recovery| crate::preserves_rail::validate_content_ref(&recovery.recovery_ref).is_ok())
+                .is_some_and(|recovery| crate::codec::validate_content_ref(&recovery.recovery_ref).is_ok())
         }),
     );
 }
@@ -104,7 +104,7 @@ pub(super) fn check_reelection(
     );
 }
 
-pub(super) fn single_leader(replicas: &[super::receipt::Replica]) -> crate::error::Result<&super::receipt::Replica> {
+pub(super) fn single_leader(replicas: &[super::receipt::Replica]) -> crate::failures::Result<&super::receipt::Replica> {
     let mut leaders = replicas.iter().filter(|replica| replica.role == super::LEADER_ROLE);
     match (leaders.next(), leaders.next()) {
         (Some(leader), None) => Ok(leader),
@@ -136,19 +136,19 @@ pub(super) fn quorum_value(
     let members = |values: &[String]| {
         let mut sorted = values.to_vec();
         sorted.sort();
-        crate::preserves_rail::sequence(sorted.iter().map(crate::preserves_rail::string).collect())
+        crate::codec::sequence(sorted.iter().map(crate::codec::string).collect())
     };
-    crate::preserves_rail::record("qualification-live-raft-commit-quorum-v1", vec![
-        crate::preserves_rail::string(observed.boundary.as_str()),
-        crate::preserves_rail::string(&observed.group_binding_ref),
-        crate::preserves_rail::string(&observed.membership_ref),
-        crate::preserves_rail::u64_value(observed.config_epoch),
-        crate::preserves_rail::u64_value(observed.term),
-        crate::preserves_rail::u64_value(observed.index),
+    crate::codec::record("qualification-live-raft-commit-quorum-v1", vec![
+        crate::codec::string(observed.boundary.as_str()),
+        crate::codec::string(&observed.group_binding_ref),
+        crate::codec::string(&observed.membership_ref),
+        crate::codec::u64_value(observed.config_epoch),
+        crate::codec::u64_value(observed.term),
+        crate::codec::u64_value(observed.index),
         members(&observed.admitted_voters),
         members(&validated.acknowledgement_members),
-        crate::preserves_rail::string(&observed.source_ref),
-        crate::preserves_rail::string(&validated.evidence_ref),
+        crate::codec::string(&observed.source_ref),
+        crate::codec::string(&validated.evidence_ref),
     ])
 }
 

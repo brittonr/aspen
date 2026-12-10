@@ -41,11 +41,11 @@ const NON_CLAIM: &str = "live-startup-does-not-prove-production-consensus";
 
 /// A fixed, labeled content reference of this qualification group.
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(format!("aspen-qualification-live-raft/{label}").as_bytes())
+    crate::codec::content_ref_from_bytes(format!("aspen-qualification-live-raft/{label}").as_bytes())
 }
 
 /// The canonical active group, admitted through the production plan/outcome lifecycle.
-pub(super) fn group() -> crate::error::Result<crate::fabric_consistency::Group> {
+pub(super) fn group() -> crate::failures::Result<crate::fabric_consistency::Group> {
     let declared = crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
         group_id: "group:qualification-live-raft".to_string(),
         extension_id: "extension-qualification-live-raft".to_string(),
@@ -116,7 +116,7 @@ pub(super) fn start_plan(
     group: &crate::fabric_consistency::Group,
     node_id: &str,
     timer_profile_ref: &str,
-) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaStartPlan> {
     crate::fabric_consistency::raft::plan_live_replica_start(crate::fabric_consistency::raft::ReplicaStartInput {
         group: group.clone(),
         node_id: node_id.to_string(),
@@ -192,7 +192,7 @@ pub(super) fn command_schema_ref() -> String {
     reference("command-schema")
 }
 
-pub(super) fn time_profile() -> crate::error::Result<crate::fabric_time::Profile> {
+pub(super) fn time_profile() -> crate::failures::Result<crate::fabric_time::Profile> {
     crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
         schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: "aspen-qualification-live-raft-time".to_string(),
@@ -218,7 +218,7 @@ pub(super) fn time_profile() -> crate::error::Result<crate::fabric_time::Profile
     })
 }
 
-pub(super) fn durable_profile() -> crate::error::Result<crate::fabric_durability::DurableProfile> {
+pub(super) fn durable_profile() -> crate::failures::Result<crate::fabric_durability::DurableProfile> {
     crate::fabric_durability::durable_profile(&crate::fabric_durability::DurableStateProfile {
         schema: crate::fabric_durability::DURABLE_STATE_PROFILE_SCHEMA.to_string(),
         profile_id: crate::fabric_durability::DurableAdapterKind::LiveRedb.as_str().to_string(),

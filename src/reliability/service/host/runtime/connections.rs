@@ -22,11 +22,11 @@ pub(super) struct Intake {
 
 impl Intake {
     // r[impl molten.consensus.long_running_service_bounds]
-    pub(super) fn new(max_connections: u64, read_timeout: std::time::Duration) -> crate::error::Result<Self> {
+    pub(super) fn new(max_connections: u64, read_timeout: std::time::Duration) -> crate::failures::Result<Self> {
         let bound = usize::try_from(max_connections)
             .ok()
             .filter(|bound| *bound > 0)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("public connection bound must be positive"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("public connection bound must be positive"))?;
         let (sender, admitted) = tokio::sync::mpsc::channel(bound);
         Ok(Self {
             permits: std::sync::Arc::new(tokio::sync::Semaphore::new(bound)),
@@ -44,10 +44,10 @@ impl Intake {
 
     /// Read an accepted connection's request concurrently under one permit. Only this intake
     /// acquires permits, so capacity observed before accepting is still available here.
-    pub(super) fn admit(&mut self, stream: tokio::net::TcpStream) -> crate::error::Result<()> {
+    pub(super) fn admit(&mut self, stream: tokio::net::TcpStream) -> crate::failures::Result<()> {
         let permit = std::sync::Arc::clone(&self.permits)
             .try_acquire_owned()
-            .map_err(|_| crate::error::Failure::invalid_harness("public connection accepted above its bound"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("public connection accepted above its bound"))?;
         while self.readers.try_join_next().is_some() {}
         let sender = self.sender.clone();
         let read_timeout = self.read_timeout;

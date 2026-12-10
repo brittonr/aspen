@@ -1,9 +1,9 @@
 use super::*;
 
 impl<'a> IrohEd25519<'a> {
-    pub fn rotate(&self, request: &KeyRotationRequest) -> crate::error::Result<CompletedProductionRotation> {
+    pub fn rotate(&self, request: &KeyRotationRequest) -> crate::failures::Result<CompletedProductionRotation> {
         if request.overlap != RotationOverlapPolicy::None {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "capability-file crypto adapter supports no-overlap rotation only",
             ));
         }
@@ -32,9 +32,9 @@ impl<'a> IrohEd25519<'a> {
         &self,
         purpose: KeyPurpose,
         receipt_refs: Vec<String>,
-    ) -> crate::error::Result<StatusReadback> {
+    ) -> crate::failures::Result<StatusReadback> {
         let Some(observed) = self.observe_record(&key_path(purpose)?)? else {
-            return Err(crate::error::Failure::invalid_harness("production key status is unavailable"));
+            return Err(crate::failures::Failure::invalid_harness("production key status is unavailable"));
         };
         let resolved = self.resolved_key(purpose, &observed.record, false, observed.permission_status)?;
         let revocations = read_key_revocations(self.namespace, purpose)?;
@@ -55,7 +55,7 @@ impl<'a> IrohEd25519<'a> {
         permission_status: KeyPermissionStatus,
         currentness: KeyCurrentness,
         receipt_refs: Vec<String>,
-    ) -> crate::error::Result<StatusReadback> {
+    ) -> crate::failures::Result<StatusReadback> {
         status(&AdapterDiagnosticInput {
             profile_ref: self.profile.profile.profile_ref.clone(),
             purpose: handle.purpose,
@@ -73,21 +73,21 @@ impl<'a> IrohEd25519<'a> {
         })
     }
 
-    pub(crate) fn load_transport_secret(&self, handle: &OpaqueKeyHandle) -> crate::error::Result<iroh::SecretKey> {
+    pub(crate) fn load_transport_secret(&self, handle: &OpaqueKeyHandle) -> crate::failures::Result<iroh::SecretKey> {
         if handle.purpose != KeyPurpose::TransportEndpoint {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "only transport-purpose handles may configure an Iroh endpoint",
             ));
         }
         let current = self.current_key(
             KeyPurpose::TransportEndpoint,
-            &crate::preserves_rail::content_ref_from_bytes(b"transport-endpoint-load-policy"),
+            &crate::codec::content_ref_from_bytes(b"transport-endpoint-load-policy"),
             false,
         )?;
         if current.resolved.handle.handle.handle_ref != handle.handle_ref
             || current.resolved.handle.handle.generation != handle.generation
         {
-            return Err(crate::error::Failure::invalid_harness("stale transport key handle denied"));
+            return Err(crate::failures::Failure::invalid_harness("stale transport key handle denied"));
         }
         Ok(current.record.secret_key)
     }
@@ -139,7 +139,7 @@ pub fn fixture_blake3_profile(profile_ref: String) -> CryptoAdapterProfile {
     }
 }
 
-pub(crate) fn transport_key_path() -> crate::error::Result<crate::node_state::RelativePath> {
+pub(crate) fn transport_key_path() -> crate::failures::Result<crate::node_state::RelativePath> {
     key_path(KeyPurpose::TransportEndpoint)
 }
 
@@ -151,7 +151,7 @@ pub(crate) fn generate_transport_key_record() -> Vec<u8> {
     .to_vec()
 }
 
-pub(crate) fn transport_key_record_from_secret_hex(secret: &str) -> crate::error::Result<Vec<u8>> {
+pub(crate) fn transport_key_record_from_secret_hex(secret: &str) -> crate::failures::Result<Vec<u8>> {
     let secret_bytes = decode_secret_hex(secret)?;
     Ok(encode_key_record(&KeyRecord {
         generation: FIRST_KEY_GENERATION,
@@ -163,14 +163,14 @@ pub(crate) fn transport_key_record_from_secret_hex(secret: &str) -> crate::error
 pub(crate) fn transport_endpoint_material(
     record_bytes: &[u8],
     backend_ref: &str,
-) -> crate::error::Result<TransportEndpointKeyMaterial> {
+) -> crate::failures::Result<TransportEndpointKeyMaterial> {
     require_blake3_ref("transport identity backend", backend_ref)?;
     let key_record = decode_key_record(record_bytes)?;
     let public_key = key_record.secret_key.public();
-    let public_key_ref = crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes());
+    let public_key_ref = crate::codec::content_ref_from_bytes(public_key.as_bytes());
     let profile = profile(&production_ed25519_profile(
-        crate::preserves_rail::content_ref_from_bytes(NODE_TRANSPORT_PROFILE_LABEL),
-        crate::preserves_rail::content_ref_from_bytes(NODE_TRANSPORT_ENTROPY_LABEL),
+        crate::codec::content_ref_from_bytes(NODE_TRANSPORT_PROFILE_LABEL),
+        crate::codec::content_ref_from_bytes(NODE_TRANSPORT_ENTROPY_LABEL),
     ))?;
     let currentness_ref = currentness_evidence_ref(
         &profile.profile.profile_ref,
@@ -203,21 +203,21 @@ pub(crate) fn load_transport_secret_for(
     expected_endpoint_id: &str,
     expected_handle_ref: &str,
     backend_ref: &str,
-) -> crate::error::Result<iroh::SecretKey> {
+) -> crate::failures::Result<iroh::SecretKey> {
     let observation = namespace.observe_file(&transport_key_path()?)?;
     let crate::node_state::FileObservation::Regular(file) = observation else {
-        return Err(crate::error::Failure::invalid_harness("persisted transport key is unavailable"));
+        return Err(crate::failures::Failure::invalid_harness("persisted transport key is unavailable"));
     };
     require_restricted_permission(permission_status(&file))?;
     let bytes = file.read_bounded(crate::node_state::MAX_NODE_SECRET_BYTES)?;
     let material = transport_endpoint_material(&bytes, backend_ref)?;
     if material.endpoint_id != expected_endpoint_id || material.handle_ref != expected_handle_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "persisted transport key does not match admitted node identity",
         ));
     }
     let record = decode_key_record(&bytes)?;
-    let public_key_ref = crate::preserves_rail::content_ref_from_bytes(record.secret_key.public().as_bytes());
+    let public_key_ref = crate::codec::content_ref_from_bytes(record.secret_key.public().as_bytes());
     require_key_not_revoked(namespace, KeyRevocationSubject {
         purpose: KeyPurpose::TransportEndpoint,
         handle_ref: &material.handle_ref,
@@ -227,11 +227,13 @@ pub(crate) fn load_transport_secret_for(
     Ok(record.secret_key)
 }
 
-pub(super) fn key_path(purpose: KeyPurpose) -> crate::error::Result<crate::node_state::RelativePath> {
+pub(super) fn key_path(purpose: KeyPurpose) -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse(key_name(purpose))
 }
 
-pub(in super::super) fn revocation_path(purpose: KeyPurpose) -> crate::error::Result<crate::node_state::RelativePath> {
+pub(in super::super) fn revocation_path(
+    purpose: KeyPurpose,
+) -> crate::failures::Result<crate::node_state::RelativePath> {
     let path = format!("{}{REVOCATION_MARKER_SUFFIX}", key_name(purpose));
     crate::node_state::RelativePath::parse(&path)
 }

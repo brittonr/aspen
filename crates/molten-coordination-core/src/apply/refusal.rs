@@ -7,27 +7,27 @@ use molten_preserves_core::bounded::PushLimited;
 use crate::prelude::*;
 
 pub(crate) fn deny_result<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: crate::request::CoordinationRequest,
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: crate::petition::CoordinationRequest,
+    snapshot: crate::capture::CoordinationStateSnapshot,
     diagnostics: Vec<String>,
     extra_check: &[&'static str; 2],
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
-    let committed = crate::primitive::Committed {
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
+    let committed = crate::mechanics::Committed {
         state: &runtime.state,
         manifest: &runtime.manifest,
     };
-    let transition = crate::primitive::primitive_denial_transition(committed, &request, diagnostics)?;
+    let transition = crate::mechanics::primitive_denial_transition(committed, &request, diagnostics)?;
     deny_transition_result(runtime, request, snapshot, transition, extra_check)
 }
 
 pub(crate) fn deny_transition_result<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: crate::request::CoordinationRequest,
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
-    transition: crate::primitive::PrimitiveTransitionResult,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: crate::petition::CoordinationRequest,
+    snapshot: crate::capture::CoordinationStateSnapshot,
+    transition: crate::mechanics::PrimitiveTransitionResult,
     extra_check: &[&'static str; 2],
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     let input = DenialTransitionInput {
         request,
         snapshot,
@@ -39,18 +39,18 @@ pub(crate) fn deny_transition_result<C>(
 }
 
 struct DenialTransitionInput<'a> {
-    request: crate::request::CoordinationRequest,
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
-    transition: crate::primitive::PrimitiveTransitionResult,
+    request: crate::petition::CoordinationRequest,
+    snapshot: crate::capture::CoordinationStateSnapshot,
+    transition: crate::mechanics::PrimitiveTransitionResult,
     extra_check: &'a [&'static str; 2],
     record_operation: bool,
 }
 
 // r[impl molten.coordination_state_machine_proof.transition_receipt_binding]
 fn finish_denial_transition<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
     input: DenialTransitionInput<'_>,
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     let DenialTransitionInput {
         request,
         snapshot,
@@ -67,8 +67,8 @@ fn finish_denial_transition<C>(
     ];
     checks.extend(transition.checks.iter().copied());
     checks.push((extra_check[0], extra_check[1]));
-    let output_refs = crate::status::transition_output_refs(&transition.output_facts)?;
-    let receipt_value = crate::receipt::coordination_receipt_value(crate::receipt::ReceiptValueInput {
+    let output_refs = crate::gatekeeping::transition_output_refs(&transition.output_facts)?;
+    let receipt_value = crate::voucher::coordination_receipt_value(crate::voucher::ReceiptValueInput {
         decision: "deny",
         service: &request.service,
         operation: &request.operation,
@@ -82,7 +82,7 @@ fn finish_denial_transition<C>(
         diagnostics: &transition.diagnostics,
         checks: &checks,
     })?;
-    let receipt = crate::receipt::parse_coordination_receipt(&receipt_value)?;
+    let receipt = crate::voucher::parse_coordination_receipt(&receipt_value)?;
     let evidence_values = super::evidence_values_for(super::EvidenceValuesInput {
         request: &request,
         receipt: &receipt,
@@ -91,7 +91,7 @@ fn finish_denial_transition<C>(
         assertions: &[],
         read: None,
     });
-    let result = crate::runtime::CoordinationApplyResult {
+    let result = crate::machine::CoordinationApplyResult {
         receipt: receipt.clone(),
         request: request.clone(),
         token: None,
@@ -115,8 +115,8 @@ fn preserved_transition<'a>(
     state_ref: &'a str,
     output_refs: &'a [String],
     prior_receipt_ref: Option<&'a str>,
-) -> crate::receipt::ReceiptTransitionInput<'a> {
-    crate::receipt::ReceiptTransitionInput {
+) -> crate::voucher::ReceiptTransitionInput<'a> {
+    crate::voucher::ReceiptTransitionInput {
         kind,
         before_state_ref: state_ref,
         after_state_ref: None,
@@ -129,11 +129,11 @@ fn preserved_transition<'a>(
 
 // r[impl molten.coordination_state_machine_proof.replay_transition_kind]
 pub(crate) fn replay_or_conflicting_duplicate<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: crate::request::CoordinationRequest,
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
-    existing: crate::runtime::CoordinationApplyResult,
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: crate::petition::CoordinationRequest,
+    snapshot: crate::capture::CoordinationStateSnapshot,
+    existing: crate::machine::CoordinationApplyResult,
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     if request.request_ref == existing.request.request_ref {
         return duplicate_replay_result(runtime, request, snapshot, existing);
     }
@@ -141,18 +141,23 @@ pub(crate) fn replay_or_conflicting_duplicate<C>(
         "conflicting duplicate operation id {} previously bound request {}",
         request.operation_id_ref, existing.request.request_ref
     );
-    let transition = crate::primitive::PrimitiveTransitionResult {
-        kind: crate::receipt::TRANSITION_KIND_CONFLICTING_DUPLICATE.to_owned(),
+    let transition = crate::mechanics::PrimitiveTransitionResult {
+        kind: crate::voucher::TRANSITION_KIND_CONFLICTING_DUPLICATE.to_owned(),
         decision: "deny".to_owned(),
         before_state: runtime.state.clone(),
         after_state: runtime.state.clone(),
         token_claim: None,
         time_sample: None,
-        status_fact: crate::status::status_fact_for(&runtime.state, &runtime.manifest, &request.service, &request.key)?,
+        status_fact: crate::gatekeeping::status_fact_for(
+            &runtime.state,
+            &runtime.manifest,
+            &request.service,
+            &request.key,
+        )?,
         output_facts: vec![existing.receipt.value.clone()],
         diagnostics: vec![diagnostic],
         checks: vec![("duplicate-conflict-denied", "pass")],
-        shell_intents: vec![crate::primitive::SHELL_INTENT_EMIT_RECEIPT.to_owned()],
+        shell_intents: vec![crate::mechanics::SHELL_INTENT_EMIT_RECEIPT.to_owned()],
     };
     let input = DenialTransitionInput {
         request,
@@ -166,11 +171,11 @@ pub(crate) fn replay_or_conflicting_duplicate<C>(
 
 // r[impl molten.coordination_state_machine_proof.replay_transition_kind]
 fn duplicate_replay_result<C>(
-    runtime: &mut crate::runtime::CoordinationRuntime<C>,
-    request: crate::request::CoordinationRequest,
-    snapshot: crate::snapshot::CoordinationStateSnapshot,
-    existing: crate::runtime::CoordinationApplyResult,
-) -> crate::error::Result<crate::runtime::CoordinationApplyResult> {
+    runtime: &mut crate::machine::CoordinationRuntime<C>,
+    request: crate::petition::CoordinationRequest,
+    snapshot: crate::capture::CoordinationStateSnapshot,
+    existing: crate::machine::CoordinationApplyResult,
+) -> crate::denial::Result<crate::machine::CoordinationApplyResult> {
     let output_refs = duplicate_output_refs(&existing)?;
     let diagnostics = vec![format!(
         "duplicate operation replay returned prior receipt {}",
@@ -183,10 +188,10 @@ fn duplicate_replay_result<C>(
         ("duplicate-replay-no-advance", "pass"),
         ("preserved-state-bound", "pass"),
         ("primitive-transition-core", "pass"),
-        (crate::primitive::SHELL_INTENT_REPLAY_OUTPUT, "pass"),
+        (crate::mechanics::SHELL_INTENT_REPLAY_OUTPUT, "pass"),
     ];
     let prior = Some(existing.receipt.receipt_ref.as_str());
-    let receipt_value = crate::receipt::coordination_receipt_value(crate::receipt::ReceiptValueInput {
+    let receipt_value = crate::voucher::coordination_receipt_value(crate::voucher::ReceiptValueInput {
         decision: &existing.receipt.decision,
         service: &request.service,
         operation: &request.operation,
@@ -196,7 +201,7 @@ fn duplicate_replay_result<C>(
         token_ref: existing.receipt.token_ref.as_deref(),
         state_ref: &snapshot.state_ref,
         transition: preserved_transition(
-            crate::receipt::TRANSITION_KIND_DUPLICATE_REPLAY,
+            crate::voucher::TRANSITION_KIND_DUPLICATE_REPLAY,
             &snapshot.state_ref,
             &output_refs,
             prior,
@@ -205,7 +210,7 @@ fn duplicate_replay_result<C>(
         diagnostics: &diagnostics,
         checks: &checks,
     })?;
-    let receipt = crate::receipt::parse_coordination_receipt(&receipt_value)?;
+    let receipt = crate::voucher::parse_coordination_receipt(&receipt_value)?;
     let mut evidence_values = super::evidence_values_for(super::EvidenceValuesInput {
         request: &request,
         receipt: &receipt,
@@ -216,7 +221,7 @@ fn duplicate_replay_result<C>(
     });
     evidence_values.push(existing.receipt.value.clone());
     evidence_values.extend(existing.assertions.iter().map(|assertion| assertion.value.clone()));
-    let result = crate::runtime::CoordinationApplyResult {
+    let result = crate::machine::CoordinationApplyResult {
         receipt: receipt.clone(),
         request,
         token: existing.token,
@@ -231,7 +236,7 @@ fn duplicate_replay_result<C>(
     Ok(result)
 }
 
-fn duplicate_output_refs(existing: &crate::runtime::CoordinationApplyResult) -> crate::error::Result<Vec<String>> {
+fn duplicate_output_refs(existing: &crate::machine::CoordinationApplyResult) -> crate::denial::Result<Vec<String>> {
     let label = "coordination duplicate output refs";
     let mut refs = vec![existing.receipt.receipt_ref.clone()];
     if let Some(token) = &existing.token {

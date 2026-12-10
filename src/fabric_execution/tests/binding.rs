@@ -100,7 +100,7 @@ fn live_adapter_remeasures_an_executable_changed_after_a_cached_measurement() {
     let executable = directory.path().join("shell-copy");
     std::fs::write(&executable, std::fs::read(shell_path()).expect("read fixture shell")).expect("copy shell");
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).expect("mark executable");
-    let identity = crate::preserves_rail::content_ref_from_bytes(&std::fs::read(&executable).expect("read copy"));
+    let identity = crate::codec::content_ref_from_bytes(&std::fs::read(&executable).expect("read copy"));
     let admitted = |operation_ref: &str| {
         let mut bounded = request(script_arguments(ECHO_SCRIPT));
         bounded.operation_ref = operation_ref.to_string();
@@ -157,7 +157,7 @@ fn live_adapter_runs_an_interpreter_script_through_the_measured_handle() {
     let bytes = format!("#!{}\n{ECHO_SCRIPT}\n", shell_path().display()).into_bytes();
     std::fs::write(&script, &bytes).expect("write interpreter script");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).expect("mark executable");
-    let identity = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let identity = crate::codec::content_ref_from_bytes(&bytes);
     let mut bounded = request(Vec::new());
     bounded.executable_identity_ref.clone_from(&identity);
     let (profile, admitted) = canonicalize_request(ExecutionProfileKind::LiveBoundedProcess, bounded);

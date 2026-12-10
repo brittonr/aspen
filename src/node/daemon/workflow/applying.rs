@@ -38,7 +38,7 @@ pub(super) struct FinishInput<'a> {
 
 pub async fn apply_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleApply> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleApply> {
     validate_live_workflow_bundle_apply_input(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::ensure_state_layout(&state_root)?;
@@ -93,7 +93,7 @@ pub async fn apply_control_live_workflow_bundle(
 
 fn validate_live_workflow_bundle_apply_input(
     input: &super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::storage::validate_state_root(input.state_root)?;
     super::verifying::validate_live_workflow_bundle_verify_input(&live_workflow_bundle_verify_input_from_apply(input))?;
     if let Some(from_peer) = input.from_peer {

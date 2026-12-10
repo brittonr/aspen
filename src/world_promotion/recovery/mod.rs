@@ -3,8 +3,8 @@
 use molten_core::world_promotion::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 /// Classify attempts a previous process left `attempting` (it stopped between storing the attempt
 /// and recording the dispatcher's result) as uncertain, so retry and abandon apply. The local store

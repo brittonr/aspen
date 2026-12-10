@@ -4,7 +4,7 @@ pub(in crate::addressable_actor::command) fn execute(
     session: &mut super::Session,
     action: &str,
     input: Option<&serde_json::Value>,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     match action {
         "initialize" => {
             let tick = session.tick;
@@ -40,7 +40,7 @@ pub(in crate::addressable_actor::command) fn execute(
                     .delivery_apply(&session.configuration.delivery_member, &mut session.bridge, &request)?;
             session.retain(&outcome.receipt.value)?;
             Ok(
-                serde_json::json!({"receipt_ref": outcome.receipt.receipt_ref, "receipt": crate::preserves_rail::to_text(&outcome.receipt.value)?,
+                serde_json::json!({"receipt_ref": outcome.receipt.receipt_ref, "receipt": crate::codec::to_text(&outcome.receipt.value)?,
                 "transition": outcome.transition, "semantic_outcome": "progress"}),
             )
         }
@@ -56,7 +56,7 @@ pub(in crate::addressable_actor::command) fn execute(
     }
 }
 
-fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::error::Result<serde_json::Value> {
+fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::failures::Result<serde_json::Value> {
     let member = session.member();
     let kind = text(input, "kind")?;
     if kind == "install" {
@@ -65,7 +65,7 @@ fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::err
         let value = session.owner.execute(operation, session.tick)?;
         let reference = session.retain(&value)?;
         return Ok(
-            serde_json::json!({"receipt_ref": reference, "receipt": crate::preserves_rail::to_text(&value)?, "semantic_outcome":"progress"}),
+            serde_json::json!({"receipt_ref": reference, "receipt": crate::codec::to_text(&value)?, "semantic_outcome":"progress"}),
         );
     }
     let selection = match kind {
@@ -95,7 +95,7 @@ fn native(session: &mut super::Session, input: &serde_json::Value) -> crate::err
         "state_ref":record.state_ref, "checkpoint_ref":record.checkpoint_ref, "unresolved":record.unresolved.len(), "semantic_outcome":"progress"}))
 }
 
-fn completed_result(session: &mut super::Session, payload_path: &str) -> crate::error::Result<serde_json::Value> {
+fn completed_result(session: &mut super::Session, payload_path: &str) -> crate::failures::Result<serde_json::Value> {
     let bytes = session.root.read(&crate::node_state::RelativePath::parse(payload_path)?, 65_536)?;
     let input = crate::addressable_actor::counter::Add::decode(&bytes)?;
     let payload = input.materialize()?;
@@ -112,7 +112,7 @@ fn completed_result(session: &mut super::Session, payload_path: &str) -> crate::
     }
 }
 
-pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::error::Result<serde_json::Value> {
+pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::failures::Result<serde_json::Value> {
     let member = session.member();
     let input = if checkpoint {
         crate::node_service_hosting::native::actor::Input::CheckpointValue(&member)
@@ -136,7 +136,7 @@ pub(super) fn state(session: &mut super::Session, checkpoint: bool) -> crate::er
     )
 }
 
-fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate::error::Result<serde_json::Value> {
+fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate::failures::Result<serde_json::Value> {
     let operation: ActorOperation = serde_json::from_value(
         input.get("operation").cloned().ok_or_else(|| super::invalid("apply requires exact operation"))?,
     )
@@ -192,7 +192,7 @@ fn apply_input(session: &mut super::Session, input: &serde_json::Value) -> crate
     outcome_value(session, &outcome)
 }
 
-fn sleep(session: &mut super::Session, operation_id: &str) -> crate::error::Result<serde_json::Value> {
+fn sleep(session: &mut super::Session, operation_id: &str) -> crate::failures::Result<serde_json::Value> {
     // The exact current semantic bytes are checkpoint intent; the actual checkpoint callback must
     // return them.
     let observation = state(session, false)?;

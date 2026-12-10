@@ -26,8 +26,8 @@ use super::WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA;
 use super::WorldPromotionCurrentPort;
 use super::canonical_intent_closure;
 use super::canonical_promotion_grant;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 /// The JSON carrier of one signed grant. The signature covers the canonical record of the typed
 /// grant it parses to (`canonical_promotion_grant`); exactly the target fields of `action` must

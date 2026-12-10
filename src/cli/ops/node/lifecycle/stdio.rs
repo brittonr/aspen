@@ -17,20 +17,20 @@ struct Reader {
 }
 
 impl Reader {
-    fn start(sender: tokio::sync::mpsc::Sender<Input>) -> molten::error::Result<Self> {
+    fn start(sender: tokio::sync::mpsc::Sender<Input>) -> molten::failures::Result<Self> {
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopped = std::sync::Arc::clone(&stop);
         let thread = std::thread::Builder::new()
             .name("node-service-host-stdin".into())
             .spawn(move || read_frames(sender, &stopped))
-            .map_err(molten::error::Failure::from)?;
+            .map_err(molten::failures::Failure::from)?;
         Ok(Self {
             stop,
             thread: Some(thread),
         })
     }
 
-    fn close(&mut self) -> molten::error::Result<()> {
+    fn close(&mut self) -> molten::failures::Result<()> {
         self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
         let Some(thread) = self.thread.take() else {
             return Ok(());
@@ -38,7 +38,7 @@ impl Reader {
         match thread.join() {
             // Closing the owned receiver or stop flag cancels input, not a protected operation.
             Ok(Ok(()) | Err(ReaderEnd::Cancelled | ReaderEnd::ConsumerClosed)) => Ok(()),
-            Err(_) => Err(molten::error::Failure::invalid_harness("control input reader panicked")),
+            Err(_) => Err(molten::failures::Failure::invalid_harness("control input reader panicked")),
         }
     }
 }
@@ -121,8 +121,8 @@ fn read_frames(
 
 pub(super) async fn serve(
     hosted: &mut super::hosting::Session,
-    bound: molten::node_daemon::BoundControlLiveListener<'_>,
-) -> molten::error::Result<Option<molten::node_daemon::ControlLiveServe>> {
+    bound: molten::daemon_core::BoundControlLiveListener<'_>,
+) -> molten::failures::Result<Option<molten::daemon_core::ControlLiveServe>> {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
     let mut reader = Reader::start(sender)?;
     let shutdown = tokio::sync::Notify::new();
@@ -145,7 +145,7 @@ pub(super) async fn serve(
                         shutdown.notify_one();
                         let closed = listener.await;
                         break response.and(closed).and_then(|_| Err(
-                            molten::error::Failure::invalid_harness(detail)));
+                            molten::failures::Failure::invalid_harness(detail)));
                     }
                     Some(Input::End) => {
                         shutdown.notify_one();
@@ -154,7 +154,7 @@ pub(super) async fn serve(
                     None => {
                         shutdown.notify_one();
                         break listener.await.and_then(|_| Err(
-                            molten::error::Failure::invalid_harness("control reader ended without EOF")));
+                            molten::failures::Failure::invalid_harness("control reader ended without EOF")));
                     }
                 }
             }
@@ -165,15 +165,15 @@ pub(super) async fn serve(
     reader.close().and(result)
 }
 
-fn emit(value: &preserves::IOValue) -> molten::error::Result<()> {
+fn emit(value: &preserves::IOValue) -> molten::failures::Result<()> {
     use std::io::Write;
-    let text = molten::preserves_rail::to_text(value)?;
+    let text = molten::codec::to_text(value)?;
     if text.len() > super::hosting::control::MAX_FRAME_BYTES {
-        return Err(molten::error::Failure::invalid_harness("control response exceeds byte bound"));
+        return Err(molten::failures::Failure::invalid_harness("control response exceeds byte bound"));
     }
     let mut stdout = std::io::stdout().lock();
-    writeln!(stdout, "{text}").map_err(molten::error::Failure::from)?;
-    stdout.flush().map_err(molten::error::Failure::from)
+    writeln!(stdout, "{text}").map_err(molten::failures::Failure::from)?;
+    stdout.flush().map_err(molten::failures::Failure::from)
 }
 
 #[cfg(test)]

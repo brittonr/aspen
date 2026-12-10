@@ -15,7 +15,7 @@ mod workflow;
 
 pub(crate) type RetentionCommand = command::Top;
 
-pub(crate) fn run_retention_command(command: RetentionCommand) -> molten::error::Result<()> {
+pub(crate) fn run_retention_command(command: RetentionCommand) -> molten::failures::Result<()> {
     match command {
         RetentionCommand::Class(args) => core::class(args),
         RetentionCommand::Pin(args) => core::pin(args),

@@ -12,31 +12,31 @@ pub(super) const RAIL_DIAGNOSTIC_VIEW: &str =
     "rendered text, JUnit, JSON, markdown, and terminal output are diagnostic views over canonical artifacts";
 
 pub(super) fn rail_record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn text(label: &'static str, value: &str) -> IoValue {
-    rail_record(label, vec![crate::preserves_rail::string(value)])
+    rail_record(label, vec![crate::codec::string(value)])
 }
 
 pub(super) fn items(label: &'static str, values: Vec<IoValue>) -> IoValue {
-    rail_record(label, vec![crate::preserves_rail::sequence(values)])
+    rail_record(label, vec![crate::codec::sequence(values)])
 }
 
 pub(super) fn texts(label: &'static str, values: &[impl AsRef<str>]) -> IoValue {
-    items(label, values.iter().map(crate::preserves_rail::string).collect())
+    items(label, values.iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn flag(label: &'static str, value: bool) -> IoValue {
-    rail_record(label, vec![crate::preserves_rail::bool_value(value)])
+    rail_record(label, vec![crate::codec::bool_value(value)])
 }
 
 pub(super) fn assert_parity(kernel: &IoValue, kernel_ref: &str, rail: &IoValue) {
     assert_eq!(
-        crate::preserves_rail::canonical_bytes(kernel).expect("kernel bytes"),
-        crate::preserves_rail::canonical_bytes(rail).expect("rail bytes")
+        crate::codec::canonical_bytes(kernel).expect("kernel bytes"),
+        crate::codec::canonical_bytes(rail).expect("rail bytes")
     );
-    assert_eq!(kernel_ref, crate::preserves_rail::canonical_hash(rail).expect("rail ref"));
+    assert_eq!(kernel_ref, crate::codec::canonical_hash(rail).expect("rail ref"));
 }
 
 fn rail_boundary_gate(input: &BoundaryCoverageGateInput, gate: &BoundaryCoverageGate) -> IoValue {
@@ -65,7 +65,7 @@ fn rail_boundary_gate(input: &BoundaryCoverageGateInput, gate: &BoundaryCoverage
         ])
     };
     rail_record("boundary-coverage-gate-v1", vec![
-        crate::preserves_rail::string("molten.testing.boundary-coverage-gate.v1"),
+        crate::codec::string("molten.testing.boundary-coverage-gate.v1"),
         text("decision", &gate.decision),
         text("report-ref", &input.report_ref),
         text("suite-ref", &input.suite_ref),
@@ -133,7 +133,7 @@ fn rail_evidence_matrix(input: &EvidenceMatrixInput, manifest: &EvidenceMatrixMa
         ])
     };
     rail_record("evidence-matrix-v1", vec![
-        crate::preserves_rail::string("molten.testing.evidence-matrix.v1"),
+        crate::codec::string("molten.testing.evidence-matrix.v1"),
         text("decision", &manifest.decision),
         items("entries", input.entries.iter().map(entry).collect()),
         items("exemptions", input.exemptions.iter().map(exemption).collect()),
@@ -194,7 +194,7 @@ fn ci_test_run_receipt_bytes_match_the_rail_encoding() {
         };
         let receipt = build_ci_test_run_receipt(&input).expect("ci receipt");
         let rail = rail_record("ci-test-run-receipt-v1", vec![
-            crate::preserves_rail::string("molten.testing.ci-test-run-receipt.v1"),
+            crate::codec::string("molten.testing.ci-test-run-receipt.v1"),
             text("decision", &receipt.decision),
             text("source-ref", &input.source_ref),
             text("profile-id", &input.profile_id),

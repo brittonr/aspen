@@ -1,4 +1,4 @@
-pub(super) fn put(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn put(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Put {
         value,
         store,
@@ -17,8 +17,8 @@ pub(super) fn put(command: super::Command) -> molten::error::Result<()> {
         Some(producer_ref) => producer_ref,
         None => super::io::local_ref("producer", &namespace, &key)?,
     };
-    let admission = molten::typed_storage::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
-    let put = molten::typed_storage::put_value(&store, &molten::typed_storage::PutInput {
+    let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
+    let put = molten::cells::put_value(&store, &molten::cells::PutInput {
         namespace: namespace.clone(),
         key: key.clone(),
         schema_ref,
@@ -29,7 +29,7 @@ pub(super) fn put(command: super::Command) -> molten::error::Result<()> {
         admission,
     })?;
     if let Some(path) = ref_out.as_ref() {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&put.typed_ref_value)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&put.typed_ref_value)?)?;
     }
     super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &put.receipt_value)?;
     println!(
@@ -44,7 +44,7 @@ pub(super) fn put(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn get(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn get(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Get {
         store,
         namespace,
@@ -57,13 +57,13 @@ pub(super) fn get(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("get");
     };
-    let admission = molten::typed_storage::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
+    let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
     let get = if let Some(migration_recipe) = migration_recipe.as_ref() {
         let expected_schema_ref = schema_ref.as_deref().ok_or_else(|| {
-            molten::error::Failure::invalid_harness("storage get --migration-recipe requires --schema-ref target")
+            molten::failures::Failure::invalid_harness("storage get --migration-recipe requires --schema-ref target")
         })?;
         let recipe_value = super::io::read_preserves_file(migration_recipe)?;
-        molten::typed_storage::get_value_with_migration(molten::typed_storage::MigrationGetInput {
+        molten::cells::get_value_with_migration(molten::cells::MigrationGetInput {
             root: &store,
             namespace: &namespace,
             key: &key,
@@ -72,9 +72,9 @@ pub(super) fn get(command: super::Command) -> molten::error::Result<()> {
             admission: &admission,
         })?
     } else {
-        molten::typed_storage::get_value(&store, &namespace, &key, schema_ref.as_deref(), &admission)?
+        molten::cells::get_value(&store, &namespace, &key, schema_ref.as_deref(), &admission)?
     };
-    let text = molten::preserves_rail::to_text(&get.value)?;
+    let text = molten::codec::to_text(&get.value)?;
     if let Some(path) = out.as_ref() {
         super::io::write_file(path, &text)?;
     } else {
@@ -92,7 +92,7 @@ pub(super) fn get(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn recipe(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn recipe(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Recipe {
         source_schema_ref,
         target_schema_ref,
@@ -104,7 +104,7 @@ pub(super) fn recipe(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("recipe");
     };
-    let recipe = molten::typed_storage::migration_recipe_value(&molten::typed_storage::MigrationRecipeInput {
+    let recipe = molten::cells::migration_recipe_value(&molten::cells::MigrationRecipeInput {
         source_schema_ref,
         target_schema_ref,
         transformer_ref,
@@ -113,16 +113,12 @@ pub(super) fn recipe(command: super::Command) -> molten::error::Result<()> {
         policy_refs: vec![super::io::local_ref("migration-policy", "recipe", "policy")?],
         evidence_refs: vec![super::io::local_ref("migration-evidence", "recipe", "evidence")?],
     })?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&recipe)?)?;
-    println!(
-        "storage recipe ok recipe_ref={} out={}",
-        molten::preserves_rail::canonical_hash(&recipe)?,
-        out.display()
-    );
+    super::io::write_file(&out, &molten::codec::to_text(&recipe)?)?;
+    println!("storage recipe ok recipe_ref={} out={}", molten::codec::canonical_hash(&recipe)?, out.display());
     Ok(())
 }
 
-pub(super) fn migrate(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn migrate(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Migrate {
         recipe,
         store,
@@ -135,10 +131,10 @@ pub(super) fn migrate(command: super::Command) -> molten::error::Result<()> {
         return dispatch_mismatch("migrate");
     };
     let recipe = super::io::read_preserves_file(&recipe)?;
-    let admission = molten::typed_storage::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
-    let migrated = molten::typed_storage::migrate_value(&store, &namespace, &key, &recipe, &admission)?;
+    let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
+    let migrated = molten::cells::migrate_value(&store, &namespace, &key, &recipe, &admission)?;
     if let Some(path) = ref_out.as_ref() {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&migrated.typed_ref_value)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&migrated.typed_ref_value)?)?;
     }
     super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &migrated.receipt_value)?;
     println!(
@@ -153,7 +149,7 @@ pub(super) fn migrate(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn verify(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn verify(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Verify {
         storage_ref,
         store,
@@ -163,7 +159,7 @@ pub(super) fn verify(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("verify");
     };
-    let verified = molten::typed_storage::verify_ref(&store, &storage_ref, schema_ref.as_deref())?;
+    let verified = molten::cells::verify_ref(&store, &storage_ref, schema_ref.as_deref())?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &verified.receipt_value)?;
     println!(
         "storage verify ok storage_ref={} namespace={} key={} schema_ref={} store={}",
@@ -176,6 +172,6 @@ pub(super) fn verify(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn dispatch_mismatch(command: &str) -> molten::error::Result<()> {
-    Err(molten::error::Failure::invalid_harness(format!("storage {command} dispatch mismatch")))
+fn dispatch_mismatch(command: &str) -> molten::failures::Result<()> {
+    Err(molten::failures::Failure::invalid_harness(format!("storage {command} dispatch mismatch")))
 }

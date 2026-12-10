@@ -31,33 +31,33 @@ pub struct Receipt {
 
 /// Canonical durable projection, not a new admission or signature verification.
 // r[impl molten.world_witness.currentness]
-pub fn canonical_highest(state: &molten_core::world_witness::HighestWitnessState) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&highest_value(state))
+pub fn canonical_highest(state: &molten_core::world_witness::HighestWitnessState) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&highest_value(state))
 }
 
-pub fn parse_highest(bytes: &[u8]) -> crate::error::Result<molten_core::world_witness::HighestWitnessState> {
-    let value = crate::preserves_rail::strict_canonical_decode(bytes)?.value;
+pub fn parse_highest(bytes: &[u8]) -> crate::failures::Result<molten_core::world_witness::HighestWitnessState> {
+    let value = crate::codec::strict_canonical_decode(bytes)?.value;
     parse_highest_value(&value)
 }
 
 fn highest_value(state: &molten_core::world_witness::HighestWitnessState) -> preserves::IOValue {
-    crate::preserves_rail::record(HIGHEST_RECORD, vec![
-        crate::preserves_rail::string(state.subject.branch_id.as_str()),
-        crate::preserves_rail::string(state.subject.claim_ref.as_str()),
-        crate::preserves_rail::u64_value(state.subject.generation),
-        crate::preserves_rail::string(&state.checkpoint.provider_id),
-        crate::preserves_rail::string(&state.checkpoint.checkpoint_id),
-        crate::preserves_rail::u64_value(state.checkpoint.revision),
-        crate::preserves_rail::bool_value(state.checkpoint.signature_verified),
-        crate::preserves_rail::u64_value(state.checkpoint.observed_at),
+    crate::codec::record(HIGHEST_RECORD, vec![
+        crate::codec::string(state.subject.branch_id.as_str()),
+        crate::codec::string(state.subject.claim_ref.as_str()),
+        crate::codec::u64_value(state.subject.generation),
+        crate::codec::string(&state.checkpoint.provider_id),
+        crate::codec::string(&state.checkpoint.checkpoint_id),
+        crate::codec::u64_value(state.checkpoint.revision),
+        crate::codec::bool_value(state.checkpoint.signature_verified),
+        crate::codec::u64_value(state.checkpoint.observed_at),
         wire::optional_text(state.consistency_predecessor.as_deref()),
-        crate::preserves_rail::sequence(state.quorum.iter().map(crate::preserves_rail::string).collect()),
+        crate::codec::sequence(state.quorum.iter().map(crate::codec::string).collect()),
     ])
 }
 
 fn parse_highest_value(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<molten_core::world_witness::HighestWitnessState> {
+) -> crate::failures::Result<molten_core::world_witness::HighestWitnessState> {
     let fields = wire::fields(value, HIGHEST_RECORD, 10)?;
     let branch_id = molten_core::world_head::WorldBranchId::new(wire::text(&fields[0])?)
         .map_err(|issue| wire::invalid(issue.to_string()))?;

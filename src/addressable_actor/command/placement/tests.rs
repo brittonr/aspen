@@ -1,7 +1,7 @@
 use super::*;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 /// Native activation whose preparation can be refused and whose rewake (the role effect)
@@ -13,7 +13,7 @@ struct ScriptedNative {
 }
 
 impl effects::NativeActivation for ScriptedNative {
-    fn prepare(&mut self, _service_id: &str, _tick: u64) -> crate::error::Result<()> {
+    fn prepare(&mut self, _service_id: &str, _tick: u64) -> crate::failures::Result<()> {
         if self.refuse_prepare {
             return Err(super::super::invalid("injected signing.prepare refusal"));
         }
@@ -24,7 +24,7 @@ impl effects::NativeActivation for ScriptedNative {
         &mut self,
         _service_id: &str,
         _tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.rewakes += 1;
         Err(super::super::invalid("injected lost rewake outcome"))
     }
@@ -84,7 +84,7 @@ fn step(
     native: &mut ScriptedNative,
     kind: AssignmentCommandKind,
     label: &str,
-) -> crate::error::Result<AssignmentExecutionOutcome> {
+) -> crate::failures::Result<AssignmentExecutionOutcome> {
     let current = placement.current("assignment-a").expect("current read").expect("initialized").assignment;
     let mut lifecycle = effects::Lifecycle::new(native, 1);
     execute_and_abort_pre_effect(

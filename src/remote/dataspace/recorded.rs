@@ -82,7 +82,7 @@ pub(super) fn require_recorded_commit(outcome: RecordedSessionOutcome) -> Result
     match outcome {
         RecordedSessionOutcome::Committed(commit) => Ok(commit),
         RecordedSessionOutcome::Denied { receipt_value, .. } => {
-            Err(recorded_error(crate::preserves_rail::to_text(&receipt_value)?))
+            Err(recorded_error(crate::codec::to_text(&receipt_value)?))
         }
     }
 }
@@ -118,12 +118,12 @@ pub(super) fn recorded_error(error: impl std::fmt::Display) -> MoltenError {
     MoltenError::invalid_harness(format!("recorded remote session: {error}"))
 }
 
-pub(super) fn recorded_identity(root: &crate::node_state::DirectoryRoot) -> Result<crate::node_identity::Identity> {
+pub(super) fn recorded_identity(root: &crate::node_state::DirectoryRoot) -> Result<crate::credential::Identity> {
     let text = root.read_to_string(
         &crate::node_state::RelativePath::parse("identity.preserves")?,
         crate::node_state::MAX_NODE_STATE_FILE_BYTES,
     )?;
-    crate::node_identity::parse_identity(&crate::preserves_rail::parse_text(&text)?)
+    crate::credential::parse_identity(&crate::codec::parse_text(&text)?)
 }
 
 pub(super) fn recorded_key(sender: &str, receiver: &str, topic: &str) -> Result<String> {
@@ -183,13 +183,13 @@ fn replay_recorded_state(data: &RecordedSessionData) -> Result<RuntimeState> {
                 semantic_payload_references(&payload)?;
                 state.apply_step_with_predicate_receipt(&RuntimeStep::Assert {
                     actor: owner.clone(),
-                    value: crate::runtime::runtime_value(&payload)?,
+                    value: crate::engine::runtime_value(&payload)?,
                 })?;
             }
             "retract" => {
                 state.apply_step_with_predicate_receipt(&RuntimeStep::Retract {
                     actor: owner.clone(),
-                    value: crate::runtime::runtime_value(&payload)?,
+                    value: crate::engine::runtime_value(&payload)?,
                 })?;
             }
             "message" => {
@@ -208,13 +208,13 @@ fn replay_recorded_state(data: &RecordedSessionData) -> Result<RuntimeState> {
                 state.apply_step_with_predicate_receipt(&RuntimeStep::Send {
                     from: owner.clone(),
                     to: format!("{}:inbox", data.receiver),
-                    body: crate::runtime::runtime_value(&payload)?,
+                    body: crate::engine::runtime_value(&payload)?,
                 })?;
             }
             "observe" => {
                 state.apply_step_with_predicate_receipt(&RuntimeStep::Observe {
                     actor: owner.clone(),
-                    pattern: crate::runtime::runtime_value(&payload)?,
+                    pattern: crate::engine::runtime_value(&payload)?,
                 })?;
             }
             "close" => {
@@ -339,7 +339,7 @@ impl SenderSessionView<'_> {
 
     /// Read-only actual receiver runtime state for this current generation.
     /// Possessing a snapshot cannot construct a sender view or establish refs.
-    pub fn snapshot(&self) -> Result<crate::runtime::RuntimeSnapshot> {
+    pub fn snapshot(&self) -> Result<crate::engine::RuntimeSnapshot> {
         let data = self.read_current()?;
         Ok(replay_recorded_state(&data)?.snapshot())
     }

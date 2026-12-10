@@ -113,8 +113,8 @@ fn differential_is_contract_scoped_and_cannot_promote_itself_to_live() {
         &evidence,
     )
     .expect("canonical claim promotion decision");
-    let text = crate::preserves_rail::to_text(&fixture.differential.value).expect("differential text");
-    let promotion_text = crate::preserves_rail::to_text(&promotion.value).expect("promotion text");
+    let text = crate::codec::to_text(&fixture.differential.value).expect("differential text");
+    let promotion_text = crate::codec::to_text(&promotion.value).expect("promotion text");
 
     assert!(fixture.differential.equivalent);
     assert_ne!(fixture.differential.simulation_profile_ref, fixture.differential.live_profile_ref);
@@ -124,7 +124,7 @@ fn differential_is_contract_scoped_and_cannot_promote_itself_to_live() {
     assert_eq!(fixture.differential_evidence.structural_ref, fixture.differential.report_ref);
     assert_eq!(fixture.differential_evidence.execution_ref, fixture.execution_differential.report_ref);
     assert_eq!(fixture.differential_evidence.workload_ref, fixture.execution_differential.workload_ref);
-    let execution_text = crate::preserves_rail::to_text(&fixture.execution_differential.value).expect("execution text");
+    let execution_text = crate::codec::to_text(&fixture.execution_differential.value).expect("execution text");
     assert!(execution_text.contains("incomplete-is-not-agreement"));
     assert!(execution_text.contains("adapter-unavailable"));
     assert!(!promotion.decision.admitted);
@@ -142,7 +142,7 @@ fn differential_is_contract_scoped_and_cannot_promote_itself_to_live() {
 fn run_readback_is_bounded_and_excludes_secret_payloads() {
     let fixture = run_reference_fixture().expect("reference simulation");
     let readback = parse_run_readback(&fixture.run.value).expect("run readback");
-    let text = crate::preserves_rail::to_text(&fixture.run.value).expect("run text");
+    let text = crate::codec::to_text(&fixture.run.value).expect("run text");
 
     assert_eq!(readback.decision, "pass");
     assert_eq!(readback.profile, "deterministic-whole-system");
@@ -161,9 +161,9 @@ fn run_readback_is_bounded_and_excludes_secret_payloads() {
 #[test]
 fn malformed_run_decision_and_missing_adapter_fail_closed() {
     let fixture = run_reference_fixture().expect("reference simulation");
-    let text = crate::preserves_rail::to_text(&fixture.run.value).expect("run text");
+    let text = crate::codec::to_text(&fixture.run.value).expect("run text");
     let malformed_text = text.replacen("pass", "production-approved", 1);
-    let malformed = crate::preserves_rail::parse_text(&malformed_text).expect("malformed syntax remains valid");
+    let malformed = crate::codec::parse_text(&malformed_text).expect("malformed syntax remains valid");
     let readback_error = parse_run_readback(&malformed).expect_err("unknown decision must deny");
     let mut manifest = fixture.world.admitted.manifest.clone();
     manifest

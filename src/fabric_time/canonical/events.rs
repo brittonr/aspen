@@ -1,7 +1,10 @@
 use super::*;
 
 // r[impl molten.fabric_time.scheduler]
-pub fn scheduler_transition(profile_ref: &str, transition: &super::SchedulerTransition) -> crate::error::Result<Event> {
+pub fn scheduler_transition(
+    profile_ref: &str,
+    transition: &super::SchedulerTransition,
+) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -19,7 +22,7 @@ pub fn scheduler_transition(profile_ref: &str, transition: &super::SchedulerTran
     )
 }
 
-pub fn scheduler_selection(profile_ref: &str, selection: &super::SchedulerSelection) -> crate::error::Result<Event> {
+pub fn scheduler_selection(profile_ref: &str, selection: &super::SchedulerSelection) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -32,7 +35,7 @@ pub fn scheduler_selection(profile_ref: &str, selection: &super::SchedulerSelect
         vec![
             field("occurrence", runnable_key_value(&selection.selected)?),
             field("scheduler-state", scheduler_state_value(&selection.next)?),
-            field("eligible-count", crate::preserves_rail::u64_value(selection.eligible_count)),
+            field("eligible-count", crate::codec::u64_value(selection.eligible_count)),
         ],
         &["choice-recorded", "replay-choice-checked", "concurrency-bounded"],
     )
@@ -43,7 +46,7 @@ pub fn scheduler_cleanup(
     profile_ref: &str,
     state: &super::SchedulerState,
     generation: u64,
-) -> crate::error::Result<Event> {
+) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -54,7 +57,7 @@ pub fn scheduler_cleanup(
             ticks: state.next_terminal_sequence,
         },
         vec![
-            field("cleaned-generation", crate::preserves_rail::u64_value(generation)),
+            field("cleaned-generation", crate::codec::u64_value(generation)),
             field("scheduler-state", scheduler_state_value(state)?),
         ],
         &[
@@ -69,24 +72,24 @@ pub fn scheduler_cleanup(
 // stream position, mode, and generation are evidence-bearing.
 // r[impl molten.fabric_time.entropy]
 // r[impl molten.fabric_time.entropy_capability_evidence]
-pub fn entropy_event(metadata: &super::EntropyEvidenceMetadata) -> crate::error::Result<Event> {
-    crate::preserves_rail::validate_content_ref(&metadata.capability_ref)?;
+pub fn entropy_event(metadata: &super::EntropyEvidenceMetadata) -> crate::failures::Result<Event> {
+    crate::codec::validate_content_ref(&metadata.capability_ref)?;
     let expected_replay = match metadata.mode {
         super::EntropyMode::DeterministicSimulation => super::EntropyReplayClass::RecomputeFromExplicitSeed,
         super::EntropyMode::ProductionCryptographic => super::EntropyReplayClass::SecretInputRequired,
     };
     if metadata.replay_class != expected_replay {
-        return Err(crate::error::Failure::invalid_harness("entropy evidence mode and replay class mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("entropy evidence mode and replay class mismatch"));
     }
     match metadata.mode {
         super::EntropyMode::DeterministicSimulation => {
             let input_ref = metadata.deterministic_input_ref.as_deref().ok_or_else(|| {
-                crate::error::Failure::invalid_harness("deterministic entropy evidence requires an input ref")
+                crate::failures::Failure::invalid_harness("deterministic entropy evidence requires an input ref")
             })?;
-            crate::preserves_rail::validate_content_ref(input_ref)?;
+            crate::codec::validate_content_ref(input_ref)?;
         }
         super::EntropyMode::ProductionCryptographic if metadata.deterministic_input_ref.is_some() => {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "production entropy evidence must not contain a deterministic input ref",
             ));
         }
@@ -102,11 +105,11 @@ pub fn entropy_event(metadata: &super::EntropyEvidenceMetadata) -> crate::error:
             ticks: metadata.end_position_bytes,
         },
         vec![
-            field("purpose", crate::preserves_rail::string(&metadata.purpose)),
-            field("capability-ref", crate::preserves_rail::string(&metadata.capability_ref)),
-            field("start-position-bytes", crate::preserves_rail::u64_value(metadata.start_position_bytes)),
-            field("request-bytes", crate::preserves_rail::u64_value(metadata.request_bytes)),
-            field("replay-class", crate::preserves_rail::string(metadata.replay_class.as_str())),
+            field("purpose", crate::codec::string(&metadata.purpose)),
+            field("capability-ref", crate::codec::string(&metadata.capability_ref)),
+            field("start-position-bytes", crate::codec::u64_value(metadata.start_position_bytes)),
+            field("request-bytes", crate::codec::u64_value(metadata.request_bytes)),
+            field("replay-class", crate::codec::string(metadata.replay_class.as_str())),
             field("deterministic-input-ref", optional_string(metadata.deterministic_input_ref.as_deref())),
         ],
         &[
@@ -119,7 +122,7 @@ pub fn entropy_event(metadata: &super::EntropyEvidenceMetadata) -> crate::error:
 }
 
 // r[impl molten.fabric_time.deadline_lease]
-pub fn deadline_event(profile_ref: &str, decision: &super::DeadlineDecision) -> crate::error::Result<Event> {
+pub fn deadline_event(profile_ref: &str, decision: &super::DeadlineDecision) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -130,15 +133,15 @@ pub fn deadline_event(profile_ref: &str, decision: &super::DeadlineDecision) -> 
             ticks: decision.observed_ticks,
         },
         vec![
-            field("domain", crate::preserves_rail::string(decision.domain.as_str())),
-            field("target-ticks", crate::preserves_rail::u64_value(decision.target_ticks)),
-            field("uncertainty-ticks", crate::preserves_rail::u64_value(decision.uncertainty_ticks)),
+            field("domain", crate::codec::string(decision.domain.as_str())),
+            field("target-ticks", crate::codec::u64_value(decision.target_ticks)),
+            field("uncertainty-ticks", crate::codec::u64_value(decision.uncertainty_ticks)),
         ],
         &["domain-checked", "uncertainty-explicit", "local-decision-only"],
     )
 }
 
-pub fn lease_event(profile_ref: &str, decision: &super::LeaseDecision) -> crate::error::Result<Event> {
+pub fn lease_event(profile_ref: &str, decision: &super::LeaseDecision) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -149,7 +152,7 @@ pub fn lease_event(profile_ref: &str, decision: &super::LeaseDecision) -> crate:
             ticks: 0,
         },
         vec![
-            field("owner-id", crate::preserves_rail::string(&decision.owner_id)),
+            field("owner-id", crate::codec::string(&decision.owner_id)),
             field("fencing-token", optional_u64(decision.fencing_token)),
         ],
         &[
@@ -164,7 +167,7 @@ pub fn clock_anomaly_event(
     profile_ref: &str,
     generation: u64,
     decision: &super::WallClockAnomalyDecision,
-) -> crate::error::Result<Event> {
+) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -175,8 +178,8 @@ pub fn clock_anomaly_event(
             ticks: decision.observed_unix_nanos,
         },
         vec![
-            field("previous-unix-nanos", crate::preserves_rail::u64_value(decision.previous_unix_nanos)),
-            field("delta-nanos", crate::preserves_rail::u64_value(decision.delta_nanos)),
+            field("previous-unix-nanos", crate::codec::u64_value(decision.previous_unix_nanos)),
+            field("delta-nanos", crate::codec::u64_value(decision.delta_nanos)),
         ],
         &["wall-clock-untrusted", "anomaly-classified", "no-global-time-claim"],
     )
@@ -196,21 +199,21 @@ pub struct EventHeader<'a> {
 
 /// A detail-free event. Entropy evidence must bind its capability, so it is built only by
 /// `entropy_event`.
-pub fn named_event(header: EventHeader<'_>) -> crate::error::Result<Event> {
+pub fn named_event(header: EventHeader<'_>) -> crate::failures::Result<Event> {
     if header.kind == EventKind::Entropy {
-        return Err(crate::error::Failure::invalid_harness("entropy events require entropy_event metadata"));
+        return Err(crate::failures::Failure::invalid_harness("entropy events require entropy_event metadata"));
     }
     event(header, Vec::new(), &["explicit-input", "generation-bound", "bounded-evidence"])
 }
 
 // r[impl molten.fabric_time.evidence]
 // r[impl molten.fabric_time.non_claims]
-pub fn run(report: RunReport) -> crate::error::Result<Run> {
+pub fn run(report: RunReport) -> crate::failures::Result<Run> {
     if report.generation == 0 {
-        return Err(crate::error::Failure::invalid_harness("fabric time run generation must be non-zero"));
+        return Err(crate::failures::Failure::invalid_harness("fabric time run generation must be non-zero"));
     }
     if !matches!(report.profile_kind.as_str(), "live" | "deterministic-simulation" | "both") {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported fabric-time profile kind: {}",
             report.profile_kind
         )));
@@ -226,38 +229,38 @@ pub fn run(report: RunReport) -> crate::error::Result<Run> {
     .into_iter()
     .chain(report.evidence_refs.iter())
     {
-        crate::preserves_rail::validate_content_ref(content_ref)?;
+        crate::codec::validate_content_ref(content_ref)?;
     }
     if report.evidence_refs.len() > MAX_RUN_EVIDENCE_REFS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "fabric time run evidence count {} exceeds {}",
             report.evidence_refs.len(),
             MAX_RUN_EVIDENCE_REFS
         )));
     }
     if report.non_claims != super::REQUIRED_TIME_NON_CLAIMS {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "fabric time run must preserve the complete canonical non-claim set",
         ));
     }
-    let value = crate::preserves_rail::record(FABRIC_TIME_RUN_RECORD, vec![
-        crate::preserves_rail::string(super::FABRIC_TIME_RUN_REPORT_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&report.profile_ref)),
-        field("profile-kind", crate::preserves_rail::string(&report.profile_kind)),
-        field("generation", crate::preserves_rail::u64_value(report.generation)),
-        field("initial-state-ref", crate::preserves_rail::string(&report.initial_state_ref)),
-        field("scheduler-trace-ref", crate::preserves_rail::string(&report.scheduler_trace_ref)),
-        field("entropy-trace-ref", crate::preserves_rail::string(&report.entropy_trace_ref)),
-        field("fault-plan-ref", crate::preserves_rail::string(&report.fault_plan_ref)),
-        field("terminal-outcome-ref", crate::preserves_rail::string(&report.terminal_outcome_ref)),
-        field("final-time-ticks", crate::preserves_rail::u64_value(report.final_time_ticks)),
-        field("timer-events", crate::preserves_rail::u64_value(report.timer_events)),
-        field("scheduler-events", crate::preserves_rail::u64_value(report.scheduler_events)),
-        field("entropy-events", crate::preserves_rail::u64_value(report.entropy_events)),
-        field("deadline-lease-events", crate::preserves_rail::u64_value(report.deadline_lease_events)),
-        field("fault-events", crate::preserves_rail::u64_value(report.fault_events)),
-        field("live-clock-observed", crate::preserves_rail::bool_value(report.live_clock_observed)),
-        field("shared-conformance-passed", crate::preserves_rail::bool_value(report.shared_conformance_passed)),
+    let value = crate::codec::record(FABRIC_TIME_RUN_RECORD, vec![
+        crate::codec::string(super::FABRIC_TIME_RUN_REPORT_SCHEMA),
+        field("profile-ref", crate::codec::string(&report.profile_ref)),
+        field("profile-kind", crate::codec::string(&report.profile_kind)),
+        field("generation", crate::codec::u64_value(report.generation)),
+        field("initial-state-ref", crate::codec::string(&report.initial_state_ref)),
+        field("scheduler-trace-ref", crate::codec::string(&report.scheduler_trace_ref)),
+        field("entropy-trace-ref", crate::codec::string(&report.entropy_trace_ref)),
+        field("fault-plan-ref", crate::codec::string(&report.fault_plan_ref)),
+        field("terminal-outcome-ref", crate::codec::string(&report.terminal_outcome_ref)),
+        field("final-time-ticks", crate::codec::u64_value(report.final_time_ticks)),
+        field("timer-events", crate::codec::u64_value(report.timer_events)),
+        field("scheduler-events", crate::codec::u64_value(report.scheduler_events)),
+        field("entropy-events", crate::codec::u64_value(report.entropy_events)),
+        field("deadline-lease-events", crate::codec::u64_value(report.deadline_lease_events)),
+        field("fault-events", crate::codec::u64_value(report.fault_events)),
+        field("live-clock-observed", crate::codec::bool_value(report.live_clock_observed)),
+        field("shared-conformance-passed", crate::codec::bool_value(report.shared_conformance_passed)),
         field("evidence-refs", strings_value(report.evidence_refs.iter().map(String::as_str))),
         field("non-claims", strings_value(report.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
@@ -268,7 +271,7 @@ pub fn run(report: RunReport) -> crate::error::Result<Run> {
             "live-and-simulation-profiles-distinct",
         ]),
     ]);
-    let report_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let report_ref = crate::codec::canonical_hash(&value)?;
     Ok(Run {
         report_ref,
         report,

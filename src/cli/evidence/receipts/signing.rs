@@ -20,12 +20,12 @@ pub(super) struct Verify {
     pub(super) subject_ref: Option<String>,
 }
 
-pub(super) fn run_operator_sign(input: Sign) -> molten::error::Result<()> {
+pub(super) fn run_operator_sign(input: Sign) -> molten::failures::Result<()> {
     let receipt_value = super::io::read_preserves_file(&input.receipt)?;
     let signed = sign(&input, &receipt_value)?;
-    let signed_ref = molten::preserves_rail::canonical_hash(&signed)?;
-    let subject_ref = molten::preserves_rail::canonical_hash(&receipt_value)?;
-    super::io::write_file(&input.out, &molten::preserves_rail::to_text(&signed)?)?;
+    let signed_ref = molten::codec::canonical_hash(&signed)?;
+    let subject_ref = molten::codec::canonical_hash(&receipt_value)?;
+    super::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
     println!(
         "receipts sign ok signed={} subject={} signer={} purpose={} out={} evidence-only=pass",
         signed_ref,
@@ -37,15 +37,15 @@ pub(super) fn run_operator_sign(input: Sign) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn run_test_sign(input: Sign) -> molten::error::Result<()> {
+pub(super) fn run_test_sign(input: Sign) -> molten::failures::Result<()> {
     let receipt_value = super::io::read_preserves_file(&input.receipt)?;
     let signed = sign(&input, &receipt_value)?;
-    super::io::write_file(&input.out, &molten::preserves_rail::to_text(&signed)?)?;
+    super::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
     println!("signed receipt written to {}", input.out.display());
     Ok(())
 }
 
-pub(super) fn run_operator_verify(input: Verify) -> molten::error::Result<()> {
+pub(super) fn run_operator_verify(input: Verify) -> molten::failures::Result<()> {
     let signed_value = super::io::read_preserves_file(&input.signed_receipt)?;
     super::ensure_keyring_selector_has_ledger(
         input.key_ledger.as_deref(),
@@ -54,9 +54,9 @@ pub(super) fn run_operator_verify(input: Verify) -> molten::error::Result<()> {
     )?;
     if let Some(ledger) = input.key_ledger {
         let keyring = super::load_signed_receipt_keyring(&ledger)?;
-        let verified = molten::evidence::verify_signed_receipt_with_keyring_policy(
+        let verified = molten::proofs::verify_signed_receipt_with_keyring_policy(
             &signed_value,
-            &molten::evidence::VerifySignedReceiptKeyringPolicy {
+            &molten::proofs::VerifySignedReceiptKeyringPolicy {
                 required_purpose: &input.purpose,
                 trust_root: &input.trust_root,
                 expected_signer: input.signer.as_deref(),
@@ -77,9 +77,9 @@ pub(super) fn run_operator_verify(input: Verify) -> molten::error::Result<()> {
             verified.key_id
         );
     } else {
-        let verified = molten::evidence::verify_signed_receipt_with_policy(
+        let verified = molten::proofs::verify_signed_receipt_with_policy(
             &signed_value,
-            &molten::evidence::VerifySignedReceiptPolicy {
+            &molten::proofs::VerifySignedReceiptPolicy {
                 required_purpose: &input.purpose,
                 trust_root: &input.trust_root,
                 key: &input.key,
@@ -95,7 +95,7 @@ pub(super) fn run_operator_verify(input: Verify) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn run_test_verify(input: Verify) -> molten::error::Result<()> {
+pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
     let signed_value = super::io::read_preserves_file(&input.signed_receipt)?;
     super::ensure_keyring_selector_has_ledger(
         input.key_ledger.as_deref(),
@@ -104,9 +104,9 @@ pub(super) fn run_test_verify(input: Verify) -> molten::error::Result<()> {
     )?;
     if let Some(ledger) = input.key_ledger {
         let keyring = super::load_signed_receipt_keyring(&ledger)?;
-        let verified = molten::evidence::verify_signed_receipt_with_keyring_policy(
+        let verified = molten::proofs::verify_signed_receipt_with_keyring_policy(
             &signed_value,
-            &molten::evidence::VerifySignedReceiptKeyringPolicy {
+            &molten::proofs::VerifySignedReceiptKeyringPolicy {
                 required_purpose: &input.purpose,
                 trust_root: &input.trust_root,
                 expected_signer: input.signer.as_deref(),
@@ -127,9 +127,9 @@ pub(super) fn run_test_verify(input: Verify) -> molten::error::Result<()> {
             verified.key_id
         );
     } else {
-        let verified = molten::evidence::verify_signed_receipt_with_policy(
+        let verified = molten::proofs::verify_signed_receipt_with_policy(
             &signed_value,
-            &molten::evidence::VerifySignedReceiptPolicy {
+            &molten::proofs::VerifySignedReceiptPolicy {
                 required_purpose: &input.purpose,
                 trust_root: &input.trust_root,
                 key: &input.key,
@@ -145,8 +145,8 @@ pub(super) fn run_test_verify(input: Verify) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn sign(input: &Sign, receipt: &preserves::IOValue) -> molten::error::Result<preserves::IOValue> {
-    molten::evidence::sign_receipt(&molten::evidence::SignReceiptInput {
+fn sign(input: &Sign, receipt: &preserves::IOValue) -> molten::failures::Result<preserves::IOValue> {
+    molten::proofs::sign_receipt(&molten::proofs::SignReceiptInput {
         receipt,
         signer: &input.signer,
         purpose: &input.purpose,

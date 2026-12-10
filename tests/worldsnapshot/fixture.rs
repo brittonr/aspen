@@ -1,5 +1,5 @@
 fn reference(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn command(args: &[&str]) -> FixtureResult<std::process::Output> {
@@ -100,9 +100,9 @@ impl Fixture {
 
 fn provision_identity(root: &molten::node_state::DirectoryRoot) -> FixtureResult<()> {
     for name in ["config.preserves", "identity.preserves"] {
-        let bytes = molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record(
+        let bytes = molten::codec::canonical_bytes(&molten::codec::record(
             "explicit-experimental-snapshot-node-v1",
-            vec![molten::preserves_rail::string(name)],
+            vec![molten::codec::string(name)],
         ))?;
         root.write(&molten::node_state::RelativePath::parse(name)?, &bytes)?;
     }
@@ -110,15 +110,15 @@ fn provision_identity(root: &molten::node_state::DirectoryRoot) -> FixtureResult
 }
 
 fn initial_image() -> FixtureResult<molten::world_snapshot::LogicalRuntimeImage> {
-    let mut runtime = molten::runtime::RuntimeState::new(91);
-    let value = molten::runtime::RuntimeValue::string("pending");
+    let mut runtime = molten::engine::RuntimeState::new(91);
+    let value = molten::engine::RuntimeValue::string("pending");
     let mut history = Vec::with_capacity(4096);
     for step in [
-        molten::runtime::RuntimeStep::Send { from: "producer".into(), to: "consumer".into(), body: value.clone() },
-        molten::runtime::RuntimeStep::Assert { actor: "producer".into(), value: value.clone() },
-        molten::runtime::RuntimeStep::Observe { actor: "consumer".into(), pattern: value },
-        molten::runtime::RuntimeStep::Clock { actor: "producer".into() },
-        molten::runtime::RuntimeStep::Random { actor: "producer".into(), upper: 97 },
+        molten::engine::RuntimeStep::Send { from: "producer".into(), to: "consumer".into(), body: value.clone() },
+        molten::engine::RuntimeStep::Assert { actor: "producer".into(), value: value.clone() },
+        molten::engine::RuntimeStep::Observe { actor: "consumer".into(), pattern: value },
+        molten::engine::RuntimeStep::Clock { actor: "producer".into() },
+        molten::engine::RuntimeStep::Random { actor: "producer".into(), upper: 97 },
     ] {
         let events = runtime.apply_step(&step);
         if events.len() > 4095 - history.len() {
@@ -126,7 +126,7 @@ fn initial_image() -> FixtureResult<molten::world_snapshot::LogicalRuntimeImage>
         }
         history.extend(events.iter().map(|event| event.to_value()));
     }
-    let unresolved = runtime.begin_effect_for_step(&molten::runtime::RuntimeStep::Clock { actor: "producer".into() })?
+    let unresolved = runtime.begin_effect_for_step(&molten::engine::RuntimeStep::Clock { actor: "producer".into() })?
         .ok_or("fixture clock effect was not prepared")?;
     history.push(unresolved.to_value());
     Ok(molten::world_snapshot::LogicalRuntimeImage {

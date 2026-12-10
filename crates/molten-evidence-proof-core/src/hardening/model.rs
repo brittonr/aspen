@@ -62,7 +62,7 @@ pub struct EvidenceMatrixExemptionInput {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvidenceMatrixInput {
-    pub requirements: Vec<crate::traceability::RequirementInput>,
+    pub requirements: Vec<crate::conformance::RequirementInput>,
     pub entries: Vec<EvidenceMatrixEntryInput>,
     pub exemptions: Vec<EvidenceMatrixExemptionInput>,
 }

@@ -1,16 +1,16 @@
 use super::*;
 
 // r[impl molten.testing.receipt_first_cluster_harness.run_artifact_directory]
-pub fn verify_run_directory(run_directory: &std::path::Path) -> crate::error::Result<RunDirectoryVerification> {
+pub fn verify_run_directory(run_directory: &std::path::Path) -> crate::failures::Result<RunDirectoryVerification> {
     use std::io::Read as _;
 
     let index_path = run_directory.join(RUN_INDEX_FILE);
     let mut index_text = String::new();
     std::fs::File::open(&index_path)
-        .map_err(crate::error::Failure::from)?
+        .map_err(crate::failures::Failure::from)?
         .take(MAX_RUN_INDEX_BYTES as u64 + 1)
         .read_to_string(&mut index_text)
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     let entries = parse_run_index(&index_text)?;
     let index_ref = content_ref_for_text(TEXT_ARTIFACT_DOMAIN, &index_text);
     let mut assessment = assess_indexed_run_directory(run_directory, &entries);
@@ -39,9 +39,9 @@ pub fn verify_run_directory(run_directory: &std::path::Path) -> crate::error::Re
     })
 }
 
-pub(super) fn validate_execution_input(input: &ExecutionInput) -> crate::error::Result<()> {
+pub(super) fn validate_execution_input(input: &ExecutionInput) -> crate::failures::Result<()> {
     if input.child_timeout_ms == 0 || input.child_timeout_ms > MAX_CLUSTER_CHILD_TIMEOUT_MS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster child timeout must be between 1 and {MAX_CLUSTER_CHILD_TIMEOUT_MS} milliseconds"
         )));
     }
@@ -52,32 +52,34 @@ pub(super) fn validate_execution_input(input: &ExecutionInput) -> crate::error::
         ("node binary", &input.node_binary),
     ] {
         if path.as_os_str().is_empty() {
-            return Err(crate::error::Failure::invalid_harness(format!("cluster harness requires explicit {label}")));
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "cluster harness requires explicit {label}"
+            )));
         }
     }
     if input.state_root == input.output_directory
         || input.state_root.starts_with(&input.output_directory)
         || input.output_directory.starts_with(&input.state_root)
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cluster harness state root and output directory must be isolated",
         ));
     }
     Ok(())
 }
 
-pub(super) fn prepare_output_roots(input: &ExecutionInput) -> crate::error::Result<()> {
+pub(super) fn prepare_output_roots(input: &ExecutionInput) -> crate::failures::Result<()> {
     for path in [&input.state_root, &input.output_directory] {
         if path.exists() {
             if !input.force {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "cluster harness path already exists: {}; pass --force to replace it",
                     path.display()
                 )));
             }
-            std::fs::remove_dir_all(path).map_err(crate::error::Failure::from)?;
+            std::fs::remove_dir_all(path).map_err(crate::failures::Failure::from)?;
         }
-        std::fs::create_dir_all(path).map_err(crate::error::Failure::from)?;
+        std::fs::create_dir_all(path).map_err(crate::failures::Failure::from)?;
     }
     Ok(())
 }
@@ -137,7 +139,7 @@ pub(super) fn execute_phase_for_nodes<F>(
     executions: &mut impl crate::bounded::VecSink<ChildExecution>,
     artifacts: &mut impl crate::bounded::VecSink<PreparedArtifact>,
     arguments: F,
-) -> crate::error::Result<bool>
+) -> crate::failures::Result<bool>
 where
     F: Fn(&crate::cluster::NodePlan) -> Vec<std::ffi::OsString>,
 {
@@ -162,7 +164,7 @@ pub(super) fn execute_phase_for_nodes_reverse<F>(
     executions: &mut impl crate::bounded::VecSink<ChildExecution>,
     artifacts: &mut impl crate::bounded::VecSink<PreparedArtifact>,
     arguments: F,
-) -> crate::error::Result<bool>
+) -> crate::failures::Result<bool>
 where
     F: Fn(&crate::cluster::NodePlan) -> Vec<std::ffi::OsString>,
 {
@@ -187,7 +189,7 @@ pub(super) fn execute_child(
     node: &crate::cluster::NodePlan,
     phase: &str,
     arguments: Vec<std::ffi::OsString>,
-) -> crate::error::Result<ChildExecution> {
+) -> crate::failures::Result<ChildExecution> {
     let mut command = std::process::Command::new(&input.node_binary);
     command.args(&arguments).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
     let mut child = match command.spawn() {

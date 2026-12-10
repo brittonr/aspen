@@ -4,38 +4,38 @@ pub(super) fn encode(work: &super::super::Work) -> preserves::IOValue {
         .claim
         .as_ref()
         .map(|claim| {
-            crate::preserves_rail::record("host-claim-v1", vec![
-                crate::preserves_rail::string(&claim.claim_ref),
-                crate::preserves_rail::u64_value(claim.generation.get()),
-                crate::preserves_rail::u64_value(claim.incarnation.get()),
+            crate::codec::record("host-claim-v1", vec![
+                crate::codec::string(&claim.claim_ref),
+                crate::codec::u64_value(claim.generation.get()),
+                crate::codec::u64_value(claim.incarnation.get()),
             ])
         })
         .into_iter()
         .collect();
-    crate::preserves_rail::record("host-work-v1", vec![
-        crate::preserves_rail::string(&work.member),
-        crate::preserves_rail::string(&presentation.work_ref),
-        crate::preserves_rail::string(presentation.class.as_str()),
-        crate::preserves_rail::u64_value(presentation.generation.get()),
-        crate::preserves_rail::u64_value(presentation.incarnation.get()),
-        crate::preserves_rail::string(&work.payload.value_ref),
-        crate::preserves_rail::sequence(
-            work.payload.bytes.iter().map(|byte| crate::preserves_rail::u64_value(u64::from(*byte))).collect(),
+    crate::codec::record("host-work-v1", vec![
+        crate::codec::string(&work.member),
+        crate::codec::string(&presentation.work_ref),
+        crate::codec::string(presentation.class.as_str()),
+        crate::codec::u64_value(presentation.generation.get()),
+        crate::codec::u64_value(presentation.incarnation.get()),
+        crate::codec::string(&work.payload.value_ref),
+        crate::codec::sequence(
+            work.payload.bytes.iter().map(|byte| crate::codec::u64_value(u64::from(*byte))).collect(),
         ),
-        crate::preserves_rail::sequence(claim),
-        crate::preserves_rail::string(match work.state {
+        crate::codec::sequence(claim),
+        crate::codec::string(match work.state {
             super::super::WorkState::Pending => "pending",
             super::super::WorkState::Claimed => "claimed",
             super::super::WorkState::Unknown => "unknown",
             super::super::WorkState::Completed => "completed",
         }),
         super::optional(work.receipt_ref.as_deref()),
-        crate::preserves_rail::sequence(work.migrations.iter().map(encode_migration).collect()),
+        crate::codec::sequence(work.migrations.iter().map(encode_migration).collect()),
     ])
 }
 
-pub(super) fn decode(value: &preserves::IOValue) -> crate::error::Result<super::super::Work> {
-    let fields = crate::preserves_rail::simple_record_fields(value, "host-work-v1", 11)?;
+pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<super::super::Work> {
+    let fields = crate::codec::simple_record_fields(value, "host-work-v1", 11)?;
     let class = match super::text(&fields[2])?.as_str() {
         "runtime-local" => crate::system_extension::WorkClass::RuntimeLocal,
         "durable" => crate::system_extension::WorkClass::Durable,
@@ -46,13 +46,13 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::error::Result<super::
         .map(|value| {
             u8::try_from(super::number(value)?).map_err(|_| super::super::invalid("invalid hosted payload byte"))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let claims = super::sequence(&fields[7], 1)?;
     let claim = claims
         .first()
-        .map(|value| -> crate::error::Result<crate::system_extension::DeliveryClaim> {
-            let value = crate::preserves_rail::value_to_iovalue(value);
-            let fields = crate::preserves_rail::simple_record_fields(&value, "host-claim-v1", 3)?;
+        .map(|value| -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
+            let value = crate::codec::value_to_iovalue(value);
+            let fields = crate::codec::simple_record_fields(&value, "host-claim-v1", 3)?;
             Ok(crate::system_extension::DeliveryClaim {
                 claim_ref: super::reference(&fields[0])?,
                 class: crate::system_extension::WorkClass::Durable,
@@ -86,24 +86,26 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::error::Result<super::
         migrations: super::sequence(&fields[10], super::super::MAX_HOST_WORK_MIGRATIONS)?
             .iter()
             .map(decode_migration)
-            .collect::<crate::error::Result<Vec<_>>>()?,
+            .collect::<crate::failures::Result<Vec<_>>>()?,
     })
 }
 
 fn encode_migration(migration: &super::super::WorkMigration) -> preserves::IOValue {
-    crate::preserves_rail::record("host-work-migration-v1", vec![
-        crate::preserves_rail::string(&migration.source.work_ref),
-        crate::preserves_rail::u64_value(migration.source.generation.get()),
-        crate::preserves_rail::u64_value(migration.source.incarnation.get()),
-        crate::preserves_rail::string(&migration.source_payload_ref),
-        crate::preserves_rail::string(&migration.migration_ref),
-        crate::preserves_rail::string(&migration.admission_ref),
+    crate::codec::record("host-work-migration-v1", vec![
+        crate::codec::string(&migration.source.work_ref),
+        crate::codec::u64_value(migration.source.generation.get()),
+        crate::codec::u64_value(migration.source.incarnation.get()),
+        crate::codec::string(&migration.source_payload_ref),
+        crate::codec::string(&migration.migration_ref),
+        crate::codec::string(&migration.admission_ref),
     ])
 }
 
-fn decode_migration(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<super::super::WorkMigration> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "host-work-migration-v1", 6)?;
+fn decode_migration(
+    value: &preserves::Value<preserves::IOValue>,
+) -> crate::failures::Result<super::super::WorkMigration> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "host-work-migration-v1", 6)?;
     Ok(super::super::WorkMigration {
         source: crate::system_extension::WorkPresentation {
             work_ref: super::reference(&fields[0])?,

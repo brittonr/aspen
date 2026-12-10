@@ -78,7 +78,7 @@ pub struct CanonicalCommitReceipt {
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result<CanonicalCommitReceipt> {
+pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Result<CanonicalCommitReceipt> {
     if receipt.actor_key_ref.is_empty()
         || receipt.request_ref.is_empty()
         || receipt.operation_ref.is_empty()
@@ -92,7 +92,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
         || receipt.claims_runtime_survival
         || receipt.non_claims != required_addressable_actor_non_claims()
     {
-        return Err(crate::error::Failure::invalid_harness("addressable actor receipt is invalid"));
+        return Err(crate::failures::Failure::invalid_harness("addressable actor receipt is invalid"));
     }
     let effect_observations = receipt
         .effect_observations
@@ -129,9 +129,9 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
         field("claims-runtime-survival", boolean(receipt.claims_runtime_survival)),
         field("non-claims", sequence(receipt.non_claims.iter().map(string).collect())),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_ACTOR_RECEIPT_BYTES {
-        return Err(crate::error::Failure::invalid_harness("addressable actor receipt exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("addressable actor receipt exceeds its byte bound"));
     }
     Ok(CanonicalCommitReceipt {
         receipt_ref: hash_bytes(ACTOR_RECEIPT_DOMAIN, &bytes),
@@ -141,9 +141,11 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
     })
 }
 
-pub fn identify_canonical_status(status: &ActorStatus) -> crate::error::Result<String> {
+pub fn identify_canonical_status(status: &ActorStatus) -> crate::failures::Result<String> {
     if status.payloads_rendered || status.authorizes_mutation {
-        return Err(crate::error::Failure::invalid_harness("addressable actor status exceeds its authority boundary"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "addressable actor status exceeds its authority boundary",
+        ));
     }
     let value = record(ACTOR_STATUS_RECORD, vec![
         field("schema", string(&status.schema)),
@@ -167,9 +169,9 @@ pub fn identify_canonical_status(status: &ActorStatus) -> crate::error::Result<S
         field("payloads-rendered", boolean(status.payloads_rendered)),
         field("authorizes-mutation", boolean(status.authorizes_mutation)),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_ACTOR_STATUS_BYTES {
-        return Err(crate::error::Failure::invalid_harness("addressable actor status exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("addressable actor status exceeds its byte bound"));
     }
     Ok(hash_bytes(ACTOR_STATUS_DOMAIN, &bytes))
 }
@@ -193,15 +195,15 @@ fn boolean(value: bool) -> preserves::IOValue {
 }
 
 fn number(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -209,5 +211,5 @@ fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

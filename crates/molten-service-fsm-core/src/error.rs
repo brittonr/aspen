@@ -21,7 +21,7 @@ pub enum ServiceFsmError {
     /// A collection or count bound denial.
     Bound(molten_preserves_core::bounded::BoundError),
     /// A dataspace kernel denial, kept with its own class and message.
-    Dataspace(molten_dataspace_core::error::DataspaceError),
+    Dataspace(molten_dataspace_core::denial::DataspaceError),
     /// A string that is not a canonical `blake3:` content reference.
     ContentRef {
         value: String,
@@ -117,8 +117,8 @@ impl From<molten_preserves_core::bounded::BoundError> for ServiceFsmError {
     }
 }
 
-impl From<molten_dataspace_core::error::DataspaceError> for ServiceFsmError {
-    fn from(error: molten_dataspace_core::error::DataspaceError) -> Self {
+impl From<molten_dataspace_core::denial::DataspaceError> for ServiceFsmError {
+    fn from(error: molten_dataspace_core::denial::DataspaceError) -> Self {
         Self::Dataspace(error)
     }
 }

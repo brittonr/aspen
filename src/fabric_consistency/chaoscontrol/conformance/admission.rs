@@ -110,13 +110,13 @@ impl chaoscontrol_smr::observation::guest::MultiNodeGuestIntake for Intake<'_> {
 /// Versioned typed-JSON payload inside a canonical packed Preserves record.
 /// This is a Molten identity, never a substitute for a producer-domain reference.
 pub fn artifact_ref<T: serde::Serialize>(label: &'static str, value: &T) -> Result<String, ImportIssue> {
-    crate::preserves_rail::canonical_hash(&typed_artifact(label, value)?).map_err(|_| ImportIssue::Bounds)
+    crate::codec::canonical_hash(&typed_artifact(label, value)?).map_err(|_| ImportIssue::Bounds)
 }
 
 fn typed_artifact<T: serde::Serialize>(label: &'static str, value: &T) -> Result<preserves::IOValue, ImportIssue> {
     bounds::encoded(value, MAX_BUNDLE_BYTES)?;
     let json = serde_json::to_string(value).map_err(|_| ImportIssue::Decode)?;
-    Ok(crate::preserves_rail::record(label, vec![crate::preserves_rail::string(json)]))
+    Ok(crate::codec::record(label, vec![crate::codec::string(json)]))
 }
 
 /// The same bounded, tree-free JSON scan, shared with the guest-execution importer.
@@ -128,9 +128,9 @@ pub fn operation_ref(client_session: &str, sequence: u64) -> Result<String, Impo
     if client_session.is_empty() || client_session.len() > 256 || sequence == 0 {
         return Err(ImportIssue::Policy);
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-chaoscontrol-operation-v1", vec![
-        crate::preserves_rail::string(client_session),
-        crate::preserves_rail::string(sequence.to_string()),
+    crate::codec::canonical_hash(&crate::codec::record("molten-chaoscontrol-operation-v1", vec![
+        crate::codec::string(client_session),
+        crate::codec::string(sequence.to_string()),
     ]))
     .map_err(|_| ImportIssue::Bounds)
 }

@@ -21,7 +21,7 @@ fn values_interoperate_at_integer_and_hash_boundaries() {
             });
         }
         let value = crate::system_extension::NativeCallbackValue {
-            value_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+            value_ref: crate::codec::content_ref_from_bytes(&bytes),
             bytes: bytes.clone(),
         };
         let expected = crate::system_extension::MaterializedCallbackOutcome {
@@ -109,12 +109,12 @@ fn distinct_output_and_state_keep_their_own_identity() {
 
 fn callback_envelope(callback: crate::system_extension::CallbackKind) -> Vec<u8> {
     let materialize = |bytes: &[u8]| crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
+        value_ref: crate::codec::content_ref_from_bytes(bytes),
         bytes: bytes.to_vec(),
     };
     let payload = materialize(b"payload");
     let state = materialize(b"state");
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"context");
+    let reference = crate::codec::content_ref_from_bytes(b"context");
     let context = crate::system_extension::CallbackContext {
         manifest_ref: reference.clone(),
         executable_ref: reference.clone(),

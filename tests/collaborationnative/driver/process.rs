@@ -68,13 +68,13 @@ impl Control {
         operation: preserves::IOValue,
     ) -> crate::producer::Result<(bool, String)> {
         use std::io::Write;
-        let request = molten::preserves_rail::record("node-service-host-control-v1", vec![
-            molten::preserves_rail::string(mode),
-            molten::preserves_rail::string(command),
-            molten::preserves_rail::u64_value(tick),
+        let request = molten::codec::record("node-service-host-control-v1", vec![
+            molten::codec::string(mode),
+            molten::codec::string(command),
+            molten::codec::u64_value(tick),
             operation,
         ]);
-        let text = molten::preserves_rail::to_text(&request)?;
+        let text = molten::codec::to_text(&request)?;
         if text.len() > MAX_FRAME_BYTES {
             return Err("retained control request exceeds frame bound".into());
         }
@@ -99,23 +99,23 @@ impl Control {
 }
 
 fn response_value(response: &str, command: &str, tick: u64, mode: &str) -> crate::producer::Result<(bool, String)> {
-    let parsed = molten::preserves_rail::parse_text(response)?;
+    let parsed = molten::codec::parse_text(response)?;
     if response.trim_start().starts_with("<node-service-host-control-error-v1") {
-        let fields = molten::preserves_rail::simple_record_fields(&parsed, "node-service-host-control-error-v1", 3)?;
+        let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-control-error-v1", 3)?;
         if super::operations::wire::text(&fields[0])? != command || super::operations::wire::number(&fields[1])? != tick
         {
             return Err("retained control error identity mismatch".into());
         }
         return Ok((false, super::operations::wire::text(&fields[2])?));
     }
-    let fields = molten::preserves_rail::simple_record_fields(&parsed, "node-service-host-control-result-v1", 4)?;
+    let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-control-result-v1", 4)?;
     if super::operations::wire::text(&fields[0])? != mode
         || super::operations::wire::text(&fields[1])? != command
         || super::operations::wire::number(&fields[2])? != tick
     {
         return Err("retained control result identity mismatch".into());
     }
-    Ok((true, molten::preserves_rail::to_text(&molten::preserves_rail::value_to_iovalue(&fields[3]))?))
+    Ok((true, molten::codec::to_text(&molten::codec::value_to_iovalue(&fields[3]))?))
 }
 
 fn spool(
@@ -195,7 +195,7 @@ pub(super) fn invoke(
         if bytes.len() > 1_048_576 {
             return Err("packed operation exceeds 1 MiB".into());
         }
-        let operation = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
+        let operation = molten::codec::parse_canonical_bytes(&bytes)?;
         return control.invoke(command, tick, mode, operation);
     }
     let mut process = std::process::Command::new(host.signed_main);

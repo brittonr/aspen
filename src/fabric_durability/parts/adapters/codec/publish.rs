@@ -102,7 +102,7 @@ fn publish_snapshot_payload(
     source: &PublicationSource,
     content_ref: &str,
     bytes: &[u8],
-) -> crate::error::Result<(SnapshotPublicationObservation, Option<String>)> {
+) -> crate::failures::Result<(SnapshotPublicationObservation, Option<String>)> {
     let stem = snapshot_file_stem(content_ref)?;
     root.root().create_dir_all(&crate::local_store::Locator::parse(SNAPSHOT_DIRECTORY)?)?;
     // A readable descriptor, opened relative to the store capability without
@@ -178,7 +178,7 @@ impl RedbDurableStateAdapter {
         request: &SnapshotRequest,
         bytes: &[u8],
         transition: DurableTransition,
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         let (observation, failure) =
             publish_snapshot_payload(&self.root, &self.publication, &request.content_ref, bytes)?;
         match snapshot_metadata_decision(observation) {
@@ -186,20 +186,20 @@ impl RedbDurableStateAdapter {
             SnapshotMetadataDecision::VerifyExistingThenCommit => {
                 if !snapshot_payload_matches(&self.root, &request.content_ref) {
                     self.health = health_after(self.health, PersistenceClassification::CorruptOrInconsistent);
-                    return Err(crate::error::Failure::invalid_harness(
+                    return Err(crate::failures::Failure::invalid_harness(
                         "existing snapshot payload does not match its content identity",
                     ));
                 }
             }
             SnapshotMetadataDecision::Abandon => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "snapshot payload publication did not commit: {}",
                     failure.unwrap_or_default()
                 )));
             }
             SnapshotMetadataDecision::QuarantineUntilReconciled => {
                 self.health = health_after(self.health, PersistenceClassification::OutcomeUnknown);
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "snapshot payload committed with unknown durability; metadata withheld until reconciliation",
                 ));
             }

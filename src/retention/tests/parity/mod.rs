@@ -1,7 +1,7 @@
 //! Byte parity of every canonical retention artifact across the kernel extraction.
 //!
 //! The scenario below writes and derives each artifact kind once through the public
-//! `molten::retention` API. The expected list was captured from the pre-extraction root code, so
+//! `molten::custody` API. The expected list was captured from the pre-extraction root code, so
 //! a ref drift in any record encoder, any diagnostic text embedded in a record, or the stored text
 //! rendering fails this test.
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
@@ -9,7 +9,7 @@
 mod flow;
 mod review;
 
-use crate::retention::*;
+use crate::custody::*;
 
 fn scratch(name: &str) -> std::path::PathBuf {
     crate::test_support::cleanup_stale_molten_temp_dirs();
@@ -27,11 +27,11 @@ fn stored_text(root: &std::path::Path, directory: &str, reference: &str) -> Stri
 }
 
 fn text_ref(text: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(text.as_bytes())
+    crate::codec::content_ref_from_bytes(text.as_bytes())
 }
 
 fn summary_ref(text: &str) -> String {
-    let value = crate::preserves_rail::parse_text(text).expect("parse stored artifact");
+    let value = crate::codec::parse_text(text).expect("parse stored artifact");
     text_ref(&summary(&value).expect("summarize stored artifact"))
 }
 
@@ -54,7 +54,7 @@ impl Ledger {
 
 fn holds(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) {
     let class = flow::class_value();
-    ledger.note("class", &crate::preserves_rail::canonical_hash(&class).expect("class ref"));
+    ledger.note("class", &crate::codec::canonical_hash(&class).expect("class ref"));
     ledger.note("class-summary", &text_ref(&summary(&class).expect("class summary")));
     let pinned = flow::pin(root, seed, "chunk");
     ledger.note_stored(root, "pin", "pins", &pinned.pin.pin_ref);
@@ -140,7 +140,7 @@ fn peer(root: &std::path::Path, seed: &flow::Seed, ledger: &mut Ledger) -> Strin
 fn sweep(root: &std::path::Path, seed: &flow::Seed, clearance_ref: String, ledger: &mut Ledger) {
     let evidence = flow::evidence(seed, vec![clearance_ref]);
     let summary_value = destructive_evidence_value(&evidence).expect("evidence summary");
-    ledger.note("evidence-summary", &crate::preserves_rail::canonical_hash(&summary_value).expect("summary ref"));
+    ledger.note("evidence-summary", &crate::codec::canonical_hash(&summary_value).expect("summary ref"));
     let plan = flow::plan(root, seed, &evidence);
     ledger.note_stored(root, "plan", "gc-plans", &plan.plan_ref);
     let apply = apply_gc_plan(GcApplyFromPlanInput {

@@ -12,15 +12,16 @@ pub struct HostAdmission {
 }
 
 impl HostAdmission {
-    pub fn validate(&self) -> crate::error::Result<()> {
-        super::super::profile::admit(&self.profile)
-            .map_err(|issue| crate::error::Failure::invalid_harness(format!("invalid registry workload: {issue:?}")))?;
+    pub fn validate(&self) -> crate::failures::Result<()> {
+        super::super::profile::admit(&self.profile).map_err(|issue| {
+            crate::failures::Failure::invalid_harness(format!("invalid registry workload: {issue:?}"))
+        })?;
         if self.run_id.is_empty()
             || self.run_id.len() > 256
             || self.endpoint.port() == 0
             || !(1..=MAX_CONCURRENT_CONNECTIONS).contains(&self.max_connections)
         {
-            return Err(crate::error::Failure::invalid_harness("invalid bounded public registry host admission"));
+            return Err(crate::failures::Failure::invalid_harness("invalid bounded public registry host admission"));
         }
         let distinct_peers = self.peers.values().collect::<std::collections::BTreeSet<_>>().len();
         if crate::fabric_consistency::raft::admitted_voter_count(self.peers.len()).is_none()
@@ -29,7 +30,7 @@ impl HostAdmission {
             || self.profile.endpoints.iter().cloned().collect::<std::collections::BTreeSet<_>>()
                 != self.peers.values().map(ToString::to_string).collect()
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "registry public endpoints do not match an exact three- or five-voter profile",
             ));
         }
@@ -55,18 +56,18 @@ pub struct Host {
 /// the serve loop, a public operation, its wait, or a forwarded exchange.
 // r[impl molten.consensus.reliability_replay_and_failstop]
 #[derive(Debug, Default)]
-pub(super) struct FailStop(Option<crate::error::Failure>);
+pub(super) struct FailStop(Option<crate::failures::Failure>);
 
 impl FailStop {
     /// `Applied` continues; `Denied` is an error its caller answers; `Failed` latches fail-stop.
     pub(super) fn settle(
         &mut self,
         outcome: crate::fabric_consistency::raft::ReplicaExecutionOutcome,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         match outcome {
             crate::fabric_consistency::raft::ReplicaExecutionOutcome::Applied(_) => Ok(()),
             crate::fabric_consistency::raft::ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-                Err(crate::error::Failure::invalid_harness(diagnostic))
+                Err(crate::failures::Failure::invalid_harness(diagnostic))
             }
             crate::fabric_consistency::raft::ReplicaExecutionOutcome::Failed(failed) => {
                 Err(self.latch(quarantined(&failed.diagnostic)))
@@ -75,21 +76,21 @@ impl FailStop {
     }
 
     /// Latch `failure` unless an earlier one is latched, returning the latched failure.
-    pub(super) fn latch(&mut self, failure: crate::error::Failure) -> crate::error::Failure {
+    pub(super) fn latch(&mut self, failure: crate::failures::Failure) -> crate::failures::Failure {
         self.0.get_or_insert(failure).clone()
     }
 
-    pub(super) fn latched(&self) -> Option<&crate::error::Failure> {
+    pub(super) fn latched(&self) -> Option<&crate::failures::Failure> {
         self.0.as_ref()
     }
 
-    pub(super) fn take(&mut self) -> Option<crate::error::Failure> {
+    pub(super) fn take(&mut self) -> Option<crate::failures::Failure> {
         self.0.take()
     }
 }
 
-fn quarantined(diagnostic: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("replica quarantined; host fail-stops: {diagnostic}"))
+fn quarantined(diagnostic: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("replica quarantined; host fail-stops: {diagnostic}"))
 }
 
 /// The response that ends a public operation once the replica handled its proposal or read, or
@@ -182,7 +183,7 @@ impl Host {
             recovery_rounds: 0,
         }
     }
-    pub fn observation(&self) -> crate::error::Result<super::diagnostics::HostObservation> {
+    pub fn observation(&self) -> crate::failures::Result<super::diagnostics::HostObservation> {
         super::diagnostics::observe(&self.replica, &self.context.source_gate, self.admission.endpoint)
     }
 
@@ -225,7 +226,7 @@ impl Host {
     pub(super) async fn apply(
         &mut self,
         event: crate::fabric_consistency::raft::ReplicaEvent,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.context.require_current("serve")?;
         let outcome = self.replica.handle_event(event).await;
         self.fail_stop.settle(outcome)?;
@@ -236,7 +237,7 @@ impl Host {
     /// threshold, so the log keeps room for new proposals. A denied or failed snapshot latches the
     /// same fail-stop as any other failed replica effect.
     // r[impl molten.consensus.snapshot_threshold]
-    async fn snapshot_if_due(&mut self) -> crate::error::Result<()> {
+    async fn snapshot_if_due(&mut self) -> crate::failures::Result<()> {
         if !crate::fabric_consistency::raft::is_snapshot_due(self.replica.state()) {
             return Ok(());
         }
@@ -252,23 +253,23 @@ impl Host {
 #[cfg(test)]
 pub(super) async fn receive(
     stream: &mut tokio::net::TcpStream,
-) -> crate::error::Result<super::super::protocol::Request> {
+) -> crate::failures::Result<super::super::protocol::Request> {
     parse_request(&read_frame(stream).await?)
 }
 
 /// Read one newline-terminated public request frame of bounded size.
-async fn read_frame(stream: &mut tokio::net::TcpStream) -> crate::error::Result<Vec<u8>> {
+async fn read_frame(stream: &mut tokio::net::TcpStream) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut reader = tokio::io::BufReader::new(stream).take(super::super::protocol::MAX_FRAME_BYTES + 1);
     reader.read_until(b'\n', &mut bytes).await.map_err(io_error)?;
     if bytes.len() as u64 > super::super::protocol::MAX_FRAME_BYTES || bytes.last() != Some(&b'\n') {
-        return Err(crate::error::Failure::invalid_harness("invalid bounded public request frame"));
+        return Err(crate::failures::Failure::invalid_harness("invalid bounded public request frame"));
     }
     Ok(bytes)
 }
 
-fn parse_request(frame: &[u8]) -> crate::error::Result<super::super::protocol::Request> {
-    serde_json::from_slice(frame).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))
+fn parse_request(frame: &[u8]) -> crate::failures::Result<super::super::protocol::Request> {
+    serde_json::from_slice(frame).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))
 }
 
 fn success(request: &super::super::protocol::Request, value: serde_json::Value) -> super::super::protocol::Response {
@@ -282,8 +283,8 @@ fn denied(request: &super::super::protocol::Request, diagnostic: String) -> supe
         Some(diagnostic),
     )
 }
-fn io_error(error: std::io::Error) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(error.to_string())
+fn io_error(error: std::io::Error) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(error.to_string())
 }
 
 /// Simultaneous public connections a host may serve; later connections wait in the listen backlog.

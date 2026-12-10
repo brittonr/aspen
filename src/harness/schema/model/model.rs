@@ -6,10 +6,10 @@ pub struct Suite {
     pub budget_explicit: bool,
     pub actors: Vec<ActorDecl>,
     pub actors_explicit: bool,
-    pub capabilities: crate::runtime::CapabilityContext,
+    pub capabilities: crate::engine::CapabilityContext,
     pub capabilities_explicit: bool,
-    pub policy: crate::runtime::AdmissionPolicy,
-    pub steps: Vec<crate::harness::nucleus::CoreStep>,
+    pub policy: crate::engine::AdmissionPolicy,
+    pub steps: Vec<crate::testbed::nucleus::CoreStep>,
     pub source_value: preserves::IOValue,
 }
 
@@ -51,12 +51,12 @@ pub enum ReproExportProfile {
 }
 
 impl ReproExportProfile {
-    pub fn parse(name: &str) -> crate::error::Result<Self> {
+    pub fn parse(name: &str) -> crate::failures::Result<Self> {
         match name {
             "deny-sensitive" => Ok(Self::DenySensitive),
             "redacted-diagnostic" => Ok(Self::RedactedDiagnostic),
             "encrypted-private" => Ok(Self::EncryptedPrivate),
-            _ => Err(crate::error::Failure::invalid_harness(format!(
+            _ => Err(crate::failures::Failure::invalid_harness(format!(
                 "unsupported repro export profile {name}; expected deny-sensitive, redacted-diagnostic, or encrypted-private"
             ))),
         }

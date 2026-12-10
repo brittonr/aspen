@@ -13,7 +13,7 @@ impl ChildGuard {
         run_directory: &std::path::Path,
         node_id: &str,
         mode: ChildMode,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::spawn_entry(executable, run_directory, node_id, mode, CHILD_TEST_FILTER)
     }
 
@@ -24,10 +24,10 @@ impl ChildGuard {
         node_id: &str,
         mode: ChildMode,
         filter: &str,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let log_path = run_directory.join(format!("{node_id}-child.log"));
-        let stdout = std::fs::File::create(log_path).map_err(crate::error::Failure::from)?;
-        let stderr = stdout.try_clone().map_err(crate::error::Failure::from)?;
+        let stdout = std::fs::File::create(log_path).map_err(crate::failures::Failure::from)?;
+        let stderr = stdout.try_clone().map_err(crate::failures::Failure::from)?;
         let child = std::process::Command::new(executable)
             .args(["--exact", filter, "--nocapture"])
             .env(CHILD_NODE_ENV, node_id)
@@ -36,7 +36,7 @@ impl ChildGuard {
             .stdout(std::process::Stdio::from(stdout))
             .stderr(std::process::Stdio::from(stderr))
             .spawn()
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Self { child, finished: false })
     }
 
@@ -44,29 +44,29 @@ impl ChildGuard {
         self.child.id()
     }
 
-    pub(super) fn crash(&mut self) -> crate::error::Result<()> {
-        self.child.kill().map_err(crate::error::Failure::from)?;
-        let _status = self.child.wait().map_err(crate::error::Failure::from)?;
+    pub(super) fn crash(&mut self) -> crate::failures::Result<()> {
+        self.child.kill().map_err(crate::failures::Failure::from)?;
+        let _status = self.child.wait().map_err(crate::failures::Failure::from)?;
         self.finished = true;
         Ok(())
     }
 
-    pub(super) fn wait_success(&mut self, timeout: std::time::Duration) -> crate::error::Result<()> {
+    pub(super) fn wait_success(&mut self, timeout: std::time::Duration) -> crate::failures::Result<()> {
         let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)?;
         while !deadline.is_expired()? {
-            if let Some(status) = self.child.try_wait().map_err(crate::error::Failure::from)? {
+            if let Some(status) = self.child.try_wait().map_err(crate::failures::Failure::from)? {
                 self.finished = true;
                 if status.success() {
                     return Ok(());
                 }
-                return Err(crate::error::Failure::invalid_harness(format!("live Raft child exited with {status}")));
+                return Err(crate::failures::Failure::invalid_harness(format!("live Raft child exited with {status}")));
             }
             std::thread::sleep(std::time::Duration::from_millis(CHILD_WAIT_POLL_MILLISECONDS));
         }
         let _kill_result = self.child.kill();
         let _wait_result = self.child.wait();
         self.finished = true;
-        Err(crate::error::Failure::invalid_harness("live Raft child exceeded its bounded shutdown deadline"))
+        Err(crate::failures::Failure::invalid_harness("live Raft child exceeded its bounded shutdown deadline"))
     }
 }
 

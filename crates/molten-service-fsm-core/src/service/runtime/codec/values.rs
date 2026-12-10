@@ -1,7 +1,7 @@
 //! The canonical records the worker runtime emits: suite evidence, readiness assertions, replay
 //! identities, turn contexts and the run report.
 
-use molten_dataspace_core::turn::*;
+use molten_dataspace_core::journal::*;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 use molten_preserves_core::schema::*;
@@ -10,7 +10,7 @@ use super::super::model::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// `<checks [<check name "pass"> ...]>`.
 pub(crate) fn passing_checks(names: &[&str]) -> PackedValue {

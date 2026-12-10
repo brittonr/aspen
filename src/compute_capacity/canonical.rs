@@ -1,7 +1,7 @@
 //! Versioned canonical Preserves projections of the pure compute-capacity core.
 //! A reference identifies evidence, not permission to reserve or activate capacity.
 
-type Result<T, E = crate::error::Failure> = std::result::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = std::result::Result<T, E>;
 type Field = preserves::Value<preserves::IOValue>;
 
 const OFFER_RECORD: &str = "compute-capacity-offer-v2";
@@ -14,25 +14,25 @@ pub struct Record {
     pub reference: String,
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 fn materialize(value: preserves::IOValue) -> Result<Record> {
-    let reference = crate::preserves_rail::canonical_hash(&value)?;
+    let reference = crate::codec::canonical_hash(&value)?;
     Ok(Record { value, reference })
 }
 
 fn fields<'a>(value: &'a Field, label: &str, arity: u64) -> Result<std::borrow::Cow<'a, preserves::Record<Field>>> {
-    crate::preserves_rail::simple_record_fields(value.into(), label, arity)
+    crate::codec::simple_record_fields(value.into(), label, arity)
 }
 
 fn text(value: &Field, name: &str) -> Result<String> {
-    crate::preserves_rail::required_string_field(value, name)
+    crate::codec::required_string_field(value, name)
 }
 
 fn reference(value: &Field, name: &str) -> Result<String> {
-    crate::preserves_rail::required_content_ref_string(value, name)
+    crate::codec::required_content_ref_string(value, name)
 }
 
 fn number(value: &Field, name: &str) -> Result<u64> {
@@ -56,14 +56,12 @@ fn optional<T>(value: &Field, parse: impl FnOnce(&Field) -> Result<T>) -> Result
 }
 
 fn optional_value<T>(value: Option<T>, encode: impl FnOnce(T) -> preserves::IOValue) -> preserves::IOValue {
-    value.map_or_else(
-        || crate::preserves_rail::record("none", vec![]),
-        |value| crate::preserves_rail::record("some", vec![encode(value)]),
-    )
+    value
+        .map_or_else(|| crate::codec::record("none", vec![]), |value| crate::codec::record("some", vec![encode(value)]))
 }
 
 fn sequence(value: &Field, name: &str, parse: impl Fn(&Field) -> Result<String>) -> Result<Vec<String>> {
-    let values = crate::preserves_rail::required_sequence_field(value, name)?;
+    let values = crate::codec::required_sequence_field(value, name)?;
     if values.len() > molten_core::compute_capacity::MAX_ITEMS {
         return Err(invalid(format!("{name} exceeds capacity bound")));
     }
@@ -71,7 +69,7 @@ fn sequence(value: &Field, name: &str, parse: impl Fn(&Field) -> Result<String>)
 }
 
 fn records<T>(value: &Field, name: &str, parse: impl Fn(&Field) -> Result<T>) -> Result<Vec<T>> {
-    let values = crate::preserves_rail::required_sequence_field(value, name)?;
+    let values = crate::codec::required_sequence_field(value, name)?;
     if values.len() > molten_core::compute_capacity::MAX_ITEMS {
         return Err(invalid(format!("{name} exceeds capacity bound")));
     }
@@ -79,7 +77,7 @@ fn records<T>(value: &Field, name: &str, parse: impl Fn(&Field) -> Result<T>) ->
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 fn token(value: &str, name: &str) -> Result<()> {
@@ -93,7 +91,7 @@ fn token(value: &str, name: &str) -> Result<()> {
 }
 
 fn ref_token(value: &str, name: &str) -> Result<()> {
-    crate::preserves_rail::ContentRef::parse(value)
+    crate::codec::ContentRef::parse(value)
         .map_err(|_| invalid(format!("{name} is not a canonical content reference")))?;
     Ok(())
 }

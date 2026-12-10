@@ -2,11 +2,11 @@
 //! `molten_runtime_admission_core::ingress`, bound to the canonical `RuntimeValue` in the dataspace
 //! kernel, which also projects runtime steps into requests.
 
-pub use molten_dataspace_core::admission::AdmissionAction;
-pub use molten_dataspace_core::admission::AdmissionDecision;
-pub use molten_dataspace_core::admission::AdmissionDenyRule;
-pub use molten_dataspace_core::admission::AdmissionPolicy;
-pub use molten_dataspace_core::admission::AdmissionRequest;
-pub use molten_dataspace_core::admission::CapabilityAuthorization;
-pub use molten_dataspace_core::admission::CapabilityContext;
-pub use molten_dataspace_core::admission::CapabilityGrant;
+pub use molten_dataspace_core::ingress::AdmissionAction;
+pub use molten_dataspace_core::ingress::AdmissionDecision;
+pub use molten_dataspace_core::ingress::AdmissionDenyRule;
+pub use molten_dataspace_core::ingress::AdmissionPolicy;
+pub use molten_dataspace_core::ingress::AdmissionRequest;
+pub use molten_dataspace_core::ingress::CapabilityAuthorization;
+pub use molten_dataspace_core::ingress::CapabilityContext;
+pub use molten_dataspace_core::ingress::CapabilityGrant;

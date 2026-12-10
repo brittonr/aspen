@@ -165,19 +165,19 @@ impl ReapingChild {
         role_command: &str,
         run_directory: &std::path::Path,
         log_path: &std::path::Path,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if let Some(parent) = log_path.parent() {
-            std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+            std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
         }
-        let stdout = std::fs::File::create(log_path).map_err(crate::error::Failure::from)?;
-        let stderr = stdout.try_clone().map_err(crate::error::Failure::from)?;
+        let stdout = std::fs::File::create(log_path).map_err(crate::failures::Failure::from)?;
+        let stderr = stdout.try_clone().map_err(crate::failures::Failure::from)?;
         let child = std::process::Command::new(binary)
             .args(["cluster", role_command, "--run-dir"])
             .arg(run_directory)
             .stdout(std::process::Stdio::from(stdout))
             .stderr(std::process::Stdio::from(stderr))
             .spawn()
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Self { child, finished: false })
     }
 
@@ -185,15 +185,15 @@ impl ReapingChild {
         self.child.id()
     }
 
-    pub(super) fn try_wait(&mut self) -> crate::error::Result<Option<std::process::ExitStatus>> {
-        self.child.try_wait().map_err(crate::error::Failure::from)
+    pub(super) fn try_wait(&mut self) -> crate::failures::Result<Option<std::process::ExitStatus>> {
+        self.child.try_wait().map_err(crate::failures::Failure::from)
     }
 
     pub(super) fn wait_bounded(
         &mut self,
         timeout: std::time::Duration,
         label: &str,
-    ) -> crate::error::Result<std::process::ExitStatus> {
+    ) -> crate::failures::Result<std::process::ExitStatus> {
         let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)?;
         loop {
             if let Some(status) = self.try_wait()? {
@@ -204,7 +204,7 @@ impl ReapingChild {
                 let _kill = self.child.kill();
                 let _wait = self.child.wait();
                 self.finished = true;
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "distinct-process {label} child timed out"
                 )));
             }
@@ -225,7 +225,7 @@ impl Drop for ReapingChild {
 
 // r[impl molten.fabric_transport.distinct_process_evidence]
 // r[impl molten.fabric_transport.cross_process_validation]
-pub fn execute_distinct_process_run(input: &DistinctProcessRunInput) -> crate::error::Result<DistinctProcessRun> {
+pub fn execute_distinct_process_run(input: &DistinctProcessRunInput) -> crate::failures::Result<DistinctProcessRun> {
     validate_run_input(input)?;
     prepare_run_directory(&input.run_directory, input.force)?;
     match execute_prepared_distinct_process_transport_run(input) {

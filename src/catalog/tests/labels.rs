@@ -3,7 +3,10 @@
 //! chain) lists to the result the pre-extraction root produced at commit `493563368`.
 
 use super::support::*;
-use crate::catalog::*;
+use crate::inventory::*;
+
+type IoValue = preserves::IOValue;
+type Path = std::path::Path;
 
 const GATE_COUNTS: [&str; 6] = ["findings", "warnings", "errors", "notes", "critical", "other"];
 
@@ -31,7 +34,7 @@ fn fields_with(label: &'static str, arity: usize, overrides: Vec<(usize, IoValue
 
 fn octet_baseline() -> IoValue {
     record("octet-warning-baseline-v1", vec![
-        string(crate::preserves_rail::OCTET_WARNING_BASELINE_SCHEMA),
+        string(crate::codec::OCTET_WARNING_BASELINE_SCHEMA),
         field("scope", "workspace"),
         field("created-at", "2026-05-31T00:00:00Z"),
         field("expires-at", "2026-06-30T00:00:00Z"),
@@ -135,7 +138,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
     ];
     let values = ["ei", "ai", "ee", "ae", "eo", "ao", "ef", "af"];
     let mut fixture = vec![
-        (0, string(crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA)),
+        (0, string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA)),
         (1, string("pass")),
         (10, field("divergence", "none")),
     ];
@@ -147,7 +150,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
     );
     vec![
         record("upgrade-receipt-v1", vec![
-            string(crate::preserves_rail::UPGRADE_RECEIPT_SCHEMA),
+            string(crate::codec::UPGRADE_RECEIPT_SCHEMA),
             field("operation", "session-create"),
             field("decision", "pass"),
             field("session", "session-catalog"),
@@ -157,7 +160,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
             checks_value(&["canonical-receipt"]),
         ]),
         record("provenance-receipt-v1", vec![
-            string(crate::preserves_rail::PROVENANCE_RECEIPT_SCHEMA),
+            string(crate::codec::PROVENANCE_RECEIPT_SCHEMA),
             field("decision", "deny"),
             field("operation", "install"),
             field("profile", "node-control"),
@@ -174,7 +177,7 @@ fn receipts_and_verifications() -> Vec<IoValue> {
 
 fn replay_chain() -> Vec<IoValue> {
     let verify = record("deterministic-replay-verify-v1", vec![
-        string(crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
+        string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("pass"),
         field("expected-report-ref", &test_ref("expected-report")),
         field("actual-report-ref", &test_ref("actual-report")),
@@ -183,7 +186,7 @@ fn replay_chain() -> Vec<IoValue> {
         checks_value(&["report-replayed", "final-state-bound", "no-divergence"]),
     ]);
     let divergence = record("deterministic-first-divergence-v1", vec![
-        string(crate::preserves_rail::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
+        string(crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
         field("kind", "effect-response"),
         field("turn-id", "turn:1"),
         field("actor-id", "actor:helper"),
@@ -194,17 +197,17 @@ fn replay_chain() -> Vec<IoValue> {
         sequence(vec![string("safe-canonical-refs-only")]),
     ]);
     let verify_ref = canonical_hash(&verify);
-    let rollup_input = crate::deterministic_replay::ReplayRollupInput {
+    let rollup_input = crate::playback::ReplayRollupInput {
         expected_ref: Some(verify_ref.clone()),
         value: verify.clone(),
     };
-    let rollup = crate::deterministic_replay::rollup_replay_receipts(&[rollup_input]).expect("rollup");
-    let index = crate::deterministic_replay::index_replay_evidence(&[
-        crate::deterministic_replay::ReplayIndexInput {
+    let rollup = crate::playback::rollup_replay_receipts(&[rollup_input]).expect("rollup");
+    let index = crate::playback::index_replay_evidence(&[
+        crate::playback::ReplayIndexInput {
             expected_ref: Some(verify_ref),
             value: verify.clone(),
         },
-        crate::deterministic_replay::ReplayIndexInput {
+        crate::playback::ReplayIndexInput {
             expected_ref: Some(rollup.rollup_ref.clone()),
             value: rollup.value.clone(),
         },
@@ -215,8 +218,8 @@ fn replay_chain() -> Vec<IoValue> {
 
 fn provenance_and_retention(root: &Path) -> Vec<IoValue> {
     let artifact_ref = test_ref("provenance-artifact");
-    let provenance = crate::provenance::synthetic_reviewed_record(&artifact_ref).expect("record");
-    let evaluation = crate::provenance::evaluate(&crate::provenance::EvaluationInput {
+    let provenance = crate::lineage_meta::synthetic_reviewed_record(&artifact_ref).expect("record");
+    let evaluation = crate::lineage_meta::evaluate(&crate::lineage_meta::EvaluationInput {
         operation: "install",
         profile: "node-control",
         artifact_ref: &artifact_ref,
@@ -225,8 +228,8 @@ fn provenance_and_retention(root: &Path) -> Vec<IoValue> {
         prior_diagnostics: &[],
     })
     .expect("evaluate");
-    let class = crate::retention::class_profile_value(&crate::retention::ClassProfileInput {
-        class_name: crate::retention::CLASS_DURABLE_VALUE.to_string(),
+    let class = crate::custody::class_profile_value(&crate::custody::ClassProfileInput {
+        class_name: crate::custody::CLASS_DURABLE_VALUE.to_string(),
         minimum_age_seconds: 0,
         maximum_age_seconds: None,
         deletion_authority_ref: test_ref("deletion-authority"),
@@ -236,7 +239,7 @@ fn provenance_and_retention(root: &Path) -> Vec<IoValue> {
         can_compact: false,
     })
     .expect("class profile");
-    let index = crate::retention::reference_index_value(&crate::retention::ReferenceIndexInput {
+    let index = crate::custody::reference_index_value(&crate::custody::ReferenceIndexInput {
         object_ref: test_ref("pinned-object"),
         object_kind: "chunk".to_string(),
         pin_refs: vec![test_ref("pin-a")],
@@ -263,9 +266,9 @@ fn ledger_classification_listing_matches_capture() {
     values.extend(replay_chain());
     values.extend(provenance_and_retention(&root.join("retention")));
     for value in &values {
-        crate::ledger::import_artifact(&ledger, value).expect("import labelled artifact");
+        crate::journal::import_artifact(&ledger, value).expect("import labelled artifact");
     }
-    let listed = crate::catalog::list(&registry, Some(&ledger), &ListInput {
+    let listed = crate::inventory::list(&registry, Some(&ledger), &ListInput {
         kind: None,
         visibility: VisibilityInput::default(),
     })

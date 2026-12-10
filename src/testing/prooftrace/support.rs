@@ -4,16 +4,16 @@ pub(super) const LIFECYCLE_CHECK: &str = "molten-lifecycle-local-semantics";
 pub(super) const PROOF_TRACE_LOGICAL_STEP: u64 = 1;
 
 pub(super) fn state_ref(name: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(format!("state:{name}").as_bytes())
+    crate::codec::content_ref_from_bytes(format!("state:{name}").as_bytes())
 }
 
 pub(super) fn lifecycle_input(
-    from_state: crate::lifecycle::State,
-    to_state: crate::lifecycle::State,
-    action: crate::lifecycle::Action,
-) -> crate::lifecycle::TransitionInput {
-    crate::lifecycle::TransitionInput {
-        entity_kind: crate::lifecycle::EntityKind::Service,
+    from_state: crate::phases::State,
+    to_state: crate::phases::State,
+    action: crate::phases::Action,
+) -> crate::phases::TransitionInput {
+    crate::phases::TransitionInput {
+        entity_kind: crate::phases::EntityKind::Service,
         entity_id: "proof-trace-service".to_owned(),
         from_state,
         to_state,
@@ -30,10 +30,10 @@ pub(super) fn lifecycle_input(
 pub(super) fn lifecycle_step(
     before_state_ref: String,
     after_state_ref: String,
-    input: crate::lifecycle::TransitionInput,
+    input: crate::phases::TransitionInput,
 ) -> Step {
-    let transition = crate::lifecycle::transition_record(&input).expect("transition record");
-    let receipt = crate::lifecycle::transition_receipt(&input).expect("transition receipt");
+    let transition = crate::phases::transition_record(&input).expect("transition record");
+    let receipt = crate::phases::transition_receipt(&input).expect("transition receipt");
     Step {
         before_state_ref,
         transition_ref: transition.transition_ref,
@@ -43,9 +43,8 @@ pub(super) fn lifecycle_step(
         diagnostics: receipt.diagnostics,
         receipt_ref: receipt.receipt_ref,
         receipt: ReceiptEvidence::LifecycleTransition {
-            transition_value: crate::preserves_rail::iovalue_from_packed(&transition.value)
-                .expect("transition iovalue"),
-            receipt_value: crate::preserves_rail::iovalue_from_packed(&receipt.value).expect("receipt iovalue"),
+            transition_value: crate::codec::iovalue_from_packed(&transition.value).expect("transition iovalue"),
+            receipt_value: crate::codec::iovalue_from_packed(&receipt.value).expect("receipt iovalue"),
         },
     }
 }
@@ -58,19 +57,15 @@ pub(super) fn valid_steps() -> Vec<Step> {
             declared,
             spawning.clone(),
             lifecycle_input(
-                crate::lifecycle::State::Declared,
-                crate::lifecycle::State::Spawning,
-                crate::lifecycle::Action::Spawn,
+                crate::phases::State::Declared,
+                crate::phases::State::Spawning,
+                crate::phases::Action::Spawn,
             ),
         ),
         lifecycle_step(
             spawning.clone(),
             spawning,
-            lifecycle_input(
-                crate::lifecycle::State::Spawning,
-                crate::lifecycle::State::Ready,
-                crate::lifecycle::Action::Ready,
-            ),
+            lifecycle_input(crate::phases::State::Spawning, crate::phases::State::Ready, crate::phases::Action::Ready),
         ),
     ]
 }

@@ -60,7 +60,7 @@ pub(super) fn octet_structured_findings_value(
     let critical_count = findings.values().filter(|finding| is_critical_lint(&finding.lint)).count() as u64;
     let keyed_status = if unkeyed_findings == 0 { "pass" } else { "fail" };
     let value = record("octet-structured-findings-v1", vec![
-        string(crate::preserves_rail::OCTET_STRUCTURED_FINDINGS_SCHEMA),
+        string(crate::codec::OCTET_STRUCTURED_FINDINGS_SCHEMA),
         record("status", vec![string(&status_file.artifact_ref)]),
         record("summary", vec![string(&summary.artifact_ref)]),
         record("metadata", vec![

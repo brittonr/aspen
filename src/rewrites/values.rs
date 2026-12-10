@@ -8,7 +8,7 @@ pub(super) fn rewrite_plan_value(
     impacted_refs: &[String],
 ) -> Result<IoValue> {
     Ok(record("rewrite-plan-v1", vec![
-        string(crate::preserves_rail::REWRITE_PLAN_SCHEMA),
+        string(crate::codec::REWRITE_PLAN_SCHEMA),
         record("planner", vec![string(&input.planner_ref), refs_sequence(&input.capability_refs)]),
         record("query", vec![query.query_value.clone(), string(&query.query_ref)]),
         replacement_value(&input.replacement)?,
@@ -41,7 +41,7 @@ pub(super) fn rewrite_match_value(
     validate_ref(payload_ref, "rewrite match payload ref")?;
     validate_non_empty(kind, "rewrite match kind")?;
     Ok(record("rewrite-match-v1", vec![
-        string(crate::preserves_rail::REWRITE_MATCH_SCHEMA),
+        string(crate::codec::REWRITE_MATCH_SCHEMA),
         record("artifact", vec![string(artifact_ref), string(kind), string(payload_ref)]),
         record("paths", vec![sequence(bindings.iter().map(|binding| string(&binding.path)).collect())]),
         record("bindings", vec![sequence(
@@ -84,7 +84,7 @@ pub(super) fn rewrite_diff_value(input: &RewriteDiffValueInput<'_>) -> Result<Io
     validate_ref(input.old_payload_ref, "rewrite diff old payload ref")?;
     validate_ref(input.new_payload_ref, "rewrite diff new payload ref")?;
     Ok(record("rewrite-diff-v1", vec![
-        string(crate::preserves_rail::REWRITE_DIFF_SCHEMA),
+        string(crate::codec::REWRITE_DIFF_SCHEMA),
         record("artifact", vec![string(input.artifact_ref), string(input.kind)]),
         record("payload", vec![string(input.old_payload_ref), string(input.new_payload_ref)]),
         record("paths", vec![sequence(input.paths.iter().map(string).collect())]),
@@ -135,7 +135,7 @@ pub(super) fn rewrite_receipt_value(input: &RewriteReceiptValueInput<'_>) -> Res
     let mut all_checks = vec![("canonical-receipt", "pass")];
     all_checks.extend_from_slice(input.checks);
     Ok(record("rewrite-receipt-v1", vec![
-        string(crate::preserves_rail::REWRITE_RECEIPT_SCHEMA),
+        string(crate::codec::REWRITE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
         record("decision", vec![string(input.decision)]),
         record("subject", vec![string(input.subject_ref)]),

@@ -1,7 +1,7 @@
 //! Shared store paths, record builders and admission seeds for the retention shell tests.
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
-use crate::retention::*;
+use crate::custody::*;
 
 const STORE_DIR: &str = "retention";
 const GC_PLAN_DIR: &str = "gc-plans";
@@ -50,50 +50,44 @@ pub(super) fn tombstone_path(root: &std::path::Path, reference: &str) -> std::pa
     tombstones_dir(root).join(format!("{}.preserves", ref_file_name(reference)))
 }
 
-pub(super) fn write_store_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
+pub(super) fn write_store_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::failures::Result<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     }
-    std::fs::write(path, crate::preserves_rail::to_text(value)?).map_err(crate::error::Failure::from)
+    std::fs::write(path, crate::codec::to_text(value)?).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn read_store_value(path: &std::path::Path) -> crate::error::Result<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(crate::error::Failure::from)?;
-    crate::preserves_rail::parse_text(&text)
+pub(super) fn read_store_value(path: &std::path::Path) -> crate::failures::Result<preserves::IOValue> {
+    let text = std::fs::read_to_string(path).map_err(crate::failures::Failure::from)?;
+    crate::codec::parse_text(&text)
 }
 
 /// The `IOValue` of a facade artifact value, for handing it to `IOValue`-only rails.
 pub(super) fn io_value_of(value: &molten_preserves_core::model::PackedValue) -> preserves::IOValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("artifact iovalue")
+    crate::codec::iovalue_from_packed(value).expect("artifact iovalue")
 }
 
 pub(super) fn object_record(object_ref: &str, object_kind: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("object", vec![
-        crate::preserves_rail::string(object_ref),
-        crate::preserves_rail::string(object_kind),
-    ])
+    crate::codec::record("object", vec![crate::codec::string(object_ref), crate::codec::string(object_kind)])
 }
 
 pub(super) fn optional_ref_record(reference: Option<&str>) -> preserves::IOValue {
     reference.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::string(value)]),
     )
 }
 
 pub(super) fn text_sequence(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn checks_record(checks: &[(&str, &str)]) -> preserves::IOValue {
-    crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(
+    crate::codec::record("checks", vec![crate::codec::sequence(
         checks
             .iter()
             .map(|(name, status)| {
-                crate::preserves_rail::record("check", vec![
-                    crate::preserves_rail::string(name),
-                    crate::preserves_rail::string(status),
-                ])
+                crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
             })
             .collect(),
     )])
@@ -102,17 +96,13 @@ pub(super) fn checks_record(checks: &[(&str, &str)]) -> preserves::IOValue {
 /// The shell's synthetic ref for a label (`retention-synthetic-ref`), used to forge pending
 /// receipts.
 pub(super) fn synthetic_label_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("retention-synthetic-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("synthetic ref")
+    crate::codec::canonical_hash(&crate::codec::record("retention-synthetic-ref", vec![crate::codec::string(label)]))
+        .expect("synthetic ref")
 }
 
 pub(super) fn fake_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("retention-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("fake ref")
+    crate::codec::canonical_hash(&crate::codec::record("retention-test-ref", vec![crate::codec::string(label)]))
+        .expect("fake ref")
 }
 
 pub(super) fn store_file_count(dir: &std::path::Path) -> usize {

@@ -3,9 +3,9 @@ use crate::test_support;
 pub(crate) type CliResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) fn test_ref(label: &str) -> CliResult<String> {
-    Ok(molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("cli-test-ref", vec![
-        molten::preserves_rail::string(label),
-    ]))?)
+    Ok(molten::codec::canonical_hash(&molten::codec::record("cli-test-ref", vec![molten::codec::string(
+        label,
+    )]))?)
 }
 
 pub(crate) fn molten_cmd() -> std::process::Command {
@@ -55,7 +55,7 @@ pub(crate) fn temp_dir(label: &str) -> CliResult<test_support::ProcessWorkspace>
 }
 
 pub(crate) fn read_preserves(path: &std::path::Path) -> CliResult<preserves::IOValue> {
-    Ok(molten::preserves_rail::parse_text(&std::fs::read_to_string(path)?)?)
+    Ok(molten::codec::parse_text(&std::fs::read_to_string(path)?)?)
 }
 
 pub(crate) fn assert_success(output: &std::process::Output, label: &str) {

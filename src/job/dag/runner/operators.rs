@@ -167,7 +167,7 @@ fn validated_name(value: &super::Value<super::IoValue>) -> super::Result<String>
 pub(super) fn stage_operation(config: &super::IoValue) -> super::Result<StageOperation> {
     if let Ok(fields) = super::fields::simple_record(config, "op", 2) {
         let name = validated_name(&fields[0])?;
-        let argument = Some(crate::preserves_rail::value_to_iovalue(&fields[1]));
+        let argument = Some(crate::codec::value_to_iovalue(&fields[1]));
         return Ok(StageOperation { name, argument });
     }
     let fields = super::fields::simple_record(config, "op", 1)?;
@@ -206,7 +206,7 @@ fn apply_map_op(op: &StageOperation, value: &super::IoValue) -> super::Result<su
         "wrap" | "tag-record" => {
             let label =
                 label_argument(op, "wrap operation requires label argument", "wrap operation label must be a string")?;
-            Ok(crate::preserves_rail::record("wrapped", vec![crate::preserves_rail::string(&label), value.clone()]))
+            Ok(crate::codec::record("wrapped", vec![crate::codec::string(&label), value.clone()]))
         }
         "project-field" => {
             let label = label_argument(
@@ -217,7 +217,7 @@ fn apply_map_op(op: &StageOperation, value: &super::IoValue) -> super::Result<su
             let fields = value.collect_simple_record(&label, Some(1)).ok_or_else(|| {
                 super::MoltenError::invalid_harness(format!("project-field did not match record label {label}"))
             })?;
-            Ok(crate::preserves_rail::value_to_iovalue(&fields[0]))
+            Ok(crate::codec::value_to_iovalue(&fields[0]))
         }
         other => Err(super::MoltenError::invalid_harness(format!("unsupported map operation {other}"))),
     }
@@ -261,7 +261,7 @@ fn execute_reduce(node: &super::JobNode, inputs: &[super::IoValue]) -> super::Re
     match op.name.as_str() {
         "count" => {
             let count = super::fields::usize_to_u64(inputs.len(), "count reducer input count")?;
-            Ok(vec![crate::preserves_rail::u64_value(count)])
+            Ok(vec![crate::codec::u64_value(count)])
         }
         "sum-u64" | "sum-integers" => sum_u64(inputs),
         "concat-lists" => concat_lists(inputs),
@@ -276,7 +276,7 @@ fn sum_u64(inputs: &[super::IoValue]) -> super::Result<Vec<super::IoValue>> {
             .checked_add(super::fields::required_u64_value(value, "sum-u64 input")?)
             .ok_or_else(|| super::MoltenError::invalid_harness("sum-u64 reducer overflowed u64"))?;
     }
-    Ok(vec![crate::preserves_rail::u64_value(sum)])
+    Ok(vec![crate::codec::u64_value(sum)])
 }
 
 fn concat_lists(inputs: &[super::IoValue]) -> super::Result<Vec<super::IoValue>> {
@@ -288,11 +288,11 @@ fn concat_lists(inputs: &[super::IoValue]) -> super::Result<Vec<super::IoValue>>
         for item in items.iter() {
             super::fields::push_bounded(
                 &mut values,
-                crate::preserves_rail::value_to_iovalue(item),
+                crate::codec::value_to_iovalue(item),
                 super::fields::MAX_JOB_STAGE_VALUES,
                 "concat-list output values",
             )?;
         }
     }
-    Ok(vec![crate::preserves_rail::sequence(values)])
+    Ok(vec![crate::codec::sequence(values)])
 }

@@ -141,28 +141,28 @@ fn three_elects_commits_reads_and_catches_up() {
 
 #[test]
 fn distinct_receipt_parser_rejects_wrong_schema() {
-    let invalid = crate::preserves_rail::record("wrong-schema", Vec::new());
+    let invalid = crate::codec::record("wrong-schema", Vec::new());
     let error = parse(&invalid).expect_err("wrong receipt schema must deny");
     assert!(error.to_string().contains("participant receipt"));
 }
 
-fn child_invocation_from_environment() -> crate::error::Result<Option<(String, std::path::PathBuf, ChildMode)>> {
+fn child_invocation_from_environment() -> crate::failures::Result<Option<(String, std::path::PathBuf, ChildMode)>> {
     let Some(node_id) = std::env::var_os(CHILD_NODE_ENV) else {
         return Ok(None);
     };
     let run_directory = std::env::var_os(CHILD_RUN_DIRECTORY_ENV).ok_or_else(|| {
-        crate::error::Failure::invalid_harness("live Raft child is missing its explicit run directory")
+        crate::failures::Failure::invalid_harness("live Raft child is missing its explicit run directory")
     })?;
     let node_id = node_id
         .into_string()
-        .map_err(|_| crate::error::Failure::invalid_harness("live Raft child node ID is not UTF-8"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Raft child node ID is not UTF-8"))?;
     if ![super::tests::NODE_A, super::tests::NODE_B, super::tests::NODE_C].contains(&node_id.as_str()) {
-        return Err(crate::error::Failure::invalid_harness("live Raft child node is outside static membership"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft child node is outside static membership"));
     }
     let mode = match std::env::var(CHILD_MODE_ENV).as_deref() {
         Ok("fresh") => ChildMode::Fresh,
         Ok("recover") => ChildMode::Recover,
-        _ => return Err(crate::error::Failure::invalid_harness("live Raft child mode is absent or invalid")),
+        _ => return Err(crate::failures::Failure::invalid_harness("live Raft child mode is absent or invalid")),
     };
     Ok(Some((node_id, std::path::PathBuf::from(run_directory), mode)))
 }
@@ -182,47 +182,44 @@ fn child_diagnostics(run_directory: &std::path::Path) -> String {
         .join("\n")
 }
 
-fn wait_for_nodes(run_directory: &std::path::Path, suffix: &str) -> crate::error::Result<()> {
+fn wait_for_nodes(run_directory: &std::path::Path, suffix: &str) -> crate::failures::Result<()> {
     for node_id in [super::tests::NODE_A, super::tests::NODE_B, super::tests::NODE_C] {
         wait_for_file(&run_directory.join(format!("{node_id}-{suffix}.preserves")))?;
     }
     Ok(())
 }
 
-fn wait_for_file(path: &std::path::Path) -> crate::error::Result<()> {
+fn wait_for_file(path: &std::path::Path) -> crate::failures::Result<()> {
     for _attempt in 0..FILE_POLL_LIMIT {
         if path.is_file() {
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(FILE_POLL_MILLISECONDS));
     }
-    Err(crate::error::Failure::invalid_harness(format!(
+    Err(crate::failures::Failure::invalid_harness(format!(
         "timed out waiting for explicit harness file {}",
         path.display()
     )))
 }
 
-fn write_signal(path: &std::path::Path, label: &str) -> crate::error::Result<()> {
-    write_value(
-        path,
-        &crate::preserves_rail::record("live-raft-harness-signal-v1", vec![crate::preserves_rail::string(label)]),
-    )
+fn write_signal(path: &std::path::Path, label: &str) -> crate::failures::Result<()> {
+    write_value(path, &crate::codec::record("live-raft-harness-signal-v1", vec![crate::codec::string(label)]))
 }
 
-fn write_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
+fn write_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::failures::Result<()> {
+    let bytes = crate::codec::canonical_bytes(value)?;
     let temporary = path.with_extension("tmp");
-    std::fs::write(&temporary, bytes).map_err(crate::error::Failure::from)?;
-    std::fs::rename(temporary, path).map_err(crate::error::Failure::from)
+    std::fs::write(&temporary, bytes).map_err(crate::failures::Failure::from)?;
+    std::fs::rename(temporary, path).map_err(crate::failures::Failure::from)
 }
 
-fn read_value(path: &std::path::Path) -> crate::error::Result<preserves::IOValue> {
-    let metadata = std::fs::metadata(path).map_err(crate::error::Failure::from)?;
+fn read_value(path: &std::path::Path) -> crate::failures::Result<preserves::IOValue> {
+    let metadata = std::fs::metadata(path).map_err(crate::failures::Failure::from)?;
     if metadata.len() > MAX_HARNESS_FILE_BYTES {
-        return Err(crate::error::Failure::invalid_harness("live Raft harness file exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft harness file exceeds its byte bound"));
     }
-    let bytes = std::fs::read(path).map_err(crate::error::Failure::from)?;
-    Ok(crate::preserves_rail::strict_canonical_decode(&bytes)?.value)
+    let bytes = std::fs::read(path).map_err(crate::failures::Failure::from)?;
+    Ok(crate::codec::strict_canonical_decode(&bytes)?.value)
 }
 
 fn endpoint_path(run_directory: &std::path::Path, node_id: &str) -> std::path::PathBuf {
@@ -233,7 +230,7 @@ fn durability_path(run_directory: &std::path::Path, node_id: &str) -> std::path:
     run_directory.join(format!("{node_id}-durability"))
 }
 
-fn clear_phase_files(run_directory: &std::path::Path) -> crate::error::Result<()> {
+fn clear_phase_files(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     for name in [
         START_FILE,
         STOP_FILE,
@@ -259,10 +256,10 @@ fn clear_phase_files(run_directory: &std::path::Path) -> crate::error::Result<()
     Ok(())
 }
 
-fn remove_file_if_present(path: &std::path::Path) -> crate::error::Result<()> {
+fn remove_file_if_present(path: &std::path::Path) -> crate::failures::Result<()> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(crate::error::Failure::from(error)),
+        Err(error) => Err(crate::failures::Failure::from(error)),
     }
 }

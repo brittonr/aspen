@@ -56,7 +56,7 @@ impl Provisioned {
         policy.public_object = scope
             .read(&crate::node_state::RelativePath::parse("sealed.pub").expect("public leaf"), 1_024)
             .expect("actual public object");
-        policy.executable_ref = crate::preserves_rail::content_ref_from_bytes(
+        policy.executable_ref = crate::codec::content_ref_from_bytes(
             &executable.read_bounded(crate::node_state::MAX_EXECUTABLE_BYTES).expect("actual tool bytes"),
         );
         let profile = super::super::super::profile(&production_ed25519_profile(

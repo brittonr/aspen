@@ -8,7 +8,7 @@
 pub struct BoundControlLiveListener<'a> {
     input: super::requests::ControlLiveServeInput<'a>,
     state_root: crate::node_state::DirectoryRoot,
-    identity: crate::node_identity::Identity,
+    identity: crate::credential::Identity,
     router: iroh::protocol::Router,
     topic: iroh_gossip::api::GossipTopic,
     bound_endpoint_id: String,
@@ -28,17 +28,17 @@ impl BoundControlLiveListener<'_> {
 
     /// Serve until the event bound or the per-event timeout, drain once, and
     /// shut the endpoint down.
-    pub async fn serve(self) -> crate::error::Result<super::transits::ControlLiveServe> {
-        self.serve_until(std::future::pending())
-            .await?
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live listener cancelled without a shutdown signal"))
+    pub async fn serve(self) -> crate::failures::Result<super::transits::ControlLiveServe> {
+        self.serve_until(std::future::pending()).await?.ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("live listener cancelled without a shutdown signal")
+        })
     }
 
     /// Finish endpoint shutdown on an explicit owner signal without fabricating a serve receipt.
     pub async fn serve_until<F>(
         mut self,
         shutdown: F,
-    ) -> crate::error::Result<Option<super::transits::ControlLiveServe>>
+    ) -> crate::failures::Result<Option<super::transits::ControlLiveServe>>
     where
         F: Future<Output = ()>,
     {
@@ -58,7 +58,7 @@ impl BoundControlLiveListener<'_> {
             result = served => result.map(Some),
         };
         self.router.shutdown().await.map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Iroh serve router shutdown failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("live Iroh serve router shutdown failed: {error}"))
         })?;
         let Some(mut served) = served? else {
             return Ok(None);
@@ -73,14 +73,14 @@ impl BoundControlLiveListener<'_> {
 // r[impl molten.outside_in.real_stack]
 pub async fn bind_control_live_listener<'a>(
     input: &super::requests::ControlLiveServeInput<'a>,
-) -> crate::error::Result<BoundControlLiveListener<'a>> {
+) -> crate::failures::Result<BoundControlLiveListener<'a>> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::validate_node_id(input.topic)?;
     super::guards::validate_listener_event_limit(input.max_events)?;
     super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
     super::storage::ensure_state_layout(&state_root)?;
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;
@@ -102,7 +102,7 @@ pub async fn bind_control_live_listener<'a>(
             .subscribe(super::endpoints::control_live_topic_id(input.topic), Vec::new())
             .await
             .map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("live Iroh serve subscribe failed: {error}"))
+                crate::failures::Failure::invalid_harness(format!("live Iroh serve subscribe failed: {error}"))
             })?;
     Ok(BoundControlLiveListener {
         input: *input,

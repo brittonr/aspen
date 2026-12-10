@@ -49,8 +49,7 @@ fn observes_result_before_dispatch_receipt_without_executing_again() {
     assert_eq!(receipt.phase, "completed-dispatch");
     assert!(!delivered.has_enqueued);
     assert_eq!(case.facts(), before);
-    let control =
-        crate::node_runtime::parse_control_receipt(&dispatched.control_receipt_value).expect("control result");
+    let control = crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control result");
     assert_eq!(control.request_ref, case.envelope.request.request_ref);
 }
 
@@ -74,9 +73,9 @@ fn ambiguous_publication_phase_with_absent_inbox_never_replays() {
 fn unknown_intent_phase_latches_durable_quarantine() {
     let case = Case::new("ingress_unknown_phase");
     let reservation = case.reserve();
-    let metadata = crate::preserves_rail::record("node-ingress-publication-v1", vec![
-        crate::preserves_rail::string("molten.node.ingress-publication.v1"),
-        crate::preserves_rail::record("phase", vec![crate::preserves_rail::string("unknown-commit")]),
+    let metadata = crate::codec::record("node-ingress-publication-v1", vec![
+        crate::codec::string("molten.node.ingress-publication.v1"),
+        crate::codec::record("phase", vec![crate::codec::string("unknown-commit")]),
     ]);
     case.set_metadata(&metadata);
     case.write_inbox();
@@ -84,7 +83,7 @@ fn unknown_intent_phase_latches_durable_quarantine() {
     case.assert_denied();
     let root = case.reopen();
     let delivery = root.delivery_store().expect("delivery store");
-    let store = crate::delivery_idempotency::PublicationStore::open(&delivery).expect("reopened quarantine");
+    let store = crate::dedupe::PublicationStore::open(&delivery).expect("reopened quarantine");
     assert!(store.require_healthy().is_err());
     drop(store);
     case.assert_denied();
@@ -104,7 +103,7 @@ fn durable_quarantine_blocks_enqueue_and_control_dispatch() {
     {
         let root = case.reopen();
         let delivery = root.delivery_store().expect("delivery store");
-        let mut store = crate::delivery_idempotency::PublicationStore::open(&delivery).expect("journal");
+        let mut store = crate::dedupe::PublicationStore::open(&delivery).expect("journal");
         store.quarantine().expect("persist ambiguous commit quarantine");
     }
     let before = case.facts();

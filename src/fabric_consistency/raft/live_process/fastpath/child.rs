@@ -12,7 +12,7 @@ pub(super) type Ports = crate::fabric_consistency::fastpath::shell::FastPathPort
     super::bench::ArmRoute,
     crate::fabric_consistency::fastpath::shell::FifoProposals,
 >;
-pub(super) type Factory = Box<dyn FnMut() -> crate::error::Result<Ports>>;
+pub(super) type Factory = Box<dyn FnMut() -> crate::failures::Result<Ports>>;
 pub(super) type Supervisor = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
     super::wire::LiveWire,
     super::bench::ArmRoute,
@@ -28,13 +28,13 @@ pub(super) async fn run(
     node_id: String,
     run_directory: std::path::PathBuf,
     mode: ChildMode,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let config = super::script::read_config(&run_directory)?;
     let voters = config.voters();
     let position = voters
         .iter()
         .position(|voter| *voter == node_id)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live child is outside static membership"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live child is outside static membership"))?;
     let peers = crate::fabric_transport::cross_process::tests::admitted_test_peers(voters);
     let listener =
         crate::fabric_transport::cross_process::tests::listener_admitting(BASE_SECRET_BYTES[position], peers).await;
@@ -61,7 +61,7 @@ pub(super) async fn run(
     let listener = node
         .listener
         .take()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live child listener is absent"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live child listener is absent"))?;
     let ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
@@ -83,7 +83,7 @@ fn read_endpoints(
     run_directory: &std::path::Path,
     voters: &[&str],
     path_of: fn(&std::path::Path, &str) -> std::path::PathBuf,
-) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
     voters
         .iter()
         .map(|voter| {
@@ -102,14 +102,14 @@ async fn build(
     listener: crate::fabric_transport::Listener,
     endpoints: &std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>,
     (run_directory, mode): (&std::path::Path, ChildMode),
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let group = if config.voters == FIVE_STATIC_VOTERS {
         super::super::super::tests::five_voter_group()
     } else {
         super::super::super::tests::active_group()
     };
     let root = durability_path(run_directory, node_id);
-    std::fs::create_dir_all(&root).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(&root).map_err(crate::failures::Failure::from)?;
     let is_recover = mode == ChildMode::Recover;
     if matches!(config.shell, super::script::Shell::Admitted | super::script::Shell::Adaptive) {
         return crate::fabric_consistency::raft::live_cluster::setup::build_fastpath_node_at_root(
@@ -134,7 +134,7 @@ fn start_shell(
     node: &Node,
     wire: &super::wire::LiveWire,
     storage: &molten_node_host::node_state::DirectoryRoot,
-) -> crate::error::Result<Option<Supervisor>> {
+) -> crate::failures::Result<Option<Supervisor>> {
     let is_enabled = match shell {
         super::script::Shell::Absent => return Ok(None),
         super::script::Shell::Admitted | super::script::Shell::Adaptive => true,

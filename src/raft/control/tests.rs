@@ -1,20 +1,20 @@
 //! Shell tests of the control registry: the text command screen, Redb persistence, and ledger,
 //! catalog and MCP classification of registry artifacts. Pure registry behavior is tested in
-//! `molten_coordination_core::registry`.
+//! `molten_coordination_core::roster`.
 
 use super::*;
 
-type ListInput = crate::catalog::ListInput;
-type VisibilityInput = crate::catalog::VisibilityInput;
+type ListInput = crate::inventory::ListInput;
+type VisibilityInput = crate::inventory::VisibilityInput;
 type IoValue = preserves::IOValue;
 
 fn packed_text(source: &str) -> PackedValue {
-    let value = crate::preserves_rail::parse_text(source).expect("parse text");
-    crate::preserves_rail::packed_from_iovalue(&value).expect("packed value")
+    let value = crate::codec::parse_text(source).expect("parse text");
+    crate::codec::packed_from_iovalue(&value).expect("packed value")
 }
 
 fn io(value: &PackedValue) -> IoValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("iovalue")
+    crate::codec::iovalue_from_packed(value).expect("iovalue")
 }
 
 fn test_ref(label: &str) -> String {
@@ -142,24 +142,24 @@ fn redb_store_persists_logs_snapshots_sessions_and_receipts() {
 #[test]
 fn ledger_catalog_and_mcp_classify_raft_artifacts() {
     let runtime = run_control_registry_fixture().expect("runtime");
-    assert_eq!(crate::ledger::artifact_kind(&io(&runtime.manifest.value)), "raft-group-manifest");
-    assert_eq!(crate::ledger::artifact_kind(&io(&runtime.log_entries[0].value)), "raft-log-entry");
+    assert_eq!(crate::journal::artifact_kind(&io(&runtime.manifest.value)), "raft-group-manifest");
+    assert_eq!(crate::journal::artifact_kind(&io(&runtime.log_entries[0].value)), "raft-log-entry");
     let registry_receipt = io(&runtime.registry_receipts[0].value);
-    assert_eq!(crate::ledger::artifact_kind(&registry_receipt), "control-registry-receipt");
+    assert_eq!(crate::journal::artifact_kind(&registry_receipt), "control-registry-receipt");
     let ledger_root = temp_dir("ledger");
-    crate::ledger::import_artifact(&ledger_root, &registry_receipt).expect("import registry receipt");
+    crate::journal::import_artifact(&ledger_root, &registry_receipt).expect("import registry receipt");
     let registry = temp_dir("catalog");
-    let listed = crate::catalog::list(&registry, Some(&ledger_root), &ListInput {
+    let listed = crate::inventory::list(&registry, Some(&ledger_root), &ListInput {
         kind: Some("control-registry-receipt".to_owned()),
         visibility: VisibilityInput::default(),
     })
     .expect("catalog list");
     assert_eq!(listed.items.len(), 1);
-    let kind = crate::preserves_rail::record("kind", vec![crate::preserves_rail::string("control-registry-receipt")]);
-    let request = crate::catalog_mcp::mcp_request_value("catalog.list", vec![kind]).expect("mcp request");
-    let mcp = crate::catalog_mcp::call(&registry, Some(&ledger_root), &request).expect("mcp call");
+    let kind = crate::codec::record("kind", vec![crate::codec::string("control-registry-receipt")]);
+    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![kind]).expect("mcp request");
+    let mcp = crate::inventory_api::call(&registry, Some(&ledger_root), &request).expect("mcp call");
     assert_eq!(mcp.decision, "pass");
-    let rendered = crate::preserves_rail::to_text(&mcp.response_value).expect("render mcp");
+    let rendered = crate::codec::to_text(&mcp.response_value).expect("render mcp");
     assert!(rendered.contains("control-registry-receipt"));
 }
 
@@ -215,7 +215,7 @@ fn ledger_classifies_consensus_receipts() {
         (&switchover.value, "consensus-engine-switchover-receipt"),
     ];
     for (value, kind) in kinds {
-        assert_eq!(crate::ledger::artifact_kind(&io(value)), kind);
+        assert_eq!(crate::journal::artifact_kind(&io(value)), kind);
     }
 }
 

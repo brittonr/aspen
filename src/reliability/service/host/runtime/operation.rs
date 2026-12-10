@@ -20,7 +20,7 @@ impl super::Host {
             let fenced = request
                 .authorization
                 .as_ref()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("signed write requires a client invocation"))
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("signed write requires a client invocation"))
                 .and_then(|invocation| {
                     super::super::super::authority::require_write_fence(invocation, self.replica.state().current_term)
                 });
@@ -167,17 +167,17 @@ fn classify(
     }
 }
 
-fn request_ref(request: &super::super::super::protocol::Request) -> crate::error::Result<String> {
+fn request_ref(request: &super::super::super::protocol::Request) -> crate::failures::Result<String> {
     let operation = request.operation.as_ref();
     let field = |name: &str| operation.and_then(|value| value.get(name)).and_then(|value| value.as_str()).unwrap_or("");
     let value = operation.and_then(|value| value.get("value")).map(serde_json::Value::to_string).unwrap_or_default();
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-registry-client-request-v1", vec![
-        crate::preserves_rail::string(&request.run_id),
-        crate::preserves_rail::string(field("id")),
-        crate::preserves_rail::string(field("process")),
-        crate::preserves_rail::string(field("object_key")),
-        crate::preserves_rail::string(field("function")),
-        crate::preserves_rail::string(&value),
+    crate::codec::canonical_hash(&crate::codec::record("live-registry-client-request-v1", vec![
+        crate::codec::string(&request.run_id),
+        crate::codec::string(field("id")),
+        crate::codec::string(field("process")),
+        crate::codec::string(field("object_key")),
+        crate::codec::string(field("function")),
+        crate::codec::string(&value),
     ]))
 }
 

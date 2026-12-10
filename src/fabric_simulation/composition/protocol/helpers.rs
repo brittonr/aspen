@@ -51,7 +51,7 @@ pub(super) fn workload_observation(
     step: &SimulationWorkloadStep,
     generation: u64,
     refs: WorkloadObservationRefs,
-) -> crate::error::Result<Observation> {
+) -> crate::failures::Result<Observation> {
     observation(SimulationObservation {
         sequence: step.sequence,
         node_id: step.node_id.clone(),

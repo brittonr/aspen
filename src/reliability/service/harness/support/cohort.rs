@@ -75,8 +75,8 @@ pub(super) struct Material {
     pub ports: crate::test_loopback::PortClaims,
 }
 
-pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material> {
-    let source = crate::node_daemon::fixture_source_gate_for_tests()?;
+pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Result<Material> {
+    let source = crate::daemon_core::fixture_source_gate_for_tests()?;
     let (sockets, ports) = super::ports::reserve_sockets()?;
     let nodes = NODES
         .iter()
@@ -91,7 +91,7 @@ pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::error::Result<Material
         .zip(tunings)
         .zip(0u8..)
         .map(|((node_id, tuning), index)| node_material(&mut output, node_id, index, tuning))
-        .collect::<crate::error::Result<_>>()?;
+        .collect::<crate::failures::Result<_>>()?;
     Ok(Material {
         operator_secret: OPERATOR_SECRET,
         policy: output.unsigned_policy,
@@ -106,7 +106,7 @@ fn node_material(
     node_id: &str,
     index: u8,
     tuning: Tuning,
-) -> crate::error::Result<NodeMaterial> {
+) -> crate::failures::Result<NodeMaterial> {
     let mut configuration = output.configurations.remove(node_id).ok_or_else(|| invalid("missing configuration"))?;
     super::super::recipe::node::retick(&mut configuration, tuning.tick_ms);
     if let Some(records) = tuning.max_log_records {
@@ -126,7 +126,7 @@ fn node_material(
 fn recipe_input(
     nodes: Vec<super::super::recipe::NodeInput>,
     workload: crate::live_reliability::profile::Register,
-) -> crate::error::Result<super::super::recipe::Input> {
+) -> crate::failures::Result<super::super::recipe::Input> {
     let now = now_ms()?;
     Ok(super::super::recipe::Input {
         run_id: RUN_ID.into(),
@@ -213,9 +213,9 @@ fn node_input(
 }
 
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("reliability-harness-reference", vec![
-        crate::preserves_rail::string(label),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("reliability-harness-reference", vec![crate::codec::string(
+        label,
+    )]))
     .expect("canonical harness reference")
 }
 
@@ -229,15 +229,15 @@ fn public(secret: [u8; 32]) -> String {
     iroh::SecretKey::from_bytes(&secret).public().to_string()
 }
 
-fn now_ms() -> crate::error::Result<u64> {
+fn now_ms() -> crate::failures::Result<u64> {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|error| invalid(error.to_string()))?;
     u64::try_from(elapsed.as_millis()).map_err(|error| invalid(error.to_string()))
 }
 
-pub(super) fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+pub(super) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 /// Two live cohorts never share an address or a transport identity, so neither can reach or

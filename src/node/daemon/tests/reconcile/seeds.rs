@@ -19,7 +19,7 @@ struct ReconcileSeed {
 
 pub(super) struct ReconcileDelivery {
     pub(super) root: std::path::PathBuf,
-    pub(super) request: crate::node_runtime::ControlRequest,
+    pub(super) request: crate::kernel::ControlRequest,
     pub(super) envelope: super::super::transits::ControlIngressEnvelope,
     pub(super) delivered: super::super::transits::ControlIngressDeliver,
     pub(super) queue_value: preserves::IOValue,
@@ -94,8 +94,8 @@ fn reconcile_seed() -> ReconcileSeed {
     }
 }
 
-fn reconcile_request(seed: &ReconcileSeed) -> (preserves::IOValue, crate::node_runtime::ControlRequest) {
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+fn reconcile_request(seed: &ReconcileSeed) -> (preserves::IOValue, crate::kernel::ControlRequest) {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -105,7 +105,7 @@ fn reconcile_request(seed: &ReconcileSeed) -> (preserves::IOValue, crate::node_r
         evidence_refs: &[],
     })
     .expect("status request");
-    let request = crate::node_runtime::parse_control_request(&request_value).expect("request");
+    let request = crate::kernel::parse_control_request(&request_value).expect("request");
     (request_value, request)
 }
 
@@ -142,7 +142,7 @@ fn deliver_reconcile_envelope(
     assert!(
         delivered.has_enqueued,
         "{}",
-        crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("ingress receipt text")
+        crate::codec::to_text(&delivered.ingress_receipt_value).expect("ingress receipt text")
     );
     (envelope, delivered)
 }
@@ -167,7 +167,7 @@ fn dispatched_reconcile(
         &super::super::paths::control_outbox_receipt_path(&delivered.request_ref).expect("control receipt path"),
     )
     .expect("control receipt");
-    let control = crate::node_runtime::parse_control_receipt(&control_value).expect("parse control");
+    let control = crate::kernel::parse_control_receipt(&control_value).expect("parse control");
     assert_eq!(control.decision, "pass");
     (queue_value, control_value, control.receipt_ref)
 }

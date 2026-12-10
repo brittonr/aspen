@@ -30,22 +30,22 @@ pub(in crate::tests) fn retention_cli_args_for_object(input: RetentionCliObject<
     let requester_ref = test_ref(&format!("retention-requester-{}", input.label));
     let policy_refs = vec![store_cli_admission(
         input,
-        molten::retention::ADMISSION_KIND_POLICY,
+        molten::custody::ADMISSION_KIND_POLICY,
         &requester_ref,
     )];
     let authority_refs = vec![store_cli_admission(
         input,
-        molten::retention::ADMISSION_KIND_AUTHORITY,
+        molten::custody::ADMISSION_KIND_AUTHORITY,
         &requester_ref,
     )];
     let evidence_refs = vec![store_cli_admission(
         input,
-        molten::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
         &requester_ref,
     )];
     let reference_index_refs = vec![store_cli_admission(
         input,
-        molten::retention::ADMISSION_KIND_REFERENCE_INDEX,
+        molten::custody::ADMISSION_KIND_REFERENCE_INDEX,
         &requester_ref,
     )];
     RetentionEvidenceArgs {
@@ -69,7 +69,7 @@ pub(in crate::tests) fn retention_apply_ref(
     retention_args: &RetentionEvidenceArgs,
 ) -> String {
     let evidence = retention_args.clone().into_retention_evidence();
-    let plan = molten::retention::store_gc_plan(molten::retention::GcPlanInput {
+    let plan = molten::custody::store_gc_plan(molten::custody::GcPlanInput {
         root: input.root,
         subsystem,
         object_ref: input.object_ref,
@@ -79,7 +79,7 @@ pub(in crate::tests) fn retention_apply_ref(
         evidence: &evidence,
     })
     .expect("store CLI retention GC plan");
-    molten::retention::apply_gc_plan(molten::retention::GcApplyFromPlanInput {
+    molten::custody::apply_gc_plan(molten::custody::GcApplyFromPlanInput {
         root: input.root,
         plan_ref: &plan.plan_ref,
     })
@@ -88,7 +88,7 @@ pub(in crate::tests) fn retention_apply_ref(
 }
 
 pub(in crate::tests) fn store_cli_admission(input: RetentionCliObject<'_>, kind: &str, requester_ref: &str) -> String {
-    molten::retention::store_evidence_admission(input.root, &molten::retention::EvidenceAdmissionInput {
+    molten::custody::store_evidence_admission(input.root, &molten::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
         requester_ref,
@@ -117,7 +117,7 @@ pub(in crate::tests) fn only_blob_ref(iroh_store: &std::path::Path) -> String {
                 .strip_prefix("blake3_")
                 .and_then(|name| name.strip_suffix(".bin"))
                 .expect("blob file name");
-            molten::preserves_rail::content_ref_from_hex(hex).expect("canonical blob ref")
+            molten::codec::content_ref_from_hex(hex).expect("canonical blob ref")
         })
         .collect::<Vec<_>>();
     refs.sort();
@@ -126,15 +126,13 @@ pub(in crate::tests) fn only_blob_ref(iroh_store: &std::path::Path) -> String {
 }
 
 pub(in crate::tests) fn test_ref(label: &str) -> String {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("test-ref", vec![
-        molten::preserves_rail::string(label),
-    ]))
-    .expect("test ref")
+    molten::codec::canonical_hash(&molten::codec::record("test-ref", vec![molten::codec::string(label)]))
+        .expect("test ref")
 }
 
 pub(in crate::tests) fn install_cli_stage_artifact(registry: &Path, operation: &str) -> String {
-    let payload = molten::job_dag::builtin_stage_operation_value(operation).expect("stage operation");
-    let installed = molten::artifacts::install_artifact(registry, &molten::artifacts::ArtifactInstallInput {
+    let payload = molten::workload::builtin_stage_operation_value(operation).expect("stage operation");
+    let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload,
         schema_refs: vec![cli_synthetic_ref("job-worker-stage-schema").expect("schema")],
@@ -151,9 +149,9 @@ pub(in crate::tests) fn install_cli_stage_artifact(registry: &Path, operation: &
 }
 
 pub(in crate::tests) fn install_cli_clean_octet_gate(registry: &Path) -> String {
-    let gate_value = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate");
+    let gate_value = molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("clean octet gate");
     let gate_ref = canonical_hash(&gate_value).expect("gate ref");
-    let installed = molten::artifacts::install_artifact(registry, &molten::artifacts::ArtifactInstallInput {
+    let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "octet-gate-receipt".to_string(),
         payload: gate_value,
         schema_refs: Vec::new(),
@@ -171,9 +169,9 @@ pub(in crate::tests) fn install_cli_clean_octet_gate(registry: &Path) -> String 
 
 pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Path, job_ref: &str) -> String {
     let subject_ref = cli_synthetic_ref("job-worker-target-subject").expect("subject");
-    let context_value = molten::authority::context_value(molten::authority::ContextValueInput {
+    let context_value = molten::delegation::context_value(molten::delegation::ContextValueInput {
         subject_ref: &subject_ref,
-        capabilities: &[molten::authority::Capability {
+        capabilities: &[molten::delegation::Capability {
             capability: "job:execute".to_string(),
             scope: job_ref.to_string(),
             attenuation: "scoped".to_string(),
@@ -188,7 +186,7 @@ pub(in crate::tests) fn install_cli_job_execute_authority_context(registry: &Pat
     })
     .expect("authority context");
     let context_ref = canonical_hash(&context_value).expect("authority context ref");
-    let installed = molten::artifacts::install_artifact(registry, &molten::artifacts::ArtifactInstallInput {
+    let installed = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "authority-context".to_string(),
         payload: context_value,
         schema_refs: Vec::new(),

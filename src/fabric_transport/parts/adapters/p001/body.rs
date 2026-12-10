@@ -2,9 +2,11 @@ use super::*;
 
 impl IrohAdapter {
     // r[impl molten.fabric_transport.live_sim_parity]
-    pub fn new(profile: Profile) -> crate::error::Result<Self> {
+    pub fn new(profile: Profile) -> crate::failures::Result<Self> {
         if profile.profile.adapter_kind != TransportAdapterKind::IrohLive {
-            return Err(crate::error::Failure::invalid_harness("Iroh transport adapter requires an iroh-live profile"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "Iroh transport adapter requires an iroh-live profile",
+            ));
         }
         Ok(Self {
             profile,
@@ -21,17 +23,17 @@ impl IrohAdapter {
         &self.profile
     }
 
-    pub fn status(&self) -> crate::error::Result<StatusReadback> {
+    pub fn status(&self) -> crate::failures::Result<StatusReadback> {
         status_readback(&self.profile, &self.state, self.latest_evidence_ref.as_deref())
     }
 
-    fn execute(&mut self, command: &TransportCommand) -> crate::error::Result<Transition> {
+    fn execute(&mut self, command: &TransportCommand) -> crate::failures::Result<Transition> {
         let transition = apply_transport_command(&self.profile.profile, &self.state, command)
             .map_err(|issues| adapter_validation_error("Iroh transport command", &issues))?;
         self.apply_transition(transition)
     }
 
-    fn apply_transition(&mut self, transition: TransportTransition) -> crate::error::Result<Transition> {
+    fn apply_transition(&mut self, transition: TransportTransition) -> crate::failures::Result<Transition> {
         let canonical = crate::fabric_transport::transition(&self.profile, transition)?;
         self.state = canonical.state.clone();
         self.latest_evidence_ref = Some(canonical.transition_ref.clone());
@@ -44,7 +46,7 @@ impl IrohAdapter {
     pub async fn live_loopback_frame(
         &mut self,
         input: LoopbackFrameInput<'_>,
-    ) -> crate::error::Result<LiveIrohLoopbackResult> {
+    ) -> crate::failures::Result<LiveIrohLoopbackResult> {
         let LoopbackFrameInput {
             session_id,
             stream_id,
@@ -54,7 +56,7 @@ impl IrohAdapter {
             observed_tick,
         } = input;
         let payload_bytes = u64::try_from(payload.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("live Iroh payload size does not fit u64"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh payload size does not fit u64"))?;
         let payload_ref = blake3_ref(payload);
         validate_outer_frame(&self.profile.profile, &payload_ref, &payload_ref, payload_bytes)
             .map_err(|issues| adapter_validation_error("live Iroh outer frame", &issues))?;
@@ -68,7 +70,9 @@ impl IrohAdapter {
         };
         let submitted = self.execute(&send)?;
         if submitted.decision != TransportTransitionDecision::Applied {
-            return Err(crate::error::Failure::invalid_harness("live Iroh frame was backpressured before adapter I/O"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "live Iroh frame was backpressured before adapter I/O",
+            ));
         }
 
         let network = run_iroh_loopback(alpn, payload, self.profile.profile.limits.max_frame_bytes).await;
@@ -93,7 +97,7 @@ impl IrohAdapter {
                 delivery_definitive: false,
             };
             let _failure_evidence = self.execute(&failure)?;
-            return Err(crate::error::Failure::invalid_harness("live Iroh loopback payload mismatch"));
+            return Err(crate::failures::Failure::invalid_harness("live Iroh loopback payload mismatch"));
         }
         let echoed_payload_ref = blake3_ref(&echoed);
         let acknowledged = self.execute(&TransportCommand::AcknowledgeFrame {
@@ -126,7 +130,7 @@ pub(super) async fn run_iroh_loopback(
     alpn: &str,
     payload: &[u8],
     max_frame_bytes: u64,
-) -> crate::error::Result<(Vec<u8>, String)> {
+) -> crate::failures::Result<(Vec<u8>, String)> {
     let timeout = std::time::Duration::from_secs(LIVE_LOOPBACK_TIMEOUT_SECONDS);
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     let alpn_bytes = alpn.as_bytes().to_vec();
@@ -140,11 +144,11 @@ pub(super) async fn run_iroh_loopback(
     let client_result = async {
         let connection = tokio::time::timeout(timeout, client.connect(server.addr(), &alpn_bytes))
             .await
-            .map_err(|_| crate::error::Failure::invalid_harness("live Iroh connect timed out"))?
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh connect timed out"))?
             .map_err(iroh_error)?;
         let (mut send, mut receive) = tokio::time::timeout(timeout, connection.open_bi())
             .await
-            .map_err(|_| crate::error::Failure::invalid_harness("live Iroh stream open timed out"))?
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh stream open timed out"))?
             .map_err(iroh_error)?;
         write_bounded_frame(&mut send, payload, max_frame_bytes, timeout)
             .await
@@ -153,19 +157,19 @@ pub(super) async fn run_iroh_loopback(
             .await
             .map_err(|failure| in_loopback_phase("client echo read", failure))?;
         connection.close(IROH_CLOSE_CODE.into(), IROH_CLOSE_REASON);
-        Ok::<_, crate::error::Failure>(echoed)
+        Ok::<_, crate::failures::Failure>(echoed)
     }
     .await;
 
     let server_result = server_task
         .await
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh server task failed: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh server task failed: {error}")))?;
     client.close().await;
     server.close().await;
     let echoed = client_result?;
     let (received, remote_transport_identity_ref) = server_result?;
     if received != payload {
-        return Err(crate::error::Failure::invalid_harness("live Iroh server observed a different frame"));
+        return Err(crate::failures::Failure::invalid_harness("live Iroh server observed a different frame"));
     }
     Ok((echoed, remote_transport_identity_ref))
 }
@@ -173,7 +177,7 @@ pub(super) async fn run_iroh_loopback(
 pub(super) async fn bind_loopback_endpoint(
     lookup: &iroh::address_lookup::memory::MemoryLookup,
     alpn_bytes: &[u8],
-) -> crate::error::Result<iroh::Endpoint> {
+) -> crate::failures::Result<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .address_lookup(lookup.clone())
@@ -191,19 +195,19 @@ pub(super) async fn echo_one_stream(
     server_endpoint: iroh::Endpoint,
     timeout: std::time::Duration,
     max_frame_bytes: u64,
-) -> crate::error::Result<(Vec<u8>, String)> {
+) -> crate::failures::Result<(Vec<u8>, String)> {
     let incoming = tokio::time::timeout(timeout, server_endpoint.accept())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("live Iroh accept timed out"))?
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Iroh endpoint closed before accept"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh accept timed out"))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Iroh endpoint closed before accept"))?;
     let connection = tokio::time::timeout(timeout, incoming)
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("live Iroh handshake timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh handshake timed out"))?
         .map_err(iroh_error)?;
     let remote_transport_identity_ref = blake3_ref(connection.remote_id().to_string().as_bytes());
     let (mut send, mut receive) = tokio::time::timeout(timeout, connection.accept_bi())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("live Iroh stream accept timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh stream accept timed out"))?
         .map_err(iroh_error)?;
     let received = read_bounded_frame(&mut receive, max_frame_bytes, timeout)
         .await
@@ -213,14 +217,14 @@ pub(super) async fn echo_one_stream(
         .map_err(|failure| in_loopback_phase("server echo write", failure))?;
     tokio::time::timeout(timeout, connection.closed())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("live Iroh peer close timed out"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh peer close timed out"))?;
     Ok((received, remote_transport_identity_ref))
 }
 
 /// Name the loopback phase on a shared frame-helper failure, keeping its failure class.
-pub(super) fn in_loopback_phase(phase: &str, failure: crate::error::Failure) -> crate::error::Failure {
-    if let crate::error::Failure::InvalidHarness(message) = &failure {
-        return crate::error::Failure::invalid_harness(format!("live loopback {phase}: {message}"));
+pub(super) fn in_loopback_phase(phase: &str, failure: crate::failures::Failure) -> crate::failures::Failure {
+    if let crate::failures::Failure::InvalidHarness(message) = &failure {
+        return crate::failures::Failure::invalid_harness(format!("live loopback {phase}: {message}"));
     }
     failure
 }
@@ -253,10 +257,10 @@ pub(super) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-pub(super) fn iroh_error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("live Iroh transport failed: {error}"))
+pub(super) fn iroh_error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("live Iroh transport failed: {error}"))
 }
 
-pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
+pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

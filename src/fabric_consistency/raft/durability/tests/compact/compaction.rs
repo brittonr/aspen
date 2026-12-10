@@ -257,7 +257,7 @@ pub(super) fn recovery_rejects_retained_records_that_no_snapshot_covers() {
     let state = durable.port.adapter().state();
     let snapshot = durable.leader.snapshot.clone().expect("snapshot");
     let coverage = state.snapshots[&snapshot.snapshot_ref].covered_log_sequence;
-    let bytes = crate::preserves_rail::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
+    let bytes = crate::codec::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
     let group = super::tests::active_group();
     let start =
         || recovery_start_plan(&group, compaction_bounded(super::tests::started_state(&group, super::tests::NODE_A)));

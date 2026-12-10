@@ -12,24 +12,17 @@ pub fn policy() -> super::Result<(molten_core::world_head::WorldHeadPolicy, Vec<
         molten_core::world_head::WorldHeadPurpose::Advance,
     ]);
     let roles = std::collections::BTreeSet::from([molten_core::world_head::WorldHeadSignerRole::Maintainer]);
-    let bytes = packed(&molten::preserves_rail::record("molten-private-witness-head-policy-v1", vec![
-        molten::preserves_rail::sequence(
-            classes.iter().map(|value| molten::preserves_rail::string(value.as_str())).collect(),
-        ),
-        molten::preserves_rail::sequence(
-            purposes.iter().map(|value| molten::preserves_rail::string(value.as_str())).collect(),
-        ),
-        molten::preserves_rail::sequence(
-            roles.iter().map(|value| molten::preserves_rail::string(value.as_str())).collect(),
-        ),
-        molten::preserves_rail::u64_value(SIGNATURE_THRESHOLD as u64),
-        molten::preserves_rail::u64_value(molten_core::world_head::MAX_WORLD_HEAD_CONFLICTS as u64),
-        molten::preserves_rail::bool_value(ALLOW_RECOVERY),
-        molten::preserves_rail::bool_value(REQUIRE_INDEPENDENT_RECOVERY),
+    let bytes = packed(&molten::codec::record("molten-private-witness-head-policy-v1", vec![
+        molten::codec::sequence(classes.iter().map(|value| molten::codec::string(value.as_str())).collect()),
+        molten::codec::sequence(purposes.iter().map(|value| molten::codec::string(value.as_str())).collect()),
+        molten::codec::sequence(roles.iter().map(|value| molten::codec::string(value.as_str())).collect()),
+        molten::codec::u64_value(SIGNATURE_THRESHOLD as u64),
+        molten::codec::u64_value(molten_core::world_head::MAX_WORLD_HEAD_CONFLICTS as u64),
+        molten::codec::bool_value(ALLOW_RECOVERY),
+        molten::codec::bool_value(REQUIRE_INDEPENDENT_RECOVERY),
     ]))?;
-    let policy_ref =
-        molten_core::world_head::WorldHeadPolicyRef::new(molten::preserves_rail::content_ref_from_bytes(&bytes))
-            .map_err(|error| format!("canonical policy digest: {error:?}"))?;
+    let policy_ref = molten_core::world_head::WorldHeadPolicyRef::new(molten::codec::content_ref_from_bytes(&bytes))
+        .map_err(|error| format!("canonical policy digest: {error:?}"))?;
     Ok((
         molten_core::world_head::WorldHeadPolicy {
             policy_ref,
@@ -58,41 +51,39 @@ fn commit_step(
     generation: u64,
     parent: Option<&molten_core::world_commit::WorldCommitRef>,
 ) -> super::Result<(molten_core::world_commit::WorldCommitRef, Vec<u8>)> {
-    let parents = parent.map_or_else(Vec::new, |parent| vec![molten::preserves_rail::string(parent.as_str())]);
-    let bytes = packed(&molten::preserves_rail::record("molten-private-witness-opaque-commit-v1", vec![
-        molten::preserves_rail::string("opaque-artifact-only-not-world-capture-or-admission"),
-        molten::preserves_rail::u64_value(generation),
-        molten::preserves_rail::sequence(parents),
-        molten::preserves_rail::record("fixture-state", vec![molten::preserves_rail::u64_value(generation)]),
+    let parents = parent.map_or_else(Vec::new, |parent| vec![molten::codec::string(parent.as_str())]);
+    let bytes = packed(&molten::codec::record("molten-private-witness-opaque-commit-v1", vec![
+        molten::codec::string("opaque-artifact-only-not-world-capture-or-admission"),
+        molten::codec::u64_value(generation),
+        molten::codec::sequence(parents),
+        molten::codec::record("fixture-state", vec![molten::codec::u64_value(generation)]),
     ]))?;
-    let reference =
-        molten_core::world_commit::WorldCommitRef::new(molten::preserves_rail::content_ref_from_bytes(&bytes))
-            .map_err(|error| format!("canonical opaque fixture digest: {error:?}"))?;
+    let reference = molten_core::world_commit::WorldCommitRef::new(molten::codec::content_ref_from_bytes(&bytes))
+        .map_err(|error| format!("canonical opaque fixture digest: {error:?}"))?;
     Ok((reference, bytes))
 }
 
 /// Opaque competing successor payload whose external reservation is explicitly orphaned.
 pub fn abandoned(generation: u64) -> super::Result<(molten_core::world_commit::WorldCommitRef, Vec<u8>)> {
     let parent = commit(generation.checked_sub(1).ok_or("abandoned competitor needs a predecessor")?)?.0;
-    let bytes = packed(&molten::preserves_rail::record("molten-private-witness-opaque-commit-v1", vec![
-        molten::preserves_rail::string("opaque-abandoned-competitor-never-staged-or-published"),
-        molten::preserves_rail::u64_value(generation),
-        molten::preserves_rail::sequence(vec![molten::preserves_rail::string(parent.as_str())]),
-        molten::preserves_rail::record("fixture-state", vec![molten::preserves_rail::string("abandoned")]),
+    let bytes = packed(&molten::codec::record("molten-private-witness-opaque-commit-v1", vec![
+        molten::codec::string("opaque-abandoned-competitor-never-staged-or-published"),
+        molten::codec::u64_value(generation),
+        molten::codec::sequence(vec![molten::codec::string(parent.as_str())]),
+        molten::codec::record("fixture-state", vec![molten::codec::string("abandoned")]),
     ]))?;
-    let reference =
-        molten_core::world_commit::WorldCommitRef::new(molten::preserves_rail::content_ref_from_bytes(&bytes))
-            .map_err(|error| format!("canonical opaque fixture digest: {error:?}"))?;
+    let reference = molten_core::world_commit::WorldCommitRef::new(molten::codec::content_ref_from_bytes(&bytes))
+        .map_err(|error| format!("canonical opaque fixture digest: {error:?}"))?;
     Ok((reference, bytes))
 }
 
 pub fn crypto_config(kind: &str) -> super::Result<(String, Vec<u8>)> {
-    let bytes = packed(&molten::preserves_rail::record("molten-private-witness-crypto-config-v1", vec![
-        molten::preserves_rail::string(kind),
-        molten::preserves_rail::string("ed25519"),
-        molten::preserves_rail::string("private-same-host-nonproduction-fixture"),
+    let bytes = packed(&molten::codec::record("molten-private-witness-crypto-config-v1", vec![
+        molten::codec::string(kind),
+        molten::codec::string("ed25519"),
+        molten::codec::string("private-same-host-nonproduction-fixture"),
     ]))?;
-    Ok((molten::preserves_rail::content_ref_from_bytes(&bytes), bytes))
+    Ok((molten::codec::content_ref_from_bytes(&bytes), bytes))
 }
 
 pub fn materialize(root: &molten::node_state::DirectoryRoot) -> super::Result<()> {
@@ -115,5 +106,5 @@ pub fn materialize(root: &molten::node_state::DirectoryRoot) -> super::Result<()
 }
 
 fn packed(value: &preserves::IOValue) -> super::Result<Vec<u8>> {
-    Ok(molten::preserves_rail::canonical_bytes(value)?)
+    Ok(molten::codec::canonical_bytes(value)?)
 }

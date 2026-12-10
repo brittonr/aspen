@@ -149,7 +149,7 @@ pub(crate) struct Apply {
     pub(crate) transport_profile_publish_timeout_ms: Option<u64>,
     #[arg(long = "transport-profile-relay", default_value = "auto")]
     pub(crate) transport_profile_relay: String,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS)]
     pub(crate) max_attempts: u64,
     #[arg(long, default_value_t = 10_000)]
     pub(crate) join_timeout_ms: u64,

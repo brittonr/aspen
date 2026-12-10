@@ -3,7 +3,7 @@
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles.
 
-//! Pure resource-governance kernel for Aspen (`molten::supplies`, alias `molten::resources`).
+//! Pure resource-governance kernel for Aspen (`molten::supplies`, alias `molten::supplies`).
 //!
 //! The crate owns resource grants with their consumption and backpressure receipts, runtime limit
 //! admission against compiled hard caps, declarative resource records and their deletion gates,

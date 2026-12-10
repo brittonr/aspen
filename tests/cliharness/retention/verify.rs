@@ -18,8 +18,8 @@ pub(super) fn run_verify(
     assert_success(&verify_output, "retention bundle verify");
     assert!(stderr(&verify_output).contains("retention bundle verify ref="));
     let verify_value = read_preserves(&verify_path)?;
-    let verify = molten::retention::parse_candidate_bundle_verify(&verify_value)?;
-    assert_eq!(molten::ledger::artifact_kind(&verify_value), "retention-candidate-bundle-verify");
+    let verify = molten::custody::parse_candidate_bundle_verify(&verify_value)?;
+    assert_eq!(molten::journal::artifact_kind(&verify_value), "retention-candidate-bundle-verify");
     assert_eq!(verify.decision, "pass");
     assert_eq!(verify.bundle_ref, bundle_ref);
     assert_eq!(verify.file_refs.len(), 6);
@@ -60,9 +60,7 @@ pub(super) fn run_tamper(
         .join(format!("{}.preserves", fixture.plan_ref.replace(':', "_")));
     std::fs::write(
         &tampered_plan_path,
-        molten::preserves_rail::to_text(&molten::preserves_rail::record("tampered", vec![
-            molten::preserves_rail::string("plan"),
-        ]))?,
+        molten::codec::to_text(&molten::codec::record("tampered", vec![molten::codec::string("plan")]))?,
     )?;
     let tampered_path = dir.join("retention-bundle-verify-tampered.preserves");
     let tampered_output = molten_cmd()
@@ -72,7 +70,7 @@ pub(super) fn run_tamper(
         .arg(&tampered_path)
         .output()?;
     assert_success(&tampered_output, "retention bundle verify tampered");
-    let tampered = molten::retention::parse_candidate_bundle_verify(&read_preserves(&tampered_path)?)?;
+    let tampered = molten::custody::parse_candidate_bundle_verify(&read_preserves(&tampered_path)?)?;
     assert_eq!(tampered.decision, "deny");
     assert!(
         tampered
@@ -109,7 +107,7 @@ pub(super) fn run_search(
     assert!(search_stdout.contains(&fixture.plan_ref));
     assert!(search_stdout.contains(&fixture.apply_ref));
     assert!(search_stdout.contains(&fixture.execution_ref));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(&search_receipt)?), "catalog-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(&search_receipt)?), "catalog-receipt");
 
     let audit_search = molten_cmd()
         .args(["test", "catalog", "search", "--registry"])
@@ -134,13 +132,13 @@ pub(super) fn run_mcp(
     let mcp_request_path = dir.join("retention-gc-search-request.preserves");
     let mcp_response_path = dir.join("retention-gc-search-response.preserves");
     let mcp_receipt_path = dir.join("retention-gc-search-mcp-receipt.preserves");
-    let mcp_request = molten::catalog_mcp::mcp_request_value("search_retention_gc", vec![
-        molten::preserves_rail::record("stage", vec![molten::preserves_rail::string("audit")]),
-        molten::preserves_rail::record("object-ref", vec![molten::preserves_rail::string(&fixture.object_ref)]),
-        molten::preserves_rail::record("subsystem", vec![molten::preserves_rail::string("ledger-gc")]),
-        molten::preserves_rail::record("execution-ref", vec![molten::preserves_rail::string(&fixture.execution_ref)]),
+    let mcp_request = molten::inventory_api::mcp_request_value("search_retention_gc", vec![
+        molten::codec::record("stage", vec![molten::codec::string("audit")]),
+        molten::codec::record("object-ref", vec![molten::codec::string(&fixture.object_ref)]),
+        molten::codec::record("subsystem", vec![molten::codec::string("ledger-gc")]),
+        molten::codec::record("execution-ref", vec![molten::codec::string(&fixture.execution_ref)]),
     ])?;
-    std::fs::write(&mcp_request_path, molten::preserves_rail::to_text(&mcp_request)?)?;
+    std::fs::write(&mcp_request_path, molten::codec::to_text(&mcp_request)?)?;
     let mcp_output = molten_cmd()
         .args(["test", "catalog", "mcp-call"])
         .arg(&mcp_request_path)
@@ -157,7 +155,7 @@ pub(super) fn run_mcp(
     let mcp_response = std::fs::read_to_string(&mcp_response_path)?;
     assert!(mcp_response.contains("retention-gc:audit"));
     assert!(mcp_response.contains(&fixture.execution_ref));
-    let mcp_receipt = molten::catalog_mcp::parse_mcp_receipt(&read_preserves(&mcp_receipt_path)?)?;
+    let mcp_receipt = molten::inventory_api::parse_mcp_receipt(&read_preserves(&mcp_receipt_path)?)?;
     assert_eq!(mcp_receipt.tool, "search_retention_gc");
     assert_eq!(mcp_receipt.decision, "pass");
     Ok(())
@@ -216,9 +214,9 @@ pub(super) fn setup_gc_catalog_fixture(
         .arg(&apply_path)
         .output()?;
     assert_success(&apply_output, "retention gc-apply-plan catalog fixture");
-    let apply = molten::retention::parse_gc_apply(&read_preserves(&apply_path)?)?;
+    let apply = molten::custody::parse_gc_apply(&read_preserves(&apply_path)?)?;
     assert_eq!(apply.decision, "pass");
-    let execution = molten::retention::store_gc_execution_gate(molten::retention::GcExecutionGateInput {
+    let execution = molten::custody::store_gc_execution_gate(molten::custody::GcExecutionGateInput {
         root: &candidate.root,
         subsystem,
         action: &candidate.action,
@@ -229,16 +227,15 @@ pub(super) fn setup_gc_catalog_fixture(
     })?;
     assert_eq!(execution.decision, "pass");
     let execution_path = dir.join("catalog-retention-execution.preserves");
-    let execution_text =
-        molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&execution.value)?)?;
+    let execution_text = molten::codec::to_text(&molten::codec::iovalue_from_packed(&execution.value)?)?;
     std::fs::write(&execution_path, execution_text)?;
-    let audit = molten::retention::audit_gc_execution(molten::retention::GcAuditInput {
+    let audit = molten::custody::audit_gc_execution(molten::custody::GcAuditInput {
         root: &candidate.root,
         execution_ref: &execution.execution_ref,
     })?;
     assert_eq!(audit.decision, "pass");
     let audit_path = dir.join("catalog-retention-audit.preserves");
-    let audit_text = molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(&audit.value)?)?;
+    let audit_text = molten::codec::to_text(&molten::codec::iovalue_from_packed(&audit.value)?)?;
     std::fs::write(&audit_path, audit_text)?;
     let ledger_root = dir.join("ledger");
     for artifact in [&plan_path, &apply_path, &execution_path, &audit_path] {
@@ -275,22 +272,22 @@ pub(super) fn setup_retention_cli_candidate(input: CandidateInput<'_>) -> CliRes
     };
     candidate.policy_ref = store_retention_cli_admission(RetentionAdmissionInput {
         candidate: &candidate,
-        kind: molten::retention::ADMISSION_KIND_POLICY,
+        kind: molten::custody::ADMISSION_KIND_POLICY,
         label: "policy",
     })?;
     candidate.authority_ref = store_retention_cli_admission(RetentionAdmissionInput {
         candidate: &candidate,
-        kind: molten::retention::ADMISSION_KIND_AUTHORITY,
+        kind: molten::custody::ADMISSION_KIND_AUTHORITY,
         label: "authority",
     })?;
     candidate.support_ref = store_retention_cli_admission(RetentionAdmissionInput {
         candidate: &candidate,
-        kind: molten::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        kind: molten::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
         label: "support",
     })?;
     candidate.index_ref = store_retention_cli_admission(RetentionAdmissionInput {
         candidate: &candidate,
-        kind: molten::retention::ADMISSION_KIND_REFERENCE_INDEX,
+        kind: molten::custody::ADMISSION_KIND_REFERENCE_INDEX,
         label: "index",
     })?;
     Ok(candidate)

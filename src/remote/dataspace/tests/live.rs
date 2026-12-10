@@ -124,7 +124,7 @@ fn a_retracted_assertion_withdraws_the_introduction() {
 
     state.apply_step(&RuntimeStep::Retract {
         actor: session.owner.clone(),
-        value: crate::runtime::runtime_value(&introduction_payload(&reference)).expect("runtime value"),
+        value: crate::engine::runtime_value(&introduction_payload(&reference)).expect("runtime value"),
     });
     let introduced = IntroducedReferences::derive(&state, &session.owner, &session.bootstrap_references);
     assert!(!introduced.contains(&reference), "the withdrawn assertion no longer introduces");
@@ -170,7 +170,7 @@ fn the_bootstrap_references_are_introduced_and_a_closed_session_keeps_no_facts()
 #[test]
 fn reference_scanning_handles_unicode_before_and_inside_candidates() {
     // r[verify molten.runtime_spine.reference_introduction_rule]
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"unicode reference");
+    let reference = crate::codec::content_ref_from_bytes(b"unicode reference");
     let text = format!("état 🦀 {reference} 漢字 {reference}");
     assert_eq!(references_in_text(&text), vec![reference.clone()]);
 
@@ -182,7 +182,7 @@ fn reference_scanning_handles_unicode_before_and_inside_candidates() {
 #[test]
 fn reference_scanning_ignores_uppercase_digest_spellings() {
     // r[verify molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"uppercase reference");
+    let reference = crate::codec::content_ref_from_bytes(b"uppercase reference");
     let uppercase = format!("blake3:{}", reference.trim_start_matches("blake3:").to_ascii_uppercase());
     assert_ne!(uppercase, reference);
     assert!(references_in_text(&uppercase).is_empty());

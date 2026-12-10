@@ -15,7 +15,7 @@ pub(super) fn publication_eligibility(
     plan: &Plan,
     inventory: &Inventory,
     operations: &[PriorOperation],
-) -> crate::error::Result<Vec<PublicationReceipt>> {
+) -> crate::failures::Result<Vec<PublicationReceipt>> {
     let mut receipts = Vec::with_capacity(plan.replica_deficits.len());
     for deficit in &plan.replica_deficits {
         let mut receivers: Vec<String> = Vec::with_capacity(MAX_ELIGIBILITY_RECEIVERS);
@@ -65,7 +65,7 @@ pub(super) fn publication_eligibility(
             storage_guarantee: guarantee,
         };
         let receipt = check_publication(&manifest.policy, &observations).map_err(|issue| {
-            crate::error::Failure::invalid_harness(format!(
+            crate::failures::Failure::invalid_harness(format!(
                 "publication eligibility denied for {}: {}",
                 observations.content_ref,
                 issue.as_str()

@@ -5,7 +5,7 @@ pub(super) fn load_state(
     database: &redb::Database,
     profile: &DurableStateProfile,
     descriptor: DurableNamespaceDescriptor,
-) -> crate::error::Result<DurableState> {
+) -> crate::failures::Result<DurableState> {
     let mut state = DurableState::empty(descriptor);
     let read = database.begin_read().map_err(adapter_error)?;
     {
@@ -77,7 +77,7 @@ pub(super) fn replace_log(database: &redb::Database, records: &[LogRecord]) -> P
             .iter()
             .map_err(adapter_error)?
             .map(|item| item.map(|(key, _value)| key.value()).map_err(adapter_error))
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         for key in keys {
             table.remove(key).map_err(adapter_error)?;
         }
@@ -122,7 +122,7 @@ pub(super) fn persist_ordered_batch(
             match mutation {
                 OrderedMutation::Put { key, .. } => {
                     let value = next.ordered.get(key).ok_or_else(|| {
-                        crate::error::Failure::invalid_harness("admitted ordered mutation produced no value")
+                        crate::failures::Failure::invalid_harness("admitted ordered mutation produced no value")
                     })?;
                     let bytes = encode_versioned_value(value)?;
                     table.insert(key.as_slice(), bytes.as_slice()).map_err(adapter_error)?;
@@ -144,7 +144,7 @@ pub(super) fn persist_snapshot_metadata(
 ) -> PersistenceAttempt {
     write_observed(database, |write| {
         let snapshot = next.snapshots.get(&request.snapshot_ref).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("admitted snapshot transition produced no snapshot")
+            crate::failures::Failure::invalid_harness("admitted snapshot transition produced no snapshot")
         })?;
         let encoded = encode_snapshot(snapshot)?;
         let mut table = write.open_table(SNAPSHOT_TABLE).map_err(adapter_error)?;
@@ -161,7 +161,7 @@ pub(super) fn persist_effect(
     write_observed(database, |write| {
         let transaction_id = effect_transaction_id(command);
         let effect = next.effects.get(transaction_id).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("admitted effect transition produced no effect state")
+            crate::failures::Failure::invalid_harness("admitted effect transition produced no effect state")
         })?;
         let encoded = encode_effect(effect)?;
         let mut table = write.open_table(EFFECT_TABLE).map_err(adapter_error)?;
@@ -181,7 +181,7 @@ fn effect_transaction_id(command: &EffectTransactionCommand) -> &str {
     }
 }
 
-pub(super) fn encode_versioned_value(value: &VersionedValue) -> crate::error::Result<Vec<u8>> {
+pub(super) fn encode_versioned_value(value: &VersionedValue) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     push_u64(&mut bytes, value.version);
     push_blob(&mut bytes, value.value_ref.as_bytes())?;
@@ -189,7 +189,7 @@ pub(super) fn encode_versioned_value(value: &VersionedValue) -> crate::error::Re
     Ok(bytes)
 }
 
-fn decode_versioned_value(bytes: &[u8]) -> crate::error::Result<VersionedValue> {
+fn decode_versioned_value(bytes: &[u8]) -> crate::failures::Result<VersionedValue> {
     let mut cursor = ByteCursor::new(bytes);
     let version = cursor.take_u64()?;
     let value_ref = cursor.take_string()?;
@@ -202,7 +202,7 @@ fn decode_versioned_value(bytes: &[u8]) -> crate::error::Result<VersionedValue> 
     })
 }
 
-pub(super) fn encode_snapshot(snapshot: &SnapshotRecord) -> crate::error::Result<Vec<u8>> {
+pub(super) fn encode_snapshot(snapshot: &SnapshotRecord) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     push_byte(&mut bytes, encode_snapshot_kind(snapshot.kind));
     push_blob(&mut bytes, snapshot.content_ref.as_bytes())?;
@@ -216,7 +216,7 @@ pub(super) fn encode_snapshot(snapshot: &SnapshotRecord) -> crate::error::Result
     Ok(bytes)
 }
 
-fn decode_snapshot(snapshot_ref: &str, bytes: &[u8]) -> crate::error::Result<SnapshotRecord> {
+fn decode_snapshot(snapshot_ref: &str, bytes: &[u8]) -> crate::failures::Result<SnapshotRecord> {
     let mut cursor = ByteCursor::new(bytes);
     let kind = decode_snapshot_kind(cursor.take_byte()?)?;
     let content_ref = cursor.take_string()?;
@@ -242,7 +242,7 @@ fn decode_snapshot(snapshot_ref: &str, bytes: &[u8]) -> crate::error::Result<Sna
     })
 }
 
-pub(super) fn encode_effect(effect: &EffectTransactionState) -> crate::error::Result<Vec<u8>> {
+pub(super) fn encode_effect(effect: &EffectTransactionState) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     push_u64(&mut bytes, effect.generation);
     push_blob(&mut bytes, effect.operation_ref.as_bytes())?;
@@ -260,7 +260,7 @@ pub(super) fn encode_effect(effect: &EffectTransactionState) -> crate::error::Re
     Ok(bytes)
 }
 
-fn decode_effect(transaction_id: &str, bytes: &[u8]) -> crate::error::Result<EffectTransactionState> {
+fn decode_effect(transaction_id: &str, bytes: &[u8]) -> crate::failures::Result<EffectTransactionState> {
     let mut cursor = ByteCursor::new(bytes);
     let generation = cursor.take_u64()?;
     let operation_ref = cursor.take_string()?;

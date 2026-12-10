@@ -12,23 +12,23 @@ pub(super) struct Read {
 pub(super) fn write(
     output_path: &std::path::Path,
     archive_path: &std::path::Path,
-    manifest: &molten::operator_dogfood::ReleaseExportManifest,
-) -> molten::error::Result<()> {
+    manifest: &molten::pilot::ReleaseExportManifest,
+) -> molten::failures::Result<()> {
     // r[impl molten.filesystem_materialization.archive_members]
     let policy = policy()?;
     let source = molten::materialization::SourceDirectoryRoot::open_existing(output_path)?;
     let mut payloads = vec![molten::materialization::Payload::new(
         RELEASE_ARCHIVE_MANIFEST,
-        molten::preserves_rail::to_text(&manifest.value)?.into_bytes(),
+        molten::codec::to_text(&manifest.value)?.into_bytes(),
     )];
     let max_path_bytes = u64::try_from(policy.max_path_bytes)
-        .map_err(|_| molten::error::Failure::invalid_harness("release archive path byte bound does not fit u64"))?;
+        .map_err(|_| molten::failures::Failure::invalid_harness("release archive path byte bound does not fit u64"))?;
     for (name, expected_ref) in &manifest.member_refs {
         let logical_path = molten::materialization::Path::parse(name, max_path_bytes)?;
         let bytes = source.read_path(&logical_path, policy.max_member_bytes)?;
-        let actual_ref = molten::operator_dogfood::release_export_file_ref(name, &bytes);
+        let actual_ref = molten::pilot::release_export_file_ref(name, &bytes);
         if actual_ref != *expected_ref {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "release export member {name} ref changed before archive write: manifest={expected_ref} observed={actual_ref}"
             )));
         }
@@ -36,13 +36,13 @@ pub(super) fn write(
     }
     let archive_file = molten::materialization::create_explicit_output_file(archive_path)?;
     let encoder = zstd::stream::write::Encoder::new(archive_file, RELEASE_ARCHIVE_COMPRESSION_LEVEL)
-        .map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
     let encoder = molten::materialization::write_archive(encoder, &policy, &payloads)?;
-    encoder.finish().map_err(molten::error::Failure::from)?;
+    encoder.finish().map_err(molten::failures::Failure::from)?;
     Ok(())
 }
 
-pub(super) fn read(path: &std::path::Path) -> molten::error::Result<Read> {
+pub(super) fn read(path: &std::path::Path) -> molten::failures::Result<Read> {
     // r[impl molten.filesystem_materialization.archive_members]
     let policy = policy()?;
     let archive_file = molten::materialization::open_explicit_input_file(path)?;
@@ -59,13 +59,12 @@ pub(super) fn read(path: &std::path::Path) -> molten::error::Result<Read> {
     let mut is_manifest_invalid = false;
     for payload in verified.payloads {
         if payload.logical_path == RELEASE_ARCHIVE_MANIFEST {
-            manifest_value = String::from_utf8(payload.bytes)
-                .ok()
-                .and_then(|text| molten::preserves_rail::parse_text(&text).ok());
+            manifest_value =
+                String::from_utf8(payload.bytes).ok().and_then(|text| molten::codec::parse_text(&text).ok());
             // verify_archive rejects duplicate members, so the manifest is seen at most once.
             is_manifest_invalid = manifest_value.is_none();
         } else {
-            let reference = molten::operator_dogfood::release_export_file_ref(&payload.logical_path, &payload.bytes);
+            let reference = molten::pilot::release_export_file_ref(&payload.logical_path, &payload.bytes);
             member_refs.push((payload.logical_path, reference));
         }
     }
@@ -89,7 +88,7 @@ fn denied_read(diagnostic: &str) -> Read {
     }
 }
 
-fn policy() -> molten::error::Result<molten::materialization::Policy> {
+fn policy() -> molten::failures::Result<molten::materialization::Policy> {
     molten::materialization::Policy::bounded(
         RELEASE_ARCHIVE_PROFILE,
         molten::materialization::ReplacementPolicy::NoReplace,
@@ -107,7 +106,7 @@ mod tests {
     fn release_round_trip_uses_verified_logical_members() {
         let root = crate::tests::temp_dir("release-archive-round-trip");
         write_member(&root.join(MEMBER_NAME), MEMBER_BYTES);
-        let manifest = manifest(molten::operator_dogfood::release_export_file_ref(MEMBER_NAME, MEMBER_BYTES));
+        let manifest = manifest(molten::pilot::release_export_file_ref(MEMBER_NAME, MEMBER_BYTES));
         let archive = root.join("release.tar.zst");
         super::write(&root, &archive, &manifest).expect("write release archive");
         let read = super::read(&archive).expect("read release archive");
@@ -120,15 +119,15 @@ mod tests {
     fn release_rejects_source_bytes_that_do_not_match_manifest() {
         let root = crate::tests::temp_dir("release-archive-ref-mismatch");
         write_member(&root.join(MEMBER_NAME), MEMBER_BYTES);
-        let wrong_ref = molten::operator_dogfood::release_export_file_ref(MEMBER_NAME, b"different bytes");
+        let wrong_ref = molten::pilot::release_export_file_ref(MEMBER_NAME, b"different bytes");
         let manifest = manifest(wrong_ref);
         assert!(super::write(&root, &root.join("release.tar.zst"), &manifest).is_err());
     }
 
-    fn manifest(member_ref: String) -> molten::operator_dogfood::ReleaseExportManifest {
-        let value = molten::preserves_rail::record("release-export-manifest-test", Vec::new());
-        let fixture_ref = molten::preserves_rail::canonical_hash(&value).expect("fixture ref");
-        molten::operator_dogfood::ReleaseExportManifest {
+    fn manifest(member_ref: String) -> molten::pilot::ReleaseExportManifest {
+        let value = molten::codec::record("release-export-manifest-test", Vec::new());
+        let fixture_ref = molten::codec::canonical_hash(&value).expect("fixture ref");
+        molten::pilot::ReleaseExportManifest {
             manifest_ref: fixture_ref.clone(),
             output_path_ref: fixture_ref.clone(),
             promotion_summary_ref: fixture_ref,

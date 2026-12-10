@@ -93,8 +93,7 @@ pub(super) fn supervision_deadline_admits_the_supervision_bound_and_denies_one_p
 // r[verify molten.audit_f11.validation]
 #[test]
 pub(super) fn runnable_wire_rejects_legacy_missing_zero_and_malformed_occurrence_fences() {
-    let field =
-        |name: &str, value| crate::preserves_rail::record("field", vec![crate::preserves_rail::string(name), value]);
+    let field = |name: &str, value| crate::codec::record("field", vec![crate::codec::string(name), value]);
     let key = RunnableKey {
         service_id: "wire-service".to_string(),
         generation: GENERATION,
@@ -110,23 +109,23 @@ pub(super) fn runnable_wire_rejects_legacy_missing_zero_and_malformed_occurrence
     let fresh_encoded = runnable_key_value(&fresh).expect("fresh canonical occurrence");
     assert_eq!(parse_runnable_key(&fresh_encoded).expect("decode fresh occurrence"), fresh);
     assert_ne!(
-        crate::preserves_rail::canonical_hash(&encoded).expect("old ref"),
-        crate::preserves_rail::canonical_hash(&fresh_encoded).expect("fresh ref")
+        crate::codec::canonical_hash(&encoded).expect("old ref"),
+        crate::codec::canonical_hash(&fresh_encoded).expect("fresh ref")
     );
     for (tag, occurrence) in [
-        ("fabric-time-runnable-v1", Some(crate::preserves_rail::u64_value(1))),
+        ("fabric-time-runnable-v1", Some(crate::codec::u64_value(1))),
         ("fabric-time-runnable-v2", None),
-        ("fabric-time-runnable-v2", Some(crate::preserves_rail::u64_value(0))),
-        ("fabric-time-runnable-v2", Some(crate::preserves_rail::string("1"))),
+        ("fabric-time-runnable-v2", Some(crate::codec::u64_value(0))),
+        ("fabric-time-runnable-v2", Some(crate::codec::string("1"))),
     ] {
         let mut fields = vec![
-            field("service-id", crate::preserves_rail::string(&key.service_id)),
-            field("generation", crate::preserves_rail::u64_value(key.generation)),
-            field("runnable-id", crate::preserves_rail::string(&key.runnable_id)),
+            field("service-id", crate::codec::string(&key.service_id)),
+            field("generation", crate::codec::u64_value(key.generation)),
+            field("runnable-id", crate::codec::string(&key.runnable_id)),
         ];
         if let Some(occurrence) = occurrence {
             fields.push(field("occurrence-sequence", occurrence));
         }
-        assert!(parse_runnable_key(&crate::preserves_rail::record(tag, fields)).is_err());
+        assert!(parse_runnable_key(&crate::codec::record(tag, fields)).is_err());
     }
 }

@@ -93,7 +93,7 @@ fn production_policy_export_writes_the_canonical_policy_and_the_binding_it_admit
     assert_eq!(printed["policy_ref"], format!("blake3:{}", blake3::hash(&bytes).to_hex()));
     assert_eq!(printed["source_binding_ref"], binding.as_str());
     // The descriptor the shell decides against: the registered live Raft engine.
-    let registry = molten_coordination_core::registry::default_consensus_engine_registry().expect("engine registry");
+    let registry = molten_coordination_core::roster::default_consensus_engine_registry().expect("engine registry");
     let live = registry
         .entries
         .iter()

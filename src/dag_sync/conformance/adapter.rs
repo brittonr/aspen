@@ -2,9 +2,9 @@ use molten_core::dag_sync::*;
 
 use super::super::*;
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric_transport::*;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const DAG_TRANSPORT_PROFILE_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const DAG_TRANSPORT_FRAMING_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

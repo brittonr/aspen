@@ -29,13 +29,12 @@ pub use products::Programs;
 pub use source::ReadbackSource;
 pub use source::readback;
 
-pub fn fixture(scenario: Scenario) -> crate::error::Result<preserves::IOValue> {
+pub fn fixture(scenario: Scenario) -> crate::failures::Result<preserves::IOValue> {
     match scenario {
-        Scenario::GrantedSend => crate::preserves_rail::parse_text(include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/examples/two-actor.preserves"
-        ))),
-        Scenario::DeniedSend => crate::preserves_rail::parse_text(include_str!(concat!(
+        Scenario::GrantedSend => {
+            crate::codec::parse_text(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/two-actor.preserves")))
+        }
+        Scenario::DeniedSend => crate::codec::parse_text(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/capability-qualification/denied-send.preserves"
         ))),
@@ -44,7 +43,7 @@ pub fn fixture(scenario: Scenario) -> crate::error::Result<preserves::IOValue> {
 }
 
 /// Read-only native facts, after current-process signed-source admission.
-pub fn observe_subject(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<ObservedSubject> {
+pub fn observe_subject(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<ObservedSubject> {
     let current = source::current(root)?;
     Ok(ObservedSubject {
         subjects: current.source.observed_subjects,
@@ -55,13 +54,13 @@ pub fn observe_subject(root: &crate::node_state::DirectoryRoot) -> crate::error:
 
 /// Independent re-execution of every fixed scenario by this admitted binary.
 /// Successful identities come from this executing binary, not a wrapper.
-pub fn observe_runs(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<ObservedReadback> {
+pub fn observe_runs(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<ObservedReadback> {
     let admitted = source::current(root)?;
     let programs = Programs::current()?;
     let receipt_refs = Scenario::ALL
         .into_iter()
         .map(|scenario| observed_receipt(&admitted, scenario, &programs))
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     Ok(ObservedReadback {
         subjects: admitted.source.observed_subjects,
         binding_ref: admitted.source.binding_ref,
@@ -74,7 +73,7 @@ fn observed_receipt(
     admitted: &source::Current,
     scenario: Scenario,
     programs: &Programs,
-) -> crate::error::Result<(String, String)> {
+) -> crate::failures::Result<(String, String)> {
     let suite = fixture(scenario)?;
     let (artifact, _) = execute(scenario, &suite, programs)?;
     let value = execution_value(
@@ -87,13 +86,13 @@ fn observed_receipt(
             artifact,
         },
     )?;
-    Ok((scenario.id().to_string(), crate::preserves_rail::canonical_hash(&value)?))
+    Ok((scenario.id().to_string(), crate::codec::canonical_hash(&value)?))
 }
 
 // r[impl molten.testing.capability_qualification.exact_evidence]
 // r[impl molten.testing.capability_context.request_binding]
 // r[impl molten.testing.evidence_matrix_native_producers]
-pub fn produce(root: &crate::node_state::DirectoryRoot, scenario: Scenario) -> crate::error::Result<Produced> {
+pub fn produce(root: &crate::node_state::DirectoryRoot, scenario: Scenario) -> crate::failures::Result<Produced> {
     // Authentication/measurement precedes execution; selected-output authoring is
     // deliberately insufficient to mint this current-process execution receipt.
     let admitted = source::current(root)?;
@@ -106,7 +105,7 @@ pub fn produce(root: &crate::node_state::DirectoryRoot, scenario: Scenario) -> c
         artifact,
     })?;
     Ok(Produced {
-        receipt_ref: crate::preserves_rail::canonical_hash(&value)?,
+        receipt_ref: crate::codec::canonical_hash(&value)?,
         value,
         subject,
         decision,
@@ -114,7 +113,7 @@ pub fn produce(root: &crate::node_state::DirectoryRoot, scenario: Scenario) -> c
 }
 
 /// Entry for a distinct-process peer started by a product producer.
-pub fn run_peer(role: &str, run_directory: &std::path::Path) -> crate::error::Result<()> {
+pub fn run_peer(role: &str, run_directory: &std::path::Path) -> crate::failures::Result<()> {
     products::peer::run(role, run_directory)
 }
 
@@ -122,27 +121,27 @@ fn execute(
     scenario: Scenario,
     suite: &preserves::IOValue,
     programs: &Programs,
-) -> crate::error::Result<(preserves::IOValue, &'static str)> {
+) -> crate::failures::Result<(preserves::IOValue, &'static str)> {
     if !scenario.is_harness() {
         return match products::execute(scenario, programs) {
             Ok(observation) => match products::verify_observation(scenario, &observation) {
                 Ok(()) => Ok((observation, "pass")),
-                Err(error) => Ok((crate::harness::report_failure_value("validate", &error, &observation)?, "fail")),
+                Err(error) => Ok((crate::testbed::report_failure_value("validate", &error, &observation)?, "fail")),
             },
-            Err(error) => Ok((crate::harness::suite_failure_value("execute", &error, suite)?, "fail")),
+            Err(error) => Ok((crate::testbed::suite_failure_value("execute", &error, suite)?, "fail")),
         };
     }
-    match crate::harness::run_suite_value(suite) {
+    match crate::testbed::run_suite_value(suite) {
         Ok(run) => {
-            if let Err(error) = crate::harness::validate_report_value(&run.report_value) {
-                return Ok((crate::harness::report_failure_value("validate", &error, &run.report_value)?, "fail"));
+            if let Err(error) = crate::testbed::validate_report_value(&run.report_value) {
+                return Ok((crate::testbed::report_failure_value("validate", &error, &run.report_value)?, "fail"));
             }
-            if let Err(error) = crate::harness::replay_report_value(&run.report_value) {
-                return Ok((crate::harness::report_failure_value("replay", &error, &run.report_value)?, "fail"));
+            if let Err(error) = crate::testbed::replay_report_value(&run.report_value) {
+                return Ok((crate::testbed::report_failure_value("replay", &error, &run.report_value)?, "fail"));
             }
             Ok((run.report_value, "pass"))
         }
-        Err(error) => Ok((crate::harness::suite_failure_value("execute", &error, suite)?, "fail")),
+        Err(error) => Ok((crate::testbed::suite_failure_value("execute", &error, suite)?, "fail")),
     }
 }
 
@@ -157,13 +156,13 @@ fn execution_value(
     scenario: Scenario,
     binding_ref: &str,
     artifacts: ExecutionArtifacts,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let subject = serde_json::to_string(subject).map_err(|_| invalid("cannot encode observed subject"))?;
-    Ok(crate::preserves_rail::record("capability-runtime-execution-v1", vec![
-        crate::preserves_rail::string(model::SCHEMA),
-        crate::preserves_rail::string(subject),
-        crate::preserves_rail::string(scenario.id()),
-        crate::preserves_rail::string(binding_ref),
+    Ok(crate::codec::record("capability-runtime-execution-v1", vec![
+        crate::codec::string(model::SCHEMA),
+        crate::codec::string(subject),
+        crate::codec::string(scenario.id()),
+        crate::codec::string(binding_ref),
         artifacts.validation,
         artifacts.suite,
         artifacts.artifact,
@@ -176,7 +175,7 @@ pub fn validate(
     source: &ReadbackSource,
     value: &preserves::IOValue,
     expected: &Subject,
-) -> crate::error::Result<Validated> {
+) -> crate::failures::Result<Validated> {
     let fields = value
         .collect_simple_record("capability-runtime-execution-v1", Some(7))
         .ok_or_else(|| invalid("expected native capability runtime execution receipt"))?;
@@ -200,27 +199,27 @@ pub fn validate(
         return Err(invalid("runtime receipt exact subject/profile/adapter/environment mismatch"));
     }
     let validation = fields[4].clone().into();
-    if crate::preserves_rail::canonical_hash(&validation)? != source.validation_ref {
+    if crate::codec::canonical_hash(&validation)? != source.validation_ref {
         return Err(invalid("runtime receipt lacks the matching actual startup source validation"));
     }
     let suite: preserves::IOValue = fields[5].clone().into();
-    if crate::preserves_rail::canonical_hash(&suite)? != crate::preserves_rail::canonical_hash(&fixture(scenario)?)? {
+    if crate::codec::canonical_hash(&suite)? != crate::codec::canonical_hash(&fixture(scenario)?)? {
         return Err(invalid("runtime receipt finite fixture mismatch"));
     }
     let artifact: preserves::IOValue = fields[6].clone().into();
-    let decision = if crate::harness::parse_failure(&artifact).is_ok() {
+    let decision = if crate::testbed::parse_failure(&artifact).is_ok() {
         "fail"
     } else {
         if scenario.is_harness() {
-            let native = crate::harness::validate_report_value(&artifact)?;
-            if native.suite_ref != crate::preserves_rail::canonical_hash(&suite)? {
+            let native = crate::testbed::validate_report_value(&artifact)?;
+            if native.suite_ref != crate::codec::canonical_hash(&suite)? {
                 return Err(invalid("native report executed another suite"));
             }
-            crate::harness::replay_report_value(&artifact)?;
+            crate::testbed::replay_report_value(&artifact)?;
         } else {
             products::verify_observation(scenario, &artifact)?;
         }
-        if source.observed_receipts.get(scenario.id()) != Some(&crate::preserves_rail::canonical_hash(value)?) {
+        if source.observed_receipts.get(scenario.id()) != Some(&crate::codec::canonical_hash(value)?) {
             return Err(invalid(
                 "successful receipt differs from the admitted selected binary's actual runtime execution",
             ));
@@ -244,14 +243,14 @@ pub fn validate(
 
 /// Diagnostic-only failure extraction. This cannot admit successful execution
 /// or an exact subject, even when source authentication is unavailable.
-pub fn failure(value: &preserves::IOValue) -> crate::error::Result<crate::harness::Failure> {
+pub fn failure(value: &preserves::IOValue) -> crate::failures::Result<crate::testbed::Failure> {
     let fields = value
         .collect_simple_record("capability-runtime-execution-v1", Some(7))
         .ok_or_else(|| invalid("expected native runtime failure carrier"))?;
     if text(&fields[0])? != model::SCHEMA {
         return Err(invalid("unsupported native runtime failure schema"));
     }
-    crate::harness::parse_failure(&crate::preserves_rail::value_to_iovalue(&fields[6]))
+    crate::testbed::parse_failure(&crate::codec::value_to_iovalue(&fields[6]))
 }
 
 /// Canonical identity of the subject-independent runtime artifact one fixed
@@ -260,17 +259,17 @@ pub fn failure(value: &preserves::IOValue) -> crate::error::Result<crate::harnes
 pub fn runtime_artifact(
     scenario: Scenario,
     programs: &Programs,
-) -> crate::error::Result<(preserves::IOValue, &'static str)> {
+) -> crate::failures::Result<(preserves::IOValue, &'static str)> {
     execute(scenario, &fixture(scenario)?, programs)
 }
 
-fn text(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
+fn text(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
     value
         .as_string()
         .map(|text| text.to_string())
         .ok_or_else(|| invalid("expected runtime receipt string"))
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

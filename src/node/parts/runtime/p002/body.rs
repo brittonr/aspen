@@ -229,7 +229,7 @@ pub fn node_shutdown_receipt_value(input: &ShutdownReceiptValueInput<'_>) -> Res
     let is_graceful_shutdown =
         input.diagnostics.is_empty() && !input.adapter_receipts.is_empty() && !input.index_receipt_refs.is_empty();
     Ok(record("node-shutdown-receipt-v1", vec![
-        string(crate::preserves_rail::NODE_SHUTDOWN_RECEIPT_SCHEMA),
+        string(crate::codec::NODE_SHUTDOWN_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("startup", vec![string(input.startup_receipt_ref)]),
         record("adapters", vec![sequence(
@@ -253,7 +253,7 @@ pub fn parse_node_shutdown_receipt(value: &IoValue) -> Result<NodeShutdownReceip
     let fields = value
         .collect_simple_record("node-shutdown-receipt-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <node-shutdown-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::NODE_SHUTDOWN_RECEIPT_SCHEMA, "node shutdown receipt")?;
+    require_schema(&fields[0], crate::codec::NODE_SHUTDOWN_RECEIPT_SCHEMA, "node shutdown receipt")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "canonical-receipt", "node shutdown receipt")?;
     Ok(NodeShutdownReceipt {

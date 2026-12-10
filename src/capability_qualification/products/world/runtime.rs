@@ -15,7 +15,7 @@ const RUNTIME_SCHEMA: &str = "runtime-snapshot-v1/runtime-spine-image-v1";
 const ROOT_RECORD: &str = "aspen-qualification-runtime-world-root-v1";
 
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 /// Fixed fixture signing key derived from a label; identical on every run.
@@ -24,7 +24,7 @@ pub(super) fn fixture_key(label: &str) -> ed25519_dalek::SigningKey {
 }
 
 pub(super) fn key_ref(key: &ed25519_dalek::VerifyingKey) -> String {
-    crate::preserves_rail::content_ref_from_bytes(key.as_bytes())
+    crate::codec::content_ref_from_bytes(key.as_bytes())
 }
 
 pub(super) fn policy_ref() -> String {
@@ -35,9 +35,9 @@ pub(super) fn policy_ref() -> String {
 /// effect requests and the policy it was committed under.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CommittedState {
-    pub runtime: crate::runtime::RuntimeState,
+    pub runtime: crate::engine::RuntimeState,
     pub history: Vec<molten_preserves_core::model::PackedValue>,
-    pub unresolved_effects: Vec<crate::runtime::RuntimeEvent>,
+    pub unresolved_effects: Vec<crate::engine::RuntimeEvent>,
     pub policy_ref: String,
 }
 
@@ -45,25 +45,25 @@ impl CommittedState {
     /// The committed initial world every scenario starts from.
     pub fn committed() -> Self {
         let mut world = Self {
-            runtime: crate::runtime::RuntimeState::new(RUNTIME_SEED),
+            runtime: crate::engine::RuntimeState::new(RUNTIME_SEED),
             history: Vec::new(),
             unresolved_effects: Vec::new(),
             policy_ref: policy_ref(),
         };
-        let ready = crate::runtime::RuntimeValue::string("ready");
+        let ready = crate::engine::RuntimeValue::string("ready");
         for step in [
-            crate::runtime::RuntimeStep::Assert {
+            crate::engine::RuntimeStep::Assert {
                 actor: "producer".into(),
                 value: ready.clone(),
             },
-            crate::runtime::RuntimeStep::Observe {
+            crate::engine::RuntimeStep::Observe {
                 actor: "consumer".into(),
                 pattern: ready,
             },
-            crate::runtime::RuntimeStep::Clock {
+            crate::engine::RuntimeStep::Clock {
                 actor: "producer".into(),
             },
-            crate::runtime::RuntimeStep::Random {
+            crate::engine::RuntimeStep::Random {
                 actor: "producer".into(),
                 upper: RANDOM_UPPER,
             },
@@ -75,8 +75,8 @@ impl CommittedState {
 
     pub fn from_image(
         image: crate::world_snapshot::LogicalRuntimeImage,
-        runtime: crate::runtime::RuntimeState,
-    ) -> crate::error::Result<Self> {
+        runtime: crate::engine::RuntimeState,
+    ) -> crate::failures::Result<Self> {
         if runtime.snapshot() != image.snapshot {
             return Err(super::invalid("restored runtime owner differs from its activated image"));
         }
@@ -89,9 +89,9 @@ impl CommittedState {
     }
 
     /// Apply one committed turn and append its events to the turn history.
-    pub fn apply(&mut self, step: &crate::runtime::RuntimeStep) -> Vec<crate::runtime::RuntimeEvent> {
+    pub fn apply(&mut self, step: &crate::engine::RuntimeStep) -> Vec<crate::engine::RuntimeEvent> {
         let events = self.runtime.apply_step(step);
-        self.history.extend(events.iter().map(crate::runtime::RuntimeEvent::to_value));
+        self.history.extend(events.iter().map(crate::engine::RuntimeEvent::to_value));
         events
     }
 
@@ -106,12 +106,12 @@ impl CommittedState {
 
     fn root_materials(
         &self,
-    ) -> crate::error::Result<std::collections::BTreeMap<molten_core::world_commit::RootKind, Vec<u8>>> {
+    ) -> crate::failures::Result<std::collections::BTreeMap<molten_core::world_commit::RootKind, Vec<u8>>> {
         let snapshot = self.runtime.snapshot();
         molten_core::world_commit::SnapshotProfileKind::Logical
             .required_roots()
             .iter()
-            .map(|kind| -> crate::error::Result<(molten_core::world_commit::RootKind, Vec<u8>)> {
+            .map(|kind| -> crate::failures::Result<(molten_core::world_commit::RootKind, Vec<u8>)> {
                 let value = match kind {
                     molten_core::world_commit::RootKind::Artifact => {
                         molten_preserves_core::build::string(RUNTIME_ARTIFACT)
@@ -119,7 +119,7 @@ impl CommittedState {
                     molten_core::world_commit::RootKind::Schema => molten_preserves_core::build::string(RUNTIME_SCHEMA),
                     molten_core::world_commit::RootKind::DurableState => snapshot.to_value(),
                     molten_core::world_commit::RootKind::Tasks => molten_preserves_core::build::sequence(
-                        snapshot.facets.values().map(crate::runtime::RuntimeFacet::to_value).collect(),
+                        snapshot.facets.values().map(crate::engine::RuntimeFacet::to_value).collect(),
                     ),
                     molten_core::world_commit::RootKind::History => {
                         molten_preserves_core::build::sequence(self.history.clone())
@@ -128,12 +128,12 @@ impl CommittedState {
                         molten_preserves_core::build::record("effects", vec![
                             molten_preserves_core::build::u64_value(snapshot.effect_sequence),
                             molten_preserves_core::build::sequence(
-                                self.unresolved_effects.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
+                                self.unresolved_effects.iter().map(crate::engine::RuntimeEvent::to_value).collect(),
                             ),
                         ])
                     }
                     molten_core::world_commit::RootKind::Scheduler => molten_preserves_core::build::sequence(
-                        snapshot.messages.iter().map(crate::runtime::RuntimeMessage::to_value).collect(),
+                        snapshot.messages.iter().map(crate::engine::RuntimeMessage::to_value).collect(),
                     ),
                     molten_core::world_commit::RootKind::Time => {
                         molten_preserves_core::build::u64_value(snapshot.logical_time)
@@ -161,23 +161,23 @@ impl CommittedState {
 
 /// The replay inputs: committed turns that reach only the simulated virtual
 /// clock, seeded entropy stream and deterministic scheduler.
-pub(super) fn replay_inputs() -> Vec<crate::runtime::RuntimeStep> {
+pub(super) fn replay_inputs() -> Vec<crate::engine::RuntimeStep> {
     vec![
-        crate::runtime::RuntimeStep::Clock {
+        crate::engine::RuntimeStep::Clock {
             actor: "consumer".into(),
         },
-        crate::runtime::RuntimeStep::Assert {
+        crate::engine::RuntimeStep::Assert {
             actor: "consumer".into(),
-            value: crate::runtime::RuntimeValue::string("acknowledged"),
+            value: crate::engine::RuntimeValue::string("acknowledged"),
         },
-        crate::runtime::RuntimeStep::Random {
+        crate::engine::RuntimeStep::Random {
             actor: "consumer".into(),
             upper: RANDOM_UPPER,
         },
     ]
 }
 
-pub(super) fn logical_profile() -> crate::error::Result<molten_core::world_commit::SnapshotProfile> {
+pub(super) fn logical_profile() -> crate::failures::Result<molten_core::world_commit::SnapshotProfile> {
     Ok(molten_core::world_commit::SnapshotProfile {
         kind: molten_core::world_commit::SnapshotProfileKind::Logical,
         profile_ref: molten_core::world_commit::SnapshotProfileRef::new(
@@ -194,7 +194,8 @@ pub(super) fn capture(
     store: &mut crate::world_commit::LocalWorldCommitStore,
     world: &CommittedState,
     parents: Vec<molten_core::world_commit::WorldCommitRef>,
-) -> crate::error::Result<(crate::world_commit::CanonicalWorldCommit, crate::world_commit::CanonicalCaptureReceipt)> {
+) -> crate::failures::Result<(crate::world_commit::CanonicalWorldCommit, crate::world_commit::CanonicalCaptureReceipt)>
+{
     let input = crate::world_commit::CaptureShellInput {
         version: molten_core::world_commit::WorldCommitVersion::V1,
         profile: logical_profile()?,
@@ -215,7 +216,7 @@ pub(super) fn capture(
 
 pub(super) fn commit_store(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<crate::world_commit::LocalWorldCommitStore> {
+) -> crate::failures::Result<crate::world_commit::LocalWorldCommitStore> {
     crate::world_commit::LocalWorldCommitStore::open(&root.namespace(crate::node_state::NamespaceKind::Storage)?)
 }
 
@@ -246,12 +247,11 @@ impl WorldRootObservationPort for CommittedRoots {
             .get(&kind)
             .cloned()
             .ok_or_else(|| crate::world_commit::WorldCommitPortError::new("missing-runtime-root", kind.as_str()))?;
-        let is_schema_validated = crate::preserves_rail::strict_canonical_decode(&bytes).is_ok();
-        let root =
-            molten_core::world_commit::WorldRootRef::parse(kind, crate::preserves_rail::content_ref_from_bytes(&bytes))
-                .map_err(|error| {
-                    crate::world_commit::WorldCommitPortError::new("runtime-root-ref", format!("{error:?}"))
-                })?;
+        let is_schema_validated = crate::codec::strict_canonical_decode(&bytes).is_ok();
+        let root = molten_core::world_commit::WorldRootRef::parse(kind, crate::codec::content_ref_from_bytes(&bytes))
+            .map_err(|error| {
+            crate::world_commit::WorldCommitPortError::new("runtime-root-ref", format!("{error:?}"))
+        })?;
         Ok(crate::world_commit::ObservedRootMaterial {
             observation: molten_core::world_commit::RootObservation {
                 root,
@@ -278,6 +278,6 @@ impl WorldRevisionRecheckPort for ImmutableRoots {
     }
 }
 
-pub(super) fn store_error(error: crate::world_commit::WorldCommitPortError) -> crate::error::Failure {
+pub(super) fn store_error(error: crate::world_commit::WorldCommitPortError) -> crate::failures::Failure {
     super::invalid(format!("world-commit store: {error}"))
 }

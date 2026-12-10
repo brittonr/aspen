@@ -1,15 +1,15 @@
 use super::*;
 
 fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
-fn to_text(value: &preserves::IOValue) -> crate::error::Result<String> {
-    crate::preserves_rail::to_text(value)
+fn to_text(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    crate::codec::to_text(value)
 }
 
-fn canonical_hash(value: &preserves::IOValue) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+fn canonical_hash(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(value)
 }
 
 fn local_ref(name: &str) -> String {

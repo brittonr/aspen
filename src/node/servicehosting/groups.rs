@@ -2,7 +2,7 @@ mod lifecycle;
 mod report;
 
 impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
-    pub fn open(root: &crate::node_state::DirectoryRoot, authority: A, runtime: R) -> crate::error::Result<Self> {
+    pub fn open(root: &crate::node_state::DirectoryRoot, authority: A, runtime: R) -> crate::failures::Result<Self> {
         let store = super::store::Database::open(root)?;
         let state = store.load()?;
         Ok(Self {
@@ -17,7 +17,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         &mut self,
         declaration: crate::system_extension::RecoveryGroupDeclaration,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if !crate::system_extension::validate_recovery_group(&declaration).is_empty()
             || self.state.groups.contains_key(&declaration.group_id)
             || declaration.max_restarts_per_group > crate::system_extension::MAX_RECOVERY_HISTORY as u64
@@ -68,7 +68,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         group_id: &str,
         exit: &crate::system_extension::RecoveryExit,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::RecoveryDecision> {
+    ) -> crate::failures::Result<crate::system_extension::RecoveryDecision> {
         let group = self.available_group(group_id, logical_tick)?;
         let plan = crate::system_extension::plan_recovery(&crate::system_extension::RecoveryPlanInput {
             group: &group.declaration,
@@ -129,18 +129,18 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         subject: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let request = self.request(operation, subject, input_ref, logical_tick)?;
         let receipt = self.authority.admit(&request)?;
-        crate::preserves_rail::ContentRef::parse(&receipt)?;
+        crate::codec::ContentRef::parse(&receipt)?;
         Ok(receipt)
     }
 
-    pub(super) fn state_ref(&self) -> crate::error::Result<String> {
-        crate::preserves_rail::canonical_hash(&super::codec::encode(&self.state)?)
+    pub(super) fn state_ref(&self) -> crate::failures::Result<String> {
+        crate::codec::canonical_hash(&super::codec::encode(&self.state)?)
     }
 
-    pub(super) fn commit(&mut self, mut next: super::State) -> crate::error::Result<()> {
+    pub(super) fn commit(&mut self, mut next: super::State) -> crate::failures::Result<()> {
         next.revision =
             self.state.revision.checked_add(1).ok_or_else(|| super::invalid("hosting revision overflow"))?;
         self.store.save(&next)?;
@@ -148,7 +148,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         Ok(())
     }
 
-    pub(super) fn available_group(&self, group_id: &str, logical_tick: u64) -> crate::error::Result<&super::Group> {
+    pub(super) fn available_group(&self, group_id: &str, logical_tick: u64) -> crate::failures::Result<&super::Group> {
         let group = self.state.groups.get(group_id).ok_or_else(|| super::invalid("unknown recovery group"))?;
         if group.is_terminal || !group.pending.is_empty() || logical_tick < group.last_tick {
             return Err(super::invalid("recovery group is terminal, pending, or logical time regressed"));
@@ -156,7 +156,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         Ok(group)
     }
 
-    pub(super) fn member_group(&self, member: &str) -> crate::error::Result<String> {
+    pub(super) fn member_group(&self, member: &str) -> crate::failures::Result<String> {
         self.state
             .groups
             .values()
@@ -165,7 +165,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
             .ok_or_else(|| super::invalid("unknown hosted member"))
     }
 
-    pub(super) fn action(&self, member: &str, kind: super::RuntimeAction) -> crate::error::Result<super::Action> {
+    pub(super) fn action(&self, member: &str, kind: super::RuntimeAction) -> crate::failures::Result<super::Action> {
         Ok(super::Action {
             member: member.to_string(),
             kind,
@@ -187,10 +187,10 @@ pub(super) fn fence(state: &mut super::State, member: &str) {
     }
 }
 
-pub(super) fn exit_ref(exit: &crate::system_extension::RecoveryExit) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-exit-v1", vec![
-        crate::preserves_rail::string(&exit.member_id),
-        crate::preserves_rail::bool_value(exit.was_successful),
-        crate::preserves_rail::string(exit.failure.map_or("none", crate::system_extension::FailureClass::as_str)),
+pub(super) fn exit_ref(exit: &crate::system_extension::RecoveryExit) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("host-exit-v1", vec![
+        crate::codec::string(&exit.member_id),
+        crate::codec::bool_value(exit.was_successful),
+        crate::codec::string(exit.failure.map_or("none", crate::system_extension::FailureClass::as_str)),
     ]))
 }

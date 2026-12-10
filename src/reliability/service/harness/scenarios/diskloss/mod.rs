@@ -34,9 +34,9 @@ fn wipe(cluster: &super::hosts::Cluster, node_id: &str) {
 fn raft_port(
     cluster: &super::hosts::Cluster,
     node_id: &str,
-) -> crate::error::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
     let root = cluster.root(node_id)?;
-    let source = crate::node_daemon::fixture_source_gate_for_tests()?;
+    let source = crate::daemon_core::fixture_source_gate_for_tests()?;
     let authorization = super::super::Authorization::load(&root)?;
     let (configuration, _group) = super::super::Configuration::load(&authorization, &source)?;
     let profile = configuration.durability.profile.into_profile()?;
@@ -92,7 +92,7 @@ fn facts(cluster: &super::hosts::Cluster, node_id: &str) -> Vec<Fact> {
         .durable_log
         .iter()
         .map(|record| {
-            let decoded = crate::preserves_rail::strict_canonical_decode(&record.value).expect("canonical record");
+            let decoded = crate::codec::strict_canonical_decode(&record.value).expect("canonical record");
             fact(&decoded.value).unwrap_or(Fact::Other)
         })
         .collect()

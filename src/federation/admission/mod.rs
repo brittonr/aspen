@@ -49,7 +49,7 @@ impl Manifest {
 }
 
 // r[impl molten.federated_pull_runtime.manifest]
-pub fn admit_manifest(input: ManifestInput) -> crate::error::Result<Manifest> {
+pub fn admit_manifest(input: ManifestInput) -> crate::failures::Result<Manifest> {
     if input.generation == 0
         || input.peers.len() > molten_core::federation::MAX_FEDERATION_PEERS
         || input.bounds.inventory_entries == 0
@@ -71,7 +71,7 @@ pub fn admit_manifest(input: ManifestInput) -> crate::error::Result<Manifest> {
         &input.resource_profile_ref,
         &input.rate_profile_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
         if !input.extension.manifest().policy_refs.contains(reference) {
             return Err(invalid("federation profile is not bound by the admitted extension policy"));
         }
@@ -80,8 +80,8 @@ pub fn admit_manifest(input: ManifestInput) -> crate::error::Result<Manifest> {
         return Err(invalid("federation evidence profile differs from admitted extension evidence profile"));
     }
     for (index, peer) in input.peers.iter().enumerate() {
-        crate::preserves_rail::validate_content_ref(&peer.peer_ref)?;
-        crate::preserves_rail::validate_content_ref(&peer.signer_ref)?;
+        crate::codec::validate_content_ref(&peer.peer_ref)?;
+        crate::codec::validate_content_ref(&peer.signer_ref)?;
         if peer.source != molten_core::federation::LocatorSource::Static
             || peer.observed_at > peer.expires_at
             || input.peers[..index].iter().any(|prior| prior.peer_ref == peer.peer_ref)
@@ -95,7 +95,7 @@ pub fn admit_manifest(input: ManifestInput) -> crate::error::Result<Manifest> {
         return Err(invalid("federation peer or bounded-rate inputs differ from their reviewed canonical profiles"));
     }
     let value = manifest_value(&input);
-    let manifest_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let manifest_ref = crate::codec::canonical_hash(&value)?;
     Ok(Manifest {
         input,
         manifest_ref,
@@ -105,7 +105,7 @@ pub fn admit_manifest(input: ManifestInput) -> crate::error::Result<Manifest> {
 
 /// Requires every fabric port and the DAG binding the federation core consumes to be
 /// owner-admitted.
-fn validate_bindings(input: &ManifestInput) -> crate::error::Result<()> {
+fn validate_bindings(input: &ManifestInput) -> crate::failures::Result<()> {
     let required = [
         crate::fabric_crypto_identity::FABRIC_CRYPTO_SIGNATURE_PORT_ID,
         crate::fabric_transport::FABRIC_TRANSPORT_PORT_ID,
@@ -130,15 +130,13 @@ fn validate_bindings(input: &ManifestInput) -> crate::error::Result<()> {
 }
 
 fn manifest_value(input: &ManifestInput) -> preserves::IOValue {
-    crate::preserves_rail::record("federated-pull-manifest-v1", vec![
-        crate::preserves_rail::string(input.extension.manifest_ref()),
-        crate::preserves_rail::string(&input.extension.manifest().service_id),
-        crate::preserves_rail::u64_value(input.generation),
-        crate::preserves_rail::string("federation-pull-v1"),
-        crate::preserves_rail::sequence(
-            input.extension.all_binding_refs().map(crate::preserves_rail::string).collect(),
-        ),
-        crate::preserves_rail::sequence(
+    crate::codec::record("federated-pull-manifest-v1", vec![
+        crate::codec::string(input.extension.manifest_ref()),
+        crate::codec::string(&input.extension.manifest().service_id),
+        crate::codec::u64_value(input.generation),
+        crate::codec::string("federation-pull-v1"),
+        crate::codec::sequence(input.extension.all_binding_refs().map(crate::codec::string).collect()),
+        crate::codec::sequence(
             [
                 &input.dag_binding_ref,
                 &input.peer_configuration_ref,
@@ -148,26 +146,26 @@ fn manifest_value(input: &ManifestInput) -> preserves::IOValue {
                 &input.evidence_profile_ref,
             ]
             .iter()
-            .map(crate::preserves_rail::string)
+            .map(crate::codec::string)
             .collect(),
         ),
-        crate::preserves_rail::sequence(
+        crate::codec::sequence(
             input
                 .peers
                 .iter()
                 .map(|peer| {
-                    crate::preserves_rail::record("static-peer", vec![
-                        crate::preserves_rail::string(&peer.peer_ref),
-                        crate::preserves_rail::string(&peer.signer_ref),
-                        crate::preserves_rail::u64_value(peer.observed_at),
-                        crate::preserves_rail::u64_value(peer.expires_at),
-                        crate::preserves_rail::bool_value(peer.available),
+                    crate::codec::record("static-peer", vec![
+                        crate::codec::string(&peer.peer_ref),
+                        crate::codec::string(&peer.signer_ref),
+                        crate::codec::u64_value(peer.observed_at),
+                        crate::codec::u64_value(peer.expires_at),
+                        crate::codec::bool_value(peer.available),
                     ])
                 })
                 .collect(),
         ),
         bounds_value(&input.bounds),
-        crate::preserves_rail::sequence(
+        crate::codec::sequence(
             [
                 "hint-only discovery",
                 "no unsolicited import",
@@ -176,49 +174,49 @@ fn manifest_value(input: &ManifestInput) -> preserves::IOValue {
                 "no remote correctness",
             ]
             .iter()
-            .map(crate::preserves_rail::string)
+            .map(crate::codec::string)
             .collect(),
         ),
     ])
 }
 fn bounds_value(bounds: &molten_core::federation::PullBounds) -> preserves::IOValue {
-    crate::preserves_rail::record("federation-bounds-v1", vec![
-        crate::preserves_rail::string(bounds.inventory_entries.to_string()),
-        crate::preserves_rail::u64_value(bounds.inventory_bytes),
-        crate::preserves_rail::u64_value(bounds.fetch_bytes),
-        crate::preserves_rail::u64_value(bounds.dag_nodes),
-        crate::preserves_rail::u64_value(bounds.content_chunks),
-        crate::preserves_rail::string(bounds.concurrent_sessions.to_string()),
-        crate::preserves_rail::u64_value(bounds.query_interval),
-        crate::preserves_rail::u64_value(bounds.freshness),
-        crate::preserves_rail::u64_value(bounds.session_ticks),
-        crate::preserves_rail::u64_value(u64::from(bounds.retries)),
-        crate::preserves_rail::string(bounds.retained_status.to_string()),
+    crate::codec::record("federation-bounds-v1", vec![
+        crate::codec::string(bounds.inventory_entries.to_string()),
+        crate::codec::u64_value(bounds.inventory_bytes),
+        crate::codec::u64_value(bounds.fetch_bytes),
+        crate::codec::u64_value(bounds.dag_nodes),
+        crate::codec::u64_value(bounds.content_chunks),
+        crate::codec::string(bounds.concurrent_sessions.to_string()),
+        crate::codec::u64_value(bounds.query_interval),
+        crate::codec::u64_value(bounds.freshness),
+        crate::codec::u64_value(bounds.session_ticks),
+        crate::codec::u64_value(u64::from(bounds.retries)),
+        crate::codec::string(bounds.retained_status.to_string()),
     ])
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-pub fn peer_configuration_ref(peers: &[molten_core::federation::PeerHint]) -> crate::error::Result<String> {
+pub fn peer_configuration_ref(peers: &[molten_core::federation::PeerHint]) -> crate::failures::Result<String> {
     if peers.len() > molten_core::federation::MAX_FEDERATION_PEERS {
         return Err(invalid("static peer configuration exceeds bound"));
     }
     for peer in peers {
-        crate::preserves_rail::validate_content_ref(&peer.peer_ref)?;
-        crate::preserves_rail::validate_content_ref(&peer.signer_ref)?;
+        crate::codec::validate_content_ref(&peer.peer_ref)?;
+        crate::codec::validate_content_ref(&peer.signer_ref)?;
         if peer.source != molten_core::federation::LocatorSource::Static {
             return Err(invalid("configured peer must be static"));
         }
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-static-peer-config-v1", vec![
-        crate::preserves_rail::sequence(
+    crate::codec::canonical_hash(&crate::codec::record("federation-static-peer-config-v1", vec![
+        crate::codec::sequence(
             peers
                 .iter()
                 .map(|peer| {
-                    crate::preserves_rail::record("static-peer", vec![
-                        crate::preserves_rail::string(&peer.peer_ref),
-                        crate::preserves_rail::string(&peer.signer_ref),
+                    crate::codec::record("static-peer", vec![
+                        crate::codec::string(&peer.peer_ref),
+                        crate::codec::string(&peer.signer_ref),
                     ])
                 })
                 .collect(),
@@ -226,6 +224,6 @@ pub fn peer_configuration_ref(peers: &[molten_core::federation::PeerHint]) -> cr
     ]))
 }
 
-pub fn rate_profile_ref(bounds: &molten_core::federation::PullBounds) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&bounds_value(bounds))
+pub fn rate_profile_ref(bounds: &molten_core::federation::PullBounds) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&bounds_value(bounds))
 }

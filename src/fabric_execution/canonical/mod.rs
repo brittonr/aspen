@@ -46,24 +46,21 @@ pub struct BoundedExecSourceCohort {
 }
 
 // r[impl molten.fabric_execution.component_pin]
-pub fn bounded_exec_source_cohort(platform: ExecutionPlatform) -> crate::error::Result<BoundedExecSourceCohort> {
-    let value = crate::preserves_rail::record(EXECUTION_SOURCE_RECORD, vec![
-        field("repository", crate::preserves_rail::string(BOUNDED_EXEC_REPOSITORY)),
-        field("revision", crate::preserves_rail::string(BOUNDED_EXEC_REVISION)),
-        field("license", crate::preserves_rail::string(BOUNDED_EXEC_LICENSE)),
-        field("package", crate::preserves_rail::string(BOUNDED_EXEC_PACKAGE)),
-        field("platform", crate::preserves_rail::string(platform.as_str())),
+pub fn bounded_exec_source_cohort(platform: ExecutionPlatform) -> crate::failures::Result<BoundedExecSourceCohort> {
+    let value = crate::codec::record(EXECUTION_SOURCE_RECORD, vec![
+        field("repository", crate::codec::string(BOUNDED_EXEC_REPOSITORY)),
+        field("revision", crate::codec::string(BOUNDED_EXEC_REVISION)),
+        field("license", crate::codec::string(BOUNDED_EXEC_LICENSE)),
+        field("package", crate::codec::string(BOUNDED_EXEC_PACKAGE)),
+        field("platform", crate::codec::string(platform.as_str())),
         field(
             "non-claims",
-            crate::preserves_rail::sequence(
-                REQUIRED_EXECUTION_NON_CLAIMS
-                    .iter()
-                    .map(|claim| crate::preserves_rail::string(claim.as_str()))
-                    .collect(),
+            crate::codec::sequence(
+                REQUIRED_EXECUTION_NON_CLAIMS.iter().map(|claim| crate::codec::string(claim.as_str())).collect(),
             ),
         ),
     ]);
-    let source_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let source_ref = crate::codec::canonical_hash(&value)?;
     Ok(BoundedExecSourceCohort {
         repository: BOUNDED_EXEC_REPOSITORY.to_string(),
         revision: BOUNDED_EXEC_REVISION.to_string(),
@@ -78,11 +75,11 @@ pub fn bounded_exec_source_cohort(platform: ExecutionPlatform) -> crate::error::
 
 // r[impl molten.fabric_execution.port_contract]
 // r[impl molten.fabric_execution.nonclaims]
-pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> crate::error::Result<Profile> {
+pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> crate::failures::Result<Profile> {
     let profile =
         admit_execution_profile(descriptor).map_err(|issues| validation_error("execution profile", &issues))?;
     let value = profile_value(&profile);
-    let profile_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let profile_ref = crate::codec::canonical_hash(&value)?;
     Ok(Profile {
         profile,
         profile_ref,
@@ -98,11 +95,11 @@ pub fn admit_request(
     authority: &ExecutionAuthorityFacts,
     resources: ExecutionResourceGrant,
     active_generation: u64,
-) -> crate::error::Result<Request> {
+) -> crate::failures::Result<Request> {
     let plan = admit_execution_request(&profile.profile, request, authority, resources, active_generation)
         .map_err(|issues| validation_error("execution request", &issues))?;
     let value = request_value(&plan, &profile.profile_ref);
-    let request_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let request_ref = crate::codec::canonical_hash(&value)?;
     Ok(Request {
         plan,
         request_ref,
@@ -118,7 +115,7 @@ pub fn receipt(
     process: ProcessObservation,
     stdout_publication: StreamPublication,
     stderr_publication: StreamPublication,
-) -> crate::error::Result<Receipt> {
+) -> crate::failures::Result<Receipt> {
     admit_execution_completion(
         &request.plan.request.identity(),
         &request.plan.request.identity(),
@@ -127,7 +124,7 @@ pub fn receipt(
     )
     .map_err(|issues| validation_error("execution completion", &issues))?;
     let value = receipt_value(request, profile, &process, &stdout_publication, &stderr_publication);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(Receipt {
         receipt_ref,
         request_ref: request.request_ref.clone(),
@@ -191,6 +188,6 @@ pub fn fabric_execution_port_descriptor(profile: &Profile) -> crate::fabric::Fab
     }
 }
 
-fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
+fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

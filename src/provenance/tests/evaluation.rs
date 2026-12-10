@@ -14,7 +14,7 @@ fn reviewed_provenance_passes_node_control_and_wrong_artifact_denies() {
     })
     .expect("evaluate pass");
     assert_eq!(pass.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&pass.receipt_value), "provenance-receipt");
+    assert_eq!(crate::journal::artifact_kind(&pass.receipt_value), "provenance-receipt");
     let wrong_ref = synthetic_ref("artifact", "wrong").expect("wrong ref");
     let denied = evaluate(&EvaluationInput {
         operation: "install",
@@ -108,7 +108,7 @@ fn build_record_verification_passes_and_mismatch_denies() {
     let record = parse_build_record(&value).expect("parse build record");
     assert_eq!(record.expected_artifact_ref, expected_ref);
     assert_eq!(record.build_params.len(), 2);
-    assert_eq!(crate::ledger::artifact_kind(&value), "provenance-build-record");
+    assert_eq!(crate::journal::artifact_kind(&value), "provenance-build-record");
 
     let pass = verify_build(&BuildVerificationInput {
         build_record_value: &value,
@@ -117,7 +117,7 @@ fn build_record_verification_passes_and_mismatch_denies() {
     })
     .expect("verify pass");
     assert_eq!(pass.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&pass.receipt_value), "provenance-build-verify-receipt");
+    assert_eq!(crate::journal::artifact_kind(&pass.receipt_value), "provenance-build-verify-receipt");
 
     let deny = verify_build(&BuildVerificationInput {
         build_record_value: &value,
@@ -231,7 +231,7 @@ pub(super) fn assert_match(case: &Case) -> BuildVerification {
     })
     .expect("verify reproducible build");
     let pass = evaluate(&EvaluationInput {
-        operation: molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+        operation: molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
         profile: "node-control",
         artifact_ref: &case.artifact_ref,
         provenance_values: std::slice::from_ref(&case.provenance),
@@ -259,7 +259,7 @@ pub(super) fn assert_wrong_artifact(case: &Case) {
     })
     .expect("verify wrong artifact");
     let eval = evaluate(&EvaluationInput {
-        operation: molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+        operation: molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
         profile: "node-control",
         artifact_ref: &case.artifact_ref,
         provenance_values: std::slice::from_ref(&case.provenance),

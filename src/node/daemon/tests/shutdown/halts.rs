@@ -4,8 +4,8 @@ pub(super) fn shutdown_request_with_refs(
     authority_refs: &[String],
     policy_refs: &[String],
     resource_refs: &[String],
-) -> crate::node_runtime::ControlRequest {
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+) -> crate::kernel::ControlRequest {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "shutdown",
         target_ref: None,
         payload_ref: None,
@@ -15,7 +15,7 @@ pub(super) fn shutdown_request_with_refs(
         evidence_refs: &[],
     })
     .expect("shutdown request");
-    crate::node_runtime::parse_control_request(&request_value).expect("parse shutdown request")
+    crate::kernel::parse_control_request(&request_value).expect("parse shutdown request")
 }
 
 fn lifecycle_evidence(root: &std::path::Path) -> (Vec<u8>, bool, bool, usize) {
@@ -49,7 +49,7 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
         &[super::super::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
     );
     let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
-    let receipt = crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("deny receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("deny receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority refs missing")));
 
@@ -64,8 +64,8 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 
     let valid = super::super::running::shutdown_request().expect("valid shutdown request");
     let valid_dispatch = super::mailbox::submit_and_dispatch(&root, &valid.value);
-    let valid_receipt = crate::node_runtime::parse_control_receipt(&valid_dispatch.control_receipt_value)
-        .expect("valid shutdown receipt");
+    let valid_receipt =
+        crate::kernel::parse_control_receipt(&valid_dispatch.control_receipt_value).expect("valid shutdown receipt");
     assert_eq!(valid_receipt.decision, "pass");
     assert!(
         !root.join(super::super::settings::CONTROL_LOCK_FILE).exists(),
@@ -105,8 +105,7 @@ fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
         let before = lifecycle_evidence(&root);
         let request = shutdown_request_with_refs(&case.authority_refs, &case.policy_refs, &case.resource_refs);
         let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
-        let receipt =
-            crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("denied receipt");
+        let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("denied receipt");
         assert_eq!(receipt.decision, "deny", "case {}", case.expected_diagnostic);
         assert!(
             receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains(case.expected_diagnostic)),
@@ -149,11 +148,11 @@ fn direct_stop_without_active_lock_denies_and_preserves_state() {
         shutdown_bytes,
         "denied direct stop preserves existing successful shutdown evidence"
     );
-    let denial_value = crate::preserves_rail::parse_text(
+    let denial_value = crate::codec::parse_text(
         &std::fs::read_to_string(root.join(super::super::settings::CONTROL_STOP_FILE)).expect("denial receipt text"),
     )
     .expect("parse denial receipt");
-    let denial = crate::node_runtime::parse_control_receipt(&denial_value).expect("denial control receipt");
+    let denial = crate::kernel::parse_control_receipt(&denial_value).expect("denial control receipt");
     assert_eq!(denial.decision, "deny");
     let _ = stopped;
 }
@@ -196,17 +195,17 @@ fn admitted_shutdown_closes_adapters_in_reverse_start_order() {
     let run =
         super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
             .expect("run node");
-    let startup = crate::node_runtime::parse_node_startup_receipt(&run.startup_value).expect("startup");
+    let startup = crate::kernel::parse_node_startup_receipt(&run.startup_value).expect("startup");
     let request = super::super::running::shutdown_request().expect("shutdown request");
     let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
-    let receipt = crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value).expect("receipt");
+    let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("receipt");
     assert_eq!(receipt.decision, "pass");
 
-    let shutdown_value = crate::preserves_rail::parse_text(
+    let shutdown_value = crate::codec::parse_text(
         &std::fs::read_to_string(root.join(super::super::settings::SHUTDOWN_FILE)).expect("shutdown text"),
     )
     .expect("parse shutdown receipt");
-    let shutdown = crate::node_runtime::parse_node_shutdown_receipt(&shutdown_value).expect("parsed shutdown receipt");
+    let shutdown = crate::kernel::parse_node_shutdown_receipt(&shutdown_value).expect("parsed shutdown receipt");
     let mut expected_order = startup.adapters.iter().map(|adapter| adapter.name.clone()).collect::<Vec<_>>();
     expected_order.reverse();
     let actual_order = shutdown.adapters.iter().map(|adapter| adapter.name.clone()).collect::<Vec<_>>();

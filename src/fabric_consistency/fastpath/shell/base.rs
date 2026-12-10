@@ -116,25 +116,24 @@ pub fn observe_base(state: &State, observed_index: u64) -> BaseView {
 }
 
 /// The schema ref every recovery marker entry carries; no client command may use it.
-pub fn marker_schema_ref() -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-recovery-marker-schema-v1", vec![]))
+pub fn marker_schema_ref() -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("fastpath-recovery-marker-schema-v1", vec![]))
 }
 
 /// The base proposal of a recovery marker: command and request refs derived from its reference.
 pub fn marker_proposal(
     marker: &molten_fastpath_core::acceleration::recover::RecoveryMarker,
     term: u64,
-) -> crate::error::Result<BaseProposal> {
-    let reference = crate::preserves_rail::string(marker.reference());
+) -> crate::failures::Result<BaseProposal> {
+    let reference = crate::codec::string(marker.reference());
     Ok(BaseProposal {
-        request_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "fastpath-recovery-marker-request-v1",
-            vec![reference.clone(), crate::preserves_rail::u64_value(term)],
-        ))?,
-        command_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "fastpath-recovery-marker-v1",
-            vec![reference],
-        ))?,
+        request_ref: crate::codec::canonical_hash(&crate::codec::record("fastpath-recovery-marker-request-v1", vec![
+            reference.clone(),
+            crate::codec::u64_value(term),
+        ]))?,
+        command_ref: crate::codec::canonical_hash(&crate::codec::record("fastpath-recovery-marker-v1", vec![
+            reference,
+        ]))?,
         command_schema_ref: marker_schema_ref()?,
     })
 }

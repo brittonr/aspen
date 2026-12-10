@@ -2,17 +2,14 @@
 
 pub fn parse_control_ingress_envelope(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
-    crate::preserves_rail::validate_boundary_schema(
-        value,
-        &crate::preserves_rail::NODE_CONTROL_INGRESS_BOUNDARY_SCHEMA,
-    )?;
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
+    crate::codec::validate_boundary_schema(value, &crate::codec::NODE_CONTROL_INGRESS_BOUNDARY_SCHEMA)?;
     let fields = value
         .collect_simple_record("node-control-ingress-envelope-v1", Some(15))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-ingress-envelope-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-ingress-envelope-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA,
+        crate::codec::NODE_CONTROL_INGRESS_ENVELOPE_SCHEMA,
         "node control ingress envelope",
     )?;
     let transport = super::fields::record_string(&fields[1], "transport")?;
@@ -23,32 +20,31 @@ pub fn parse_control_ingress_envelope(
     let operation_ref = super::fields::record_ref_string(&fields[6], "operation")?;
     let request_ref = super::fields::record_ref_string(&fields[7], "request-ref")?;
     let request_value = super::fields::record_value(&fields[8], "request")?;
-    let request = crate::node_runtime::parse_control_request(&request_value)?;
+    let request = crate::kernel::parse_control_request(&request_value)?;
     if request.request_ref != request_ref {
-        return Err(crate::error::Failure::invalid_harness("node control ingress embedded request ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("node control ingress embedded request ref mismatch"));
     }
     let peer_bootstrap_refs = super::fields::record_ref_strings(&fields[9], "peer-bootstrap")?;
     let authority_refs = super::fields::record_ref_strings(&fields[10], "authority")?;
     let policy_refs = super::fields::record_ref_strings(&fields[11], "policy")?;
     let resource_refs = super::fields::record_ref_strings(&fields[12], "resource")?;
     let evidence_refs = super::fields::record_ref_strings(&fields[13], "evidence")?;
-    let expected_scope = crate::delivery_idempotency::remote_topic_scope_ref(&topic, &to_node)?;
-    let expected_operation =
-        crate::delivery_idempotency::derive_operation_id(crate::delivery_idempotency::OperationIdInput {
-            scope_ref: expected_scope,
-            producer: from_peer.clone(),
-            consumer: to_node.clone(),
-            sequence,
-            intent: "node-control-ingress".to_string(),
-            payload_ref: request.request_ref.clone(),
-            policy_refs: policy_refs.clone(),
-        })?;
+    let expected_scope = crate::dedupe::remote_topic_scope_ref(&topic, &to_node)?;
+    let expected_operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
+        scope_ref: expected_scope,
+        producer: from_peer.clone(),
+        consumer: to_node.clone(),
+        sequence,
+        intent: "node-control-ingress".to_string(),
+        payload_ref: request.request_ref.clone(),
+        policy_refs: policy_refs.clone(),
+    })?;
     if expected_operation.operation_ref != operation_ref {
-        return Err(crate::error::Failure::invalid_harness("node control ingress operation ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("node control ingress operation ref mismatch"));
     }
     // r[impl molten.runtime_spine.canonical_content_refs.node_control]
     Ok(super::transits::ControlIngressEnvelope {
-        envelope_ref: crate::preserves_rail::canonical_hash(value)?,
+        envelope_ref: crate::codec::canonical_hash(value)?,
         transport,
         topic,
         from_peer,
@@ -67,7 +63,7 @@ pub fn parse_control_ingress_envelope(
 
 pub fn publish_control_ingress(
     input: &super::requests::ControlIngressPublishInput<'_>,
-) -> crate::error::Result<super::transits::ControlIngressPublish> {
+) -> crate::failures::Result<super::transits::ControlIngressPublish> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::ensure_state_layout(&state_root)?;
@@ -86,7 +82,7 @@ pub fn publish_control_ingress(
         queue_receipt_ref: None,
         diagnostics: &diagnostics,
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         &state_root,
         &super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "publish")?,
@@ -113,13 +109,13 @@ pub(super) struct EnqueueOutcome {
 fn apply_ingress_enqueue(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<EnqueueOutcome> {
+) -> crate::failures::Result<EnqueueOutcome> {
     super::ingress::enqueue(state_root, envelope)
 }
 
 pub fn deliver_control_ingress(
     input: &super::requests::ControlIngressDeliverInput<'_>,
-) -> crate::error::Result<super::transits::ControlIngressDeliver> {
+) -> crate::failures::Result<super::transits::ControlIngressDeliver> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     deliver_control_ingress_with_root(&state_root, input.topic, input.envelope_ref)
@@ -129,7 +125,7 @@ pub(super) fn deliver_control_ingress_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
     envelope_ref: &str,
-) -> crate::error::Result<super::transits::ControlIngressDeliver> {
+) -> crate::failures::Result<super::transits::ControlIngressDeliver> {
     super::storage::validate_node_id(topic)?;
     super::guards::validate_ingress_ref(envelope_ref, "node control ingress envelope ref")?;
     super::storage::ensure_state_layout(state_root)?;
@@ -137,7 +133,7 @@ pub(super) fn deliver_control_ingress_with_root(
         super::storage::read_preserves(state_root, &super::paths::control_ingress_envelope_path(topic, envelope_ref)?)?;
     let envelope = parse_control_ingress_envelope(&envelope_value)?;
     if envelope.envelope_ref != envelope_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "node control ingress materialized envelope ref {} does not match requested {}",
             envelope.envelope_ref, envelope_ref
         )));
@@ -162,7 +158,7 @@ pub(super) fn deliver_control_ingress_with_root(
         queue_receipt_ref: enqueue.queue_receipt_ref.as_deref(),
         diagnostics: &diagnostics,
     })?;
-    let ingress_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let ingress_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?,
@@ -184,7 +180,7 @@ fn ingress_pre_enqueue_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if !matches!(
         envelope.transport.as_str(),
@@ -195,7 +191,7 @@ fn ingress_pre_enqueue_diagnostics(
     if envelope.topic != topic {
         diagnostics.push(format!("node control ingress topic {} does not match requested {topic}", envelope.topic));
     }
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;

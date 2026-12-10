@@ -203,7 +203,7 @@ pub(super) fn authority_edge_value(from_ref: &str, to_ref: &str, edge_kind: &str
     record("authority-edge-v1", vec![string(from_ref), string(to_ref), string(edge_kind)])
 }
 
-pub(super) fn authority_descriptor_ref(authority_kind: crate::runtime::RuntimeObjectAuthorityKind) -> Result<String> {
+pub(super) fn authority_descriptor_ref(authority_kind: crate::engine::RuntimeObjectAuthorityKind) -> Result<String> {
     canonical_hash(&record("vat-authority-descriptor-v1", vec![string(authority_kind.as_str())]))
 }
 
@@ -273,18 +273,18 @@ pub(super) fn sorted_refs(mut refs: Vec<String>) -> Vec<String> {
     refs
 }
 
-pub(super) fn fixture_diagnostics(receipts: &[crate::runtime::RuntimePredicateReceipt]) -> Vec<String> {
+pub(super) fn fixture_diagnostics(receipts: &[crate::engine::RuntimePredicateReceipt]) -> Vec<String> {
     let mut diagnostics = Vec::new();
-    if receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny) {
+    if receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny) {
         diagnostics.push("expected-denials-present".to_string());
     }
-    if receipts.iter().all(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass) {
+    if receipts.iter().all(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass) {
         diagnostics.push("missing-negative-coverage".to_string());
     }
     diagnostics
 }
 
 /// The receipt values of kernel predicate receipts, in the shell's `IOValue` form.
-pub(super) fn receipt_values(receipts: &[crate::runtime::RuntimePredicateReceipt]) -> Result<Vec<IoValue>> {
-    receipts.iter().map(|receipt| crate::preserves_rail::iovalue_from_packed(&receipt.value)).collect()
+pub(super) fn receipt_values(receipts: &[crate::engine::RuntimePredicateReceipt]) -> Result<Vec<IoValue>> {
+    receipts.iter().map(|receipt| crate::codec::iovalue_from_packed(&receipt.value)).collect()
 }

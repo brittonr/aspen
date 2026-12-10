@@ -33,7 +33,7 @@ pub(crate) enum Top {
         out: std::path::PathBuf,
         #[arg(long, default_value = "local-signer")]
         signer: String,
-        #[arg(long, default_value = molten::evidence::PASS_EVIDENCE_PURPOSE)]
+        #[arg(long, default_value = molten::proofs::PASS_EVIDENCE_PURPOSE)]
         purpose: String,
         #[arg(long, default_value = "local-trust-root")]
         trust_root: String,
@@ -44,7 +44,7 @@ pub(crate) enum Top {
     },
     VerifySigned {
         signed_receipt: std::path::PathBuf,
-        #[arg(long, default_value = molten::evidence::PASS_EVIDENCE_PURPOSE)]
+        #[arg(long, default_value = molten::proofs::PASS_EVIDENCE_PURPOSE)]
         purpose: String,
         #[arg(long, default_value = "local-trust-root")]
         trust_root: String,
@@ -71,7 +71,7 @@ pub(crate) enum Test {
         out: std::path::PathBuf,
         #[arg(long, default_value = "local-signer")]
         signer: String,
-        #[arg(long, default_value = molten::evidence::PASS_EVIDENCE_PURPOSE)]
+        #[arg(long, default_value = molten::proofs::PASS_EVIDENCE_PURPOSE)]
         purpose: String,
         #[arg(long, default_value = "local-trust-root")]
         trust_root: String,
@@ -82,7 +82,7 @@ pub(crate) enum Test {
     },
     Verify {
         signed_receipt: std::path::PathBuf,
-        #[arg(long, default_value = molten::evidence::PASS_EVIDENCE_PURPOSE)]
+        #[arg(long, default_value = molten::proofs::PASS_EVIDENCE_PURPOSE)]
         purpose: String,
         #[arg(long, default_value = "local-trust-root")]
         trust_root: String,

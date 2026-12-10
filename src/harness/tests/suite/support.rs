@@ -1,33 +1,33 @@
 use super::*;
 
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 
-pub(super) fn canonical_bytes(value: &preserves::IOValue) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+pub(super) fn canonical_bytes(value: &preserves::IOValue) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(value)
 }
 
-pub(super) fn canonical_hash(value: &preserves::IOValue) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+pub(super) fn canonical_hash(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn effect_log_from_observations(
     observations: &[schema::Observation],
-) -> crate::error::Result<Vec<schema::EffectLogEntry>> {
+) -> crate::failures::Result<Vec<schema::EffectLogEntry>> {
     schema::effect_log_from_observations(observations)
 }
 
-pub(super) fn parse_report(value: &preserves::IOValue) -> crate::error::Result<schema::Report> {
+pub(super) fn parse_report(value: &preserves::IOValue) -> crate::failures::Result<schema::Report> {
     schema::parse_report(value)
 }
 
-pub(super) fn parse_text(source: &str) -> crate::error::Result<preserves::IOValue> {
-    crate::preserves_rail::parse_text(source)
+pub(super) fn parse_text(source: &str) -> crate::failures::Result<preserves::IOValue> {
+    crate::codec::parse_text(source)
 }
 
 pub(super) fn run_suite_with_effect_log(
     suite: &schema::Suite,
     effect_log: &[schema::EffectLogEntry],
-) -> crate::error::Result<runner::HarnessRun> {
+) -> crate::failures::Result<runner::HarnessRun> {
     runner::run_suite_with_effect_log(suite, effect_log)
 }
 
@@ -35,8 +35,8 @@ pub(super) fn snapshot_value(snapshot: &core::RuntimeSnapshot) -> preserves::IOV
     schema::snapshot_value(snapshot).expect("snapshot value")
 }
 
-pub(super) fn to_text(value: &preserves::IOValue) -> crate::error::Result<String> {
-    crate::preserves_rail::to_text(value)
+pub(super) fn to_text(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    crate::codec::to_text(value)
 }
 
 pub(super) const TWO_ACTOR_SUITE: &str = r#"

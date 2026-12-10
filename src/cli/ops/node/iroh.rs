@@ -1,4 +1,4 @@
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 const ROUTER_GENERATION_ONE: u64 = 1;
 const ROUTER_GENERATION_TWO: u64 = 2;
@@ -20,16 +20,16 @@ const _: () = assert!(FRAME_MAX_COUNT > 0);
 pub(super) fn router_fixture(input: super::command::iroh::RouterFixture) -> Outcome<()> {
     let install_input = router_input("install", ROUTER_GENERATION_ONE);
     let install =
-        molten::node_iroh::evaluate_router_operation(&molten::node_iroh::empty_protocol_registry(), &install_input)?;
+        molten::transport::evaluate_router_operation(&molten::transport::empty_protocol_registry(), &install_input)?;
     let mut replace_input = router_input("replace", ROUTER_GENERATION_TWO);
     replace_input.prior_generation = Some(ROUTER_GENERATION_ONE);
     replace_input.shutdown_evidence_ref = Some(fixture_ref("router-shutdown-one"));
-    let replace = molten::node_iroh::evaluate_router_operation(&install.registry, &replace_input)?;
+    let replace = molten::transport::evaluate_router_operation(&install.registry, &replace_input)?;
     let mut remove_input = router_input("remove", ROUTER_GENERATION_TWO);
     remove_input.prior_generation = Some(ROUTER_GENERATION_TWO);
     remove_input.shutdown_evidence_ref = Some(fixture_ref("router-shutdown-two"));
-    let remove = molten::node_iroh::evaluate_router_operation(&replace.registry, &remove_input)?;
-    let unsupported_input = molten::node_iroh::RouterOperationInput {
+    let remove = molten::transport::evaluate_router_operation(&replace.registry, &remove_input)?;
+    let unsupported_input = molten::transport::RouterOperationInput {
         operation: "unsupported-alpn".to_string(),
         authority_refs: Vec::new(),
         policy_refs: Vec::new(),
@@ -37,47 +37,46 @@ pub(super) fn router_fixture(input: super::command::iroh::RouterFixture) -> Outc
         evidence_refs: Vec::new(),
         ..router_input("unsupported-alpn", ROUTER_GENERATION_ONE)
     };
-    let unsupported = molten::node_iroh::evaluate_router_operation(&remove.registry, &unsupported_input)?;
-    let value = molten::preserves_rail::record("node-iroh-router-fixture-v1", vec![
-        molten::preserves_rail::record("insert", vec![install.receipt_value]),
-        molten::preserves_rail::record("replace", vec![replace.receipt_value]),
-        molten::preserves_rail::record("remove", vec![remove.receipt_value]),
-        molten::preserves_rail::record("unsupported", vec![unsupported.receipt_value]),
+    let unsupported = molten::transport::evaluate_router_operation(&remove.registry, &unsupported_input)?;
+    let value = molten::codec::record("node-iroh-router-fixture-v1", vec![
+        molten::codec::record("insert", vec![install.receipt_value]),
+        molten::codec::record("replace", vec![replace.receipt_value]),
+        molten::codec::record("remove", vec![remove.receipt_value]),
+        molten::codec::record("unsupported", vec![unsupported.receipt_value]),
     ]);
     super::core::emit_named_receipt(input.out.as_ref(), "node-iroh-router-fixture", &value)
 }
 
 pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcome<()> {
-    let registry = molten::node_iroh::evaluate_router_operation(
-        &molten::node_iroh::empty_protocol_registry(),
+    let registry = molten::transport::evaluate_router_operation(
+        &molten::transport::empty_protocol_registry(),
         &router_input("install", ROUTER_GENERATION_ONE),
     )?
     .registry;
-    let envelope =
-        molten::preserves_rail::record("node-control-envelope", vec![molten::preserves_rail::string("status")]);
-    let bytes = molten::preserves_rail::canonical_bytes(&envelope)?;
-    let frame = molten::node_iroh::evaluate_framed_envelope(&registry, &molten::node_iroh::FramedEnvelopeInput {
+    let envelope = molten::codec::record("node-control-envelope", vec![molten::codec::string("status")]);
+    let bytes = molten::codec::canonical_bytes(&envelope)?;
+    let frame = molten::transport::evaluate_framed_envelope(&registry, &molten::transport::FramedEnvelopeInput {
         alpn: "molten/node-control/1".to_string(),
         peer: "peer:operator".to_string(),
         node: "node:local".to_string(),
         stream_id: "stream:fixture".to_string(),
         sequence: FRAME_SEQUENCE,
         declared_length: bytes.len() as u64,
-        declared_envelope_ref: molten::preserves_rail::content_ref_from_bytes(&bytes),
+        declared_envelope_ref: molten::codec::content_ref_from_bytes(&bytes),
         envelope_bytes: bytes,
-        limit_profile_ref: molten::node_iroh::default_limit_profile_ref(),
+        limit_profile_ref: molten::transport::default_limit_profile_ref(),
         authority_refs: refs("authority"),
         policy_refs: refs("policy"),
         resource_refs: refs("resource"),
         evidence_refs: refs("frame-evidence"),
-        limits: molten::node_iroh::FramedEnvelopeLimits {
+        limits: molten::transport::FramedEnvelopeLimits {
             max_frame_bytes: FRAME_MAX_BYTES,
             max_frames_per_session: FRAME_MAX_COUNT,
             max_outstanding_frames: FRAME_MAX_COUNT,
         },
     })?;
-    let frame_ref = molten::preserves_rail::canonical_hash(&frame.receipt_value)?;
-    let service = molten::node_iroh::evaluate_service_session(&molten::node_iroh::ServiceSessionInput {
+    let frame_ref = molten::codec::canonical_hash(&frame.receipt_value)?;
+    let service = molten::transport::evaluate_service_session(&molten::transport::ServiceSessionInput {
         service_id: "node-control".to_string(),
         operation_id: "status".to_string(),
         interaction_kind: "unary".to_string(),
@@ -93,15 +92,15 @@ pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcom
         stream_id: Some("stream:fixture".to_string()),
         frame_receipt_refs: vec![frame_ref],
     })?;
-    let value = molten::preserves_rail::record("node-iroh-frame-fixture-v1", vec![
-        molten::preserves_rail::record("frame", vec![frame.receipt_value]),
-        molten::preserves_rail::record("service-session", vec![service.receipt_value]),
+    let value = molten::codec::record("node-iroh-frame-fixture-v1", vec![
+        molten::codec::record("frame", vec![frame.receipt_value]),
+        molten::codec::record("service-session", vec![service.receipt_value]),
     ]);
     super::core::emit_named_receipt(input.out.as_ref(), "node-iroh-frame-fixture", &value)
 }
 
 pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixture) -> Outcome<()> {
-    let report = molten::node_iroh::network_diagnostics_report(&molten::node_iroh::NetworkDiagnosticsInput {
+    let report = molten::transport::network_diagnostics_report(&molten::transport::NetworkDiagnosticsInput {
         nat_class: "cone".to_string(),
         udp_status: "pass".to_string(),
         direct_path_status: "degraded".to_string(),
@@ -112,7 +111,7 @@ pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixtur
         live_observations_recorded: false,
         diagnostics: Vec::new(),
     })?;
-    let probe = molten::node_iroh::connectivity_probe_receipt(&molten::node_iroh::ConnectivityProbeInput {
+    let probe = molten::transport::connectivity_probe_receipt(&molten::transport::ConnectivityProbeInput {
         source_node: "node:a".to_string(),
         target_node: "node:b".to_string(),
         expected_endpoint_ref: fixture_ref("endpoint"),
@@ -125,7 +124,7 @@ pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixtur
         resource_refs: refs("resource"),
         evidence_refs: refs("probe"),
     })?;
-    let watcher = molten::node_iroh::watcher_snapshot_value(&molten::node_iroh::NetworkWatcherInput {
+    let watcher = molten::transport::watcher_snapshot_value(&molten::transport::NetworkWatcherInput {
         node: "node:a".to_string(),
         interface_state: "eth0-up".to_string(),
         address_state: "ipv6-ready".to_string(),
@@ -136,21 +135,21 @@ pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixtur
         retained_event_count: WATCHER_RETAINED_EVENTS,
         evidence_refs: refs("watcher"),
     })?;
-    let value = molten::preserves_rail::record("node-network-diagnostics-fixture-v1", vec![
-        molten::preserves_rail::record("report", vec![report.receipt_value]),
-        molten::preserves_rail::record("probe", vec![probe.receipt_value]),
-        molten::preserves_rail::record("watcher", vec![watcher.receipt_value]),
+    let value = molten::codec::record("node-network-diagnostics-fixture-v1", vec![
+        molten::codec::record("report", vec![report.receipt_value]),
+        molten::codec::record("probe", vec![probe.receipt_value]),
+        molten::codec::record("watcher", vec![watcher.receipt_value]),
     ]);
     super::core::emit_named_receipt(input.out.as_ref(), "node-network-diagnostics-fixture", &value)
 }
 
 pub(super) fn metrics_fixture(input: super::command::iroh::MetricsFixture) -> Outcome<()> {
-    let metrics = molten::node_iroh::metrics_snapshot(&molten::node_iroh::MetricsSnapshotInput {
+    let metrics = molten::transport::metrics_snapshot(&molten::transport::MetricsSnapshotInput {
         node: "node:a".to_string(),
         scrape_ref: fixture_ref("scrape"),
         policy_refs: refs("policy"),
         redaction_refs: refs("redaction"),
-        samples: vec![molten::node_iroh::MetricSample {
+        samples: vec![molten::transport::MetricSample {
             name: "molten_node_queue_depth".to_string(),
             kind: "gauge".to_string(),
             value: METRIC_VALUE,
@@ -161,7 +160,7 @@ pub(super) fn metrics_fixture(input: super::command::iroh::MetricsFixture) -> Ou
 }
 
 pub(super) fn port_mapping_fixture(input: super::command::iroh::PortMappingFixture) -> Outcome<()> {
-    let receipt = molten::node_iroh::port_mapping_receipt(&molten::node_iroh::PortMappingInput {
+    let receipt = molten::transport::port_mapping_receipt(&molten::transport::PortMappingInput {
         mode: if input.attempt { "mutate" } else { "probe" }.to_string(),
         requester_ref: input.attempt.then(|| fixture_ref("requester")),
         identity_ref: input.attempt.then(|| fixture_ref("node")),
@@ -180,7 +179,7 @@ pub(super) fn port_mapping_fixture(input: super::command::iroh::PortMappingFixtu
 
 pub(super) fn external_bridge_fixture(input: super::command::iroh::ExternalBridgeFixture) -> Outcome<()> {
     let receipt =
-        molten::node_iroh::external_diagnostics_bridge_receipt(&molten::node_iroh::ExternalDiagnosticsBridgeInput {
+        molten::transport::external_diagnostics_bridge_receipt(&molten::transport::ExternalDiagnosticsBridgeInput {
             enabled: input.enable,
             mode: "push".to_string(),
             target_service_ref: input.enable.then(|| fixture_ref("target-service")),
@@ -194,8 +193,8 @@ pub(super) fn external_bridge_fixture(input: super::command::iroh::ExternalBridg
     super::core::emit_named_receipt(input.out.as_ref(), "node-external-diagnostics-bridge", &receipt.receipt_value)
 }
 
-fn router_input(operation: &str, generation: u64) -> molten::node_iroh::RouterOperationInput {
-    molten::node_iroh::RouterOperationInput {
+fn router_input(operation: &str, generation: u64) -> molten::transport::RouterOperationInput {
+    molten::transport::RouterOperationInput {
         operation: operation.to_string(),
         alpn: "molten/node-control/1".to_string(),
         handler_kind: "node-control".to_string(),
@@ -216,5 +215,5 @@ fn refs(label: &str) -> Vec<String> {
 }
 
 fn fixture_ref(label: &str) -> String {
-    molten::node_iroh::fixture_ref(label)
+    molten::transport::fixture_ref(label)
 }

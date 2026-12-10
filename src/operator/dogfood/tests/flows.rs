@@ -21,7 +21,7 @@ pub(super) fn assert_ordered_release_workflow(
         parents: &[],
     })
     .expect("sign promotion");
-    let signed_promotion_ref = crate::preserves_rail::canonical_hash(&signed_promotion).expect("signed promotion ref");
+    let signed_promotion_ref = crate::codec::canonical_hash(&signed_promotion).expect("signed promotion ref");
     let summary_ref = dogfood_ref("release-workflow-summary").expect("summary ref");
     let manifest_ref = dogfood_ref("release-workflow-manifest").expect("manifest ref");
     let export_verify_ref = dogfood_ref("release-workflow-export-verify").expect("export verify ref");
@@ -144,28 +144,28 @@ pub(super) fn assert_missing_duplicate_and_tampered_bundle_members_deny(case: &N
 }
 
 pub(super) fn bundle_with_member_refs(case: &NixCase, member_refs: Vec<(String, String)>) -> IoValue {
-    crate::preserves_rail::record("release-evidence-bundle-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA),
-        crate::preserves_rail::record("output-path", vec![
-            crate::preserves_rail::string(case.parsed_bundle.output_path.as_str()),
-            crate::preserves_rail::string(&case.parsed_bundle.output_path_ref),
+    crate::codec::record("release-evidence-bundle-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA),
+        crate::codec::record("output-path", vec![
+            crate::codec::string(case.parsed_bundle.output_path.as_str()),
+            crate::codec::string(&case.parsed_bundle.output_path_ref),
         ]),
-        crate::preserves_rail::record("members", vec![file_refs_sequence(&member_refs)]),
-        crate::preserves_rail::record("dogfood", vec![
-            crate::preserves_rail::string(&case.parsed_bundle.report_ref),
-            crate::preserves_rail::string(&case.parsed_bundle.release_gate_ref),
+        crate::codec::record("members", vec![file_refs_sequence(&member_refs)]),
+        crate::codec::record("dogfood", vec![
+            crate::codec::string(&case.parsed_bundle.report_ref),
+            crate::codec::string(&case.parsed_bundle.release_gate_ref),
         ]),
-        crate::preserves_rail::record("replay", vec![
-            crate::preserves_rail::string(&case.parsed_bundle.replay_verify_ref),
-            crate::preserves_rail::string(&case.parsed_bundle.replay_index_ref),
+        crate::codec::record("replay", vec![
+            crate::codec::string(&case.parsed_bundle.replay_verify_ref),
+            crate::codec::string(&case.parsed_bundle.replay_index_ref),
         ]),
-        crate::preserves_rail::record("nix", vec![
-            crate::preserves_rail::string(&case.parsed_bundle.nix_evidence_ref),
-            crate::preserves_rail::string(&case.parsed_bundle.nix_verify_ref),
+        crate::codec::record("nix", vec![
+            crate::codec::string(&case.parsed_bundle.nix_evidence_ref),
+            crate::codec::string(&case.parsed_bundle.nix_verify_ref),
         ]),
-        crate::preserves_rail::record("nextest", vec![
-            crate::preserves_rail::string(&case.parsed_bundle.nextest_marker_ref),
-            crate::preserves_rail::string(case.parsed_bundle.nextest_check_path.as_str()),
+        crate::codec::record("nextest", vec![
+            crate::codec::string(&case.parsed_bundle.nextest_marker_ref),
+            crate::codec::string(case.parsed_bundle.nextest_check_path.as_str()),
         ]),
         checks_value_from_pairs(&[
             ("dogfood-report-pass", "pass"),
@@ -187,7 +187,7 @@ pub(super) fn assert_stale_bundle_denies(case: &NixCase) {
     let stale_bundle_text = to_text(&case.bundle)
         .expect("bundle text")
         .replace(&case.parsed_bundle.summary_ref, &stale_bundle_ref);
-    let stale_bundle = crate::preserves_rail::parse_text(&stale_bundle_text).expect("stale bundle parse");
+    let stale_bundle = crate::codec::parse_text(&stale_bundle_text).expect("stale bundle parse");
     let stale_bundle_verify = unsigned_bundle_verify(&case.output_root, &stale_bundle);
     assert_eq!(stale_bundle_verify.decision, "deny");
     assert!(stale_bundle_verify.diagnostics.iter().any(|diagnostic| diagnostic.contains("summary-ref mismatch")));
@@ -196,7 +196,7 @@ pub(super) fn assert_stale_bundle_denies(case: &NixCase) {
 pub(super) fn assert_stale_evidence_denies(case: &NixCase) {
     let stale_ref = dogfood_ref("stale-summary").expect("stale ref");
     let stale_text = to_text(&case.evidence).expect("evidence text").replace(&case.parsed.summary_ref, &stale_ref);
-    let stale_evidence = crate::preserves_rail::parse_text(&stale_text).expect("stale evidence parse");
+    let stale_evidence = crate::codec::parse_text(&stale_text).expect("stale evidence parse");
     let stale_receipt = verify_nix_dogfood_evidence(&NixDogfoodVerifyInput {
         output_path: &case.output_root,
         evidence_value: &stale_evidence,

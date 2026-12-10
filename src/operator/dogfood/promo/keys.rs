@@ -6,22 +6,22 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-promotion-gate-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA,
+        crate::codec::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA,
         "release promotion gate receipt",
     )?;
-    let bundle_value = crate::preserves_rail::value_to_iovalue(&fields[2]);
+    let bundle_value = crate::codec::value_to_iovalue(&fields[2]);
     let bundle_fields = simple_record(&bundle_value, "bundle-verify", 7)?;
-    let keyring_value = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    let keyring_value = crate::codec::value_to_iovalue(&fields[3]);
     let keyring_fields = simple_record(&keyring_value, "signed-keyring", 2)?;
-    let selected_key_value = crate::preserves_rail::value_to_iovalue(&keyring_fields[0]);
+    let selected_key_value = crate::codec::value_to_iovalue(&keyring_fields[0]);
     let selected_key_fields = simple_record(&selected_key_value, "selected-key", 5)?;
-    let evidence_value = crate::preserves_rail::value_to_iovalue(&fields[4]);
+    let evidence_value = crate::codec::value_to_iovalue(&fields[4]);
     let evidence_fields = simple_record(&evidence_value, "evidence", 3)?;
-    let source_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[0]);
+    let source_value = crate::codec::value_to_iovalue(&evidence_fields[0]);
     let source_fields = simple_record(&source_value, "source", 2)?;
-    let octet_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[1]);
+    let octet_value = crate::codec::value_to_iovalue(&evidence_fields[1]);
     let octet_fields = simple_record(&octet_value, "octet", 2)?;
-    let cairn_value = crate::preserves_rail::value_to_iovalue(&evidence_fields[2]);
+    let cairn_value = crate::codec::value_to_iovalue(&evidence_fields[2]);
     let cairn_fields = simple_record(&cairn_value, "cairn", 2)?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "release-bundle-verify-pass", "release promotion gate receipt")?;
@@ -33,7 +33,7 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
     require_check(&checks, "release-promotion-is-evidence-only", "release promotion gate receipt")?;
     require_check(&checks, "no-subsystem-authority-granted", "release promotion gate receipt")?;
     Ok(ReleasePromotionGateReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         bundle_verify_ref: required_ref(&bundle_fields[0], "release promotion bundle verify receipt ref")?,
         bundle_ref: required_ref(&bundle_fields[1], "release promotion bundle ref")?,
@@ -117,7 +117,7 @@ pub(super) fn read_summary_gate(
 ) -> Result<GateReadback> {
     let mut diagnostics = Vec::new();
     let promotion_result = read_output_text(input.output_path, "release-promotion-gate.preserves")
-        .and_then(|text| crate::preserves_rail::parse_text(&text))
+        .and_then(|text| crate::codec::parse_text(&text))
         .and_then(|value| parse_release_promotion_gate_receipt(&value));
     let promotion = match promotion_result {
         Ok(promotion) => Some(promotion),
@@ -172,7 +172,7 @@ pub(super) fn read_signed_summary(
     expected_subject_ref: Option<&str>,
 ) -> Result<SignedReadback> {
     let signed_result = read_output_text(input.output_path, "release-promotion-gate.signed.preserves")
-        .and_then(|text| crate::preserves_rail::parse_text(&text))
+        .and_then(|text| crate::codec::parse_text(&text))
         .and_then(|value| {
             verify_signed_receipt_with_keyring_policy(&value, &VerifySignedReceiptKeyringPolicy {
                 required_purpose: RELEASE_PROMOTION_SIGNING_PURPOSE,

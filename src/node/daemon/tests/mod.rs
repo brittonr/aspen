@@ -80,13 +80,13 @@ mod unrecovered;
 mod verdicts;
 
 impl super::storage::NodeStateAuthority for std::path::Path {
-    fn acquire_node_state_root(&self) -> crate::error::Result<crate::node_state::DirectoryRoot> {
+    fn acquire_node_state_root(&self) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open(self)
     }
 }
 
 impl super::storage::NodeStateAuthority for std::path::PathBuf {
-    fn acquire_node_state_root(&self) -> crate::error::Result<crate::node_state::DirectoryRoot> {
+    fn acquire_node_state_root(&self) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open(self)
     }
 }
@@ -107,7 +107,7 @@ fn test_live_authority_refs(
     node_id: &str,
     operation: &str,
     policy_refs: &[String],
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let operations = vec![operation.to_string()];
     let grant_value = super::issuance::control_authority_grant_value(&super::offers::ControlAuthorityGrantInput {
         peer_id,
@@ -130,7 +130,7 @@ fn test_live_peer_bootstrap_refs(
     peer_id: &str,
     topic: &str,
     policy_refs: &[String],
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let ticket = super::issuance::export_control_live_ticket(&super::offers::ControlLiveTicketExportInput {
         state_root,
         topic,

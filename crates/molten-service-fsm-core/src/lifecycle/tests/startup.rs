@@ -215,7 +215,7 @@ fn service_lifecycle_assertions_are_dataspace_values() {
     let assertion = service_lifecycle_assertion("service:frontend", ServiceAssertionKind::Ready, None, &[evidence_ref])
         .expect("service assertion");
     let mut state = molten_dataspace_core::dataspace::RuntimeState::new(1);
-    state.apply_step(&molten_dataspace_core::turn::RuntimeStep::Assert {
+    state.apply_step(&molten_dataspace_core::journal::RuntimeStep::Assert {
         actor: "service:frontend".to_owned(),
         value: assertion.clone(),
     });

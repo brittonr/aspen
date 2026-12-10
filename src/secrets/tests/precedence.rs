@@ -103,7 +103,7 @@ fn multi_marker_redaction_matches_the_pre_extraction_value_order() {
             let view = redacted_view(&value, profile_ref).expect("redaction");
             let expected = text(&marker_text("credential", case.commitment, case.path, case.receipts[index]));
             let bytes = molten_preserves_core::writer::encode_canonical(&view.value);
-            assert_eq!(bytes, crate::preserves_rail::canonical_bytes(&expected).expect("bytes"), "{}", case.source);
+            assert_eq!(bytes, crate::codec::canonical_bytes(&expected).expect("bytes"), "{}", case.source);
             let (marker, transform) = (view.marker.expect("marker"), view.transform_receipt.expect("transform"));
             assert_eq!(
                 (marker.reason.as_str(), marker.marker_ref.as_str(), transform.output_ref.as_str()),
@@ -121,7 +121,7 @@ fn multi_marker_redaction_matches_the_pre_extraction_value_order() {
 #[test]
 fn byte_order_would_name_another_marker_for_every_pinned_case() {
     for case in &ORDERED {
-        let packed = crate::preserves_rail::packed_from_iovalue(&text(case.source)).expect("packed");
+        let packed = crate::codec::packed_from_iovalue(&text(case.source)).expect("packed");
         let found = molten_preserves_core::inspect::catalog::find_sensitive(&packed).expect("walk").expect("marker");
         assert_eq!(found.token, "private", "{}", case.source);
     }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::preserves_rail::*;
+use crate::codec::*;
 
 fn local_ref(name: &str) -> String {
     content_ref_from_bytes(name.as_bytes())

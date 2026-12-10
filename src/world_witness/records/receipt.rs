@@ -16,7 +16,7 @@ macro_rules! decision {
             pub const fn as_str(self) -> &'static str {
                 match self { $(Self::$variant => $text),+ }
             }
-            fn parse(text: &str) -> crate::error::Result<Self> {
+            fn parse(text: &str) -> crate::failures::Result<Self> {
                 match text { $($text => Ok(Self::$variant)),+, _ => Err(super::wire::invalid("unknown witness decision")) }
             }
         }
@@ -41,7 +41,7 @@ pub fn required_non_claims() -> Vec<String> {
 }
 
 // r[impl molten.world_witness.receipts]
-pub fn validate(receipt: &super::Receipt) -> crate::error::Result<()> {
+pub fn validate(receipt: &super::Receipt) -> crate::failures::Result<()> {
     let claim = receipt.claim_ref.as_str();
     let authentication = receipt.authentication_ref.as_str();
     let authority = receipt.authority_ref.as_str();
@@ -85,34 +85,34 @@ pub fn validate(receipt: &super::Receipt) -> crate::error::Result<()> {
     Ok(())
 }
 
-pub fn canonical(receipt: &super::Receipt) -> crate::error::Result<Vec<u8>> {
+pub fn canonical(receipt: &super::Receipt) -> crate::failures::Result<Vec<u8>> {
     validate(receipt)?;
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(RECEIPT_RECORD, vec![
-        crate::preserves_rail::string(&receipt.operation_id),
-        crate::preserves_rail::string(receipt.claim_ref.as_str()),
-        crate::preserves_rail::string(receipt.authentication_ref.as_str()),
-        crate::preserves_rail::string(receipt.authority_ref.as_str()),
-        crate::preserves_rail::string(receipt.profile.as_str()),
-        crate::preserves_rail::string(receipt.authentication.as_str()),
-        crate::preserves_rail::string(receipt.branch_authorization.as_str()),
-        crate::preserves_rail::string(receipt.witness_currentness.as_str()),
-        crate::preserves_rail::string(receipt.local_persistence.as_str()),
-        crate::preserves_rail::string(receipt.reconciliation.as_str()),
+    crate::codec::canonical_bytes(&crate::codec::record(RECEIPT_RECORD, vec![
+        crate::codec::string(&receipt.operation_id),
+        crate::codec::string(receipt.claim_ref.as_str()),
+        crate::codec::string(receipt.authentication_ref.as_str()),
+        crate::codec::string(receipt.authority_ref.as_str()),
+        crate::codec::string(receipt.profile.as_str()),
+        crate::codec::string(receipt.authentication.as_str()),
+        crate::codec::string(receipt.branch_authorization.as_str()),
+        crate::codec::string(receipt.witness_currentness.as_str()),
+        crate::codec::string(receipt.local_persistence.as_str()),
+        crate::codec::string(receipt.reconciliation.as_str()),
         match &receipt.highest {
-            Some(highest) => crate::preserves_rail::record("some", vec![super::highest_value(highest)]),
-            None => crate::preserves_rail::record("none", vec![]),
+            Some(highest) => crate::codec::record("some", vec![super::highest_value(highest)]),
+            None => crate::codec::record("none", vec![]),
         },
-        crate::preserves_rail::bool_value(receipt.witness_grants_authority),
-        crate::preserves_rail::sequence(receipt.non_claims.iter().map(crate::preserves_rail::string).collect()),
+        crate::codec::bool_value(receipt.witness_grants_authority),
+        crate::codec::sequence(receipt.non_claims.iter().map(crate::codec::string).collect()),
     ]))
 }
 
-pub fn identity(receipt: &super::Receipt) -> crate::error::Result<String> {
-    Ok(crate::preserves_rail::content_ref_from_bytes(&canonical(receipt)?))
+pub fn identity(receipt: &super::Receipt) -> crate::failures::Result<String> {
+    Ok(crate::codec::content_ref_from_bytes(&canonical(receipt)?))
 }
 
-pub fn parse(bytes: &[u8]) -> crate::error::Result<super::Receipt> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
+pub fn parse(bytes: &[u8]) -> crate::failures::Result<super::Receipt> {
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = super::wire::fields(&decoded.value, RECEIPT_RECORD, 13)?;
     let profile = match super::wire::text(&fields[4])?.as_str() {
         "local-generation-v1" => molten_core::world_witness::AssuranceProfile::LocalGenerationV1,

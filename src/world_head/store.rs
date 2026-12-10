@@ -18,8 +18,8 @@ use super::WorldHeadReconciliationPort;
 use super::WorldHeadStatePort;
 use super::canonical_world_head_state;
 use super::parse_canonical_world_head_state;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const WORLD_HEAD_DATABASE_FILE: &str = "world-heads.redb";
 const WORLD_HEADS_TABLE: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_heads_v1");

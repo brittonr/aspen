@@ -1,10 +1,10 @@
 use super::*;
 
 pub(super) fn selected_port_output(node: &str, port: &str, values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record("job-port-output-v2", vec![
-        crate::preserves_rail::string(node),
-        crate::preserves_rail::string(port),
-        crate::preserves_rail::sequence(values),
+    crate::codec::record("job-port-output-v2", vec![
+        crate::codec::string(node),
+        crate::codec::string(port),
+        crate::codec::sequence(values),
     ])
 }
 
@@ -52,7 +52,7 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
                 .ok_or_else(|| MoltenError::invalid_harness("selected source requires sequence"))?;
             let mut values = Vec::with_capacity(fields.len());
             for value in fields.iter() {
-                values.push(crate::preserves_rail::value_to_iovalue(value));
+                values.push(crate::codec::value_to_iovalue(value));
             }
             outputs.push(selected_port_output(&node.id, "out", values));
         }
@@ -77,7 +77,7 @@ pub(super) fn execute_selected_stage(node: &JobNode, inputs: &[IoValue]) -> Resu
             for value in integers {
                 sum = sum.checked_add(value).ok_or_else(|| MoltenError::invalid_harness("selected sum overflow"))?;
             }
-            outputs.push(selected_port_output(&node.id, "out", vec![crate::preserves_rail::u64_value(sum)]));
+            outputs.push(selected_port_output(&node.id, "out", vec![crate::codec::u64_value(sum)]));
         }
         _ => return Err(MoltenError::invalid_harness("unsupported selected implementation")),
     }

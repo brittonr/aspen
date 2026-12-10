@@ -157,8 +157,8 @@ pub(super) fn retain(
     observation: &preserves::IOValue,
     root: Option<&molten::node_state::DirectoryRoot>,
 ) -> crate::producer::Result<String> {
-    let bytes = molten::preserves_rail::canonical_bytes(observation)?;
-    let reference = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = molten::codec::canonical_bytes(observation)?;
+    let reference = molten::codec::content_ref_from_bytes(&bytes);
     if let Some(root) = root {
         root.write_new(&molten::node_state::RelativePath::parse(&format!("{}.preserves", &reference[7..]))?, &bytes)?;
     }

@@ -68,30 +68,30 @@ pub const MAX_BUNDLE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_SERVICES: usize = 64;
 
 /// Encodes only bounded, structurally valid inputs; does not grant admission.
-pub fn encode(bundle: &Bundle) -> crate::error::Result<Vec<u8>> {
+pub fn encode(bundle: &Bundle) -> crate::failures::Result<Vec<u8>> {
     validation::bundle(bundle)?;
     let value = wire::Wire::encode(bundle)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_BUNDLE_BYTES {
         return Err(wire::error("service host bundle byte bound exceeded"));
     }
     Ok(bytes)
 }
 
-pub fn reference(bundle: &Bundle) -> crate::error::Result<String> {
-    Ok(crate::preserves_rail::content_ref_from_bytes(&encode(bundle)?))
+pub fn reference(bundle: &Bundle) -> crate::failures::Result<String> {
+    Ok(crate::codec::content_ref_from_bytes(&encode(bundle)?))
 }
 
 /// Exact canonical bytes and their content reference are checked before materialization.
-pub fn decode(bytes: &[u8], expected_ref: &str) -> crate::error::Result<Bundle> {
-    crate::preserves_rail::ContentRef::parse(expected_ref)?;
+pub fn decode(bytes: &[u8], expected_ref: &str) -> crate::failures::Result<Bundle> {
+    crate::codec::ContentRef::parse(expected_ref)?;
     if bytes.len() > MAX_BUNDLE_BYTES {
         return Err(wire::error("service host bundle byte bound exceeded"));
     }
-    if crate::preserves_rail::content_ref_from_bytes(bytes) != expected_ref {
+    if crate::codec::content_ref_from_bytes(bytes) != expected_ref {
         return Err(wire::error("service host bundle content reference mismatch"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
     let bundle = <Bundle as wire::Wire>::decode(&value)?;
     validation::bundle(&bundle)?;
     Ok(bundle)

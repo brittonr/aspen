@@ -1,4 +1,4 @@
-//! Upgrade sessions (`molten_catalog_upgrades_core::upgrades`): plans, tasks, receipts, name
+//! Upgrade sessions (`molten_catalog_upgrades_core::migrations`): plans, tasks, receipts, name
 //! pointers and compatibility windows as canonical values, and every decision over them — plan
 //! admission and its strict Octet source-gate binding, per-kind task outcomes, task order and
 //! cutover readiness, session drain readiness, the no-mutation boundary of denials, rollback, and

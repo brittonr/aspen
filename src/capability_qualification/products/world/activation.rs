@@ -35,7 +35,7 @@ fn branch_authority_ref() -> String {
 
 fn facts(
     runtime: &mut state::BranchRuntime,
-) -> crate::error::Result<molten_core::world_branch_authority::WorldBranchAuthorityFacts> {
+) -> crate::failures::Result<molten_core::world_branch_authority::WorldBranchAuthorityFacts> {
     let scope = molten_core::world_branch_authority::NormalizedCapabilityScope::new(
         SCOPE_RESOURCE,
         ["read".to_string(), "write".to_string()],
@@ -56,7 +56,7 @@ fn facts(
 }
 
 // r[impl molten.world_branch_authority.activation]
-pub(super) fn current_facts() -> crate::error::Result<super::super::Evidence> {
+pub(super) fn current_facts() -> crate::failures::Result<super::super::Evidence> {
     let scratch = super::super::scratch("world-activation")?;
     let mut evidence = super::super::Evidence::default();
     let mut runtime = state::BranchRuntime::open(scratch.path(), None)?;
@@ -118,7 +118,7 @@ pub(super) fn current_facts() -> crate::error::Result<super::super::Evidence> {
 /// A revocation that lands after planning denies activation on the recheck;
 /// `revoke = false` is the control that must activate instead.
 // r[impl molten.world_branch_authority.activation]
-pub(super) fn revoked_denied(revoke: bool) -> crate::error::Result<super::super::Evidence> {
+pub(super) fn revoked_denied(revoke: bool) -> crate::failures::Result<super::super::Evidence> {
     let scratch = super::super::scratch("world-activation-revoked")?;
     let mut evidence = super::super::Evidence::default();
     let mut runtime = state::BranchRuntime::open(scratch.path(), revoke.then_some(REVOCATION_TICK))?;

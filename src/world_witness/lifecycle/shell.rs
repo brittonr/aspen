@@ -6,7 +6,7 @@ pub fn advance<T: crate::world_witness::provider::Transport, P: crate::world_wit
     provider: &mut crate::world_witness::provider::Index<T, P>,
     mut input: crate::world_witness::Transition<'_>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<crate::world_witness::Outcome> {
+) -> crate::failures::Result<crate::world_witness::Outcome> {
     if input.currentness.selected_profile != molten_core::world_witness::AssuranceProfile::IndependentWitnessV1 {
         return Err(crate::world_witness::store::failure("independent publication requires independent-witness-v1"));
     }

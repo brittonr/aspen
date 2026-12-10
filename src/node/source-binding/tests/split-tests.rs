@@ -19,15 +19,18 @@ use super::split_fixture::RUNTIME;
 use super::split_fixture::pair;
 use super::store::Store;
 
-fn verify(fixture: &super::split_fixture::Pair, rebuild: bool) -> crate::error::Result<super::AttestationVerification> {
+fn verify(
+    fixture: &super::split_fixture::Pair,
+    rebuild: bool,
+) -> crate::failures::Result<super::AttestationVerification> {
     super::attestation::verify_with(&fixture.store, Path::new(RUNTIME), Path::new(ATTESTATION), rebuild)
 }
 
-fn denial(result: crate::error::Result<super::AttestationVerification>) -> String {
+fn denial(result: crate::failures::Result<super::AttestationVerification>) -> String {
     format!("{:?}", result.err().expect("attestation verification denies"))
 }
 
-fn runtime_closure(fixture: &super::split_fixture::Pair, extra: &[&str]) -> crate::error::Result<closure::Closure> {
+fn runtime_closure(fixture: &super::split_fixture::Pair, extra: &[&str]) -> crate::failures::Result<closure::Closure> {
     let output = fixture.store.open(Path::new(RUNTIME))?;
     let mut actual = fixture.store.authenticate(Path::new(RUNTIME))?;
     actual.extend(extra.iter().map(|path| (*path).to_string()));
@@ -78,7 +81,7 @@ fn validation_record_names_the_producer_profile_and_provenance_ref() {
     let fixture = pair("source-validation-record");
     let output = fixture.store.open(Path::new(RUNTIME)).expect("runtime output");
     let (binding, binding_ref, _) = super::admission::read_retained(&output).expect("binding");
-    let gate = crate::preserves_rail::string("gate");
+    let gate = crate::codec::string("gate");
     let accepted = super::admission::accepted(&binding, binding_ref, "gate-ref".into(), gate, "executing-ref")
         .expect("validation record");
     let text = format!("{:?}", accepted.validation_value);
@@ -108,7 +111,7 @@ fn approval_host_accepts_a_good_pair_and_records_the_rebuild() {
 #[test]
 fn approval_host_rejects_a_mismatched_provenance_ref() {
     let fixture = pair("source-attestation-provenance");
-    let other = crate::preserves_rail::content_ref_from_bytes(b"other build closure");
+    let other = crate::codec::content_ref_from_bytes(b"other build closure");
     fixture.edit_json(fixture.runtime().join("binding.json"), |value| value["provenance_ref"] = other.into());
     assert!(denial(verify(&fixture, false)).contains("ProvenanceMismatch"));
 }
@@ -118,11 +121,11 @@ fn approval_host_rejects_a_mismatched_provenance_ref() {
 fn approval_host_rejects_a_tampered_build_closure_entry() {
     let fixture = pair("source-attestation-tampered-entry");
     fixture.edit_json(fixture.attestation().join("build-closure"), |value| {
-        value["paths"][0]["nar_ref"] = crate::preserves_rail::content_ref_from_bytes(b"tampered").into();
+        value["paths"][0]["nar_ref"] = crate::codec::content_ref_from_bytes(b"tampered").into();
     });
     assert!(denial(verify(&fixture, false)).contains("ProvenanceMismatch"));
     let mut store_copy = pair("source-attestation-tampered-store");
-    let tampered = crate::preserves_rail::content_ref_from_bytes(b"tampered store copy");
+    let tampered = crate::codec::content_ref_from_bytes(b"tampered store copy");
     store_copy.store.nar.insert(super::split_fixture::DERIVATION.into(), tampered);
     assert!(denial(verify(&store_copy, false)).contains("NAR identity mismatch"));
 }

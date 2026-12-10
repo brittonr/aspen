@@ -15,7 +15,7 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
+    crate::codec::validate_content_ref(reference).map_err(|error| {
         MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
     })
 }
@@ -196,7 +196,7 @@ pub(super) fn validate_schema_identity_mode(mode: &str) -> Result<()> {
 }
 
 pub(super) fn validate_no_executable_authority(value: &IoValue, context: &str) -> Result<()> {
-    let text = crate::preserves_rail::to_text(value)?;
+    let text = crate::codec::to_text(value)?;
     for marker in FORBIDDEN_EXECUTABLE_AUTHORITY_MARKERS {
         if text.contains(marker) {
             return Err(MoltenError::invalid_harness(format!(
@@ -249,8 +249,6 @@ pub(super) fn local_ref(kind: &str, label: &str) -> String {
     let value = record("typed-storage-local-ref", vec![string(kind), string(label)]);
     match canonical_hash(&value) {
         Ok(reference) => reference,
-        Err(error) => {
-            crate::preserves_rail::content_ref_from_bytes(format!("typed-storage-local-ref-error:{error}").as_bytes())
-        }
+        Err(error) => crate::codec::content_ref_from_bytes(format!("typed-storage-local-ref-error:{error}").as_bytes()),
     }
 }

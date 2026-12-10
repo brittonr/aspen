@@ -26,7 +26,7 @@ pub(super) fn require_exact_closure_refs(
 pub fn release_snapshot_value(input: &ReleaseSnapshotValueInput) -> Result<IoValue> {
     validate_release_snapshot_value_input(input)?;
     Ok(record("artifact-release-snapshot-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA),
+        string(crate::codec::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA),
         record("namespace", vec![string(&input.namespace_scope)]),
         record("snapshot", vec![string(&input.snapshot_id)]),
         refs_record("artifacts", &sorted_unique(&input.artifact_refs)),
@@ -78,7 +78,7 @@ pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> 
     let fields = value
         .collect_simple_record("artifact-release-snapshot-v1", Some(RELEASE_SNAPSHOT_RECORD_ARITY))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-release-snapshot-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
+    require_schema(&fields[0], crate::codec::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
     let checks = parse_checks(&fields[15])?;
     require_check(&checks, "immutable-snapshot-artifact", "release snapshot")?;
     let dependency_value = value_to_iovalue(&fields[5]);

@@ -10,9 +10,9 @@ use super::*;
 
 type TestCase = hegel::TestCase;
 type Value = molten_preserves_core::model::PackedValue;
-type Result<T> = crate::error::Result<T>;
-type ListInput = crate::catalog::ListInput;
-type VisibilityInput = crate::catalog::VisibilityInput;
+type Result<T> = crate::failures::Result<T>;
+type ListInput = crate::inventory::ListInput;
+type VisibilityInput = crate::inventory::VisibilityInput;
 type OperationReceiptValueInput<'a> = molten_protocol_session_core::conversation::OperationReceiptValueInput<'a>;
 
 const PROTOCOL_TRANSITION_SEND_MISMATCH: &str =
@@ -32,11 +32,11 @@ fn string(value: &str) -> Value {
 
 /// The shell `IOValue` of a kernel value, for ledger, catalog, and text helpers.
 fn io(value: &Value) -> preserves::IOValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("iovalue of packed value")
+    crate::codec::iovalue_from_packed(value).expect("iovalue of packed value")
 }
 
 fn to_text(value: &Value) -> Result<String> {
-    crate::preserves_rail::to_text(&io(value))
+    crate::codec::to_text(&io(value))
 }
 
 fn test_ref(label: &str) -> String {
@@ -53,7 +53,7 @@ fn resources() -> Vec<String> {
 
 fn operation_receipt_value(input: &OperationReceiptValueInput<'_>) -> Result<Value> {
     molten_protocol_session_core::conversation::operation_receipt_value(input)
-        .map_err(crate::error::Failure::from_kernel)
+        .map_err(crate::failures::Failure::from_kernel)
 }
 
 fn gate_input(lifecycle: &RequestResponseLifecycle) -> ProtocolSessionGateInput {

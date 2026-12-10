@@ -1,13 +1,13 @@
 pub fn verify(
     root: &crate::node_state::DirectoryRoot,
     trusted_context_ref: &str,
-) -> crate::error::Result<super::VerifiedBundle> {
-    crate::preserves_rail::validate_content_ref(trusted_context_ref)?;
+) -> crate::failures::Result<super::VerifiedBundle> {
+    crate::codec::validate_content_ref(trusted_context_ref)?;
     let public = root.receipts()?;
-    let context = crate::preserves_rail::parse_canonical_bytes(
+    let context = crate::codec::parse_canonical_bytes(
         &public.read(&crate::node_state::RelativePath::parse("public-context.preserves")?, 8192)?,
     )?;
-    if crate::preserves_rail::canonical_hash(&context)? != trusted_context_ref {
+    if crate::codec::canonical_hash(&context)? != trusted_context_ref {
         return Err(super::super::invalid("offline context is not the independently selected public context"));
     }
     let identity = root.identity()?;
@@ -20,7 +20,7 @@ pub fn verify(
 fn parse_context(
     value: &preserves::IOValue,
     profile: &crate::fabric_crypto_identity::Profile,
-) -> crate::error::Result<super::PublicContext> {
+) -> crate::failures::Result<super::PublicContext> {
     let fields = value
         .collect_simple_record("federation-public-context-v1", Some(12))
         .ok_or_else(|| super::super::invalid("malformed trusted public context"))?;
@@ -36,7 +36,7 @@ fn parse_context(
             .and_then(|number| number.ok())
             .ok_or_else(|| super::super::invalid("invalid context number"))
     };
-    if crate::preserves_rail::value_to_iovalue(&fields[0]) != profile.value {
+    if crate::codec::value_to_iovalue(&fields[0]) != profile.value {
         return Err(super::super::invalid("trusted admitted crypto profile mismatch"));
     }
     Ok(super::PublicContext {
@@ -53,35 +53,35 @@ fn parse_context(
         max_age: number(11)?,
     })
 }
-pub fn readback(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<super::VerifiedBundle> {
+pub fn readback(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<super::VerifiedBundle> {
     let public = root.receipts()?;
-    let context = crate::preserves_rail::parse_canonical_bytes(
+    let context = crate::codec::parse_canonical_bytes(
         &public.read(&crate::node_state::RelativePath::parse("public-context.preserves")?, 8192)?,
     )?;
-    let verified = verify(root, &crate::preserves_rail::canonical_hash(&context)?)?;
-    let artifact = crate::ledger::read_artifact_with_root(&root.ledger_store()?, &verified.artifact_ref)?;
+    let verified = verify(root, &crate::codec::canonical_hash(&context)?)?;
+    let artifact = crate::journal::read_artifact_with_root(&root.ledger_store()?, &verified.artifact_ref)?;
     if artifact != super::super::setup::profiles::artifact() {
         return Err(super::super::invalid("receiver registry differs from admitted fixture artifact"));
     }
     Ok(verified)
 }
 pub fn public_result(verified: &super::VerifiedBundle, mode: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("federation-live-proof-v1", vec![
-        crate::preserves_rail::string(mode),
-        crate::preserves_rail::string(&verified.bundle_ref),
-        crate::preserves_rail::string(&verified.context_ref),
-        crate::preserves_rail::string(&verified.artifact_ref),
-        crate::preserves_rail::string(&verified.import_ref),
-        crate::preserves_rail::sequence(
+    crate::codec::record("federation-live-proof-v1", vec![
+        crate::codec::string(mode),
+        crate::codec::string(&verified.bundle_ref),
+        crate::codec::string(&verified.context_ref),
+        crate::codec::string(&verified.artifact_ref),
+        crate::codec::string(&verified.import_ref),
+        crate::codec::sequence(
             [
                 "not production readiness",
                 "not permanent convergence",
                 "not remote correctness",
             ]
             .iter()
-            .map(crate::preserves_rail::string)
+            .map(crate::codec::string)
             .collect(),
         ),
-        crate::preserves_rail::u64_value(super::super::setup::transport::NOW),
+        crate::codec::u64_value(super::super::setup::transport::NOW),
     ])
 }

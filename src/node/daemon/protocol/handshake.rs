@@ -6,16 +6,16 @@ type Packed = molten_preserves_core::model::PackedValue;
 
 pub fn gate_control_live_workflow_protocol(
     input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowProtocolGate> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowProtocolGate> {
     super::transcript::validate_live_workflow_protocol_gate_input(input)?;
     let (evidence, diagnostics) = super::transcript::live_workflow_protocol_evidence(input)?;
     let manifest_value = super::transcript::live_workflow_protocol_manifest_value()?;
-    let install = crate::protocol_session::install_protocol_manifest_value(&manifest_value)?;
+    let install = crate::conversation::install_protocol_manifest_value(&manifest_value)?;
     let authority_refs = vec![evidence.authority_ref.clone()];
     let resource_refs = vec![evidence.resource_ref.clone()];
     let values = run_values(input, &install, &evidence, &authority_refs, &resource_refs)?;
-    let gate = crate::protocol_session::gate_protocol_session_lifecycle_with_diagnostics(
-        crate::protocol_session::ProtocolSessionGateInput {
+    let gate = crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
+        crate::conversation::ProtocolSessionGateInput {
             install_receipt: install.value.clone(),
             initial_states: values.initial_state_values.clone(),
             operation_receipts: values.operation_receipt_values.clone(),
@@ -29,13 +29,13 @@ pub fn gate_control_live_workflow_protocol(
         install_receipt_ref: gate.install_ref.clone(),
         protocol_ref: gate.protocol_ref.clone(),
         receipt_ref: gate.receipt_ref.clone(),
-        receipt_value: crate::preserves_rail::iovalue_from_packed(&gate.value)?,
+        receipt_value: crate::codec::iovalue_from_packed(&gate.value)?,
         decision: gate.decision,
         operation_count: gate.operation_count,
         message_count: gate.message_count,
         diagnostics: gate.diagnostics,
-        manifest_value: crate::preserves_rail::iovalue_from_packed(&manifest_value)?,
-        install_receipt_value: crate::preserves_rail::iovalue_from_packed(&install.value)?,
+        manifest_value: crate::codec::iovalue_from_packed(&manifest_value)?,
+        install_receipt_value: crate::codec::iovalue_from_packed(&install.value)?,
         initial_state_values: iovalues(&values.initial_state_values)?,
         operation_receipt_values: iovalues(&values.operation_receipt_values)?,
         message_values: iovalues(&values.message_values)?,
@@ -43,13 +43,13 @@ pub fn gate_control_live_workflow_protocol(
     })
 }
 
-fn iovalues(values: &[Packed]) -> crate::error::Result<Vec<preserves::IOValue>> {
-    values.iter().map(crate::preserves_rail::iovalue_from_packed).collect()
+fn iovalues(values: &[Packed]) -> crate::failures::Result<Vec<preserves::IOValue>> {
+    values.iter().map(crate::codec::iovalue_from_packed).collect()
 }
 
 struct RolePair {
-    sender: crate::protocol_session::ProtocolSessionState,
-    receiver: crate::protocol_session::ProtocolSessionState,
+    sender: crate::conversation::ProtocolSessionState,
+    receiver: crate::conversation::ProtocolSessionState,
 }
 
 struct LegInput<'a> {
@@ -69,11 +69,11 @@ struct LegInput<'a> {
 }
 
 struct LegOutput {
-    send: crate::protocol_session::ProtocolOperationRun,
-    receive: crate::protocol_session::ProtocolOperationRun,
-    message: crate::protocol_session::ProtocolMessage,
-    origin_next: crate::protocol_session::ProtocolSessionState,
-    target_next: crate::protocol_session::ProtocolSessionState,
+    send: crate::conversation::ProtocolOperationRun,
+    receive: crate::conversation::ProtocolOperationRun,
+    message: crate::conversation::ProtocolMessage,
+    origin_next: crate::conversation::ProtocolSessionState,
+    target_next: crate::conversation::ProtocolSessionState,
 }
 
 struct RunValues {
@@ -84,20 +84,20 @@ struct RunValues {
 }
 
 fn start_pair(
-    install: &crate::protocol_session::ProtocolInstallReceipt,
+    install: &crate::conversation::ProtocolInstallReceipt,
     session_id: &str,
     authority_refs: &[String],
     resource_refs: &[String],
-) -> crate::error::Result<RolePair> {
+) -> crate::failures::Result<RolePair> {
     Ok(RolePair {
-        sender: crate::protocol_session::start_protocol_session(
+        sender: crate::conversation::start_protocol_session(
             install,
             "sender",
             session_id,
             authority_refs.to_vec(),
             resource_refs.to_vec(),
         )?,
-        receiver: crate::protocol_session::start_protocol_session(
+        receiver: crate::conversation::start_protocol_session(
             install,
             "receiver",
             session_id,
@@ -107,10 +107,10 @@ fn start_pair(
     })
 }
 
-fn step_leg(input: LegInput<'_>) -> crate::error::Result<LegOutput> {
+fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
     let authority_refs = input.authority_refs.to_vec();
     let resource_refs = input.resource_refs.to_vec();
-    let send = crate::protocol_session::send_protocol_message(crate::protocol_session::ProtocolSendInput {
+    let send = crate::conversation::send_protocol_message(crate::conversation::ProtocolSendInput {
         state: input.origin_state.clone(),
         to_role: input.target_role.to_string(),
         label: input.label.to_string(),
@@ -121,7 +121,7 @@ fn step_leg(input: LegInput<'_>) -> crate::error::Result<LegOutput> {
         evidence_refs: input.evidence_refs,
     })?;
     let message = protocol_message(&send, input.message_label)?;
-    let receive = crate::protocol_session::receive_protocol_message(crate::protocol_session::ProtocolReceiveInput {
+    let receive = crate::conversation::receive_protocol_message(crate::conversation::ProtocolReceiveInput {
         state: input.target_state.clone(),
         message: message.value.clone(),
         authority_refs,
@@ -139,11 +139,11 @@ fn step_leg(input: LegInput<'_>) -> crate::error::Result<LegOutput> {
 
 fn run_values(
     input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-    install: &crate::protocol_session::ProtocolInstallReceipt,
+    install: &crate::conversation::ProtocolInstallReceipt,
     evidence: &super::transcript::LiveWorkflowProtocolEvidence,
     authority_refs: &[String],
     resource_refs: &[String],
-) -> crate::error::Result<RunValues> {
+) -> crate::failures::Result<RunValues> {
     let initial = start_pair(install, &evidence.session_id, authority_refs, resource_refs)?;
     let handoff = step_leg(LegInput {
         origin_state: &initial.sender.value,
@@ -151,7 +151,7 @@ fn run_values(
         target_role: "receiver",
         label: "bundle-handoff",
         payload_tag: "workflow-bundle",
-        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.bundle_value)?,
+        body_or_ref: crate::codec::packed_from_iovalue(input.bundle_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.gate_receipt_ref.clone()],
@@ -166,7 +166,7 @@ fn run_values(
         target_role: "receiver",
         label: "apply-evidence",
         payload_tag: "apply-receipt",
-        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.apply_receipt_value)?,
+        body_or_ref: crate::codec::packed_from_iovalue(input.apply_receipt_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.apply_receipt_ref.clone(), evidence.gate_receipt_ref.clone()],
@@ -181,7 +181,7 @@ fn run_values(
         target_role: "sender",
         label: "ack-evidence",
         payload_tag: "workflow-ack",
-        body_or_ref: crate::preserves_rail::packed_from_iovalue(input.ack_value)?,
+        body_or_ref: crate::codec::packed_from_iovalue(input.ack_value)?,
         authority_refs,
         resource_refs,
         evidence_refs: vec![evidence.reconcile_receipt_ref.clone(), evidence.ack_ref.clone()],
@@ -213,20 +213,22 @@ fn run_values(
 }
 
 fn protocol_message(
-    run: &crate::protocol_session::ProtocolOperationRun,
+    run: &crate::conversation::ProtocolOperationRun,
     label: &str,
-) -> crate::error::Result<crate::protocol_session::ProtocolMessage> {
+) -> crate::failures::Result<crate::conversation::ProtocolMessage> {
     run.message.clone().ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("node control live workflow protocol missing {label} message"))
+        crate::failures::Failure::invalid_harness(format!(
+            "node control live workflow protocol missing {label} message"
+        ))
     })
 }
 
 fn protocol_next_state(
-    run: &crate::protocol_session::ProtocolOperationRun,
+    run: &crate::conversation::ProtocolOperationRun,
     label: &str,
-) -> crate::error::Result<crate::protocol_session::ProtocolSessionState> {
+) -> crate::failures::Result<crate::conversation::ProtocolSessionState> {
     run.next_state.clone().ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "node control live workflow protocol missing {label} next state"
         ))
     })

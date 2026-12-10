@@ -37,7 +37,7 @@ pub struct DerivedOperationId {
     pub value: molten_preserves_core::model::PackedValue,
 }
 
-fn validate_scope_profile(profile: &str) -> crate::error::Result<()> {
+fn validate_scope_profile(profile: &str) -> crate::denial::Result<()> {
     match profile {
         SCOPE_ACTOR_TURN
         | SCOPE_SERVICE_LIFECYCLE
@@ -49,27 +49,27 @@ fn validate_scope_profile(profile: &str) -> crate::error::Result<()> {
     }
 }
 
-fn validate_name(value: &str, label: &str) -> crate::error::Result<()> {
+fn validate_name(value: &str, label: &str) -> crate::denial::Result<()> {
     if value.trim().is_empty() || value.contains('\0') || value.len() > MAX_SCOPE_NAME_LEN {
         return Err(invalid!("invalid {label} {value:?}"));
     }
     Ok(())
 }
 
-fn require_ref(reference: &str, label: &str) -> crate::error::Result<()> {
+fn require_ref(reference: &str, label: &str) -> crate::denial::Result<()> {
     molten_preserves_core::identity::validate_ref(reference).map_err(|issue| {
         let prefix = molten_preserves_core::view::NESTED_INVALID_HARNESS_PREFIX;
         invalid!("unsupported {label} {reference}; expected canonical content ref: {prefix}{issue}, got {reference}")
     })
 }
 
-fn validate_refs(refs: &[String], label: &str) -> crate::error::Result<()> {
+fn validate_refs(refs: &[String], label: &str) -> crate::denial::Result<()> {
     ensure_ref_count(refs.len(), label)?;
     refs.iter().try_for_each(|reference| require_ref(reference, label))
 }
 
 /// The delivery shell's ref-list bound, with its `exceeds bound` text.
-fn ensure_ref_count(count: usize, label: &str) -> crate::error::Result<()> {
+fn ensure_ref_count(count: usize, label: &str) -> crate::denial::Result<()> {
     if count > MAX_REFS {
         return Err(invalid!("{label} count {count} exceeds bound {MAX_REFS}"));
     }
@@ -81,7 +81,7 @@ pub fn scope_profile_value(
     profile: &str,
     scope_name: &str,
     retention_refs: &[String],
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_scope_profile(profile)?;
     validate_name(scope_name, "delivery scope name")?;
     validate_refs(retention_refs, "delivery scope retention ref")?;
@@ -94,16 +94,16 @@ pub fn scope_profile_value(
     ]))
 }
 
-pub fn scope_ref(profile: &str, scope_name: &str) -> crate::error::Result<String> {
+pub fn scope_ref(profile: &str, scope_name: &str) -> crate::denial::Result<String> {
     Ok(crate::values::canonical_hash(&scope_profile_value(profile, scope_name, &[])?))
 }
 
 /// The delivery scope of one client session's commands to one control-registry group.
-pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> crate::error::Result<String> {
+pub fn control_command_scope_ref(group_ref: &str, client_session: &str) -> crate::denial::Result<String> {
     scope_ref(SCOPE_CONTROL_COMMAND, &format!("{group_ref}:{client_session}"))
 }
 
-fn validate_operation_input(input: &OperationIdInput) -> crate::error::Result<()> {
+fn validate_operation_input(input: &OperationIdInput) -> crate::denial::Result<()> {
     require_ref(&input.scope_ref, "delivery operation scope ref")?;
     validate_name(&input.producer, "delivery operation producer")?;
     validate_name(&input.consumer, "delivery operation consumer")?;
@@ -115,7 +115,9 @@ fn validate_operation_input(input: &OperationIdInput) -> crate::error::Result<()
 
 /// `<operation-id-v1 ...>`: scope, producer, consumer, scoped sequence, intent, payload, and
 /// policy.
-pub fn operation_id_value(input: &OperationIdInput) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+pub fn operation_id_value(
+    input: &OperationIdInput,
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_operation_input(input)?;
     Ok(molten_preserves_core::build::record("operation-id-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::DELIVERY_OPERATION_ID_SCHEMA),
@@ -135,7 +137,7 @@ pub fn operation_id_value(input: &OperationIdInput) -> crate::error::Result<molt
 }
 
 /// The canonical operation id of `input`.
-pub fn derive_operation_id(input: OperationIdInput) -> crate::error::Result<DerivedOperationId> {
+pub fn derive_operation_id(input: OperationIdInput) -> crate::denial::Result<DerivedOperationId> {
     let value = operation_id_value(&input)?;
     Ok(DerivedOperationId {
         operation_ref: crate::values::canonical_hash(&value),

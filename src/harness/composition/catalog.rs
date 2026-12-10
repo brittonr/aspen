@@ -76,7 +76,7 @@ fn service_facade(service_id: &str) -> Result<AdmittedFacadeManifest, Vec<Facade
 }
 
 /// The composition definitions: three services, one recovery group.
-pub fn group_definitions() -> Result<GroupDefinitions, crate::error::Failure> {
+pub fn group_definitions() -> Result<GroupDefinitions, crate::failures::Failure> {
     let group = RecoveryGroupDeclaration {
         group_id: GROUP_ID.to_string(),
         members: vec![
@@ -98,13 +98,13 @@ pub fn group_definitions() -> Result<GroupDefinitions, crate::error::Failure> {
         elapsed_source_ref: HASH_E.to_string(),
     };
     let stateful = stateful_facade().map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("the stateful facade is not admitted: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("the stateful facade is not admitted: {issues:?}"))
     })?;
     let worker = service_facade(WORKER_SERVICE_ID).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("the worker facade is not admitted: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("the worker facade is not admitted: {issues:?}"))
     })?;
     let sibling = service_facade(SIBLING_SERVICE_ID).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("the sibling facade is not admitted: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("the sibling facade is not admitted: {issues:?}"))
     })?;
     Ok(GroupDefinitions {
         group,

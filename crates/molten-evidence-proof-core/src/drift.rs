@@ -12,7 +12,7 @@ pub use receipt::artifact_summary;
 pub use receipt::compare;
 pub use receipt::comparison_value;
 
-use crate::error::*;
+use crate::denial::*;
 
 pub const DRIFT_COMPARISON_SCHEMA: &str = "molten.testing.deterministic-drift.comparison.v1";
 pub const MAX_DRIFT_FIELDS: usize = 512;

@@ -109,8 +109,7 @@ impl Retained<'_> {
             .map(|o| super::super::wire::binding_ref(&o.apply).map_err(|_| super::ImportIssue::Observation))
             .collect::<Result<Vec<_>, _>>()?;
         let expected_value = super::typed_artifact(super::EXPECTED_RECORD_LABEL, expected)?;
-        let expected_ref =
-            crate::preserves_rail::canonical_hash(&expected_value).map_err(|_| super::ImportIssue::Bounds)?;
+        let expected_ref = crate::codec::canonical_hash(&expected_value).map_err(|_| super::ImportIssue::Bounds)?;
         let summary = serde_json::json!({
             "schema": "molten.external-chaoscontrol-conformance.v1",
             "producer_revision": super::super::PRODUCER_REVISION,
@@ -133,7 +132,7 @@ impl Retained<'_> {
             "scope": "exact retained finite facts; import is not execution attestation",
             "non_claims": super::NON_CLAIMS,
         });
-        let value = crate::preserves_rail::record(super::RECEIPT_RECORD_LABEL, vec![
+        let value = crate::codec::record(super::RECEIPT_RECORD_LABEL, vec![
             crate::live_reliability::checker::canonical_value(&summary).map_err(|_| super::ImportIssue::Bounds)?,
             expected_value,
             super::typed_artifact(super::BUNDLE_RECORD_LABEL, bundle)?,
@@ -147,9 +146,9 @@ fn encode_receipt(value: preserves::IOValue, status: &str) -> Result<super::Impo
     if u64::try_from(packed.len()).map_err(|_| super::ImportIssue::Bounds)? > super::MAX_RECEIPT_BYTES {
         return Err(super::ImportIssue::Bounds);
     }
-    crate::preserves_rail::packed_bounds::preflight(&packed, crate::preserves_rail::packed_bounds::MAX_VALUE_TOKENS)
+    crate::codec::packed_bounds::preflight(&packed, crate::codec::packed_bounds::MAX_VALUE_TOKENS)
         .map_err(|_| super::ImportIssue::Bounds)?;
-    let receipt_ref = crate::preserves_rail::content_ref_from_bytes(&packed);
+    let receipt_ref = crate::codec::content_ref_from_bytes(&packed);
     Ok(super::Imported {
         receipt_ref,
         value,

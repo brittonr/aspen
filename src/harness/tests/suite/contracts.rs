@@ -71,7 +71,7 @@ fn hostcall_effect_handles_disambiguate_same_kind_requests() {
             .as_string()
             .expect("handle-ref string")
             .into_owned();
-        crate::preserves_rail::validate_content_ref(&handle_ref).expect("handle ref is canonical");
+        crate::codec::validate_content_ref(&handle_ref).expect("handle ref is canonical");
         handle_refs.insert(handle_ref);
     }
     assert_eq!(handle_refs.len(), report.observations.len());

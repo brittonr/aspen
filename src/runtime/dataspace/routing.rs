@@ -1,8 +1,8 @@
 //! Shell routing for the local dataspace adapter: the pure route plus its tracing events.
 
-type Envelope = crate::runtime::Envelope;
+type Envelope = crate::engine::Envelope;
 type LocalDelivery = super::LocalDelivery;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 
 /// Routes envelopes through `LocalAdapter::route` and records the adapter's tracing events.
 pub trait LocalAdapterRouting {

@@ -25,7 +25,7 @@ fn time_profile() -> molten_core::fabric_time::AdmittedTimeProfile {
     let descriptor = TimeProfileDescriptor {
         schema: FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: "component-slicing-test".to_string(),
-        profile_ref: crate::preserves_rail::content_ref_from_bytes(b"component-slicing-test"),
+        profile_ref: crate::codec::content_ref_from_bytes(b"component-slicing-test"),
         kind: TimeProfileKind::DeterministicSimulation,
         supported_domains: REQUIRED_TIME_DOMAINS.to_vec(),
         max_duration_ticks: 1_000,
@@ -184,11 +184,11 @@ struct WasmtimeSaturation<'a, 'b> {
     execution: &'b mut SlicedExecution<'a>,
 }
 
-impl crate::harness::composition::SaturatingWork for WasmtimeSaturation<'_, '_> {
-    fn run_slice(&mut self) -> crate::harness::composition::SaturationSlice {
+impl crate::testbed::composition::SaturatingWork for WasmtimeSaturation<'_, '_> {
+    fn run_slice(&mut self) -> crate::testbed::composition::SaturationSlice {
         match self.execution.run_slice() {
-            SliceProgress::Yielded { .. } => crate::harness::composition::SaturationSlice::Yielded,
-            SliceProgress::Completed(outcome) => crate::harness::composition::SaturationSlice::Ended {
+            SliceProgress::Yielded { .. } => crate::testbed::composition::SaturationSlice::Yielded,
+            SliceProgress::Completed(outcome) => crate::testbed::composition::SaturationSlice::Ended {
                 is_within_budget: outcome.is_pass(),
             },
         }
@@ -202,23 +202,23 @@ fn the_saturation_scenario_holds_with_real_wasmtime_slices() {
     let input = super::super::support::input_value();
     let request = fixture.sliced_request(&input);
     let engine = super::super::support::engine(&fixture);
-    let scenario = crate::harness::composition::FailureScenario::CpuSaturationUnderTimeSlicing;
+    let scenario = crate::testbed::composition::FailureScenario::CpuSaturationUnderTimeSlicing;
     for (variant, is_expected_to_hold) in [
-        (crate::harness::composition::ScenarioVariant::Correct, true),
-        (crate::harness::composition::ScenarioVariant::SlicingDisabled, false),
+        (crate::testbed::composition::ScenarioVariant::Correct, true),
+        (crate::testbed::composition::ScenarioVariant::SlicingDisabled, false),
     ] {
         let mut execution = engine.start_sliced(&request, continuation("saturating", 1)).expect("admitted");
         let mut work = WasmtimeSaturation {
             execution: &mut execution,
         };
-        let facts = crate::harness::composition::run_saturation_scenario(variant, &mut work).expect("scenario runs");
+        let facts = crate::testbed::composition::run_saturation_scenario(variant, &mut work).expect("scenario runs");
         assert!(facts.saturating_work_bounded, "both variants must complete the same bounded callback");
         assert_eq!(facts.sibling_progressed, is_expected_to_hold, "{}: {facts:?}", variant.as_str());
-        let outcomes = crate::harness::composition::evaluate_properties(scenario, &facts);
+        let outcomes = crate::testbed::composition::evaluate_properties(scenario, &facts);
         let property = outcomes
             .iter()
             .find(|outcome| {
-                outcome.property == crate::harness::composition::ServiceProperty::UnaffectedServicesContinue
+                outcome.property == crate::testbed::composition::ServiceProperty::UnaffectedServicesContinue
             })
             .expect("the saturation scenario evaluates sibling progress");
         assert_eq!(property.holds, is_expected_to_hold, "{}: {property:?}", variant.as_str());

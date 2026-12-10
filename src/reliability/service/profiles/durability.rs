@@ -24,7 +24,7 @@ pub struct DurableStateProfileDto {
 }
 
 impl DurableStateProfileDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_durability::DurableStateProfile> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_durability::DurableStateProfile> {
         Ok(crate::fabric_durability::DurableStateProfile {
             schema: self.schema,
             profile_id: self.profile_id,
@@ -61,7 +61,7 @@ impl DurableStateProfileDto {
             )?,
         })
     }
-    pub fn into_profile(self) -> crate::error::Result<crate::fabric_durability::DurableProfile> {
+    pub fn into_profile(self) -> crate::failures::Result<crate::fabric_durability::DurableProfile> {
         crate::fabric_durability::durable_profile(&self.into_raw()?)
     }
 }
@@ -84,7 +84,7 @@ pub struct AtomicityDomainDto {
 }
 
 impl AtomicityDomainDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_durability::AtomicityDomain> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_durability::AtomicityDomain> {
         Ok(crate::fabric_durability::AtomicityDomain {
             domain_id: self.domain_id,
             adapter_id: self.adapter_id,
@@ -136,7 +136,7 @@ pub struct DurableNamespaceDescriptorDto {
 }
 
 impl DurableNamespaceDescriptorDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
         Ok(crate::fabric_durability::DurableNamespaceDescriptor {
             schema: self.schema,
             profile_ref: self.profile_ref,
@@ -152,7 +152,7 @@ impl DurableNamespaceDescriptorDto {
     pub fn into_descriptor(
         self,
         profile: &crate::fabric_durability::DurableProfile,
-    ) -> crate::error::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
+    ) -> crate::failures::Result<crate::fabric_durability::DurableNamespaceDescriptor> {
         let descriptor = self.into_raw()?;
         crate::fabric_durability::validate_namespace_descriptor(&profile.profile, &descriptor)
             .map_err(|issues| super::invalid(format!("invalid durable namespace: {issues:?}")))?;

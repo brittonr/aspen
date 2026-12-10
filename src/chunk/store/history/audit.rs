@@ -1,13 +1,9 @@
 //! Lineage parsing: re-checks every link, receipt, predicate, and verify receipt before accepting a
 //! lineage.
 
-pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::error::Result<crate::blocks::ChunkLineage> {
+pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::failures::Result<crate::blocks::ChunkLineage> {
     let fields = crate::blocks::wire::fields::simple_record(value, "chunk-lineage-v1", 8)?;
-    crate::blocks::wire::fields::require_schema(
-        &fields[0],
-        crate::preserves_rail::CHUNK_LINEAGE_SCHEMA,
-        "chunk lineage",
-    )?;
+    crate::blocks::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_LINEAGE_SCHEMA, "chunk lineage")?;
     let manifest_ref = crate::blocks::wire::fields::record_string(&fields[1], "manifest")?;
     let root_ref = crate::blocks::wire::fields::record_string(&fields[2], "root")?;
     crate::blocks::layout::filename_for_ref(&manifest_ref)?;
@@ -23,7 +19,7 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::error::Re
     crate::blocks::history::binding::require_lineage_check(&checks, "lineage-continuity")?;
     crate::blocks::history::binding::require_lineage_check(&checks, "lineage-predicate-receipts")?;
     if link_values.is_empty() || link_values.len() != receipt_values.len() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage must contain matching non-empty link and receipt sequences",
         ));
     }
@@ -31,7 +27,7 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::error::Re
     let receipts = receipt_values
         .iter()
         .map(|receipt_value| crate::blocks::parse_receipt_value(receipt_value, None))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let entries = parsed_entries(EntryInput {
         manifest_ref: &manifest_ref,
         root_ref: &root_ref,
@@ -47,9 +43,9 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::error::Re
         &entries.receipt_refs,
         &predicate_receipt_refs,
     )?;
-    let verify_receipt_ref = crate::preserves_rail::canonical_hash(&verify_receipt_value)?;
+    let verify_receipt_ref = crate::codec::canonical_hash(&verify_receipt_value)?;
     Ok(crate::blocks::ChunkLineage {
-        lineage_ref: crate::preserves_rail::canonical_hash(value)?,
+        lineage_ref: crate::codec::canonical_hash(value)?,
         manifest_ref,
         root_ref,
         link_refs: entries.link_refs,
@@ -66,32 +62,32 @@ pub fn parse_chunk_lineage_value(value: &preserves::IOValue) -> crate::error::Re
 fn bound_predicate_refs(
     predicate_values: &[preserves::IOValue],
     entries: &ParsedEntries,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let predicates = predicate_values
         .iter()
-        .map(crate::evidence_chain::parse_chain_predicate_receipt)
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .map(crate::lineage::parse_chain_predicate_receipt)
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let predicate_receipt_refs = predicates.iter().map(|predicate| predicate.receipt_ref.clone()).collect::<Vec<_>>();
     crate::blocks::history::binding::require_chunk_lineage_predicate(
         &predicates,
-        crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
+        crate::lineage::SEGMENT_NO_GAP_PREDICATE,
     )?;
     crate::blocks::history::binding::require_chunk_lineage_predicate(
         &predicates,
-        crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
+        crate::lineage::SEGMENT_NO_FORK_PREDICATE,
     )?;
     crate::blocks::history::binding::require_chunk_lineage_predicate(
         &predicates,
-        crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
+        crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE,
     )?;
     let range_predicate = crate::blocks::history::binding::require_chunk_lineage_predicate(
         &predicates,
-        crate::evidence_chain::CHECKPOINT_COVERS_RANGE_PREDICATE,
+        crate::lineage::CHECKPOINT_COVERS_RANGE_PREDICATE,
     )?;
     if range_predicate.subject_refs.as_slice() != entries.link_refs.as_slice()
         || range_predicate.input_refs.as_slice() != entries.receipt_refs.as_slice()
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage range predicate does not bind lineage links and receipts",
         ));
     }
@@ -106,12 +102,12 @@ struct EntryInput<'a> {
 }
 
 struct ParsedEntries {
-    first_chain: crate::evidence_chain::ChainScope,
+    first_chain: crate::lineage::ChainScope,
     link_refs: Vec<String>,
     receipt_refs: Vec<String>,
 }
 
-fn parsed_entries(input: EntryInput<'_>) -> crate::error::Result<ParsedEntries> {
+fn parsed_entries(input: EntryInput<'_>) -> crate::failures::Result<ParsedEntries> {
     let mut first_chain = None;
     let mut link_refs = Vec::with_capacity(input.link_values.len());
     let mut receipt_refs = Vec::with_capacity(input.receipts.len());
@@ -146,7 +142,7 @@ fn parsed_entries(input: EntryInput<'_>) -> crate::error::Result<ParsedEntries> 
         )?;
     }
     let first_chain =
-        first_chain.ok_or_else(|| crate::error::Failure::invalid_harness("chunk lineage missing first link"))?;
+        first_chain.ok_or_else(|| crate::failures::Failure::invalid_harness("chunk lineage missing first link"))?;
     Ok(ParsedEntries {
         first_chain,
         link_refs,
@@ -164,41 +160,41 @@ struct LinkInput<'a> {
 }
 
 struct CheckedEntry {
-    chain: crate::evidence_chain::ChainScope,
+    chain: crate::lineage::ChainScope,
     link_ref: String,
 }
 
-fn checked_entry(input: LinkInput<'_>) -> crate::error::Result<CheckedEntry> {
+fn checked_entry(input: LinkInput<'_>) -> crate::failures::Result<CheckedEntry> {
     if input.receipt.manifest_ref.as_deref() != Some(input.manifest_ref) || input.receipt.decision != "pass" {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage receipt does not bind the lineage manifest as pass evidence",
         ));
     }
-    let link = crate::evidence_chain::parse_chain_link(input.value)?;
+    let link = crate::lineage::parse_chain_link(input.value)?;
     if link.chain.scope != "chunk-lineage" || link.chain.id != input.manifest_ref || link.chain.epoch != input.root_ref
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage link scope must be per manifest/root, not global",
         ));
     }
     if link.sequence != input.position as u64 {
-        return Err(crate::error::Failure::invalid_harness("chunk lineage link sequence is not contiguous"));
+        return Err(crate::failures::Failure::invalid_harness("chunk lineage link sequence is not contiguous"));
     }
     if input.position == 0 {
         if link.previous_link_ref.is_some() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "chunk lineage genesis link must not name a previous link",
             ));
         }
     } else if link.previous_link_ref.as_deref() != input.previous_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage link does not bind previous lineage receipt",
         ));
     }
     if link.payload.artifact_ref != input.receipt.receipt_ref
-        || link.payload.schema != crate::preserves_rail::CHUNK_STORE_RECEIPT_SCHEMA
+        || link.payload.schema != crate::codec::CHUNK_STORE_RECEIPT_SCHEMA
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk lineage link payload does not bind embedded chunk-store receipt",
         ));
     }

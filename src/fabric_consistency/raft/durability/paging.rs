@@ -11,18 +11,19 @@ use super::*;
 /// One `raft-log-mutation-v1` record: an optional truncation, then entries appended after it.
 fn log_mutation(truncate_from: Option<u64>, entries: Vec<preserves::IOValue>) -> preserves::IOValue {
     let truncate = truncate_from.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |index| crate::preserves_rail::record("some", vec![crate::preserves_rail::u64_value(index)]),
+        || crate::codec::record("none", Vec::new()),
+        |index| crate::codec::record("some", vec![crate::codec::u64_value(index)]),
     );
-    crate::preserves_rail::record("raft-log-mutation-v1", vec![truncate, crate::preserves_rail::sequence(entries)])
+    crate::codec::record("raft-log-mutation-v1", vec![truncate, crate::codec::sequence(entries)])
 }
 
-fn byte_len(bytes: &[u8]) -> crate::error::Result<u64> {
-    u64::try_from(bytes.len()).map_err(|_| crate::error::Failure::invalid_harness("live Raft record length overflow"))
+fn byte_len(bytes: &[u8]) -> crate::failures::Result<u64> {
+    u64::try_from(bytes.len())
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Raft record length overflow"))
 }
 
-fn encoded_len(value: &preserves::IOValue) -> crate::error::Result<u64> {
-    byte_len(&crate::preserves_rail::canonical_bytes(value)?)
+fn encoded_len(value: &preserves::IOValue) -> crate::failures::Result<u64> {
+    byte_len(&crate::codec::canonical_bytes(value)?)
 }
 
 /// The canonical records of one log mutation. One record when it fits `max_bytes`; otherwise
@@ -33,8 +34,8 @@ pub(super) fn mutation_pages(
     truncate_from: Option<u64>,
     entries: &[ReplicatedEntry],
     max_bytes: u64,
-) -> crate::error::Result<Vec<Vec<u8>>> {
-    let whole = crate::preserves_rail::canonical_bytes(&log_mutation(
+) -> crate::failures::Result<Vec<Vec<u8>>> {
+    let whole = crate::codec::canonical_bytes(&log_mutation(
         truncate_from,
         entries.iter().map(canonical::entry_value).collect(),
     ))?;
@@ -46,7 +47,7 @@ pub(super) fn mutation_pages(
     let first_overhead = encoded_len(&log_mutation(truncate_from, Vec::new()))?;
     let appended_overhead = encoded_len(&log_mutation(None, Vec::new()))?;
     let values = entries.iter().map(canonical::entry_value).collect::<Vec<_>>();
-    let sizes = values.iter().map(encoded_len).collect::<crate::error::Result<Vec<_>>>()?;
+    let sizes = values.iter().map(encoded_len).collect::<crate::failures::Result<Vec<_>>>()?;
     // A page starts at an entry that would push a non-empty page past the bound.
     let starts = sizes.iter().enumerate().scan(first_overhead, |page_bytes, (index, size)| {
         let is_start = index > 0 && page_bytes.saturating_add(*size) > max_bytes;
@@ -62,11 +63,11 @@ pub(super) fn mutation_pages(
         .map(|pair| {
             let (start, end) = match pair {
                 [start, end] => (*start, *end),
-                _ => return Err(crate::error::Failure::invalid_harness("live Raft log page bounds are malformed")),
+                _ => return Err(crate::failures::Failure::invalid_harness("live Raft log page bounds are malformed")),
             };
             let page = values.get(start..end).unwrap_or_default().to_vec();
             let truncate = if start == 0 { truncate_from } else { None };
-            crate::preserves_rail::canonical_bytes(&log_mutation(truncate, page))
+            crate::codec::canonical_bytes(&log_mutation(truncate, page))
         })
         .collect()
 }
@@ -79,7 +80,7 @@ impl RedbReplicaPort {
         &mut self,
         pages: Vec<Vec<u8>>,
         durability: crate::fabric_durability::DurabilityLevel,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if pages.len() == 1 {
             let page = pages.into_iter().next().unwrap_or_default();
             return self.append_bytes(page, durability);
@@ -90,17 +91,14 @@ impl RedbReplicaPort {
             let request = append_request(&preview, page.clone(), durability)?;
             preview = crate::fabric_durability::append_log(profile, &preview, &request)
                 .map_err(|issues| {
-                    crate::error::Failure::invalid_harness(format!("durable adapter append denied: {issues:?}"))
+                    crate::failures::Failure::invalid_harness(format!("durable adapter append denied: {issues:?}"))
                 })?
                 .next;
         }
         let mut transition_refs = Vec::with_capacity(pages.len());
         for page in pages {
-            transition_refs.push(crate::preserves_rail::string(&self.append_bytes(page, durability)?));
+            transition_refs.push(crate::codec::string(&self.append_bytes(page, durability)?));
         }
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "raft-log-mutation-pages-v1",
-            transition_refs,
-        ))
+        crate::codec::canonical_hash(&crate::codec::record("raft-log-mutation-pages-v1", transition_refs))
     }
 }

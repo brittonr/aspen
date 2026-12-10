@@ -31,14 +31,14 @@ pub(super) fn assert_channel_admission_requires_evidence(
     .expect("fully evidenced admission receipt");
     assert_eq!(admitted.decision, "pass");
 
-    let catalog = crate::catalog::search(root, None, &crate::catalog::SearchInput {
+    let catalog = crate::inventory::search(root, None, &crate::inventory::SearchInput {
         root_refs: Vec::new(),
         include_dependencies: true,
         include_dependents: true,
-        filters: vec![crate::catalog::Filter::Text(
+        filters: vec![crate::inventory::Filter::Text(
             "release-snapshot-caveat:pilot-scope".to_string(),
         )],
-        visibility: crate::catalog::VisibilityInput::default(),
+        visibility: crate::inventory::VisibilityInput::default(),
     })
     .expect("catalog release snapshot caveat search");
     assert_eq!(catalog.items.len(), 1);

@@ -153,7 +153,7 @@ fn cli_cluster_two_node_lifecycle_roundtrip_writes_canonical_receipts() -> CliRe
 
 fn assert_cluster_file_is_canonical(root: &std::path::Path, node: &str, name: &str) -> CliResult<()> {
     let value = read_preserves(&root.join(node).join(name))?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
-    molten::preserves_rail::validate_content_ref(&reference)?;
+    let reference = molten::codec::canonical_hash(&value)?;
+    molten::codec::validate_content_ref(&reference)?;
     Ok(())
 }

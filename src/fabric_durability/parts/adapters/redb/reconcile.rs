@@ -69,14 +69,14 @@ pub enum ReconciliationReference<'a> {
 /// The database could not be reopened; the adapter is gone.
 #[derive(Debug)]
 pub struct ReopenFailure {
-    pub error: crate::error::Failure,
+    pub error: crate::failures::Failure,
 }
 
 /// One persistence attempt: what storage observably did, and the error that
 /// explains anything but an acknowledgement.
 pub(super) struct PersistenceAttempt {
     pub(super) observation: PersistenceObservation,
-    pub(super) error: Option<crate::error::Failure>,
+    pub(super) error: Option<crate::failures::Failure>,
 }
 
 impl PersistenceAttempt {
@@ -94,7 +94,7 @@ impl PersistenceAttempt {
         }
     }
 
-    pub(super) fn not_applied(error: crate::error::Failure) -> Self {
+    pub(super) fn not_applied(error: crate::failures::Failure) -> Self {
         Self {
             observation: PersistenceObservation::NotApplied,
             error: Some(error),
@@ -109,7 +109,7 @@ impl PersistenceAttempt {
 // r[impl molten.fabric_durability.storage_fault_outcomes]
 pub(super) fn write_observed(
     database: &redb::Database,
-    fill: impl FnOnce(&redb::WriteTransaction) -> crate::error::Result<()>,
+    fill: impl FnOnce(&redb::WriteTransaction) -> crate::failures::Result<()>,
 ) -> PersistenceAttempt {
     let write = match database.begin_write() {
         Ok(write) => write,
@@ -138,7 +138,7 @@ pub(super) fn open_database(
     root: &crate::local_store::DurableStoreRoot,
     source: &DatabaseSource,
     is_repaired: &std::sync::Arc<std::sync::atomic::AtomicBool>,
-) -> crate::error::Result<redb::Database> {
+) -> crate::failures::Result<redb::Database> {
     let mut builder = redb::Database::builder();
     match source {
         DatabaseSource::File => {
@@ -201,8 +201,8 @@ pub(super) fn rewrite_durable_state(database: &redb::Database, state: &DurableSt
 fn rewrite_table<'k, K>(
     write: &redb::WriteTransaction,
     definition: redb::TableDefinition<K, &[u8]>,
-    rows: impl Iterator<Item = crate::error::Result<(K::SelfType<'k>, Vec<u8>)>>,
-) -> crate::error::Result<()>
+    rows: impl Iterator<Item = crate::failures::Result<(K::SelfType<'k>, Vec<u8>)>>,
+) -> crate::failures::Result<()>
 where
     K: redb::Key + 'static,
 {
@@ -215,8 +215,8 @@ where
     Ok(())
 }
 
-fn quarantine_error(reason: QuarantineReason) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("durable adapter is quarantined: {reason:?}"))
+fn quarantine_error(reason: QuarantineReason) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("durable adapter is quarantined: {reason:?}"))
 }
 
 impl RedbDurableStateAdapter {
@@ -231,7 +231,7 @@ impl RedbDurableStateAdapter {
         self.is_repair_observed
     }
 
-    pub(super) fn admit(&self, operation: AdapterOperation) -> crate::error::Result<()> {
+    pub(super) fn admit(&self, operation: AdapterOperation) -> crate::failures::Result<()> {
         admit_adapter_operation(self.health, operation).map_err(quarantine_error)
     }
 
@@ -243,7 +243,7 @@ impl RedbDurableStateAdapter {
         requested: DurabilityLevel,
         attempt: PersistenceAttempt,
         transition: DurableTransition,
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         let classification = classify_persistence(requested, attempt.observation);
         self.health = health_after(self.health, classification);
         if let PersistenceClassification::Acknowledged(_) = classification {
@@ -255,7 +255,7 @@ impl RedbDurableStateAdapter {
             self.pending = Some(transition.next);
         }
         Err(attempt.error.unwrap_or_else(|| {
-            crate::error::Failure::invalid_harness(format!("durable adapter persistence was {classification:?}"))
+            crate::failures::Failure::invalid_harness(format!("durable adapter persistence was {classification:?}"))
         }))
     }
 }

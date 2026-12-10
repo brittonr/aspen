@@ -3,27 +3,21 @@
 pub(super) fn assert_flow_wrong_grant(case: &super::seeding::FlowCase) {
     let wrong_grant_ref =
         super::super::storage::local_ref("authority-grant", "wrong-live-bundle").expect("wrong grant ref");
-    let wrong_bundle = crate::preserves_rail::record("node-control-live-workflow-bundle-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
-        crate::preserves_rail::record("ticket", vec![case.exported.bundle.ticket_value.clone()]),
-        crate::preserves_rail::record("peer-admission", vec![case.exported.bundle.peer_admission_value.clone()]),
-        crate::preserves_rail::record("authority-grant", vec![case.exported.bundle.authority_grant_value.clone()]),
-        crate::preserves_rail::record("receipts", vec![crate::preserves_rail::sequence(
-            case.exported.bundle.receipt_values.clone(),
-        )]),
-        crate::preserves_rail::record("ticket-ref", vec![crate::preserves_rail::string(
-            &case.exported.bundle.ticket_ref,
-        )]),
-        crate::preserves_rail::record("peer-admission-ref", vec![crate::preserves_rail::string(
+    let wrong_bundle = crate::codec::record("node-control-live-workflow-bundle-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA),
+        crate::codec::record("ticket", vec![case.exported.bundle.ticket_value.clone()]),
+        crate::codec::record("peer-admission", vec![case.exported.bundle.peer_admission_value.clone()]),
+        crate::codec::record("authority-grant", vec![case.exported.bundle.authority_grant_value.clone()]),
+        crate::codec::record("receipts", vec![crate::codec::sequence(case.exported.bundle.receipt_values.clone())]),
+        crate::codec::record("ticket-ref", vec![crate::codec::string(&case.exported.bundle.ticket_ref)]),
+        crate::codec::record("peer-admission-ref", vec![crate::codec::string(
             &case.exported.bundle.peer_admission_ref,
         )]),
-        crate::preserves_rail::record("authority-grant-ref", vec![crate::preserves_rail::string(&wrong_grant_ref)]),
-        crate::preserves_rail::record("receipt-refs", vec![crate::preserves_rail::sequence(
-            case.exported.bundle.receipt_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("authority-grant-ref", vec![crate::codec::string(&wrong_grant_ref)]),
+        crate::codec::record("receipt-refs", vec![crate::codec::sequence(
+            case.exported.bundle.receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![
-            crate::preserves_rail::sequence(Vec::<preserves::IOValue>::new()),
-        ]),
+        crate::codec::record("checks", vec![crate::codec::sequence(Vec::<preserves::IOValue>::new())]),
     ]);
     let wrong_verify = super::super::verifying::verify_control_live_workflow_bundle(
         &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
@@ -46,7 +40,7 @@ pub(super) fn assert_flow_wrong_grant(case: &super::seeding::FlowCase) {
 
 fn assert_ref_not_grant(root: &std::path::Path, authority_ref: &str, sequence: u64) {
     let authority_refs = vec![authority_ref.to_string()];
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -93,10 +87,9 @@ pub(super) fn assert_flow_receipts_not_grants(
 pub(super) fn assert_flow_malformed(case: &super::seeding::FlowCase) {
     let root =
         super::seeding::init_flow_root("node-control-live-workflow-bundle-malformed", "node:live-bundle-malformed");
-    let malformed =
-        crate::preserves_rail::record("node-control-live-workflow-bundle-v1", vec![crate::preserves_rail::string(
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
-        )]);
+    let malformed = crate::codec::record("node-control-live-workflow-bundle-v1", vec![crate::codec::string(
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
+    )]);
     assert!(
         super::super::intake::import_control_live_workflow_bundle(
             &super::super::bundling::ControlLiveWorkflowBundleImportInput {

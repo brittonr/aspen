@@ -101,7 +101,7 @@ fn cloned_fields(value: &preserves::IOValue, label: &str, arity: u64) -> Vec<pre
     fields(value.as_ref(), label, arity)
         .expect("record fields")
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect()
 }
 
@@ -114,7 +114,7 @@ fn replace(
 ) -> preserves::IOValue {
     let mut values = cloned_fields(value, label, arity);
     values[index] = replacement;
-    crate::preserves_rail::record(label, values)
+    crate::codec::record(label, values)
 }
 
 mod accepted;

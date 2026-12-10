@@ -141,7 +141,7 @@ fn validate_participants(input: &Input, history: &History, is_apply_once_checked
             return Err(invalid("unexpected or duplicate participant"));
         }
         if !participant.is_receipt_bound
-            || crate::preserves_rail::validate_content_ref(&participant.receipt_ref).is_err()
+            || crate::codec::validate_content_ref(&participant.receipt_ref).is_err()
             || participant.request_ref != input.submit_request_ref
         {
             return Err(invalid("fabricated or mismatched participant receipt"));
@@ -160,7 +160,7 @@ fn validate_participants(input: &Input, history: &History, is_apply_once_checked
 fn validate_recovery_source(input: &Input, participant: &Participant) -> Result<(), Check> {
     match &participant.recovery {
         RecoverySource::Local(reference) | RecoverySource::Absent(reference) => {
-            if crate::preserves_rail::validate_content_ref(reference).is_err() {
+            if crate::codec::validate_content_ref(reference).is_err() {
                 return Err(invalid("invalid recovery receipt"));
             }
         }
@@ -170,7 +170,7 @@ fn validate_recovery_source(input: &Input, participant: &Participant) -> Result<
         } => {
             if source == &participant.participant
                 || !input.participants.contains(source)
-                || crate::preserves_rail::validate_content_ref(receipt_ref).is_err()
+                || crate::codec::validate_content_ref(receipt_ref).is_err()
             {
                 return Err(invalid("invalid peer recovery source"));
             }

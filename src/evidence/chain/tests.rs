@@ -7,19 +7,19 @@ use super::*;
 type Value<T> = preserves::Value<T>;
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn string(value: &str) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
@@ -58,7 +58,7 @@ fn scope_context_refs(chain: &ChainScope) -> Result<Vec<String>> {
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 #[test]
 fn chain_value_bytes_match_the_rail_encoding() {
-    let sequence = crate::preserves_rail::sequence;
+    let sequence = crate::codec::sequence;
     let reference = |label: &str| canonical_hash(&string(label)).expect("ref");
     let chain = ChainScope::new("release", "aspen", "2026");
     let input = ChainLinkInput::genesis(
@@ -70,9 +70,9 @@ fn chain_value_bytes_match_the_rail_encoding() {
     );
     let check = |check: &ChainCheck| record("check", vec![string(&check.name), string(&check.decision)]);
     let expected = record("chain-link-v1", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_LINK_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_LINK_SCHEMA),
         chain_record(&chain),
-        record("seq", vec![crate::preserves_rail::u64_value(0)]),
+        record("seq", vec![crate::codec::u64_value(0)]),
         record("prev", vec![record("none", Vec::new())]),
         record("payload", vec![
             record("kind", vec![string("receipt")]),
@@ -108,7 +108,7 @@ fn chain_value_bytes_match_the_rail_encoding() {
     });
     let refs = |values: &[String]| sequence(values.iter().map(|value| string(value)).collect());
     let expected_receipt = record("chain-predicate-receipt-v1", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_PREDICATE_RECEIPT_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_PREDICATE_RECEIPT_SCHEMA),
         record("predicate", vec![string(SEGMENT_NO_GAP_PREDICATE)]),
         record("decision", vec![string("pass")]),
         record("subjects", vec![refs(&subjects)]),
@@ -117,8 +117,8 @@ fn chain_value_bytes_match_the_rail_encoding() {
         record("checks", vec![sequence(vec![check(&ChainCheck::pass("segment-contiguity"))])]),
     ]);
     assert_eq!(
-        crate::preserves_rail::canonical_bytes(&receipt).expect("kernel bytes"),
-        crate::preserves_rail::canonical_bytes(&expected_receipt).expect("rail bytes")
+        crate::codec::canonical_bytes(&receipt).expect("kernel bytes"),
+        crate::codec::canonical_bytes(&expected_receipt).expect("rail bytes")
     );
 }
 

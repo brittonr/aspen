@@ -96,11 +96,16 @@ impl<C: crate::fabric_time::TimerClockAdapter> crate::addressable_actor::ActorEf
 }
 
 impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
-    fn prepare(&mut self, input: crate::node_service_hosting::native::actor::Input<'_>) -> crate::error::Result<()> {
+    fn prepare(&mut self, input: crate::node_service_hosting::native::actor::Input<'_>) -> crate::failures::Result<()> {
         super::prepare(self.signing, self.owner, input, self.logical_tick)
     }
 
-    fn run(&mut self, effect: &ActorEffectIntent, member: &str, attempted: &mut bool) -> crate::error::Result<String> {
+    fn run(
+        &mut self,
+        effect: &ActorEffectIntent,
+        member: &str,
+        attempted: &mut bool,
+    ) -> crate::failures::Result<String> {
         let observed = match effect.kind {
             ActorEffectIntentKind::RestoreCheckpoint => {
                 self.prepare(crate::node_service_hosting::native::actor::Input::CheckpointValue(member))?;
@@ -156,7 +161,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         effect: &ActorEffectIntent,
         member: &str,
         attempted: &mut bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let work = self.work.ok_or_else(|| super::invalid("actor delivery has no exact retained native work"))?;
         if effect.subject_ref.as_deref() != Some(work.presentation.work_ref.as_str()) {
             return Err(super::invalid("actor delivery item differs from retained native work"));
@@ -208,7 +213,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> Executor<'_, C> {
         effect: &ActorEffectIntent,
         member: &str,
         attempted: &mut bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let request = self.acknowledgement.ok_or_else(|| super::invalid("actor completion has no acknowledgement"))?;
         let proof = self.commit.ok_or_else(|| super::invalid("actor completion has no native durable proof"))?;
         let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } = &request.operation else {

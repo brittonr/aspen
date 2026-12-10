@@ -58,7 +58,7 @@ pub(super) fn execution_ref(artifacts: &[super::RetainedArtifact]) -> Result<Str
         if !is_known || artifact.location.is_empty() || !names.insert(artifact.name.as_str()) {
             return Err(super::ImportIssue::Artifact);
         }
-        crate::preserves_rail::validate_content_ref(&artifact.digest).map_err(|_| super::ImportIssue::Artifact)?;
+        crate::codec::validate_content_ref(&artifact.digest).map_err(|_| super::ImportIssue::Artifact)?;
         roles.insert(role);
     }
     if super::REQUIRED_ROLES.iter().any(|role| !roles.contains(role)) {

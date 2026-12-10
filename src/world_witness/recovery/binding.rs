@@ -17,9 +17,9 @@ impl transactional_reconciliation_core::Blake3IdentityDeriver for Deriver {
 }
 
 /// The immutable plan binds the actual canonical stage, never a replacement operation label.
-pub fn prepare(stage: &crate::world_witness::lifecycle::durable::Stage) -> crate::error::Result<Transaction> {
+pub fn prepare(stage: &crate::world_witness::lifecycle::durable::Stage) -> crate::failures::Result<Transaction> {
     stage.validate()?;
-    if crate::preserves_rail::content_ref_from_bytes(&stage.bytes) != stage.operation_ref
+    if crate::codec::content_ref_from_bytes(&stage.bytes) != stage.operation_ref
         || stage.staged.operation_id != stage.operation_ref
     {
         return Err(crate::world_witness::store::failure("stage content identity mismatch"));
@@ -30,13 +30,10 @@ pub fn prepare(stage: &crate::world_witness::lifecycle::durable::Stage) -> crate
     );
     let desired = identity(transition.after.head.as_str())?;
     let policy = identity(transition.after.policy_ref.as_str())?;
-    let scope = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-        "molten-world-witness-effect-scope-v1",
-        vec![
-            crate::preserves_rail::string(transition.after.branch_id.as_str()),
-            crate::preserves_rail::string(transition.after.policy_ref.as_str()),
-        ],
-    ))?;
+    let scope = crate::codec::canonical_bytes(&crate::codec::record("molten-world-witness-effect-scope-v1", vec![
+        crate::codec::string(transition.after.branch_id.as_str()),
+        crate::codec::string(transition.after.policy_ref.as_str()),
+    ]))?;
     let prerequisites = vec![transactional_reconciliation_core::Prerequisite::new(
         identity(transition.claim_ref.as_str())?,
         identity(&stage.operation_ref)?,
@@ -52,24 +49,22 @@ pub fn prepare(stage: &crate::world_witness::lifecycle::durable::Stage) -> crate
                 identity(transition.claim_ref.as_str())?,
                 identity(&stage.operation_ref)?,
                 transactional_reconciliation_core::Generation::observed(transition.after.generation),
-                identity(&crate::preserves_rail::content_ref_from_bytes(&scope))?,
+                identity(&crate::codec::content_ref_from_bytes(&scope))?,
             ),
         ]),
     )
     .map_err(core_error)?;
     let operation = plan.operations()[0];
-    let attempt_bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-        "molten-world-witness-first-attempt-v1",
-        vec![
-            crate::preserves_rail::string(&stage.operation_ref),
-            crate::preserves_rail::string(reference(plan.identity())),
-            crate::preserves_rail::string(reference(operation.idempotency_identity())),
-        ],
-    ))?;
+    let attempt_bytes =
+        crate::codec::canonical_bytes(&crate::codec::record("molten-world-witness-first-attempt-v1", vec![
+            crate::codec::string(&stage.operation_ref),
+            crate::codec::string(reference(plan.identity())),
+            crate::codec::string(reference(operation.idempotency_identity())),
+        ]))?;
     let reservation = transactional_reconciliation_core::reserve_attempt(
         &plan,
         operation.idempotency_identity(),
-        identity(&crate::preserves_rail::content_ref_from_bytes(&attempt_bytes))?,
+        identity(&crate::codec::content_ref_from_bytes(&attempt_bytes))?,
     )
     .map_err(core_error)?;
     let publication = transactional_reconciliation_core::plan_publication(
@@ -86,23 +81,20 @@ pub fn prepare(stage: &crate::world_witness::lifecycle::durable::Stage) -> crate
     })
 }
 
-pub fn canonical(binding: &Transaction) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-        "molten-world-witness-transaction-binding-v1",
-        vec![
-            crate::preserves_rail::string(&binding.stage_ref),
-            crate::preserves_rail::string(reference(binding.reservation.plan_identity())),
-            crate::preserves_rail::string(reference(binding.operation.idempotency_identity())),
-            crate::preserves_rail::string(reference(binding.operation.input())),
-            crate::preserves_rail::string(reference(binding.operation.subject())),
-            crate::preserves_rail::string(reference(binding.operation.effect_scope())),
-            crate::preserves_rail::string(reference(binding.reservation.attempt_identity())),
-            crate::preserves_rail::string(reference(binding.publication.successor_content_identity())),
-        ],
-    ))
+pub fn canonical(binding: &Transaction) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("molten-world-witness-transaction-binding-v1", vec![
+        crate::codec::string(&binding.stage_ref),
+        crate::codec::string(reference(binding.reservation.plan_identity())),
+        crate::codec::string(reference(binding.operation.idempotency_identity())),
+        crate::codec::string(reference(binding.operation.input())),
+        crate::codec::string(reference(binding.operation.subject())),
+        crate::codec::string(reference(binding.operation.effect_scope())),
+        crate::codec::string(reference(binding.reservation.attempt_identity())),
+        crate::codec::string(reference(binding.publication.successor_content_identity())),
+    ]))
 }
 
-pub(super) fn identity(value: &str) -> crate::error::Result<transactional_reconciliation_core::Identity> {
+pub(super) fn identity(value: &str) -> crate::failures::Result<transactional_reconciliation_core::Identity> {
     let hex = value
         .strip_prefix("blake3:")
         .filter(|hex| hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()))
@@ -124,6 +116,6 @@ fn reference(value: transactional_reconciliation_core::Identity) -> String {
     format!("blake3:{}", blake3::Hash::from(*value.as_bytes()).to_hex())
 }
 
-fn core_error(value: transactional_reconciliation_core::CoreError) -> crate::error::Failure {
+fn core_error(value: transactional_reconciliation_core::CoreError) -> crate::failures::Failure {
     crate::world_witness::store::failure(format!("{value:?}"))
 }

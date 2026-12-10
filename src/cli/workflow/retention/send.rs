@@ -1,8 +1,8 @@
-pub(crate) fn request(args: super::command::live::RequestSend) -> molten::error::Result<()> {
+pub(crate) fn request(args: super::command::live::RequestSend) -> molten::failures::Result<()> {
     let ticket_value = super::io::read_preserves_file(&args.peer_ticket)?;
     let runtime = runtime()?;
-    let sent = runtime.block_on(molten::retention::send_remote_gc_clearance_live_request(
-        molten::retention::RemoteGcClearanceLiveRequestSendInput {
+    let sent = runtime.block_on(molten::custody::send_remote_gc_clearance_live_request(
+        molten::custody::RemoteGcClearanceLiveRequestSendInput {
             root: &args.root,
             requester_node_root: args.requester_node_root.as_deref(),
             peer_ticket_value: &ticket_value,
@@ -42,12 +42,12 @@ pub(crate) fn request(args: super::command::live::RequestSend) -> molten::error:
     })
 }
 
-pub(crate) fn response(args: super::command::live::ResponseSend) -> molten::error::Result<()> {
+pub(crate) fn response(args: super::command::live::ResponseSend) -> molten::failures::Result<()> {
     let ticket_value = super::io::read_preserves_file(&args.requester_ticket)?;
     let request_value = super::io::read_preserves_file(&args.request)?;
     let runtime = runtime()?;
-    let sent = runtime.block_on(molten::retention::send_remote_gc_clearance_live_response(
-        molten::retention::RemoteGcClearanceLiveResponseSendInput {
+    let sent = runtime.block_on(molten::custody::send_remote_gc_clearance_live_response(
+        molten::custody::RemoteGcClearanceLiveResponseSendInput {
             root: &args.root,
             peer_node_root: args.peer_node_root.as_deref(),
             requester_ticket_value: &ticket_value,
@@ -92,20 +92,20 @@ struct Summary<'a> {
     transport_ref: Option<&'a str>,
 }
 
-fn runtime() -> molten::error::Result<tokio::runtime::Runtime> {
+fn runtime() -> molten::failures::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)
+        .map_err(molten::failures::Failure::from)
 }
 
 fn emit_summary(
     path: Option<&std::path::PathBuf>,
     receipt: &preserves::IOValue,
     summary: Summary<'_>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let is_written_to_file = super::io::write_optional_preserves(path, receipt)?;
-    let diagnostics = molten::node_daemon::parse_control_live_send_receipt(receipt)?.diagnostics.len();
+    let diagnostics = molten::daemon_core::parse_control_live_send_receipt(receipt)?.diagnostics.len();
     super::io::print_or_log_summary(
         is_written_to_file,
         &format!(
@@ -125,11 +125,11 @@ fn emit_summary(
 fn write_transport_receipt(
     path: Option<&std::path::PathBuf>,
     value: Option<&preserves::IOValue>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     if let Some(path) = path
         && let Some(value) = value
     {
-        super::io::write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        super::io::write_file(path, &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }

@@ -48,21 +48,21 @@ pub fn supported_services() -> Vec<String> {
     .collect()
 }
 
-fn validate_manifest_input(input: &CoordinationServiceManifestInput) -> crate::error::Result<()> {
-    crate::validate::validate_service_id(&input.service_id)?;
-    crate::validate::validate_services(&input.services)?;
-    crate::refs::validate_ref(&input.control_group_ref, "coordination control group ref")?;
-    crate::refs::validate_refs(&input.policy_refs, "coordination manifest policy ref")?;
-    crate::refs::validate_refs(&input.resource_refs, "coordination manifest resource ref")?;
-    crate::validate::validate_capacity(input.queue_capacity, "coordination queue capacity")?;
-    crate::validate::validate_capacity(input.semaphore_capacity, "coordination semaphore capacity")?;
-    crate::validate::validate_capacity(input.rate_limit, "coordination rate limit")?;
-    crate::validate::validate_capacity(input.barrier_parties, "coordination barrier parties")
+fn validate_manifest_input(input: &CoordinationServiceManifestInput) -> crate::denial::Result<()> {
+    crate::checks::validate_service_id(&input.service_id)?;
+    crate::checks::validate_services(&input.services)?;
+    crate::refcheck::validate_ref(&input.control_group_ref, "coordination control group ref")?;
+    crate::refcheck::validate_refs(&input.policy_refs, "coordination manifest policy ref")?;
+    crate::refcheck::validate_refs(&input.resource_refs, "coordination manifest resource ref")?;
+    crate::checks::validate_capacity(input.queue_capacity, "coordination queue capacity")?;
+    crate::checks::validate_capacity(input.semaphore_capacity, "coordination semaphore capacity")?;
+    crate::checks::validate_capacity(input.rate_limit, "coordination rate limit")?;
+    crate::checks::validate_capacity(input.barrier_parties, "coordination barrier parties")
 }
 
 pub fn coordination_service_manifest_value(
     input: &CoordinationServiceManifestInput,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     validate_manifest_input(input)?;
     Ok(molten_preserves_core::build::record("coordination-service-manifest-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_SERVICE_MANIFEST_SCHEMA),
@@ -97,7 +97,7 @@ pub fn coordination_service_manifest_value(
 
 pub fn parse_coordination_service_manifest(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationServiceManifest> {
+) -> crate::denial::Result<CoordinationServiceManifest> {
     let fields = crate::values::simple_record(value, "coordination-service-manifest-v1", 11)?;
     crate::values::require_schema(
         &fields[0],
@@ -115,8 +115,8 @@ pub fn parse_coordination_service_manifest(
         policy_refs: crate::values::record_ref_sequence(&fields[8], "policy")?,
         resource_refs: crate::values::record_ref_sequence(&fields[9], "resource")?,
     };
-    crate::validate::validate_service_id(&input.service_id)?;
-    crate::validate::validate_services(&input.services)?;
+    crate::checks::validate_service_id(&input.service_id)?;
+    crate::checks::validate_services(&input.services)?;
     crate::values::require_check(
         &crate::values::parse_checks(&fields[10])?,
         "control-plane-service",

@@ -236,7 +236,7 @@ pub(super) fn raw_text_ref(domain: &str, text: &str) -> String {
     bytes.extend_from_slice(domain.as_bytes());
     bytes.push(0);
     bytes.extend_from_slice(text.as_bytes());
-    crate::preserves_rail::content_ref_from_bytes(&bytes)
+    crate::codec::content_ref_from_bytes(&bytes)
 }
 
 pub(super) fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String {
@@ -247,7 +247,7 @@ pub(super) fn raw_bytes_ref(domain: &str, name: &str, payload: &[u8]) -> String 
     bytes.extend_from_slice(name.as_bytes());
     bytes.push(0);
     bytes.extend_from_slice(payload);
-    crate::preserves_rail::content_ref_from_bytes(&bytes)
+    crate::codec::content_ref_from_bytes(&bytes)
 }
 
 pub(super) fn mismatch_diagnostic(label: &str, expected: &str, actual: &str) -> Option<String> {

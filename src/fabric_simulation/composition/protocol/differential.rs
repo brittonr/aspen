@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn reference_execution_differential(
     prepared: &PreparedReferenceWorld,
     events: &[PortEvent],
-) -> crate::error::Result<ExecutionDifferential> {
+) -> crate::failures::Result<ExecutionDifferential> {
     let simulation_side_ref = blake3_ref(FABRIC_SIMULATION_PROFILE_ID.as_bytes());
     let live_side_ref = blake3_ref(b"reviewed-live-port-contract-profile-v1");
     let steps = prepared
@@ -28,8 +28,9 @@ pub(super) fn reference_execution_differential(
             ordering_key: Some(format!("node:{}", step.node_id)),
         })
         .collect::<Vec<_>>();
-    let workload = LiveWorkload::new(steps)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("execution workload denied: {issues:?}")))?;
+    let workload = LiveWorkload::new(steps).map_err(|issues| {
+        crate::failures::Failure::invalid_harness(format!("execution workload denied: {issues:?}"))
+    })?;
     let simulated = workload
         .steps
         .iter()

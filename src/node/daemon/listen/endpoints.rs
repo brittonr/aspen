@@ -11,7 +11,7 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
     input: &super::requests::ControlLiveServeInput<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
     endpoint: EndpointIdentityInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveServe> {
+) -> crate::failures::Result<super::transits::ControlLiveServe> {
     let EndpointIdentityInput {
         node_id,
         logical_endpoint_id,
@@ -53,7 +53,7 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
             service_receipt_ref: &service.service_receipt_ref,
             diagnostics: &scan.diagnostics,
         })?;
-    let listener_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let listener_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_live_listener_receipt_path(&listener_receipt_ref)?,
@@ -75,8 +75,8 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
 
 pub(super) fn stable_live_endpoint_secret(
     state_root: &crate::node_state::DirectoryRoot,
-    identity: &crate::node_identity::Identity,
-) -> crate::error::Result<iroh::SecretKey> {
+    identity: &crate::credential::Identity,
+) -> crate::failures::Result<iroh::SecretKey> {
     let identity_namespace = state_root.identity()?;
     crate::fabric_crypto_identity::load_transport_secret_for(
         &identity_namespace,
@@ -86,7 +86,7 @@ pub(super) fn stable_live_endpoint_secret(
     )
 }
 
-pub(super) fn stable_live_endpoint_id(identity: &crate::node_identity::Identity) -> String {
+pub(super) fn stable_live_endpoint_id(identity: &crate::credential::Identity) -> String {
     identity.endpoint_id.clone()
 }
 
@@ -101,10 +101,10 @@ fn live_ticket_address_refs(addr: &iroh::EndpointAddr) -> Vec<String> {
 
 pub(super) fn live_ticket_for_bound_endpoint(
     state_root: &crate::node_state::DirectoryRoot,
-    identity: &crate::node_identity::Identity,
+    identity: &crate::credential::Identity,
     topic: &str,
     addr: &iroh::EndpointAddr,
-) -> crate::error::Result<super::entitlements::ControlLiveTicket> {
+) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
     let address_refs = live_ticket_address_refs(addr);
     let value = super::issuance::control_live_ticket_value(&super::offers::ControlLiveTicketInput {
         node_id: &identity.node_id,
@@ -128,7 +128,7 @@ pub(super) async fn live_gossip_endpoint(
     lookup: &iroh::address_lookup::memory::MemoryLookup,
     secret_key: Option<iroh::SecretKey>,
     bind_addr: Option<std::net::SocketAddr>,
-) -> crate::error::Result<iroh::Endpoint> {
+) -> crate::failures::Result<iroh::Endpoint> {
     let bind_addr = match bind_addr {
         Some(address) => validate_live_bind_address(address)?,
         None => std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)),
@@ -140,7 +140,7 @@ pub(super) async fn live_gossip_endpoint(
         .clear_ip_transports()
         .bind_addr(bind_addr)
         .map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Iroh endpoint bind addr failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("live Iroh endpoint bind addr failed: {error}"))
         })?;
     if let Some(secret_key) = secret_key {
         builder = builder.secret_key(secret_key);
@@ -148,16 +148,16 @@ pub(super) async fn live_gossip_endpoint(
     builder
         .bind()
         .await
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh endpoint bind failed: {error}")))
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh endpoint bind failed: {error}")))
 }
 
 // r[impl molten.evidence_gates.flake_checks_canonical_non_circular]
 /// Accepts only one explicit unicast address with a fixed port: the unspecified (`0.0.0.0`, `::`)
 /// and multicast addresses the direct profile refuses, and port 0, which the reliability recipe
 /// refuses, are denied.
-pub fn validate_live_bind_address(address: std::net::SocketAddr) -> crate::error::Result<std::net::SocketAddr> {
+pub fn validate_live_bind_address(address: std::net::SocketAddr) -> crate::failures::Result<std::net::SocketAddr> {
     if address.ip().is_unspecified() || address.ip().is_multicast() || address.port() == 0 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "live Iroh bind address {address} must be one explicit unicast address with a fixed port"
         )));
     }
@@ -165,9 +165,9 @@ pub fn validate_live_bind_address(address: std::net::SocketAddr) -> crate::error
 }
 
 /// Parses and validates a `--live-bind` value.
-pub fn parse_live_bind_address(text: &str) -> crate::error::Result<std::net::SocketAddr> {
+pub fn parse_live_bind_address(text: &str) -> crate::failures::Result<std::net::SocketAddr> {
     let address = text.parse::<std::net::SocketAddr>().map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh bind address {text:?} is malformed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh bind address {text:?} is malformed: {error}"))
     })?;
     validate_live_bind_address(address)
 }

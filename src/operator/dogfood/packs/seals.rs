@@ -7,9 +7,9 @@ pub(super) fn install_job_execute_authority_context(
     capability_refs: &[String],
 ) -> Result<String> {
     let subject_ref = dogfood_ref("target-peer-subject")?;
-    let context_value = crate::authority::context_value(crate::authority::ContextValueInput {
+    let context_value = crate::delegation::context_value(crate::delegation::ContextValueInput {
         subject_ref: &subject_ref,
-        capabilities: &[crate::authority::Capability {
+        capabilities: &[crate::delegation::Capability {
             capability: "job:execute".to_string(),
             scope: job_ref.to_string(),
             attenuation: "scoped".to_string(),
@@ -22,8 +22,8 @@ pub(super) fn install_job_execute_authority_context(
         policy_refs,
         evidence_refs: &[dogfood_ref("authority-evidence")?],
     })?;
-    let context_ref = crate::preserves_rail::canonical_hash(&context_value)?;
-    crate::artifacts::install_artifact(registry, &crate::artifacts::ArtifactInstallInput {
+    let context_ref = crate::codec::canonical_hash(&context_value)?;
+    crate::objects::install_artifact(registry, &crate::objects::ArtifactInstallInput {
         kind: "authority-context".to_string(),
         payload: context_value,
         schema_refs: Vec::new(),
@@ -41,8 +41,8 @@ pub(super) fn install_job_execute_authority_context(
 /// Octet source-gate consumer accepts. Nothing is installed into a registry as an Octet gate
 /// receipt.
 // r[impl molten.operator_dogfood_node_workflow.spec.unqualified_fixture_gate]
-pub(super) fn dogfood_fixture_gate() -> Result<crate::octet_gate::UnqualifiedFixtureGate> {
-    crate::octet_gate::UnqualifiedFixtureGate::new(LOCAL_NODE_WORKFLOW_ID)
+pub(super) fn dogfood_fixture_gate() -> Result<crate::quality::UnqualifiedFixtureGate> {
+    crate::quality::UnqualifiedFixtureGate::new(LOCAL_NODE_WORKFLOW_ID)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,18 +54,18 @@ pub(super) struct DogfoodRepro {
 }
 
 pub(super) fn build_dogfood_repro() -> Result<DogfoodRepro> {
-    let suite = crate::preserves_rail::parse_text(DOGFOOD_HARNESS_SUITE)?;
-    let run = crate::harness::run_suite_value(&suite)?;
-    let gate = crate::harness::receipt_value(&crate::harness::check_value(&run.report_value)?);
-    let gate_ref = crate::preserves_rail::canonical_hash(&gate)?;
-    let bundle = crate::harness::sealed_repro_bundle_value_with_command(&run.report_value, &[
+    let suite = crate::codec::parse_text(DOGFOOD_HARNESS_SUITE)?;
+    let run = crate::testbed::run_suite_value(&suite)?;
+    let gate = crate::testbed::receipt_value(&crate::testbed::check_value(&run.report_value)?);
+    let gate_ref = crate::codec::canonical_hash(&gate)?;
+    let bundle = crate::testbed::sealed_repro_bundle_value_with_command(&run.report_value, &[
         "molten".to_string(),
         "dogfood".to_string(),
         "local-node".to_string(),
     ])?;
-    let bundle_ref = crate::preserves_rail::canonical_hash(&bundle)?;
-    let verify = crate::harness::repro_verify_receipt_value(&bundle)?;
-    let verify_ref = crate::preserves_rail::canonical_hash(&verify)?;
+    let bundle_ref = crate::codec::canonical_hash(&bundle)?;
+    let verify = crate::testbed::repro_verify_receipt_value(&bundle)?;
+    let verify_ref = crate::codec::canonical_hash(&verify)?;
     Ok(DogfoodRepro {
         report_ref: run.report_ref,
         gate_ref,
@@ -107,9 +107,9 @@ pub(super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInput<'_>) -> 
         .chain(std::iter::once(replay_index_value))
         .chain(release_gate_value)
     {
-        let import = crate::ledger::import_artifact(ledger_root, value)?;
+        let import = crate::journal::import_artifact(ledger_root, value)?;
         imports.push_limited_value(
-            crate::preserves_rail::canonical_hash(&import.receipt_value)?,
+            crate::codec::canonical_hash(&import.receipt_value)?,
             MAX_OPERATOR_REFS,
             "dogfood ledger import refs",
         )?;
@@ -118,7 +118,7 @@ pub(super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInput<'_>) -> 
 }
 
 pub(super) fn service_lifecycle_pass(value: &IoValue) -> bool {
-    crate::service_records::parse_service_lifecycle_receipt(value).is_ok_and(|receipt| receipt.decision == "pass")
+    crate::registry::parse_service_lifecycle_receipt(value).is_ok_and(|receipt| receipt.decision == "pass")
 }
 
 pub(super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {
@@ -137,9 +137,7 @@ pub(super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {
 }
 
 pub(super) fn dogfood_ref(label: &str) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("operator-dogfood-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("operator-dogfood-ref", vec![crate::codec::string(label)]))
 }
 
 pub(super) fn validate_workflow_id(value: &str) -> Result<()> {
@@ -184,7 +182,7 @@ pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
 }
 
 pub(super) fn validate_ref(value: &str, field: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
         .map_err(|error| MoltenError::invalid_harness(format!("{field} must be a canonical content ref: {error}")))
 }
 
@@ -235,56 +233,47 @@ pub(super) fn status(value: bool) -> &'static str {
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::preserves_rail::sequence(refs.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(refs.iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::string(value)]),
     )
 }
 
 pub(super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
-    crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(
+    crate::codec::record("checks", vec![crate::codec::sequence(
         checks
             .iter()
             .map(|(name, status)| {
-                crate::preserves_rail::record("check", vec![
-                    crate::preserves_rail::string(name),
-                    crate::preserves_rail::string(status),
-                ])
+                crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
             })
             .collect(),
     )])
 }
 
 pub(super) fn step_receipts_sequence(receipts: &[(String, String)]) -> IoValue {
-    crate::preserves_rail::sequence(
+    crate::codec::sequence(
         receipts
             .iter()
             .map(|(name, reference)| {
-                crate::preserves_rail::record("step", vec![
-                    crate::preserves_rail::string(name),
-                    crate::preserves_rail::string(reference),
-                ])
+                crate::codec::record("step", vec![crate::codec::string(name), crate::codec::string(reference)])
             })
             .collect(),
     )
 }
 
 pub(super) fn file_refs_sequence(refs: &[(String, String)]) -> IoValue {
-    crate::preserves_rail::sequence(
+    crate::codec::sequence(
         refs.iter()
             .map(|(name, reference)| {
-                crate::preserves_rail::record("file", vec![
-                    crate::preserves_rail::string(name),
-                    crate::preserves_rail::string(reference),
-                ])
+                crate::codec::record("file", vec![crate::codec::string(name), crate::codec::string(reference)])
             })
             .collect(),
     )

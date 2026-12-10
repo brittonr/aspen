@@ -6,7 +6,7 @@ pub async fn execute_object_put(
     input: FetchInput<'_>,
     chunks: &[Vec<u8>],
     client: &mut CachedClient,
-) -> crate::error::Result<ObjectExecution> {
+) -> crate::failures::Result<ObjectExecution> {
     let FetchInput {
         profile,
         publication,
@@ -20,18 +20,18 @@ pub async fn execute_object_put(
         || publication.keys.len() != chunks.len()
         || retained.is_some_and(|state| state.terminal == ContentTerminal::Uncertain)
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "object put requires exact inputs and refuses silent uncertain retry",
         ));
     }
     let preflight = preflight_content_operation(profile, &publication.manifest, command, 0, 0);
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("object put denied: {:?}", preflight.issues)));
+        return Err(crate::failures::Failure::invalid_harness(format!("object put denied: {:?}", preflight.issues)));
     }
     let mut state = begin_partial_state(profile, &publication.manifest, command, generation, retained)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("object put state denied: {issues:?}")))?;
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("object put state denied: {issues:?}")))?;
     let chunk_size = usize::try_from(publication.manifest.chunk_size)
-        .map_err(|_| crate::error::Failure::invalid_harness("object chunk size exceeds usize"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("object chunk size exceeds usize"))?;
     let mut events = Vec::new();
     for descriptor in publication.manifest.chunks.iter().skip(state.verified_chunk_refs.len()) {
         let bytes = &chunks[descriptor.position];
@@ -41,7 +41,7 @@ pub async fn execute_object_put(
             sequence: next_sequence(&state)?,
             chunk_ref: descriptor.chunk_ref.clone(),
             position: descriptor.position,
-            observed_content_ref: crate::chunk_store::hash_chunk(bytes, chunk_size),
+            observed_content_ref: crate::blocks::hash_chunk(bytes, chunk_size),
             observed_length: bytes.len() as u64,
         };
         let next = match apply_chunk_observation(profile, &publication.manifest, &state, &observation) {
@@ -53,8 +53,8 @@ pub async fn execute_object_put(
             }
         };
         let key = &publication.keys[descriptor.position];
-        if object_ref_from_key(key)? != crate::preserves_rail::content_ref_from_bytes(bytes) {
-            return Err(crate::error::Failure::invalid_harness("put locator does not name immutable payload"));
+        if object_ref_from_key(key)? != crate::codec::content_ref_from_bytes(bytes) {
+            return Err(crate::failures::Failure::invalid_harness("put locator does not name immutable payload"));
         }
         if let Err(failure) = client.put_classified(key, bytes).await {
             // Dispatch was attempted. Even without an acknowledgement the peer may
@@ -96,9 +96,9 @@ pub async fn audit_protected_object(
     key: &str,
     chunk_ref: &str,
     expected_bytes: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if !retention.is_protected(chunk_ref) || client.head(key).await? != Some(expected_bytes) {
-        return Err(crate::error::Failure::invalid_harness("protected remote object is absent or changed"));
+        return Err(crate::failures::Failure::invalid_harness("protected remote object is absent or changed"));
     }
     Ok(())
 }

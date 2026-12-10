@@ -9,7 +9,7 @@ pub(super) fn job_evaluator_identity(path: &FilePath) -> Result<String> {
         return Err(MoltenError::invalid_harness("captured evaluator executable exceeds byte bound"));
     }
     let bytes = std::fs::read(path).map_err(MoltenError::from)?;
-    Ok(crate::preserves_rail::content_ref_from_bytes(&bytes))
+    Ok(crate::codec::content_ref_from_bytes(&bytes))
 }
 
 fn run_captured_nickel(input: &CapturedNickelJobInput<'_>, source: Vec<u8>, version: bool) -> Result<Vec<u8>> {
@@ -119,8 +119,8 @@ pub fn lower_captured_nickel_job(input: CapturedNickelJobInput<'_>) -> Result<Lo
     }
     let mut lowered = lower_job_graph_export(&export_text, &source, &evaluator_ref, &limiter_ref, &modules)
         .map_err(|_| MoltenError::invalid_harness(format!("captured graph admission rejected at {}; inspect bounded instance/port origins; source locations unavailable", input.source_name)))?;
-    lowered.provenance = crate::preserves_rail::record("job-nickel-capture-v1", vec![
-        crate::preserves_rail::string(input.source_name),
+    lowered.provenance = crate::codec::record("job-nickel-capture-v1", vec![
+        crate::codec::string(input.source_name),
         lowered.provenance,
     ]);
     Ok(lowered)

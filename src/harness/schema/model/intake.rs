@@ -6,9 +6,9 @@ struct SuiteFixtures {
     has_budget_fixture: bool,
     actors: Option<Vec<super::model::ActorDecl>>,
     has_actor_fixture: bool,
-    capabilities: crate::runtime::CapabilityContext,
+    capabilities: crate::engine::CapabilityContext,
     has_capability_fixture: bool,
-    policy: crate::runtime::AdmissionPolicy,
+    policy: crate::engine::AdmissionPolicy,
     has_policy_fixture: bool,
 }
 
@@ -18,7 +18,10 @@ enum SuiteFieldStatus {
 }
 
 impl SuiteFixtures {
-    fn apply_field(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<SuiteFieldStatus> {
+    fn apply_field(
+        &mut self,
+        field: &preserves::Value<preserves::IOValue>,
+    ) -> crate::failures::Result<SuiteFieldStatus> {
         if super::fields::value_has_record_label(field, "budget-v1") {
             self.apply_budget(field)?;
             return Ok(SuiteFieldStatus::Applied);
@@ -38,58 +41,58 @@ impl SuiteFixtures {
         Ok(SuiteFieldStatus::Unknown)
     }
 
-    fn apply_budget(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<()> {
+    fn apply_budget(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
         if self.has_budget_fixture {
-            return Err(crate::error::Failure::invalid_harness("duplicate suite budget fixture"));
+            return Err(crate::failures::Failure::invalid_harness("duplicate suite budget fixture"));
         }
-        self.budget = super::allowance::parse_budget_limits(&crate::preserves_rail::value_to_iovalue(field))?;
+        self.budget = super::allowance::parse_budget_limits(&crate::codec::value_to_iovalue(field))?;
         self.has_budget_fixture = true;
         Ok(())
     }
 
-    fn apply_actors(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<()> {
+    fn apply_actors(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
         if self.actors.is_some() {
-            return Err(crate::error::Failure::invalid_harness("duplicate suite actor registry fixture"));
+            return Err(crate::failures::Failure::invalid_harness("duplicate suite actor registry fixture"));
         }
-        self.actors = Some(super::roster::parse_actor_registry(&crate::preserves_rail::value_to_iovalue(field))?);
+        self.actors = Some(super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
         self.has_actor_fixture = true;
         Ok(())
     }
 
-    fn apply_capabilities(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<()> {
+    fn apply_capabilities(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
         if self.has_capability_fixture {
-            return Err(crate::error::Failure::invalid_harness("duplicate suite capability fixture"));
+            return Err(crate::failures::Failure::invalid_harness("duplicate suite capability fixture"));
         }
-        self.capabilities = super::grants::parse_capabilities(&crate::preserves_rail::value_to_iovalue(field))?;
+        self.capabilities = super::grants::parse_capabilities(&crate::codec::value_to_iovalue(field))?;
         self.has_capability_fixture = true;
         Ok(())
     }
 
-    fn apply_policy(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::error::Result<()> {
+    fn apply_policy(&mut self, field: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
         if self.has_policy_fixture {
-            return Err(crate::error::Failure::invalid_harness("duplicate suite policy fixture"));
+            return Err(crate::failures::Failure::invalid_harness("duplicate suite policy fixture"));
         }
-        self.policy = super::rules::parse_policy(&crate::preserves_rail::value_to_iovalue(field))?;
+        self.policy = super::rules::parse_policy(&crate::codec::value_to_iovalue(field))?;
         self.has_policy_fixture = true;
         Ok(())
     }
 }
 
-pub fn parse_suite(value: &preserves::IOValue) -> crate::error::Result<super::model::Suite> {
+pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super::model::Suite> {
     let suite = value
         .collect_simple_record("harness-suite-v1", None)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <harness-suite-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <harness-suite-v1 ...>"))?;
     let arity = suite.fields_iter().count();
     if !(4..=8).contains(&arity) {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "expected <harness-suite-v1 ...> with arity 4 through 8, got {arity}"
         )));
     }
     let schema = super::fields::required_string(&suite[0], "suite schema")?;
-    if schema != crate::preserves_rail::HARNESS_SUITE_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::HARNESS_SUITE_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported suite schema {schema}; expected {}",
-            crate::preserves_rail::HARNESS_SUITE_SCHEMA
+            crate::codec::HARNESS_SUITE_SCHEMA
         )));
     }
     let name = super::fields::required_string(&suite[1], "suite name")?;
@@ -119,14 +122,14 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::error::Result<super::mo
 fn suite_fixtures(
     suite: &preserves::Record<preserves::Value<preserves::IOValue>>,
     arity: usize,
-) -> crate::error::Result<(usize, SuiteFixtures)> {
+) -> crate::failures::Result<(usize, SuiteFixtures)> {
     let mut cursor = 3;
     let mut fixtures = SuiteFixtures::default();
     while cursor < arity - 1 {
         match fixtures.apply_field(&suite[cursor])? {
             SuiteFieldStatus::Applied => cursor += 1,
             SuiteFieldStatus::Unknown => {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "unexpected suite field before steps; expected optional budget, actor registry, capabilities, policy, then steps",
                 ));
             }
@@ -135,25 +138,23 @@ fn suite_fixtures(
     Ok((cursor, fixtures))
 }
 
-pub fn suite_ref(suite: &super::model::Suite) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&suite.source_value)
+pub fn suite_ref(suite: &super::model::Suite) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&suite.source_value)
 }
 
 pub(super) fn actor_decl_for_primary_actor<'a>(
     suite: &'a super::model::Suite,
     actor: &str,
-) -> crate::error::Result<&'a super::model::ActorDecl> {
-    suite
-        .actors
-        .iter()
-        .find(|decl| decl.id == actor)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("actor {actor} missing from executor registry")))
+) -> crate::failures::Result<&'a super::model::ActorDecl> {
+    suite.actors.iter().find(|decl| decl.id == actor).ok_or_else(|| {
+        crate::failures::Failure::invalid_harness(format!("actor {actor} missing from executor registry"))
+    })
 }
 
 pub(super) fn actor_kind_for_primary_actor<'a>(
     suite: &'a super::model::Suite,
     actor: &str,
-) -> crate::error::Result<&'a super::model::ActorKind> {
+) -> crate::failures::Result<&'a super::model::ActorKind> {
     actor_decl_for_primary_actor(suite, actor).map(|decl| &decl.kind)
 }
 
@@ -161,16 +162,12 @@ pub(super) fn actor_kind_for_primary_actor<'a>(
 mod tests {
     #[test]
     fn suite_roundtrip_preserves_canonical_hash() {
-        let suite = crate::preserves_rail::parse_text(
-            r#"<harness-suite-v1 "molten.harness.suite.v1" "roundtrip" 1 [<clock "actor">]>"#,
-        )
-        .expect("parse suite");
+        let suite =
+            crate::codec::parse_text(r#"<harness-suite-v1 "molten.harness.suite.v1" "roundtrip" 1 [<clock "actor">]>"#)
+                .expect("parse suite");
         let parsed = super::parse_suite(&suite).expect("parse suite schema");
-        let rendered = crate::preserves_rail::to_text(&parsed.source_value).expect("render suite");
-        let reparsed = crate::preserves_rail::parse_text(&rendered).expect("reparse rendered suite");
-        assert_eq!(
-            crate::preserves_rail::canonical_hash(&suite).unwrap(),
-            crate::preserves_rail::canonical_hash(&reparsed).unwrap()
-        );
+        let rendered = crate::codec::to_text(&parsed.source_value).expect("render suite");
+        let reparsed = crate::codec::parse_text(&rendered).expect("reparse rendered suite");
+        assert_eq!(crate::codec::canonical_hash(&suite).unwrap(), crate::codec::canonical_hash(&reparsed).unwrap());
     }
 }

@@ -23,7 +23,7 @@ impl Progress {
         &mut self,
         node: &mut live_cluster::Node,
         root: &std::path::Path,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         match self.step {
             0 if has_applied_its_noop(node) => {
                 begin_read(node, "scope-current-first").await?;
@@ -134,7 +134,7 @@ impl Progress {
         node: &mut live_cluster::Node,
         current: crate::collaboration_scope::CurrentState,
         label: &str,
-    ) -> crate::error::Result<Command> {
+    ) -> crate::failures::Result<Command> {
         let mutation = crate::collaboration_scope::fixtures::add_member(application(node)?.state(), label)?;
         self.stage(node, current, mutation)
     }
@@ -143,7 +143,7 @@ impl Progress {
         node: &mut live_cluster::Node,
         current: crate::collaboration_scope::CurrentState,
         mutation: crate::collaboration_scope::Mutation,
-    ) -> crate::error::Result<Command> {
+    ) -> crate::failures::Result<Command> {
         let application = node
             .service
             .ports_mut()
@@ -164,7 +164,7 @@ fn has_applied_its_noop(node: &live_cluster::Node) -> bool {
         .last()
         .is_some_and(|entry| entry.term == state.current_term && entry.index == state.last_applied)
 }
-fn application(node: &live_cluster::Node) -> crate::error::Result<&crate::collaboration_scope::Application> {
+fn application(node: &live_cluster::Node) -> crate::failures::Result<&crate::collaboration_scope::Application> {
     node.service
         .ports()
         .application
@@ -176,7 +176,7 @@ fn application(node: &live_cluster::Node) -> crate::error::Result<&crate::collab
 fn query(label: &str) -> String {
     crate::fabric_consistency::raft::tests::test_ref(label)
 }
-async fn begin_read(node: &mut live_cluster::Node, label: &str) -> crate::error::Result<()> {
+async fn begin_read(node: &mut live_cluster::Node, label: &str) -> crate::failures::Result<()> {
     applied(
         node.service
             .handle_event(ReplicaEvent::Read {
@@ -186,7 +186,7 @@ async fn begin_read(node: &mut live_cluster::Node, label: &str) -> crate::error:
             .await,
     )
 }
-async fn propose(node: &mut live_cluster::Node, command: Command) -> crate::error::Result<()> {
+async fn propose(node: &mut live_cluster::Node, command: Command) -> crate::failures::Result<()> {
     applied(
         node.service
             .handle_event(ReplicaEvent::Propose {
@@ -197,7 +197,7 @@ async fn propose(node: &mut live_cluster::Node, command: Command) -> crate::erro
             .await,
     )
 }
-fn current(node: &mut live_cluster::Node) -> crate::error::Result<Option<crate::collaboration_scope::CurrentState>> {
+fn current(node: &mut live_cluster::Node) -> crate::failures::Result<Option<crate::collaboration_scope::CurrentState>> {
     while let Ok(observation) = node._control_receiver.try_recv() {
         if matches!(observation.kind, ReplicaObservationKind::Read {
             disposition: ReadDisposition::Current,

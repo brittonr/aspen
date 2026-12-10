@@ -36,7 +36,7 @@ pub fn run_reference_harness(
 
         let fanout = syndicate_state.preview_fanout(step)?;
         let fanout_usize = usize::try_from(fanout)
-            .map_err(|_| crate::error::Failure::invalid_harness("syndicate fanout count overflow"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("syndicate fanout count overflow"))?;
         let flow = flow_control_receipt(step, fanout_usize, budget)?;
         let is_flow_passed = flow.decision == SYNDICATE_DECISION_PASS;
         flow_control.push(flow);
@@ -77,44 +77,36 @@ fn denied_event(step: &Step, reason: &str) -> Event {
 
 fn flow_control_receipt(step: &Step, fanout: usize, budget: ResourceBudget) -> Result<FlowControlReceipt> {
     let step_ref = step.step_ref();
-    let account_value = crate::preserves_rail::record("syndicate-account-observation-v1", vec![
-        crate::preserves_rail::record("surface", vec![crate::preserves_rail::string(SYNDICATE_REFERENCE_SURFACE)]),
-        crate::preserves_rail::record("syndicate-version", vec![crate::preserves_rail::string(
-            ::syndicate::syndicate_package_version(),
-        )]),
-        crate::preserves_rail::record("step-ref", vec![crate::preserves_rail::string(&step_ref)]),
-        crate::preserves_rail::record("fanout", vec![crate::preserves_rail::u64_value(usize_to_u64(
-            fanout, "fanout",
-        )?)]),
-        crate::preserves_rail::record("max-fanout", vec![crate::preserves_rail::u64_value(usize_to_u64(
+    let account_value = crate::codec::record("syndicate-account-observation-v1", vec![
+        crate::codec::record("surface", vec![crate::codec::string(SYNDICATE_REFERENCE_SURFACE)]),
+        crate::codec::record("syndicate-version", vec![crate::codec::string(::syndicate::syndicate_package_version())]),
+        crate::codec::record("step-ref", vec![crate::codec::string(&step_ref)]),
+        crate::codec::record("fanout", vec![crate::codec::u64_value(usize_to_u64(fanout, "fanout")?)]),
+        crate::codec::record("max-fanout", vec![crate::codec::u64_value(usize_to_u64(
             budget.max_fanout,
             "max fanout",
         )?)]),
     ]);
-    let account_observation_ref = crate::preserves_rail::canonical_hash(&account_value)?;
+    let account_observation_ref = crate::codec::canonical_hash(&account_value)?;
     let (decision, diagnostics) = if fanout <= budget.max_fanout {
         (SYNDICATE_DECISION_PASS.to_string(), Vec::new())
     } else {
         (SYNDICATE_DECISION_DENY.to_string(), vec!["syndicate-account-fanout-budget-exceeded".to_string()])
     };
-    let value = crate::preserves_rail::record("syndicate-flow-control-receipt-v1", vec![
-        crate::preserves_rail::record("step-ref", vec![crate::preserves_rail::string(&step_ref)]),
-        crate::preserves_rail::record("account-observation-ref", vec![crate::preserves_rail::string(
-            &account_observation_ref,
-        )]),
-        crate::preserves_rail::record("fanout", vec![crate::preserves_rail::u64_value(usize_to_u64(
-            fanout, "fanout",
-        )?)]),
-        crate::preserves_rail::record("max-fanout", vec![crate::preserves_rail::u64_value(usize_to_u64(
+    let value = crate::codec::record("syndicate-flow-control-receipt-v1", vec![
+        crate::codec::record("step-ref", vec![crate::codec::string(&step_ref)]),
+        crate::codec::record("account-observation-ref", vec![crate::codec::string(&account_observation_ref)]),
+        crate::codec::record("fanout", vec![crate::codec::u64_value(usize_to_u64(fanout, "fanout")?)]),
+        crate::codec::record("max-fanout", vec![crate::codec::u64_value(usize_to_u64(
             budget.max_fanout,
             "max fanout",
         )?)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            diagnostics.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            diagnostics.iter().map(crate::codec::string).collect(),
         )]),
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(FlowControlReceipt {
         decision,
         step_ref,
@@ -143,19 +135,17 @@ fn parity_receipt(molten_events: &[Event], syndicate_events: &[Event]) -> Result
     } else {
         SYNDICATE_DECISION_DENY.to_string()
     };
-    let value = crate::preserves_rail::record("syndicate-parity-receipt-v1", vec![
-        crate::preserves_rail::record("surface", vec![crate::preserves_rail::string(SYNDICATE_REFERENCE_SURFACE)]),
-        crate::preserves_rail::record("syndicate-version", vec![crate::preserves_rail::string(
-            ::syndicate::syndicate_package_version(),
-        )]),
-        crate::preserves_rail::record("molten-events", vec![refs_value(&molten_event_refs)]),
-        crate::preserves_rail::record("syndicate-events", vec![refs_value(&syndicate_event_refs)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            diagnostics.iter().map(crate::preserves_rail::string).collect(),
+    let value = crate::codec::record("syndicate-parity-receipt-v1", vec![
+        crate::codec::record("surface", vec![crate::codec::string(SYNDICATE_REFERENCE_SURFACE)]),
+        crate::codec::record("syndicate-version", vec![crate::codec::string(::syndicate::syndicate_package_version())]),
+        crate::codec::record("molten-events", vec![refs_value(&molten_event_refs)]),
+        crate::codec::record("syndicate-events", vec![refs_value(&syndicate_event_refs)]),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            diagnostics.iter().map(crate::codec::string).collect(),
         )]),
     ]);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(ParityReceipt {
         decision,
         molten_event_refs,
@@ -175,18 +165,16 @@ fn trace_evidence(events: &[Event]) -> Result<TraceEvidence> {
     } else {
         (SYNDICATE_REPLAY_RECORDED.to_string(), Vec::new())
     };
-    let value = crate::preserves_rail::record("syndicate-trace-evidence-v1", vec![
-        crate::preserves_rail::record("surface", vec![crate::preserves_rail::string(SYNDICATE_REFERENCE_SURFACE)]),
-        crate::preserves_rail::record("syndicate-version", vec![crate::preserves_rail::string(
-            ::syndicate::syndicate_package_version(),
-        )]),
-        crate::preserves_rail::record("event-refs", vec![refs_value(&event_refs)]),
-        crate::preserves_rail::record("replayability", vec![crate::preserves_rail::string(&replayability_status)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            diagnostics.iter().map(crate::preserves_rail::string).collect(),
+    let value = crate::codec::record("syndicate-trace-evidence-v1", vec![
+        crate::codec::record("surface", vec![crate::codec::string(SYNDICATE_REFERENCE_SURFACE)]),
+        crate::codec::record("syndicate-version", vec![crate::codec::string(::syndicate::syndicate_package_version())]),
+        crate::codec::record("event-refs", vec![refs_value(&event_refs)]),
+        crate::codec::record("replayability", vec![crate::codec::string(&replayability_status)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            diagnostics.iter().map(crate::codec::string).collect(),
         )]),
     ]);
-    let trace_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let trace_ref = crate::codec::canonical_hash(&value)?;
     Ok(TraceEvidence {
         replayability_status,
         event_refs,
@@ -217,7 +205,7 @@ fn parity_diagnostics(left: &[String], right: &[String]) -> Result<Vec<String>> 
 }
 
 fn refs_value(refs: &[String]) -> IoValue {
-    crate::preserves_rail::sequence(refs.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(refs.iter().map(crate::codec::string).collect())
 }
 
 fn usize_to_u64(value: usize, label: &str) -> Result<u64> {

@@ -3,7 +3,7 @@ impl super::Database<'_> {
         &mut self,
         stage: &super::super::Stage,
         receipt: &super::super::records::Receipt,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         stage.validate()?;
         super::super::records::receipt::validate(receipt)?;
         if receipt.operation_id != stage.operation_ref

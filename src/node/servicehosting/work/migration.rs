@@ -5,7 +5,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
         member: &str,
         input: &super::super::MigratedWorkInput,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::DeliveryClaim> {
+    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
         let group_id = self.member_group(member)?;
         self.available_group(&group_id, logical_tick)?;
         crate::system_extension::admit_callback_value(&input.payload, super::super::MAX_HOST_PAYLOAD_BYTES as u64)
@@ -65,8 +65,8 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
 fn validate_receipt(
     value: &preserves::IOValue,
     current: &crate::system_extension::NativeInstanceRecord,
-) -> crate::error::Result<()> {
-    let fields = crate::preserves_rail::simple_record_fields(value, "system-extension-state-migration-v1", 11)?;
+) -> crate::failures::Result<()> {
+    let fields = crate::codec::simple_record_fields(value, "system-extension-state-migration-v1", 11)?;
     if super::super::codec::text(&fields[0])? != crate::system_extension::SYSTEM_EXTENSION_STATE_MIGRATION_SCHEMA
         || text_field(&fields[1], "operation")? != "upgrade"
         || text_field(&fields[2], "extension-id")? != current.extension_id
@@ -79,24 +79,24 @@ fn validate_receipt(
     Ok(())
 }
 
-fn text_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<String> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, label, 1)?;
+fn text_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::failures::Result<String> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, label, 1)?;
     super::super::codec::text(&fields[0])
 }
 
-fn number_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<u64> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, label, 1)?;
+fn number_field(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::failures::Result<u64> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, label, 1)?;
     super::super::codec::number(&fields[0])
 }
 
 pub(in crate::node_service_hosting) fn input_ref(
     input: &super::super::MigratedWorkInput,
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-migrated-work-input-v1", vec![
-        crate::preserves_rail::string(&input.work_ref),
-        crate::preserves_rail::string(&input.migration_ref),
-        crate::preserves_rail::string(&input.payload.value_ref),
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("host-migrated-work-input-v1", vec![
+        crate::codec::string(&input.work_ref),
+        crate::codec::string(&input.migration_ref),
+        crate::codec::string(&input.payload.value_ref),
     ]))
 }

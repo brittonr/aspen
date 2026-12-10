@@ -1,7 +1,7 @@
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 
 use super::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

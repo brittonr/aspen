@@ -2,7 +2,7 @@
 // r[verify molten.evidence_gates.layered_proof_sound_composition]
 
 use super::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

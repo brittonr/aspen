@@ -5,11 +5,11 @@ mod sealing;
 mod sweeping;
 mod transfer;
 
-fn test_chunk_path(root: &std::path::Path, chunk_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+fn test_chunk_path(root: &std::path::Path, chunk_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
     Ok(root.join("chunks").join(crate::blocks::layout::filename_for_ref(chunk_ref)?))
 }
 
-fn test_manifest_path(root: &std::path::Path, manifest_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+fn test_manifest_path(root: &std::path::Path, manifest_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
     Ok(root.join("manifests").join(crate::blocks::layout::filename_for_ref(manifest_ref)?))
 }
 
@@ -17,22 +17,22 @@ fn gc_apply_refs(
     root: &std::path::Path,
     manifest_refs: &[String],
     chunk_refs: &[String],
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
 ) -> Vec<String> {
     let mut apply_refs = Vec::with_capacity(manifest_refs.len() + chunk_refs.len());
     for manifest_ref in manifest_refs {
-        let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+        let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
             root,
             subsystem: "chunk-gc",
             object_ref: manifest_ref,
             object_kind: "chunk-manifest",
-            retention_class: crate::retention::CLASS_PUBLIC_ARTIFACT,
-            action: crate::retention::ACTION_DELETE,
+            retention_class: crate::custody::CLASS_PUBLIC_ARTIFACT,
+            action: crate::custody::ACTION_DELETE,
             evidence,
         })
         .expect("store manifest GC plan");
         apply_refs.push(
-            crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+            crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
                 root,
                 plan_ref: &plan.plan_ref,
             })
@@ -41,18 +41,18 @@ fn gc_apply_refs(
         );
     }
     for chunk_ref in chunk_refs {
-        let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+        let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
             root,
             subsystem: "chunk-gc",
             object_ref: chunk_ref,
             object_kind: "chunk",
-            retention_class: crate::retention::CLASS_DURABLE_VALUE,
-            action: crate::retention::ACTION_DELETE,
+            retention_class: crate::custody::CLASS_DURABLE_VALUE,
+            action: crate::custody::ACTION_DELETE,
             evidence,
         })
         .expect("store chunk GC plan");
         apply_refs.push(
-            crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+            crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
                 root,
                 plan_ref: &plan.plan_ref,
             })
@@ -63,41 +63,41 @@ fn gc_apply_refs(
     apply_refs
 }
 
-fn retention_evidence(root: &std::path::Path, label: &str) -> crate::retention::DestructiveEvidence {
+fn retention_evidence(root: &std::path::Path, label: &str) -> crate::custody::DestructiveEvidence {
     let requester_ref = chunk_test_ref("requester", label);
     let mut policy_refs = Vec::new();
     let mut authority_refs = Vec::new();
     let mut evidence_refs = Vec::new();
     let mut reference_index_refs = Vec::new();
-    for manifest_ref in crate::chunk_store::list_manifest_refs(root).expect("list manifests for retention evidence") {
+    for manifest_ref in crate::blocks::list_manifest_refs(root).expect("list manifests for retention evidence") {
         push_admissions(
             root,
             label,
             &requester_ref,
             &manifest_ref,
             "chunk-manifest",
-            crate::retention::CLASS_PUBLIC_ARTIFACT,
+            crate::custody::CLASS_PUBLIC_ARTIFACT,
             &mut policy_refs,
             &mut authority_refs,
             &mut evidence_refs,
             &mut reference_index_refs,
         );
     }
-    for chunk_ref in crate::chunk_store::list_chunk_refs(root).expect("list chunks for retention evidence") {
+    for chunk_ref in crate::blocks::list_chunk_refs(root).expect("list chunks for retention evidence") {
         push_admissions(
             root,
             label,
             &requester_ref,
             &chunk_ref,
             "chunk",
-            crate::retention::CLASS_DURABLE_VALUE,
+            crate::custody::CLASS_DURABLE_VALUE,
             &mut policy_refs,
             &mut authority_refs,
             &mut evidence_refs,
             &mut reference_index_refs,
         );
     }
-    crate::retention::DestructiveEvidence {
+    crate::custody::DestructiveEvidence {
         requester_ref: Some(requester_ref),
         policy_refs,
         authority_refs,
@@ -126,7 +126,7 @@ fn push_admissions(
 ) {
     policy_refs.push(admission(
         root,
-        crate::retention::ADMISSION_KIND_POLICY,
+        crate::custody::ADMISSION_KIND_POLICY,
         label,
         requester_ref,
         object_ref,
@@ -137,7 +137,7 @@ fn push_admissions(
     ));
     authority_refs.push(admission(
         root,
-        crate::retention::ADMISSION_KIND_AUTHORITY,
+        crate::custody::ADMISSION_KIND_AUTHORITY,
         label,
         requester_ref,
         object_ref,
@@ -148,7 +148,7 @@ fn push_admissions(
     ));
     evidence_refs.push(admission(
         root,
-        crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE,
+        crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE,
         label,
         requester_ref,
         object_ref,
@@ -159,7 +159,7 @@ fn push_admissions(
     ));
     reference_index_refs.push(admission(
         root,
-        crate::retention::ADMISSION_KIND_REFERENCE_INDEX,
+        crate::custody::ADMISSION_KIND_REFERENCE_INDEX,
         label,
         requester_ref,
         object_ref,
@@ -181,14 +181,14 @@ fn admission(
     remote_refs: &[String],
     is_reference_index_complete: bool,
 ) -> String {
-    crate::retention::store_evidence_admission(root, &crate::retention::EvidenceAdmissionInput {
+    crate::custody::store_evidence_admission(root, &crate::custody::EvidenceAdmissionInput {
         kind,
         decision: "pass",
         requester_ref,
         object_ref,
         object_kind,
         retention_class,
-        action: crate::retention::ACTION_DELETE,
+        action: crate::custody::ACTION_DELETE,
         bound_refs: &[chunk_test_ref(kind, label)],
         retained_refs: &[],
         remote_refs,
@@ -202,9 +202,9 @@ fn admission(
 }
 
 fn chunk_test_ref(kind: &str, label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("chunk-test-ref", vec![
-        crate::preserves_rail::string(kind),
-        crate::preserves_rail::string(label),
+    crate::codec::canonical_hash(&crate::codec::record("chunk-test-ref", vec![
+        crate::codec::string(kind),
+        crate::codec::string(label),
     ]))
     .expect("chunk test ref")
 }

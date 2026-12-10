@@ -247,7 +247,7 @@ fn assert_carrier_tampering_denied(
     let wrong_statement_bytes =
         artifact_auth_core::canonical_statement_bytes(&wrong_statement).expect("canonical statement");
     let mut wrong_preimage_carrier = signed.clone();
-    wrong_preimage_carrier.statement_ref = crate::preserves_rail::content_ref_from_bytes(&wrong_statement_bytes);
+    wrong_preimage_carrier.statement_ref = crate::codec::content_ref_from_bytes(&wrong_statement_bytes);
     let wrong_preimage = evaluate_artifact_auth_shell_dual_run(&wrong_preimage_input, &wrong_preimage_carrier)
         .expect("wrong preimage decision");
     assert_eq!(wrong_preimage.cryptographic_failure_code.as_deref(), Some("ed25519.signature_invalid"));

@@ -129,7 +129,7 @@ fn barrier_effect<P: LiveReplicaEffectPorts>(
     ports: &mut P,
     admission: &IntentAdmission,
     index: usize,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     match effect_at(planned, admission, index) {
         Some(effect) => {
             effects::execute_effect(ports, effect, admission.is_guarded, &planned.next, admission.is_after_timeout)
@@ -146,7 +146,7 @@ impl Progress {
         &mut self,
         index: usize,
         kind: ReplicaEffectKind,
-        result: crate::error::Result<String>,
+        result: crate::failures::Result<String>,
     ) -> std::result::Result<(), EffectFailure> {
         // Admission checked the entire fenced batch fits the sequence domain.
         let sequence = index as u32;
@@ -154,7 +154,7 @@ impl Progress {
             kind,
             diagnostic: error.to_string(),
         })?;
-        crate::preserves_rail::validate_content_ref(&evidence_ref).map_err(|error| EffectFailure {
+        crate::codec::validate_content_ref(&evidence_ref).map_err(|error| EffectFailure {
             kind,
             diagnostic: format!("live Raft effect returned invalid evidence ref: {error}"),
         })?;
@@ -172,13 +172,15 @@ impl Progress {
         &mut self,
         index: usize,
         round_len: usize,
-        results: Vec<crate::error::Result<String>>,
+        results: Vec<crate::failures::Result<String>>,
     ) -> std::result::Result<(), EffectFailure> {
         let mut results = results.into_iter();
         for offset in 0..round_len {
             let position = index.saturating_add(offset);
             let result = results.next().unwrap_or_else(|| {
-                Err(crate::error::Failure::invalid_harness("live Raft send round returned no result for an envelope"))
+                Err(crate::failures::Failure::invalid_harness(
+                    "live Raft send round returned no result for an envelope",
+                ))
             });
             match result {
                 Ok(evidence_ref) => self.record(position, ReplicaEffectKind::Send, Ok(evidence_ref))?,

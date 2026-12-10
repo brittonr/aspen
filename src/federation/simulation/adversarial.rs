@@ -4,10 +4,12 @@ pub fn planner_campaign(
     template: &super::Replay<'_>,
     record: &super::super::envelope::network::VerifiedRecord,
     now: u64,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let observed = super::super::envelope::records::verified_inventory(record, template.bounds)?;
     if observed.entries.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("adversarial campaign needs a nonempty admitted inventory"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "adversarial campaign needs a nonempty admitted inventory",
+        ));
     }
     let mut cases = Vec::new();
     let base = super::Replay {
@@ -25,7 +27,7 @@ pub fn planner_campaign(
     let stale = observed
         .expires_at
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("campaign stale tick overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("campaign stale tick overflow"))?;
     cases.push(planner_case(("stale-inventory", Some("Stale")), &base, record, stale, true)?);
     let unknown = super::Replay {
         peers: &[],
@@ -54,10 +56,8 @@ pub fn planner_campaign(
     };
     cases.push(planner_case(("resource-exhaustion", Some("Resource")), &exhausted, record, now, true)?);
     let mut local = observed.entries.clone();
-    let conflict = crate::preserves_rail::record("federation-conflict-input-v1", vec![crate::preserves_rail::string(
-        &local[0].head_ref,
-    )]);
-    local[0].head_ref = crate::preserves_rail::canonical_hash(&conflict)?;
+    let conflict = crate::codec::record("federation-conflict-input-v1", vec![crate::codec::string(&local[0].head_ref)]);
+    local[0].head_ref = crate::codec::canonical_hash(&conflict)?;
     let conflicting = super::Replay {
         local: &local,
         ..base.clone()
@@ -65,10 +65,10 @@ pub fn planner_campaign(
     cases.push(planner_case(("conflict-preserved", None), &conflicting, record, now, true)?);
     cases.push(session_case(&base, record, now)?);
     cases.push(resource_case(&base, record, now)?);
-    Ok(crate::preserves_rail::record("federation-planner-campaign-v1", vec![
-        crate::preserves_rail::string(template.manifest_ref),
-        crate::preserves_rail::sequence(cases),
-        crate::preserves_rail::string(
+    Ok(crate::codec::record("federation-planner-campaign-v1", vec![
+        crate::codec::string(template.manifest_ref),
+        crate::codec::sequence(cases),
+        crate::codec::string(
             "planner/session evidence only; crypto and content faults require actual adapter evidence",
         ),
     ]))
@@ -80,12 +80,12 @@ fn planner_case(
     record: &super::super::envelope::network::VerifiedRecord,
     now: u64,
     requested: bool,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let (name, expected) = case;
     let mut state = (*template).clone();
     let outcome = super::inventory(&mut state, record, now, requested);
     if outcome.as_ref().err().map(String::as_str) != expected {
-        return Err(crate::error::Failure::invalid_harness("federation campaign violated expected planner outcome"));
+        return Err(crate::failures::Failure::invalid_harness("federation campaign violated expected planner outcome"));
     }
     if name == "conflict-preserved"
         && state
@@ -93,7 +93,7 @@ fn planner_case(
             .as_ref()
             .is_none_or(|session| session.plan.conflicts.len() != 1 || !session.plan.missing.is_empty())
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "federation campaign overwrote conflict or planned it for transfer",
         ));
     }
@@ -105,9 +105,9 @@ fn planner_case(
         },
         super::Input::Resume,
     ])?;
-    Ok(crate::preserves_rail::record("federation-planner-case-v1", vec![
-        crate::preserves_rail::string(name),
-        crate::preserves_rail::string(expected.unwrap_or("allowed")),
+    Ok(crate::codec::record("federation-planner-case-v1", vec![
+        crate::codec::string(name),
+        crate::codec::string(expected.unwrap_or("allowed")),
         trace,
     ]))
 }
@@ -116,8 +116,8 @@ fn session_case(
     template: &super::Replay<'_>,
     record: &super::super::envelope::network::VerifiedRecord,
     now: u64,
-) -> crate::error::Result<preserves::IOValue> {
-    let invalid = || crate::error::Failure::invalid_harness("restart campaign violated session invariant");
+) -> crate::failures::Result<preserves::IOValue> {
+    let invalid = || crate::failures::Failure::invalid_harness("restart campaign violated session invariant");
     let mut state = (*template).clone();
     super::inventory(&mut state, record, now, true).map_err(|_| invalid())?;
     super::transition(&mut state, &molten_core::federation::SessionEvent::BeginFetch, template.generation, now)
@@ -178,10 +178,10 @@ fn session_case(
             now,
         },
     ])?;
-    Ok(crate::preserves_rail::record("federation-session-recovery-case-v1", vec![
-        crate::preserves_rail::string("restart-resume-stale-generation-deadline-unadmitted-commit"),
+    Ok(crate::codec::record("federation-session-recovery-case-v1", vec![
+        crate::codec::string("restart-resume-stale-generation-deadline-unadmitted-commit"),
         trace,
-        crate::preserves_rail::string("retry count and session preserved; denied effects do not mutate state"),
+        crate::codec::string("retry count and session preserved; denied effects do not mutate state"),
     ]))
 }
 
@@ -189,7 +189,7 @@ fn resource_case(
     template: &super::Replay<'_>,
     record: &super::super::envelope::network::VerifiedRecord,
     now: u64,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let mut initial = (*template).clone();
     let first = super::replay(&mut initial, vec![super::Input::Inventory {
         record: Box::new(record.clone()),
@@ -200,7 +200,7 @@ fn resource_case(
         &initial.resource_history,
     )?)?;
     if history != initial.resource_history || history.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("resource campaign did not retain reservation"));
+        return Err(crate::failures::Failure::invalid_harness("resource campaign did not retain reservation"));
     }
     let recovered = super::Replay {
         session: None,
@@ -215,9 +215,9 @@ fn resource_case(
         now,
         true,
     )?;
-    Ok(crate::preserves_rail::record("federation-resource-recovery-case-v1", vec![
+    Ok(crate::codec::record("federation-resource-recovery-case-v1", vec![
         first,
         blocked,
-        crate::preserves_rail::string("retained content-keyed reservation denies even with empty peer query history"),
+        crate::codec::string("retained content-keyed reservation denies even with empty peer query history"),
     ]))
 }

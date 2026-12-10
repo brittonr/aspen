@@ -18,23 +18,23 @@ const RECEIPT_LABEL: &str = "node-control-live-transport-receipt-v1";
 const RECEIPT_ARITY: u64 = 13;
 const LEGACY_RECEIPT_ARITY: u64 = 11;
 
-pub(super) fn parse_receipt(value: &preserves::IOValue) -> crate::error::Result<NodeLiveTransportReceipt> {
-    let packed = crate::preserves_rail::packed_from_iovalue(value)?;
+pub(super) fn parse_receipt(value: &preserves::IOValue) -> crate::failures::Result<NodeLiveTransportReceipt> {
+    let packed = crate::codec::packed_from_iovalue(value)?;
     let fields = packed
         .symbol_record_fields(RECEIPT_LABEL, RECEIPT_ARITY)
         .or_else(|| packed.symbol_record_fields(RECEIPT_LABEL, LEGACY_RECEIPT_ARITY))
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected <{RECEIPT_LABEL} ...>")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{RECEIPT_LABEL} ...>")))?;
     receipt_fields(&packed, fields)
 }
 
 fn receipt_fields(
     packed: &molten_preserves_core::model::PackedValue,
     fields: &[molten_preserves_core::model::PackedValue],
-) -> crate::error::Result<NodeLiveTransportReceipt> {
+) -> crate::failures::Result<NodeLiveTransportReceipt> {
     let field = |index: usize| {
         fields
             .get(index)
-            .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected <{RECEIPT_LABEL} ...>")))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{RECEIPT_LABEL} ...>")))
     };
     let schema = molten_preserves_core::schema::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA;
     molten_retention_core::codec::reader::require_schema(field(0)?, schema, "node control live transport receipt")?;
@@ -57,13 +57,13 @@ fn receipt_fields(
     })
 }
 
-pub(super) fn publish_ref(send: &crate::node_daemon::ControlLiveSendReceipt) -> String {
+pub(super) fn publish_ref(send: &crate::daemon_core::ControlLiveSendReceipt) -> String {
     send.transport_receipt_ref.clone().unwrap_or_else(|| send.receipt_ref.clone())
 }
 
 pub(super) fn control_diagnostics(
     phase: &str,
-    control: &crate::node_runtime::ControlRequest,
+    control: &crate::kernel::ControlRequest,
     expected_target_ref: &str,
     expected_payload_ref: Option<&str>,
 ) -> Vec<String> {
@@ -80,7 +80,7 @@ pub(super) fn control_diagnostics(
     diagnostics
 }
 
-pub(super) fn send_diagnostics(phase: &str, send: &crate::node_daemon::ControlLiveSendReceipt) -> Vec<String> {
+pub(super) fn send_diagnostics(phase: &str, send: &crate::daemon_core::ControlLiveSendReceipt) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(send.diagnostics.len().saturating_add(2));
     for diagnostic in &send.diagnostics {
         diagnostics.push(format!("remote-clearance-live-{phase}:{diagnostic}"));
@@ -94,14 +94,14 @@ pub(super) fn send_diagnostics(phase: &str, send: &crate::node_daemon::ControlLi
     diagnostics
 }
 
-pub(super) fn transport_diagnostics(phase: &str, value: &preserves::IOValue) -> crate::error::Result<Vec<String>> {
+pub(super) fn transport_diagnostics(phase: &str, value: &preserves::IOValue) -> crate::failures::Result<Vec<String>> {
     received_diagnostics(phase, &parse_receipt(value)?)
 }
 
 pub(super) fn received_diagnostics(
     phase: &str,
     receipt: &NodeLiveTransportReceipt,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     for diagnostic in &receipt.diagnostics {
         molten_retention_core::guard::push_note(
@@ -119,7 +119,7 @@ pub(super) fn received_diagnostics(
 
 pub(super) fn receive_binding_diagnostics(
     phase: &str,
-    send: &crate::node_daemon::ControlLiveSendReceipt,
+    send: &crate::daemon_core::ControlLiveSendReceipt,
     receive: &NodeLiveTransportReceipt,
     expected_ingress_ref: &str,
 ) -> Vec<String> {
@@ -151,8 +151,8 @@ pub(super) struct ControlRequestInput<'a> {
 
 pub(super) fn control_request_value(
     input: &ControlRequestInput<'_>,
-) -> crate::error::Result<(String, preserves::IOValue)> {
-    let value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+) -> crate::failures::Result<(String, preserves::IOValue)> {
+    let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(input.target_ref),
         payload_ref: input.payload_ref,
@@ -161,6 +161,6 @@ pub(super) fn control_request_value(
         resource_refs: input.resource_refs,
         evidence_refs: input.evidence_refs,
     })?;
-    let reference = crate::preserves_rail::canonical_hash(&value)?;
+    let reference = crate::codec::canonical_hash(&value)?;
     Ok((reference, value))
 }

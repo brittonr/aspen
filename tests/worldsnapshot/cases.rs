@@ -14,16 +14,16 @@ fn public_logical_restore_survives_distinct_process_restart_without_effect_dispa
     let bytes = std::fs::read(&readback)?;
     assert_eq!(bytes, fixture.image.canonical_bytes()?);
     let recovered = molten::world_snapshot::LogicalRuntimeImage::from_bytes(&bytes)?;
-    let mut restarted = molten::runtime::RuntimeState::from_snapshot(recovered.snapshot)?;
-    let mut uninterrupted = molten::runtime::RuntimeState::from_snapshot(fixture.image.snapshot.clone())?;
+    let mut restarted = molten::engine::RuntimeState::from_snapshot(recovered.snapshot)?;
+    let mut uninterrupted = molten::engine::RuntimeState::from_snapshot(fixture.image.snapshot.clone())?;
     for step in [
-        molten::runtime::RuntimeStep::Clock { actor: "producer".into() },
-        molten::runtime::RuntimeStep::Random { actor: "producer".into(), upper: 97 },
+        molten::engine::RuntimeStep::Clock { actor: "producer".into() },
+        molten::engine::RuntimeStep::Random { actor: "producer".into(), upper: 97 },
     ] {
         assert_eq!(restarted.apply_step(&step), uninterrupted.apply_step(&step));
     }
     assert_eq!(restarted.snapshot(), uninterrupted.snapshot());
-    molten::preserves_rail::strict_canonical_decode(&std::fs::read(receipt)?)?;
+    molten::codec::strict_canonical_decode(&std::fs::read(receipt)?)?;
     Ok(())
 }
 

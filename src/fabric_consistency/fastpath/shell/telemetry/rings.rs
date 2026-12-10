@@ -56,10 +56,10 @@ pub struct FastPathTelemetry {
 
 impl FastPathTelemetry {
     /// Telemetry over `clock`, sampling health and resources at most once per `sample_interval`.
-    pub fn new(clock: super::FastPathClock, sample_interval: std::time::Duration) -> crate::error::Result<Self> {
+    pub fn new(clock: super::FastPathClock, sample_interval: std::time::Duration) -> crate::failures::Result<Self> {
         let sample_interval = super::clock::ticks(sample_interval);
         if sample_interval == 0 {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "fast-path telemetry sample interval must be at least one tick",
             ));
         }
@@ -172,7 +172,7 @@ impl FastPathTelemetry {
 
     /// Close the current window: its latency summaries and counts, then start the next one now.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub fn take_window(&mut self) -> crate::error::Result<TelemetrySummary> {
+    pub fn take_window(&mut self) -> crate::failures::Result<TelemetrySummary> {
         let last_tick = self.tick();
         let summary = TelemetrySummary {
             first_tick: self.window_start.min(last_tick),
@@ -231,9 +231,9 @@ pub fn resource_permille(inflight: u32, bound: u32) -> u32 {
 }
 
 /// Nearest-rank median and 99th percentile of the retained samples, in ticks (microseconds).
-pub fn latency_summary(ring: &std::collections::VecDeque<u64>) -> crate::error::Result<Summary> {
+pub fn latency_summary(ring: &std::collections::VecDeque<u64>) -> crate::failures::Result<Summary> {
     let samples = u64::try_from(ring.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path latency sample count exceeds u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path latency sample count exceeds u64"))?;
     let mut sorted: Vec<u64> = ring.iter().copied().collect();
     sorted.sort_unstable();
     let rank = |percent: usize| {

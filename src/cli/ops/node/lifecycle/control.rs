@@ -23,8 +23,8 @@ impl Request {
             return Err("control frame exceeds byte bound");
         }
         let text = std::str::from_utf8(frame).map_err(|_| "control frame requires UTF-8")?;
-        let value = molten::preserves_rail::parse_text(text).map_err(|_| "invalid control frame")?;
-        let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-control-v1", 4)
+        let value = molten::codec::parse_text(text).map_err(|_| "invalid control frame")?;
+        let fields = molten::codec::simple_record_fields(&value, "node-service-host-control-v1", 4)
             .map_err(|_| "control frame requires exactly four fields")?;
         let mode = match fields[0].as_string().as_deref() {
             Some("preview") => "preview",
@@ -47,21 +47,21 @@ impl Request {
             .as_u64()
             .ok_or("control tick requires u64")?
             .map_err(|_| "control tick outside u64 range")?;
-        let value = molten::preserves_rail::value_to_iovalue(&fields[3]);
-        let operation = molten::preserves_rail::canonical_bytes(&value).map_err(|_| "invalid control operation")?;
+        let value = molten::codec::value_to_iovalue(&fields[3]);
+        let operation = molten::codec::canonical_bytes(&value).map_err(|_| "invalid control operation")?;
         // Both branches preserve the packed operation bound, independently of framing.
         if operation.len() > molten::node_service_host::operation::MAX_OPERATION_BYTES {
             return Err("invalid or oversized service host operation");
         }
         let operation = if command == "scope-observe" {
-            let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-scope-observe-v1", 2)
+            let fields = molten::codec::simple_record_fields(&value, "node-service-host-scope-observe-v1", 2)
                 .map_err(|_| "invalid scope observation operation")?;
             let service = fields[0].as_string().ok_or("invalid scope observation service")?;
             if service.is_empty() || service.len() > 1024 {
                 return Err("invalid scope observation service");
             }
             let read = fields[1].as_string().ok_or("invalid scope observation read")?;
-            molten::preserves_rail::ContentRef::parse(&read).map_err(|_| "invalid scope observation read")?;
+            molten::codec::ContentRef::parse(&read).map_err(|_| "invalid scope observation read")?;
             let read =
                 molten::collaboration_scope::RequestRef::new(read).map_err(|_| "invalid scope observation read")?;
             Action::ScopeObserve {
@@ -83,16 +83,16 @@ impl Request {
     }
 }
 
-pub(super) fn failure_detail(error: &molten::error::Failure) -> &'static str {
+pub(super) fn failure_detail(error: &molten::failures::Failure) -> &'static str {
     // Only exact existing public diagnostics known not to contain operator material are disclosed.
     match error {
-        molten::error::Failure::Classified {
-            class: molten::error::FailureClass::UncertainExternalOutcome,
+        molten::failures::Failure::Classified {
+            class: molten::failures::FailureClass::UncertainExternalOutcome,
             message,
         } if message == "native lifecycle intent remains uncertain; callback is not repeated" => {
             "uncertain external outcome: native lifecycle intent remains uncertain; callback is not repeated"
         }
-        molten::error::Failure::InvalidHarness(message) => match message.as_str() {
+        molten::failures::Failure::InvalidHarness(message) => match message.as_str() {
             "service host current authority denied" => {
                 "invalid harness artifact: service host current authority denied"
             }
@@ -134,10 +134,10 @@ fn scope_failure_detail(message: &str) -> Option<&'static str> {
 }
 
 pub(in super::super) fn error(command: &str, tick: u64, detail: &str) -> preserves::IOValue {
-    molten::preserves_rail::record("node-service-host-control-error-v1", vec![
-        molten::preserves_rail::string(command),
-        molten::preserves_rail::u64_value(tick),
-        molten::preserves_rail::string(detail),
+    molten::codec::record("node-service-host-control-error-v1", vec![
+        molten::codec::string(command),
+        molten::codec::u64_value(tick),
+        molten::codec::string(detail),
     ])
 }
 
@@ -179,8 +179,8 @@ mod tests {
 
     #[test]
     fn arbitrary_backend_details_are_not_disclosed() {
-        let first = molten::error::Failure::invalid_harness("service host current authority denied: private-token");
-        let second = molten::error::Failure::invalid_harness("private-payload");
+        let first = molten::failures::Failure::invalid_harness("service host current authority denied: private-token");
+        let second = molten::failures::Failure::invalid_harness("private-payload");
         assert_eq!(failure_detail(&first), failure_detail(&second));
         assert!(!failure_detail(&first).contains("private-token"));
 
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn scope_observation_is_typed_and_rejects_authority_or_schema_substitution()
     -> Result<(), Box<dyn std::error::Error>> {
-        let read = molten::preserves_rail::content_ref_from_bytes(b"scope-diagnostic-read");
+        let read = molten::codec::content_ref_from_bytes(b"scope-diagnostic-read");
         let operation = format!("<node-service-host-scope-observe-v1 \"service\" \"{read}\">");
         for mode in ["preview", "execute"] {
             let parsed = Request::decode(&request(mode, "scope-observe", "7", &operation))?;
@@ -223,7 +223,7 @@ mod tests {
             "a".repeat(molten::node_service_host::operation::MAX_OPERATION_BYTES)
         );
         assert!(Request::decode(&request("execute", "install", "0", &operation)).is_err());
-        let read = molten::preserves_rail::content_ref_from_bytes(b"read");
+        let read = molten::codec::content_ref_from_bytes(b"read");
         let operation = format!(
             "<node-service-host-scope-observe-v1 \"{}\" \"{read}\">",
             "a".repeat(molten::node_service_host::operation::MAX_OPERATION_BYTES)
@@ -234,16 +234,16 @@ mod tests {
     #[test]
     fn canonical_denial_codes_never_disclose_appended_material() {
         let wrap = |code| {
-            molten::error::Failure::invalid_harness(format!(
+            molten::failures::Failure::invalid_harness(format!(
                 "native hosting lifecycle failed or remains uncertain: Host(\"malformed observation: {code}\")"
             ))
         };
         assert_eq!(failure_detail(&wrap("collaboration-scope/stale")), "collaboration-scope/stale");
-        let opaque = molten::error::Failure::invalid_harness("unknown backend failure");
+        let opaque = molten::failures::Failure::invalid_harness("unknown backend failure");
         assert_eq!(failure_detail(&wrap("collaboration-scope/stale/private-token")), failure_detail(&opaque));
-        let diagnostic = molten::error::Failure::invalid_harness("collaboration-scope/stale");
+        let diagnostic = molten::failures::Failure::invalid_harness("collaboration-scope/stale");
         assert_eq!(failure_detail(&diagnostic), "collaboration-scope/stale");
-        let injected = molten::error::Failure::invalid_harness("collaboration-scope/stale/private-token");
+        let injected = molten::failures::Failure::invalid_harness("collaboration-scope/stale/private-token");
         assert_eq!(failure_detail(&injected), failure_detail(&opaque));
     }
 
@@ -251,13 +251,13 @@ mod tests {
     fn lifecycle_uncertainty_is_selected_by_class_not_message_text() {
         const MESSAGE: &str = "native lifecycle intent remains uncertain; callback is not repeated";
         let uncertain =
-            molten::error::Failure::classified(molten::error::FailureClass::UncertainExternalOutcome, MESSAGE);
+            molten::failures::Failure::classified(molten::failures::FailureClass::UncertainExternalOutcome, MESSAGE);
         assert_eq!(
             failure_detail(&uncertain),
             "uncertain external outcome: native lifecycle intent remains uncertain; callback is not repeated"
         );
-        let same_text = molten::error::Failure::invalid_harness(MESSAGE);
-        let opaque = molten::error::Failure::invalid_harness("unknown backend failure");
+        let same_text = molten::failures::Failure::invalid_harness(MESSAGE);
+        let opaque = molten::failures::Failure::invalid_harness("unknown backend failure");
         assert_eq!(failure_detail(&same_text), failure_detail(&opaque));
     }
 }

@@ -145,7 +145,7 @@ fn deny_result(vetted: Vetted, extra_checks: &[(&'static str, &'static str)]) ->
         diagnostics: &vetted.diagnostics,
         checks: &super::fields::checks_with_extra(&vetted.checks, extra_checks),
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobExecutionLoopback {
         receipt_ref,
         request: vetted.request,
@@ -158,7 +158,7 @@ fn deny_result(vetted: Vetted, extra_checks: &[(&'static str, &'static str)]) ->
 }
 
 fn pass_result(vetted: Vetted, run: super::JobRun) -> super::Result<JobExecutionLoopback> {
-    let run_receipt_ref = crate::preserves_rail::canonical_hash(&run.receipt_value)?;
+    let run_receipt_ref = crate::codec::canonical_hash(&run.receipt_value)?;
     let receipt_value = execution_receipt_value(molten_job_dag_core::outcomes::ExecutionReceiptValueInput {
         decision: "pass",
         request: &vetted.request,
@@ -169,7 +169,7 @@ fn pass_result(vetted: Vetted, run: super::JobRun) -> super::Result<JobExecution
         diagnostics: &vetted.diagnostics,
         checks: &super::fields::checks_with_extra(&vetted.checks, &PASS_CHECKS),
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobExecutionLoopback {
         receipt_ref,
         request: vetted.request,

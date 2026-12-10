@@ -183,7 +183,7 @@ All five targets of the staged conversion are real module trees with no `parts/*
 - start every item private and raise its visibility only where another module uses it;
 - leave `src/job/selected/` and `src/job/authoring/` textually included and unedited. Their source text is hashed into selected-stage signatures (`selected_stage_signature`) and job-lowering provenance refs. Editing them would change canonical job identities, so the job DAG conversion must keep the names they use resolvable in the `workload` scope.
 
-The internal root names (`blocks`, `custody`, `workload`, and `daemon_core`) and their `compat_module!` aliases stay: callers use the aliases, and making an alias the real module would repeat words such as `chunk` or `retention` in many public item names. The chunk store keeps `#[doc(hidden)] pub mod blocks`, because separately compiled consumers name `molten::blocks::*`, and keeps its `chunk_store` alias, which callers in 52 files use. A doc test in `src/chunk/store.rs` names former shard items through `molten::blocks::`.
+The canonical root module names (`blocks`, `custody`, `workload`, and `daemon_core`) are published directly in `src/lib.rs`, avoiding word repetition (`chunk`, `retention`, etc.) in public item names without needing `compat_module!` alias indirection. Callers import `molten::blocks::*`, `molten::custody::*`, `molten::workload::*`, and `molten::daemon_core::*` directly. A doc test in `src/chunk/store.rs` names former shard items through `molten::blocks::`.
 
 The harness schema (`src/harness/schema.rs`) is converted. It is the real `testbed::schema` module; the former internal name `format` and its `schema` alias module are gone, because no item name repeats `schema` once three private names were renamed (`POLICY_INPUT_ID`, `CAPABILITY_INPUT_ID`, `parse_budget_limits_record`). `schema.rs` declares 50 private child modules with `#[path]`. They are grouped into ten directories under `src/harness/schema/`: `model`, `trace`, `gates`, `grants`, `checks`, `receipts`, `repro`, `redaction`, `preflight`, and `executors`. Each child module owns one responsibility, such as `intake` (suite parsing), `tape` (effect logs), `covenant` (policy preflight material), `evaluator` (in-process Nickel), or `scrub` (bounded redaction traversal). Siblings call each other through `super::<module>::<item>`, and those items are `pub(super)`. Other items stay private. Items used by other harness modules are `pub` and re-exported with `pub use` from `schema.rs`, so `super::schema::*` and `molten::harness::*` paths resolve as before. Their effective visibility is still bounded by the private `schema` module. The shared aliases (`IoValue`, `Result`, `MoltenError`, and others) and the `preserves_rail` forwarding wrappers were replaced by owner paths. Child modules import nothing except the `preserves::ValueImpl` trait, and only where its methods are called. `effect_log_value` is re-exported under `#[cfg(test)]` because only the harness tests call it from outside the module. No schema text, fixture, or source file of this module is hashed into an identity, and canonical encodings are unchanged.
 
@@ -279,14 +279,13 @@ Preferred stable API for new boundary work:
 
 - `molten::core_api::*` for explicit core modules;
 - `molten::prelude::*` for ergonomic core and stack evidence imports;
-- existing compatibility aliases such as `molten::chunk_store`, `molten::node_runtime`, and `molten::job_dag` remain preserved.
+- direct canonical root modules such as `molten::blocks`, `molten::kernel`, and `molten::workload` (with `compat_module!` alias indirection removed).
 
 Current public root modules are classified as:
 
 - stable API: `prelude`, `core_api`, `Failure`, `Result`;
-- compatibility aliases: domain aliases created with `compat_module!`;
-- internal implementation compatibility: `#[doc(hidden)]` root modules that back aliases;
-- generated/test support: remaining ordinal `parts/**` shards and `test_support`.
+- canonical domain modules: direct `pub mod` declarations in `src/lib.rs` (zero `compat_module!` aliases);
+- test support: `test_support` and `test_loopback`.
 
 No hidden module is removed in this slice because the compatibility aliases re-export the historical surface and callers use them. Removing a hidden module requires a separate change that proves all documented aliases and downstream imports continue to compile.
 

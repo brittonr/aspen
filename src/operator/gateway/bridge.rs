@@ -144,7 +144,7 @@ pub(super) fn http3_adapter_receipt_value(
     gateway_receipt_value: Option<&IoValue>,
     diagnostics: &[String],
 ) -> Result<IoValue> {
-    let gateway_receipt_ref = gateway_receipt_value.map(crate::preserves_rail::canonical_hash).transpose()?;
+    let gateway_receipt_ref = gateway_receipt_value.map(crate::codec::canonical_hash).transpose()?;
     Ok(record("http3-iroh-readback-adapter-v1", vec![
         string(HTTP3_IROH_READBACK_ADAPTER_SCHEMA),
         record("decision", vec![string(decision)]),

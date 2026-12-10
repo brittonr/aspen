@@ -15,8 +15,8 @@ fn check(name: &str, state: &str) -> IoValue {
 
 fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {
     assert_eq!(
-        crate::preserves_rail::canonical_bytes(kernel).expect("kernel bytes"),
-        crate::preserves_rail::canonical_bytes(rail).expect("rail bytes")
+        crate::codec::canonical_bytes(kernel).expect("kernel bytes"),
+        crate::codec::canonical_bytes(rail).expect("rail bytes")
     );
 }
 
@@ -25,7 +25,7 @@ fn rail_build_record(input: &BuildRecordInput<'_>) -> IoValue {
     params.sort();
     let param = |param: &BuildParam| record("build-param", vec![string(&param.key), string(&param.value)]);
     record("provenance-build-record-v1", vec![
-        string(crate::preserves_rail::PROVENANCE_BUILD_RECORD_SCHEMA),
+        string(crate::codec::PROVENANCE_BUILD_RECORD_SCHEMA),
         record("expected-artifact", vec![string(input.expected_artifact_ref)]),
         record("source", vec![refs(input.source_refs)]),
         record("dependency-closure", vec![string(input.dependency_closure_ref)]),
@@ -75,7 +75,7 @@ fn rail_build_verify_receipt(decision: &str, verification: &BuildVerification, d
     ]
     .map(|grant| record("does-not-grant", vec![string(grant)]));
     record("provenance-build-verify-receipt-v1", vec![
-        string(crate::preserves_rail::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA),
+        string(crate::codec::PROVENANCE_BUILD_VERIFY_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
         record("expected-artifact", vec![string(&verification.expected_artifact_ref)]),
         record("actual-artifact", vec![string(&verification.actual_artifact_ref)]),
@@ -136,7 +136,7 @@ fn rail_receipt(operation: &str, fields: &ReceiptFields<'_>) -> IoValue {
         "pass"
     };
     record("provenance-receipt-v1", vec![
-        string(crate::preserves_rail::PROVENANCE_RECEIPT_SCHEMA),
+        string(crate::codec::PROVENANCE_RECEIPT_SCHEMA),
         record("decision", vec![string(fields.decision)]),
         record("operation", vec![string(operation)]),
         record("profile", vec![string("node-control")]),
@@ -176,7 +176,7 @@ fn provenance_receipt_bytes_match_the_rail_encoding() {
         prior_diagnostics: &[],
     })
     .expect("verify build");
-    let operation = molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE;
+    let operation = molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE;
     let verified = [verification.receipt_value];
     for (decision, prior) in [
         ("pass", Vec::new()),

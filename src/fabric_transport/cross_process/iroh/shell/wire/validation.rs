@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn finalize_successful_session(input: SessionCloseInput<'_>) -> crate::error::Result<FrameEvidence> {
+pub(super) fn finalize_successful_session(input: SessionCloseInput<'_>) -> crate::failures::Result<FrameEvidence> {
     let SessionCloseInput {
         mut session,
         role,
@@ -42,7 +42,7 @@ pub(super) fn finalize_successful_session(input: SessionCloseInput<'_>) -> crate
 pub(super) fn finalize_failed_session(
     mut session: CrossProcessSessionState,
     class: SessionTerminalClass,
-) -> crate::error::Result<CrossProcessSessionState> {
+) -> crate::failures::Result<CrossProcessSessionState> {
     session = apply_cross_process_session_command(&session, &CrossProcessSessionCommand::Fail {
         class,
         delivery_definitive: false,
@@ -62,13 +62,13 @@ pub(super) fn finalize_failed_session(
     Ok(session)
 }
 
-pub(super) fn validate_listener_input(input: &ListenerInput) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(input.capability.capability_ref())?;
-    crate::preserves_rail::validate_content_ref(&input.listener_identity_ref)?;
-    crate::preserves_rail::validate_content_ref(&input.expected_peer_context_ref)?;
-    crate::preserves_rail::validate_content_ref(&input.locator_cohort_ref)?;
+pub(super) fn validate_listener_input(input: &ListenerInput) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(input.capability.capability_ref())?;
+    crate::codec::validate_content_ref(&input.listener_identity_ref)?;
+    crate::codec::validate_content_ref(&input.expected_peer_context_ref)?;
+    crate::codec::validate_content_ref(&input.locator_cohort_ref)?;
     if !input.capability.permits_listener_bind(input.bind_addr) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process Iroh listener requires an explicit loopback bind or its admitted unicast bind",
         ));
     }
@@ -78,7 +78,7 @@ pub(super) fn validate_listener_input(input: &ListenerInput) -> crate::error::Re
         || !input.admission.profile_active
         || !input.admission.listener_ready
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process listener capability admission is not fully active",
         ));
     }
@@ -89,30 +89,32 @@ pub(super) fn validate_listener_input(input: &ListenerInput) -> crate::error::Re
 /// empty table refuses every connection until `Listener::admit_peer` adds one.
 pub(super) fn validate_admitted_peers(
     peers: &std::collections::BTreeMap<String, AdmittedPeer>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if peers.len() > MAX_LISTENER_ADMITTED_PEERS {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process listener admitted peer table exceeds its static bound",
         ));
     }
     let mut identities = std::collections::BTreeSet::new();
     for (peer_id, peer) in peers {
         if peer_id.is_empty() || peer_id.len() > MAX_ADMITTED_PEER_ID_BYTES {
-            return Err(crate::error::Failure::invalid_harness("cross-process admitted peer id is empty or oversized"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "cross-process admitted peer id is empty or oversized",
+            ));
         }
-        crate::preserves_rail::validate_content_ref(&peer.peer_context_ref)?;
+        crate::codec::validate_content_ref(&peer.peer_context_ref)?;
         let is_canonical = peer
             .public_endpoint_identity
             .strip_prefix("iroh:")
             .and_then(|id| id.parse::<iroh::EndpointId>().ok())
             .is_some_and(|id| format!("iroh:{id}") == peer.public_endpoint_identity);
         if !is_canonical {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process admitted peer identity is not a canonical Iroh endpoint identity",
             ));
         }
         if !identities.insert(peer.public_endpoint_identity.as_str()) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process admitted peers must have distinct endpoint identities",
             ));
         }
@@ -122,7 +124,7 @@ pub(super) fn validate_admitted_peers(
 
 pub(super) const MAX_ADMITTED_PEER_ID_BYTES: usize = 256;
 
-pub(super) fn rejected(kind: ConnectionRejectionKind, failure: crate::error::Failure) -> ListenerPoll {
+pub(super) fn rejected(kind: ConnectionRejectionKind, failure: crate::failures::Failure) -> ListenerPoll {
     ListenerPoll::Rejected(ConnectionRejection { kind, failure })
 }
 
@@ -145,26 +147,26 @@ impl EndpointCapability {
     }
 }
 
-pub(super) fn validate_client_input(input: &ClientInput, payload: &[u8]) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(input.capability.capability_ref())?;
+pub(super) fn validate_client_input(input: &ClientInput, payload: &[u8]) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(input.capability.capability_ref())?;
     validate_exchange_refs(&input.session_ref, &input.request_ref)?;
     if payload.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("cross-process payload must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("cross-process payload must not be empty"));
     }
     if !input.capability.permits_client_bind(input.bind_addr) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process Iroh client requires an explicit loopback bind or its admitted unicast bind",
         ));
     }
     Ok(())
 }
 
-pub(super) fn validate_exchange_refs(session_ref: &str, request_ref: &str) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(session_ref)?;
-    crate::preserves_rail::validate_content_ref(request_ref)
+pub(super) fn validate_exchange_refs(session_ref: &str, request_ref: &str) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(session_ref)?;
+    crate::codec::validate_content_ref(request_ref)
 }
 
-pub(super) fn endpoint_locators(endpoint_addr: &iroh::EndpointAddr) -> crate::error::Result<Vec<EndpointLocator>> {
+pub(super) fn endpoint_locators(endpoint_addr: &iroh::EndpointAddr) -> crate::failures::Result<Vec<EndpointLocator>> {
     let mut locators = Vec::new();
     for address in &endpoint_addr.addrs {
         if !crate::fabric_transport::is_exportable_hint(address) {
@@ -174,18 +176,18 @@ pub(super) fn endpoint_locators(endpoint_addr: &iroh::EndpointAddr) -> crate::er
             iroh::TransportAddr::Ip(_) => EndpointLocatorClass::Ip,
             iroh::TransportAddr::Relay(_) => EndpointLocatorClass::Relay,
             iroh::TransportAddr::Custom(_) => {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "custom Iroh transport addresses are outside the admitted profile",
                 ));
             }
             _ => {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "unknown Iroh transport address is outside the admitted profile",
                 ));
             }
         };
         if locators.len() >= MAX_ENDPOINT_LOCATORS {
-            return Err(crate::error::Failure::invalid_harness("Iroh endpoint locator count exceeds bound"));
+            return Err(crate::failures::Failure::invalid_harness("Iroh endpoint locator count exceeds bound"));
         }
         locators.push(EndpointLocator {
             class,
@@ -195,11 +197,13 @@ pub(super) fn endpoint_locators(endpoint_addr: &iroh::EndpointAddr) -> crate::er
     Ok(locators)
 }
 
-pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> crate::error::Result<iroh::EndpointAddr> {
+pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> crate::failures::Result<iroh::EndpointAddr> {
     let endpoint_id = plan
         .public_endpoint_identity
         .strip_prefix("iroh:")
-        .ok_or_else(|| crate::error::Failure::invalid_harness("cross-process endpoint identity must use iroh prefix"))?
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("cross-process endpoint identity must use iroh prefix")
+        })?
         .parse::<iroh::EndpointId>()
         .map_err(error)?;
     let mut addresses = Vec::with_capacity(plan.locators.len());
@@ -207,7 +211,7 @@ pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> crate::error::Result<iro
         let address = match locator.class {
             EndpointLocatorClass::Ip => {
                 let address = locator.value.strip_prefix("ip:").ok_or_else(|| {
-                    crate::error::Failure::invalid_harness("cross-process IP locator prefix mismatch")
+                    crate::failures::Failure::invalid_harness("cross-process IP locator prefix mismatch")
                 })?;
                 iroh::TransportAddr::Ip(crate::fabric_transport::parse_ip_hint(address)?)
             }
@@ -216,14 +220,14 @@ pub(super) fn endpoint_addr(plan: &EndpointDialPlan) -> crate::error::Result<iro
                     .value
                     .strip_prefix("relay:")
                     .ok_or_else(|| {
-                        crate::error::Failure::invalid_harness("cross-process relay locator prefix mismatch")
+                        crate::failures::Failure::invalid_harness("cross-process relay locator prefix mismatch")
                     })?
                     .parse::<iroh::RelayUrl>()
                     .map_err(error)?;
                 iroh::TransportAddr::Relay(relay)
             }
             EndpointLocatorClass::Custom | EndpointLocatorClass::Private => {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "cross-process endpoint contains an unsupported locator class",
                 ));
             }
@@ -269,10 +273,10 @@ pub(super) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-pub(super) fn error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("cross-process Iroh transport failed: {error}"))
+pub(super) fn error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("cross-process Iroh transport failed: {error}"))
 }
 
-pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
+pub(super) fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

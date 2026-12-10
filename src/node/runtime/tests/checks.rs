@@ -102,7 +102,7 @@ fn run_binding_rejects_mismatched_record_contracts() {
     extra.push(record("extra", vec![]));
     assert!(parse_node_run_binding(&record("node-control-run-v1", extra)).is_err());
     let mut wrong_schema = fields.clone();
-    wrong_schema[0] = string(crate::preserves_rail::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA);
+    wrong_schema[0] = string(crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA);
     assert!(parse_node_run_binding(&record("node-control-run-v1", wrong_schema)).is_err());
     for index in 1..4 {
         let mut wrong_field = fields.clone();
@@ -131,7 +131,7 @@ fn run_shutdown_observation_rejects_mismatched_record_contracts() {
     extra.push(record("extra", vec![]));
     assert!(parse_node_run_shutdown_observation(&record("node-control-run-shutdown-v1", extra)).is_err());
     let mut wrong_schema = fields.clone();
-    wrong_schema[0] = string(crate::preserves_rail::NODE_CONTROL_RUN_SCHEMA);
+    wrong_schema[0] = string(crate::codec::NODE_CONTROL_RUN_SCHEMA);
     assert!(parse_node_run_shutdown_observation(&record("node-control-run-shutdown-v1", wrong_schema)).is_err());
     for index in 1..5 {
         let mut wrong_field = fields.clone();

@@ -1,15 +1,15 @@
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn write_service_runtime_run(
     out: &std::path::Path,
     suite_value: &preserves::IOValue,
-    run: &molten::service_runtime::Run,
+    run: &molten::worker_core::Run,
 ) -> Outcome<()> {
-    std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
-    write_file(&out.join("suite.preserves"), &molten::preserves_rail::to_text(suite_value)?)?;
-    write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&run.value)?)?;
-    write_file(&out.join("summary.txt"), &molten::service_runtime::summary(&run.value)?)?;
+    std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
+    write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
+    write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.value)?)?;
+    write_file(&out.join("summary.txt"), &molten::worker_core::summary(&run.value)?)?;
     write_indexed_values(out, "lifecycle", &run.lifecycle_receipts)?;
     write_indexed_values(out, "status", &run.statuses)?;
     write_indexed_values(out, "readiness", &run.readiness_assertions)?;
@@ -20,13 +20,13 @@ pub(super) fn write_service_runtime_run(
 pub(super) fn write_service_supervision_run(
     out: &std::path::Path,
     suite_value: &preserves::IOValue,
-    run: &molten::service_supervision::ServiceSupervisionRun,
+    run: &molten::watchdog::ServiceSupervisionRun,
 ) -> Outcome<()> {
-    std::fs::create_dir_all(out).map_err(molten::error::Failure::from)?;
-    write_file(&out.join("suite.preserves"), &molten::preserves_rail::to_text(suite_value)?)?;
-    let report = molten::preserves_rail::iovalue_from_packed(&run.value)?;
-    write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&report)?)?;
-    write_file(&out.join("summary.txt"), &molten::service_supervision::service_supervision_summary(&report)?)?;
+    std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
+    write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
+    let report = molten::codec::iovalue_from_packed(&run.value)?;
+    write_file(&out.join("report.preserves"), &molten::codec::to_text(&report)?)?;
+    write_file(&out.join("summary.txt"), &molten::watchdog::service_supervision_summary(&report)?)?;
     write_indexed_packed_values(out, "failure", &run.failure_markers)?;
     write_indexed_packed_values(out, "status", &run.statuses)?;
     write_indexed_packed_values(out, "lifecycle", &run.lifecycle_receipts)?;
@@ -40,7 +40,7 @@ pub(super) fn write_service_supervision_run(
 
 fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
     for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }
@@ -50,18 +50,18 @@ fn write_indexed_packed_values(
     prefix: &str,
     values: &[molten_preserves_core::model::PackedValue],
 ) -> Outcome<()> {
-    let values = values.iter().map(molten::preserves_rail::iovalue_from_packed).collect::<Outcome<Vec<_>>>()?;
+    let values = values.iter().map(molten::codec::iovalue_from_packed).collect::<Outcome<Vec<_>>>()?;
     write_indexed_values(out, prefix, &values)
 }
 
 pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::error::Failure::from)?;
-    molten::preserves_rail::parse_text(&text)
+    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
+    molten::codec::parse_text(&text)
 }
 
 pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &preserves::IOValue) -> Outcome<()> {
-    let receipt_text = molten::preserves_rail::to_text(receipt)?;
-    let receipt_ref = molten::preserves_rail::canonical_hash(receipt)?;
+    let receipt_text = molten::codec::to_text(receipt)?;
+    let receipt_ref = molten::codec::canonical_hash(receipt)?;
     if let Some(path) = path {
         write_file(path, &receipt_text)?;
         println!("{label} {receipt_ref} written to {}", path.display());
@@ -74,7 +74,7 @@ pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: 
 
 fn write_file(path: &std::path::Path, contents: &str) -> Outcome<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
     }
-    std::fs::write(path, contents).map_err(molten::error::Failure::from)
+    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
 }

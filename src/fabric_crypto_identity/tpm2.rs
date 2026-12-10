@@ -137,15 +137,14 @@ impl<'a> Sealed<'a> {
     }
 
     fn handle(&self, generation: u64, public: &[u8]) -> Result<KeyHandle, Tpm2IdentityFailure> {
-        let public_key_ref = crate::preserves_rail::content_ref_from_bytes(public);
-        let currentness =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten.tpm2-currentness.v1", vec![
-                crate::preserves_rail::string(&self.profile.profile.profile_ref),
-                crate::preserves_rail::string(&self.backend_ref),
-                crate::preserves_rail::string(&public_key_ref),
-                crate::preserves_rail::u64_value(generation),
-            ]))
-            .map_err(|_| Tpm2IdentityFailure::InvalidPolicy)?;
+        let public_key_ref = crate::codec::content_ref_from_bytes(public);
+        let currentness = crate::codec::canonical_hash(&crate::codec::record("molten.tpm2-currentness.v1", vec![
+            crate::codec::string(&self.profile.profile.profile_ref),
+            crate::codec::string(&self.backend_ref),
+            crate::codec::string(&public_key_ref),
+            crate::codec::u64_value(generation),
+        ]))
+        .map_err(|_| Tpm2IdentityFailure::InvalidPolicy)?;
         key_handle(KeyHandleInput {
             profile: &self.profile,
             purpose: KeyPurpose::TransportEndpoint,
@@ -162,13 +161,13 @@ impl<'a> Sealed<'a> {
 
 pub fn backend_ref(policy: &Tpm2SealedPolicy) -> Result<String, Tpm2IdentityFailure> {
     policy.validate()?;
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten.tpm2-sealed-backend.v1", vec![
-        crate::preserves_rail::string(policy.pcr_selection()),
-        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&policy.public_object)),
-        crate::preserves_rail::u64_value(u64::from(policy.persistent_handle)),
-        crate::preserves_rail::string(policy.provider_class.as_str()),
-        crate::preserves_rail::string(&policy.provider_ref),
-        crate::preserves_rail::string(&policy.executable_ref),
+    crate::codec::canonical_hash(&crate::codec::record("molten.tpm2-sealed-backend.v1", vec![
+        crate::codec::string(policy.pcr_selection()),
+        crate::codec::string(crate::codec::content_ref_from_bytes(&policy.public_object)),
+        crate::codec::u64_value(u64::from(policy.persistent_handle)),
+        crate::codec::string(policy.provider_class.as_str()),
+        crate::codec::string(&policy.provider_ref),
+        crate::codec::string(&policy.executable_ref),
     ]))
     .map_err(|_| Tpm2IdentityFailure::InvalidPolicy)
 }

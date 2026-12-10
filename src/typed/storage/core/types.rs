@@ -5,60 +5,60 @@ use super::*;
 
 pub(super) type Database = redb::Database;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type Path = std::path::Path;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 
-pub(super) const ADAPTER_KIND_STORAGE: &str = crate::effects::ADAPTER_KIND_STORAGE;
-pub(super) type EffectScope = crate::effects::EffectScope;
+pub(super) const ADAPTER_KIND_STORAGE: &str = crate::actions::ADAPTER_KIND_STORAGE;
+pub(super) type EffectScope = crate::actions::EffectScope;
 
-pub(super) fn effect_handle_value(input: &crate::effects::EffectHandleInput) -> Result<IoValue> {
-    crate::effects::effect_handle_value(input)
+pub(super) fn effect_handle_value(input: &crate::actions::EffectHandleInput) -> Result<IoValue> {
+    crate::actions::effect_handle_value(input)
 }
 
-pub(super) fn handler_binding_value(input: &crate::effects::HandlerBindingInput) -> Result<IoValue> {
-    crate::effects::handler_binding_value(input)
+pub(super) fn handler_binding_value(input: &crate::actions::HandlerBindingInput) -> Result<IoValue> {
+    crate::actions::handler_binding_value(input)
 }
 
 pub(super) fn validate_handle_for_request(
     handler_value: &IoValue,
     handle_value: &IoValue,
-    request: &crate::effects::EffectHandleRequest<'_>,
-) -> Result<crate::effects::EffectHandleValidation> {
-    crate::effects::validate_handle_for_request(handler_value, handle_value, request)
+    request: &crate::actions::EffectHandleRequest<'_>,
+) -> Result<crate::actions::EffectHandleValidation> {
+    crate::actions::validate_handle_for_request(handler_value, handle_value, request)
 }
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub const INLINE_VALUE_LIMIT: usize = 4096;

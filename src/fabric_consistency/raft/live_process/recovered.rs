@@ -5,16 +5,16 @@ pub(super) async fn run(
     endpoint_identity: String,
     mut node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if node.service.ports().durability.adapter().is_repair_observed()
         && !matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_))
     {
-        return Err(crate::error::Failure::invalid_harness("repaired live node bypassed peer-query admission"));
+        return Err(crate::failures::Failure::invalid_harness("repaired live node bypassed peer-query admission"));
     }
     let listener = node
         .listener
         .take()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("recovered listener is absent"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("recovered listener is absent"))?;
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
@@ -36,7 +36,7 @@ pub(super) async fn run(
         is_campaign_started = drive_recovery(&mut node, &node_id, run_directory, step, is_campaign_started).await?;
         if run_directory.join(STOP_FILE).is_file() {
             if node.service.state().rejoin != ReplicaRejoin::Voter {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "recovered live node never regained voting admission",
                 ));
             }
@@ -67,12 +67,12 @@ pub(super) async fn run(
             client_horizon.observe(run_directory, &node_id, step as u64, node.service.state().current_term, input)?;
         }
     }
-    Err(crate::error::Failure::invalid_harness("recovered replica exhausted its bounded event loop"))
+    Err(crate::failures::Failure::invalid_harness("recovered replica exhausted its bounded event loop"))
 }
 
 async fn send_stale_leader_frame(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let state = node.service.state();
     let envelope = ReplicaMessageEnvelope {
         group_binding_ref: state.profile.group_binding_ref.clone(),
@@ -100,7 +100,7 @@ async fn drive_recovery(
     run_directory: &std::path::Path,
     step: usize,
     mut is_campaign_started: bool,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if !matches!(node.service.state().rejoin, ReplicaRejoin::Recovering(_)) {
         write_signal(&run_directory.join(format!("{node_id}-reconciled.preserves")), "reconciled")?;
     }

@@ -33,13 +33,13 @@ pub(super) fn test_ref(label: &str) -> String {
     molten_preserves_core::build::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn envelope(capability: &str) -> crate::envelope::Envelope {
-    crate::envelope::Envelope::new(crate::envelope::EnvelopeInput {
-        sender: crate::envelope::ActorId::parse("actor:policy").expect("sender"),
-        subject: crate::value::RuntimeValue::string("policy.subject"),
-        body: crate::value::RuntimeValue::string("body"),
+pub(super) fn envelope(capability: &str) -> crate::carrier::Envelope {
+    crate::carrier::Envelope::new(crate::carrier::EnvelopeInput {
+        sender: crate::carrier::ActorId::parse("actor:policy").expect("sender"),
+        subject: crate::datum::RuntimeValue::string("policy.subject"),
+        body: crate::datum::RuntimeValue::string("body"),
         blob_refs: Vec::new(),
-        capabilities: vec![crate::envelope::Capability::parse(capability).expect("capability")],
+        capabilities: vec![crate::carrier::Capability::parse(capability).expect("capability")],
         evidence_refs: Vec::new(),
     })
     .expect("envelope")
@@ -54,10 +54,10 @@ fn basalt_request_requires_verified_authority() {
         ucan_ref: molten_preserves_core::build::content_ref_from_bytes(b"ucan"),
     };
     let error = super::evaluate_basalt_request(&request, "subject:ready", "send").expect_err("bare UCAN ref denied");
-    assert_eq!(error.category(), crate::boundary::RuntimeErrorCategory::DeniedOperation);
+    assert_eq!(error.category(), crate::fault::RuntimeErrorCategory::DeniedOperation);
     assert!(error.to_string().contains("bare ucan_ref"));
     let error = super::evaluate_basalt_request(&request, "subject:other", "send").expect_err("wrong resource denied");
-    assert_eq!(error.category(), crate::boundary::RuntimeErrorCategory::DeniedOperation);
+    assert_eq!(error.category(), crate::fault::RuntimeErrorCategory::DeniedOperation);
 }
 
 #[test]

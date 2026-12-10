@@ -6,14 +6,13 @@
 pub(super) fn failover_commit_survives(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
-) -> crate::error::Result<super::super::Evidence> {
+) -> crate::failures::Result<super::super::Evidence> {
     let mut evidence = super::super::Evidence::default();
     let mut fresh = super::lifecycle::fresh_phase(launcher, directory)?;
     let quorum = super::invariants::check_fresh(&mut evidence, &fresh)?;
-    let expected_log_ref = crate::preserves_rail::canonical_hash(&super::invariants::committed_log(quorum.term))?;
-    let expected_state_ref = crate::preserves_rail::canonical_hash(&super::replica::application_state_value(&[
-        super::replica::request_ref(),
-    ]))?;
+    let expected_log_ref = crate::codec::canonical_hash(&super::invariants::committed_log(quorum.term))?;
+    let expected_state_ref =
+        crate::codec::canonical_hash(&super::replica::application_state_value(&[super::replica::request_ref()]))?;
     evidence.check(
         "commit-replicated-to-every-process",
         fresh.replicas.iter().all(|replica| {
@@ -63,7 +62,7 @@ pub(super) fn failover_commit_survives(
 
 /// The startup recovery every recovered replica reported, in node order.
 fn recovery_value(recovered: &super::lifecycle::Recovered) -> preserves::IOValue {
-    crate::preserves_rail::record(
+    crate::codec::record(
         "qualification-live-raft-recovery-v1",
         recovered
             .started
@@ -74,11 +73,11 @@ fn recovery_value(recovered: &super::lifecycle::Recovered) -> preserves::IOValue
                     durable_commit_index: 0,
                     replay_entry_count: 0,
                 });
-                crate::preserves_rail::record("replica-recovery", vec![
-                    crate::preserves_rail::string(&replica.node_id),
-                    crate::preserves_rail::u64_value(recovery.durable_commit_index),
-                    crate::preserves_rail::u64_value(recovery.replay_entry_count),
-                    crate::preserves_rail::string(&recovery.recovery_ref),
+                crate::codec::record("replica-recovery", vec![
+                    crate::codec::string(&replica.node_id),
+                    crate::codec::u64_value(recovery.durable_commit_index),
+                    crate::codec::u64_value(recovery.replay_entry_count),
+                    crate::codec::string(&recovery.recovery_ref),
                 ])
             })
             .collect(),
@@ -89,14 +88,14 @@ fn recovery_value(recovered: &super::lifecycle::Recovered) -> preserves::IOValue
 pub(super) fn stale_leader_fenced(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
-) -> crate::error::Result<super::super::Evidence> {
+) -> crate::failures::Result<super::super::Evidence> {
     let mut evidence = super::super::Evidence::default();
     let mut fresh = super::lifecycle::fresh_phase(launcher, directory)?;
     let quorum = super::invariants::check_fresh(&mut evidence, &fresh)?;
     let recovered = super::lifecycle::crash_and_recover(launcher, directory, &mut fresh, quorum.term)?;
     super::invariants::check_recovered_processes(&mut evidence, &fresh, &recovered);
     super::invariants::check_reelection(&mut evidence, &recovered, quorum.term);
-    let expected_log_ref = crate::preserves_rail::canonical_hash(&super::invariants::committed_log(quorum.term))?;
+    let expected_log_ref = crate::codec::canonical_hash(&super::invariants::committed_log(quorum.term))?;
     for probe in &recovered.probes {
         evidence.check(probe_check(&probe.probe)?, probe_fenced(probe));
     }
@@ -139,7 +138,7 @@ fn probe_fenced(probe: &super::receipt::ProbeOutcome) -> bool {
         && probe.log_retained
 }
 
-fn probe_check(probe: &str) -> crate::error::Result<&'static str> {
+fn probe_check(probe: &str) -> crate::failures::Result<&'static str> {
     super::receipt::Probe::ALL
         .into_iter()
         .find(|candidate| candidate.as_str() == probe)
@@ -156,7 +155,7 @@ fn probe_check(probe: &str) -> crate::error::Result<&'static str> {
 pub(super) fn final_quorum_evidence(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
-) -> crate::error::Result<super::super::Evidence> {
+) -> crate::failures::Result<super::super::Evidence> {
     let mut evidence = super::super::Evidence::default();
     let fresh = super::lifecycle::fresh_phase(launcher, directory)?;
     let recorded = super::invariants::check_fresh(&mut evidence, &fresh)?;
@@ -173,7 +172,7 @@ pub(super) fn final_quorum_evidence(
                 .iter()
                 .all(|member| super::fixture::NODES.contains(&member.as_str())),
     );
-    let expected_log_ref = crate::preserves_rail::canonical_hash(&super::invariants::committed_log(recorded.term))?;
+    let expected_log_ref = crate::codec::canonical_hash(&super::invariants::committed_log(recorded.term))?;
     let acknowledgers = fresh
         .replicas
         .iter()
@@ -202,7 +201,7 @@ pub(super) fn final_quorum_evidence(
 pub(super) fn false_quorum_denied(
     launcher: &super::super::peer::Launcher,
     directory: &std::path::Path,
-) -> crate::error::Result<super::super::Evidence> {
+) -> crate::failures::Result<super::super::Evidence> {
     let mut evidence = super::super::Evidence::default();
     let fresh = super::lifecycle::fresh_phase(launcher, directory)?;
     let recorded = super::invariants::check_fresh(&mut evidence, &fresh)?;
@@ -216,8 +215,8 @@ pub(super) fn false_quorum_denied(
         let result = crate::fabric_consistency::raft::validate_replica_quorum(&tampered);
         evidence.check(name, result.is_err());
         if let Err(error) = &result {
-            evidence.runtime(crate::preserves_rail::record("qualification-live-raft-false-quorum-v1", vec![
-                crate::preserves_rail::string(name),
+            evidence.runtime(crate::codec::record("qualification-live-raft-false-quorum-v1", vec![
+                crate::codec::string(name),
                 super::super::error_class(error),
             ]));
         }

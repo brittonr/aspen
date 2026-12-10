@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use molten::error::Result;
+use molten::failures::Result;
 use molten::world_promotion::RetryPlanInput;
 use molten::world_promotion::plan_retry_for_reservation;
 use molten::world_promotion::read_promotion_grant;

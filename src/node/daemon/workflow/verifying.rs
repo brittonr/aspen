@@ -2,9 +2,9 @@
 
 pub fn verify_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleVerify> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleVerify> {
     validate_live_workflow_bundle_verify_input(input)?;
-    let bundle_ref = crate::preserves_rail::canonical_hash(input.bundle_value)?;
+    let bundle_ref = crate::codec::canonical_hash(input.bundle_value)?;
     let expected = live_workflow_bundle_expected_input_from_verify(input);
     let parsed = super::manifests::parse_control_live_workflow_bundle(input.bundle_value);
     let (ticket_ref, peer_admission_ref, authority_grant_ref, receipt_refs, diagnostics) = match parsed {
@@ -40,7 +40,7 @@ pub fn verify_control_live_workflow_bundle(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleVerify {
         bundle_ref,
         ticket_ref,
@@ -56,7 +56,7 @@ pub fn verify_control_live_workflow_bundle(
 
 pub fn gate_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleGateInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleGate> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleGate> {
     let verify_input = live_workflow_bundle_verify_input_from_gate(input);
     let verified = verify_control_live_workflow_bundle(&verify_input)?;
     let expected = live_workflow_bundle_expected_input_from_verify(&verify_input);
@@ -73,7 +73,7 @@ pub fn gate_control_live_workflow_bundle(
                 Some(receipt.receipt_ref)
             }
             Err(error) => {
-                let receipt_ref = crate::preserves_rail::canonical_hash(value)?;
+                let receipt_ref = crate::codec::canonical_hash(value)?;
                 diagnostics
                     .push(format!("node control live workflow bundle gate verify receipt parse failed: {error}"));
                 Some(receipt_ref)
@@ -102,7 +102,7 @@ pub fn gate_control_live_workflow_bundle(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleGate {
         bundle_ref: verified.bundle_ref,
         verify_receipt_ref,
@@ -120,7 +120,7 @@ pub fn gate_control_live_workflow_bundle(
 
 pub(super) fn validate_live_workflow_bundle_verify_input(
     input: &super::bundling::ControlLiveWorkflowBundleVerifyInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(node) = input.expected_node {
         super::storage::validate_node_id(node)?;
     }

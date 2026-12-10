@@ -5,7 +5,7 @@ pub(super) const STOP_MARKER_OBSERVED: &str = "node control service stop marker 
 
 pub(super) fn run_service_ticks(
     input: super::serving::ServiceTickInput<'_>,
-) -> crate::error::Result<super::serving::ServiceRunParts> {
+) -> crate::failures::Result<super::serving::ServiceRunParts> {
     let mut run = super::serving::ServiceRunParts {
         heartbeat_receipt_refs: Vec::with_capacity(input.tick_capacity),
         ingress_receipt_refs: Vec::with_capacity(input.event_capacity),
@@ -98,7 +98,7 @@ fn run_service_tick(
     input: &super::serving::ServiceTickInput<'_>,
     run: &mut super::serving::ServiceRunParts,
     tick: u64,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     write_service_heartbeat(input, run, tick)?;
     if deliver_service_ingress(input, run)? {
         return Ok(true);
@@ -110,7 +110,7 @@ fn write_service_heartbeat(
     input: &super::serving::ServiceTickInput<'_>,
     run: &mut super::serving::ServiceRunParts,
     tick: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let heartbeat_value =
         super::services::service_heartbeat_receipt_value(&super::services::ServiceHeartbeatValueInput {
             startup_receipt_ref: input.startup_receipt_ref,
@@ -121,7 +121,7 @@ fn write_service_heartbeat(
             processed_count: run.processed_request_refs.len() as u64,
             diagnostics: &run.diagnostics,
         })?;
-    let heartbeat_ref = crate::preserves_rail::canonical_hash(&heartbeat_value)?;
+    let heartbeat_ref = crate::codec::canonical_hash(&heartbeat_value)?;
     super::storage::write_preserves(
         input.state_root,
         &super::paths::control_service_heartbeat_path(&heartbeat_ref)?,
@@ -135,7 +135,7 @@ fn write_service_heartbeat(
 fn deliver_service_ingress(
     input: &super::serving::ServiceTickInput<'_>,
     run: &mut super::serving::ServiceRunParts,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let envelope_refs = match pending_ingress_envelope_refs(input.state_root, input.topic) {
         Ok(envelope_refs) => envelope_refs,
         Err(error) => {
@@ -173,7 +173,7 @@ fn deliver_service_ingress(
 fn process_service_loop(
     input: &super::serving::ServiceTickInput<'_>,
     run: &mut super::serving::ServiceRunParts,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let lock_path = crate::node_state::RelativePath::parse(super::settings::CONTROL_LOCK_FILE)?;
     if !input.state_root.try_exists(&lock_path)? {
         super::tracking::note_service_shutdown_observation(input, run);
@@ -209,12 +209,12 @@ fn process_service_loop(
 fn pending_ingress_envelope_refs(
     state_root: &crate::node_state::DirectoryRoot,
     topic_name: &str,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let ingress = state_root.control_ingress()?;
     let topic = ingress.open_subdir(&crate::node_state::RelativePath::parse(topic_name)?)?;
     let entries = topic.list_entries()?;
     if entries.len() > super::settings::MAX_PENDING_CONTROL_REQUESTS {
-        return Err(crate::error::Failure::invalid_harness("node control ingress pending envelope bound exceeded"));
+        return Err(crate::failures::Failure::invalid_harness("node control ingress pending envelope bound exceeded"));
     }
     let mut envelope_refs = Vec::with_capacity(entries.len());
     for entry in entries {
@@ -240,7 +240,7 @@ pub(super) fn has_pending_service_work(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
     undelivered: &[String],
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if pending_ingress_envelope_refs(state_root, topic)?
         .iter()
         .any(|envelope_ref| !undelivered.contains(envelope_ref))

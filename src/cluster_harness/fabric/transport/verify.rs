@@ -74,7 +74,7 @@ pub(super) fn parent_run_value(
     artifacts: RunArtifacts<'_>,
     input: &DistinctProcessTransportEvidenceInput,
     assessment: &DistinctProcessTransportAssessment,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let RunArtifacts {
         listener_start,
         client_start,
@@ -83,10 +83,10 @@ pub(super) fn parent_run_value(
         cleanup,
     } = artifacts;
     if listener.handoff_ref != client.handoff_ref {
-        return Err(crate::error::Failure::invalid_harness("participant handoff refs do not match"));
+        return Err(crate::failures::Failure::invalid_harness("participant handoff refs do not match"));
     }
     if listener.drain_reason == NOT_APPLICABLE || client.drain_reason != NOT_APPLICABLE {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "participant drain reason does not match its listener/client role",
         ));
     }
@@ -95,28 +95,28 @@ pub(super) fn parent_run_value(
     } else {
         DENY_DECISION
     };
-    Ok(crate::preserves_rail::record("fabric-transport-distinct-process-run-v1", vec![
-        crate::preserves_rail::string(RUN_SCHEMA),
-        crate::preserves_rail::string(decision),
-        crate::preserves_rail::string(&listener_start.artifact_ref),
-        crate::preserves_rail::string(&client_start.artifact_ref),
-        crate::preserves_rail::string(&listener.artifact_ref),
-        crate::preserves_rail::string(&client.artifact_ref),
-        crate::preserves_rail::string(&cleanup.artifact_ref),
-        crate::preserves_rail::string(&listener.handoff_ref),
-        crate::preserves_rail::string(&listener.descriptor_ref),
-        crate::preserves_rail::string(&listener.profile_id),
-        crate::preserves_rail::string(&listener.protocol_id),
-        crate::preserves_rail::string(&listener.alpn),
-        crate::preserves_rail::string(&listener.service_id),
-        crate::preserves_rail::u64_value(listener.generation),
-        crate::preserves_rail::string(&listener.request_ref),
-        crate::preserves_rail::string(&listener.payload_ref),
-        crate::preserves_rail::string(&listener.acknowledgement_ref),
-        crate::preserves_rail::u64_value(input.accepted_sessions),
-        crate::preserves_rail::u64_value(input.max_sessions),
-        crate::preserves_rail::u64_value(input.exchanged_bytes),
-        crate::preserves_rail::u64_value(input.max_frame_bytes),
+    Ok(crate::codec::record("fabric-transport-distinct-process-run-v1", vec![
+        crate::codec::string(RUN_SCHEMA),
+        crate::codec::string(decision),
+        crate::codec::string(&listener_start.artifact_ref),
+        crate::codec::string(&client_start.artifact_ref),
+        crate::codec::string(&listener.artifact_ref),
+        crate::codec::string(&client.artifact_ref),
+        crate::codec::string(&cleanup.artifact_ref),
+        crate::codec::string(&listener.handoff_ref),
+        crate::codec::string(&listener.descriptor_ref),
+        crate::codec::string(&listener.profile_id),
+        crate::codec::string(&listener.protocol_id),
+        crate::codec::string(&listener.alpn),
+        crate::codec::string(&listener.service_id),
+        crate::codec::u64_value(listener.generation),
+        crate::codec::string(&listener.request_ref),
+        crate::codec::string(&listener.payload_ref),
+        crate::codec::string(&listener.acknowledgement_ref),
+        crate::codec::u64_value(input.accepted_sessions),
+        crate::codec::u64_value(input.max_sessions),
+        crate::codec::u64_value(input.exchanged_bytes),
+        crate::codec::u64_value(input.max_frame_bytes),
         strings_value(REQUIRED_TRANSPORT_NON_CLAIMS.iter().map(|claim| claim.as_str())),
         strings_value(assessment.issues.iter().map(|issue| issue.code())),
         checks(&[
@@ -136,11 +136,11 @@ pub(super) fn verification_value(
     parent_ref: &str,
     diagnostics: &[String],
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("fabric-transport-distinct-process-verification-v1", vec![
-        crate::preserves_rail::string(VERIFICATION_SCHEMA),
-        crate::preserves_rail::string(decision),
-        crate::preserves_rail::string(index_ref),
-        crate::preserves_rail::string(parent_ref),
+    crate::codec::record("fabric-transport-distinct-process-verification-v1", vec![
+        crate::codec::string(VERIFICATION_SCHEMA),
+        crate::codec::string(decision),
+        crate::codec::string(index_ref),
+        crate::codec::string(parent_ref),
         strings_value(diagnostics.iter().map(String::as_str)),
         checks(&[
             "offline-canonical-artifact-verification",
@@ -151,11 +151,11 @@ pub(super) fn verification_value(
 }
 
 pub(super) fn failure_value(error_ref: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("fabric-transport-distinct-process-failure-v1", vec![
-        crate::preserves_rail::string("molten.fabric.transport.distinct-process-failure.v1"),
-        crate::preserves_rail::string(DENY_DECISION),
-        crate::preserves_rail::string("execution-error"),
-        crate::preserves_rail::string(error_ref),
+    crate::codec::record("fabric-transport-distinct-process-failure-v1", vec![
+        crate::codec::string("molten.fabric.transport.distinct-process-failure.v1"),
+        crate::codec::string(DENY_DECISION),
+        crate::codec::string("execution-error"),
+        crate::codec::string(error_ref),
         strings_value(REQUIRED_TRANSPORT_NON_CLAIMS.iter().map(|claim| claim.as_str())),
         checks(&[
             "raw-error-excluded",
@@ -166,7 +166,7 @@ pub(super) fn failure_value(error_ref: &str) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn read_participant(path: &std::path::Path) -> crate::error::Result<ParticipantArtifact> {
+pub(super) fn read_participant(path: &std::path::Path) -> crate::failures::Result<ParticipantArtifact> {
     let value = read_preserves(path)?;
     let fields = simple_record(&value, "fabric-transport-participant-terminal-v1", PARTICIPANT_FIELD_COUNT)?;
     let mut fields = fields.as_slice().iter();
@@ -194,7 +194,7 @@ pub(super) fn read_participant(path: &std::path::Path) -> crate::error::Result<P
     let drain_reason = required_string(next(&mut fields, "drain reason")?, "drain reason")?;
     let _non_claims = next(&mut fields, "non-claims")?;
     let _checks = next(&mut fields, "checks")?;
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(ParticipantArtifact {
         role,
         invocation_ref,
@@ -221,7 +221,7 @@ pub(super) fn read_participant(path: &std::path::Path) -> crate::error::Result<P
     })
 }
 
-pub(super) fn read_start(path: &std::path::Path) -> crate::error::Result<StartArtifact> {
+pub(super) fn read_start(path: &std::path::Path) -> crate::failures::Result<StartArtifact> {
     let value = read_preserves(path)?;
     let fields = simple_record(&value, "fabric-transport-child-start-v1", START_FIELD_COUNT)?;
     let mut fields = fields.as_slice().iter();
@@ -231,7 +231,7 @@ pub(super) fn read_start(path: &std::path::Path) -> crate::error::Result<StartAr
     let command_profile_ref = required_ref(next(&mut fields, "command profile")?, "command profile")?;
     let is_parent_observed = required_bool(next(&mut fields, "parent observed")?, "parent observed")?;
     let _checks = next(&mut fields, "start checks")?;
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(StartArtifact {
         role,
         invocation_ref,
@@ -242,7 +242,7 @@ pub(super) fn read_start(path: &std::path::Path) -> crate::error::Result<StartAr
     })
 }
 
-pub(super) fn read_cleanup(path: &std::path::Path) -> crate::error::Result<CleanupArtifact> {
+pub(super) fn read_cleanup(path: &std::path::Path) -> crate::failures::Result<CleanupArtifact> {
     let value = read_preserves(path)?;
     let fields = simple_record(&value, "fabric-transport-distinct-cleanup-v1", CLEANUP_FIELD_COUNT)?;
     let mut fields = fields.as_slice().iter();
@@ -255,7 +255,7 @@ pub(super) fn read_cleanup(path: &std::path::Path) -> crate::error::Result<Clean
     let is_client_exited = required_bool(next(&mut fields, "client exited")?, "client exited")?;
     let is_no_orphans = required_bool(next(&mut fields, "no orphans")?, "no orphans")?;
     let _checks = next(&mut fields, "cleanup checks")?;
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(CleanupArtifact {
         listener_terminal_ref,
         client_terminal_ref,
@@ -269,20 +269,20 @@ pub(super) fn read_cleanup(path: &std::path::Path) -> crate::error::Result<Clean
     })
 }
 
-pub(super) fn read_endpoint_handoff(path: &std::path::Path) -> crate::error::Result<Endpoint> {
+pub(super) fn read_endpoint_handoff(path: &std::path::Path) -> crate::failures::Result<Endpoint> {
     parse_endpoint(&read_preserves(path)?)
 }
 
-pub(super) fn read_preserves(path: &std::path::Path) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn read_preserves(path: &std::path::Path) -> crate::failures::Result<preserves::IOValue> {
     ensure_regular_file(path)?;
-    let bytes = std::fs::read(path).map_err(crate::error::Failure::from)?;
-    crate::preserves_rail::parse_canonical_bytes(&bytes)
+    let bytes = std::fs::read(path).map_err(crate::failures::Failure::from)?;
+    crate::codec::parse_canonical_bytes(&bytes)
 }
 
-pub(super) fn write_preserves(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
+pub(super) fn write_preserves(path: &std::path::Path, value: &preserves::IOValue) -> crate::failures::Result<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     }
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
-    std::fs::write(path, bytes).map_err(crate::error::Failure::from)
+    let bytes = crate::codec::canonical_bytes(value)?;
+    std::fs::write(path, bytes).map_err(crate::failures::Failure::from)
 }

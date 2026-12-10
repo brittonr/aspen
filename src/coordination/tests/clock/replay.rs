@@ -96,7 +96,7 @@ fn clock_transition_accepts_only_a_live_clock_and_repeated_recreation_never_exte
 fn production_constructors_accept_only_live_clocks() {
     // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
     let manifest = coordination_fixture_manifest_value().expect("manifest");
-    let control_group = crate::raft_control_plane::control_registry_fixture_manifest_value().expect("group");
+    let control_group = crate::quorum::control_registry_fixture_manifest_value().expect("group");
     let error = new_coordination_runtime(&manifest, CoordinationClock::fixture(0)).expect_err("fixture clock denied");
     assert!(error.to_string().contains("only a live node monotonic clock"), "{error}");
     let frozen = CoordinationClock::fixture_on_basis(fixture_ref("frozen-production-clock"), 0).expect("frozen clock");

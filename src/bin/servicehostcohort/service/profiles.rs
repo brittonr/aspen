@@ -6,15 +6,15 @@ pub(in crate::authoring) struct Selected {
     pub resource_ref: String,
 }
 
-pub(super) fn build(source: &super::super::source::Prepared) -> molten::error::Result<Selected> {
+pub(super) fn build(source: &super::super::source::Prepared) -> molten::failures::Result<Selected> {
     let execution = execution_descriptor(source, execution_declaration(source)?);
     let admitted = molten::fabric_execution::admit_profile(&execution)?;
     super::super::source::retain(&source.root, &admitted.value)?;
     let transport_ref =
         super::super::source::record(&source.root, "native-materialized-local-transport-profile-v2", vec![
-            molten::preserves_rail::string(molten::system_extension::NATIVE_ALPN),
-            molten::preserves_rail::string(molten::system_extension::NATIVE_FRAMING),
-            molten::preserves_rail::string("local-callback-standard-input-output-not-network-availability"),
+            molten::codec::string(molten::system_extension::NATIVE_ALPN),
+            molten::codec::string(molten::system_extension::NATIVE_FRAMING),
+            molten::codec::string("local-callback-standard-input-output-not-network-availability"),
         ])?;
     let native_ref = native_declaration(source, &admitted.profile_ref, &transport_ref)?;
     let native = molten::system_extension::NativeHostProfile {
@@ -47,12 +47,12 @@ pub(super) fn build(source: &super::super::source::Prepared) -> molten::error::R
         queue_units: 64,
     };
     let resource_ref = super::super::source::record(&source.root, "experimental-native-resource-envelope-v1", vec![
-        molten::preserves_rail::u64_value(resources.memory_bytes),
-        molten::preserves_rail::u64_value(resources.storage_bytes),
-        molten::preserves_rail::u64_value(resources.diagnostic_bytes),
-        molten::preserves_rail::u64_value(resources.logical_deadline_ticks),
-        molten::preserves_rail::u64_value(resources.concurrency_units),
-        molten::preserves_rail::u64_value(resources.queue_units),
+        molten::codec::u64_value(resources.memory_bytes),
+        molten::codec::u64_value(resources.storage_bytes),
+        molten::codec::u64_value(resources.diagnostic_bytes),
+        molten::codec::u64_value(resources.logical_deadline_ticks),
+        molten::codec::u64_value(resources.concurrency_units),
+        molten::codec::u64_value(resources.queue_units),
     ])?;
     Ok(Selected {
         execution,
@@ -97,39 +97,39 @@ fn execution_descriptor(
     }
 }
 
-fn execution_declaration(source: &super::super::source::Prepared) -> molten::error::Result<String> {
+fn execution_declaration(source: &super::super::source::Prepared) -> molten::failures::Result<String> {
     super::super::source::record(&source.root, "experimental-bounded-process-profile-v1", vec![
-        molten::preserves_rail::string(molten::fabric_execution::EXECUTION_PROFILE_SCHEMA),
-        molten::preserves_rail::string("native-callback-live-v1"),
-        molten::preserves_rail::string(molten::fabric_execution::ExecutionProfileKind::LiveBoundedProcess.as_str()),
-        molten::preserves_rail::string(molten::fabric_execution::ExecutionPlatform::UnixProcessGroup.as_str()),
-        molten::preserves_rail::string(molten::fabric_execution::ExecutionTerminationScope::ProcessGroup.as_str()),
-        molten::preserves_rail::string(molten::fabric_execution::BOUNDED_EXEC_REPOSITORY),
-        molten::preserves_rail::string(molten::fabric_execution::BOUNDED_EXEC_REVISION),
-        molten::preserves_rail::string(molten::fabric_execution::BOUNDED_EXEC_LICENSE),
-        molten::preserves_rail::string(molten::fabric_execution::BOUNDED_EXEC_PACKAGE),
-        molten::preserves_rail::sequence(
+        molten::codec::string(molten::fabric_execution::EXECUTION_PROFILE_SCHEMA),
+        molten::codec::string("native-callback-live-v1"),
+        molten::codec::string(molten::fabric_execution::ExecutionProfileKind::LiveBoundedProcess.as_str()),
+        molten::codec::string(molten::fabric_execution::ExecutionPlatform::UnixProcessGroup.as_str()),
+        molten::codec::string(molten::fabric_execution::ExecutionTerminationScope::ProcessGroup.as_str()),
+        molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_REPOSITORY),
+        molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_REVISION),
+        molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_LICENSE),
+        molten::codec::string(molten::fabric_execution::BOUNDED_EXEC_PACKAGE),
+        molten::codec::sequence(
             [
                 5000_u64, 1_048_576, 1_048_576, 1_048_576, 5, 1000, 16, 4096, 16, 128, 4096, 1, 64,
             ]
             .into_iter()
-            .map(molten::preserves_rail::u64_value)
+            .map(molten::codec::u64_value)
             .collect(),
         ),
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-        molten::preserves_rail::sequence(
+        molten::codec::string(&source.validation.selected_output_validation_ref),
+        molten::codec::sequence(
             molten::fabric::REQUIRED_FABRIC_NON_CLAIMS
                 .iter()
-                .map(|claim| molten::preserves_rail::string(claim.as_str()))
+                .map(|claim| molten::codec::string(claim.as_str()))
                 .collect(),
         ),
-        molten::preserves_rail::sequence(
+        molten::codec::sequence(
             molten::fabric_execution::REQUIRED_EXECUTION_NON_CLAIMS
                 .iter()
-                .map(|claim| molten::preserves_rail::string(claim.as_str()))
+                .map(|claim| molten::codec::string(claim.as_str()))
                 .collect(),
         ),
-        molten::preserves_rail::string("source-conformance-evidence-only-no-runtime-conformance-run-claimed"),
+        molten::codec::string("source-conformance-evidence-only-no-runtime-conformance-run-claimed"),
     ])
 }
 
@@ -137,26 +137,26 @@ fn native_declaration(
     source: &super::super::source::Prepared,
     execution: &str,
     transport: &str,
-) -> molten::error::Result<String> {
+) -> molten::failures::Result<String> {
     super::super::source::record(&source.root, "experimental-native-host-profile-v1", vec![
-        molten::preserves_rail::string(molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA),
-        molten::preserves_rail::string("native-host-local-pilot-v2"),
-        molten::preserves_rail::string(execution),
-        molten::preserves_rail::string(transport),
-        molten::preserves_rail::string(molten::system_extension::NATIVE_ALPN),
-        molten::preserves_rail::string(molten::system_extension::NATIVE_FRAMING),
-        molten::preserves_rail::sequence(
+        molten::codec::string(molten::system_extension::NATIVE_HOST_PROFILE_SCHEMA),
+        molten::codec::string("native-host-local-pilot-v2"),
+        molten::codec::string(execution),
+        molten::codec::string(transport),
+        molten::codec::string(molten::system_extension::NATIVE_ALPN),
+        molten::codec::string(molten::system_extension::NATIVE_FRAMING),
+        molten::codec::sequence(
             [1_048_576_u64, 1_048_576, 1_048_576, 262_144, 3, 128, 16, 16, 128]
                 .into_iter()
-                .map(molten::preserves_rail::u64_value)
+                .map(molten::codec::u64_value)
                 .collect(),
         ),
-        molten::preserves_rail::bool_value(true),
-        molten::preserves_rail::bool_value(true),
-        molten::preserves_rail::sequence(
+        molten::codec::bool_value(true),
+        molten::codec::bool_value(true),
+        molten::codec::sequence(
             molten::system_extension::REQUIRED_NATIVE_HOST_NON_CLAIMS
                 .iter()
-                .map(|claim| molten::preserves_rail::string(claim.as_str()))
+                .map(|claim| molten::codec::string(claim.as_str()))
                 .collect(),
         ),
     ])

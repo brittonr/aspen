@@ -20,16 +20,16 @@ fn g_u64(value: u64) -> Packed {
     molten_preserves_core::build::u64_value(value)
 }
 
-fn canonical_hash(value: &Packed) -> crate::error::Result<String> {
+fn canonical_hash(value: &Packed) -> crate::failures::Result<String> {
     Ok(molten_preserves_core::build::canonical_hash(value))
 }
 
 fn fixture_ref(label: &str) -> String {
-    molten_coordination_core::fixture::fixture_ref(label)
+    molten_coordination_core::scripted::fixture_ref(label)
 }
 
-fn snapshot_from_state(state: &CoordinationState) -> crate::error::Result<CoordinationStateSnapshot> {
-    molten_coordination_core::snapshot::snapshot_from_state(state).map_err(crate::error::Failure::from_kernel)
+fn snapshot_from_state(state: &CoordinationState) -> crate::failures::Result<CoordinationStateSnapshot> {
+    molten_coordination_core::capture::snapshot_from_state(state).map_err(crate::failures::Failure::from_kernel)
 }
 
 fn digest(refs: &[String]) -> String {
@@ -57,14 +57,14 @@ impl Scenario {
         let auth = vec![fixture_ref("golden-authority")];
         let resources = vec![fixture_ref("golden-resource")];
         let policies = vec![fixture_ref("golden-policy")];
-        let refs = molten_coordination_core::fixture::CoordinationRefSlices {
+        let refs = molten_coordination_core::scripted::CoordinationRefSlices {
             authority_refs: &auth,
             resource_refs: &resources,
             policy_refs: &policies,
         };
         let sequence = self.next_sequence;
         self.next_sequence += 1;
-        molten_coordination_core::fixture::fixture_request(molten_coordination_core::fixture::FixtureRequestInput {
+        molten_coordination_core::scripted::fixture_request(molten_coordination_core::scripted::FixtureRequestInput {
             service,
             operation,
             key,
@@ -187,7 +187,7 @@ fn batch_steps(scenario: &mut Scenario) {
 fn clock_transition_steps(scenario: &mut Scenario) {
     let auth = vec![fixture_ref("golden-clock-authority")];
     let next = CoordinationClock::fixture_on_basis(fixture_ref("golden-next-basis"), 7).expect("next clock");
-    let reading = molten_coordination_core::time::SharedClockReading {
+    let reading = molten_coordination_core::chronology::SharedClockReading {
         retiring_ticks: 110,
         next_ticks: 7,
     };

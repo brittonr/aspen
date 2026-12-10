@@ -111,9 +111,9 @@ fn gatekeeper_refuses_live_ref_for_other_principal_or_stale_key() {
 fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
     RuntimeAssertion {
         actor: "authority".to_string(),
-        value: crate::runtime::runtime_value(&crate::preserves_rail::record("authority-bound-assertion", vec![
-            crate::preserves_rail::record("authority", vec![crate::preserves_rail::string(authority_ref)]),
-            crate::preserves_rail::record("value", vec![crate::preserves_rail::string("visible")]),
+        value: crate::engine::runtime_value(&crate::codec::record("authority-bound-assertion", vec![
+            crate::codec::record("authority", vec![crate::codec::string(authority_ref)]),
+            crate::codec::record("value", vec![crate::codec::string("visible")]),
         ]))
         .expect("assertion value"),
         facet: None,
@@ -138,11 +138,7 @@ fn cleanup_waits_for_revocation_effective_time() {
     let (early, early_receipt) = cleanup_for_revocation(&assertions, &revocation, 9).expect("early cleanup");
     assert_eq!(early.len(), 1, "future-dated revocation must not remove grants early");
     assert_eq!(early_receipt.decision, "fail");
-    assert!(
-        crate::preserves_rail::to_text(&early_receipt.value)
-            .expect("text")
-            .contains("revocation-not-yet-effective")
-    );
+    assert!(crate::codec::to_text(&early_receipt.value).expect("text").contains("revocation-not-yet-effective"));
     let (effective, receipt) = cleanup_for_revocation(&assertions, &revocation, 10).expect("effective cleanup");
     assert!(effective.is_empty());
     assert_eq!(receipt.decision, "pass");
@@ -167,11 +163,7 @@ fn cleanup_honors_revocation_target_kind() {
     };
     let (kept, receipt) = cleanup_for_revocation(&assertions, &revocation_of_kind("key"), 1).expect("key kind");
     assert_eq!(kept.len(), 1, "a key revocation must not remove a context-bound assertion by ref coincidence");
-    assert!(
-        crate::preserves_rail::to_text(&receipt.value)
-            .expect("text")
-            .contains("target-kind-not-assertion-bound")
-    );
+    assert!(crate::codec::to_text(&receipt.value).expect("text").contains("target-kind-not-assertion-bound"));
     let (removed, _) =
         cleanup_for_revocation(&assertions, &revocation_of_kind("authority-context"), 1).expect("context kind");
     assert!(removed.is_empty());

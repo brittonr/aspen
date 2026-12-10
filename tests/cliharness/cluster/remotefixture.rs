@@ -29,7 +29,7 @@ impl RecordedCliFixture {
             assert_success(&output, "initialize actual recorded-session node");
         }
         let transport = workspace.join("transport");
-        let reference = molten::remote_dataspace::store_content_blob(&transport, b"actual recorded CLI content")?;
+        let reference = molten::meshspace::store_content_blob(&transport, b"actual recorded CLI content")?;
         let introduction = workspace.join("introduction.preserves");
         let message = workspace.join("message.preserves");
         std::fs::write(&introduction, format!("<ready \"{reference}\">"))?;

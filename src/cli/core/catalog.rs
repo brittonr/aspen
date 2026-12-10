@@ -12,6 +12,6 @@ mod ops;
 
 pub(crate) type Command = command::Command;
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     ops::run(command)
 }

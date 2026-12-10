@@ -96,7 +96,7 @@ pub struct Authority {
 }
 
 impl AuthorityPort for Authority {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<AuthorityObservation> {
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<AuthorityObservation> {
         self.events.borrow_mut().push("authority");
         Ok(AuthorityObservation {
             observation_ref: digest('b'),
@@ -114,7 +114,7 @@ pub struct Identity {
 }
 
 impl IdentityPort for Identity {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<IdentityObservation> {
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<IdentityObservation> {
         self.events.borrow_mut().push("identity");
         Ok(IdentityObservation {
             observation_ref: digest('c'),
@@ -133,7 +133,7 @@ pub struct Membership {
 }
 
 impl MembershipPort for Membership {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<MembershipObservation> {
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<MembershipObservation> {
         self.events.borrow_mut().push("membership");
         Ok(MembershipObservation {
             observation_ref: digest('d'),
@@ -151,7 +151,7 @@ pub struct Placement {
 }
 
 impl PlacementPort for Placement {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<PlacementObservation> {
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<PlacementObservation> {
         self.events.borrow_mut().push("placement");
         Ok(PlacementObservation {
             observation_ref: digest('e'),
@@ -167,7 +167,7 @@ pub struct Clock {
 }
 
 impl TimePort for Clock {
-    fn observe(&mut self, _manifest: &Manifest) -> crate::error::Result<TimeObservation> {
+    fn observe(&mut self, _manifest: &Manifest) -> crate::failures::Result<TimeObservation> {
         self.events.borrow_mut().push("time");
         Ok(TimeObservation {
             observation_ref: digest('f'),
@@ -182,7 +182,7 @@ pub struct Resources {
 }
 
 impl ResourcePort for Resources {
-    fn reserve(&mut self, plan: &Plan) -> crate::error::Result<ResourceObservation> {
+    fn reserve(&mut self, plan: &Plan) -> crate::failures::Result<ResourceObservation> {
         self.events.borrow_mut().push("resources");
         Ok(ResourceObservation {
             reservation_ref: digest('0'),

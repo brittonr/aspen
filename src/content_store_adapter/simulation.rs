@@ -44,9 +44,9 @@ pub struct SimulatedStreamInput<'a> {
 
 // r[impl molten.content_store_adapter.partial_state]
 // r[impl molten.content_store_adapter.live_sim_conformance]
-pub fn execute_simulated_stream(input: SimulatedStreamInput<'_>) -> crate::error::Result<ModelExecution> {
+pub fn execute_simulated_stream(input: SimulatedStreamInput<'_>) -> crate::failures::Result<ModelExecution> {
     if matches!(input.fault, Some(Fault::TornPutAt(_) | Fault::MultipartAbortAt(_))) {
-        return Err(crate::error::Failure::invalid_harness("put-only fault requires the put simulator"));
+        return Err(crate::failures::Failure::invalid_harness("put-only fault requires the put simulator"));
     }
     let state = match begin_simulated_state(input)? {
         std::ops::ControlFlow::Continue(state) => state,
@@ -58,7 +58,7 @@ pub fn execute_simulated_stream(input: SimulatedStreamInput<'_>) -> crate::error
 fn observe_simulated_chunks(
     input: SimulatedStreamInput<'_>,
     mut state: ContentPartialState,
-) -> crate::error::Result<ModelExecution> {
+) -> crate::failures::Result<ModelExecution> {
     let profile = input.profile;
     let manifest = input.manifest;
     let fault = input.fault;
@@ -119,7 +119,7 @@ fn observed_stream_event(
     descriptor: &ContentChunkDescriptor,
     observation: &ContentChunkObservation,
     terminal: ContentTerminal,
-) -> crate::error::Result<Artifact<ContentEvent>> {
+) -> crate::failures::Result<Artifact<ContentEvent>> {
     bind_event(
         input.profile,
         &event(EventInput {
@@ -138,7 +138,7 @@ fn observed_stream_event(
 /// latency fault past the command deadline.
 pub(super) fn begin_simulated_state(
     input: SimulatedStreamInput<'_>,
-) -> crate::error::Result<std::ops::ControlFlow<ModelExecution, ContentPartialState>> {
+) -> crate::failures::Result<std::ops::ControlFlow<ModelExecution, ContentPartialState>> {
     let SimulatedStreamInput {
         profile,
         manifest,
@@ -149,19 +149,19 @@ pub(super) fn begin_simulated_state(
         ..
     } = input;
     if profile.class != ContentAdapterClass::DeterministicSimulation {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "simulation execution requires deterministic simulation profile",
         ));
     }
     let preflight = preflight_content_operation(profile, manifest, command, 0, 0);
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "simulation preflight denied: {:?}",
             preflight.issues
         )));
     }
     let state = begin_partial_state(profile, manifest, command, generation, retained).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("simulation partial state denied: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("simulation partial state denied: {issues:?}"))
     })?;
     if fault == Some(Fault::CapacityExceeded) {
         let state = classify_content_failure(profile, &state, ContentFailure::Overload, UNACKNOWLEDGED_PUT)
@@ -172,7 +172,7 @@ pub(super) fn begin_simulated_state(
         let completion_tick = command
             .submitted_tick
             .checked_add(latency)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("simulation latency overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("simulation latency overflow"))?;
         if completion_tick > command.deadline_tick {
             let state = classify_content_failure(profile, &state, ContentFailure::Timeout, UNACKNOWLEDGED_PUT)
                 .map_err(transition_error)?;
@@ -189,7 +189,7 @@ pub(super) fn terminal_stream_event(
     state: &ContentPartialState,
     chunk_ref: Option<String>,
     failure: Option<ContentFailure>,
-) -> crate::error::Result<Artifact<ContentEvent>> {
+) -> crate::failures::Result<Artifact<ContentEvent>> {
     bind_event(
         input.profile,
         &event(EventInput {
@@ -210,7 +210,7 @@ pub(super) fn simulated_chunk_observation<'a>(
     input: SimulatedStreamInput<'a>,
     descriptor: &ContentChunkDescriptor,
     state: &ContentPartialState,
-) -> crate::error::Result<(&'a Vec<u8>, ContentChunkObservation)> {
+) -> crate::failures::Result<(&'a Vec<u8>, ContentChunkObservation)> {
     let SimulatedStreamInput {
         manifest,
         command,
@@ -219,15 +219,15 @@ pub(super) fn simulated_chunk_observation<'a>(
         ..
     } = input;
     let bytes = chunks.get(&descriptor.chunk_ref).ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("simulation lacks chunk {}", descriptor.chunk_ref))
+        crate::failures::Failure::invalid_harness(format!("simulation lacks chunk {}", descriptor.chunk_ref))
     })?;
     let manifest_chunk_size = usize::try_from(manifest.chunk_size)
-        .map_err(|_| crate::error::Failure::invalid_harness("simulation chunk size does not fit usize"))?;
-    let mut observed_ref = crate::chunk_store::hash_chunk(bytes, manifest_chunk_size);
+        .map_err(|_| crate::failures::Failure::invalid_harness("simulation chunk size does not fit usize"))?;
+    let mut observed_ref = crate::blocks::hash_chunk(bytes, manifest_chunk_size);
     let mut observed_length = u64::try_from(bytes.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("simulation chunk length does not fit u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("simulation chunk length does not fit u64"))?;
     if fault == Some(Fault::CorruptAt(descriptor.position)) {
-        observed_ref = crate::preserves_rail::content_ref_from_bytes(b"deterministic-corruption");
+        observed_ref = crate::codec::content_ref_from_bytes(b"deterministic-corruption");
     }
     if fault == Some(Fault::TruncateAt(descriptor.position)) {
         observed_length = observed_length.saturating_sub(1);
@@ -249,7 +249,7 @@ fn terminal_execution(
     manifest: &ContentManifestDescriptor,
     command: &ContentCommand,
     state: ContentPartialState,
-) -> crate::error::Result<ModelExecution> {
+) -> crate::failures::Result<ModelExecution> {
     let event = bind_event(
         profile,
         &event(EventInput {
@@ -281,19 +281,19 @@ pub(super) fn failure_from_issues(issues: &[ContentIssue]) -> ContentFailure {
     }
 }
 
-fn terminal_sequence(state: &ContentPartialState) -> crate::error::Result<u64> {
+fn terminal_sequence(state: &ContentPartialState) -> crate::failures::Result<u64> {
     state
         .last_sequence
-        .ok_or_else(|| crate::error::Failure::invalid_harness("terminal simulation state lacks event sequence"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("terminal simulation state lacks event sequence"))
 }
 
-pub(super) fn transition_error(issue: ContentIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("simulation transition denied: {issue:?}"))
+pub(super) fn transition_error(issue: ContentIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("simulation transition denied: {issue:?}"))
 }
 
-fn next_sequence(state: &ContentPartialState) -> crate::error::Result<u64> {
+fn next_sequence(state: &ContentPartialState) -> crate::failures::Result<u64> {
     state
         .last_sequence
         .map_or(Some(0), |sequence| sequence.checked_add(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("simulation event sequence overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("simulation event sequence overflow"))
 }

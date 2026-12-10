@@ -4,7 +4,7 @@ use std::rc::Rc;
 use molten_core::dag_sync::*;
 
 use super::*;
-use crate::error::Result;
+use crate::failures::Result;
 
 mod admission;
 mod conformance;

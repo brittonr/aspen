@@ -26,7 +26,7 @@ pub(crate) struct IngressBuild {
     pub(crate) from_peer: String,
     #[arg(long)]
     pub(crate) to_node: String,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
     #[arg(long, default_value_t = 1)]
     pub(crate) sequence: u64,
@@ -51,7 +51,7 @@ pub(crate) struct IngressLiveBuild {
     pub(crate) from_peer: String,
     #[arg(long)]
     pub(crate) to_node: String,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
     #[arg(long, default_value_t = 1)]
     pub(crate) sequence: u64,
@@ -76,7 +76,7 @@ pub(crate) struct IngressLiveLoopback {
     pub(crate) from_peer: String,
     #[arg(long)]
     pub(crate) to_node: String,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
     #[arg(long, default_value_t = 1)]
     pub(crate) sequence: u64,
@@ -126,7 +126,7 @@ pub(crate) struct IngressLiveSend {
     pub(crate) transport_profile_publish_timeout_ms: Option<u64>,
     #[arg(long = "transport-profile-relay", default_value = "auto")]
     pub(crate) transport_profile_relay: String,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS)]
     pub(crate) max_attempts: u64,
     #[arg(long = "peer-bootstrap")]
     pub(crate) peer_bootstrap_refs: Vec<String>,
@@ -163,7 +163,7 @@ pub(crate) struct IngressPublish {
 pub(crate) struct IngressDeliver {
     #[arg(long)]
     pub(crate) state_root: std::path::PathBuf,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
     pub(crate) envelope_ref: String,
     #[arg(long)]

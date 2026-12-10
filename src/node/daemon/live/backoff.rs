@@ -6,10 +6,11 @@ pub(super) async fn publish_with_retries(
     receiver_addr: &iroh::EndpointAddr,
     ticket: &super::entitlements::ControlLiveTicket,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<super::sending::SendRetryOutcome> {
+) -> crate::failures::Result<super::sending::SendRetryOutcome> {
     let effective_max_attempts = super::tuning::effective_live_send_max_attempts(input);
-    let attempt_capacity = usize::try_from(effective_max_attempts)
-        .map_err(|_| crate::error::Failure::invalid_harness("node control live send attempts exceed usize capacity"))?;
+    let attempt_capacity = usize::try_from(effective_max_attempts).map_err(|_| {
+        crate::failures::Failure::invalid_harness("node control live send attempts exceed usize capacity")
+    })?;
     let mut retry_receipt_refs = Vec::with_capacity(attempt_capacity);
     let mut retry_receipt_values = Vec::with_capacity(attempt_capacity);
     let mut diagnostics = Vec::with_capacity(attempt_capacity);
@@ -40,7 +41,7 @@ pub(super) async fn publish_with_retries(
                         envelope,
                         diagnostics: &attempt_diagnostics,
                     })?;
-                let retry_ref = crate::preserves_rail::canonical_hash(&retry_value)?;
+                let retry_ref = crate::codec::canonical_hash(&retry_value)?;
                 if let Some(state_root) = state_root {
                     super::storage::write_preserves(
                         state_root,
@@ -66,7 +67,7 @@ async fn attempt_control_live_send(
     input: &super::offers::ControlLiveSendInput<'_>,
     receiver_addr: &iroh::EndpointAddr,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<std::result::Result<super::transits::ControlLiveIngressPublish, String>> {
+) -> crate::failures::Result<std::result::Result<super::transits::ControlLiveIngressPublish, String>> {
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     lookup.add_endpoint_info(receiver_addr.clone());
     let sender_endpoint = match super::endpoints::live_gossip_endpoint(&lookup, None, input.bind_addr).await {

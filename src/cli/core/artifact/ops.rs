@@ -1,4 +1,4 @@
-pub(super) fn install(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn install(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Install {
         payload,
         registry,
@@ -18,7 +18,7 @@ pub(super) fn install(command: super::Command) -> molten::error::Result<()> {
     } else {
         schema_refs
     };
-    let install = molten::artifacts::install_artifact(&registry, &molten::artifacts::ArtifactInstallInput {
+    let install = molten::objects::install_artifact(&registry, &molten::objects::ArtifactInstallInput {
         kind: kind.clone(),
         payload,
         schema_refs: schemas,
@@ -30,7 +30,7 @@ pub(super) fn install(command: super::Command) -> molten::error::Result<()> {
         capability_refs: vec![super::io::local_ref("capability", &kind)?],
     })?;
     if let Some(path) = artifact_out.as_ref() {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&install.artifact.value)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&install.artifact.value)?)?;
     }
     super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &install.receipt_value)?;
     println!(
@@ -43,17 +43,17 @@ pub(super) fn install(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn list(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn list(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::List { registry, kind } = command else {
         return dispatch_mismatch("list");
     };
-    for artifact in molten::artifacts::list_artifacts(&registry, kind.as_deref())? {
+    for artifact in molten::objects::list_artifacts(&registry, kind.as_deref())? {
         println!("{} {}", artifact.artifact_ref, artifact.kind);
     }
     Ok(())
 }
 
-pub(super) fn view(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn view(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::View {
         artifact_ref,
         registry,
@@ -63,15 +63,15 @@ pub(super) fn view(command: super::Command) -> molten::error::Result<()> {
         return dispatch_mismatch("view");
     };
     if payload {
-        println!("{}", molten::preserves_rail::to_text(&molten::artifacts::read_payload(&registry, &artifact_ref)?)?);
+        println!("{}", molten::codec::to_text(&molten::objects::read_payload(&registry, &artifact_ref)?)?);
     } else {
-        let artifact = molten::artifacts::read_artifact(&registry, &artifact_ref)?;
-        println!("{}", molten::preserves_rail::to_text(&artifact.value)?);
+        let artifact = molten::objects::read_artifact(&registry, &artifact_ref)?;
+        println!("{}", molten::codec::to_text(&artifact.value)?);
     }
     Ok(())
 }
 
-pub(super) fn name_set(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn name_set(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::NameSet {
         registry,
         kind,
@@ -84,14 +84,14 @@ pub(super) fn name_set(command: super::Command) -> molten::error::Result<()> {
     };
     let policy_refs = [super::io::local_ref("policy", &name)?];
     let evidence_refs = [super::io::local_ref("evidence", &name)?];
-    let pointer = molten::artifacts::set_name_pointer(&registry, &molten::artifacts::SetNamePointerInput {
+    let pointer = molten::objects::set_name_pointer(&registry, &molten::objects::SetNamePointerInput {
         pointer_kind: &kind,
         name: &name,
         artifact_ref: &artifact_ref,
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
-    let receipt = molten::artifacts::read_receipt(&registry, &pointer.receipt_ref)?;
+    let receipt = molten::objects::read_receipt(&registry, &pointer.receipt_ref)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &receipt.value)?;
     println!(
         "artifact name-set ok kind={} name={} artifact={} pointer={}",
@@ -100,27 +100,28 @@ pub(super) fn name_set(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn name_show(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn name_show(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::NameShow { registry, kind, name } = command else {
         return dispatch_mismatch("name-show");
     };
-    let pointer = molten::artifacts::read_name_pointer(&registry, &kind, &name)?
-        .ok_or_else(|| molten::error::Failure::invalid_harness(format!("artifact pointer {kind}:{name} not found")))?;
+    let pointer = molten::objects::read_name_pointer(&registry, &kind, &name)?.ok_or_else(|| {
+        molten::failures::Failure::invalid_harness(format!("artifact pointer {kind}:{name} not found"))
+    })?;
     println!("{} {} {}", pointer.pointer_kind, pointer.name, pointer.artifact_ref);
     Ok(())
 }
 
-pub(super) fn deps(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn deps(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Deps { artifact_ref, registry } = command else {
         return dispatch_mismatch("deps");
     };
-    for dependency in molten::artifacts::direct_dependencies(&registry, &artifact_ref)? {
+    for dependency in molten::objects::direct_dependencies(&registry, &artifact_ref)? {
         println!("{dependency}");
     }
     Ok(())
 }
 
-pub(super) fn closure(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn closure(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Closure {
         artifact_ref,
         registry,
@@ -129,7 +130,7 @@ pub(super) fn closure(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("closure");
     };
-    let closure = molten::artifacts::dependency_closure(&registry, &[artifact_ref])?;
+    let closure = molten::objects::dependency_closure(&registry, &[artifact_ref])?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &closure.receipt_value)?;
     for reference in &closure.closure_refs {
         println!("{reference}");
@@ -141,7 +142,7 @@ pub(super) fn closure(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn impact(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn impact(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Impact {
         artifact_ref,
         registry,
@@ -150,7 +151,7 @@ pub(super) fn impact(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("impact");
     };
-    let impact = molten::artifacts::impact(&registry, &[artifact_ref])?;
+    let impact = molten::objects::impact(&registry, &[artifact_ref])?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &impact.receipt_value)?;
     for reference in &impact.impacted_refs {
         println!("{reference}");
@@ -159,11 +160,11 @@ pub(super) fn impact(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn index_rebuild(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn index_rebuild(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::IndexRebuild { registry, receipt_out } = command else {
         return dispatch_mismatch("index-rebuild");
     };
-    let rebuild = molten::artifacts::rebuild_index(&registry)?;
+    let rebuild = molten::objects::rebuild_index(&registry)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &rebuild.receipt_value)?;
     println!(
         "artifact index-rebuild ok artifacts={} names={} registry={}",
@@ -174,6 +175,6 @@ pub(super) fn index_rebuild(command: super::Command) -> molten::error::Result<()
     Ok(())
 }
 
-fn dispatch_mismatch(command: &str) -> molten::error::Result<()> {
-    Err(molten::error::Failure::invalid_harness(format!("artifact {command} dispatch mismatch")))
+fn dispatch_mismatch(command: &str) -> molten::failures::Result<()> {
+    Err(molten::failures::Failure::invalid_harness(format!("artifact {command} dispatch mismatch")))
 }

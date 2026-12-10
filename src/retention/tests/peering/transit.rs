@@ -2,7 +2,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn remote_clearance_live_multihost_request_and_response_send_write_artifacts_on_denied_transport() {
@@ -21,8 +21,8 @@ fn remote_clearance_live_multihost_request_and_response_send_write_artifacts_on_
 struct TicketPair {
     requester_root: std::path::PathBuf,
     peer_root: std::path::PathBuf,
-    peer_ticket: crate::node_daemon::ControlLiveTicket,
-    requester_ticket: crate::node_daemon::ControlLiveTicket,
+    peer_ticket: crate::daemon_core::ControlLiveTicket,
+    requester_ticket: crate::daemon_core::ControlLiveTicket,
 }
 
 struct NoEndpointCase {
@@ -40,12 +40,12 @@ struct NoEndpointCase {
 fn ticket_pair() -> TicketPair {
     let requester_root = temp_dir("retention-remote-clearance-live-multihost-requester");
     let peer_root = temp_dir("retention-remote-clearance-live-multihost-peer");
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &requester_root,
         node_id: "requester-node",
     })
     .expect("init requester node");
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &peer_root,
         node_id: "peer-node",
     })
@@ -53,17 +53,17 @@ fn ticket_pair() -> TicketPair {
     let policy = vec![fake_ref("multihost-ticket-policy")];
     let evidence = vec![fake_ref("multihost-ticket-evidence")];
     let peer_ticket =
-        crate::node_daemon::export_control_live_ticket(&crate::node_daemon::ControlLiveTicketExportInput {
+        crate::daemon_core::export_control_live_ticket(&crate::daemon_core::ControlLiveTicketExportInput {
             state_root: &peer_root,
-            topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
             policy_refs: &policy,
             evidence_refs: &evidence,
         })
         .expect("peer ticket");
     let requester_ticket =
-        crate::node_daemon::export_control_live_ticket(&crate::node_daemon::ControlLiveTicketExportInput {
+        crate::daemon_core::export_control_live_ticket(&crate::daemon_core::ControlLiveTicketExportInput {
             state_root: &requester_root,
-            topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
             policy_refs: &policy,
             evidence_refs: &evidence,
         })
@@ -98,7 +98,7 @@ fn case_request(runtime: &tokio::runtime::Runtime, case: &NoEndpointCase) -> Rem
             peer_ticket_value: &case.nodes.peer_ticket.value,
             requester_node_id: "requester-node",
             peer_node_id: "peer-node",
-            topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence: 1,
             max_attempts: 1,
             join_timeout_ms: 1,
@@ -134,7 +134,7 @@ fn case_response(
             request_value: &request.request.value,
             peer_node_id: "peer-node",
             requester_node_id: "requester-node",
-            topic: crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC,
             sequence: 1,
             max_attempts: 1,
             join_timeout_ms: 1,
@@ -153,7 +153,7 @@ fn case_response(
 }
 
 fn assert_send_denial(value: &preserves::IOValue, expected: Option<&str>) {
-    let receipt = crate::node_daemon::parse_control_live_send_receipt(value).expect("send receipt");
+    let receipt = crate::daemon_core::parse_control_live_send_receipt(value).expect("send receipt");
     assert_eq!(receipt.decision, "deny");
     if let Some(needle) = expected {
         assert!(receipt.diagnostics.iter().any(|value| value.contains(needle)));

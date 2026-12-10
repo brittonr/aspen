@@ -17,10 +17,10 @@ fn no_started_child_or_untyped_failure_is_not_uncertain_effect_evidence() {
     let started = runtime.effect.execute(&runtime.effect.shell_resolution()).expect("post-start failure");
     assert_eq!(started.kind, crate::fabric_execution::PortFailureKind::UnknownAfterStart);
     assert!(runtime.effect.take_child_started().expect("marker probe"));
-    assert!(!super::host::is_uncertain(&Err(crate::error::Failure::invalid_harness("untyped failure"))));
+    assert!(!super::host::is_uncertain(&Err(crate::failures::Failure::invalid_harness("untyped failure"))));
     assert!(!super::host::is_uncertain(&Ok(())));
-    assert!(super::host::is_uncertain(&Err(crate::error::Failure::classified(
-        crate::error::FailureClass::UncertainExternalOutcome,
+    assert!(super::host::is_uncertain(&Err(crate::failures::Failure::classified(
+        crate::failures::FailureClass::UncertainExternalOutcome,
         "uncertain",
     ))));
 }

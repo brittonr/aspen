@@ -116,7 +116,7 @@ pub struct FastPathNode<D, B, R> {
 
 impl<D: AcceptanceDurability, B: ProposalBuffer, R: FastPathRouter> FastPathNode<D, B, R> {
     /// A node restored from the durable acceptance records of its last view.
-    pub fn open(config: NodeConfig, ports: (D, B, R), origin: NodeOrigin) -> crate::error::Result<Self> {
+    pub fn open(config: NodeConfig, ports: (D, B, R), origin: NodeOrigin) -> crate::failures::Result<Self> {
         let (durability, buffer, router) = ports;
         let records: Vec<Persisted> = origin.records.iter().map(|(persisted, _)| persisted.clone()).collect();
         let log = molten_fastpath_core::acceleration::accept::AcceptanceLog::restore(

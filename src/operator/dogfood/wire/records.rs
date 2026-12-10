@@ -15,12 +15,11 @@ pub(super) fn build_finish_report(input: FinishReportInput<'_>) -> Result<Finish
         resource_refs: input.resource_refs,
         replay_profile: "recorded",
     })?;
-    let final_state_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("operator-dogfood-final-state", vec![
-            crate::preserves_rail::string(input.state_root_ref),
-            crate::preserves_rail::string(input.shutdown_ref),
-            crate::preserves_rail::string(input.health_ref),
-        ]))?;
+    let final_state_ref = crate::codec::canonical_hash(&crate::codec::record("operator-dogfood-final-state", vec![
+        crate::codec::string(input.state_root_ref),
+        crate::codec::string(input.shutdown_ref),
+        crate::codec::string(input.health_ref),
+    ]))?;
     let report_value = dogfood_report_value(&DogfoodReportInput {
         workflow_value: &workflow_value,
         checkpoint_values: &input.checkpoints.checkpoints,
@@ -74,8 +73,8 @@ pub(super) fn build_release_value(input: ReleaseValueInput<'_>) -> Result<Option
 }
 
 pub(super) struct FinishReplay {
-    pub(super) replay_verify: crate::deterministic_replay::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::deterministic_replay::ReplayIndexReceipt,
+    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
     pub(super) shutdown_ref: String,
     pub(super) health_ref: String,
 }
@@ -158,11 +157,11 @@ impl<'a> FinishState<'a> {
         release_gate_value: Option<IoValue>,
         import_refs: Vec<String>,
     ) -> Result<LocalNodeDogfoodRun> {
-        let release_gate_ref = release_gate_value.as_ref().map(crate::preserves_rail::canonical_hash).transpose()?;
+        let release_gate_ref = release_gate_value.as_ref().map(crate::codec::canonical_hash).transpose()?;
         let StepCheckpointBuffers { steps, checkpoints } = self.input.step_checkpoints;
         Ok(LocalNodeDogfoodRun {
             decision: finish_report.report.decision,
-            workflow_ref: crate::preserves_rail::canonical_hash(&finish_report.workflow_value)?,
+            workflow_ref: crate::codec::canonical_hash(&finish_report.workflow_value)?,
             workflow_value: finish_report.workflow_value,
             step_values: steps,
             checkpoint_values: checkpoints,
@@ -198,7 +197,7 @@ pub(super) struct StartStepInput<'a> {
 }
 
 pub(super) struct StartSteps {
-    pub(super) node_started: crate::node_runtime::NodeRuntimeStart,
+    pub(super) node_started: crate::kernel::NodeRuntimeStart,
     pub(super) startup_ref: String,
 }
 
@@ -217,8 +216,8 @@ pub(super) fn record_start_steps(input: StartStepInput<'_>) -> Result<StartSteps
         .clone()
         .ok_or_else(|| MoltenError::invalid_harness("local dogfood identity resolution denied"))?;
     let identity_startup =
-        crate::node_identity::startup_evidence_value(&identity.identity_ref, &identity_resolution.receipt_ref)?;
-    let identity_startup_ref = crate::preserves_rail::canonical_hash(&identity_startup)?;
+        crate::credential::startup_evidence_value(&identity.identity_ref, &identity_resolution.receipt_ref)?;
+    let identity_startup_ref = crate::codec::canonical_hash(&identity_startup)?;
     push_step_checkpoint(checkpoints, StepCheckpointInput {
         name: "clean-state",
         request_ref: Some(state_root_ref),
@@ -262,7 +261,7 @@ pub(super) struct InstallStepInput<'a> {
     pub(super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::artifacts::ArtifactInstall> {
+pub(super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::objects::ArtifactInstall> {
     let InstallStepInput {
         registry_root,
         startup_ref,
@@ -271,9 +270,9 @@ pub(super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::
         state_root_ref,
         checkpoints,
     } = input;
-    let installed = crate::artifacts::install_artifact(registry_root, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(registry_root, &crate::objects::ArtifactInstallInput {
         kind: "operator-artifact".to_string(),
-        payload: crate::preserves_rail::record("dogfood-artifact", vec![crate::preserves_rail::string("local-node")]),
+        payload: crate::codec::record("dogfood-artifact", vec![crate::codec::string("local-node")]),
         schema_refs: Vec::new(),
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
@@ -285,7 +284,7 @@ pub(super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::
     push_step_checkpoint(checkpoints, StepCheckpointInput {
         name: "install-artifact",
         request_ref: Some(startup_ref),
-        receipt_ref: Some(&crate::preserves_rail::canonical_hash(&installed.receipt_value)?),
+        receipt_ref: Some(&crate::codec::canonical_hash(&installed.receipt_value)?),
         result_ref: Some(&installed.artifact_ref),
         decision: &installed.decision,
         replay_status: "deterministic",

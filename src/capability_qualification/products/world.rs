@@ -29,7 +29,7 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 
-pub(super) fn run(scenario: super::super::Scenario) -> crate::error::Result<super::Evidence> {
+pub(super) fn run(scenario: super::super::Scenario) -> crate::failures::Result<super::Evidence> {
     match scenario {
         super::super::Scenario::WorldReplayAdmitted => replay::admitted(),
         super::super::Scenario::WorldReplayAuthorityDenied => replay::authority_denied(true),
@@ -58,6 +58,6 @@ pub(super) fn run(scenario: super::super::Scenario) -> crate::error::Result<supe
     }
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
     super::super::invalid(message)
 }

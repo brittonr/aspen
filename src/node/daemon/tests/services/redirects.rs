@@ -16,7 +16,7 @@ fn discovered_request_replacement_denies_without_cleanup() {
     let pending =
         super::super::leases::pending_control_request_by_name(&root, &submitted.inbox_entry).expect("discover request");
     let replacement = super::super::running::shutdown_request().expect("replacement request");
-    let replacement_text = crate::preserves_rail::to_text(&replacement.value).expect("replacement text");
+    let replacement_text = crate::codec::to_text(&replacement.value).expect("replacement text");
     let entry_path = crate::node_state::RelativePath::parse(&submitted.inbox_entry).expect("entry path");
     let inbox = root.control_inbox().expect("inbox");
     inbox.write(&entry_path, replacement_text.as_bytes()).expect("replace request");

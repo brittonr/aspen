@@ -88,7 +88,7 @@ pub fn build(input: Input) -> super::super::model::Result<ExecutionRecord> {
         receipt_ref: String::new(),
     };
     validation::validate_shape(&receipt)?;
-    receipt.receipt_ref = crate::preserves_rail::canonical_hash(&value(&receipt))
+    receipt.receipt_ref = crate::codec::canonical_hash(&value(&receipt))
         .map_err(|error| super::super::model::Denial::new(format!("component receipt hashing failed: {error}")))?;
     Ok(receipt)
 }
@@ -96,7 +96,7 @@ pub fn build(input: Input) -> super::super::model::Result<ExecutionRecord> {
 pub fn validate(receipt: &ExecutionRecord) -> super::super::model::Result<()> {
     validation::validate_input_bounds(&receipt.input)?;
     validation::validate_shape(receipt)?;
-    let expected = crate::preserves_rail::canonical_hash(&value(receipt))
+    let expected = crate::codec::canonical_hash(&value(receipt))
         .map_err(|error| super::super::model::Denial::new(format!("component receipt hashing failed: {error}")))?;
     if receipt.receipt_ref != expected {
         return Err(super::super::model::Denial::new("component receipt identity is stale or cross-profile"));
@@ -145,54 +145,44 @@ pub fn validate_chain(receipts: &[ExecutionRecord]) -> super::super::model::Resu
 }
 
 pub fn value(receipt: &ExecutionRecord) -> preserves::IOValue {
-    crate::preserves_rail::record("wasm-component-receipt-v1", vec![
-        crate::preserves_rail::record("schema", vec![crate::preserves_rail::string(COMPONENT_RECEIPT_SCHEMA)]),
-        crate::preserves_rail::record("stage", vec![crate::preserves_rail::string(receipt.input.stage.as_str())]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(receipt.input.decision.as_str())]),
-        crate::preserves_rail::record("evidence-scope", vec![crate::preserves_rail::string(
-            receipt.input.evidence_scope.as_str(),
-        )]),
-        crate::preserves_rail::record("consumer", vec![crate::preserves_rail::string(receipt.input.consumer.as_str())]),
-        crate::preserves_rail::record("component-ref", vec![crate::preserves_rail::string(
-            &receipt.input.component_ref,
-        )]),
-        crate::preserves_rail::record("wit-ref", vec![crate::preserves_rail::string(&receipt.input.wit_ref)]),
-        crate::preserves_rail::record("profile-ref", vec![crate::preserves_rail::string(&receipt.input.profile_ref)]),
-        crate::preserves_rail::record("runtime-configuration-ref", vec![crate::preserves_rail::string(
+    crate::codec::record("wasm-component-receipt-v1", vec![
+        crate::codec::record("schema", vec![crate::codec::string(COMPONENT_RECEIPT_SCHEMA)]),
+        crate::codec::record("stage", vec![crate::codec::string(receipt.input.stage.as_str())]),
+        crate::codec::record("decision", vec![crate::codec::string(receipt.input.decision.as_str())]),
+        crate::codec::record("evidence-scope", vec![crate::codec::string(receipt.input.evidence_scope.as_str())]),
+        crate::codec::record("consumer", vec![crate::codec::string(receipt.input.consumer.as_str())]),
+        crate::codec::record("component-ref", vec![crate::codec::string(&receipt.input.component_ref)]),
+        crate::codec::record("wit-ref", vec![crate::codec::string(&receipt.input.wit_ref)]),
+        crate::codec::record("profile-ref", vec![crate::codec::string(&receipt.input.profile_ref)]),
+        crate::codec::record("runtime-configuration-ref", vec![crate::codec::string(
             &receipt.input.runtime_configuration_ref,
         )]),
-        crate::preserves_rail::record("bundle-ref", vec![crate::preserves_rail::optional_ref_value(
-            receipt.input.bundle_ref.as_deref(),
+        crate::codec::record("bundle-ref", vec![crate::codec::optional_ref_value(receipt.input.bundle_ref.as_deref())]),
+        crate::codec::record("imports", vec![strings(&receipt.input.imports)]),
+        crate::codec::record("capabilities", vec![strings(&receipt.input.capabilities)]),
+        crate::codec::record("mantle-evidence-refs", vec![strings(&receipt.input.mantle_evidence_refs)]),
+        crate::codec::record("valence-evidence-refs", vec![strings(&receipt.input.valence_evidence_refs)]),
+        crate::codec::record("cairn-evidence-refs", vec![strings(&receipt.input.cairn_evidence_refs)]),
+        crate::codec::record("policy-refs", vec![strings(&receipt.input.policy_refs)]),
+        crate::codec::record("authority-refs", vec![strings(&receipt.input.authority_refs)]),
+        crate::codec::record("resource-refs", vec![strings(&receipt.input.resource_refs)]),
+        crate::codec::record("recorded-effect-refs", vec![strings(&receipt.input.recorded_effect_refs)]),
+        crate::codec::record("input-ref", vec![crate::codec::optional_ref_value(receipt.input.input_ref.as_deref())]),
+        crate::codec::record("output-ref", vec![crate::codec::optional_ref_value(receipt.input.output_ref.as_deref())]),
+        crate::codec::record("fuel-limit", vec![optional_u64(receipt.input.fuel_limit)]),
+        crate::codec::record("fuel-remaining", vec![optional_u64(receipt.input.fuel_remaining)]),
+        crate::codec::record("trap-class", vec![receipt.input.trap_class.as_deref().map_or_else(
+            || crate::codec::record("none", Vec::new()),
+            |value| crate::codec::record("some", vec![crate::codec::string(value)]),
         )]),
-        crate::preserves_rail::record("imports", vec![strings(&receipt.input.imports)]),
-        crate::preserves_rail::record("capabilities", vec![strings(&receipt.input.capabilities)]),
-        crate::preserves_rail::record("mantle-evidence-refs", vec![strings(&receipt.input.mantle_evidence_refs)]),
-        crate::preserves_rail::record("valence-evidence-refs", vec![strings(&receipt.input.valence_evidence_refs)]),
-        crate::preserves_rail::record("cairn-evidence-refs", vec![strings(&receipt.input.cairn_evidence_refs)]),
-        crate::preserves_rail::record("policy-refs", vec![strings(&receipt.input.policy_refs)]),
-        crate::preserves_rail::record("authority-refs", vec![strings(&receipt.input.authority_refs)]),
-        crate::preserves_rail::record("resource-refs", vec![strings(&receipt.input.resource_refs)]),
-        crate::preserves_rail::record("recorded-effect-refs", vec![strings(&receipt.input.recorded_effect_refs)]),
-        crate::preserves_rail::record("input-ref", vec![crate::preserves_rail::optional_ref_value(
-            receipt.input.input_ref.as_deref(),
+        crate::codec::record("parent-refs", vec![strings(&receipt.input.parent_refs)]),
+        crate::codec::record("diagnostics", vec![strings(&receipt.input.diagnostics)]),
+        crate::codec::record("non-claims", vec![crate::codec::sequence(
+            receipt.non_claims.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("output-ref", vec![crate::preserves_rail::optional_ref_value(
-            receipt.input.output_ref.as_deref(),
-        )]),
-        crate::preserves_rail::record("fuel-limit", vec![optional_u64(receipt.input.fuel_limit)]),
-        crate::preserves_rail::record("fuel-remaining", vec![optional_u64(receipt.input.fuel_remaining)]),
-        crate::preserves_rail::record("trap-class", vec![receipt.input.trap_class.as_deref().map_or_else(
-            || crate::preserves_rail::record("none", Vec::new()),
-            |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
-        )]),
-        crate::preserves_rail::record("parent-refs", vec![strings(&receipt.input.parent_refs)]),
-        crate::preserves_rail::record("diagnostics", vec![strings(&receipt.input.diagnostics)]),
-        crate::preserves_rail::record("non-claims", vec![crate::preserves_rail::sequence(
-            receipt.non_claims.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("fuel-observation", vec![
-            crate::preserves_rail::u64_value(receipt.input.fuel_limit.unwrap_or(0)),
-            crate::preserves_rail::u64_value(receipt.input.fuel_remaining.unwrap_or(0)),
+        crate::codec::record("fuel-observation", vec![
+            crate::codec::u64_value(receipt.input.fuel_limit.unwrap_or(0)),
+            crate::codec::u64_value(receipt.input.fuel_remaining.unwrap_or(0)),
         ]),
     ])
 }
@@ -228,12 +218,12 @@ fn normalize_input(mut input: Input) -> Input {
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 fn optional_u64(value: Option<u64>) -> preserves::IOValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::u64_value(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::u64_value(value)]),
     )
 }

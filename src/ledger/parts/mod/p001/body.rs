@@ -5,7 +5,7 @@ pub(super) fn record_execution(
     entry: &Entry,
     retention_class: &str,
     review: &mut Review,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if input.source.dry_run {
         return Ok(false);
     }
@@ -18,7 +18,7 @@ pub(super) fn record_execution(
         object_kind: &entry.artifact_kind,
         retention_class,
     });
-    let execution_gate = crate::retention::store_gc_execution_gate(crate::retention::GcExecutionGateInput {
+    let execution_gate = crate::custody::store_gc_execution_gate(crate::custody::GcExecutionGateInput {
         root: input.root,
         subsystem: "ledger-gc",
         action: input.action,
@@ -53,13 +53,14 @@ pub(super) fn remove_entries(
     candidates: &[Entry],
     is_dry_run: bool,
     decision: &str,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut removed_refs = Vec::new();
     if decision == "pass" {
         for entry in candidates {
             push_bounded(&mut removed_refs, entry.artifact_ref.clone(), MAX_SCAN_ENTRIES, "ledger removed refs")?;
             if !is_dry_run {
-                std::fs::remove_file(content_path(root, &entry.artifact_ref)?).map_err(crate::error::Failure::from)?;
+                std::fs::remove_file(content_path(root, &entry.artifact_ref)?)
+                    .map_err(crate::failures::Failure::from)?;
             }
         }
     }
@@ -75,33 +76,33 @@ pub(super) struct OutcomeInput<'a> {
 }
 
 pub(super) fn outcome_value(input: OutcomeInput<'_>) -> preserves::IOValue {
-    crate::preserves_rail::record("ledger-gc-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::EVIDENCE_LEDGER_GC_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(mode_for(input.is_dry_run))]),
-        crate::preserves_rail::record("removed", vec![crate::preserves_rail::sequence(
-            input.removed_refs.iter().map(crate::preserves_rail::string).collect(),
+    crate::codec::record("ledger-gc-receipt-v1", vec![
+        crate::codec::string(crate::codec::EVIDENCE_LEDGER_GC_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("mode", vec![crate::codec::string(mode_for(input.is_dry_run))]),
+        crate::codec::record("removed", vec![crate::codec::sequence(
+            input.removed_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("retention", vec![crate::preserves_rail::sequence(
-            input.review.retention_receipt_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("retention", vec![crate::codec::sequence(
+            input.review.retention_receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("retention-execution", vec![crate::preserves_rail::sequence(
-            input.review.execution_gate_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("retention-execution", vec![crate::codec::sequence(
+            input.review.execution_gate_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("denied", vec![crate::preserves_rail::sequence(
-            input.review.denied_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("denied", vec![crate::codec::sequence(
+            input.review.denied_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("retention-evidence", vec![input.evidence_summary]),
-        crate::preserves_rail::record("retention-admission", vec![crate::preserves_rail::sequence(
-            input.review.admission_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("retention-evidence", vec![input.evidence_summary]),
+        crate::codec::record("retention-admission", vec![crate::codec::sequence(
+            input.review.admission_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("retention-diagnostics", vec![crate::preserves_rail::sequence(
-            input.review.admission_diagnostics.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("retention-diagnostics", vec![crate::codec::sequence(
+            input.review.admission_diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("retention-execution-diagnostics", vec![crate::preserves_rail::sequence(
-            input.review.execution_diagnostics.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("retention-execution-diagnostics", vec![crate::codec::sequence(
+            input.review.execution_diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![outcome_checks(input.is_dry_run, input.decision, input.review)]),
+        crate::codec::record("checks", vec![outcome_checks(input.is_dry_run, input.decision, input.review)]),
     ])
 }
 
@@ -110,30 +111,24 @@ fn mode_for(is_dry_run: bool) -> &'static str {
 }
 
 fn outcome_checks(is_dry_run: bool, decision: &str, review: &Review) -> preserves::IOValue {
-    crate::preserves_rail::sequence(vec![
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("pin-preservation"),
-            crate::preserves_rail::string("pass"),
+    crate::codec::sequence(vec![
+        crate::codec::record("check", vec![crate::codec::string("pin-preservation"), crate::codec::string("pass")]),
+        crate::codec::record("check", vec![crate::codec::string("derived-index-scan"), crate::codec::string("pass")]),
+        crate::codec::record("check", vec![
+            crate::codec::string("retention-receipt-bound"),
+            crate::codec::string("pass"),
         ]),
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("derived-index-scan"),
-            crate::preserves_rail::string("pass"),
+        crate::codec::record("check", vec![
+            crate::codec::string("retention-execution-gate"),
+            crate::codec::string(pass_or_fail(is_dry_run || review.execution_diagnostics.is_empty())),
         ]),
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("retention-receipt-bound"),
-            crate::preserves_rail::string("pass"),
+        crate::codec::record("check", vec![
+            crate::codec::string("retention-authority-evidence"),
+            crate::codec::string(pass_or_fail(review.admission_diagnostics.is_empty())),
         ]),
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("retention-execution-gate"),
-            crate::preserves_rail::string(pass_or_fail(is_dry_run || review.execution_diagnostics.is_empty())),
-        ]),
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("retention-authority-evidence"),
-            crate::preserves_rail::string(pass_or_fail(review.admission_diagnostics.is_empty())),
-        ]),
-        crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("deny-before-removal"),
-            crate::preserves_rail::string(if decision == "pass" { "pass" } else { "fail" }),
+        crate::codec::record("check", vec![
+            crate::codec::string("deny-before-removal"),
+            crate::codec::string(if decision == "pass" { "pass" } else { "fail" }),
         ]),
     ])
 }
@@ -155,7 +150,7 @@ struct ApplyRefMatchInput<'a> {
 fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
     let mut fallback_ref = None;
     for apply_ref in input.apply_refs {
-        let Ok(apply) = crate::retention::read_gc_apply(input.root, apply_ref) else {
+        let Ok(apply) = crate::custody::read_gc_apply(input.root, apply_ref) else {
             if fallback_ref.is_none() {
                 fallback_ref = Some(apply_ref.as_str());
             }
@@ -179,13 +174,13 @@ fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
 
 pub(super) fn retention_class(artifact_kind: &str) -> &'static str {
     if artifact_kind.contains("secret") || artifact_kind.contains("encrypted") || artifact_kind.contains("redaction") {
-        crate::retention::CLASS_PRIVATE_SECRET_REF
+        crate::custody::CLASS_PRIVATE_SECRET_REF
     } else if artifact_kind.contains("cache") {
-        crate::retention::CLASS_EPHEMERAL_CACHE
+        crate::custody::CLASS_EPHEMERAL_CACHE
     } else if artifact_kind.contains("artifact") || artifact_kind.contains("manifest") {
-        crate::retention::CLASS_PUBLIC_ARTIFACT
+        crate::custody::CLASS_PUBLIC_ARTIFACT
     } else {
-        crate::retention::CLASS_AUDIT_RECEIPT
+        crate::custody::CLASS_AUDIT_RECEIPT
     }
 }
 
@@ -200,25 +195,25 @@ pub fn artifact_kind(value: &preserves::IOValue) -> &'static str {
     "artifact"
 }
 
-pub(super) fn ensure_dirs_with_root(root: &CapabilityLedgerRoot) -> crate::error::Result<()> {
+pub(super) fn ensure_dirs_with_root(root: &CapabilityLedgerRoot) -> crate::failures::Result<()> {
     root.root().create_dir_all(&crate::local_store::Locator::parse("content")?)?;
     root.root().create_dir_all(&crate::local_store::Locator::parse("pins")?)
 }
 
-pub(super) fn content_store_path(artifact_ref: &str) -> crate::error::Result<crate::local_store::Locator> {
+pub(super) fn content_store_path(artifact_ref: &str) -> crate::failures::Result<crate::local_store::Locator> {
     crate::local_store::Locator::parse("content")?.join(&filename_for_ref(artifact_ref)?)
 }
 
-pub(super) fn ensure_dirs(root: &std::path::Path) -> crate::error::Result<()> {
-    std::fs::create_dir_all(root.join("content")).map_err(crate::error::Failure::from)?;
-    std::fs::create_dir_all(root.join("pins")).map_err(crate::error::Failure::from)
+pub(super) fn ensure_dirs(root: &std::path::Path) -> crate::failures::Result<()> {
+    std::fs::create_dir_all(root.join("content")).map_err(crate::failures::Failure::from)?;
+    std::fs::create_dir_all(root.join("pins")).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn content_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+pub(super) fn content_path(root: &std::path::Path, artifact_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
     Ok(root.join("content").join(filename_for_ref(artifact_ref)?))
 }
 
-pub(super) fn pin_path(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<std::path::PathBuf> {
+pub(super) fn pin_path(root: &std::path::Path, artifact_ref: &str) -> crate::failures::Result<std::path::PathBuf> {
     Ok(root.join("pins").join(filename_for_ref(artifact_ref)?))
 }
 
@@ -227,21 +222,23 @@ pub(super) fn push_bounded<T>(
     value: T,
     maximum: usize,
     label: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let total = values
         .item_count()
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("{label} count overflow")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{label} count overflow")))?;
     if total > maximum {
-        return Err(crate::error::Failure::invalid_harness(format!("{label} count {total} exceeds bound {maximum}")));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "{label} count {total} exceeds bound {maximum}"
+        )));
     }
     values.push_item(value);
     Ok(())
 }
 
-pub(super) fn filename_for_ref(artifact_ref: &str) -> crate::error::Result<String> {
-    let hex = crate::preserves_rail::content_ref_hex(artifact_ref).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("unsupported ledger artifact ref {artifact_ref}: {error}"))
+pub(super) fn filename_for_ref(artifact_ref: &str) -> crate::failures::Result<String> {
+    let hex = crate::codec::content_ref_hex(artifact_ref).map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("unsupported ledger artifact ref {artifact_ref}: {error}"))
     })?;
     Ok(format!("blake3_{hex}.bin"))
 }
@@ -249,5 +246,5 @@ pub(super) fn filename_for_ref(artifact_ref: &str) -> crate::error::Result<Strin
 // r[impl molten.runtime_spine.canonical_content_refs.filename_readback]
 pub(super) fn ref_from_filename(filename: &str) -> Option<String> {
     let hex = filename.strip_prefix("blake3_").and_then(|value| value.strip_suffix(".bin"))?;
-    crate::preserves_rail::content_ref_from_hex(hex).ok()
+    crate::codec::content_ref_from_hex(hex).ok()
 }

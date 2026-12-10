@@ -1,21 +1,21 @@
 use super::*;
 
-pub(super) fn prepare_run_directory(run_directory: &std::path::Path, force: bool) -> crate::error::Result<()> {
+pub(super) fn prepare_run_directory(run_directory: &std::path::Path, force: bool) -> crate::failures::Result<()> {
     if run_directory.exists() {
         if !force {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "distinct-process run directory already exists: {}",
                 run_directory.display()
             )));
         }
-        std::fs::remove_dir_all(run_directory).map_err(crate::error::Failure::from)?;
+        std::fs::remove_dir_all(run_directory).map_err(crate::failures::Failure::from)?;
     }
-    std::fs::create_dir_all(run_directory).map_err(crate::error::Failure::from)
+    std::fs::create_dir_all(run_directory).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn validate_child_directory(run_directory: &std::path::Path) -> crate::error::Result<()> {
+pub(super) fn validate_child_directory(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     if !run_directory.is_dir() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "distinct-process child requires an existing run directory",
         ));
     }
@@ -26,7 +26,7 @@ pub(super) fn wait_for_handoff(
     child: &mut ReapingChild,
     handoff_path: &std::path::Path,
     timeout: std::time::Duration,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)?;
     loop {
         if handoff_path.is_file() {
@@ -34,12 +34,12 @@ pub(super) fn wait_for_handoff(
         }
         if let Some(status) = child.try_wait()? {
             child.finished = true;
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "listener exited before endpoint handoff with {status}"
             )));
         }
         if deadline.is_expired()? {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "listener did not publish endpoint handoff before timeout",
             ));
         }
@@ -47,7 +47,7 @@ pub(super) fn wait_for_handoff(
     }
 }
 
-pub(super) fn fixture_profile() -> crate::error::Result<Profile> {
+pub(super) fn fixture_profile() -> crate::failures::Result<Profile> {
     profile(&TransportProfile {
         schema: TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "iroh-distinct-process-v1".to_string(),
@@ -116,7 +116,7 @@ pub(super) fn fixture_validity() -> EndpointValidityCohort {
     }
 }
 
-pub(super) fn fixture_capability(secret_byte: u8, capability_ref: &str) -> crate::error::Result<EndpointCapability> {
+pub(super) fn fixture_capability(secret_byte: u8, capability_ref: &str) -> crate::failures::Result<EndpointCapability> {
     EndpointCapability::from_secret_bytes([secret_byte; IROH_SECRET_KEY_BYTES_LOCAL], capability_ref.to_string())
 }
 
@@ -138,9 +138,9 @@ pub(super) fn expected_binding(endpoint: &Endpoint) -> ExpectedEndpointBinding {
     }
 }
 
-pub(super) fn validate_fixture_endpoint(endpoint: &Endpoint) -> crate::error::Result<()> {
+pub(super) fn validate_fixture_endpoint(endpoint: &Endpoint) -> crate::failures::Result<()> {
     validate_cross_process_endpoint(&fixture_profile()?.profile, &fixture_protocol(), &endpoint.descriptor)
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("fixture endpoint denied: {issues:?}")))
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("fixture endpoint denied: {issues:?}")))
 }
 
 pub(super) struct ParticipantInput<'a> {
@@ -161,7 +161,7 @@ pub(super) const PARTICIPANT_CHECKS: [&str; 4] = [
     "runtime-handles-excluded",
 ];
 
-pub(super) fn participant_artifact(input: ParticipantInput<'_>) -> crate::error::Result<ParticipantArtifact> {
+pub(super) fn participant_artifact(input: ParticipantInput<'_>) -> crate::failures::Result<ParticipantArtifact> {
     let ParticipantInput {
         role,
         invocation_ref,
@@ -173,35 +173,35 @@ pub(super) fn participant_artifact(input: ParticipantInput<'_>) -> crate::error:
         handoff_ref,
     } = input;
     for reference in [invocation_ref, endpoint_cleanup_ref, handoff_ref] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
-    let value = crate::preserves_rail::record("fabric-transport-participant-terminal-v1", vec![
-        crate::preserves_rail::string(PARTICIPANT_SCHEMA),
-        crate::preserves_rail::string(PASS_DECISION),
-        crate::preserves_rail::string(role.as_str()),
-        crate::preserves_rail::string(invocation_ref),
-        crate::preserves_rail::string(&frame.descriptor_ref),
-        crate::preserves_rail::string(handoff_ref),
-        crate::preserves_rail::string(&profile.profile_id),
-        crate::preserves_rail::string(&protocol.protocol_id),
-        crate::preserves_rail::string(&protocol.alpn),
-        crate::preserves_rail::string(&protocol.service_id),
-        crate::preserves_rail::u64_value(protocol.generation),
-        crate::preserves_rail::string(&frame.request_ref),
-        crate::preserves_rail::string(&frame.payload_ref),
-        crate::preserves_rail::string(&frame.acknowledgement_ref),
-        crate::preserves_rail::string(&frame.remote_transport_identity_ref),
-        crate::preserves_rail::u64_value(frame.payload_bytes),
-        crate::preserves_rail::string(frame.delivery.as_str()),
-        crate::preserves_rail::string(frame.retry.as_str()),
-        crate::preserves_rail::u64_value(frame.automatic_retry_count),
-        crate::preserves_rail::string(&frame.cleanup_evidence_ref),
-        crate::preserves_rail::string(endpoint_cleanup_ref),
-        crate::preserves_rail::string(drain_reason.map_or(NOT_APPLICABLE, ListenerDrainReason::as_str)),
+    let value = crate::codec::record("fabric-transport-participant-terminal-v1", vec![
+        crate::codec::string(PARTICIPANT_SCHEMA),
+        crate::codec::string(PASS_DECISION),
+        crate::codec::string(role.as_str()),
+        crate::codec::string(invocation_ref),
+        crate::codec::string(&frame.descriptor_ref),
+        crate::codec::string(handoff_ref),
+        crate::codec::string(&profile.profile_id),
+        crate::codec::string(&protocol.protocol_id),
+        crate::codec::string(&protocol.alpn),
+        crate::codec::string(&protocol.service_id),
+        crate::codec::u64_value(protocol.generation),
+        crate::codec::string(&frame.request_ref),
+        crate::codec::string(&frame.payload_ref),
+        crate::codec::string(&frame.acknowledgement_ref),
+        crate::codec::string(&frame.remote_transport_identity_ref),
+        crate::codec::u64_value(frame.payload_bytes),
+        crate::codec::string(frame.delivery.as_str()),
+        crate::codec::string(frame.retry.as_str()),
+        crate::codec::u64_value(frame.automatic_retry_count),
+        crate::codec::string(&frame.cleanup_evidence_ref),
+        crate::codec::string(endpoint_cleanup_ref),
+        crate::codec::string(drain_reason.map_or(NOT_APPLICABLE, ListenerDrainReason::as_str)),
         strings_value(profile.non_claims.iter().map(|claim| claim.as_str())),
         checks(&PARTICIPANT_CHECKS),
     ]);
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(ParticipantArtifact {
         role,
         invocation_ref: invocation_ref.to_string(),
@@ -231,18 +231,18 @@ pub(super) fn participant_artifact(input: ParticipantInput<'_>) -> crate::error:
 pub(super) fn start_artifact(
     role: EndpointParticipantRole,
     invocation_ref: &str,
-) -> crate::error::Result<StartArtifact> {
-    crate::preserves_rail::validate_content_ref(invocation_ref)?;
+) -> crate::failures::Result<StartArtifact> {
+    crate::codec::validate_content_ref(invocation_ref)?;
     let command_profile_ref = command_profile_ref(role.as_str());
-    let value = crate::preserves_rail::record("fabric-transport-child-start-v1", vec![
-        crate::preserves_rail::string(START_SCHEMA),
-        crate::preserves_rail::string(role.as_str()),
-        crate::preserves_rail::string(invocation_ref),
-        crate::preserves_rail::string(&command_profile_ref),
-        crate::preserves_rail::bool_value(true),
+    let value = crate::codec::record("fabric-transport-child-start-v1", vec![
+        crate::codec::string(START_SCHEMA),
+        crate::codec::string(role.as_str()),
+        crate::codec::string(invocation_ref),
+        crate::codec::string(&command_profile_ref),
+        crate::codec::bool_value(true),
         checks(&["parent-observed-start", "raw-process-id-excluded"]),
     ]);
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(StartArtifact {
         role,
         invocation_ref: invocation_ref.to_string(),
@@ -259,16 +259,16 @@ pub(super) fn cleanup_artifact(
     listener_exited: bool,
     client_exited: bool,
     no_orphans: bool,
-) -> crate::error::Result<CleanupArtifact> {
-    let value = crate::preserves_rail::record("fabric-transport-distinct-cleanup-v1", vec![
-        crate::preserves_rail::string(CLEANUP_SCHEMA),
-        crate::preserves_rail::string(&listener.artifact_ref),
-        crate::preserves_rail::string(&client.artifact_ref),
-        crate::preserves_rail::string(&listener.endpoint_cleanup_ref),
-        crate::preserves_rail::string(&client.endpoint_cleanup_ref),
-        crate::preserves_rail::bool_value(listener_exited),
-        crate::preserves_rail::bool_value(client_exited),
-        crate::preserves_rail::bool_value(no_orphans),
+) -> crate::failures::Result<CleanupArtifact> {
+    let value = crate::codec::record("fabric-transport-distinct-cleanup-v1", vec![
+        crate::codec::string(CLEANUP_SCHEMA),
+        crate::codec::string(&listener.artifact_ref),
+        crate::codec::string(&client.artifact_ref),
+        crate::codec::string(&listener.endpoint_cleanup_ref),
+        crate::codec::string(&client.endpoint_cleanup_ref),
+        crate::codec::bool_value(listener_exited),
+        crate::codec::bool_value(client_exited),
+        crate::codec::bool_value(no_orphans),
         checks(&[
             "listener-reaped",
             "client-reaped",
@@ -276,7 +276,7 @@ pub(super) fn cleanup_artifact(
             "cleanup-refs-bound",
         ]),
     ]);
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(CleanupArtifact {
         listener_terminal_ref: listener.artifact_ref.clone(),
         client_terminal_ref: client.artifact_ref.clone(),

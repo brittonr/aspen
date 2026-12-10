@@ -6,11 +6,11 @@ use molten_preserves_core::schema::*;
 
 use super::codec::*;
 use super::types::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// The canonical `<service-owned-state-v1 ...>` record for `input`.
 // r[impl molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]

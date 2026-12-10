@@ -135,7 +135,7 @@ fn provision(args: Provision) -> Result<()> {
     let profile = inputs::read(&args.profile, 65_536)?;
     let endpoint = inputs::read(&args.endpoint, 4_194_304)?;
     inputs::check_profile(&selection, &profile)?;
-    if molten::preserves_rail::content_ref_from_bytes(&endpoint) != selection.endpoint_content_ref {
+    if molten::codec::content_ref_from_bytes(&endpoint) != selection.endpoint_content_ref {
         return Err("immutable endpoint bytes differ from signed operator intent".into());
     }
     let (trust, credential) = operator::authorize(&args, &selection)?;

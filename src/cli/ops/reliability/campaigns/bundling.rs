@@ -12,7 +12,7 @@ pub(super) fn assemble(
     declaration: std::path::PathBuf,
     root: std::path::PathBuf,
     out: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let request: molten::live_reliability::campaign::bundle::Input = super::read(&input)?;
     let declaration = declared(&declaration)?;
     let root = open_root(&root)?;
@@ -33,7 +33,7 @@ pub(super) fn verify(
     path: std::path::PathBuf,
     declaration: std::path::PathBuf,
     root: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let document: molten::live_reliability::campaign::bundle::Digested = super::read(&path)?;
     let evidence_ref = reverify(&document, &declared(&declaration)?, &open_root(&root)?)?;
     println!("evidence.{} = {evidence_ref}", document.class);
@@ -52,13 +52,13 @@ pub(super) fn verify_policy_evidence(
     declaration: std::path::PathBuf,
     bundles: Vec<std::path::PathBuf>,
     root: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let value = molten::fabric_consistency::raft::source::canonical_value(
         &super::deploying::bounded_input(&policy)?,
         "environment policy",
     )?;
-    let policy = molten_coordination_core::registry::parse_consensus_engine_production_policy(&value)
-        .map_err(molten::error::Failure::from_kernel)?;
+    let policy = molten_coordination_core::roster::parse_consensus_engine_production_policy(&value)
+        .map_err(molten::failures::Failure::from_kernel)?;
     let declaration = declared(&declaration)?;
     // The keys every bundle is judged against must be the policy's own: a declaration that is not
     // its failure model is reported before any bundle is re-verified against it.
@@ -70,11 +70,11 @@ pub(super) fn verify_policy_evidence(
     let documents = bundles
         .iter()
         .map(|path| super::read::<molten::live_reliability::campaign::bundle::Digested>(path))
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     let refs = documents
         .iter()
         .map(|document| reverify(document, &declaration, &root))
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     let verified = documents
         .iter()
         .zip(&refs)
@@ -92,11 +92,11 @@ pub(super) fn verify_policy_evidence(
 
 /// Prints the evidence check's outcome; any diagnostic is an error.
 fn report(
-    policy: &molten_coordination_core::registry::ConsensusEngineProductionPolicy,
+    policy: &molten_coordination_core::roster::ConsensusEngineProductionPolicy,
     declaration: &Declaration,
     bundles: Vec<serde_json::Value>,
     diagnostics: Vec<String>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     super::deploying::print_json(&serde_json::json!({
         "policy_ref": policy.policy_ref,
         "environment": policy.environment,
@@ -106,13 +106,13 @@ fn report(
         "diagnostics": diagnostics,
     }))?;
     if !diagnostics.is_empty() {
-        return Err(molten::error::Failure::invalid_harness("policy-evidence-denied"));
+        return Err(molten::failures::Failure::invalid_harness("policy-evidence-denied"));
     }
     Ok(())
 }
 
 /// The exported environment declaration (`nickel export --format json`) and its ref.
-fn declared(path: &std::path::Path) -> molten::error::Result<Declaration> {
+fn declared(path: &std::path::Path) -> molten::failures::Result<Declaration> {
     let document: serde_json::Value = super::read(path)?;
     molten::fabric_consistency::raft::source::parse_declaration(&document)
 }
@@ -122,7 +122,7 @@ fn reverify(
     document: &molten::live_reliability::campaign::bundle::Digested,
     declaration: &Declaration,
     root: &cap_std::fs::Dir,
-) -> molten::error::Result<String> {
+) -> molten::failures::Result<String> {
     let mut failure = None;
     let outcome =
         molten::live_reliability::campaign::bundle::verify(document, declaration, &mut |artifact_path: &str| {
@@ -131,47 +131,47 @@ fn reverify(
     outcome.map_err(|issue| denied(issue, failure.take()))
 }
 
-fn open_root(root: &std::path::Path) -> molten::error::Result<cap_std::fs::Dir> {
-    cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).map_err(molten::error::Failure::from)
+fn open_root(root: &std::path::Path) -> molten::failures::Result<cap_std::fs::Dir> {
+    cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority()).map_err(molten::failures::Failure::from)
 }
 
 /// Keeps the I/O failure behind a read denial so the operator sees which artifact failed and why.
 fn artifact(
     root: &cap_std::fs::Dir,
     path: &str,
-    failure: &mut Option<molten::error::Failure>,
+    failure: &mut Option<molten::failures::Failure>,
 ) -> Result<Vec<u8>, molten::live_reliability::campaign::bundle::Issue> {
     read_artifact(root, path).map_err(|error| {
-        *failure = Some(molten::error::Failure::invalid_harness(format!("bundle artifact {path}: {error}")));
+        *failure = Some(molten::failures::Failure::invalid_harness(format!("bundle artifact {path}: {error}")));
         molten::live_reliability::campaign::bundle::Issue::Read
     })
 }
 
 fn denied(
     issue: molten::live_reliability::campaign::bundle::Issue,
-    failure: Option<molten::error::Failure>,
-) -> molten::error::Failure {
+    failure: Option<molten::failures::Failure>,
+) -> molten::failures::Failure {
     let detail = failure.map(|failure| format!(" ({failure})")).unwrap_or_default();
-    molten::error::Failure::invalid_harness(format!("bundle-denied:{issue}{detail}"))
+    molten::failures::Failure::invalid_harness(format!("bundle-denied:{issue}{detail}"))
 }
 
 /// Walks the already validated relative `path` one directory at a time without following a
 /// symlink, then reads the final regular file.
-fn read_artifact(root: &cap_std::fs::Dir, path: &str) -> molten::error::Result<Vec<u8>> {
+fn read_artifact(root: &cap_std::fs::Dir, path: &str) -> molten::failures::Result<Vec<u8>> {
     use cap_fs_ext::DirExt;
 
     let (parents, name) = path.rsplit_once('/').unwrap_or(("", path));
     let mut directory: Option<cap_std::fs::Dir> = None;
     for component in parents.split('/').filter(|component| !component.is_empty()) {
         let parent = directory.as_ref().unwrap_or(root);
-        directory = Some(parent.open_dir_nofollow(component).map_err(molten::error::Failure::from)?);
+        directory = Some(parent.open_dir_nofollow(component).map_err(molten::failures::Failure::from)?);
     }
     member(directory.as_ref().unwrap_or(root), name)
 }
 
 /// One regular file, opened without following a symlink or blocking on a FIFO. At most one byte
 /// past the bound is read, so the pure bundle check refuses an oversized artifact.
-fn member(directory: &cap_std::fs::Dir, name: &str) -> molten::error::Result<Vec<u8>> {
+fn member(directory: &cap_std::fs::Dir, name: &str) -> molten::failures::Result<Vec<u8>> {
     use std::io::Read;
 
     use cap_fs_ext::OpenOptionsFollowExt;
@@ -182,13 +182,13 @@ fn member(directory: &cap_std::fs::Dir, name: &str) -> molten::error::Result<Vec
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
     options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    let file = directory.open_with(name, &options).map_err(molten::error::Failure::from)?;
-    if !file.metadata().map_err(molten::error::Failure::from)?.is_file() {
-        return Err(molten::error::Failure::invalid_harness(format!("{name} is not a regular file")));
+    let file = directory.open_with(name, &options).map_err(molten::failures::Failure::from)?;
+    if !file.metadata().map_err(molten::failures::Failure::from)?.is_file() {
+        return Err(molten::failures::Failure::invalid_harness(format!("{name} is not a regular file")));
     }
     let mut bytes = Vec::new();
     file.take(molten::live_reliability::campaign::bundle::MAX_ARTIFACT_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
     Ok(bytes)
 }

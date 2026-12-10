@@ -9,7 +9,7 @@ fn capability_admission_accepts_scoped_token() {
     let receipt = admit_capability(&proofset, &request("publish", "topic:alerts", VALID_TICK)).expect("admission");
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
-    assert_eq!(receipt.receipt_ref, crate::preserves_rail::canonical_hash(&receipt.value).expect("hash"));
+    assert_eq!(receipt.receipt_ref, crate::codec::canonical_hash(&receipt.value).expect("hash"));
     assert!(capability_taxonomy().contains(&"handoff-bundle"));
 }
 
@@ -31,7 +31,7 @@ fn ucan_verification_receipt_binds_request_and_derived_grants() {
     let receipt = ucan_verification_receipt(&input).expect("UCAN verification receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
-    assert_eq!(receipt.receipt_ref, crate::preserves_rail::canonical_hash(&receipt.value).expect("hash"));
+    assert_eq!(receipt.receipt_ref, crate::codec::canonical_hash(&receipt.value).expect("hash"));
     let parsed = parse_ucan_verification_receipt_value(&receipt.value).expect("parse UCAN receipt");
     assert_eq!(parsed.request_ref, input.request_ref);
     assert_eq!(parsed.proof_refs, input.proof_refs);
@@ -133,8 +133,6 @@ fn request(ability: &str, scope: &str, at_tick: u64) -> CapabilityRequest {
 }
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("capability-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("test ref")
+    crate::codec::canonical_hash(&crate::codec::record("capability-test-ref", vec![crate::codec::string(label)]))
+        .expect("test ref")
 }

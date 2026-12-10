@@ -5,7 +5,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         operation: &ActorOperation,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
         acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
-    ) -> crate::error::Result<Option<crate::addressable_actor::delivery::Commit>> {
+    ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
         match operation {
             ActorOperation::Wake {
                 reason:
@@ -45,7 +45,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         delivery_token_ref: &str,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
         acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let key = identify_actor_key(&self.configuration.actor_key);
         let work = work.ok_or_else(|| super::invalid("counter wake requires exact native retained work"))?;
         let ack = acknowledgement.ok_or_else(|| super::invalid("counter wake requires its coordination claim"))?;
@@ -73,7 +73,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         operation: &ActorOperation,
         work: Option<&crate::node_service_hosting::DeliveryInput>,
         acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
-    ) -> crate::error::Result<crate::addressable_actor::delivery::Commit> {
+    ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
         let ActorOperation::CompleteDelivery {
             delivery_item_ref,
             delivery_token_ref,

@@ -29,43 +29,40 @@ pub struct DecisionInput<'a> {
     pub policies: &'a [PolicyInput<'a>],
 }
 
-pub fn subject_ref(issuer: &str, holder: &str) -> crate::error::Result<SubjectRef> {
+pub fn subject_ref(issuer: &str, holder: &str) -> crate::failures::Result<SubjectRef> {
     if issuer.len() > 1024 || holder.len() > 1024 {
         return Err(denied(Denial::Bound));
     }
-    let value = crate::preserves_rail::record("collaboration-subject-v1", vec![
-        crate::preserves_rail::string(issuer),
-        crate::preserves_rail::string(holder),
+    let value = crate::codec::record("collaboration-subject-v1", vec![
+        crate::codec::string(issuer),
+        crate::codec::string(holder),
     ]);
-    SubjectRef::new(crate::preserves_rail::canonical_hash(&value)?).map_err(|_| denied(Denial::Domain))
+    SubjectRef::new(crate::codec::canonical_hash(&value)?).map_err(|_| denied(Denial::Domain))
 }
 
-pub fn policy_ref(json: &str) -> crate::error::Result<molten_core::nominal::PolicyRef> {
+pub fn policy_ref(json: &str) -> crate::failures::Result<molten_core::nominal::PolicyRef> {
     if json.len() > 65536 {
         return Err(denied(Denial::Bound));
     }
-    let value = crate::preserves_rail::record("collaboration-policy-v1", vec![crate::preserves_rail::string(json)]);
-    molten_core::nominal::PolicyRef::new(crate::preserves_rail::canonical_hash(&value)?)
-        .map_err(|_| denied(Denial::Domain))
+    let value = crate::codec::record("collaboration-policy-v1", vec![crate::codec::string(json)]);
+    molten_core::nominal::PolicyRef::new(crate::codec::canonical_hash(&value)?).map_err(|_| denied(Denial::Domain))
 }
 
 /// The canonical request digest already binds scope, state, policies, audience,
 /// ability, target, generation, logical time, revocation and consent observation.
-pub fn operation_binding(request: &RequestRef) -> crate::error::Result<basalt::ucan::OperationBinding> {
-    let profile = crate::preserves_rail::record("collaboration-operation-profile-v1", vec![
-        crate::preserves_rail::string(SCHEMA),
-        crate::preserves_rail::string(AUTHORITY_COHORT),
+pub fn operation_binding(request: &RequestRef) -> crate::failures::Result<basalt::ucan::OperationBinding> {
+    let profile = crate::codec::record("collaboration-operation-profile-v1", vec![
+        crate::codec::string(SCHEMA),
+        crate::codec::string(AUTHORITY_COHORT),
     ]);
     let binding =
-        crate::preserves_rail::record("collaboration-operation-binding-v1", vec![crate::preserves_rail::string(
-            request.as_str(),
-        )]);
+        crate::codec::record("collaboration-operation-binding-v1", vec![crate::codec::string(request.as_str())]);
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(
-            *blake3::hash(&crate::preserves_rail::canonical_bytes(&profile)?).as_bytes(),
+            *blake3::hash(&crate::codec::canonical_bytes(&profile)?).as_bytes(),
         ),
         basalt::ucan::RequestBindingDigest::from_bytes(
-            *blake3::hash(&crate::preserves_rail::canonical_bytes(&binding)?).as_bytes(),
+            *blake3::hash(&crate::codec::canonical_bytes(&binding)?).as_bytes(),
         ),
     ))
 }
@@ -89,7 +86,7 @@ pub fn verify_decisions(
     input: &DecisionInput<'_>,
     credential: &HolderCredential<'_>,
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
-) -> crate::error::Result<Vec<AuthorityDecision>> {
+) -> crate::failures::Result<Vec<AuthorityDecision>> {
     if input.policies.is_empty()
         || input.policies.len() > 6
         || credential.token.len() > 65536
@@ -138,7 +135,7 @@ fn verify_invocation(
     resource: &str,
     credential: &HolderCredential<'_>,
     services: &basalt::ucan_enforcement::UcanEnforcementBoundaries<'_>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let operation = operation_binding(request)?;
     let profiles = ExactProfile(operation.profile());
     let invocation = basalt::ucan::HolderInvocationRequest::new(
@@ -171,28 +168,25 @@ fn decision(
     input: &DecisionInput<'_>,
     policy: &molten_core::nominal::PolicyRef,
     verified_digest: &str,
-) -> crate::error::Result<AuthorityDecision> {
-    let binding = crate::preserves_rail::record("collaboration-verified-authority-v1", vec![
-        crate::preserves_rail::string(input.request.as_str()),
-        crate::preserves_rail::string(input.subject.as_str()),
-        crate::preserves_rail::string(policy.as_str()),
-        crate::preserves_rail::string(input.ability.as_str()),
+) -> crate::failures::Result<AuthorityDecision> {
+    let binding = crate::codec::record("collaboration-verified-authority-v1", vec![
+        crate::codec::string(input.request.as_str()),
+        crate::codec::string(input.subject.as_str()),
+        crate::codec::string(policy.as_str()),
+        crate::codec::string(input.ability.as_str()),
         currentness_value(input.currentness),
-        crate::preserves_rail::string(AUTHORITY_COHORT),
+        crate::codec::string(AUTHORITY_COHORT),
     ]);
-    let basalt = crate::preserves_rail::record("collaboration-basalt-decision-v1", vec![binding.clone()]);
-    let ucan = crate::preserves_rail::record("collaboration-ucan-decision-v1", vec![
-        binding,
-        crate::preserves_rail::string(verified_digest),
-    ]);
+    let basalt = crate::codec::record("collaboration-basalt-decision-v1", vec![binding.clone()]);
+    let ucan =
+        crate::codec::record("collaboration-ucan-decision-v1", vec![binding, crate::codec::string(verified_digest)]);
     Ok(AuthorityDecision {
         request: input.request.clone(),
         subject: input.subject.clone(),
         policy: policy.clone(),
         ability: input.ability,
-        basalt: DecisionRef::new(crate::preserves_rail::canonical_hash(&basalt)?)
-            .map_err(|_| denied(Denial::Domain))?,
-        ucan: DecisionRef::new(crate::preserves_rail::canonical_hash(&ucan)?).map_err(|_| denied(Denial::Domain))?,
+        basalt: DecisionRef::new(crate::codec::canonical_hash(&basalt)?).map_err(|_| denied(Denial::Domain))?,
+        ucan: DecisionRef::new(crate::codec::canonical_hash(&ucan)?).map_err(|_| denied(Denial::Domain))?,
         consent: input.consent.clone(),
         currentness: input.currentness.clone(),
         is_allowed: true,

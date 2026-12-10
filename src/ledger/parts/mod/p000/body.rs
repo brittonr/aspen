@@ -5,7 +5,7 @@ const _: () = assert!(MAX_SCAN_ENTRIES > 0);
 
 pub type CapabilityLedgerRoot = crate::local_store::LedgerStoreRoot;
 
-pub fn open_capability_ledger_root(root: &std::path::Path) -> crate::error::Result<CapabilityLedgerRoot> {
+pub fn open_capability_ledger_root(root: &std::path::Path) -> crate::failures::Result<CapabilityLedgerRoot> {
     CapabilityLedgerRoot::open(root)
 }
 
@@ -44,11 +44,11 @@ pub struct Gc {
 #[derive(Debug, Clone, Copy)]
 pub struct GcInput<'a> {
     pub dry_run: bool,
-    pub retention_evidence: &'a crate::retention::DestructiveEvidence,
+    pub retention_evidence: &'a crate::custody::DestructiveEvidence,
     pub apply_refs: &'a [String],
 }
 
-pub fn import_artifact(root: &std::path::Path, artifact: &preserves::IOValue) -> crate::error::Result<Import> {
+pub fn import_artifact(root: &std::path::Path, artifact: &preserves::IOValue) -> crate::failures::Result<Import> {
     let root = open_capability_ledger_root(root)?;
     import_artifact_with_root(&root, artifact)
 }
@@ -57,27 +57,24 @@ pub fn export_artifact(
     root: &std::path::Path,
     artifact_ref: &str,
     out: &std::path::Path,
-) -> crate::error::Result<Export> {
+) -> crate::failures::Result<Export> {
     let artifact = read_artifact(root, artifact_ref)?;
     let artifact_kind = artifact_kind(&artifact).to_string();
     if let Some(parent) = out.parent() {
-        std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     }
-    std::fs::write(out, crate::preserves_rail::to_text(&artifact)?).map_err(crate::error::Failure::from)?;
-    let receipt_value = crate::preserves_rail::record("ledger-export-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::EVIDENCE_LEDGER_EXPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("artifact-kind", vec![crate::preserves_rail::string(&artifact_kind)]),
-        crate::preserves_rail::record("artifact", vec![crate::preserves_rail::string(artifact_ref)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("content-ref-found"),
-                crate::preserves_rail::string("pass"),
+    std::fs::write(out, crate::codec::to_text(&artifact)?).map_err(crate::failures::Failure::from)?;
+    let receipt_value = crate::codec::record("ledger-export-receipt-v1", vec![
+        crate::codec::string(crate::codec::EVIDENCE_LEDGER_EXPORT_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string("pass")]),
+        crate::codec::record("artifact-kind", vec![crate::codec::string(&artifact_kind)]),
+        crate::codec::record("artifact", vec![crate::codec::string(artifact_ref)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("content-ref-found"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("canonical-export"),
-                crate::preserves_rail::string("pass"),
-            ]),
+            crate::codec::record("check", vec![crate::codec::string("canonical-export"), crate::codec::string("pass")]),
         ])]),
     ]);
     Ok(Export {
@@ -87,7 +84,7 @@ pub fn export_artifact(
     })
 }
 
-pub fn read_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<preserves::IOValue> {
+pub fn read_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::failures::Result<preserves::IOValue> {
     let root = CapabilityLedgerRoot::open_existing(root)?;
     read_artifact_with_root(&root, artifact_ref)
 }
@@ -96,13 +93,13 @@ pub fn read_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::error
 pub fn read_artifact_with_root(
     root: &CapabilityLedgerRoot,
     artifact_ref: &str,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let path = content_store_path(artifact_ref)?;
     let bytes = root.root().read(&path)?;
-    let value = crate::preserves_rail::parse_canonical_bytes(&bytes)?;
-    let actual_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let value = crate::codec::parse_canonical_bytes(&bytes)?;
+    let actual_ref = crate::codec::canonical_hash(&value)?;
     if actual_ref != artifact_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "ledger content hash mismatch: got {actual_ref}, expected {artifact_ref}"
         )));
     }
@@ -116,7 +113,7 @@ pub fn read_artifact_bounded_with_root(
     root: &CapabilityLedgerRoot,
     artifact_ref: &str,
     maximum_bytes: u64,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     use std::io::Read;
 
     use cap_fs_ext::DirExt;
@@ -125,41 +122,42 @@ pub fn read_artifact_bounded_with_root(
     use cap_std::fs::OpenOptionsExt;
 
     let filename = filename_for_ref(artifact_ref)?;
-    let directory = root.root().try_clone_dir()?.open_dir_nofollow("content").map_err(crate::error::Failure::from)?;
+    let directory =
+        root.root().try_clone_dir()?.open_dir_nofollow("content").map_err(crate::failures::Failure::from)?;
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
     options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    let file = directory.open_with(filename, &options).map_err(crate::error::Failure::from)?;
-    let metadata = file.metadata().map_err(crate::error::Failure::from)?;
+    let file = directory.open_with(filename, &options).map_err(crate::failures::Failure::from)?;
+    let metadata = file.metadata().map_err(crate::failures::Failure::from)?;
     if !metadata.is_file() || metadata.len() > maximum_bytes {
-        return Err(crate::error::Failure::invalid_harness("ledger artifact is not a bounded regular file"));
+        return Err(crate::failures::Failure::invalid_harness("ledger artifact is not a bounded regular file"));
     }
     let limit = maximum_bytes
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("ledger read bound overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("ledger read bound overflow"))?;
     let capacity = usize::try_from(metadata.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("ledger artifact size exceeds host size"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("ledger artifact size exceeds host size"))?;
     let mut bytes = Vec::with_capacity(capacity);
-    file.take(limit).read_to_end(&mut bytes).map_err(crate::error::Failure::from)?;
+    file.take(limit).read_to_end(&mut bytes).map_err(crate::failures::Failure::from)?;
     let actual = u64::try_from(bytes.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("ledger artifact size exceeds bound representation"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("ledger artifact size exceeds bound representation"))?;
     if actual > maximum_bytes {
-        return Err(crate::error::Failure::invalid_harness("ledger artifact exceeds read bound"));
+        return Err(crate::failures::Failure::invalid_harness("ledger artifact exceeds read bound"));
     }
-    crate::preserves_rail::packed_bounds::preflight(&bytes, crate::preserves_rail::packed_bounds::MAX_VALUE_TOKENS)?;
-    Ok(crate::preserves_rail::strict_canonical_decode_with_ref(&bytes, artifact_ref, "bounded ledger read")?.value)
+    crate::codec::packed_bounds::preflight(&bytes, crate::codec::packed_bounds::MAX_VALUE_TOKENS)?;
+    Ok(crate::codec::strict_canonical_decode_with_ref(&bytes, artifact_ref, "bounded ledger read")?.value)
 }
 
-pub fn list_artifacts(root: &std::path::Path) -> crate::error::Result<Vec<Entry>> {
+pub fn list_artifacts(root: &std::path::Path) -> crate::failures::Result<Vec<Entry>> {
     let content = root.join("content");
     if !content.exists() {
         return Ok(Vec::new());
     }
     let mut entries = Vec::new();
-    for entry in std::fs::read_dir(content).map_err(crate::error::Failure::from)? {
-        let entry = entry.map_err(crate::error::Failure::from)?;
-        if !entry.file_type().map_err(crate::error::Failure::from)?.is_file() {
+    for entry in std::fs::read_dir(content).map_err(crate::failures::Failure::from)? {
+        let entry = entry.map_err(crate::failures::Failure::from)?;
+        if !entry.file_type().map_err(crate::failures::Failure::from)?.is_file() {
             continue;
         }
         let Some(artifact_ref) = ref_from_filename(&entry.file_name().to_string_lossy()) else {
@@ -180,20 +178,20 @@ pub fn list_artifacts(root: &std::path::Path) -> crate::error::Result<Vec<Entry>
     Ok(entries)
 }
 
-pub fn pin_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::error::Result<()> {
+pub fn pin_artifact(root: &std::path::Path, artifact_ref: &str) -> crate::failures::Result<()> {
     ensure_dirs(root)?;
     read_artifact(root, artifact_ref)?;
-    std::fs::write(pin_path(root, artifact_ref)?, artifact_ref).map_err(crate::error::Failure::from)
+    std::fs::write(pin_path(root, artifact_ref)?, artifact_ref).map_err(crate::failures::Failure::from)
 }
 
-pub fn gc(root: &std::path::Path, input: GcInput<'_>) -> crate::error::Result<Gc> {
+pub fn gc(root: &std::path::Path, input: GcInput<'_>) -> crate::failures::Result<Gc> {
     ensure_dirs(root)?;
     let pins = pinned_refs(root)?;
     let candidates = scan_unpinned(root, &pins)?;
     let action = action_for(input.dry_run);
     let requester_ref =
-        crate::retention::destructive_requester_ref(input.retention_evidence, "ledger-gc-missing-requester")?;
-    let evidence_summary = crate::retention::destructive_evidence_value(input.retention_evidence)?;
+        crate::custody::destructive_requester_ref(input.retention_evidence, "ledger-gc-missing-requester")?;
+    let evidence_summary = crate::custody::destructive_evidence_value(input.retention_evidence)?;
     let review = review_entries(
         ReviewInput {
             root,
@@ -222,7 +220,7 @@ pub fn gc(root: &std::path::Path, input: GcInput<'_>) -> crate::error::Result<Gc
     })
 }
 
-fn scan_unpinned(root: &std::path::Path, pins: &[String]) -> crate::error::Result<Vec<Entry>> {
+fn scan_unpinned(root: &std::path::Path, pins: &[String]) -> crate::failures::Result<Vec<Entry>> {
     let mut candidates = Vec::new();
     for entry in list_artifacts(root)? {
         if pins.iter().any(|pin| pin == &entry.artifact_ref) {
@@ -235,9 +233,9 @@ fn scan_unpinned(root: &std::path::Path, pins: &[String]) -> crate::error::Resul
 
 fn action_for(is_dry_run: bool) -> &'static str {
     if is_dry_run {
-        crate::retention::ACTION_ELIGIBILITY
+        crate::custody::ACTION_ELIGIBILITY
     } else {
-        crate::retention::ACTION_DELETE
+        crate::custody::ACTION_DELETE
     }
 }
 

@@ -1,24 +1,29 @@
 use super::*;
 
-pub(super) fn write_preserves_atomic(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("endpoint handoff path requires a parent directory"))?;
-    std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+pub(super) fn write_preserves_atomic(
+    path: &std::path::Path,
+    value: &preserves::IOValue,
+) -> crate::failures::Result<()> {
+    let parent = path.parent().ok_or_else(|| {
+        crate::failures::Failure::invalid_harness("endpoint handoff path requires a parent directory")
+    })?;
+    std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     let temporary = path.with_extension("preserves.tmp");
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
-    let mut file = std::fs::File::create(&temporary).map_err(crate::error::Failure::from)?;
-    file.write_all(&bytes).map_err(crate::error::Failure::from)?;
-    file.sync_all().map_err(crate::error::Failure::from)?;
-    std::fs::rename(&temporary, path).map_err(crate::error::Failure::from)
+    let bytes = crate::codec::canonical_bytes(value)?;
+    let mut file = std::fs::File::create(&temporary).map_err(crate::failures::Failure::from)?;
+    file.write_all(&bytes).map_err(crate::failures::Failure::from)?;
+    file.sync_all().map_err(crate::failures::Failure::from)?;
+    std::fs::rename(&temporary, path).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn write_index(run_directory: &std::path::Path) -> crate::error::Result<()> {
+pub(super) fn write_index(run_directory: &std::path::Path) -> crate::failures::Result<()> {
     let entries = collect_indexed_artifacts(run_directory)?;
-    std::fs::write(run_directory.join(INDEX_FILE), render_index(&entries)).map_err(crate::error::Failure::from)
+    std::fs::write(run_directory.join(INDEX_FILE), render_index(&entries)).map_err(crate::failures::Failure::from)
 }
 
-pub(super) fn collect_indexed_artifacts(run_directory: &std::path::Path) -> crate::error::Result<Vec<IndexedArtifact>> {
+pub(super) fn collect_indexed_artifacts(
+    run_directory: &std::path::Path,
+) -> crate::failures::Result<Vec<IndexedArtifact>> {
     let definitions = [
         (CLIENT_START_FILE, "parent-client-start", "preserves"),
         (CLIENT_TERMINAL_FILE, "client-terminal", "preserves"),
@@ -36,12 +41,12 @@ pub(super) fn collect_indexed_artifacts(run_directory: &std::path::Path) -> crat
     for (relative_path, artifact_kind, format) in definitions {
         let path = run_directory.join(relative_path);
         ensure_regular_file(&path)?;
-        let bytes = std::fs::read(&path).map_err(crate::error::Failure::from)?;
+        let bytes = std::fs::read(&path).map_err(crate::failures::Failure::from)?;
         let expected_ref = if format == "preserves" {
-            let value = crate::preserves_rail::parse_canonical_bytes(&bytes)?;
-            crate::preserves_rail::canonical_hash(&value)?
+            let value = crate::codec::parse_canonical_bytes(&bytes)?;
+            crate::codec::canonical_hash(&value)?
         } else if format == "binary" {
-            crate::preserves_rail::content_ref_from_bytes(&bytes)
+            crate::codec::content_ref_from_bytes(&bytes)
         } else if relative_path == REQUEST_INPUT_FILE {
             text_ref("molten.fabric.transport.distinct-process-request-input.v1", &String::from_utf8_lossy(&bytes))
         } else {
@@ -77,7 +82,7 @@ pub(super) fn render_index(entries: &[IndexedArtifact]) -> String {
 pub(super) fn validate_run_membership(
     run_directory: &std::path::Path,
     require_companion: bool,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut expected = expected_members();
     if !require_companion {
         expected.remove(VERIFICATION_FILE);
@@ -123,19 +128,19 @@ pub(super) fn collect_relative_files(
     root: &std::path::Path,
     current: &std::path::Path,
     output: &mut std::collections::BTreeSet<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut pending = vec![current.to_path_buf()];
     while let Some(directory) = pending.pop() {
         if output.len() > MAX_RUN_FILES {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "distinct-process run directory file count exceeds bound",
             ));
         }
-        for entry in std::fs::read_dir(&directory).map_err(crate::error::Failure::from)? {
-            let entry = entry.map_err(crate::error::Failure::from)?;
-            let file_type = entry.file_type().map_err(crate::error::Failure::from)?;
+        for entry in std::fs::read_dir(&directory).map_err(crate::failures::Failure::from)? {
+            let entry = entry.map_err(crate::failures::Failure::from)?;
+            let file_type = entry.file_type().map_err(crate::failures::Failure::from)?;
             if file_type.is_symlink() {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "distinct-process run directory must not contain symlinks",
                 ));
             }
@@ -145,12 +150,14 @@ pub(super) fn collect_relative_files(
                 let relative = entry
                     .path()
                     .strip_prefix(root)
-                    .map_err(|error| crate::error::Failure::invalid_harness(format!("run path strip failed: {error}")))?
+                    .map_err(|error| {
+                        crate::failures::Failure::invalid_harness(format!("run path strip failed: {error}"))
+                    })?
                     .to_string_lossy()
                     .into_owned();
                 output.insert(relative);
             } else {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "distinct-process run directory contains a non-regular entry",
                 ));
             }
@@ -159,16 +166,16 @@ pub(super) fn collect_relative_files(
     Ok(())
 }
 
-pub(super) fn ensure_regular_file(path: &std::path::Path) -> crate::error::Result<()> {
-    let metadata = std::fs::symlink_metadata(path).map_err(crate::error::Failure::from)?;
+pub(super) fn ensure_regular_file(path: &std::path::Path) -> crate::failures::Result<()> {
+    let metadata = std::fs::symlink_metadata(path).map_err(crate::failures::Failure::from)?;
     if !metadata.file_type().is_file() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process artifact is not a regular file: {}",
             path.display()
         )));
     }
     if metadata.len() > MAX_ARTIFACT_BYTES {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process artifact exceeds {MAX_ARTIFACT_BYTES} bytes: {}",
             path.display()
         )));
@@ -192,105 +199,114 @@ pub(super) fn text_ref(domain: &str, text: &str) -> String {
 }
 
 pub(super) fn strings_value<'a>(values: impl Iterator<Item = &'a str>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.map(crate::codec::string).collect())
 }
 
 pub(super) fn checks(names: &[&str]) -> preserves::IOValue {
-    crate::preserves_rail::record("checks", vec![strings_value(names.iter().copied())])
+    crate::codec::record("checks", vec![strings_value(names.iter().copied())])
 }
 
 pub(super) fn simple_record(
     value: &preserves::IOValue,
     label: &str,
     field_count: usize,
-) -> crate::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
+) -> crate::failures::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let fields = value
         .collect_simple_record(label, Some(field_count))
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected <{label} ...>")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{label} ...>")))?;
     Ok(fields.iter().collect())
 }
 
 pub(super) fn next<'a>(
     fields: &mut impl Iterator<Item = &'a preserves::Value<preserves::IOValue>>,
     label: &str,
-) -> crate::error::Result<&'a preserves::Value<preserves::IOValue>> {
-    fields.next().ok_or_else(|| crate::error::Failure::invalid_harness(format!("missing {label}")))
+) -> crate::failures::Result<&'a preserves::Value<preserves::IOValue>> {
+    fields.next().ok_or_else(|| crate::failures::Failure::invalid_harness(format!("missing {label}")))
 }
 
 pub(super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected string for {label}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {label}")))
 }
 
-pub(super) fn required_ref(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<String> {
+pub(super) fn required_ref(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> crate::failures::Result<String> {
     let reference = required_string(value, label)?;
-    crate::preserves_rail::validate_content_ref(&reference)?;
+    crate::codec::validate_content_ref(&reference)?;
     Ok(reference)
 }
 
-pub(super) fn required_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<u64> {
+pub(super) fn required_u64(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::failures::Result<u64> {
     value
         .as_u64()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("u64 out of range for {label}: {error}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for {label}")))?
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("u64 out of range for {label}: {error}")))
 }
 
-pub(super) fn required_bool(value: &preserves::Value<preserves::IOValue>, label: &str) -> crate::error::Result<bool> {
+pub(super) fn required_bool(
+    value: &preserves::Value<preserves::IOValue>,
+    label: &str,
+) -> crate::failures::Result<bool> {
     value
         .as_boolean()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected bool for {label}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected bool for {label}")))
 }
 
-pub(super) fn require_schema(value: &preserves::Value<preserves::IOValue>, expected: &str) -> crate::error::Result<()> {
+pub(super) fn require_schema(
+    value: &preserves::Value<preserves::IOValue>,
+    expected: &str,
+) -> crate::failures::Result<()> {
     let actual = required_string(value, "schema")?;
     if actual == expected {
         Ok(())
     } else {
-        Err(crate::error::Failure::invalid_harness(format!(
+        Err(crate::failures::Failure::invalid_harness(format!(
             "schema mismatch: expected {expected}, got {actual}"
         )))
     }
 }
 
-pub(super) fn require_decision(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<()> {
+pub(super) fn require_decision(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
     let decision = required_string(value, "decision")?;
     if decision == PASS_DECISION {
         Ok(())
     } else {
-        Err(crate::error::Failure::invalid_harness(format!("participant decision must pass, got {decision}")))
+        Err(crate::failures::Failure::invalid_harness(format!("participant decision must pass, got {decision}")))
     }
 }
 
-pub(super) fn parse_role(value: &str) -> crate::error::Result<EndpointParticipantRole> {
+pub(super) fn parse_role(value: &str) -> crate::failures::Result<EndpointParticipantRole> {
     match value {
         LISTENER_ROLE => Ok(EndpointParticipantRole::Listener),
         CLIENT_ROLE => Ok(EndpointParticipantRole::Client),
-        other => Err(crate::error::Failure::invalid_harness(format!("unsupported participant role {other}"))),
+        other => Err(crate::failures::Failure::invalid_harness(format!("unsupported participant role {other}"))),
     }
 }
 
-pub(super) fn parse_delivery(value: &str) -> crate::error::Result<DeliveryOutcome> {
+pub(super) fn parse_delivery(value: &str) -> crate::failures::Result<DeliveryOutcome> {
     match value {
         "not-attempted" => Ok(DeliveryOutcome::NotAttempted),
         "pending" => Ok(DeliveryOutcome::Pending),
         "delivered" => Ok(DeliveryOutcome::Delivered),
         "not-delivered" => Ok(DeliveryOutcome::NotDelivered),
         "uncertain" => Ok(DeliveryOutcome::Uncertain),
-        other => Err(crate::error::Failure::invalid_harness(format!("unsupported delivery outcome {other}"))),
+        other => Err(crate::failures::Failure::invalid_harness(format!("unsupported delivery outcome {other}"))),
     }
 }
 
-pub(super) fn parse_retry(value: &str) -> crate::error::Result<RetryDisposition> {
+pub(super) fn parse_retry(value: &str) -> crate::failures::Result<RetryDisposition> {
     match value {
         "not-applicable" => Ok(RetryDisposition::NotApplicable),
         "higher-level-policy-required" => Ok(RetryDisposition::HigherLevelPolicyRequired),
         "unsafe-without-reconciliation" => Ok(RetryDisposition::UnsafeWithoutReconciliation),
-        other => Err(crate::error::Failure::invalid_harness(format!("unsupported retry disposition {other}"))),
+        other => Err(crate::failures::Failure::invalid_harness(format!("unsupported retry disposition {other}"))),
     }
 }
 

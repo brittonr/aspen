@@ -35,7 +35,7 @@ pub struct EbpfServiceObservation {
 
 // r[impl linux_ebpf_observability.boundary]
 // r[impl linux_ebpf_observability.failure]
-pub fn observe_linux_ebpf(input: EbpfServiceInput<'_>) -> crate::error::Result<EbpfServiceObservation> {
+pub fn observe_linux_ebpf(input: EbpfServiceInput<'_>) -> crate::failures::Result<EbpfServiceObservation> {
     validate_ebpf_profile(input.profile, input.adapter).map_err(|_| invalid("Linux profile denied"))?;
     if input.context.scope != ClaimScope::LocalComponent || input.context.resource_ref != input.adapter.binding.scope {
         return Err(invalid("Linux observation scope denied"));
@@ -132,7 +132,7 @@ fn bind_evidence(
     context: &mut ObservationContext,
     adapter: &EbpfProfile,
     endpoint_ref: String,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let binding = &adapter.binding;
     context.evidence_refs.extend([
         canonical_ebpf_binding_ref(binding)?,
@@ -155,7 +155,7 @@ fn compose(
     context: ObservationContext,
     artifacts: Option<EbpfArtifacts>,
     outcome: (EbpfServiceDecision, u64, Option<EbpfAccounting>),
-) -> crate::error::Result<EbpfServiceObservation> {
+) -> crate::failures::Result<EbpfServiceObservation> {
     let (decision, dropped, accounting) = outcome;
     let adapter = reader_adapter_profile(profile, source, &context);
     let issues = match (decision.kind, accounting.is_some()) {
@@ -249,16 +249,15 @@ fn reader_adapter_outcome(
     context: &ObservationContext,
     decision: (EbpfServiceDecision, u64),
     issues: Vec<ObservabilityIssue>,
-) -> crate::error::Result<Artifact<AdapterOutcome>> {
+) -> crate::failures::Result<Artifact<AdapterOutcome>> {
     let (decision, dropped) = decision;
-    let operation_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("linux-ebpf-read-operation-v1", vec![
-            crate::preserves_rail::string(&profile.profile_ref),
-            crate::preserves_rail::string(&adapter.adapter_ref),
-            crate::preserves_rail::string(&context.source_ref),
-            crate::preserves_rail::u64_value(context.generation),
-            crate::preserves_rail::u64_value(context.observed_tick),
-        ]))?;
+    let operation_ref = crate::codec::canonical_hash(&crate::codec::record("linux-ebpf-read-operation-v1", vec![
+        crate::codec::string(&profile.profile_ref),
+        crate::codec::string(&adapter.adapter_ref),
+        crate::codec::string(&context.source_ref),
+        crate::codec::u64_value(context.generation),
+        crate::codec::u64_value(context.observed_tick),
+    ]))?;
     adapter_outcome(profile, adapter, &AdapterOutcome {
         operation_ref,
         adapter_ref: adapter.adapter_ref.clone(),
@@ -270,6 +269,6 @@ fn reader_adapter_outcome(
     })
 }
 
-fn invalid(message: &'static str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &'static str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

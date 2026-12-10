@@ -36,10 +36,10 @@ fn iroh_worker_recorded_loopback_executes_and_imports_results() {
         worker.execution.as_ref().expect("execution").run.as_ref().expect("run").output_value,
         source_run.output_value
     );
-    assert_eq!(crate::ledger::artifact_kind(&fixture.worker_request), "job-worker-request");
-    assert_eq!(crate::ledger::artifact_kind(&worker.result.value), "job-worker-result");
-    assert_eq!(crate::ledger::artifact_kind(&worker.receipt_value), "job-worker-receipt");
-    let kinds = crate::ledger::list_artifacts(&fixture.ledger)
+    assert_eq!(crate::journal::artifact_kind(&fixture.worker_request), "job-worker-request");
+    assert_eq!(crate::journal::artifact_kind(&worker.result.value), "job-worker-result");
+    assert_eq!(crate::journal::artifact_kind(&worker.receipt_value), "job-worker-receipt");
+    let kinds = crate::journal::list_artifacts(&fixture.ledger)
         .expect("worker ledger")
         .into_iter()
         .map(|entry| entry.artifact_kind)
@@ -48,8 +48,8 @@ fn iroh_worker_recorded_loopback_executes_and_imports_results() {
     assert!(kinds.contains("job-worker-status"));
     assert!(kinds.contains("job-worker-result"));
     assert!(kinds.contains("job-worker-receipt"));
-    let receipt_text = crate::preserves_rail::to_text(&worker.receipt_value).expect("worker receipt text");
-    let result_text = crate::preserves_rail::to_text(&worker.result.value).expect("worker result text");
+    let receipt_text = crate::codec::to_text(&worker.receipt_value).expect("worker receipt text");
+    let result_text = crate::codec::to_text(&worker.result.value).expect("worker result text");
     assert!(receipt_text.contains("transport-is-not-authority"));
     assert!(receipt_text.contains("recorded-delivery-log"));
     assert!(result_text.contains(&fixture.sync_ref));
@@ -102,11 +102,11 @@ fn hegel_worker_request_identity_recorded_replay_and_no_source_state(tc: hegel::
         evidence_refs: &evidence,
     })
     .expect("first request");
-    let second = crate::preserves_rail::parse_text(&crate::preserves_rail::to_text(&first).expect("request text"))
-        .expect("reparse request");
+    let second =
+        crate::codec::parse_text(&crate::codec::to_text(&first).expect("request text")).expect("reparse request");
     let parsed = parse_job_worker_request_value(&second).expect("parse worker request");
-    assert_eq!(crate::preserves_rail::canonical_hash(&first).expect("first ref"), parsed.request_ref);
-    let request_text = crate::preserves_rail::to_text(&first).expect("worker request text");
+    assert_eq!(crate::codec::canonical_hash(&first).expect("first ref"), parsed.request_ref);
+    let request_text = crate::codec::to_text(&first).expect("worker request text");
     assert!(!request_text.contains("source-registry"));
     assert!(request_text.contains("target-state-only"));
     assert!(request_text.contains(&sync_ref));

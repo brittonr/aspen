@@ -29,11 +29,10 @@ pub fn close_remote_session(
     let mut retracted_assertion_refs = Vec::new();
     let mut retraction_events = Vec::new();
     if session.state == RemoteSessionState::Open {
-        let owned: Vec<crate::runtime::RuntimeAssertion> =
+        let owned: Vec<crate::engine::RuntimeAssertion> =
             before.assertions.iter().filter(|assertion| assertion.actor == owner).cloned().collect();
         ensure_count_at_most(owned.len(), MAX_SESSION_RETRACTIONS, "session retraction values")?;
-        retracted_assertion_refs =
-            owned.iter().map(crate::runtime::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
+        retracted_assertion_refs = owned.iter().map(crate::engine::RuntimeAssertion::assertion_ref).collect::<Vec<_>>();
         for assertion in owned {
             extend_bounded(
                 &mut retraction_events,
@@ -54,8 +53,8 @@ pub fn close_remote_session(
     sessions.mark_closed(session_ref);
     let after = state.snapshot();
     let after_state_ref = after.snapshot_ref();
-    let cleanup_receipt = crate::lifecycle::scope_cleanup_receipt(&crate::lifecycle::ScopeCleanupInput {
-        entity_kind: crate::lifecycle::EntityKind::Session,
+    let cleanup_receipt = crate::phases::scope_cleanup_receipt(&crate::phases::ScopeCleanupInput {
+        entity_kind: crate::phases::EntityKind::Session,
         entity_id: &owner,
         cause,
         before: &before,
@@ -72,7 +71,7 @@ pub fn close_remote_session(
         retraction_events,
         cleanup,
         cleanup_decision: cleanup_receipt.decision.clone(),
-        cleanup_receipt_value: crate::preserves_rail::iovalue_from_packed(&cleanup_receipt.value)?,
+        cleanup_receipt_value: crate::codec::iovalue_from_packed(&cleanup_receipt.value)?,
         cleanup_receipt_ref: cleanup_receipt.receipt_ref,
         before_state_ref,
         after_state_ref,

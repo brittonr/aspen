@@ -12,7 +12,7 @@ where
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         self.actor_materialize(Input::State(member), logical_tick)
     }
 
@@ -21,7 +21,7 @@ where
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         self.actor_materialize(Input::CheckpointValue(member), logical_tick)
     }
 
@@ -29,7 +29,7 @@ where
     pub(crate) fn actor_manifest(
         &self,
         member: &str,
-    ) -> crate::error::Result<&crate::system_extension::AdmittedManifest> {
+    ) -> crate::failures::Result<&crate::system_extension::AdmittedManifest> {
         Ok(self.runtime.service(member)?.host().manifest())
     }
 
@@ -38,7 +38,7 @@ where
         member: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.actor_current(member, logical_tick)?;
         self.request("actor-effect", member, input_ref, logical_tick)
     }
@@ -48,7 +48,7 @@ where
         member: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.actor_admission_preview(member, input_ref, logical_tick)?;
         self.admit("actor-effect", member, input_ref, logical_tick)
     }
@@ -59,7 +59,7 @@ where
         bridge: &crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
         commit: Option<&crate::addressable_actor::delivery::Commit>,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         bridge.preview(self.runtime.service(member)?.host(), request, commit)
     }
 
@@ -68,14 +68,14 @@ where
         member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
-    ) -> crate::error::Result<crate::coordination_delivery::Outcome> {
+    ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         bridge.apply(&mut self.authority, self.runtime.service(member)?.host(), request)
     }
     fn actor_materialize(
         &mut self,
         input: Input<'_>,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         self.actor_admit(input, logical_tick)?;
         let (_, member) = input.parts();
         let current = self.actor_current(member, logical_tick)?;

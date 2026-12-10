@@ -9,14 +9,14 @@ pub(super) fn deliver(
     nodes: &mut [Application],
     input: (&crate::fabric_consistency::raft::Command, usize, u64),
     events: &mut Vec<preserves::IOValue>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let (world, scheduler) = scheduling;
     let (command, sequence, seed) = input;
     let eligible = ready(world, scheduler, network)?;
     let candidates = eligible
         .iter()
         .map(|choice| candidate(world, choice, sequence, command))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let count = u64::try_from(candidates.len()).map_err(|_| denied(Denial::Bound))?;
     let position = seed
         .wrapping_add(scheduler.next_choice_position)
@@ -50,11 +50,11 @@ pub(super) fn deliver(
     let batch = crate::fabric_consistency::raft::CommittedBatch::contiguous(log_index, [command.clone()]);
     let receipt = nodes[node].apply_batch(&batch)?;
     verify_domain(nodes[node].state(), &before, epoch, sequence)?;
-    events.push(crate::preserves_rail::record("collaboration-simulation-event-v1", vec![
-        crate::preserves_rail::string(id),
-        crate::preserves_rail::u64_value(plan.transition.next.virtual_tick),
-        crate::preserves_rail::string(nodes[node].state_ref().as_str()),
-        crate::preserves_rail::string(receipt),
+    events.push(crate::codec::record("collaboration-simulation-event-v1", vec![
+        crate::codec::string(id),
+        crate::codec::u64_value(plan.transition.next.virtual_tick),
+        crate::codec::string(nodes[node].state_ref().as_str()),
+        crate::codec::string(receipt),
     ]));
     *scheduler = plan.transition.next;
     Ok(())
@@ -63,7 +63,7 @@ fn ready(
     world: &crate::fabric_simulation::AdmittedSimulatedWorld,
     scheduler: &mut crate::fabric_simulation::SimulationSchedulerState,
     network: &mut crate::fabric_simulation::SimulatedTransportState,
-) -> crate::error::Result<Vec<crate::fabric_simulation::EligibleChoice>> {
+) -> crate::failures::Result<Vec<crate::fabric_simulation::EligibleChoice>> {
     let eligible = network.eligible_deliveries(scheduler.virtual_tick);
     if !eligible.is_empty() {
         return Ok(eligible);
@@ -90,7 +90,7 @@ fn candidate(
     choice: &crate::fabric_simulation::EligibleChoice,
     sequence: usize,
     command: &crate::fabric_consistency::raft::Command,
-) -> crate::error::Result<crate::fabric_simulation::InstalledEligibleChoice> {
+) -> crate::failures::Result<crate::fabric_simulation::InstalledEligibleChoice> {
     let installed = world.installed().ok_or_else(|| denied(Denial::Missing))?;
     let binding = installed
         .input()
@@ -112,14 +112,14 @@ fn candidate(
             .map_err(|_| denied(Denial::Domain))?,
     })
 }
-fn domain_ref(state: &State) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("collaboration-domain-state-v1", vec![
-        crate::preserves_rail::sequence(state.scopes.values().map(space_value).collect()),
-        crate::preserves_rail::sequence(state.bindings.values().map(binding_value).collect()),
+fn domain_ref(state: &State) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("collaboration-domain-state-v1", vec![
+        crate::codec::sequence(state.scopes.values().map(space_value).collect()),
+        crate::codec::sequence(state.bindings.values().map(binding_value).collect()),
     ]))
 }
 // Independent consumer-visible invariants, not the transition reducer's verdict.
-fn verify_domain(state: &State, before: &str, epoch: u64, sequence: usize) -> crate::error::Result<()> {
+fn verify_domain(state: &State, before: &str, epoch: u64, sequence: usize) -> crate::failures::Result<()> {
     let expected = if sequence == 0 { epoch + 1 } else { epoch };
     if state.scopes[&fixtures::space_ref()].membership_epoch != expected {
         return Err(denied(Denial::Membership));

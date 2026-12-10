@@ -63,11 +63,12 @@ impl FastPathRun {
 pub fn run_world(
     input: super::config::FastPathWorldInput,
     selection: Selection<'_>,
-) -> crate::error::Result<FastPathRun> {
+) -> crate::failures::Result<FastPathRun> {
     let mut world = super::cluster::FastPathWorld::new(input)?;
     let mut cursor = Cursor::default();
-    let record_bound = usize::try_from(world.input.max_choices)
-        .map_err(|_| crate::error::Failure::invalid_harness("the choice bound exceeds the platform's address space"))?;
+    let record_bound = usize::try_from(world.input.max_choices).map_err(|_| {
+        crate::failures::Failure::invalid_harness("the choice bound exceeds the platform's address space")
+    })?;
     let mut records = Vec::with_capacity(record_bound);
     // At most one violation per oracle.
     let mut violations: Vec<super::invariant::OracleViolation> =
@@ -121,20 +122,20 @@ impl Cursor {
         candidates: &[super::choices::Candidate],
         selection: Selection<'_>,
         position: u64,
-    ) -> crate::error::Result<Option<super::choices::Candidate>> {
+    ) -> crate::failures::Result<Option<super::choices::Candidate>> {
         if candidates.is_empty() {
             return Ok(None);
         }
         match selection {
             Selection::Seeded => {
                 let count = u64::try_from(candidates.len())
-                    .map_err(|_| crate::error::Failure::invalid_harness("eligible choice count exceeds u64"))?;
+                    .map_err(|_| crate::failures::Failure::invalid_harness("eligible choice count exceeds u64"))?;
                 let index = usize::try_from(molten_core::fabric_simulation::seeded_selection_index(
                     world.input.seed,
                     position,
                     count,
                 ))
-                .map_err(|_| crate::error::Failure::invalid_harness("seeded choice index exceeds usize"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("seeded choice index exceeds usize"))?;
                 Ok(candidates.get(index).cloned())
             }
             Selection::Replay(schedule) => {
@@ -143,7 +144,7 @@ impl Cursor {
                 };
                 self.index = self.index.saturating_add(1);
                 find(candidates, expected).map(Some).ok_or_else(|| {
-                    crate::error::Failure::invalid_harness(format!("replay diverged at {position}: {expected}"))
+                    crate::failures::Failure::invalid_harness(format!("replay diverged at {position}: {expected}"))
                 })
             }
             Selection::Lenient(schedule) => {
@@ -163,7 +164,7 @@ impl Cursor {
         &mut self,
         candidates: &[super::choices::Candidate],
         script: &[Directive],
-    ) -> crate::error::Result<Option<super::choices::Candidate>> {
+    ) -> crate::failures::Result<Option<super::choices::Candidate>> {
         while let Some(directive) = script.get(self.index) {
             match directive {
                 Directive::Choose(pattern) => {
@@ -171,7 +172,7 @@ impl Cursor {
                     let chosen =
                         candidates.iter().find(|candidate| candidate.choice.choice_id.contains(pattern.as_str()));
                     return chosen.cloned().map(Some).ok_or_else(|| {
-                        crate::error::Failure::invalid_harness(format!("script step {pattern} is not eligible"))
+                        crate::failures::Failure::invalid_harness(format!("script step {pattern} is not eligible"))
                     });
                 }
                 Directive::ChooseEvery(pattern) => {

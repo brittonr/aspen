@@ -1,4 +1,4 @@
-pub(crate) fn run(input: super::super::command::live::Apply) -> molten::error::Result<()> {
+pub(crate) fn run(input: super::super::command::live::Apply) -> molten::failures::Result<()> {
     let loaded = Loaded::read(&input)?;
     let applied = execute(&input, &loaded)?;
     write_outputs(&input, &applied)?;
@@ -13,7 +13,7 @@ struct Loaded {
 }
 
 impl Loaded {
-    fn read(input: &super::super::command::live::Apply) -> molten::error::Result<Self> {
+    fn read(input: &super::super::command::live::Apply) -> molten::failures::Result<Self> {
         let bundle_value = super::super::core::read_preserves_file(&input.bundle)?;
         let receipt_value =
             input.gate_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
@@ -30,8 +30,8 @@ impl Loaded {
 fn execute(
     input: &super::super::command::live::Apply,
     loaded: &Loaded,
-) -> molten::error::Result<molten::node_daemon::ControlLiveWorkflowBundleApply> {
-    let default_profile_alpns = [molten::node_daemon::LIVE_CONTROL_INGRESS_TRANSPORT.to_string()];
+) -> molten::failures::Result<molten::daemon_core::ControlLiveWorkflowBundleApply> {
+    let default_profile_alpns = [molten::daemon_core::LIVE_CONTROL_INGRESS_TRANSPORT.to_string()];
     let profile_alpn_values = if input.topology_profile_alpns.is_empty() {
         default_profile_alpns.as_slice()
     } else {
@@ -43,7 +43,7 @@ fn execute(
     let topology_profile =
         topology_profile(input, &profile_alpn_refs, &topology_ticket_refs, &topology_peer_admission_refs)?;
     let transport_profile =
-        input.transport_profile_ref.as_deref().map(|profile_ref| molten::node_daemon::LiveTransportProfile {
+        input.transport_profile_ref.as_deref().map(|profile_ref| molten::daemon_core::LiveTransportProfile {
             profile_ref,
             max_attempts: input.max_attempts,
             join_timeout_ms: input.join_timeout_ms,
@@ -53,9 +53,9 @@ fn execute(
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)?;
-    runtime.block_on(molten::node_daemon::apply_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleApplyInput {
+        .map_err(molten::failures::Failure::from)?;
+    runtime.block_on(molten::daemon_core::apply_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleApplyInput {
             state_root: &input.state_root,
             bundle_value: &loaded.bundle_value,
             receipt_value: loaded.receipt_value.as_ref(),
@@ -95,23 +95,23 @@ fn topology_profile<'a>(
     allowed_alpns: &'a [&'a str],
     ticket_refs: &'a [String],
     peer_admission_refs: &'a [String],
-) -> molten::error::Result<Option<molten::node_daemon::LiveTopologyProfile<'a>>> {
+) -> molten::failures::Result<Option<molten::daemon_core::LiveTopologyProfile<'a>>> {
     input
         .topology_profile_ref
         .as_deref()
         .map(|profile_ref| {
-            Ok::<_, molten::error::Failure>(molten::node_daemon::LiveTopologyProfile {
+            Ok::<_, molten::failures::Failure>(molten::daemon_core::LiveTopologyProfile {
                 profile_ref,
                 expected_node: input.expected_node.as_deref().ok_or_else(|| {
-                    molten::error::Failure::invalid_harness("--topology-profile-ref requires --expected-node")
+                    molten::failures::Failure::invalid_harness("--topology-profile-ref requires --expected-node")
                 })?,
                 expected_peer: input.from_peer.as_deref().or(input.expected_peer.as_deref()).ok_or_else(|| {
-                    molten::error::Failure::invalid_harness(
+                    molten::failures::Failure::invalid_harness(
                         "--topology-profile-ref requires --from-peer or --expected-peer",
                     )
                 })?,
                 expected_topic: input.expected_topic.as_deref().ok_or_else(|| {
-                    molten::error::Failure::invalid_harness("--topology-profile-ref requires --expected-topic")
+                    molten::failures::Failure::invalid_harness("--topology-profile-ref requires --expected-topic")
                 })?,
                 expected_endpoint: input.expected_endpoint.as_deref(),
                 allowed_alpns,
@@ -125,10 +125,10 @@ fn topology_profile<'a>(
 
 fn write_outputs(
     input: &super::super::command::live::Apply,
-    applied: &molten::node_daemon::ControlLiveWorkflowBundleApply,
-) -> molten::error::Result<()> {
+    applied: &molten::daemon_core::ControlLiveWorkflowBundleApply,
+) -> molten::failures::Result<()> {
     if let (Some(path), Some(value)) = (input.send_receipt_out.as_ref(), applied.send_receipt_value.as_ref()) {
-        super::super::core::write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        super::super::core::write_file(path, &molten::codec::to_text(value)?)?;
     }
     super::super::core::emit_named_receipt(
         input.receipt_out.as_ref(),
@@ -149,7 +149,7 @@ fn write_outputs(
 }
 
 fn print_next_step(
-    applied: &molten::node_daemon::ControlLiveWorkflowBundleApply,
+    applied: &molten::daemon_core::ControlLiveWorkflowBundleApply,
     has_request: bool,
     was_send_requested: bool,
 ) {

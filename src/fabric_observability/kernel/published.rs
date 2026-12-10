@@ -44,7 +44,7 @@ impl<'a> EbpfEndpointReader<'a> {
             return Err(EbpfEndpointFailure::Admission(EbpfIssue::Binding));
         }
         if let Some(reference) = selection.content_ref {
-            crate::preserves_rail::ContentRef::parse(reference)
+            crate::codec::ContentRef::parse(reference)
                 .map_err(|_| EbpfEndpointFailure::Admission(EbpfIssue::Binding))?;
         }
         Ok(Self {
@@ -87,7 +87,7 @@ impl<'a> EbpfEndpointReader<'a> {
         let bytes = file
             .read_bounded(self.adapter.max_bytes as u64)
             .map_err(|_| EbpfEndpointFailure::Read(EbpfReadFailure::Permission))?;
-        let wire_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let wire_ref = crate::codec::content_ref_from_bytes(&bytes);
         if self.selection.content_ref.is_some_and(|expected| expected != wire_ref) {
             return Err(EbpfEndpointFailure::Admission(EbpfIssue::Binding));
         }

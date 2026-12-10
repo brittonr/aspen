@@ -1,4 +1,4 @@
-pub(super) fn validate(input: &super::Input) -> crate::error::Result<()> {
+pub(super) fn validate(input: &super::Input) -> crate::failures::Result<()> {
     let transport = &input.transport;
     let profile = transport.profile.clone().into_profile()?;
     let protocol = transport.protocol.clone().into_descriptor(&profile)?;
@@ -25,11 +25,11 @@ pub(super) fn validate(input: &super::Input) -> crate::error::Result<()> {
         if peer.endpoint.len() > 65536 {
             return Err(super::codec::invalid("peer endpoint bound"));
         }
-        let value = crate::preserves_rail::parse_canonical_bytes(&peer.endpoint)?;
+        let value = crate::codec::parse_canonical_bytes(&peer.endpoint)?;
         crate::fabric_transport::cross_process::parse_endpoint(&value)?;
         peer.expected.clone().into_binding()?;
-        crate::preserves_rail::validate_content_ref(&peer.session_ref)?;
-        crate::preserves_rail::validate_content_ref(&peer.request_ref)?;
+        crate::codec::validate_content_ref(&peer.session_ref)?;
+        crate::codec::validate_content_ref(&peer.request_ref)?;
     }
     Ok(())
 }
@@ -37,7 +37,8 @@ pub(super) fn validate(input: &super::Input) -> crate::error::Result<()> {
 pub(super) async fn open(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
-) -> crate::error::Result<(crate::fabric_transport::Listener, crate::fabric_consistency::raft::ReplicaTransportPort)> {
+) -> crate::failures::Result<(crate::fabric_transport::Listener, crate::fabric_consistency::raft::ReplicaTransportPort)>
+{
     let transport = &input.transport;
     let capability = capability(root, transport)?;
     let profile = transport.profile.clone().into_profile()?;
@@ -50,7 +51,7 @@ pub(super) async fn open(
         .peers
         .iter()
         .map(|(node, peer)| {
-            let value = crate::preserves_rail::parse_canonical_bytes(&peer.endpoint)?;
+            let value = crate::codec::parse_canonical_bytes(&peer.endpoint)?;
             Ok((node.clone(), crate::fabric_transport::ClientInput {
                 profile: profile.clone(),
                 protocol: protocol.clone(),
@@ -63,7 +64,7 @@ pub(super) async fn open(
                 request_ref: peer.request_ref.clone(),
             }))
         })
-        .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+        .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
     let port = crate::fabric_consistency::raft::ReplicaTransportPort::new(
         input.replica.protocol_ref.clone(),
         peers,
@@ -75,7 +76,7 @@ pub(super) async fn open(
 fn capability(
     root: &crate::node_state::DirectoryRoot,
     transport: &crate::live_reliability::service::Transport,
-) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     let secrets = root.secrets()?;
     let path = crate::node_state::RelativePath::parse(&transport.key_file)?;
     if secrets.unix_mode(&path)?.is_none_or(|mode| mode & 0o777 != 0o600) {
@@ -89,7 +90,7 @@ fn register(
     input: &super::Input,
     profile: &crate::fabric_transport::Profile,
     protocol: &crate::fabric_transport::ProtocolDescriptor,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut registration = crate::fabric_transport::IrohAdapter::new(profile.clone())?;
     crate::fabric_transport::TransportCommandShell::execute_command(
         &mut registration,
@@ -113,7 +114,7 @@ async fn listener(
     profile: &crate::fabric_transport::Profile,
     protocol: &crate::fabric_transport::ProtocolDescriptor,
     capability: &crate::fabric_transport::EndpointCapability,
-) -> crate::error::Result<crate::fabric_transport::Listener> {
+) -> crate::failures::Result<crate::fabric_transport::Listener> {
     let listener = crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
         profile: profile.clone(),
         protocol: protocol.clone(),

@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn init(input: super::command::base::Init) -> molten::error::Result<()> {
+pub(crate) fn init(input: super::command::base::Init) -> molten::failures::Result<()> {
     let super::command::base::Init {
         state_root,
         node_id,
@@ -43,13 +43,13 @@ pub(crate) fn init(input: super::command::base::Init) -> molten::error::Result<(
     });
     let init = init_node(&state_root, &node_id, profile, override_state_root_ref)?;
     if let Some(path) = config_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&init.config_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&init.config_value)?)?;
     }
     if let Some(path) = identity_receipt_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&init.identity_receipt_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&init.identity_receipt_value)?)?;
     }
     if let Some(path) = profile_resolution_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&init.profile_resolution_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&init.profile_resolution_value)?)?;
     }
     println!(
         "node init config={} identity={} identity_receipt={} profile_resolution={} state_root={}",
@@ -68,17 +68,17 @@ fn init_node(
     node_id: &str,
     profile: Option<CheckedNodeProfileCliInput>,
     override_state_root_ref: Option<String>,
-) -> molten::error::Result<molten::node_daemon::Init> {
+) -> molten::failures::Result<molten::daemon_core::Init> {
     let Some(profile) = profile else {
-        return molten::node_daemon::init_local(&molten::node_daemon::InitInput { state_root, node_id });
+        return molten::daemon_core::init_local(&molten::daemon_core::InitInput { state_root, node_id });
     };
     let profile = checked_node_profile_from_cli(profile)?;
-    let overrides = molten::node_profile_config::Overrides {
+    let overrides = molten::node_profile_config_core::Overrides {
         state_root_ref: override_state_root_ref,
         adapters: None,
         policy_refs: None,
     };
-    molten::node_daemon::init_with_profile(&molten::node_daemon::ProfileInitInput {
+    molten::daemon_core::init_with_profile(&molten::daemon_core::ProfileInitInput {
         state_root,
         node_id,
         profile: &profile,
@@ -106,13 +106,13 @@ struct CheckedNodeProfileCliInput {
 
 fn checked_node_profile_from_cli(
     input: CheckedNodeProfileCliInput,
-) -> molten::error::Result<molten::node_profile_config::Checked> {
+) -> molten::failures::Result<molten::node_profile_config_core::Checked> {
     let profile_identity = input.profile_identity.unwrap_or_else(|| "profile-backed-node".to_string());
     let profile_state_root_ref = input.profile_state_root_ref.ok_or_else(|| {
-        molten::error::Failure::invalid_harness("--profile-state-root-ref is required with --profile-ref")
+        molten::failures::Failure::invalid_harness("--profile-state-root-ref is required with --profile-ref")
     })?;
     let adapters = parse_adapter_profiles(&input.adapter_profiles)?;
-    Ok(molten::node_profile_config::Checked {
+    Ok(molten::node_profile_config_core::Checked {
         profile_ref: input.profile_ref,
         actual_profile_ref: input.actual_profile_ref,
         source_kind: input.profile_source_kind,
@@ -131,35 +131,35 @@ fn checked_node_profile_from_cli(
     })
 }
 
-fn parse_adapter_profiles(values: &[String]) -> molten::error::Result<Vec<molten::node_runtime::NodeAdapterBinding>> {
+fn parse_adapter_profiles(values: &[String]) -> molten::failures::Result<Vec<molten::kernel::NodeAdapterBinding>> {
     let mut adapters = Vec::with_capacity(values.len());
     for value in values {
-        let (name, profile_ref) = value
-            .split_once('=')
-            .ok_or_else(|| molten::error::Failure::invalid_harness("--adapter-profile must use name=blake3:<hash>"))?;
-        adapters.push(molten::node_runtime::node_adapter_binding(name, profile_ref)?);
+        let (name, profile_ref) = value.split_once('=').ok_or_else(|| {
+            molten::failures::Failure::invalid_harness("--adapter-profile must use name=blake3:<hash>")
+        })?;
+        adapters.push(molten::kernel::node_adapter_binding(name, profile_ref)?);
     }
     Ok(adapters)
 }
 
-pub(crate) fn run(input: super::command::base::Run) -> molten::error::Result<()> {
+pub(crate) fn run(input: super::command::base::Run) -> molten::failures::Result<()> {
     let super::command::base::Run {
         state_root,
         startup_out,
         unclean_restart,
     } = input;
     let unclean_restart = match unclean_restart {
-        super::command::base::UncleanRestart::Deny => molten::node_daemon::UncleanRestart::Deny,
-        super::command::base::UncleanRestart::Classify => molten::node_daemon::UncleanRestart::Classify,
+        super::command::base::UncleanRestart::Deny => molten::daemon_core::UncleanRestart::Deny,
+        super::command::base::UncleanRestart::Classify => molten::daemon_core::UncleanRestart::Classify,
     };
-    let run = molten::node_daemon::run_local_with_restart(
-        &molten::node_daemon::RunInput {
+    let run = molten::daemon_core::run_local_with_restart(
+        &molten::daemon_core::RunInput {
             state_root: &state_root,
         },
         unclean_restart,
     )?;
     if let Some(path) = startup_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&run.startup_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&run.startup_value)?)?;
     }
     println!(
         "node run startup={} adapters={} unclean_classification={} state_root={}",
@@ -171,7 +171,7 @@ pub(crate) fn run(input: super::command::base::Run) -> molten::error::Result<()>
     Ok(())
 }
 
-pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::error::Result<()> {
+pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::failures::Result<()> {
     let super::command::base::RunLoop {
         state_root,
         linux_observation_selection,
@@ -181,13 +181,13 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::error::R
     } = input;
     let mut hosted = hosting::Session::open(&state_root, linux_observation_selection.as_deref())?;
     hosted.publish_ready()?;
-    let loop_run = molten::node_daemon::run_control_loop(&molten::node_daemon::ControlLoopInput {
+    let loop_run = molten::daemon_core::run_control_loop(&molten::daemon_core::ControlLoopInput {
         state_root: &state_root,
         max_requests,
     })?;
     drop(hosted);
     if let Some(path) = heartbeat_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&loop_run.heartbeat_receipt_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&loop_run.heartbeat_receipt_value)?)?;
     }
     super::core::emit_named_receipt(receipt_out.as_ref(), "node control loop receipt", &loop_run.loop_receipt_value)?;
     println!(
@@ -200,7 +200,7 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::error::R
     Ok(())
 }
 
-pub(crate) fn serve(input: super::command::base::Serve) -> molten::error::Result<()> {
+pub(crate) fn serve(input: super::command::base::Serve) -> molten::failures::Result<()> {
     let supervisor_policy_value =
         input.supervisor_policy.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
     if input.live_iroh {
@@ -213,12 +213,12 @@ pub(crate) fn serve(input: super::command::base::Serve) -> molten::error::Result
 fn serve_local(
     input: &super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     // A malformed stop marker is refused before source admission or any state effect.
     input.stop_marker.as_deref().map(molten::node_state::RelativePath::parse).transpose()?;
     let mut hosted = hosting::Session::open(&input.state_root, input.linux_observation_selection.as_deref())?;
     hosted.publish_ready()?;
-    let served = molten::node_daemon::serve_control(&molten::node_daemon::ControlServeInput {
+    let served = molten::daemon_core::serve_control(&molten::daemon_core::ControlServeInput {
         state_root: &input.state_root,
         topic: &input.topic,
         max_ticks: input.max_ticks,

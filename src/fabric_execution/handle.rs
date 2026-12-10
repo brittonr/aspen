@@ -110,7 +110,7 @@ pub(super) fn measure_executable(
             "resolved executable changed length while it was measured".to_string(),
         ));
     }
-    if crate::preserves_rail::content_ref_from_blake3_hash(hasher.finalize()) != *identity {
+    if crate::codec::content_ref_from_blake3_hash(hasher.finalize()) != *identity {
         cache.measured.remove(identity);
         return Err(ExecutableMeasurementFailure::Mismatch);
     }

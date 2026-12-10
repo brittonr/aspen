@@ -6,12 +6,12 @@ type JobDagError = molten_job_dag_core::denial::JobDagError;
 
 /// The packed value of a shell value; annotations are dropped, as canonical bytes drop them.
 pub(super) fn packed(value: &super::IoValue) -> super::Result<PackedValue> {
-    crate::preserves_rail::packed_from_iovalue(value)
+    crate::codec::packed_from_iovalue(value)
 }
 
 /// The shell value of a kernel packed value.
 pub(super) fn shell(value: PackedValue) -> super::Result<super::IoValue> {
-    crate::preserves_rail::iovalue_from_packed(&value)
+    crate::codec::iovalue_from_packed(&value)
 }
 
 /// The shell failure of a kernel refusal, with the same class and message.

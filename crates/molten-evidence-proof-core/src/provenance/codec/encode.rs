@@ -1,6 +1,6 @@
 //! Canonical provenance record, build record and receipt values.
 
-use crate::error::*;
+use crate::denial::*;
 use crate::origin::model::*;
 use crate::origin::rules::*;
 #[cfg(not(test))]

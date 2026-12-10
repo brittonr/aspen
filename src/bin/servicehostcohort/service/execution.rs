@@ -10,19 +10,19 @@ pub(super) fn build(
     admitted: &molten::system_extension::AdmittedManifest,
     executable: &molten::system_extension::NativeExecutableEvidence,
     cache: &str,
-) -> molten::error::Result<Template> {
+) -> molten::failures::Result<Template> {
     let source = context.source;
     source.root.ledger()?.open_subdir(&molten::node_state::RelativePath::parse(cache)?)?;
     let workspace_ref = super::super::source::record(&source.root, "experimental-capability-workspace-v1", vec![
-        molten::preserves_rail::string(cache),
-        molten::preserves_rail::string(&context.grant_ref),
-        molten::preserves_rail::string(&source.validation.binding_ref),
+        molten::codec::string(cache),
+        molten::codec::string(&context.grant_ref),
+        molten::codec::string(&source.validation.binding_ref),
     ])?;
     let operation_ref = super::super::source::record(&source.root, "native-callback-execution-template-v1", vec![
-        molten::preserves_rail::string(admitted.manifest_ref()),
-        molten::preserves_rail::string(&source.callback_ref),
-        molten::preserves_rail::string(&workspace_ref),
-        molten::preserves_rail::string("template-not-observed-execution"),
+        molten::codec::string(admitted.manifest_ref()),
+        molten::codec::string(&source.callback_ref),
+        molten::codec::string(&workspace_ref),
+        molten::codec::string("template-not-observed-execution"),
     ])?;
     let request = request(context, admitted, executable, &operation_ref, &workspace_ref);
     let authority = molten::fabric_execution::ExecutionAuthorityFacts {

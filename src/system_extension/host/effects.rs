@@ -6,7 +6,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         &mut self,
         callback_receipt: &super::CallbackReceipt,
         port: &mut P,
-    ) -> crate::error::Result<Vec<super::EffectCompletion>> {
+    ) -> crate::failures::Result<Vec<super::EffectCompletion>> {
         let is_receipt_is_host_owned = self.evidence.iter().any(|evidence| {
             matches!(
                 evidence,
@@ -14,7 +14,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
             )
         });
         if !is_receipt_is_host_owned || callback_receipt.decision != super::CallbackExecutionDecision::Succeeded {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system-extension effect routing requires a successful host-owned callback receipt",
             ));
         }
@@ -40,19 +40,19 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
                 let key = match &effect.target {
                     super::EffectTarget::FabricPort(key) => key,
                     super::EffectTarget::Ambient(ambient) => {
-                        return Err(crate::error::Failure::invalid_harness(format!(
+                        return Err(crate::failures::Failure::invalid_harness(format!(
                             "ambient effect reached routing after validation: {}",
                             ambient.as_str()
                         )));
                     }
                 };
                 let binding = self.admitted.binding_for(key).ok_or_else(|| {
-                    crate::error::Failure::invalid_harness(format!(
+                    crate::failures::Failure::invalid_harness(format!(
                         "system-extension effect port {}@{} is not canonically bound",
                         key.port_id, key.version
                     ))
                 })?;
-                let output = port.route(binding, effect).map_err(crate::error::Failure::from)?;
+                let output = port.route(binding, effect).map_err(crate::failures::Failure::from)?;
                 let completion = super::effect_completion(&callback_receipt.receipt_ref, binding, effect, &output)?;
                 self.record_evidence(Evidence::EffectCompletion(completion.clone()))?;
                 completions.push(completion);
@@ -65,19 +65,19 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         routing_result
     }
 
-    pub fn health(&mut self, logical_tick: u64) -> crate::error::Result<DispatchResult> {
+    pub fn health(&mut self, logical_tick: u64) -> crate::failures::Result<DispatchResult> {
         self.invoke_lifecycle_callback(super::CallbackKind::Health, None, logical_tick)
     }
 
     // r[impl molten.system_extension.lifecycle]
     // r[impl molten.system_extension.evidence]
-    pub fn checkpoint(&mut self, logical_tick: u64) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn checkpoint(&mut self, logical_tick: u64) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::BeginCheckpoint)?;
         let (_, outcome) = self
             .invoke_lifecycle_callback(super::CallbackKind::Checkpoint, None, logical_tick)?
             .require_executed("checkpoint")?;
         let checkpoint_ref = outcome.checkpoint_ref.ok_or_else(|| {
-            crate::error::Failure::invalid_harness("validated checkpoint callback returned no checkpoint ref")
+            crate::failures::Failure::invalid_harness("validated checkpoint callback returned no checkpoint ref")
         })?;
         self.apply_transition(super::LifecycleEvent {
             kind: super::LifecycleEventKind::CheckpointSucceeded,
@@ -95,7 +95,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         &mut self,
         checkpoint_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<super::LifecycleReceipt> {
+    ) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::BeginRecovery)?;
         self.invoke_lifecycle_callback(super::CallbackKind::Recover, Some(checkpoint_ref), logical_tick)?
             .require_executed("recover")?;
@@ -109,26 +109,26 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         })
     }
 
-    pub fn drain(&mut self, logical_tick: u64) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn drain(&mut self, logical_tick: u64) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::BeginDrain)?;
         self.invoke_lifecycle_callback(super::CallbackKind::Drain, None, logical_tick)?
             .require_executed("drain")?;
         self.apply_simple_transition(super::LifecycleEventKind::DrainSucceeded)
     }
 
-    pub fn shutdown(&mut self, logical_tick: u64) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn shutdown(&mut self, logical_tick: u64) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::BeginShutdown)?;
         self.invoke_lifecycle_callback(super::CallbackKind::Shutdown, None, logical_tick)?
             .require_executed("shutdown")?;
         self.apply_simple_transition(super::LifecycleEventKind::ShutdownSucceeded)
     }
 
-    pub fn remove(&mut self) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn remove(&mut self) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::Remove)
     }
 
     // r[impl molten.system_extension.native_host.recovery]
-    pub fn observe_host_loss(&mut self) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn observe_host_loss(&mut self) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_transition(super::LifecycleEvent {
             kind: super::LifecycleEventKind::Failure,
             generation: self.state.generation,
@@ -140,11 +140,11 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     }
 
     // r[impl molten.system_extension.supervision]
-    pub fn restart(&mut self, logical_tick: u64) -> crate::error::Result<super::LifecycleReceipt> {
+    pub fn restart(&mut self, logical_tick: u64) -> crate::failures::Result<super::LifecycleReceipt> {
         self.apply_simple_transition(super::LifecycleEventKind::BeginRestart)?;
         if self.admitted.manifest().declares_callback(super::CallbackKind::Recover) {
             let checkpoint_ref = self.state.checkpoint_ref.clone().ok_or_else(|| {
-                crate::error::Failure::invalid_harness("restart recovery requires a canonical checkpoint ref")
+                crate::failures::Failure::invalid_harness("restart recovery requires a canonical checkpoint ref")
             })?;
             return self.recover(&checkpoint_ref, logical_tick);
         }
@@ -162,7 +162,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         next_executor: E,
         checkpoint_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<GenerationReplacementArtifacts> {
+    ) -> crate::failures::Result<GenerationReplacementArtifacts> {
         self.replace_generation(super::MigrationOperation::Upgrade, next, next_executor, checkpoint_ref, logical_tick)
     }
 
@@ -174,12 +174,12 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         next_executor: E,
         checkpoint_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<GenerationReplacementArtifacts> {
+    ) -> crate::failures::Result<GenerationReplacementArtifacts> {
         self.replace_generation(super::MigrationOperation::Rollback, next, next_executor, checkpoint_ref, logical_tick)
     }
 
     // r[impl molten.system_extension.operator_readback]
-    pub fn operator_status(&self) -> crate::error::Result<super::OperatorStatusRecord> {
+    pub fn operator_status(&self) -> crate::failures::Result<super::OperatorStatusRecord> {
         let port_binding_refs = self.admitted.all_binding_refs().map(str::to_string).collect();
         super::operator_status(super::OperatorStatus {
             extension_id: self.admitted.manifest().extension_id.clone(),

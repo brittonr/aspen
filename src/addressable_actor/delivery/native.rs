@@ -40,7 +40,7 @@ impl Commit {
             crate::system_extension::Process<P, crate::system_extension::Durable>,
         >,
         ingress_request_ref: &str,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::observe_optional(host, ingress_request_ref)?
             .ok_or_else(|| super::invalid("native actor ingress has no completed durable operation"))
     }
@@ -51,7 +51,7 @@ impl Commit {
             crate::system_extension::Process<P, crate::system_extension::Durable>,
         >,
         ingress_request_ref: &str,
-    ) -> crate::error::Result<Option<Self>> {
+    ) -> crate::failures::Result<Option<Self>> {
         let instance_id = host
             .executor()
             .instance()
@@ -137,14 +137,14 @@ impl Commit {
     }
 
     pub(super) fn binding_value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("actor-native-semantic-commit-v1", vec![
-            crate::preserves_rail::string(&self.instance_id),
-            crate::preserves_rail::string(&self.ingress_request_ref),
-            crate::preserves_rail::string(self.content_ref()),
-            crate::preserves_rail::string(self.event_ref()),
-            crate::preserves_rail::string(self.callback_receipt_ref()),
-            crate::preserves_rail::string(&self.state.value_ref),
-            crate::preserves_rail::string(self.commit_ref()),
+        crate::codec::record("actor-native-semantic-commit-v1", vec![
+            crate::codec::string(&self.instance_id),
+            crate::codec::string(&self.ingress_request_ref),
+            crate::codec::string(self.content_ref()),
+            crate::codec::string(self.event_ref()),
+            crate::codec::string(self.callback_receipt_ref()),
+            crate::codec::string(&self.state.value_ref),
+            crate::codec::string(self.commit_ref()),
         ])
     }
 
@@ -155,7 +155,7 @@ impl Commit {
         >,
         content_ref: &str,
         generation: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         {
             let instance = host
                 .executor()
@@ -188,7 +188,7 @@ impl Commit {
         record: &crate::system_extension::NativeInstanceRecord,
         content_ref: &str,
         generation: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if record.instance_id != self.instance_id
             || record.lifecycle.generation.get() != generation
             || self.generation != generation

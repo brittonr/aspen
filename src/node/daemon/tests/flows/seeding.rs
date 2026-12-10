@@ -216,27 +216,30 @@ pub(super) fn flow_case() -> FlowCase {
     let seed = flow_seed();
     let exported = export_flow(&seed);
     assert_eq!(exported.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&exported.bundle.bundle_value), "node-control-live-workflow-bundle");
+    assert_eq!(crate::journal::artifact_kind(&exported.bundle.bundle_value), "node-control-live-workflow-bundle");
     assert!(super::super::issuance::parse_control_authority_grant(&exported.bundle.bundle_value).is_err());
     let verified = verify_flow(&seed, &exported);
     assert_eq!(verified.decision, "pass");
     assert_eq!(
-        crate::ledger::artifact_kind(&verified.receipt_value),
+        crate::journal::artifact_kind(&verified.receipt_value),
         "node-control-live-workflow-bundle-verify-receipt"
     );
     assert!(super::super::issuance::parse_control_authority_grant(&verified.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&verified.receipt_value)
+        crate::codec::to_text(&verified.receipt_value)
             .expect("verify receipt text")
             .contains("verify-receipt-is-not-authority")
     );
     let gated = gate_flow(&seed, &exported, &verified);
     assert_eq!(gated.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&gated.receipt_value), "node-control-live-workflow-bundle-gate-receipt");
+    assert_eq!(
+        crate::journal::artifact_kind(&gated.receipt_value),
+        "node-control-live-workflow-bundle-gate-receipt"
+    );
     assert_eq!(gated.verify_receipt_ref.as_deref(), Some(verified.receipt_ref.as_str()));
     assert!(super::super::issuance::parse_control_authority_grant(&gated.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&gated.receipt_value)
+        crate::codec::to_text(&gated.receipt_value)
             .expect("gate receipt text")
             .contains("gate-receipt-is-not-authority")
     );

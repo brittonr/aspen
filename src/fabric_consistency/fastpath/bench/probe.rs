@@ -31,20 +31,20 @@ pub(super) fn micros_since(start: std::time::Instant) -> u64 {
     u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-fn read(path: &str) -> crate::error::Result<String> {
-    std::fs::read_to_string(path).map_err(crate::error::Failure::from)
+fn read(path: &str) -> crate::failures::Result<String> {
+    std::fs::read_to_string(path).map_err(crate::failures::Failure::from)
 }
 
-fn count(value: &str, what: &str) -> crate::error::Result<u64> {
+fn count(value: &str, what: &str) -> crate::failures::Result<u64> {
     value.parse().map_err(|_| invalid(what))
 }
 
 /// User plus system CPU time of a `/proc/<pid>/stat` line, in microseconds.
-pub(super) fn cpu_micros_of_stat(stat: &str) -> crate::error::Result<u64> {
+pub(super) fn cpu_micros_of_stat(stat: &str) -> crate::failures::Result<u64> {
     let (_, after_command) = stat.rsplit_once(") ").ok_or_else(|| invalid("procfs stat has no command name"))?;
     let fields: Vec<&str> = after_command.split_whitespace().collect();
     let field = |index: usize| fields.get(index).copied().ok_or_else(|| invalid("procfs stat is truncated"));
@@ -54,7 +54,7 @@ pub(super) fn cpu_micros_of_stat(stat: &str) -> crate::error::Result<u64> {
 }
 
 /// The `VmHWM` (peak resident set) of a `/proc/<pid>/status` file, in KiB.
-pub(super) fn peak_rss_kib_of_status(status: &str) -> crate::error::Result<u64> {
+pub(super) fn peak_rss_kib_of_status(status: &str) -> crate::failures::Result<u64> {
     let line = status
         .lines()
         .find_map(|line| line.strip_prefix("VmHWM:"))
@@ -64,7 +64,7 @@ pub(super) fn peak_rss_kib_of_status(status: &str) -> crate::error::Result<u64> 
 }
 
 /// The loopback transmit bytes of a `/proc/net/dev` table.
-pub(super) fn loopback_bytes_of_dev(dev: &str) -> crate::error::Result<u64> {
+pub(super) fn loopback_bytes_of_dev(dev: &str) -> crate::failures::Result<u64> {
     let counters = dev
         .lines()
         .find_map(|line| line.trim_start().strip_prefix(LOOPBACK_INTERFACE))
@@ -77,7 +77,7 @@ pub(super) fn loopback_bytes_of_dev(dev: &str) -> crate::error::Result<u64> {
 }
 
 /// The CPU time and peak memory of the live process `pid`.
-pub(super) fn process(pid: u64) -> crate::error::Result<ProcessSample> {
+pub(super) fn process(pid: u64) -> crate::failures::Result<ProcessSample> {
     Ok(ProcessSample {
         cpu_micros: cpu_micros_of_stat(&read(&format!("/proc/{pid}/stat"))?)?,
         peak_rss_kib: peak_rss_kib_of_status(&read(&format!("/proc/{pid}/status"))?)?,
@@ -85,6 +85,6 @@ pub(super) fn process(pid: u64) -> crate::error::Result<ProcessSample> {
 }
 
 /// The loopback transmit bytes of this process's network namespace.
-pub(super) fn loopback_bytes() -> crate::error::Result<u64> {
+pub(super) fn loopback_bytes() -> crate::failures::Result<u64> {
     loopback_bytes_of_dev(&read("/proc/self/net/dev")?)
 }

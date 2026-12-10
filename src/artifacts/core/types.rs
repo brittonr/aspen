@@ -4,8 +4,8 @@ pub(super) use redb::ReadableTable;
 pub(super) type LocalStorePath = crate::local_store::Locator;
 pub(super) type Path = std::path::Path;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) type TableDef<'a, K, V> = redb::TableDefinition<'a, K, V>;
 pub(super) type RailValue = preserves::Value<IoValue>;

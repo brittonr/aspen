@@ -74,7 +74,7 @@ fn fill_until_quarantined(
 }
 
 /// The lifecycle state the host last published under its node root.
-fn active_state(cluster: &super::hosts::Cluster, node_id: &str) -> crate::error::Result<String> {
+fn active_state(cluster: &super::hosts::Cluster, node_id: &str) -> crate::failures::Result<String> {
     let bytes = cluster.root(node_id)?.read(&crate::node_state::RelativePath::parse(ACTIVE_FILE)?, 65_536)?;
     let active: serde_json::Value =
         serde_json::from_slice(&bytes).map_err(|error| super::cohort::invalid(error.to_string()))?;

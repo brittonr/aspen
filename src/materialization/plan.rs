@@ -91,11 +91,11 @@ pub struct Path {
 }
 
 impl Path {
-    pub fn parse(value: &str, max_path_bytes: u64) -> crate::error::Result<Self> {
+    pub fn parse(value: &str, max_path_bytes: u64) -> crate::failures::Result<Self> {
         Self::parse_within(value, crate::bounded::usize_from_u64(max_path_bytes, "materialization path byte bound")?)
     }
 
-    pub(crate) fn parse_within(value: &str, max_path_bytes: usize) -> crate::error::Result<Self> {
+    pub(crate) fn parse_within(value: &str, max_path_bytes: usize) -> crate::failures::Result<Self> {
         validate_path(value, max_path_bytes)?;
         Ok(Self {
             normalized: value.to_string(),
@@ -127,7 +127,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    pub fn bounded(profile: &str, replacement: ReplacementPolicy) -> crate::error::Result<Self> {
+    pub fn bounded(profile: &str, replacement: ReplacementPolicy) -> crate::failures::Result<Self> {
         validate_profile(profile)?;
         Ok(Self {
             profile: profile.to_string(),
@@ -146,7 +146,7 @@ impl Policy {
         max_member_bytes: u64,
         max_total_bytes: u64,
         max_path_bytes: u64,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let max_members = crate::bounded::usize_from_u64(max_members, "materialization member bound")?;
         let max_path_bytes = crate::bounded::usize_from_u64(max_path_bytes, "materialization path byte bound")?;
         validate_bounds(max_members, max_member_bytes, max_total_bytes, max_path_bytes)?;
@@ -184,7 +184,7 @@ pub struct Plan {
     pub value: preserves::IOValue,
 }
 
-pub fn plan(policy: &Policy, inputs: &[MemberInput]) -> crate::error::Result<Plan> {
+pub fn plan(policy: &Policy, inputs: &[MemberInput]) -> crate::failures::Result<Plan> {
     // r[impl molten.filesystem_materialization.plan]
     let mut policy = policy.clone();
     policy.reserved_top_level_names.sort();
@@ -232,7 +232,7 @@ pub fn plan(policy: &Policy, inputs: &[MemberInput]) -> crate::error::Result<Pla
     }
     members.sort_by(|left, right| left.logical_path.cmp(&right.logical_path));
     let value = plan_value(&policy, &members, total_bytes)?;
-    let plan_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let plan_ref = crate::codec::canonical_hash(&value)?;
     Ok(Plan {
         profile: policy.profile.clone(),
         replacement: policy.replacement,
@@ -250,7 +250,7 @@ fn validate_member_input(
     reserved: &std::collections::BTreeSet<&str>,
     logical_path: &Path,
     input: &MemberInput,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if reserved.contains(logical_path.top_level()) {
         return Err(invalid(format!(
             "materialization member {} uses reserved top-level name {}",
@@ -265,7 +265,7 @@ fn validate_member_input(
             input.kind.as_str()
         )));
     }
-    crate::preserves_rail::validate_content_ref(&input.expected_content_ref)
+    crate::codec::validate_content_ref(&input.expected_content_ref)
         .map_err(|error| invalid(format!("materialization member content ref is invalid: {error}")))?;
     if input.expected_size > policy.max_member_bytes {
         return Err(invalid(format!(
@@ -278,7 +278,7 @@ fn validate_member_input(
     Ok(())
 }
 
-pub fn validate_plan(plan: &Plan) -> crate::error::Result<()> {
+pub fn validate_plan(plan: &Plan) -> crate::failures::Result<()> {
     let parsed = parse_plan_value(&plan.value)?;
     if parsed != *plan {
         return Err(invalid("materialization plan fields do not match canonical plan value"));

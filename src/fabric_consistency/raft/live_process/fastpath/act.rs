@@ -24,7 +24,7 @@ pub(super) fn forged_session(node_id: &str, forgery: super::script::Forgery) -> 
 
 impl super::turn::Replica {
     /// Apply every numbered command the parent wrote, in order; true once one asks to stop.
-    pub(super) async fn apply_commands(&mut self) -> crate::error::Result<bool> {
+    pub(super) async fn apply_commands(&mut self) -> crate::failures::Result<bool> {
         loop {
             let number = self.commands_done.saturating_add(1);
             let path = super::script::command_path(&self.run_directory, &self.node_id, number);
@@ -42,7 +42,7 @@ impl super::turn::Replica {
         }
     }
 
-    async fn apply(&mut self, command: super::script::Command) -> crate::error::Result<()> {
+    async fn apply(&mut self, command: super::script::Command) -> crate::failures::Result<()> {
         match command {
             super::script::Command::Campaign => {
                 let timer_ref = self.state().active_election_timer_ref.clone();
@@ -69,7 +69,7 @@ impl super::turn::Replica {
             }
             super::script::Command::Replay { to } => {
                 let bytes = self.parts.wire.stale_accept(&to, self.state().current_term).ok_or_else(|| {
-                    crate::error::Failure::invalid_harness("no fast-path Accept of an earlier term to replay")
+                    crate::failures::Failure::invalid_harness("no fast-path Accept of an earlier term to replay")
                 })?;
                 self.parts.wire.send_bytes(&to, bytes);
                 Ok(())
@@ -107,7 +107,7 @@ impl super::turn::Replica {
         &self,
         to: &str,
         forgery: super::script::Forgery,
-    ) -> crate::error::Result<crate::fabric_consistency::fastpath::shell::FastPathFrame> {
+    ) -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::FastPathFrame> {
         let state = self.state();
         let operation = super::profile::operation(&forged_session(&self.node_id, forgery), 1);
         let command = super::profile::put(&operation, "forged-key");
@@ -126,14 +126,14 @@ impl super::turn::Replica {
         match forgery {
             super::script::Forgery::StaleFencing => {
                 frame.fencing_epoch = frame.fencing_epoch.checked_sub(1).ok_or_else(|| {
-                    crate::error::Failure::invalid_harness("no fencing epoch precedes the replica's first")
+                    crate::failures::Failure::invalid_harness("no fencing epoch precedes the replica's first")
                 })?;
             }
             super::script::Forgery::ForeignGroup => {
                 frame.group_binding_ref = super::super::super::tests::test_ref("fastpath-live-foreign-group");
             }
             super::script::Forgery::NotLeader if state.role == ReplicaRole::Leader => {
-                return Err(crate::error::Failure::invalid_harness("the term's leader cannot forge a non-leader frame"));
+                return Err(crate::failures::Failure::invalid_harness("the term's leader cannot forge a non-leader frame"));
             }
             super::script::Forgery::NotLeader => {}
         }
@@ -143,7 +143,7 @@ impl super::turn::Replica {
     /// Hand `submission` to the service, or propose it straight to the base replica without one.
     /// The service's answer is polled here once, so the submission enters the delivery channel now,
     /// in command order, and then after every turn, so it is recorded on the turn it settles.
-    async fn submit(&mut self, submission: Submission) -> crate::error::Result<()> {
+    async fn submit(&mut self, submission: Submission) -> crate::failures::Result<()> {
         let request_ref = crate::fabric_consistency::fastpath::shell::request_ref(&submission.operation)?;
         let Some(shell) = self.parts.shell.as_ref() else {
             let proposal = super::profile::base_proposal(&submission)?;
@@ -199,7 +199,7 @@ impl super::turn::Replica {
 
     /// Record every settled answer, and submit the held-back puts once this node leads a term
     /// whose recovery has not resumed the view.
-    pub(super) async fn settle_replies(&mut self) -> crate::error::Result<()> {
+    pub(super) async fn settle_replies(&mut self) -> crate::failures::Result<()> {
         self.poll_answers();
         let node = self.parts.shell.as_ref().and_then(|shell| shell.service().node());
         let is_recovering = node.is_some_and(|node| {
@@ -214,9 +214,9 @@ impl super::turn::Replica {
     }
 
     /// Write the node's state when it changed since the last publication.
-    pub(super) fn publish(&mut self) -> crate::error::Result<()> {
+    pub(super) fn publish(&mut self) -> crate::failures::Result<()> {
         let value = super::state::state_value(&self.observe()?);
-        let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+        let bytes = crate::codec::canonical_bytes(&value)?;
         if bytes != self.published {
             write_value(&super::state::state_path(&self.run_directory, &self.node_id), &value)?;
             self.published = bytes;

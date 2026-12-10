@@ -73,10 +73,10 @@ pub struct ReplicaRecord {
 }
 
 // r[impl molten.fabric_consistency.final_validation]
-pub fn validate_replica_quorum(evidence: &ReplicaQuorum) -> crate::error::Result<ValidatedReplicaQuorum> {
-    crate::preserves_rail::validate_content_ref(&evidence.group_binding_ref)?;
-    crate::preserves_rail::validate_content_ref(&evidence.membership_ref)?;
-    crate::preserves_rail::validate_content_ref(&evidence.source_ref)?;
+pub fn validate_replica_quorum(evidence: &ReplicaQuorum) -> crate::failures::Result<ValidatedReplicaQuorum> {
+    crate::codec::validate_content_ref(&evidence.group_binding_ref)?;
+    crate::codec::validate_content_ref(&evidence.membership_ref)?;
+    crate::codec::validate_content_ref(&evidence.source_ref)?;
     let (admitted, acknowledgement_members) = validated_quorum_member_sets(evidence)?;
     let evidence_ref = quorum_ref(evidence, &admitted, &acknowledgement_members)?;
     Ok(ValidatedReplicaQuorum {
@@ -87,9 +87,9 @@ pub fn validate_replica_quorum(evidence: &ReplicaQuorum) -> crate::error::Result
 
 pub(super) fn validated_quorum_member_sets(
     evidence: &ReplicaQuorum,
-) -> crate::error::Result<(std::collections::BTreeSet<String>, Vec<String>)> {
+) -> crate::failures::Result<(std::collections::BTreeSet<String>, Vec<String>)> {
     if super::admitted_voter_count(evidence.admitted_voters.len()).is_none() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Raft quorum evidence does not bind the exact static voter count",
         ));
     }
@@ -111,17 +111,17 @@ pub(super) fn unique_quorum_members(
     members: &[String],
     label: &str,
     duplicate_diagnostic: &str,
-) -> crate::error::Result<std::collections::BTreeSet<String>> {
+) -> crate::failures::Result<std::collections::BTreeSet<String>> {
     for member in members {
         if member.is_empty() || member.len() > MAX_QUORUM_MEMBER_IDENTIFIER_BYTES {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "Raft quorum evidence {label} is empty or exceeds its byte bound"
             )));
         }
     }
     let unique = members.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     if unique.len() != members.len() {
-        return Err(crate::error::Failure::invalid_harness(duplicate_diagnostic));
+        return Err(crate::failures::Failure::invalid_harness(duplicate_diagnostic));
     }
     Ok(unique)
 }
@@ -129,14 +129,14 @@ pub(super) fn unique_quorum_members(
 pub(super) fn require_admitted_majority(
     admitted: &std::collections::BTreeSet<String>,
     acknowledgements: &std::collections::BTreeSet<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if acknowledgements.iter().any(|member| !admitted.contains(member)) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Raft quorum evidence contains an acknowledgement outside admitted membership",
         ));
     }
     if acknowledgements.len() < super::majority_of(admitted.len()) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Raft quorum evidence lacks the required distinct admitted acknowledgements",
         ));
     }
@@ -147,17 +147,17 @@ pub(super) fn quorum_ref(
     evidence: &ReplicaQuorum,
     admitted: &std::collections::BTreeSet<String>,
     acknowledgement_members: &[String],
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-quorum-evidence-v1", vec![
-        crate::preserves_rail::string(evidence.boundary.as_str()),
-        crate::preserves_rail::string(&evidence.group_binding_ref),
-        crate::preserves_rail::string(&evidence.membership_ref),
-        crate::preserves_rail::u64_value(evidence.config_epoch),
-        crate::preserves_rail::u64_value(evidence.term),
-        crate::preserves_rail::u64_value(evidence.index),
-        crate::preserves_rail::sequence(admitted.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::sequence(acknowledgement_members.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::string(&evidence.source_ref),
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("raft-quorum-evidence-v1", vec![
+        crate::codec::string(evidence.boundary.as_str()),
+        crate::codec::string(&evidence.group_binding_ref),
+        crate::codec::string(&evidence.membership_ref),
+        crate::codec::u64_value(evidence.config_epoch),
+        crate::codec::u64_value(evidence.term),
+        crate::codec::u64_value(evidence.index),
+        crate::codec::sequence(admitted.iter().map(crate::codec::string).collect()),
+        crate::codec::sequence(acknowledgement_members.iter().map(crate::codec::string).collect()),
+        crate::codec::string(&evidence.source_ref),
     ]))
 }
 

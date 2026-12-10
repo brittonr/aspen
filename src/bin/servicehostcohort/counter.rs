@@ -11,7 +11,7 @@ pub(super) struct Selection {
     placement: molten::addressable_actor::command::placement::Selection,
 }
 
-pub(super) fn selected_key(args: &super::Arguments) -> molten::error::Result<Option<Selection>> {
+pub(super) fn selected_key(args: &super::Arguments) -> molten::failures::Result<Option<Selection>> {
     let fields = [&args.actor_namespace_ref, &args.actor_type, &args.actor_key];
     if args.profile == super::Profile::NativeFixture {
         if fields.iter().any(|field| field.is_some()) || args.counter_placement.is_some() {
@@ -49,12 +49,12 @@ pub(super) fn create(
     policy_ref: &str,
     elapsed_ref: &str,
     selection: Selection,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let actor = molten::core_api::addressable_actor::identify_actor_key(&selection.key);
     let delivery_member = super::source::record(&source.root, "counter-delivery-member-selection-v1", vec![
-        molten::preserves_rail::string(&actor),
-        molten::preserves_rail::string(&source.artifact_ref),
-        molten::preserves_rail::string("always-running-existing-coordination-delivery-owner-not-another-actor-key"),
+        molten::codec::string(&actor),
+        molten::codec::string(&source.artifact_ref),
+        molten::codec::string("always-running-existing-coordination-delivery-owner-not-another-actor-key"),
     ])?;
     let context = super::service::Context::new(source, operator, policy_ref)?;
     let mut selected = profiles::build(&context, operator, &selection.placement)?;
@@ -97,7 +97,7 @@ pub(super) fn create(
         replacements: Vec::new(),
     };
     let bytes = molten::node_service_host::codec::encode(&bundle)?;
-    let bundle_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
     source.root.write_new(&molten::node_state::RelativePath::parse("admission.preserves")?, &bytes)?;
     super::operations::publish_counter(&source.root, &actor_group, &delivery_group)?;
     operator.publish(&source.root, &bundle_ref, &source.validation)?;
@@ -125,29 +125,25 @@ fn publish_receipt(
     selected: &profiles::Selected,
     delivery: &molten::core_api::coordination_delivery::DeliveryManifest,
     references: AuthoredReferences<'_>,
-) -> molten::error::Result<()> {
-    let receipt = molten::preserves_rail::record("experimental-addressable-counter-cohort-authored-v1", vec![
-        molten::preserves_rail::string(references.bundle),
-        molten::preserves_rail::string(references.configuration),
-        molten::preserves_rail::string(molten::core_api::addressable_actor::identify_addressable_actor_profile(
-            profile,
-        )),
-        molten::preserves_rail::string(molten::core_api::coordination_delivery::identify_delivery_manifest(delivery)),
-        molten::preserves_rail::string(&selected.time.profile_ref),
-        molten::preserves_rail::string(&selected.membership.admission_ref),
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-        molten::preserves_rail::string(&source.validation.expected_startup_validation_ref),
-        molten::preserves_rail::string(&source.callback_ref),
-        molten::preserves_rail::string(
-            "authorship-only-execution-evidence-missing-no-live-pass-or-production-admission",
-        ),
+) -> molten::failures::Result<()> {
+    let receipt = molten::codec::record("experimental-addressable-counter-cohort-authored-v1", vec![
+        molten::codec::string(references.bundle),
+        molten::codec::string(references.configuration),
+        molten::codec::string(molten::core_api::addressable_actor::identify_addressable_actor_profile(profile)),
+        molten::codec::string(molten::core_api::coordination_delivery::identify_delivery_manifest(delivery)),
+        molten::codec::string(&selected.time.profile_ref),
+        molten::codec::string(&selected.membership.admission_ref),
+        molten::codec::string(&source.validation.selected_output_validation_ref),
+        molten::codec::string(&source.validation.expected_startup_validation_ref),
+        molten::codec::string(&source.callback_ref),
+        molten::codec::string("authorship-only-execution-evidence-missing-no-live-pass-or-production-admission"),
     ]);
-    let receipt_bytes = molten::preserves_rail::canonical_bytes(&receipt)?;
+    let receipt_bytes = molten::codec::canonical_bytes(&receipt)?;
     source
         .root
         .write_new(&molten::node_state::RelativePath::parse("authoring-receipt.preserves")?, &receipt_bytes)?;
     super::source::retain(&source.root, &receipt)?;
-    println!("{}", molten::preserves_rail::to_text(&receipt)?);
+    println!("{}", molten::codec::to_text(&receipt)?);
     Ok(())
 }
 
@@ -178,17 +174,17 @@ fn actor_profile(
     placement: &molten::addressable_actor::command::placement::Selection,
     services: ActorServices<'_>,
     time_ref: &str,
-) -> molten::error::Result<molten::core_api::addressable_actor::AddressableActorProfile> {
+) -> molten::failures::Result<molten::core_api::addressable_actor::AddressableActorProfile> {
     let group = services.recovery;
     let supervision = super::source::record(&context.source.root, "counter-recovery-group-selection-v1", vec![
-        molten::preserves_rail::string(&group.group_id),
-        molten::preserves_rail::string(&group.members[0].member_id),
-        molten::preserves_rail::string("permanent"),
-        molten::preserves_rail::u64_value(group.window_ticks),
-        molten::preserves_rail::u64_value(group.backoff_ticks),
-        molten::preserves_rail::u64_value(group.max_restarts_per_member),
-        molten::preserves_rail::u64_value(group.max_restarts_per_group),
-        molten::preserves_rail::string(&group.elapsed_source_ref),
+        molten::codec::string(&group.group_id),
+        molten::codec::string(&group.members[0].member_id),
+        molten::codec::string("permanent"),
+        molten::codec::u64_value(group.window_ticks),
+        molten::codec::u64_value(group.backoff_ticks),
+        molten::codec::u64_value(group.max_restarts_per_member),
+        molten::codec::u64_value(group.max_restarts_per_group),
+        molten::codec::string(&group.elapsed_source_ref),
     ])?;
     let profile = molten::core_api::addressable_actor::AddressableActorProfile {
         schema: molten::core_api::addressable_actor::ACTOR_PROFILE_SCHEMA.to_string(),
@@ -232,7 +228,7 @@ fn actor_profile(
 
 fn admit(
     service: &molten::node_service_host::codec::ExtensionInput,
-) -> molten::error::Result<molten::system_extension::AdmittedManifest> {
+) -> molten::failures::Result<molten::system_extension::AdmittedManifest> {
     let tier = molten::fabric::canonical_extension_tier_admission(&service.tier)?;
     molten::system_extension::admit_manifest(&service.manifest, &service.descriptors, &tier, &[
         molten::system_extension::ExecutionProfile::NativeProcess,
@@ -242,7 +238,7 @@ fn admit(
 fn delivery_manifest(
     admitted: &molten::system_extension::AdmittedManifest,
     selected: &profiles::Selected,
-) -> molten::error::Result<molten::core_api::coordination_delivery::DeliveryManifest> {
+) -> molten::failures::Result<molten::core_api::coordination_delivery::DeliveryManifest> {
     let bindings = molten::core_api::coordination_delivery::REQUIRED_DELIVERY_PORTS
         .into_iter()
         .map(|port| {
@@ -255,7 +251,7 @@ fn delivery_manifest(
                 .ok_or_else(|| super::invalid("counter delivery lacks exact host binding"))?;
             Ok((port.to_string(), binding.binding_ref.clone()))
         })
-        .collect::<molten::error::Result<_>>()?;
+        .collect::<molten::failures::Result<_>>()?;
     let manifest = molten::core_api::coordination_delivery::DeliveryManifest {
         schema: molten::core_api::coordination_delivery::DELIVERY_MANIFEST_SCHEMA.to_string(),
         extension_id: admitted.manifest().extension_id.clone(),

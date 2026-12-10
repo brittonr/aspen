@@ -5,7 +5,7 @@ pub(super) fn assert_reconcile_not_authority(
     reconciled: &super::super::artifacts::ControlLiveWorkflowBundleReconcile,
 ) {
     let refs = vec![reconciled.receipt_ref.clone()];
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -85,7 +85,7 @@ pub(super) fn assert_reconcile_denials(case: &super::seeds::ReconcileCase) -> su
     assert_eq!(wrong_reconcile.decision, "deny");
     assert!(wrong_reconcile.diagnostics.iter().any(|diagnostic| diagnostic.contains("does not match expected")));
 
-    let denied_control = crate::node_runtime::control_deny_receipt_value(
+    let denied_control = crate::kernel::control_deny_receipt_value(
         &delivery.request,
         &super::super::storage::local_ref("node-startup", "reconcile-deny").expect("startup ref"),
         "receiver denial propagated",

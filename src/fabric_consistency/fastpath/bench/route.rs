@@ -31,7 +31,7 @@ pub(in super::super) enum ArmRoute {
 
 impl ArmRoute {
     /// The route `shell` runs: adaptive for the adaptive arm, the fixed route otherwise.
-    pub(in super::super) fn for_shell(shell: Shell) -> crate::error::Result<Self> {
+    pub(in super::super) fn for_shell(shell: Shell) -> crate::failures::Result<Self> {
         if shell != Shell::Adaptive {
             return Ok(Self::Fixed(super::super::profile::FastRoute));
         }
@@ -80,11 +80,11 @@ pub(super) fn scale(observation: Observation) -> Observation {
     }
 }
 
-fn adaptive_policy(profile: &Profile) -> crate::error::Result<&course::AdaptivePolicy> {
+fn adaptive_policy(profile: &Profile) -> crate::failures::Result<&course::AdaptivePolicy> {
     match &profile.policy {
         course::RoutingPolicy::Adaptive(policy) => Ok(policy),
         course::RoutingPolicy::OriginalOnly => {
-            Err(crate::error::Failure::invalid_harness("the adaptive benchmark route has no adaptive policy"))
+            Err(crate::failures::Failure::invalid_harness("the adaptive benchmark route has no adaptive policy"))
         }
     }
 }

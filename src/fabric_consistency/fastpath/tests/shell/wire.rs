@@ -79,26 +79,26 @@ fn decode_error(bytes: &[u8]) -> String {
 /// The frame header fields in wire order, under `schema`.
 fn header(schema: &str) -> Vec<Value> {
     vec![
-        crate::preserves_rail::string(schema),
-        crate::preserves_rail::string(super::test_ref("group-binding")),
-        crate::preserves_rail::string("node-a"),
-        crate::preserves_rail::string("node-b"),
-        crate::preserves_rail::u64_value(TERM),
-        crate::preserves_rail::u64_value(FENCING_EPOCH),
-        crate::preserves_rail::u64_value(CONFIG_EPOCH),
+        crate::codec::string(schema),
+        crate::codec::string(super::test_ref("group-binding")),
+        crate::codec::string("node-a"),
+        crate::codec::string("node-b"),
+        crate::codec::u64_value(TERM),
+        crate::codec::u64_value(FENCING_EPOCH),
+        crate::codec::u64_value(CONFIG_EPOCH),
     ]
 }
 
 fn install(fields: Vec<Value>) -> Value {
-    crate::preserves_rail::record("install", fields)
+    crate::codec::record("install", fields)
 }
 
 fn installed() -> Value {
-    install(vec![crate::preserves_rail::u64_value(INSTALLED_VIEW)])
+    install(vec![crate::codec::u64_value(INSTALLED_VIEW)])
 }
 
 fn raw(label: &'static str, fields: Vec<Value>) -> Vec<u8> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(label, fields)).expect("raw frame bytes")
+    crate::codec::canonical_bytes(&crate::codec::record(label, fields)).expect("raw frame bytes")
 }
 
 /// Hand-built frame bytes that differ from a valid frame only in the given schema and message.
@@ -153,7 +153,7 @@ fn decoding_refuses_a_frame_of_another_arity() {
     assert!(missing_message.contains("fastpath-frame-v1 record"), "{missing_message}");
     let mut fields = header(schema());
     fields.push(installed());
-    fields.push(crate::preserves_rail::u64_value(1));
+    fields.push(crate::codec::u64_value(1));
     let extra_field = decode_error(&raw(FRAME_LABEL, fields));
     assert!(extra_field.contains("fastpath-frame-v1 record"), "{extra_field}");
 }
@@ -161,10 +161,10 @@ fn decoding_refuses_a_frame_of_another_arity() {
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[test]
 fn decoding_refuses_an_unknown_message_label_or_message_arity() {
-    let unknown = crate::preserves_rail::record("propose", vec![crate::preserves_rail::u64_value(INSTALLED_VIEW)]);
+    let unknown = crate::codec::record("propose", vec![crate::codec::u64_value(INSTALLED_VIEW)]);
     let label_error = decode_error(&raw_frame(schema(), unknown));
     assert!(label_error.contains("unsupported canonical fast-path message"), "{label_error}");
-    let two_views = install(vec![crate::preserves_rail::u64_value(1), crate::preserves_rail::u64_value(2)]);
+    let two_views = install(vec![crate::codec::u64_value(1), crate::codec::u64_value(2)]);
     let arity_error = decode_error(&raw_frame(schema(), two_views));
     assert!(arity_error.contains("unsupported canonical fast-path message"), "{arity_error}");
 }
@@ -196,7 +196,7 @@ fn frame_sender_names_the_sender_and_content_ref_of_frame_bytes() {
     let (sender, content_ref) =
         crate::fabric_consistency::fastpath::shell::frame_sender(&from_a).expect("sender of a frame");
     assert_eq!(sender, "node-a");
-    assert_eq!(content_ref, crate::preserves_rail::content_ref_from_bytes(&from_a));
+    assert_eq!(content_ref, crate::codec::content_ref_from_bytes(&from_a));
     let (other_sender, other_ref) =
         crate::fabric_consistency::fastpath::shell::frame_sender(&from_c).expect("sender of another frame");
     assert_eq!(other_sender, "node-c");

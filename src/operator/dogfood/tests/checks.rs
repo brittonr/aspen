@@ -41,13 +41,13 @@ impl CandidateFixture {
     /// A clean gate over this candidate's source closure for the Octet configuration of
     /// `config_root`'s root `Cargo.toml` and `dylint.toml`.
     pub(super) fn gate_with_config(&self, config_root: &cap_std::fs::Dir) -> Vec<u8> {
-        let gate = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+        let gate = crate::quality::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
             &self.corpus,
             &self.root,
             config_root,
         )
         .expect("candidate gate");
-        crate::preserves_rail::to_text(&gate).expect("gate text").into_bytes()
+        crate::codec::to_text(&gate).expect("gate text").into_bytes()
     }
 }
 
@@ -99,7 +99,7 @@ pub(super) fn cairn_receipt() -> serde_json::Value {
         "spec_substance": spec_substance,
         "substance": [{"path": format!("./{FIXTURE_CHANGE_DOCUMENT}"), "kind": "tasks"}],
         "changes": 1, "specs_validated": FIXTURE_SPECS.len(), "policy": "cairn-default", "layout": "cairn",
-        "policy_selection": {"blake3": crate::preserves_rail::content_ref_from_bytes(FIXTURE_POLICY)
+        "policy_selection": {"blake3": crate::codec::content_ref_from_bytes(FIXTURE_POLICY)
             .trim_start_matches("blake3:"), "source": "explicit"},
     });
     rehash_cairn_receipt(&mut receipt);
@@ -127,7 +127,7 @@ pub(super) fn cairn_binding_bytes(fixture: &CandidateFixture, receipt: &serde_js
         candidate_root: &fixture.root,
     })
     .expect("Cairn binding");
-    crate::preserves_rail::to_text(&value).expect("binding text").into_bytes()
+    crate::codec::to_text(&value).expect("binding text").into_bytes()
 }
 
 pub(super) fn has_diagnostic(diagnostics: &[String], prefix: &str) -> bool {
@@ -145,8 +145,8 @@ fn strict_cairn_binding_over_the_candidate_contents_passes() {
     let evidence = verify_cairn(&fixture, &fixture.cairn);
     assert_eq!(evidence.decision, "pass", "{:?}", evidence.diagnostics);
     assert_eq!(evidence.declared_receipt_hash.as_deref(), cairn_receipt()["receipt_hash"].as_str());
-    let binding = crate::preserves_rail::parse_text(std::str::from_utf8(&fixture.cairn).expect("text")).expect("value");
-    assert_eq!(evidence.receipt_ref, crate::preserves_rail::canonical_hash(&binding).expect("ref"));
+    let binding = crate::codec::parse_text(std::str::from_utf8(&fixture.cairn).expect("text")).expect("value");
+    assert_eq!(evidence.receipt_ref, crate::codec::canonical_hash(&binding).expect("ref"));
 }
 
 // r[verify molten.evidence_gates.release_promote_requires_canonical_receipts]
@@ -189,7 +189,7 @@ fn cairn_binding_without_hash_strict_mode_or_binding_denies() {
     let placeholder = verify_cairn(&fixture, CAIRN_PLACEHOLDER.as_bytes());
     assert_eq!(placeholder.decision, "deny");
     assert!(has_diagnostic(&placeholder.diagnostics, "cairn-validation-receipt-undecodable"));
-    assert_eq!(placeholder.receipt_ref, crate::preserves_rail::content_ref_from_bytes(CAIRN_PLACEHOLDER.as_bytes()));
+    assert_eq!(placeholder.receipt_ref, crate::codec::content_ref_from_bytes(CAIRN_PLACEHOLDER.as_bytes()));
 }
 
 // r[verify molten.evidence_gates.release_promote_requires_canonical_receipts]

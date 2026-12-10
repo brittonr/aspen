@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use molten_core::world_replay::*;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 /// A transition's demand for one recorded observation.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -24,7 +24,7 @@ pub fn node_state_permission_attempt_value(input: &NodeStateAttemptInput<'_>) ->
         input.binding_ref,
         input.executable_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     for value in [
         input.state_root,
@@ -88,7 +88,7 @@ pub fn vm_state_observation_value(input: &VmStateObservationInput<'_>) -> Result
         input.config_ref,
         input.binding_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     for value in [input.target_node, input.state_root, input.target, input.package_path] {
         validate_text("VM state observation", value)?;

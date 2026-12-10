@@ -47,7 +47,7 @@ pub(super) fn cli_cairn_receipt(spec_paths: &[String]) -> serde_json::Value {
         "policy": "cairn-default",
         "layout": "cairn",
     });
-    let hash = molten::operator_dogfood::digest::canonical_json_hash(&receipt);
+    let hash = molten::pilot::digest::canonical_json_hash(&receipt);
     receipt["receipt_hash"] = serde_json::Value::String(hash);
     receipt
 }
@@ -65,22 +65,20 @@ pub(super) fn write_release_receipts(dir: &std::path::Path) -> CliResult<Release
     let octet_object_corpus = inputs.join("object-corpus-receipt.json");
     std::fs::write(&octet_object_corpus, CLI_OBJECT_CORPUS)?;
     let octet_gate = inputs.join("octet-gate-receipt.preserves");
-    let gate = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
+    let gate = molten::quality::synthetic_clean_octet_gate_receipt_for_candidate_for_tests(
         CLI_OBJECT_CORPUS.as_bytes(),
         &root,
         &root,
     )?;
-    std::fs::write(&octet_gate, molten::preserves_rail::to_text(&gate)?)?;
+    std::fs::write(&octet_gate, molten::codec::to_text(&gate)?)?;
     let receipt_json = serde_json::to_vec(&cli_cairn_receipt(&repository_spec_paths()?))?;
-    let binding = molten::operator_dogfood::release_cairn_validation_value(
-        &molten::operator_dogfood::ReleaseCairnValidationInput {
-            receipt_json: &receipt_json,
-            policy_bytes: b"cli-policy",
-            candidate_root: &root,
-        },
-    )?;
+    let binding = molten::pilot::release_cairn_validation_value(&molten::pilot::ReleaseCairnValidationInput {
+        receipt_json: &receipt_json,
+        policy_bytes: b"cli-policy",
+        candidate_root: &root,
+    })?;
     let cairn_validation = inputs.join("cairn-validation.preserves");
-    std::fs::write(&cairn_validation, molten::preserves_rail::to_text(&binding)?)?;
+    std::fs::write(&cairn_validation, molten::codec::to_text(&binding)?)?;
     Ok(ReleaseReceipts {
         octet_gate,
         octet_object_corpus,
@@ -147,7 +145,7 @@ pub(super) fn placeholder_promotion_denial(
     let promotion = command.output()?;
     assert_success(&promotion, "dogfood release-promote placeholder evidence emits deny receipt");
     assert!(stdout(&promotion).contains("decision=deny"));
-    let receipt = molten::operator_dogfood::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
+    let receipt = molten::pilot::parse_release_promotion_gate_receipt(&read_preserves(&receipt_path)?)?;
     assert_eq!(receipt.decision, "deny");
     assert!(
         receipt
@@ -183,7 +181,7 @@ pub(super) fn stale_marker_denial(dir: &std::path::Path, base: &BaseOutputs, bun
         .arg(&stale_verify)
         .output()?;
     assert_success(&verify_stale, "dogfood nix-release-verify stale marker");
-    let stale_receipt = molten::operator_dogfood::parse_nix_dogfood_verify_receipt(&read_preserves(&stale_verify)?)?;
+    let stale_receipt = molten::pilot::parse_nix_dogfood_verify_receipt(&read_preserves(&stale_verify)?)?;
     assert_eq!(stale_receipt.decision, "deny");
     assert!(
         stale_receipt
@@ -201,9 +199,8 @@ pub(super) fn stale_marker_denial(dir: &std::path::Path, base: &BaseOutputs, bun
         .arg(&stale_bundle_verify_path)
         .output()?;
     assert_success(&verify_stale_bundle, "dogfood release-bundle-verify stale marker");
-    let stale_bundle_receipt = molten::operator_dogfood::parse_release_evidence_bundle_verify_receipt(
-        &read_preserves(&stale_bundle_verify_path)?,
-    )?;
+    let stale_bundle_receipt =
+        molten::pilot::parse_release_evidence_bundle_verify_receipt(&read_preserves(&stale_bundle_verify_path)?)?;
     assert_eq!(stale_bundle_receipt.decision, "deny");
     assert!(
         stale_bundle_receipt

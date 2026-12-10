@@ -1,5 +1,5 @@
 type Command = super::ProtocolCommand;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -12,9 +12,8 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 
 fn run_install(manifest: std::path::PathBuf, out: std::path::PathBuf) -> Outcome<()> {
     let manifest_value = super::io::read_preserves_file(&manifest)?;
-    let install = molten::protocol_session::install_protocol_manifest_value(
-        &molten::preserves_rail::packed_from_iovalue(&manifest_value)?,
-    )?;
+    let install =
+        molten::conversation::install_protocol_manifest_value(&molten::codec::packed_from_iovalue(&manifest_value)?)?;
     super::io::write_install(&out, &manifest_value, &install)?;
     println!(
         "protocol install decision={} receipt={} protocol={} endpoints={} out={}",
@@ -28,7 +27,7 @@ fn run_install(manifest: std::path::PathBuf, out: std::path::PathBuf) -> Outcome
 }
 
 fn run_request_response(out: std::path::PathBuf) -> Outcome<()> {
-    let lifecycle = molten::protocol_session::request_response_lifecycle()?;
+    let lifecycle = molten::conversation::request_response_lifecycle()?;
     super::io::write_lifecycle(&out, &lifecycle)?;
     println!(
         "protocol request-response receipt={} operations={} out={}",
@@ -40,7 +39,7 @@ fn run_request_response(out: std::path::PathBuf) -> Outcome<()> {
 }
 
 fn run_gate_lifecycle(dir: std::path::PathBuf, receipt_out: Option<std::path::PathBuf>) -> Outcome<()> {
-    let gate = molten::protocol_session::gate_protocol_session_lifecycle(super::io::read_lifecycle_gate_input(&dir)?)?;
+    let gate = molten::conversation::gate_protocol_session_lifecycle(super::io::read_lifecycle_gate_input(&dir)?)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "protocol session gate receipt", &gate.value)?;
     println!(
         "protocol session gate {} install={} protocol={} sessions={} operations={} diagnostics={}",
@@ -56,7 +55,7 @@ fn run_gate_lifecycle(dir: std::path::PathBuf, receipt_out: Option<std::path::Pa
 
 fn run_show(receipt: std::path::PathBuf) -> Outcome<()> {
     let value = super::io::read_preserves_file(&receipt)?;
-    let packed = molten::preserves_rail::packed_from_iovalue(&value)?;
-    println!("{}", molten::protocol_session::protocol_summary(&packed)?);
+    let packed = molten::codec::packed_from_iovalue(&value)?;
+    println!("{}", molten::conversation::protocol_summary(&packed)?);
     Ok(())
 }

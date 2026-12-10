@@ -12,7 +12,7 @@ pub struct CanonicalReplicationRecord {
 }
 
 // r[impl molten.content_replication.manifest]
-pub fn canonical_manifest(manifest: &Manifest) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_manifest(manifest: &Manifest) -> crate::failures::Result<CanonicalReplicationRecord> {
     canonical(
         "manifest",
         record("content-replication-manifest-v1", vec![
@@ -36,7 +36,7 @@ pub fn canonical_manifest(manifest: &Manifest) -> crate::error::Result<Canonical
     )
 }
 
-pub fn canonical_plan(plan: &Plan) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_plan(plan: &Plan) -> crate::failures::Result<CanonicalReplicationRecord> {
     canonical(
         "plan",
         record("content-replication-plan-v2", vec![
@@ -60,7 +60,7 @@ pub fn canonical_plan(plan: &Plan) -> crate::error::Result<CanonicalReplicationR
                                 count(deficit.missing_replicas)?,
                             ]))
                         })
-                        .collect::<crate::error::Result<Vec<_>>>()?,
+                        .collect::<crate::failures::Result<Vec<_>>>()?,
                 ),
             ),
             field("deferred", strings(&plan.deferred)),
@@ -72,7 +72,7 @@ pub fn canonical_plan(plan: &Plan) -> crate::error::Result<CanonicalReplicationR
     )
 }
 
-pub fn canonical_operation(operation: &PriorOperation) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_operation(operation: &PriorOperation) -> crate::failures::Result<CanonicalReplicationRecord> {
     canonical(
         "operation",
         record("content-replication-operation-v1", vec![
@@ -91,7 +91,7 @@ pub fn canonical_operation(operation: &PriorOperation) -> crate::error::Result<C
     )
 }
 
-pub fn canonical_status(status: &Status) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_status(status: &Status) -> crate::failures::Result<CanonicalReplicationRecord> {
     validate_status(status)?;
     canonical(
         "status",
@@ -111,10 +111,10 @@ pub fn canonical_status(status: &Status) -> crate::error::Result<CanonicalReplic
 }
 
 // r[impl molten.content_replication.final_validation]
-pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::error::Result<CanonicalReplicationRecord> {
+pub fn canonical_receipt(receipt: &ExecutionReceipt) -> crate::failures::Result<CanonicalReplicationRecord> {
     let expected = NON_CLAIMS.iter().map(ToString::to_string).collect::<Vec<_>>();
     if receipt.non_claims != expected {
-        return Err(crate::error::Failure::invalid_harness("content-replication receipt non-claims are incomplete"));
+        return Err(crate::failures::Failure::invalid_harness("content-replication receipt non-claims are incomplete"));
     }
     canonical(
         "receipt",
@@ -170,12 +170,12 @@ fn action_value(action: &Action) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::error::Result<CanonicalReplicationRecord> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::failures::Result<CanonicalReplicationRecord> {
+    let bytes = crate::codec::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(RECORD_IDENTITY_CONTEXT);
     update(&mut hasher, kind)?;
     let length = u64::try_from(bytes.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("replication record length exceeds u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication record length exceeds u64"))?;
     hasher.update(&length.to_be_bytes());
     hasher.update(&bytes);
     Ok(CanonicalReplicationRecord {
@@ -185,9 +185,9 @@ pub(super) fn canonical(kind: &str, value: preserves::IOValue) -> crate::error::
     })
 }
 
-fn update(hasher: &mut blake3::Hasher, value: &str) -> crate::error::Result<()> {
+fn update(hasher: &mut blake3::Hasher, value: &str) -> crate::failures::Result<()> {
     let length = u64::try_from(value.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("replication identity field length exceeds u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication identity field length exceeds u64"))?;
     hasher.update(&length.to_be_bytes());
     hasher.update(value.as_bytes());
     Ok(())
@@ -213,10 +213,10 @@ fn boolean(value: bool) -> preserves::IOValue {
     record(if value { "true" } else { "false" }, Vec::new())
 }
 
-pub(super) fn count(value: usize) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn count(value: usize) -> crate::failures::Result<preserves::IOValue> {
     u64::try_from(value)
         .map(number)
-        .map_err(|_| crate::error::Failure::invalid_harness("replication count exceeds u64"))
+        .map_err(|_| crate::failures::Failure::invalid_harness("replication count exceeds u64"))
 }
 
 pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -224,23 +224,23 @@ pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves
 }
 
 pub(super) fn number(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 pub(super) fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 // r[impl molten.audit_f07.validation_claims]
-fn validate_status(status: &Status) -> crate::error::Result<()> {
+fn validate_status(status: &Status) -> crate::failures::Result<()> {
     if !valid_ref(&status.plan_ref)
         || status.generation == 0
         || status.placement_epoch == 0
@@ -249,7 +249,7 @@ fn validate_status(status: &Status) -> crate::error::Result<()> {
         || status.verified_replicas > status.desired_replicas
         || !status.non_claims.iter().map(String::as_str).eq(NON_CLAIMS.iter().copied())
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication status has invalid bindings or counts",
         ));
     }
@@ -260,11 +260,13 @@ fn validate_status(status: &Status) -> crate::error::Result<()> {
         (&status.pins, MAX_CONTENTS),
     ] {
         if references.len() > limit {
-            return Err(crate::error::Failure::invalid_harness("content-replication status exceeds reference bounds"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "content-replication status exceeds reference bounds",
+            ));
         }
         let mut seen = std::collections::BTreeSet::new();
         if references.iter().any(|reference| !valid_ref(reference) || !seen.insert(reference)) {
-            return Err(crate::error::Failure::invalid_harness("content-replication status has invalid references"));
+            return Err(crate::failures::Failure::invalid_harness("content-replication status has invalid references"));
         }
     }
     Ok(())

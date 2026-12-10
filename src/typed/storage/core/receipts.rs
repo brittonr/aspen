@@ -65,7 +65,7 @@ pub fn inferred_schema_value(value: &IoValue) -> IoValue {
         preserves::ValueClass::Compound(preserves::CompoundClass::Dictionary) => "dictionary",
     };
     record("storage-schema-artifact-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_SCHEMA_ARTIFACT_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_SCHEMA_ARTIFACT_SCHEMA),
         record("inference", vec![string("preserves-value-class")]),
         record("class", vec![string(class)]),
         record("checks", vec![sequence(vec![
@@ -86,7 +86,7 @@ pub fn effect_manifest_value(
     require_ref(schema_ref, "storage effect manifest schema ref")?;
     validate_operations(operations)?;
     Ok(record("storage-effect-manifest-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_EFFECT_MANIFEST_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_EFFECT_MANIFEST_SCHEMA),
         record("producer", vec![string(producer_ref)]),
         record("namespace", vec![string(namespace)]),
         record("schema-ref", vec![string(schema_ref)]),

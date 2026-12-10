@@ -4,11 +4,13 @@ use super::*;
 pub(super) fn index_replays<'a>(
     plan: &Plan,
     history: &'a [PriorOperation],
-) -> crate::error::Result<std::collections::BTreeMap<&'a str, &'a PriorOperation>> {
+) -> crate::failures::Result<std::collections::BTreeMap<&'a str, &'a PriorOperation>> {
     let mut indexed = std::collections::BTreeMap::new();
     for operation in history {
         if indexed.insert(operation.operation_id.as_str(), operation).is_some() {
-            return Err(crate::error::Failure::invalid_harness("replication replay has duplicate operation identity"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "replication replay has duplicate operation identity",
+            ));
         }
     }
     for action in &plan.actions {
@@ -23,7 +25,7 @@ pub(super) fn index_replays<'a>(
             || operation.result_ref.as_deref().is_some_and(|reference| !valid_ref(reference))
             || (operation.outcome == OperationOutcome::Verified && operation.result_ref.is_none())
         {
-            return Err(crate::error::Failure::invalid_harness("replication saved operation binding conflicts"));
+            return Err(crate::failures::Failure::invalid_harness("replication saved operation binding conflicts"));
         }
     }
     Ok(indexed)

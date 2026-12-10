@@ -19,40 +19,37 @@ pub fn world_head_artifact_statement(
 
 pub fn canonical_world_head_state(state: &WorldHeadState) -> Result<(String, Vec<u8>)> {
     let value = world_head_state_value(state);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-    let state_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = crate::codec::canonical_bytes(&value)?;
+    let state_ref = crate::codec::content_ref_from_bytes(&bytes);
     Ok((state_ref, bytes))
 }
 
 pub fn parse_canonical_world_head_state(bytes: &[u8]) -> Result<WorldHeadState> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(
-        &decoded.value,
-        WORLD_HEAD_STATE_RECORD,
-        WORLD_HEAD_STATE_FIELD_COUNT,
-    )?;
-    let schema = crate::preserves_rail::required_string_field(&fields[0], "world-head state schema")?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields =
+        crate::codec::simple_record_fields(&decoded.value, WORLD_HEAD_STATE_RECORD, WORLD_HEAD_STATE_FIELD_COUNT)?;
+    let schema = crate::codec::required_string_field(&fields[0], "world-head state schema")?;
     if schema != WORLD_HEAD_TRANSITION_SCHEMA {
         return Err(Failure::invalid_harness("unsupported world-head state schema"));
     }
     let state = WorldHeadState {
-        branch_id: WorldBranchId::new(crate::preserves_rail::required_string_field(
+        branch_id: WorldBranchId::new(crate::codec::required_string_field(
             &named_field_value(&fields[1], "branch-id")?,
             "world-head state branch",
         )?)
         .map_err(reference_error)?,
-        branch_class: WorldBranchClass::parse(&crate::preserves_rail::required_string_field(
+        branch_class: WorldBranchClass::parse(&crate::codec::required_string_field(
             &named_field_value(&fields[2], "branch-class")?,
             "world-head state class",
         )?)
         .map_err(reference_error)?,
-        head: WorldCommitRef::new(crate::preserves_rail::required_content_ref_string(
+        head: WorldCommitRef::new(crate::codec::required_content_ref_string(
             &named_field_value(&fields[3], "head")?,
             "world-head state head",
         )?)
         .map_err(world_commit_reference_error)?,
         generation: required_u64(&named_field_value(&fields[4], "generation")?, "world-head state generation")?,
-        policy_ref: WorldHeadPolicyRef::new(crate::preserves_rail::required_content_ref_string(
+        policy_ref: WorldHeadPolicyRef::new(crate::codec::required_content_ref_string(
             &named_field_value(&fields[5], "policy-ref")?,
             "world-head state policy",
         )?)
@@ -70,25 +67,25 @@ pub fn canonical_world_head_conflict(conflict: &WorldHeadConflictSet) -> Result<
         .members
         .iter()
         .map(|member| {
-            crate::preserves_rail::record("conflict-member", vec![
-                crate::preserves_rail::string(member.claim_ref.as_str()),
-                crate::preserves_rail::string(member.successor_head.as_str()),
+            crate::codec::record("conflict-member", vec![
+                crate::codec::string(member.claim_ref.as_str()),
+                crate::codec::string(member.successor_head.as_str()),
             ])
         })
         .collect::<Vec<_>>();
-    let value = crate::preserves_rail::record(WORLD_HEAD_CONFLICT_RECORD, vec![
-        crate::preserves_rail::string(WORLD_HEAD_CONFLICT_SCHEMA),
-        named_field("branch-id", crate::preserves_rail::string(conflict.branch_id.as_str())),
-        named_field("expected-head", crate::preserves_rail::string(conflict.expected_head.as_str())),
-        named_field("expected-generation", crate::preserves_rail::u64_value(conflict.expected_generation)),
-        named_field("members", crate::preserves_rail::sequence(members)),
-        named_field("conflict-ref", crate::preserves_rail::string(&conflict.conflict_ref)),
+    let value = crate::codec::record(WORLD_HEAD_CONFLICT_RECORD, vec![
+        crate::codec::string(WORLD_HEAD_CONFLICT_SCHEMA),
+        named_field("branch-id", crate::codec::string(conflict.branch_id.as_str())),
+        named_field("expected-head", crate::codec::string(conflict.expected_head.as_str())),
+        named_field("expected-generation", crate::codec::u64_value(conflict.expected_generation)),
+        named_field("members", crate::codec::sequence(members)),
+        named_field("conflict-ref", crate::codec::string(&conflict.conflict_ref)),
         non_claims_value(),
     ]);
-    crate::preserves_rail::validate_boundary_schema(&value, &WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    crate::codec::validate_boundary_schema(&value, &WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalWorldHeadConflict {
-        conflict_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        conflict_ref: crate::codec::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
@@ -121,28 +118,25 @@ pub fn canonical_world_head_transition_receipt(
                     plan.currentness,
                 )
             });
-    let value = crate::preserves_rail::record(WORLD_HEAD_TRANSITION_RECEIPT_RECORD, vec![
-        crate::preserves_rail::string(WORLD_HEAD_TRANSITION_SCHEMA),
-        named_field("decision", crate::preserves_rail::string(input.decision)),
-        named_field("claim-ref", crate::preserves_rail::string(input.claim_ref.as_str())),
-        named_field("statement-ref", crate::preserves_rail::string(input.statement_ref.as_str())),
-        named_field("authentication-decision-ref", crate::preserves_rail::string(input.authentication_decision_ref)),
-        named_field("authority-ref", crate::preserves_rail::string(input.authority_ref)),
-        named_field("before-head", crate::preserves_rail::optional_ref_value(before_head)),
+    let value = crate::codec::record(WORLD_HEAD_TRANSITION_RECEIPT_RECORD, vec![
+        crate::codec::string(WORLD_HEAD_TRANSITION_SCHEMA),
+        named_field("decision", crate::codec::string(input.decision)),
+        named_field("claim-ref", crate::codec::string(input.claim_ref.as_str())),
+        named_field("statement-ref", crate::codec::string(input.statement_ref.as_str())),
+        named_field("authentication-decision-ref", crate::codec::string(input.authentication_decision_ref)),
+        named_field("authority-ref", crate::codec::string(input.authority_ref)),
+        named_field("before-head", crate::codec::optional_ref_value(before_head)),
         named_field("before-generation", optional_u64_value(before_generation)),
-        named_field("after-head", crate::preserves_rail::optional_ref_value(after_head)),
+        named_field("after-head", crate::codec::optional_ref_value(after_head)),
         named_field("after-generation", optional_u64_value(after_generation)),
-        named_field("currentness", crate::preserves_rail::string(currentness.as_str())),
-        named_field(
-            "issues",
-            crate::preserves_rail::sequence(input.issue_codes.iter().map(crate::preserves_rail::string).collect()),
-        ),
+        named_field("currentness", crate::codec::string(currentness.as_str())),
+        named_field("issues", crate::codec::sequence(input.issue_codes.iter().map(crate::codec::string).collect())),
         non_claims_value(),
     ]);
-    crate::preserves_rail::validate_boundary_schema(&value, &WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    crate::codec::validate_boundary_schema(&value, &WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalWorldHeadTransitionReceipt {
-        receipt_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        receipt_ref: crate::codec::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
@@ -151,39 +145,39 @@ pub fn canonical_world_head_transition_receipt(
 pub(super) fn world_head_claim_value(claim: &WorldHeadClaim) -> IOValue {
     let mut source_heads = claim.source_heads.iter().map(WorldCommitRef::as_str).collect::<Vec<_>>();
     source_heads.sort_unstable();
-    crate::preserves_rail::record(WORLD_HEAD_CLAIM_RECORD, vec![
-        crate::preserves_rail::string(WORLD_HEAD_CLAIM_SCHEMA),
-        named_field("branch-id", crate::preserves_rail::string(claim.branch_id.as_str())),
-        named_field("branch-class", crate::preserves_rail::string(claim.branch_class.as_str())),
+    crate::codec::record(WORLD_HEAD_CLAIM_RECORD, vec![
+        crate::codec::string(WORLD_HEAD_CLAIM_SCHEMA),
+        named_field("branch-id", crate::codec::string(claim.branch_id.as_str())),
+        named_field("branch-class", crate::codec::string(claim.branch_class.as_str())),
         named_field(
             "expected-head",
-            crate::preserves_rail::optional_ref_value(claim.expected_head.as_ref().map(WorldCommitRef::as_str)),
+            crate::codec::optional_ref_value(claim.expected_head.as_ref().map(WorldCommitRef::as_str)),
         ),
-        named_field("successor-head", crate::preserves_rail::string(claim.successor_head.as_str())),
-        named_field("expected-generation", crate::preserves_rail::u64_value(claim.expected_generation)),
-        named_field("successor-generation", crate::preserves_rail::u64_value(claim.successor_generation)),
-        named_field("purpose", crate::preserves_rail::string(claim.purpose.as_str())),
-        named_field("policy-ref", crate::preserves_rail::string(claim.policy_ref.as_str())),
+        named_field("successor-head", crate::codec::string(claim.successor_head.as_str())),
+        named_field("expected-generation", crate::codec::u64_value(claim.expected_generation)),
+        named_field("successor-generation", crate::codec::u64_value(claim.successor_generation)),
+        named_field("purpose", crate::codec::string(claim.purpose.as_str())),
+        named_field("policy-ref", crate::codec::string(claim.policy_ref.as_str())),
         named_field(
             "source-heads",
-            crate::preserves_rail::sequence(source_heads.into_iter().map(crate::preserves_rail::string).collect()),
+            crate::codec::sequence(source_heads.into_iter().map(crate::codec::string).collect()),
         ),
     ])
 }
 
 fn world_head_state_value(state: &WorldHeadState) -> IOValue {
-    crate::preserves_rail::record(WORLD_HEAD_STATE_RECORD, vec![
-        crate::preserves_rail::string(WORLD_HEAD_TRANSITION_SCHEMA),
-        named_field("branch-id", crate::preserves_rail::string(state.branch_id.as_str())),
-        named_field("branch-class", crate::preserves_rail::string(state.branch_class.as_str())),
-        named_field("head", crate::preserves_rail::string(state.head.as_str())),
-        named_field("generation", crate::preserves_rail::u64_value(state.generation)),
-        named_field("policy-ref", crate::preserves_rail::string(state.policy_ref.as_str())),
+    crate::codec::record(WORLD_HEAD_STATE_RECORD, vec![
+        crate::codec::string(WORLD_HEAD_TRANSITION_SCHEMA),
+        named_field("branch-id", crate::codec::string(state.branch_id.as_str())),
+        named_field("branch-class", crate::codec::string(state.branch_class.as_str())),
+        named_field("head", crate::codec::string(state.head.as_str())),
+        named_field("generation", crate::codec::u64_value(state.generation)),
+        named_field("policy-ref", crate::codec::string(state.policy_ref.as_str())),
     ])
 }
 
 pub(super) fn named_field(label: &'static str, value: IOValue) -> IOValue {
-    crate::preserves_rail::record(label, vec![value])
+    crate::codec::record(label, vec![value])
 }
 
 pub(super) fn named_field_value(value: &preserves::Value<IOValue>, label: &str) -> Result<preserves::Value<IOValue>> {
@@ -197,7 +191,7 @@ pub(super) fn artifact_ref(profile: &str, reference: &str) -> Result<ArtifactRef
     Ok(ArtifactRef {
         profile: profile.to_string(),
         algorithm: ALGORITHM_BLAKE3.to_string(),
-        digest_hex: crate::preserves_rail::content_ref_hex(reference)?.to_string(),
+        digest_hex: crate::codec::content_ref_hex(reference)?.to_string(),
     })
 }
 
@@ -210,14 +204,14 @@ pub(super) fn required_u64(value: &preserves::Value<IOValue>, field: &str) -> Re
 
 pub(super) fn optional_u64_value(value: Option<u64>) -> IOValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::u64_value(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::u64_value(value)]),
     )
 }
 
 pub(super) fn non_claims_value() -> IOValue {
-    crate::preserves_rail::record("non-claims", vec![crate::preserves_rail::sequence(
-        WORLD_HEAD_NON_CLAIMS.iter().map(crate::preserves_rail::string).collect(),
+    crate::codec::record("non-claims", vec![crate::codec::sequence(
+        WORLD_HEAD_NON_CLAIMS.iter().map(crate::codec::string).collect(),
     )])
 }
 

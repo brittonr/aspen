@@ -105,8 +105,8 @@ impl From<molten_retention_core::failure::KernelError> for KernelError {
     }
 }
 
-impl From<molten_evidence_proof_core::error::EvidenceError> for KernelError {
-    fn from(error: molten_evidence_proof_core::error::EvidenceError) -> Self {
+impl From<molten_evidence_proof_core::denial::EvidenceError> for KernelError {
+    fn from(error: molten_evidence_proof_core::denial::EvidenceError) -> Self {
         Self::from_classified(&error)
     }
 }

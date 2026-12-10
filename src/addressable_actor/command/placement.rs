@@ -42,7 +42,7 @@ impl Selection {
         }
     }
 
-    pub fn validate(&self, actor_key_ref: &str) -> crate::error::Result<()> {
+    pub fn validate(&self, actor_key_ref: &str) -> crate::failures::Result<()> {
         if self.extension_id != "molten.addressable-counter"
             || self.service_id != actor_key_ref
             || self.service_generation != 1
@@ -63,7 +63,7 @@ use crate::node_service_hosting::AuthorityPort;
 
 mod effects;
 
-pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::error::Result<serde_json::Value> {
+pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::failures::Result<serde_json::Value> {
     let proposal: Selection = super::read_json(&session.root, path)?;
     proposal.validate(&session.member())?;
     if proposal.node_id != session.configuration.node_id
@@ -74,14 +74,10 @@ pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::err
         return Err(super::invalid("placement proposal differs from selected actor configuration"));
     }
     let input = serde_json::to_string(&proposal).map_err(super::problem)?;
-    let input_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "actor-placement-proposal-input-v1",
-        vec![crate::preserves_rail::string(input)],
-    ))?;
-    let empty = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "uninitialized-actor-placement-v1",
-        vec![],
-    ))?;
+    let input_ref = crate::codec::canonical_hash(&crate::codec::record("actor-placement-proposal-input-v1", vec![
+        crate::codec::string(input),
+    ]))?;
+    let empty = crate::codec::canonical_hash(&crate::codec::record("uninitialized-actor-placement-v1", vec![]))?;
     authorize(session, "actor-placement-initialize", &proposal.assignment_id, &empty, &input_ref)?;
     let current = session.placement.initialize(&proposal.proposal()).map_err(super::problem)?;
     Ok(
@@ -90,7 +86,10 @@ pub(super) fn initialize(session: &mut super::Session, path: &str) -> crate::err
     )
 }
 
-pub(super) fn step(session: &mut super::Session, input: &serde_json::Value) -> crate::error::Result<serde_json::Value> {
+pub(super) fn step(
+    session: &mut super::Session,
+    input: &serde_json::Value,
+) -> crate::failures::Result<serde_json::Value> {
     let kind = match input.get("kind").and_then(serde_json::Value::as_str) {
         Some("reserve") => AssignmentCommandKind::Reserve,
         Some("assign") => AssignmentCommandKind::Assign,
@@ -105,14 +104,13 @@ pub(super) fn step(session: &mut super::Session, input: &serde_json::Value) -> c
         .ok_or_else(|| super::invalid("actor placement is not initialized"))?;
     let native = session.observe()?;
     let effect_port_ref = validated_effect_port(session, &current, &native)?;
-    let input_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("actor-placement-step-input-v1", vec![
-            crate::preserves_rail::string(&current.assignment_ref),
-            crate::preserves_rail::string(kind.as_str()),
-            crate::preserves_rail::string(&native.manifest_ref),
-            crate::preserves_rail::u64_value(session.tick),
-            crate::preserves_rail::string(&session.membership.admission_ref),
-        ]))?;
+    let input_ref = crate::codec::canonical_hash(&crate::codec::record("actor-placement-step-input-v1", vec![
+        crate::codec::string(&current.assignment_ref),
+        crate::codec::string(kind.as_str()),
+        crate::codec::string(&native.manifest_ref),
+        crate::codec::u64_value(session.tick),
+        crate::codec::string(&session.membership.admission_ref),
+    ]))?;
     authorize(
         session,
         "actor-placement-step",
@@ -168,7 +166,7 @@ fn execute_and_abort_pre_effect(
     current: &RoleAssignment,
     command: &AssignmentCommand,
     authority: &AssignmentAuthoritySnapshot,
-) -> crate::error::Result<AssignmentExecutionOutcome> {
+) -> crate::failures::Result<AssignmentExecutionOutcome> {
     let outcome =
         execute_assignment_command(placement, lifecycle, current, command, authority).map_err(super::problem)?;
     let AssignmentExecutionOutcome::Uncertain(uncertain) = &outcome else {
@@ -192,7 +190,7 @@ fn validated_effect_port(
     session: &super::Session,
     current: &CurrentAssignment,
     native: &crate::system_extension::NativeInstanceRecord,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let manifest = session.owner.actor_manifest(&session.member())?;
     let binding = manifest
         .binding_for(&crate::fabric::FabricPortKey {
@@ -227,7 +225,7 @@ fn validated_effect_port(
 fn step_result(
     session: &super::Session,
     outcome: AssignmentExecutionOutcome,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     match outcome {
         AssignmentExecutionOutcome::Committed(receipt) => {
             session.retain(&receipt.value)?;
@@ -238,7 +236,7 @@ fn step_result(
                 .ok_or_else(|| super::invalid("committed placement disappeared"))?;
             Ok(
                 serde_json::json!({"assignment_ref": observed.assignment_ref, "state": observed.assignment.state.as_str(),
-                "receipt_ref": receipt.transition_ref, "receipt": crate::preserves_rail::to_text(&receipt.value)?, "semantic_outcome": "progress"}),
+                "receipt_ref": receipt.transition_ref, "receipt": crate::codec::to_text(&receipt.value)?, "semantic_outcome": "progress"}),
             )
         }
         AssignmentExecutionOutcome::Uncertain(uncertain) => {
@@ -253,7 +251,7 @@ fn authorize(
     subject: &str,
     state_ref: &str,
     input_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let request = crate::node_service_hosting::OperationRequest {
         operation: operation.to_string(),
         subject: subject.to_string(),

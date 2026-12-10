@@ -1,6 +1,6 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
-type MoltenError = crate::error::Failure;
+type Result<T> = crate::failures::Result<T>;
+type MoltenError = crate::failures::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 
@@ -72,7 +72,7 @@ pub fn build_report(input: &Input) -> Result<Report> {
         DECISION_DENY
     };
     let value = value(input, decision, &diagnostics, &compared_source_pins)?;
-    let report_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let report_ref = crate::codec::canonical_hash(&value)?;
     Ok(Report {
         decision: decision.to_string(),
         diagnostics,
@@ -164,7 +164,7 @@ fn file_record_values(files: &[FileRecord]) -> Result<Vec<IoValue>> {
         .map(|file| {
             Ok(record("file", vec![
                 field_string("path", &file.path),
-                field_string("contents-ref", &crate::preserves_rail::content_ref_from_bytes(file.contents.as_bytes())),
+                field_string("contents-ref", &crate::codec::content_ref_from_bytes(file.contents.as_bytes())),
                 record("release-scoped", vec![bool_value(file.release_scoped)]),
             ]))
         })
@@ -184,7 +184,7 @@ fn source_pin_values(pins: &[SourcePinRecord]) -> Result<Vec<IoValue>> {
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn field_string(label: &'static str, value: &str) -> IoValue {
@@ -192,11 +192,11 @@ fn field_string(label: &'static str, value: &str) -> IoValue {
 }
 
 fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
-    record(label, vec![crate::preserves_rail::sequence(values)])
+    record(label, vec![crate::codec::sequence(values)])
 }
 
 fn string(value: &str) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
@@ -205,7 +205,7 @@ fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
 }
 
 fn bool_value(value: bool) -> IoValue {
-    crate::preserves_rail::bool_value(value)
+    crate::codec::bool_value(value)
 }
 
 fn validate_text(label: &str, value: &str) -> Result<()> {

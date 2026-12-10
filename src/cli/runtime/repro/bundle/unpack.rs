@@ -1,8 +1,8 @@
-type Error = molten::error::Failure;
-type Outcome<T> = molten::error::Result<T>;
+type Error = molten::failures::Failure;
+type Outcome<T> = molten::failures::Result<T>;
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;
-type Source = molten::harness::ReproBundle;
+type Source = molten::testbed::ReproBundle;
 type Value = preserves::IOValue;
 
 pub(crate) fn run(
@@ -34,7 +34,7 @@ pub(crate) fn run(
 }
 
 fn parse(bundle_value: &Value, failure_out: Option<&PathBuf>) -> Outcome<Source> {
-    match molten::harness::parse_repro_bundle(bundle_value) {
+    match molten::testbed::parse_repro_bundle(bundle_value) {
         Ok(source) => Ok(source),
         Err(error) => {
             failure(failure_out, &error, bundle_value)?;
@@ -77,7 +77,7 @@ fn verify_receipt(source: &Source, bundle_value: &Value, failure_out: Option<&Pa
     if source.loss_classification.as_deref().unwrap_or("gate-preserving") != "gate-preserving" {
         return Ok(None);
     }
-    match molten::harness::repro_verify_receipt_value(bundle_value) {
+    match molten::testbed::repro_verify_receipt_value(bundle_value) {
         Ok(receipt) => Ok(Some(receipt)),
         Err(error) => {
             failure(failure_out, &error, bundle_value)?;
@@ -98,7 +98,7 @@ fn report_value<'a>(source: &'a Source, bundle_value: &Value, failure_out: Optio
 }
 
 fn suite_value(report_value: &Value, bundle_value: &Value, failure_out: Option<&PathBuf>) -> Outcome<Value> {
-    match molten::harness::report_suite_value(report_value) {
+    match molten::testbed::report_suite_value(report_value) {
         Ok(suite_value) => Ok(suite_value),
         Err(error) => {
             failure(failure_out, &error, bundle_value)?;
@@ -128,10 +128,10 @@ fn write(input: Write<'_>) -> Outcome<()> {
         out,
     } = input;
     let mut payloads = vec![
-        super::materialization_payload("refs.preserves", molten::preserves_rail::to_text(bundle_value)?),
-        super::materialization_payload("report.preserves", molten::preserves_rail::to_text(report_value)?),
-        super::materialization_payload("suite.preserves", molten::preserves_rail::to_text(suite_value)?),
-        super::materialization_payload("summary.txt", molten::harness::repro_bundle_summary(bundle_value)?),
+        super::materialization_payload("refs.preserves", molten::codec::to_text(bundle_value)?),
+        super::materialization_payload("report.preserves", molten::codec::to_text(report_value)?),
+        super::materialization_payload("suite.preserves", molten::codec::to_text(suite_value)?),
+        super::materialization_payload("summary.txt", molten::testbed::repro_bundle_summary(bundle_value)?),
         super::materialization_payload("commands.txt", super::REPORT_COMMANDS),
     ];
     super::push_optional_payload(&mut payloads, "gate-receipt.preserves", source.receipt_value.as_ref())?;
@@ -149,7 +149,7 @@ fn write(input: Write<'_>) -> Outcome<()> {
     for (index, receipt) in reveal_receipt_values.iter().enumerate() {
         payloads.push(super::materialization_payload(
             &format!("reveal-receipt-{index}.preserves"),
-            molten::preserves_rail::to_text(receipt)?,
+            molten::codec::to_text(receipt)?,
         ));
     }
     super::materialize_repro_payloads(out, "repro-unpack-v1", &payloads)
@@ -165,7 +165,7 @@ fn check_receipts(encrypted_refs: &[String], receipt_values: &[Value]) -> Outcom
     let expected_refs = encrypted_refs.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let mut authorized_refs = std::collections::BTreeSet::new();
     for receipt_value in receipt_values {
-        let receipt = molten::secrets::parse_reveal_receipt(receipt_value)?;
+        let receipt = molten::vault::parse_reveal_receipt(receipt_value)?;
         if receipt.decision != "pass" {
             return Err(invalid("unauthorized reveal receipt cannot unpack private repro material"));
         }

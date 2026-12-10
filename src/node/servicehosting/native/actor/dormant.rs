@@ -12,7 +12,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         presentation: &crate::system_extension::WorkPresentation,
         payload: &crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         let current = self.actor_current(member, logical_tick)?;
         if current.lifecycle.phase != crate::system_extension::LifecyclePhase::Drained
             || current.is_accepting_ingress
@@ -26,20 +26,17 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
                 "dormant staging requires current Drained durable work with available unique bounded storage",
             ));
         }
-        crate::preserves_rail::ContentRef::parse(&presentation.work_ref)?;
+        crate::codec::ContentRef::parse(&presentation.work_ref)?;
         crate::system_extension::admit_callback_value(
             payload,
             crate::node_service_hosting::MAX_HOST_PAYLOAD_BYTES as u64,
         )
         .map_err(|error| crate::node_service_hosting::invalid(format!("dormant work payload denied: {error:?}")))?;
         let submission = crate::node_service_hosting::work::submission_ref(presentation, payload)?;
-        let input_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "host-actor-dormant-submit-v1",
-            vec![
-                crate::system_extension::canonical_instance_record(&current)?.value,
-                crate::preserves_rail::string(submission),
-            ],
-        ))?;
+        let input_ref = crate::codec::canonical_hash(&crate::codec::record("host-actor-dormant-submit-v1", vec![
+            crate::system_extension::canonical_instance_record(&current)?.value,
+            crate::codec::string(submission),
+        ]))?;
         self.request("actor-submit-dormant", member, &input_ref, logical_tick)
     }
 
@@ -53,7 +50,7 @@ impl<A: AuthorityPort, R: RuntimePort> crate::node_service_hosting::Host<A, R> {
         presentation: crate::system_extension::WorkPresentation,
         payload: crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let request = self.actor_submit_dormant_preview(member, &presentation, &payload, logical_tick)?;
         self.admit(&request.operation, member, &request.input_ref, logical_tick)?;
         let group_id = self.member_group(member)?;

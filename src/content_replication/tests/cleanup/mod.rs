@@ -16,7 +16,7 @@ struct CleanupContent {
 }
 
 impl ContentPort for CleanupContent {
-    fn inventory(&mut self, _manifest: &Manifest) -> crate::error::Result<Inventory> {
+    fn inventory(&mut self, _manifest: &Manifest) -> crate::failures::Result<Inventory> {
         self.events.borrow_mut().push("inventory");
         Ok(self.inventory.clone())
     }
@@ -25,14 +25,14 @@ impl ContentPort for CleanupContent {
         &mut self,
         _action: &Action,
         _envelope: &TransferEnvelope,
-    ) -> crate::error::Result<VerificationObservation> {
-        Err(crate::error::Failure::invalid_harness("cleanup fixture does not admit transfers"))
+    ) -> crate::failures::Result<VerificationObservation> {
+        Err(crate::failures::Failure::invalid_harness("cleanup fixture does not admit transfers"))
     }
 
-    fn cleanup(&mut self, action: &Action, _admission: &CleanupObservation) -> crate::error::Result<String> {
+    fn cleanup(&mut self, action: &Action, _admission: &CleanupObservation) -> crate::failures::Result<String> {
         self.events.borrow_mut().push("cleanup");
         if self.is_cleanup_denied {
-            return Err(crate::error::Failure::invalid_harness("controlled content cleanup denial"));
+            return Err(crate::failures::Failure::invalid_harness("controlled content cleanup denial"));
         }
         self.inventory
             .replicas
@@ -62,14 +62,14 @@ struct CleanupRetention {
 }
 
 impl RetentionPort for CleanupRetention {
-    fn acquire_pin(&mut self, _action: &Action) -> crate::error::Result<PinObservation> {
-        Err(crate::error::Failure::invalid_harness("cleanup fixture does not acquire transfer pins"))
+    fn acquire_pin(&mut self, _action: &Action) -> crate::failures::Result<PinObservation> {
+        Err(crate::failures::Failure::invalid_harness("cleanup fixture does not acquire transfer pins"))
     }
 
-    fn authorize_cleanup(&mut self, action: &Action) -> crate::error::Result<CleanupObservation> {
+    fn authorize_cleanup(&mut self, action: &Action) -> crate::failures::Result<CleanupObservation> {
         self.events.borrow_mut().push("authorize-cleanup");
         if self.response == RetentionResponse::AdapterError {
-            return Err(crate::error::Failure::invalid_harness("controlled retention cleanup denial"));
+            return Err(crate::failures::Failure::invalid_harness("controlled retention cleanup denial"));
         }
         Ok(CleanupObservation {
             cleanup_ref: if self.response == RetentionResponse::Malformed {
@@ -153,7 +153,7 @@ impl CleanupFixture {
         }
     }
 
-    fn run(&mut self) -> crate::error::Result<ReconcileOutcome> {
+    fn run(&mut self) -> crate::failures::Result<ReconcileOutcome> {
         let mut ports = super::ports(&mut self.facts, &mut self.effects);
         ports.content = &mut self.content;
         ports.retention = &mut self.retention;

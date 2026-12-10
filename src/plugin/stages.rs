@@ -1,35 +1,35 @@
 //! The fixture's receipt trace: install, permission, lifecycle callbacks, one hostcall, health,
 //! removal, and an upgrade to a reinstalled executor.
 
-use molten_catalog_upgrades_core::plugin::*;
+use molten_catalog_upgrades_core::extension::*;
 use molten_catalog_upgrades_core::*;
 use molten_preserves_core::model::*;
 
 use super::rehearsal::*;
-use crate::error::*;
+use crate::failures::*;
 
 /// The lifecycle callback receipts of the trace.
 pub(super) struct Callbacks {
-    pub(super) init: plugin::PluginLifecycleReceipt,
-    pub(super) start: plugin::PluginLifecycleReceipt,
-    pub(super) stop: plugin::PluginLifecycleReceipt,
-    pub(super) remove: plugin::PluginLifecycleReceipt,
+    pub(super) init: extension::PluginLifecycleReceipt,
+    pub(super) start: extension::PluginLifecycleReceipt,
+    pub(super) stop: extension::PluginLifecycleReceipt,
+    pub(super) remove: extension::PluginLifecycleReceipt,
 }
 
 /// The receipts of one trace, and the upgraded manifest installed between removal and upgrade.
 pub(super) struct Trace {
-    pub(super) install: plugin::PluginInstallReceipt,
-    pub(super) permission: plugin::PluginPermissionReceipt,
+    pub(super) install: extension::PluginInstallReceipt,
+    pub(super) permission: extension::PluginPermissionReceipt,
     pub(super) life: Callbacks,
-    pub(super) call: plugin::PluginHostcallReceipt,
-    pub(super) health: plugin::PluginHealthReceipt,
-    pub(super) removal: plugin::PluginRemovalReceipt,
-    pub(super) upgrade: plugin::PluginUpgradeReceipt,
+    pub(super) call: extension::PluginHostcallReceipt,
+    pub(super) health: extension::PluginHealthReceipt,
+    pub(super) removal: extension::PluginRemovalReceipt,
+    pub(super) upgrade: extension::PluginUpgradeReceipt,
     pub(super) upgraded_manifest_value: PackedValue,
 }
 
-pub(super) fn permission(manifest_value: &PackedValue, seed: &SeedRefs) -> Result<plugin::PluginPermissionReceipt> {
-    let value = plugin::plugin_permission_receipt_value(&plugin::PermissionReviewInput {
+pub(super) fn permission(manifest_value: &PackedValue, seed: &SeedRefs) -> Result<extension::PluginPermissionReceipt> {
+    let value = extension::plugin_permission_receipt_value(&extension::PermissionReviewInput {
         manifest_value,
         authority_refs: core::slice::from_ref(&seed.authority_ref),
         policy_refs: core::slice::from_ref(&seed.policy_ref),
@@ -37,7 +37,7 @@ pub(super) fn permission(manifest_value: &PackedValue, seed: &SeedRefs) -> Resul
         effect_receipt_refs: core::slice::from_ref(&seed.effect_receipt_ref),
         supply_chain_refs: core::slice::from_ref(&seed.supply_chain_ref),
     })?;
-    Ok(plugin::parse_plugin_permission_receipt(&value)?)
+    Ok(extension::parse_plugin_permission_receipt(&value)?)
 }
 
 fn callback(
@@ -45,8 +45,8 @@ fn callback(
     manifest_value: &PackedValue,
     permission_ref: &str,
     seed: &SeedRefs,
-) -> Result<plugin::PluginLifecycleReceipt> {
-    let value = plugin::plugin_lifecycle_receipt_value(&plugin::LifecycleReceiptInput {
+) -> Result<extension::PluginLifecycleReceipt> {
+    let value = extension::plugin_lifecycle_receipt_value(&extension::LifecycleReceiptInput {
         operation,
         manifest_value,
         permission_receipt_ref: permission_ref,
@@ -56,7 +56,7 @@ fn callback(
         effect_receipt_refs: core::slice::from_ref(&seed.effect_receipt_ref),
         diagnostics: &[],
     })?;
-    Ok(plugin::parse_plugin_lifecycle_receipt(&value)?)
+    Ok(extension::parse_plugin_lifecycle_receipt(&value)?)
 }
 
 pub(super) fn callbacks(manifest_value: &PackedValue, permission_ref: &str, seed: &SeedRefs) -> Result<Callbacks> {
@@ -68,8 +68,8 @@ pub(super) fn callbacks(manifest_value: &PackedValue, permission_ref: &str, seed
     })
 }
 
-pub(super) fn call(manifest_value: &PackedValue, seed: &SeedRefs) -> Result<plugin::PluginHostcallReceipt> {
-    let value = plugin::plugin_hostcall_receipt_value(&plugin::HostcallReceiptInput {
+pub(super) fn call(manifest_value: &PackedValue, seed: &SeedRefs) -> Result<extension::PluginHostcallReceipt> {
+    let value = extension::plugin_hostcall_receipt_value(&extension::HostcallReceiptInput {
         manifest_value,
         operation: "storage.read",
         hostcall_ref: &seed.call_ref,
@@ -81,24 +81,24 @@ pub(super) fn call(manifest_value: &PackedValue, seed: &SeedRefs) -> Result<plug
         extension_contracts: &[],
         input_schema_ref: None,
         output_schema_ref: None,
-        evaluation_turn: plugin::PLUGIN_INITIAL_TURN,
+        evaluation_turn: extension::PLUGIN_INITIAL_TURN,
     })?;
-    Ok(plugin::parse_plugin_hostcall_receipt(&value)?)
+    Ok(extension::parse_plugin_hostcall_receipt(&value)?)
 }
 
-pub(super) fn health(manifest_value: &PackedValue, lifecycle_ref: &str) -> Result<plugin::PluginHealthReceipt> {
-    let value = plugin::plugin_health_receipt_value(&plugin::HealthReceiptInput {
+pub(super) fn health(manifest_value: &PackedValue, lifecycle_ref: &str) -> Result<extension::PluginHealthReceipt> {
+    let value = extension::plugin_health_receipt_value(&extension::HealthReceiptInput {
         manifest_value,
         lifecycle_receipt_ref: lifecycle_ref,
         service_refs: &[fixture_seed_ref("service-supervision")],
         health_status: "healthy",
         diagnostics: &[],
     })?;
-    Ok(plugin::parse_plugin_health_receipt(&value)?)
+    Ok(extension::parse_plugin_health_receipt(&value)?)
 }
 
-pub(super) fn removal(manifest_value: &PackedValue, lifecycle_ref: &str) -> Result<plugin::PluginRemovalReceipt> {
-    let value = plugin::plugin_removal_receipt_value(&plugin::RemovalReceiptInput {
+pub(super) fn removal(manifest_value: &PackedValue, lifecycle_ref: &str) -> Result<extension::PluginRemovalReceipt> {
+    let value = extension::plugin_removal_receipt_value(&extension::RemovalReceiptInput {
         manifest_value,
         lifecycle_receipt_ref: lifecycle_ref,
         owned_service_refs: &[fixture_seed_ref("service-supervision")],
@@ -107,23 +107,27 @@ pub(super) fn removal(manifest_value: &PackedValue, lifecycle_ref: &str) -> Resu
         catalog_entry_refs: &[fixture_seed_ref("catalog-retraction")],
         diagnostics: &[],
     })?;
-    Ok(plugin::parse_plugin_removal_receipt(&value)?)
+    Ok(extension::parse_plugin_removal_receipt(&value)?)
 }
 
-pub(super) fn upgrade(old: &PackedValue, new: &PackedValue, cleanup_ref: &str) -> Result<plugin::PluginUpgradeReceipt> {
-    let value = plugin::plugin_upgrade_receipt_value(&plugin::UpgradeReceiptInput {
+pub(super) fn upgrade(
+    old: &PackedValue,
+    new: &PackedValue,
+    cleanup_ref: &str,
+) -> Result<extension::PluginUpgradeReceipt> {
+    let value = extension::plugin_upgrade_receipt_value(&extension::UpgradeReceiptInput {
         old_manifest_value: old,
         new_manifest_value: new,
         rollback_ref: &fixture_seed_ref("rollback"),
         cleanup_refs: &[cleanup_ref.to_owned()],
         diagnostics: &[],
     })?;
-    Ok(plugin::parse_plugin_upgrade_receipt(&value)?)
+    Ok(extension::parse_plugin_upgrade_receipt(&value)?)
 }
 
 pub(super) fn run(
     registry: &std::path::Path,
-    manifest: &plugin::PluginManifest,
+    manifest: &extension::PluginManifest,
     manifest_value: &PackedValue,
     seed: &SeedRefs,
 ) -> Result<Trace> {
@@ -150,10 +154,10 @@ pub(super) fn run(
 impl Trace {
     pub(super) fn complete_trace_input<'a>(
         &'a self,
-        manifest: &'a plugin::PluginManifest,
-    ) -> plugin::PluginLifecycleStateInput<'a> {
-        plugin::PluginLifecycleStateInput {
-            evaluation_kind: plugin::PluginLifecycleEvaluationKind::CompleteTrace,
+        manifest: &'a extension::PluginManifest,
+    ) -> extension::PluginLifecycleStateInput<'a> {
+        extension::PluginLifecycleStateInput {
+            evaluation_kind: extension::PluginLifecycleEvaluationKind::CompleteTrace,
             manifest,
             install: Some(&self.install),
             permission: Some(&self.permission),
@@ -185,12 +189,12 @@ impl Trace {
             &self.upgrade.value,
         ]
         .into_iter()
-        .map(crate::preserves_rail::iovalue_from_packed)
+        .map(crate::codec::iovalue_from_packed)
         .collect()
     }
 
-    pub(super) fn report_input<'a>(&'a self, manifest_ref: &'a str) -> plugin::PluginFixtureReportInput<'a> {
-        plugin::PluginFixtureReportInput {
+    pub(super) fn report_input<'a>(&'a self, manifest_ref: &'a str) -> extension::PluginFixtureReportInput<'a> {
+        extension::PluginFixtureReportInput {
             manifest_ref,
             install_receipt_ref: &self.install.receipt_ref,
             permission_receipt_ref: &self.permission.receipt_ref,
@@ -217,11 +221,11 @@ impl Trace {
             self.upgrade.decision.as_str(),
             lifecycle_decision,
         ];
-        let is_pass = decisions.iter().all(|decision| *decision == plugin::PLUGIN_DECISION_PASS);
+        let is_pass = decisions.iter().all(|decision| *decision == extension::PLUGIN_DECISION_PASS);
         let decision = if is_pass {
-            plugin::PLUGIN_DECISION_PASS
+            extension::PLUGIN_DECISION_PASS
         } else {
-            plugin::PLUGIN_DECISION_DENY
+            extension::PLUGIN_DECISION_DENY
         };
         decision.to_owned()
     }

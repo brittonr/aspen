@@ -1,7 +1,7 @@
 //! A power loss that tears the ledger member of a heartbeat must not wedge later serve runs, which
 //! re-import the same deterministic heartbeat values.
 
-fn serve(root: &std::path::Path, ticks: u64) -> crate::error::Result<super::super::outcomes::ControlServe> {
+fn serve(root: &std::path::Path, ticks: u64) -> crate::failures::Result<super::super::outcomes::ControlServe> {
     super::clock::serve_paced(
         &super::clock::serve_input(root, ticks, super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS),
         &super::clock::ManualWait::new(),
@@ -9,7 +9,7 @@ fn serve(root: &std::path::Path, ticks: u64) -> crate::error::Result<super::supe
 }
 
 fn ledger_member(root: &std::path::Path, artifact_ref: &str) -> std::path::PathBuf {
-    let hex = crate::preserves_rail::content_ref_hex(artifact_ref).expect("content ref hex");
+    let hex = crate::codec::content_ref_hex(artifact_ref).expect("content ref hex");
     root.join("ledger").join("content").join(format!("blake3_{hex}.bin"))
 }
 
@@ -39,7 +39,7 @@ fn serve_repairs_a_heartbeat_ledger_member_torn_by_power_loss() {
     assert!(receipt.contains("torn-member-repair"), "{receipt}");
     assert!(receipt.contains("<torn-length 0>"), "{receipt}");
     let value = super::super::storage::read_ledger_artifact(&root, &torn_ref).expect("repaired readback");
-    assert_eq!(crate::preserves_rail::canonical_hash(&value).expect("heartbeat ref"), torn_ref);
+    assert_eq!(crate::codec::canonical_hash(&value).expect("heartbeat ref"), torn_ref);
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn serve_still_denies_a_heartbeat_member_holding_other_bytes() {
     let root = super::mailbox::initialized_control_root("node-torn-foreign", "node:torn");
     let first = serve(&root, 2).expect("first serve");
     let member = ledger_member(&root, &first.heartbeat_receipt_refs[0]);
-    let foreign = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::string("foreign")).expect("bytes");
+    let foreign = crate::codec::canonical_bytes(&crate::codec::string("foreign")).expect("bytes");
     std::fs::write(&member, &foreign).expect("replace member");
     let error = serve(&root, 2).expect_err("a member holding another value is still denied");
     assert!(error.to_string().contains("contains corrupted bytes hashing to"), "{error}");

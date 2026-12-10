@@ -2,13 +2,13 @@
 
 pub fn control_authority_grant_value(
     input: &super::offers::ControlAuthorityGrantInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::storage::validate_node_id(input.peer_id)?;
     super::storage::validate_node_id(input.node_id)?;
     super::storage::validate_node_id(input.target_scope)?;
     super::storage::validate_node_id(input.resource_scope)?;
     if input.operations.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("node control authority grant operations missing"));
+        return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
     for operation in input.operations {
         super::storage::validate_node_id(operation)?;
@@ -16,44 +16,41 @@ pub fn control_authority_grant_value(
     super::guards::validate_ingress_refs(input.policy_refs, "node control authority grant policy ref")?;
     super::guards::validate_ingress_refs(input.revocation_refs, "node control authority grant revocation ref")?;
     super::guards::validate_ingress_refs(input.evidence_refs, "node control authority grant evidence ref")?;
-    Ok(crate::preserves_rail::record("node-control-authority-grant-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA),
-        crate::preserves_rail::record("peer", vec![crate::preserves_rail::string(input.peer_id)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(input.node_id)]),
-        crate::preserves_rail::record("operations", vec![crate::preserves_rail::sequence(
-            input.operations.iter().map(crate::preserves_rail::string).collect(),
+    Ok(crate::codec::record("node-control-authority-grant-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA),
+        crate::codec::record("peer", vec![crate::codec::string(input.peer_id)]),
+        crate::codec::record("node", vec![crate::codec::string(input.node_id)]),
+        crate::codec::record("operations", vec![crate::codec::sequence(
+            input.operations.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("target-scope", vec![crate::preserves_rail::string(input.target_scope)]),
-        crate::preserves_rail::record("resource-scope", vec![crate::preserves_rail::string(input.resource_scope)]),
-        crate::preserves_rail::record("epoch", vec![crate::preserves_rail::string(input.epoch.to_string())]),
-        crate::preserves_rail::record("expires-at", vec![super::fields::optional_string(
+        crate::codec::record("target-scope", vec![crate::codec::string(input.target_scope)]),
+        crate::codec::record("resource-scope", vec![crate::codec::string(input.resource_scope)]),
+        crate::codec::record("epoch", vec![crate::codec::string(input.epoch.to_string())]),
+        crate::codec::record("expires-at", vec![super::fields::optional_string(
             input.expires_at.map(|value| value.to_string()).as_deref(),
         )]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::sequence(
-            input.policy_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("policy", vec![crate::codec::sequence(
+            input.policy_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("revocations", vec![crate::preserves_rail::sequence(
-            input.revocation_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("revocations", vec![crate::codec::sequence(
+            input.revocation_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::sequence(
-            input.evidence_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("peer-node-bound"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![crate::codec::string("peer-node-bound"), crate::codec::string("pass")]),
+            crate::codec::record("check", vec![
+                crate::codec::string("operation-scope-bound"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("operation-scope-bound"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("revocation-checked-at-ingress"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("revocation-checked-at-ingress"),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("transport-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("transport-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
@@ -61,21 +58,21 @@ pub fn control_authority_grant_value(
 
 pub fn parse_control_authority_grant(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::entitlements::ControlAuthorityGrant> {
+) -> crate::failures::Result<super::entitlements::ControlAuthorityGrant> {
     let fields = value
         .collect_simple_record("node-control-authority-grant-v1", Some(12))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-authority-grant-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-authority-grant-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA,
+        crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA,
         "node control authority grant",
     )?;
     let operations = super::fields::record_strings(&fields[3], "operations")?;
     if operations.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("node control authority grant operations missing"));
+        return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
     Ok(super::entitlements::ControlAuthorityGrant {
-        grant_ref: crate::preserves_rail::canonical_hash(value)?,
+        grant_ref: crate::codec::canonical_hash(value)?,
         peer_id: super::fields::record_string(&fields[1], "peer")?,
         node_id: super::fields::record_string(&fields[2], "node")?,
         operations,
@@ -93,7 +90,7 @@ pub fn parse_control_authority_grant(
 pub fn import_control_authority_grant(
     state_root: &std::path::Path,
     grant_value: &preserves::IOValue,
-) -> crate::error::Result<super::entitlements::ControlAuthorityGrant> {
+) -> crate::failures::Result<super::entitlements::ControlAuthorityGrant> {
     super::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open(state_root)?;
     super::storage::ensure_state_layout(&root)?;
@@ -104,7 +101,7 @@ pub fn import_control_authority_grant(
 
 pub fn control_live_ticket_value(
     input: &super::offers::ControlLiveTicketInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::storage::validate_node_id(input.node_id)?;
     super::guards::validate_ingress_ref(input.identity_ref, "node control live ticket identity ref")?;
     super::storage::validate_node_id(input.logical_endpoint_id)?;
@@ -112,44 +109,42 @@ pub fn control_live_ticket_value(
     super::storage::validate_node_id(input.topic)?;
     super::guards::validate_ingress_refs(input.policy_refs, "node control live ticket policy ref")?;
     super::guards::validate_ingress_refs(input.evidence_refs, "node control live ticket evidence ref")?;
-    Ok(crate::preserves_rail::record("node-control-live-ticket-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_TICKET_SCHEMA),
-        crate::preserves_rail::record("node", vec![
-            crate::preserves_rail::record("id", vec![crate::preserves_rail::string(input.node_id)]),
-            crate::preserves_rail::record("identity", vec![crate::preserves_rail::string(input.identity_ref)]),
-            crate::preserves_rail::record("logical-endpoint", vec![crate::preserves_rail::string(
-                input.logical_endpoint_id,
+    Ok(crate::codec::record("node-control-live-ticket-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA),
+        crate::codec::record("node", vec![
+            crate::codec::record("id", vec![crate::codec::string(input.node_id)]),
+            crate::codec::record("identity", vec![crate::codec::string(input.identity_ref)]),
+            crate::codec::record("logical-endpoint", vec![crate::codec::string(input.logical_endpoint_id)]),
+        ]),
+        crate::codec::record("live", vec![
+            crate::codec::record("endpoint-id", vec![crate::codec::string(input.live_endpoint_id)]),
+            crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
+            crate::codec::record("addresses", vec![crate::codec::sequence(
+                input.address_refs.iter().map(crate::codec::string).collect(),
             )]),
         ]),
-        crate::preserves_rail::record("live", vec![
-            crate::preserves_rail::record("endpoint-id", vec![crate::preserves_rail::string(input.live_endpoint_id)]),
-            crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(input.topic)]),
-            crate::preserves_rail::record("addresses", vec![crate::preserves_rail::sequence(
-                input.address_refs.iter().map(crate::preserves_rail::string).collect(),
-            )]),
-        ]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::sequence(
-            input.policy_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("policy", vec![crate::codec::sequence(
+            input.policy_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::sequence(
-            input.evidence_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("node-identity-bound"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("node-identity-bound"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("live-endpoint-bound"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("live-endpoint-bound"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("ticket-is-bootstrap-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("ticket-is-bootstrap-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("authority-grant-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("authority-grant-still-required"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
@@ -157,25 +152,25 @@ pub fn control_live_ticket_value(
 
 pub fn parse_control_live_ticket(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::entitlements::ControlLiveTicket> {
+) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
     let fields = value
         .collect_simple_record("node-control-live-ticket-v1", Some(6))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-live-ticket-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-live-ticket-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_TICKET_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA,
         "node control live ticket",
     )?;
-    let node = crate::preserves_rail::value_to_iovalue(&fields[1]);
+    let node = crate::codec::value_to_iovalue(&fields[1]);
     let node_fields = node
         .collect_simple_record("node", Some(3))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("node control live ticket missing node"))?;
-    let live = crate::preserves_rail::value_to_iovalue(&fields[2]);
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("node control live ticket missing node"))?;
+    let live = crate::codec::value_to_iovalue(&fields[2]);
     let live_fields = live
         .collect_simple_record("live", Some(3))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("node control live ticket missing live endpoint"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("node control live ticket missing live endpoint"))?;
     Ok(super::entitlements::ControlLiveTicket {
-        ticket_ref: crate::preserves_rail::canonical_hash(value)?,
+        ticket_ref: crate::codec::canonical_hash(value)?,
         node_id: super::fields::record_string(&node_fields[0], "id")?,
         identity_ref: super::fields::record_ref_string(&node_fields[1], "identity")?,
         logical_endpoint_id: super::fields::record_string(&node_fields[2], "logical-endpoint")?,
@@ -190,12 +185,12 @@ pub fn parse_control_live_ticket(
 
 pub fn export_control_live_ticket(
     input: &super::offers::ControlLiveTicketExportInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlLiveTicket> {
+) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::validate_node_id(input.topic)?;
     super::storage::ensure_state_layout(&state_root)?;
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;

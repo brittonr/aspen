@@ -138,7 +138,7 @@ fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_
     let before_state = runtime.state.clone();
     let before_receipts = runtime.receipts.len();
     let error = apply_coordination_request(&mut runtime, &acquire).expect_err("clock failure is an error");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::CapabilityUnavailable), "{error}");
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::CapabilityUnavailable), "{error}");
     assert!(error.to_string().contains("coordination test clock unavailable"), "{error}");
     assert_eq!(runtime.state, before_state);
     assert_eq!(runtime.receipts.len(), before_receipts);

@@ -187,8 +187,7 @@ pub(super) fn bundle_checks(
     add_member_args(&mut verify_direct, members);
     let direct_output = verify_direct.output()?;
     assert_success(&direct_output, "dogfood release-bundle-verify signed members");
-    let direct_receipt =
-        molten::operator_dogfood::parse_release_evidence_bundle_verify_receipt(&read_preserves(&direct)?)?;
+    let direct_receipt = molten::pilot::parse_release_evidence_bundle_verify_receipt(&read_preserves(&direct)?)?;
     assert_eq!(direct_receipt.decision, "pass");
 
     let keyring_verify = dir.join("release-evidence-bundle-verify-keyring.preserves");
@@ -216,7 +215,7 @@ pub(super) fn bundle_checks(
     let keyring_output = verify_keyring.output()?;
     assert_success(&keyring_output, "dogfood release-bundle-verify signed keyring members");
     let keyring_receipt =
-        molten::operator_dogfood::parse_release_evidence_bundle_verify_receipt(&read_preserves(&keyring_verify)?)?;
+        molten::pilot::parse_release_evidence_bundle_verify_receipt(&read_preserves(&keyring_verify)?)?;
     assert_eq!(keyring_receipt.decision, "pass");
     Ok(BundleChecks {
         path: base.bundle.clone(),
@@ -270,7 +269,7 @@ pub(super) fn promotion_summary(
     assert!(stdout(&promotion).contains("decision=pass"));
     std::fs::write(dir.join("release-promotion-gate.txt"), stdout(&promotion))?;
     let promotion_receipt =
-        molten::operator_dogfood::parse_release_promotion_gate_receipt(&read_preserves(&promotion_receipt_path)?)?;
+        molten::pilot::parse_release_promotion_gate_receipt(&read_preserves(&promotion_receipt_path)?)?;
     assert_eq!(promotion_receipt.decision, "pass");
     sign_and_verify_promotion(dir, keys, &promotion_receipt_path, &promotion_receipt.receipt_ref)?;
     let refs = write_promotion_summary(

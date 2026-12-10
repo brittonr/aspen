@@ -10,8 +10,8 @@ use molten_node_host::node_state::NamespaceKind;
 use molten_node_host::node_state::RelativePath;
 
 use super::super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub(super) const TEST_SOURCE_REVISION: &str = "06cd7ca465550d2a35e0511cbbd7989e434d8f51";
 pub(super) const RESTART_MARKER_PATH: &str = "world-fault-restart.marker";

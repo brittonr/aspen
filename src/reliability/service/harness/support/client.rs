@@ -18,7 +18,7 @@ impl Session {
     pub(super) fn new(
         root: &crate::node_state::DirectoryRoot,
         profile: crate::live_reliability::profile::Register,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Ok(Self {
             key: iroh::SecretKey::from_bytes(&super::cohort::CLIENT_SECRET),
             grant: crate::live_reliability::authority::load(root)?,
@@ -31,7 +31,7 @@ impl Session {
     pub(super) fn read(
         &self,
         endpoint: std::net::SocketAddr,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
         let operation = self.operation("read", None);
         self.signed(self.unsigned(crate::live_reliability::protocol::Phase::Invoke, endpoint, Some(operation)), 0)
     }
@@ -42,7 +42,7 @@ impl Session {
         endpoint: std::net::SocketAddr,
         value: i64,
         fence_term: u64,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
         let operation = self.operation("write", Some(serde_json::json!({"type": "integer", "value": value})));
         self.signed(
             self.unsigned(crate::live_reliability::protocol::Phase::Invoke, endpoint, Some(operation)),
@@ -54,7 +54,7 @@ impl Session {
     pub(super) fn teardown(
         &self,
         endpoint: std::net::SocketAddr,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
         self.signed(self.unsigned(crate::live_reliability::protocol::Phase::Teardown, endpoint, None), 0)
     }
 
@@ -63,7 +63,7 @@ impl Session {
         &self,
         endpoint: std::net::SocketAddr,
         deadline_ms: u64,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
         let mut request = self.unsigned(crate::live_reliability::protocol::Phase::Recover, endpoint, None);
         request.deadline_ms = deadline_ms;
         self.signed(request, 0)
@@ -74,7 +74,7 @@ impl Session {
         &self,
         endpoint: std::net::SocketAddr,
         bound: std::time::Duration,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Response> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Response> {
         let last = std::cell::RefCell::new(None);
         let answered = eventually(bound, "a recovery is answered", || {
             let response = send(&self.recover(endpoint, DEADLINE_MS).ok()?, endpoint);
@@ -111,7 +111,7 @@ impl Session {
         endpoint: std::net::SocketAddr,
         value: i64,
         bound: std::time::Duration,
-    ) -> crate::error::Result<(crate::live_reliability::protocol::Request, u64)> {
+    ) -> crate::failures::Result<(crate::live_reliability::protocol::Request, u64)> {
         let last = std::cell::RefCell::new(None);
         let committed = eventually(bound, "a write commits", || {
             let term = self.term(endpoint)?;
@@ -130,7 +130,7 @@ impl Session {
         target: std::net::SocketAddr,
         addressed: std::net::SocketAddr,
         bound: std::time::Duration,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Response> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Response> {
         let last = std::cell::RefCell::new(None);
         let answered = eventually(bound, "a read is answered", || {
             let response = send(&self.read(addressed).ok()?, target);
@@ -177,7 +177,7 @@ impl Session {
         &self,
         mut request: crate::live_reliability::protocol::Request,
         fence_term: u64,
-    ) -> crate::error::Result<crate::live_reliability::protocol::Request> {
+    ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
         let nonce = iroh::SecretKey::generate().to_bytes();
         request.authorization = Some(crate::live_reliability::authority::sign_request(
             &self.key,
@@ -204,7 +204,7 @@ pub(super) fn eventually<T>(
     bound: std::time::Duration,
     condition: &str,
     mut attempt: impl FnMut() -> Option<T>,
-) -> crate::error::Result<T> {
+) -> crate::failures::Result<T> {
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(bound)?;
     while !deadline.is_expired()? {
         if let Some(value) = attempt() {
@@ -217,9 +217,9 @@ pub(super) fn eventually<T>(
 
 /// Name the last answer a timed-out retry loop saw.
 fn with_last_answer<T>(
-    result: crate::error::Result<T>,
+    result: crate::failures::Result<T>,
     last: Option<crate::live_reliability::protocol::Response>,
-) -> crate::error::Result<T> {
+) -> crate::failures::Result<T> {
     result.map_err(|error| super::cohort::invalid(format!("{error}; last answer: {last:?}")))
 }
 

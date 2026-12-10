@@ -70,7 +70,7 @@ pub struct CanonicalCommitReceipt {
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result<CanonicalCommitReceipt> {
+pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Result<CanonicalCommitReceipt> {
     if receipt.queue_id.is_empty()
         || receipt.request_ref.is_empty()
         || receipt.operation_ref.is_empty()
@@ -81,7 +81,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
         || receipt.claims_exactly_once
         || receipt.non_claims != required_delivery_non_claims()
     {
-        return Err(crate::error::Failure::invalid_harness("coordination delivery receipt is invalid"));
+        return Err(crate::failures::Failure::invalid_harness("coordination delivery receipt is invalid"));
     }
     let value = record(DELIVERY_COMMIT_RECEIPT_RECORD, vec![
         field("schema", string(DELIVERY_COMMIT_RECEIPT_SCHEMA)),
@@ -104,9 +104,9 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
         field("claims-exactly-once", boolean(receipt.claims_exactly_once)),
         field("non-claims", sequence(receipt.non_claims.iter().map(string).collect())),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_DELIVERY_RECEIPT_BYTES {
-        return Err(crate::error::Failure::invalid_harness("coordination delivery receipt exceeds its byte bound"));
+        return Err(crate::failures::Failure::invalid_harness("coordination delivery receipt exceeds its byte bound"));
     }
     Ok(CanonicalCommitReceipt {
         receipt_ref: hash_bytes(DELIVERY_RECEIPT_DOMAIN, &bytes),
@@ -116,7 +116,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::error::Result
     })
 }
 
-pub fn identify_canonical_status(status: &DeliveryStatus) -> crate::error::Result<String> {
+pub fn identify_canonical_status(status: &DeliveryStatus) -> crate::failures::Result<String> {
     let active = status
         .active_claims
         .iter()
@@ -149,9 +149,9 @@ pub fn identify_canonical_status(status: &DeliveryStatus) -> crate::error::Resul
         field("truncated", boolean(status.truncated)),
         field("payloads-rendered", boolean(status.payloads_rendered)),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_DELIVERY_STATUS_BYTES || status.payloads_rendered {
-        return Err(crate::error::Failure::invalid_harness("coordination delivery status is invalid or over bound"));
+        return Err(crate::failures::Failure::invalid_harness("coordination delivery status is invalid or over bound"));
     }
     Ok(hash_bytes(DELIVERY_STATUS_DOMAIN, &bytes))
 }
@@ -171,15 +171,15 @@ fn boolean(value: bool) -> preserves::IOValue {
 }
 
 fn number(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -187,5 +187,5 @@ fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

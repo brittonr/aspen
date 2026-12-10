@@ -78,7 +78,7 @@ fn reserved_local_commit_does_not_become_external_admission() {
     );
     assert_eq!(
         crate::world_witness::records::receipt::identity(&reserved).unwrap(),
-        crate::preserves_rail::content_ref_from_bytes(&bytes)
+        crate::codec::content_ref_from_bytes(&bytes)
     );
 }
 

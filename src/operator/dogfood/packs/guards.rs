@@ -1,13 +1,13 @@
 use super::*;
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let checks = simple_record(&value, "checks", 1)?;
     let items = required_sequence(&checks[0], "operator checks")?;
     ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, "operator checks")?;
     let mut parsed = Vec::new();
     for item in items.iter() {
-        let item = crate::preserves_rail::value_to_iovalue(item);
+        let item = crate::codec::value_to_iovalue(item);
         let check = simple_record(&item, "check", 2)?;
         let name = required_string(&check[0], "operator check name")?;
         let status = required_string(&check[1], "operator check status")?;
@@ -61,13 +61,13 @@ pub(super) fn required_sequence<'a>(
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     required_string(&fields[0], label)
 }
 
 pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     fields[0]
         .as_boolean()
@@ -75,7 +75,7 @@ pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
 }
 
 pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     let number = fields[0]
         .as_u64()
@@ -84,13 +84,13 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     required_ref(&fields[0], label)
 }
 
 pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     parse_optional_ref_value(&fields[0])
 }
@@ -110,13 +110,13 @@ pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Res
 }
 
 pub(super) fn record_iovalue_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<IoValue>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     let items = required_sequence(&fields[0], label)?;
     ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, label)?;
     let mut values = Vec::new();
     for item in items.iter() {
-        values.push_limited_value(crate::preserves_rail::value_to_iovalue(item), MAX_OPERATOR_REFS, label)?;
+        values.push_limited_value(crate::codec::value_to_iovalue(item), MAX_OPERATOR_REFS, label)?;
     }
     Ok(values)
 }

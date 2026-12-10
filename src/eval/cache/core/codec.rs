@@ -122,7 +122,7 @@ pub(super) struct ApplyRefMatchInput<'a> {
 pub(super) fn matching_apply_ref<'a>(input: ApplyRefMatchInput<'a>) -> Option<&'a str> {
     let mut fallback_ref = None;
     for apply_ref in input.apply_refs {
-        let Ok(apply) = crate::retention::read_gc_apply(input.root, apply_ref) else {
+        let Ok(apply) = crate::custody::read_gc_apply(input.root, apply_ref) else {
             if fallback_ref.is_none() {
                 fallback_ref = Some(apply_ref.as_str());
             }

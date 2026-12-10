@@ -2,7 +2,7 @@
 //! workflow bundles over a capability-scoped state root.
 //!
 //! Each submodule owns one responsibility and refers to its siblings by qualified path. The
-//! `pub use` globs below are the public facade that `molten::node_daemon` re-exports.
+//! `pub use` globs below are the public facade that `molten::daemon_core` re-exports.
 
 #[path = "ingress/mod.rs"]
 mod ingress;

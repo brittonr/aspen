@@ -6,7 +6,7 @@ pub(super) fn workload(
     session: &molten::live_reliability::campaign::effects::Session<'_>,
     out: &std::path::Path,
     dry_run: bool,
-) -> molten::error::Result<super::Finished> {
+) -> molten::failures::Result<super::Finished> {
     let outcome = molten::live_reliability::campaign::driver::workload(session)?;
     let tree = super::directory(&out.join("live-reliability"))?;
     retain(&tree, &outcome.campaign)?;
@@ -59,14 +59,14 @@ pub(super) fn workload(
 fn record(
     exit: &mut serde_json::Map<String, serde_json::Value>,
     step: &str,
-    result: &molten::error::Result<()>,
+    result: &molten::failures::Result<()>,
 ) -> Option<String> {
     exit.insert(step.into(), if result.is_ok() { 0 } else { 1 }.into());
     result.as_ref().err().map(|error| format!("{step}:{error}"))
 }
 
 /// The retained files under their intake names.
-fn retain(tree: &std::path::Path, campaign: &molten::live_reliability::intake::Campaign) -> molten::error::Result<()> {
+fn retain(tree: &std::path::Path, campaign: &molten::live_reliability::intake::Campaign) -> molten::failures::Result<()> {
     let files = [
         ("profile.json", &campaign.profile),
         ("targets.json", &campaign.targets),
@@ -78,15 +78,15 @@ fn retain(tree: &std::path::Path, campaign: &molten::live_reliability::intake::C
         ("teardown.json", &campaign.teardown),
     ];
     for (name, bytes) in files {
-        std::fs::write(tree.join(name), bytes).map_err(molten::error::Failure::from)?;
+        std::fs::write(tree.join(name), bytes).map_err(molten::failures::Failure::from)?;
     }
     for (checker, bytes) in &campaign.reports {
-        std::fs::write(tree.join(format!("report-{checker}.json")), bytes).map_err(molten::error::Failure::from)?;
+        std::fs::write(tree.join(format!("report-{checker}.json")), bytes).map_err(molten::failures::Failure::from)?;
     }
     for (name, map) in [("effects", &campaign.effects), ("readiness", &campaign.readiness)] {
         let directory = super::directory(&tree.join(name))?;
         for (key, bytes) in map {
-            std::fs::write(directory.join(format!("{key}.json")), bytes).map_err(molten::error::Failure::from)?;
+            std::fs::write(directory.join(format!("{key}.json")), bytes).map_err(molten::failures::Failure::from)?;
         }
     }
     Ok(())

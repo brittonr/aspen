@@ -23,8 +23,8 @@ fn record_with_resource_ref(resource_ref: &str, generation: u64) -> ResourceReco
     }
 }
 
-fn invalid_harness_text(failure: &crate::error::Failure) -> String {
-    let crate::error::Failure::InvalidHarness(message) = failure else {
+fn invalid_harness_text(failure: &crate::failures::Failure) -> String {
+    let crate::failures::Failure::InvalidHarness(message) = failure else {
         panic!("expected an invalid-harness failure, got {failure:?}");
     };
     message.clone()
@@ -47,12 +47,12 @@ fn content_ref_refusal_keeps_the_nested_failure_text() {
 #[test]
 fn bridged_grant_denials_keep_the_preserves_text() {
     let wrong_label = io_record("resource-grant-v2", Vec::new());
-    let packed = crate::preserves_rail::packed_from_iovalue(&wrong_label).expect("bridge");
+    let packed = crate::codec::packed_from_iovalue(&wrong_label).expect("bridge");
     let error = parse_resource_grant(&packed).expect_err("wrong label");
     assert_eq!(invalid_harness_text(&error), "expected <resource-grant-v1 ...>");
     for out_of_range in [
-        crate::preserves_rail::packed_from_iovalue(&IoValue::new(-5_i64)),
-        crate::preserves_rail::packed_from_iovalue(&IoValue::new(u128::MAX)),
+        crate::codec::packed_from_iovalue(&IoValue::new(-5_i64)),
+        crate::codec::packed_from_iovalue(&IoValue::new(u128::MAX)),
         // 2^128, wider than every native integer: the big-integer rendering path.
         Ok(PackedValue::SignedInteger(
             molten_preserves_core::model::signed::PackedInteger::from_be_bytes(&[
@@ -62,7 +62,7 @@ fn bridged_grant_denials_keep_the_preserves_text() {
         )),
     ] {
         let amount = out_of_range.expect("bridge integer");
-        let oracle = crate::preserves_rail::iovalue_from_packed(&amount).expect("bridge back");
+        let oracle = crate::codec::iovalue_from_packed(&amount).expect("bridge back");
         let range_error = oracle.as_u64().expect("an integer").expect_err("outside u64");
         let mut grant = resource_grant_value(&ResourceGrantInput {
             subject_ref: ref_for("subject"),

@@ -59,7 +59,7 @@ fn substituted_bytes_spend_read_capability() {
     let root = crate::node_state::Scope::open(crate::node_state::NamespaceKind::Ledger, &workspace).unwrap();
     let leaf = crate::node_state::RelativePath::parse("window.json").unwrap();
     let admitted = serde_json::to_vec(&window).unwrap();
-    let selected = crate::preserves_rail::content_ref_from_bytes(&admitted);
+    let selected = crate::codec::content_ref_from_bytes(&admitted);
     root.write(&leaf, &admitted).unwrap();
     let open = || {
         EbpfEndpointReader::open(&root, leaf.clone(), &profile, &adapter, EbpfEndpointSelection {
@@ -93,7 +93,7 @@ fn missing_window_spends_read_capability() {
     let root = crate::node_state::Scope::open(crate::node_state::NamespaceKind::Ledger, &workspace).unwrap();
     let leaf = crate::node_state::RelativePath::parse("window.json").unwrap();
     let bytes = serde_json::to_vec(&window).unwrap();
-    let selected = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let selected = crate::codec::content_ref_from_bytes(&bytes);
     let open = || {
         EbpfEndpointReader::open(&root, leaf.clone(), &profile, &adapter, EbpfEndpointSelection {
             epoch: window.generation,
@@ -206,7 +206,7 @@ fn terminal_window_status_distinguishes_failed_close_from_cancellation() {
         window.final_close_succeeded = closed;
         window.cancelled = cancelled;
         let bytes = serde_json::to_vec(&window).unwrap();
-        let reference = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let reference = crate::codec::content_ref_from_bytes(&bytes);
         root.write(&leaf, &bytes).unwrap();
         let observed = observe_linux_ebpf(EbpfServiceInput {
             profile: &profile,

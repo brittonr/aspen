@@ -19,11 +19,9 @@ fn control_ingress_enqueues_once_and_preserves_provenance_gate() {
         vec![super::super::storage::local_ref("peer-bootstrap", "peer:operator").expect("bootstrap ref")];
 
     let payload_value =
-        crate::preserves_rail::record("node-control-ingress-payload", vec![crate::preserves_rail::string(
-            "missing-provenance",
-        )]);
+        crate::codec::record("node-control-ingress-payload", vec![crate::codec::string("missing-provenance")]);
     let payload_ref = super::super::storage::import_artifact(&root, &payload_value).expect("import payload");
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,
         payload_ref: Some(&payload_ref),
@@ -57,7 +55,7 @@ fn assert_enqueued_then_denied(root: &std::path::Path, envelope: &super::super::
             envelope_value: &envelope.value,
         })
         .expect("publish ingress");
-    assert_eq!(crate::ledger::artifact_kind(&published.receipt_value), "node-control-ingress-receipt");
+    assert_eq!(crate::journal::artifact_kind(&published.receipt_value), "node-control-ingress-receipt");
     let delivered =
         super::super::delivery::deliver_control_ingress(&super::super::requests::ControlIngressDeliverInput {
             state_root: root,
@@ -90,7 +88,7 @@ fn assert_enqueued_then_denied(root: &std::path::Path, envelope: &super::super::
         &super::super::paths::control_outbox_receipt_path(&delivered.request_ref).expect("outbox receipt path"),
     )
     .expect("read ingress dispatch receipt");
-    let control = crate::node_runtime::parse_control_receipt(&control_value).expect("parse control receipt");
+    let control = crate::kernel::parse_control_receipt(&control_value).expect("parse control receipt");
     assert_eq!(control.decision, "deny");
     assert!(control.diagnostics.iter().any(|diagnostic| diagnostic.contains("provenance evidence refs missing")));
 }
@@ -182,11 +180,9 @@ fn materialized_ingress_refs() -> MaterializedIngressRefs {
 
 fn materialized_request_value(root: &std::path::Path, refs: &MaterializedIngressRefs) -> preserves::IOValue {
     let payload_value =
-        crate::preserves_rail::record("node-control-ingress-payload", vec![crate::preserves_rail::string(
-            "materialized",
-        )]);
+        crate::codec::record("node-control-ingress-payload", vec![crate::codec::string("materialized")]);
     let payload_ref = super::super::storage::import_artifact(root, &payload_value).expect("import payload");
-    crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,
         payload_ref: Some(&payload_ref),

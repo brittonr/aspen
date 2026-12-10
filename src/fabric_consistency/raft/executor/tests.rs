@@ -17,7 +17,7 @@ pub(super) struct RecordingPorts {
 }
 
 impl RecordingPorts {
-    fn record(&mut self, kind: ReplicaEffectKind) -> crate::error::Result<String> {
+    fn record(&mut self, kind: ReplicaEffectKind) -> crate::failures::Result<String> {
         if matches!(
             kind,
             ReplicaEffectKind::PersistEntries
@@ -34,14 +34,14 @@ impl RecordingPorts {
         }
         self.executed.push(kind);
         if self.fail_on == Some(kind) || self.fail_at == Some(self.executed.len() - 1) {
-            return Err(crate::error::Failure::invalid_harness(format!("injected {} failure", kind.as_str())));
+            return Err(crate::failures::Failure::invalid_harness(format!("injected {} failure", kind.as_str())));
         }
         Ok(super::tests::test_ref(kind.as_str()))
     }
 }
 
 impl ReplicaDurabilityEffects for RecordingPorts {
-    fn persist_rebuild_marker(&mut self, _rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    fn persist_rebuild_marker(&mut self, _rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::PersistRebuildMarker)
     }
 
@@ -50,7 +50,7 @@ impl ReplicaDurabilityEffects for RecordingPorts {
         term: u64,
         voted_for: Option<&str>,
         is_recovery_required: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let reference = self.record(ReplicaEffectKind::PersistHardState)?;
         self.hard_states.push((term, voted_for.map(str::to_owned), is_recovery_required));
         Ok(reference)
@@ -60,15 +60,15 @@ impl ReplicaDurabilityEffects for RecordingPorts {
         &mut self,
         _truncate_from: Option<u64>,
         _entries: &[ReplicatedEntry],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::PersistEntries)
     }
 
-    fn flush_log(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::FlushLog)
     }
 
-    fn persist_commit(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::PersistCommit)
     }
 
@@ -77,16 +77,16 @@ impl ReplicaDurabilityEffects for RecordingPorts {
         _snapshot: &ReplicaSnapshot,
         _is_suffix_retained: bool,
         _retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::PersistSnapshot)
     }
 }
 
 impl RecordingPorts {
-    fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<String> {
+    fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::failures::Result<String> {
         if self.unavailable_peer.as_deref() == Some(envelope.to.as_str()) {
             self.executed.push(ReplicaEffectKind::Send);
-            return Err(crate::error::Failure::invalid_harness("peer unavailable"));
+            return Err(crate::failures::Failure::invalid_harness("peer unavailable"));
         }
         let reference = self.record(ReplicaEffectKind::Send)?;
         self.sent.push(envelope.clone());
@@ -96,28 +96,29 @@ impl RecordingPorts {
 
 impl ReplicaTransportEffects for RecordingPorts {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
-        let results: Vec<crate::error::Result<String>> = envelopes.iter().map(|envelope| self.send(envelope)).collect();
+        let results: Vec<crate::failures::Result<String>> =
+            envelopes.iter().map(|envelope| self.send(envelope)).collect();
         Box::pin(async move { results })
     }
 }
 
 impl ReplicaTimeEffects for RecordingPorts {
-    fn arm_election_timer(&mut self, _timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, _timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String> {
         self.election_arms.push(arm);
         self.record(ReplicaEffectKind::ArmElectionTimer)
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::ArmHeartbeatTimer)
     }
 }
 
 impl ReplicaApplicationEffects for RecordingPorts {
-    fn restore_snapshot(&mut self, _snapshot: &ReplicaSnapshot) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, _snapshot: &ReplicaSnapshot) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::RestoreApplicationSnapshot)
     }
 
-    fn apply_committed(&mut self, _entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
+    fn apply_committed(&mut self, _entries: &[ReplicatedEntry]) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::ApplyCommitted)
     }
 }
@@ -128,7 +129,7 @@ impl ReplicaControlEffects for RecordingPorts {
         _request_ref: &str,
         _disposition: ProposalDisposition,
         _committed_index: Option<u64>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::ProposalOutcome)
     }
 
@@ -138,11 +139,11 @@ impl ReplicaControlEffects for RecordingPorts {
         _mode: crate::fabric_consistency::ReadMode,
         _disposition: ReadDisposition,
         _observed_index: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::ReadOutcome)
     }
 
-    fn lifecycle_changed(&mut self, _lifecycle: ReplicaLifecycle) -> crate::error::Result<String> {
+    fn lifecycle_changed(&mut self, _lifecycle: ReplicaLifecycle) -> crate::failures::Result<String> {
         self.record(ReplicaEffectKind::LifecycleChanged)
     }
 }

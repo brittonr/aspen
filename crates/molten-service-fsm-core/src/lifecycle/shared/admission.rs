@@ -1,11 +1,11 @@
 //! Service demand admission over dependency readiness, and service lifecycle assertions.
 
-use molten_dataspace_core::value::*;
+use molten_dataspace_core::datum::*;
 use molten_preserves_core::build::*;
 use molten_preserves_core::schema::*;
 
 use super::union::*;
-use crate::error::*;
+use crate::denial::*;
 use crate::phases::values::*;
 use crate::phases::vocabulary::*;
 #[cfg(not(test))]

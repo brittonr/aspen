@@ -12,7 +12,7 @@ const FIRST_SEQUENCE: u64 = 0;
 const RECORD: &[u8] = b"qualification durable record";
 const SNAPSHOT_DIRECTORY: &str = "snapshots";
 
-pub(super) fn run(scenario: super::super::Scenario) -> crate::error::Result<super::Evidence> {
+pub(super) fn run(scenario: super::super::Scenario) -> crate::failures::Result<super::Evidence> {
     match scenario {
         super::super::Scenario::DurableRestartRecovery => restart_recovery(),
         super::super::Scenario::DurableCorruptSnapshotDenied => corrupt_snapshot_denied(),
@@ -42,7 +42,7 @@ pub(super) fn run(scenario: super::super::Scenario) -> crate::error::Result<supe
 }
 
 // r[impl molten.fabric_durability.snapshot_recovery]
-fn restart_recovery() -> crate::error::Result<super::Evidence> {
+fn restart_recovery() -> crate::failures::Result<super::Evidence> {
     let scratch = super::scratch("durable-restart")?;
     let mut evidence = super::Evidence::default();
     let payload = snapshot_payload()?;
@@ -70,7 +70,7 @@ fn restart_recovery() -> crate::error::Result<super::Evidence> {
 }
 
 // r[impl molten.fabric_durability.snapshot_recovery]
-fn corrupt_snapshot_denied() -> crate::error::Result<super::Evidence> {
+fn corrupt_snapshot_denied() -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let payload = snapshot_payload()?;
 
@@ -80,7 +80,7 @@ fn corrupt_snapshot_denied() -> crate::error::Result<super::Evidence> {
     // The covered log record exists first, so only the identity mismatch can deny.
     append_record(&mut adapter)?;
     let mut request = snapshot_request(&payload);
-    request.content_ref = crate::preserves_rail::content_ref_from_bytes(b"bytes the caller claims");
+    request.content_ref = crate::codec::content_ref_from_bytes(b"bytes the caller claims");
     let tampered = adapter.create_snapshot(&request, &payload);
     evidence.check("mismatched-snapshot-identity-denied", tampered.is_err());
     evidence.check("mismatched-snapshot-not-inventoried", adapter.state().snapshots.is_empty());
@@ -140,7 +140,7 @@ fn write_record_and_checkpoint(
     adapter: &mut crate::fabric_durability::RedbDurableStateAdapter,
     payload: &[u8],
     evidence: &mut super::Evidence,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let append = append_record(adapter)?;
     let snapshot = adapter.create_snapshot(&snapshot_request(payload), payload)?;
     // The same fixed writes appear in several scenarios; record them once per run.
@@ -153,26 +153,26 @@ fn write_record_and_checkpoint(
 
 fn append_record(
     adapter: &mut crate::fabric_durability::RedbDurableStateAdapter,
-) -> crate::error::Result<crate::fabric_durability::TransitionEnvelope> {
+) -> crate::failures::Result<crate::fabric_durability::TransitionEnvelope> {
     adapter.append(&crate::fabric_durability::AppendRequest {
         adapter_id: ADAPTER_ID.to_string(),
         namespace_id: NAMESPACE_ID.to_string(),
         generation: GENERATION,
         expected_sequence: FIRST_SEQUENCE,
         value: RECORD.to_vec(),
-        value_ref: crate::preserves_rail::content_ref_from_bytes(RECORD),
+        value_ref: crate::codec::content_ref_from_bytes(RECORD),
         durability: crate::fabric_durability::DurabilityLevel::ProcessLoss,
     })
 }
 
-fn corrupt_snapshot_payload(root: &std::path::Path) -> crate::error::Result<()> {
+fn corrupt_snapshot_payload(root: &std::path::Path) -> crate::failures::Result<()> {
     let mut payloads = Vec::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(directory) = pending.pop() {
         let entries = std::fs::read_dir(&directory)
-            .map_err(crate::error::Failure::from)?
-            .map(|entry| entry.map(|entry| entry.path()).map_err(crate::error::Failure::from))
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .map_err(crate::failures::Failure::from)?
+            .map(|entry| entry.map(|entry| entry.path()).map_err(crate::failures::Failure::from))
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         pending.reserve(entries.len());
         payloads.reserve(entries.len());
         for path in entries {
@@ -188,14 +188,14 @@ fn corrupt_snapshot_payload(root: &std::path::Path) -> crate::error::Result<()> 
     let [payload] = payloads.as_slice() else {
         return Err(super::super::invalid("expected exactly one published snapshot payload to corrupt"));
     };
-    std::fs::write(payload, b"corrupted snapshot payload").map_err(crate::error::Failure::from)
+    std::fs::write(payload, b"corrupted snapshot payload").map_err(crate::failures::Failure::from)
 }
 
-fn snapshot_payload() -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("qualification-durable-snapshot-v1", vec![
-        crate::preserves_rail::string(NAMESPACE_ID),
-        crate::preserves_rail::u64_value(GENERATION),
-        crate::preserves_rail::u64_value(FIRST_SEQUENCE),
+fn snapshot_payload() -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("qualification-durable-snapshot-v1", vec![
+        crate::codec::string(NAMESPACE_ID),
+        crate::codec::u64_value(GENERATION),
+        crate::codec::u64_value(FIRST_SEQUENCE),
     ]))
 }
 
@@ -204,7 +204,7 @@ fn snapshot_request(payload: &[u8]) -> crate::fabric_durability::SnapshotRequest
         kind: crate::fabric_durability::SnapshotKind::Checkpoint,
         generation: GENERATION,
         snapshot_ref: snapshot_ref(),
-        content_ref: crate::preserves_rail::content_ref_from_bytes(payload),
+        content_ref: crate::codec::content_ref_from_bytes(payload),
         ordered_state_ref: ordered_state_ref(),
         covered_log_sequence: Some(FIRST_SEQUENCE),
         durability: crate::fabric_durability::DurabilityLevel::ProcessLoss,
@@ -220,7 +220,7 @@ fn inventory(active_generation: u64) -> crate::fabric_durability::RecoveryInvent
     }
 }
 
-fn profile() -> crate::error::Result<crate::fabric_durability::DurableProfile> {
+fn profile() -> crate::failures::Result<crate::fabric_durability::DurableProfile> {
     crate::fabric_durability::durable_profile(&crate::fabric_durability::DurableStateProfile {
         schema: crate::fabric_durability::DURABLE_STATE_PROFILE_SCHEMA.to_string(),
         profile_id: crate::fabric_durability::DurableAdapterKind::LiveRedb.as_str().to_string(),
@@ -286,5 +286,5 @@ fn ordered_state_ref() -> String {
 }
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }

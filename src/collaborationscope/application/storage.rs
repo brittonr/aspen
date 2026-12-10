@@ -31,7 +31,7 @@ impl Backend {
     pub(super) fn apply_batch(
         &mut self,
         request: &crate::fabric_durability::AtomicBatchRequest,
-    ) -> crate::error::Result<crate::fabric_durability::TransitionEnvelope> {
+    ) -> crate::failures::Result<crate::fabric_durability::TransitionEnvelope> {
         match self {
             Self::Live(adapter) => adapter.apply_batch(request),
             Self::Simulation {
@@ -50,7 +50,7 @@ impl Backend {
             }
         }
     }
-    pub(super) fn inject(&mut self, fault: crate::fabric_durability::SimulatedFault) -> crate::error::Result<()> {
+    pub(super) fn inject(&mut self, fault: crate::fabric_durability::SimulatedFault) -> crate::failures::Result<()> {
         let Self::Simulation {
             adapter, next_fault, ..
         } = self

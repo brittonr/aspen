@@ -6,7 +6,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         policy: DeliveryPolicy,
         time_profile: crate::fabric_time::AdmittedTimeProfile,
         clock: C,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_delivery_manifest(&manifest, &policy).map_err(problem)?;
         let time_admission_ref = admit_time_profile(&time_profile)?;
         if time_profile.profile_ref != manifest.time_profile_ref
@@ -34,7 +34,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         native: &crate::system_extension::Dispatcher<E>,
         request: &DeliveryRequest,
         commit: Option<&Commit>,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.binding(native)?;
         let observed = self.local.load(&request.queue_id).map_err(problem)?;
         let state_ref = observed.as_ref().map_or_else(
@@ -48,21 +48,21 @@ impl<C: TimerClockAdapter> Bridge<C> {
             },
             |published| published.state_ref.clone(),
         );
-        let input = crate::preserves_rail::record("actor-coordination-delivery-input-v1", vec![
-            crate::preserves_rail::string(identify_delivery_manifest(&self.manifest)),
-            crate::preserves_rail::string(identify_delivery_policy(&self.policy)),
-            crate::preserves_rail::string(&self.time_profile.profile_ref),
-            crate::preserves_rail::string(&self.time_admission_ref),
-            crate::preserves_rail::string(native.manifest().manifest_ref()),
-            crate::preserves_rail::string(identify_delivery_request(request)),
-            commit.map_or_else(|| crate::preserves_rail::record("none", vec![]), |commit| commit.binding_value()),
+        let input = crate::codec::record("actor-coordination-delivery-input-v1", vec![
+            crate::codec::string(identify_delivery_manifest(&self.manifest)),
+            crate::codec::string(identify_delivery_policy(&self.policy)),
+            crate::codec::string(&self.time_profile.profile_ref),
+            crate::codec::string(&self.time_admission_ref),
+            crate::codec::string(native.manifest().manifest_ref()),
+            crate::codec::string(identify_delivery_request(request)),
+            commit.map_or_else(|| crate::codec::record("none", vec![]), |commit| commit.binding_value()),
         ]);
         Ok(crate::node_service_hosting::OperationRequest {
             operation: format!("actor-delivery-{}", request.operation.kind()),
             subject: request.queue_id.clone(),
             logical_tick: request.logical_tick,
             state_ref,
-            input_ref: crate::preserves_rail::canonical_hash(&input)?,
+            input_ref: crate::codec::canonical_hash(&input)?,
         })
     }
 
@@ -74,7 +74,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &self.time_profile.profile_ref
     }
 
-    pub fn active_token(&self, queue_id: &str, item_ref: &str) -> crate::error::Result<Option<DeliveryToken>> {
+    pub fn active_token(&self, queue_id: &str, item_ref: &str) -> crate::failures::Result<Option<DeliveryToken>> {
         Ok(self
             .local
             .load(queue_id)
@@ -84,7 +84,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
 
     /// Observe exact ready work, not admission or permission to claim it. The current
     /// fenced claim still passes through native delivery authorization and Local CAS.
-    pub(crate) fn retained_enqueue(&self, request: &DeliveryRequest) -> crate::error::Result<bool> {
+    pub(crate) fn retained_enqueue(&self, request: &DeliveryRequest) -> crate::failures::Result<bool> {
         let DeliveryOperation::Enqueue {
             item_ref,
             content_ref,
@@ -126,7 +126,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
     }
 
     /// Pure claim preview. Subsequent authorization still binds the exact queue state.
-    pub fn claimable_item(&self, request: &DeliveryRequest) -> crate::error::Result<Option<String>> {
+    pub fn claimable_item(&self, request: &DeliveryRequest) -> crate::failures::Result<Option<String>> {
         if !matches!(request.operation, DeliveryOperation::Claim) {
             return Err(invalid("claim preview requires a claim request"));
         }
@@ -148,7 +148,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
 
     /// Runnable mailbox work: ready plus currently claimed items. Dead letters
     /// remain quarantined under delivery policy and do not wake a dormant actor.
-    pub fn pending_items(&self, queue_id: &str) -> crate::error::Result<u32> {
+    pub fn pending_items(&self, queue_id: &str) -> crate::failures::Result<u32> {
         self.local
             .load(queue_id)
             .map_err(problem)?
@@ -156,7 +156,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
             .map_or(Ok(0), |published| pending_items(&published.state))
     }
 
-    pub fn queue_state_ref(&self, queue_id: &str) -> crate::error::Result<Option<String>> {
+    pub fn queue_state_ref(&self, queue_id: &str) -> crate::failures::Result<Option<String>> {
         Ok(self.local.load(queue_id).map_err(problem)?.map(|published| published.state_ref))
     }
 
@@ -165,7 +165,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         &self,
         queue_id: &str,
         item_ref: &str,
-    ) -> crate::error::Result<Option<CompletedDelivery>> {
+    ) -> crate::failures::Result<Option<CompletedDelivery>> {
         Ok(self
             .local
             .load(queue_id)
@@ -177,7 +177,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
     pub(crate) fn completed_acknowledgement(
         &self,
         request: &DeliveryRequest,
-    ) -> crate::error::Result<Option<CompletedDelivery>> {
+    ) -> crate::failures::Result<Option<CompletedDelivery>> {
         let DeliveryOperation::Acknowledge { token } = &request.operation else {
             return Ok(None);
         };

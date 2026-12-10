@@ -93,9 +93,9 @@ pub(super) fn legacy_hard_state_history_remains_readable_before_v2_recovery_mark
         crate::fabric_durability::tests::descriptor(),
     )
     .expect("Redb adapter");
-    let value = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-hard-state-v1", vec![
-        crate::preserves_rail::u64_value(TERM),
-        crate::preserves_rail::record("some", vec![crate::preserves_rail::string(super::tests::NODE_B)]),
+    let value = crate::codec::canonical_bytes(&crate::codec::record("raft-hard-state-v1", vec![
+        crate::codec::u64_value(TERM),
+        crate::codec::record("some", vec![crate::codec::string(super::tests::NODE_B)]),
     ]))
     .expect("legacy encoding");
     let descriptor = adapter.state().descriptor.clone();
@@ -104,7 +104,7 @@ pub(super) fn legacy_hard_state_history_remains_readable_before_v2_recovery_mark
         namespace_id: descriptor.namespace_id,
         generation: descriptor.generation,
         expected_sequence: adapter.state().next_log_sequence().expect("legacy sequence"),
-        value_ref: crate::preserves_rail::content_ref_from_bytes(&value),
+        value_ref: crate::codec::content_ref_from_bytes(&value),
         value,
         durability: crate::fabric_durability::DurabilityLevel::MachineLoss,
     };

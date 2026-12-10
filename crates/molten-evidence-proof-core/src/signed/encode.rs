@@ -1,7 +1,7 @@
 //! Canonical signed-receipt, key and key-revocation values, and the fixture signature.
 
 use super::model::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

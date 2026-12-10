@@ -1,7 +1,7 @@
 //! Effect manifest, profile, request, response, binding, handle, and admission bytes.
 
 use super::*;
-use crate::effects::*;
+use crate::actions::*;
 
 fn scope(actor: Option<&str>) -> EffectScope {
     EffectScope {
@@ -25,7 +25,7 @@ fn declared(effect_id: &str, operation: &str, resource_class: &str) -> DeclaredE
 }
 
 fn records() -> (IoValue, IoValue, IoValue) {
-    let manifest = crate::effects::effect_manifest_value(&EffectManifestInput {
+    let manifest = crate::actions::effect_manifest_value(&EffectManifestInput {
         artifact_kind: "wasm".to_string(),
         artifact_ref: r("artifact"),
         executor_kind: "wasm".to_string(),
@@ -33,19 +33,19 @@ fn records() -> (IoValue, IoValue, IoValue) {
         policy_refs: rs(&["policy"]),
         evidence_refs: rs(&["manifest-evidence"]),
     });
-    let profile = crate::effects::handler_profile_value(&HandlerProfileInput {
-        profile: crate::effects::HANDLER_PROFILE_LOCAL.to_string(),
+    let profile = crate::actions::handler_profile_value(&HandlerProfileInput {
+        profile: crate::actions::HANDLER_PROFILE_LOCAL.to_string(),
         handler_binding_refs: rs(&["binding-a", "binding-b"]),
         policy_ref: r("policy"),
         capability_context_ref: r("capability-context"),
         resource_refs: rs(&["resource"]),
         evidence_refs: rs(&["profile-evidence"]),
     });
-    let request = crate::effects::effect_request_value(&EffectRequestInput {
+    let request = crate::actions::effect_request_value(&EffectRequestInput {
         artifact_ref: r("artifact"),
         effect_id: "clock".to_string(),
         operation: "now".to_string(),
-        handler_profile: crate::effects::HANDLER_PROFILE_LOCAL.to_string(),
+        handler_profile: crate::actions::HANDLER_PROFILE_LOCAL.to_string(),
         input_ref: r("input"),
         capability_refs: Vec::new(),
         evidence_refs: rs(&["request-evidence"]),
@@ -54,7 +54,7 @@ fn records() -> (IoValue, IoValue, IoValue) {
 }
 
 fn handles() -> (IoValue, IoValue, IoValue) {
-    let binding = crate::effects::handler_binding_value(&HandlerBindingInput {
+    let binding = crate::actions::handler_binding_value(&HandlerBindingInput {
         profile: "local".to_string(),
         scope: scope(None),
         adapter_kind: "storage".to_string(),
@@ -68,10 +68,10 @@ fn handles() -> (IoValue, IoValue, IoValue) {
         evidence_refs: rs(&["binding-evidence"]),
     })
     .expect("binding");
-    let handle = crate::effects::effect_handle_value(&EffectHandleInput {
+    let handle = crate::actions::effect_handle_value(&EffectHandleInput {
         kind: "storage".to_string(),
         scope: scope(None),
-        handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("binding ref"),
+        handler_binding_ref: crate::codec::canonical_hash(&binding).expect("binding ref"),
         operations: vec!["read".to_string(), "write".to_string()],
         capability_context_ref: r("capability-context"),
         context_ref: None,
@@ -79,16 +79,16 @@ fn handles() -> (IoValue, IoValue, IoValue) {
         not_before: Some(1),
         expires_at: Some(50),
         revocation_refs: rs(&["revocation"]),
-        transfer: crate::effects::TRANSFER_ATTENUATED_DELEGATION.to_string(),
+        transfer: crate::actions::TRANSFER_ATTENUATED_DELEGATION.to_string(),
         parent_handle_ref: None,
         evidence_refs: rs(&["handle-evidence"]),
     })
     .expect("handle");
-    let child = crate::effects::attenuated_handle_value(&handle, &HandleAttenuationInput {
+    let child = crate::actions::attenuated_handle_value(&handle, &HandleAttenuationInput {
         scope: scope(Some("actor")),
         operations: vec!["read".to_string()],
         expires_at: Some(40),
-        transfer: crate::effects::TRANSFER_LOCAL_ONLY.to_string(),
+        transfer: crate::actions::TRANSFER_LOCAL_ONLY.to_string(),
         evidence_refs: rs(&["attenuation-evidence"]),
     })
     .expect("attenuated handle");
@@ -96,19 +96,19 @@ fn handles() -> (IoValue, IoValue, IoValue) {
 }
 
 fn admissions(manifest: &IoValue, profile: &IoValue, request: &IoValue) -> Vec<(&'static str, IoValue)> {
-    let binding = crate::effects::admit_effect_request(manifest, profile, request, &rs(&["admission-evidence"]));
-    let profile_admission = crate::effects::admit_handler_profile_for_manifest(HandlerProfileAdmissionInput {
+    let binding = crate::actions::admit_effect_request(manifest, profile, request, &rs(&["admission-evidence"]));
+    let profile_admission = crate::actions::admit_handler_profile_for_manifest(HandlerProfileAdmissionInput {
         manifest: manifest.clone(),
         handler_profile: profile.clone(),
         supported_effects: vec![declared("clock", "now", "hostcall"), declared("blob", "put", "bulk")],
-        determinism_class: crate::effects::EFFECT_DETERMINISM_DETERMINISTIC.to_string(),
-        replay_class: crate::effects::EFFECT_REPLAY_CLASS_RECORDED.to_string(),
+        determinism_class: crate::actions::EFFECT_DETERMINISM_DETERMINISTIC.to_string(),
+        replay_class: crate::actions::EFFECT_REPLAY_CLASS_RECORDED.to_string(),
         current_policy_ref: r("policy"),
         current_capability_context_ref: r("stale-capability-context"),
         evidence_refs: rs(&["admission-evidence"]),
     })
     .expect("profile admission");
-    let replay = crate::effects::bind_effect_profile_replay_evidence(EffectProfileReplayBindingInput {
+    let replay = crate::actions::bind_effect_profile_replay_evidence(EffectProfileReplayBindingInput {
         integration_kind: "job-dag".to_string(),
         subject_ref: r("subject"),
         effect_manifest_ref: r("manifest-b"),
@@ -128,7 +128,7 @@ fn admissions(manifest: &IoValue, profile: &IoValue, request: &IoValue) -> Vec<(
 }
 
 fn auxiliary() -> Vec<(&'static str, IoValue)> {
-    let compound = crate::effects::compound_handler_profile_value(&CompoundHandlerProfileInput {
+    let compound = crate::actions::compound_handler_profile_value(&CompoundHandlerProfileInput {
         profile: "compound".to_string(),
         scope: scope(Some("actor")),
         handler_binding_refs: rs(&["binding-a"]),
@@ -139,7 +139,7 @@ fn auxiliary() -> Vec<(&'static str, IoValue)> {
         resource_refs: rs(&["resource"]),
         evidence_refs: rs(&["compound-evidence"]),
     });
-    let dynamic = crate::effects::dynamic_operation_record_value(&DynamicOperationRecordInput {
+    let dynamic = crate::actions::dynamic_operation_record_value(&DynamicOperationRecordInput {
         operation: "invoke".to_string(),
         adapter_ref: r("adapter"),
         callable_ref: r("callable"),
@@ -150,8 +150,8 @@ fn auxiliary() -> Vec<(&'static str, IoValue)> {
         resource_refs: rs(&["resource"]),
         evidence_refs: Vec::new(),
     });
-    let cleanup = crate::effects::handle_cleanup_receipt_value(&r("handle"), "revoke", false, true, &rs(&["cleanup"]));
-    let response = crate::effects::effect_response_value(&EffectResponseInput {
+    let cleanup = crate::actions::handle_cleanup_receipt_value(&r("handle"), "revoke", false, true, &rs(&["cleanup"]));
+    let response = crate::actions::effect_response_value(&EffectResponseInput {
         request_ref: r("request"),
         decision: "deny".to_string(),
         output_ref: None,

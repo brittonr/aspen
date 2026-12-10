@@ -2,27 +2,27 @@
 
 type Inputs<'a, Root> = super::inputs::RemoteGcClearanceLiveLoopbackInput<'a, Root>;
 
-fn validate_refs(refs: &[String], label: &str) -> crate::error::Result<()> {
+fn validate_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
     Ok(molten_retention_core::guard::validate_refs(refs, label)?)
 }
 
-fn validate_name(value: &str, label: &str) -> crate::error::Result<()> {
+fn validate_name(value: &str, label: &str) -> crate::failures::Result<()> {
     Ok(molten_retention_core::guard::validate_name(value, label)?)
 }
 
 fn validate_request(
     input: &molten_retention_core::peer::ask::RemoteGcClearanceRequestInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     Ok(molten_retention_core::peer::ask::validate_remote_gc_clearance_request_input(input)?)
 }
 
-fn validate_route(requester_node_id: &str, peer_node_id: &str, topic: &str) -> crate::error::Result<()> {
+fn validate_route(requester_node_id: &str, peer_node_id: &str, topic: &str) -> crate::failures::Result<()> {
     validate_name(requester_node_id, "retention live requester node id")?;
     validate_name(peer_node_id, "retention live peer node id")?;
     validate_name(topic, "retention live topic")
 }
 
-pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate::error::Result<()> {
+pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate::failures::Result<()> {
     validate_request(&molten_retention_core::peer::ask::RemoteGcClearanceRequestInput {
         requester_ref: input.requester_ref,
         peer_ref: input.peer_ref,
@@ -57,7 +57,7 @@ pub(super) fn validate_loopback<Root: ?Sized>(input: &Inputs<'_, Root>) -> crate
 
 pub(super) fn validate_request_send<Root: ?Sized>(
     input: &super::inputs::RemoteGcClearanceLiveRequestSendInput<'_, Root>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     validate_request(&molten_retention_core::peer::ask::RemoteGcClearanceRequestInput {
         requester_ref: input.requester_ref,
         peer_ref: input.peer_ref,
@@ -81,7 +81,7 @@ pub(super) fn validate_request_send<Root: ?Sized>(
 pub(super) fn validate_response_send<Root: ?Sized>(
     input: &super::inputs::RemoteGcClearanceLiveResponseSendInput<'_, Root>,
     request_value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     molten_retention_core::peer::ask::parse_remote_gc_clearance_request(request_value)?;
     validate_refs(input.response_evidence_refs, "retention live response evidence ref")?;
     validate_refs(input.retained_refs, "retention live retained ref")?;
@@ -102,7 +102,7 @@ pub(super) fn validate_response_send<Root: ?Sized>(
 
 pub(super) fn validate_import<Root: ?Sized>(
     input: &super::inputs::RemoteGcClearanceLiveImportWorkflowInput<'_, Root>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     molten_retention_core::guard::require_ref(input.request_ingress_ref, "retention live request ingress ref")?;
     molten_retention_core::guard::require_ref(input.response_ingress_ref, "retention live response ingress ref")?;
     molten_retention_core::guard::require_optional_ref(input.expected_peer_ref, "retention live expected peer ref")?;

@@ -32,7 +32,7 @@ pub(super) fn live_send_state_root_evidence_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::offers::ControlLiveSendInput<'_>,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(
         input.peer_bootstrap_refs.len().saturating_add(input.authority_refs.len()).saturating_add(4),
     );
@@ -72,7 +72,7 @@ pub(super) fn live_send_state_root_evidence_diagnostics(
 pub(super) fn live_send_authority_grant_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.authority_refs.len().saturating_add(2));
     let mut has_candidate_authority = false;
     let mut has_admitted_grant = false;
@@ -123,16 +123,18 @@ pub(super) fn live_send_authority_grant_diagnostics(
 
 pub(super) fn live_ticket_endpoint_addr(
     ticket: &super::entitlements::ControlLiveTicket,
-) -> crate::error::Result<iroh::EndpointAddr> {
+) -> crate::failures::Result<iroh::EndpointAddr> {
     let endpoint_id = ticket
         .live_endpoint_id
         .strip_prefix("iroh:")
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("node control live ticket endpoint must use iroh: prefix")
+            crate::failures::Failure::invalid_harness("node control live ticket endpoint must use iroh: prefix")
         })?
         .parse::<iroh::EndpointId>()
         .map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("node control live ticket endpoint parse failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!(
+                "node control live ticket endpoint parse failed: {error}"
+            ))
         })?;
     let mut addrs = Vec::with_capacity(ticket.address_refs.len());
     for address_ref in &ticket.address_refs {
@@ -140,12 +142,12 @@ pub(super) fn live_ticket_endpoint_addr(
             iroh::TransportAddr::Ip(crate::fabric_transport::parse_ip_hint(ip_addr)?)
         } else if let Some(relay_url) = address_ref.strip_prefix("relay:") {
             iroh::TransportAddr::Relay(relay_url.parse::<iroh::RelayUrl>().map_err(|error| {
-                crate::error::Failure::invalid_harness(format!(
+                crate::failures::Failure::invalid_harness(format!(
                     "node control live ticket relay address parse failed: {error}"
                 ))
             })?)
         } else {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "node control live ticket unsupported transport address {address_ref}"
             )));
         };

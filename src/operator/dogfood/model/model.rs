@@ -4,25 +4,25 @@ pub(super) type IoValue = preserves::IOValue;
 pub(super) type Path = std::path::Path;
 pub(super) type Record<T> = preserves::Record<T>;
 pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
-pub(super) type SignedReceiptKey = crate::evidence::SignedReceiptKey;
-pub(super) type SignedReceiptKeyRevocation = crate::evidence::SignedReceiptKeyRevocation;
-pub(super) type VerifySignedReceiptKeyringPolicy<'a> = crate::evidence::VerifySignedReceiptKeyringPolicy<'a>;
-pub(super) type VerifySignedReceiptPolicy<'a> = crate::evidence::VerifySignedReceiptPolicy<'a>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type SignedReceiptKey = crate::proofs::SignedReceiptKey;
+pub(super) type SignedReceiptKeyRevocation = crate::proofs::SignedReceiptKeyRevocation;
+pub(super) type VerifySignedReceiptKeyringPolicy<'a> = crate::proofs::VerifySignedReceiptKeyringPolicy<'a>;
+pub(super) type VerifySignedReceiptPolicy<'a> = crate::proofs::VerifySignedReceiptPolicy<'a>;
 
 pub(super) fn verify_signed_receipt_with_policy(
     value: &IoValue,
     policy: &VerifySignedReceiptPolicy<'_>,
-) -> Result<crate::evidence::SignedReceipt> {
-    crate::evidence::verify_signed_receipt_with_policy(value, policy)
+) -> Result<crate::proofs::SignedReceipt> {
+    crate::proofs::verify_signed_receipt_with_policy(value, policy)
 }
 
 pub(super) fn verify_signed_receipt_with_keyring_policy(
     value: &IoValue,
     policy: &VerifySignedReceiptKeyringPolicy<'_>,
-) -> Result<crate::evidence::SignedReceiptWithKey> {
-    crate::evidence::verify_signed_receipt_with_keyring_policy(value, policy)
+) -> Result<crate::proofs::SignedReceiptWithKey> {
+    crate::proofs::verify_signed_receipt_with_keyring_policy(value, policy)
 }
 
 pub const RELEASE_EVIDENCE_SIGNING_PURPOSE: &str = "release-evidence";

@@ -94,7 +94,7 @@ fn commit_binds_every_evidence_category_of_the_request() {
 #[test]
 fn commit_rejects_a_v1_preflight_without_request_digest() {
     let request = request("raft-membership", "voter", true);
-    let v1_value = crate::preserves_rail::record(RAFT_MEMBERSHIP_RECEIPT_V1_LABEL, vec![
+    let v1_value = crate::codec::record(RAFT_MEMBERSHIP_RECEIPT_V1_LABEL, vec![
         string("molten.raft-membership-preflight-receipt.v1"),
         field("decision", "pass"),
         field("group-ref", &request.group_ref),
@@ -109,14 +109,14 @@ fn commit_rejects_a_v1_preflight_without_request_digest() {
     let v1 = Receipt {
         decision: "pass".to_string(),
         diagnostics: Vec::new(),
-        receipt_ref: crate::preserves_rail::canonical_hash(&v1_value).expect("v1 ref"),
+        receipt_ref: crate::codec::canonical_hash(&v1_value).expect("v1 ref"),
         value: v1_value,
     };
     let denied = commit(&request, &v1).expect("commit");
     assert_eq!(denied.decision, "deny");
     assert!(denied.diagnostics.iter().any(|diagnostic| diagnostic.contains("v1 lacks a request digest")));
     let v2 = preflight_raft_membership(&request).expect("v2 preflight");
-    assert!(crate::preserves_rail::to_text(&v2.value).expect("text").contains("raft-membership-receipt-v2"));
+    assert!(crate::codec::to_text(&v2.value).expect("text").contains("raft-membership-receipt-v2"));
     assert_eq!(commit(&request, &v2).expect("v2 commit").decision, "pass");
 }
 
@@ -147,6 +147,5 @@ fn request(scope: &str, role: &str, complete: bool) -> RaftMembershipRequest {
 }
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("membership-test-ref", vec![string(label)]))
-        .expect("test ref")
+    crate::codec::canonical_hash(&crate::codec::record("membership-test-ref", vec![string(label)])).expect("test ref")
 }

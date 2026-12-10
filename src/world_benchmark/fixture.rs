@@ -1,8 +1,8 @@
 use molten_core::world_benchmark::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const ROOT_REFERENCE_BYTES: u64 = 64;
 

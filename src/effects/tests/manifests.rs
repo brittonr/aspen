@@ -8,10 +8,7 @@ fn same_kind_handles_in_one_scope_are_disambiguated_by_refs() {
     let (binding_a, handle_a, resource_a) = storage_pair(&scope, &policy_ref, &capability_ref, "a");
     let (binding_b, handle_b, _) = storage_pair(&scope, &policy_ref, &capability_ref, "b");
 
-    assert_ne!(
-        crate::preserves_rail::canonical_hash(&handle_a).unwrap(),
-        crate::preserves_rail::canonical_hash(&handle_b).unwrap()
-    );
+    assert_ne!(crate::codec::canonical_hash(&handle_a).unwrap(), crate::codec::canonical_hash(&handle_b).unwrap());
     let request_a = EffectHandleRequest {
         kind: "storage",
         operation: "read",

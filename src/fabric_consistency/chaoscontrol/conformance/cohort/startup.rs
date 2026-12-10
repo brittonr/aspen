@@ -42,8 +42,8 @@ pub struct GuestLaunch {
     pub first_sequence: u64,
 }
 
-fn deny(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("guest launch: {message}"))
+fn deny(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("guest launch: {message}"))
 }
 
 /// The launch this process was given, `None` when it is not a guest invocation at all.
@@ -51,7 +51,7 @@ fn deny(message: &str) -> crate::error::Failure {
 pub fn guest_launch(
     environment: impl Fn(&str) -> Option<String>,
     cmdline: &str,
-) -> crate::error::Result<Option<GuestLaunch>> {
+) -> crate::failures::Result<Option<GuestLaunch>> {
     let from_environment = LAUNCH_KEYS
         .iter()
         .map(|(key, variable)| (*key, environment(variable)))
@@ -66,7 +66,7 @@ pub fn guest_launch(
     }
 }
 
-fn cmdline_tokens(cmdline: &str) -> crate::error::Result<std::collections::BTreeMap<&'static str, String>> {
+fn cmdline_tokens(cmdline: &str) -> crate::failures::Result<std::collections::BTreeMap<&'static str, String>> {
     if cmdline.len() > MAX_CMDLINE_BYTES {
         return Err(deny("kernel command line exceeds its byte bound"));
     }
@@ -88,7 +88,7 @@ fn cmdline_tokens(cmdline: &str) -> crate::error::Result<std::collections::BTree
     Ok(tokens)
 }
 
-fn launch_from(values: &std::collections::BTreeMap<&str, String>) -> crate::error::Result<GuestLaunch> {
+fn launch_from(values: &std::collections::BTreeMap<&str, String>) -> crate::failures::Result<GuestLaunch> {
     let value = |key: &str| values.get(key).map(String::as_str).ok_or_else(|| deny(&format!("{key} is missing")));
     let mode = match value("mode")? {
         "fresh" => GuestMode::Fresh,
@@ -109,7 +109,7 @@ fn launch_from(values: &std::collections::BTreeMap<&str, String>) -> crate::erro
 }
 
 /// Runtime inputs are explicit absolute guest paths, never workspace-relative.
-fn absolute(path: &str) -> crate::error::Result<std::path::PathBuf> {
+fn absolute(path: &str) -> crate::failures::Result<std::path::PathBuf> {
     let path = std::path::PathBuf::from(path);
     let is_normal = path
         .components()

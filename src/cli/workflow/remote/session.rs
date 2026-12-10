@@ -1,4 +1,4 @@
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 type FilePath = std::path::PathBuf;
 #[derive(Debug, Default, clap::Args)]
 pub(crate) struct SourceArgs {
@@ -55,20 +55,20 @@ pub(crate) struct Roots {
 }
 
 pub(crate) struct Source {
-    store: molten::remote_dataspace::RecordedSessionStore,
+    store: molten::meshspace::RecordedSessionStore,
     sender: molten::node_state::DirectoryRoot,
     generation: u64,
 }
 
 impl Source {
-    pub(crate) fn view(&self, topic: &str) -> Outcome<molten::remote_dataspace::SenderSessionView<'_>> {
+    pub(crate) fn view(&self, topic: &str) -> Outcome<molten::meshspace::SenderSessionView<'_>> {
         self.store.sender_view(&self.sender, topic, self.generation)
     }
 
     pub(crate) fn receive(
         &self,
-        envelope: &molten::remote_dataspace::Envelope,
-    ) -> Outcome<molten::remote_dataspace::RecordedSessionOutcome> {
+        envelope: &molten::meshspace::Envelope,
+    ) -> Outcome<molten::meshspace::RecordedSessionOutcome> {
         self.store.receive_with_evidence(self.generation, envelope)
     }
 }
@@ -79,14 +79,14 @@ pub(crate) fn source(args: &SourceArgs) -> Outcome<Option<Source>> {
         (Some(sender), Some(receiver), Some(generation)) => {
             let sender = molten::node_state::DirectoryRoot::open_existing(sender)?;
             let receiver = molten::node_state::DirectoryRoot::open_existing(receiver)?;
-            let store = molten::remote_dataspace::RecordedSessionStore::open(&receiver)?;
+            let store = molten::meshspace::RecordedSessionStore::open(&receiver)?;
             Ok(Some(Source {
                 store,
                 sender,
                 generation,
             }))
         }
-        _ => Err(molten::error::Failure::invalid_harness(
+        _ => Err(molten::failures::Failure::invalid_harness(
             "sender-state-root, receiver-state-root and session-generation must be supplied together",
         )),
     }
@@ -123,28 +123,28 @@ pub(super) fn run(command: Command) -> Outcome<()> {
             receipt_out,
         } => {
             let receiver = molten::node_state::DirectoryRoot::open_existing(&receiver_state_root)?;
-            let store = molten::remote_dataspace::RecordedSessionStore::open(&receiver)?;
+            let store = molten::meshspace::RecordedSessionStore::open(&receiver)?;
             let value = super::io::read_preserves_file(&envelope)?;
-            let envelope = molten::remote_dataspace::parse_envelope(&value)?;
+            let envelope = molten::meshspace::parse_envelope(&value)?;
             emit_outcome(store.receive_with_evidence(generation, &envelope)?, receipt_out.as_ref())
         }
     }
 }
 
-fn open(roots: &Roots) -> Outcome<(molten::node_state::DirectoryRoot, molten::remote_dataspace::RecordedSessionStore)> {
+fn open(roots: &Roots) -> Outcome<(molten::node_state::DirectoryRoot, molten::meshspace::RecordedSessionStore)> {
     let sender = molten::node_state::DirectoryRoot::open_existing(&roots.sender_state_root)?;
     let receiver = molten::node_state::DirectoryRoot::open_existing(&roots.receiver_state_root)?;
-    Ok((sender, molten::remote_dataspace::RecordedSessionStore::open(&receiver)?))
+    Ok((sender, molten::meshspace::RecordedSessionStore::open(&receiver)?))
 }
 
 fn identity(root: &molten::node_state::DirectoryRoot) -> Outcome<String> {
     let relative = molten::node_state::RelativePath::parse("identity.preserves")?;
     let text = root.read_to_string(&relative, 1_048_576)?;
-    let value = molten::preserves_rail::parse_text(&text)?;
-    Ok(molten::node_identity::parse_identity(&value)?.node_id)
+    let value = molten::codec::parse_text(&text)?;
+    Ok(molten::credential::parse_identity(&value)?.node_id)
 }
 
-fn emit_commit(commit: molten::remote_dataspace::RecordedSessionCommit, out: Option<&FilePath>) -> Outcome<()> {
+fn emit_commit(commit: molten::meshspace::RecordedSessionCommit, out: Option<&FilePath>) -> Outcome<()> {
     super::io::emit_named_receipt(out, "local recorded session receipt", &commit.receipt_value)?;
     println!(
         "local recorded session={} generation={} observation={}",
@@ -153,15 +153,15 @@ fn emit_commit(commit: molten::remote_dataspace::RecordedSessionCommit, out: Opt
     Ok(())
 }
 
-fn emit_outcome(outcome: molten::remote_dataspace::RecordedSessionOutcome, out: Option<&FilePath>) -> Outcome<()> {
+fn emit_outcome(outcome: molten::meshspace::RecordedSessionOutcome, out: Option<&FilePath>) -> Outcome<()> {
     match outcome {
-        molten::remote_dataspace::RecordedSessionOutcome::Committed(commit) => emit_commit(commit, out),
-        molten::remote_dataspace::RecordedSessionOutcome::Denied {
+        molten::meshspace::RecordedSessionOutcome::Committed(commit) => emit_commit(commit, out),
+        molten::meshspace::RecordedSessionOutcome::Denied {
             receipt_value,
             diagnostics,
         } => {
             super::io::emit_named_receipt(out, "local recorded session denial", &receipt_value)?;
-            Err(molten::error::Failure::invalid_harness(diagnostics.join("; ")))
+            Err(molten::failures::Failure::invalid_harness(diagnostics.join("; ")))
         }
     }
 }

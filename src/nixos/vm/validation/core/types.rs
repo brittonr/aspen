@@ -1,8 +1,8 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Record<T> = preserves::Record<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 
@@ -251,11 +251,11 @@ pub(super) struct ParsedFaultReceipt {
 
 pub fn validate_nixos_vm_evidence(input: &NixosVmEvidenceInput<'_>) -> Result<NixosVmEvidence> {
     let topology = parse_topology(input.topology_value)?;
-    let topology_ref = crate::preserves_rail::canonical_hash(input.topology_value)?;
+    let topology_ref = crate::codec::canonical_hash(input.topology_value)?;
     let parsed_nodes = parse_node_evidence_values(input.node_evidence_values)?;
     let node_evidence_refs = canonical_refs(input.node_evidence_values)?;
     let test_run = parse_test_run(input.test_run_value)?;
-    let test_run_ref = crate::preserves_rail::canonical_hash(input.test_run_value)?;
+    let test_run_ref = crate::codec::canonical_hash(input.test_run_value)?;
     let prod_soaks = parse_prod_soaks(input.prod_soak_values)?;
     let prod_soak_refs = canonical_refs(input.prod_soak_values)?;
     let child_artifacts = parse_child_receipts(input.child_artifact_values)?;
@@ -283,7 +283,7 @@ pub fn validate_nixos_vm_evidence(input: &NixosVmEvidenceInput<'_>) -> Result<Ni
         prod_soak_refs: &prod_soak_refs,
         child_artifact_refs: &child_artifact_refs,
     })?;
-    let validation_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let validation_ref = crate::codec::canonical_hash(&value)?;
     Ok(NixosVmEvidence {
         decision,
         diagnostics,

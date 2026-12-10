@@ -42,9 +42,7 @@ fn build_case(root: &std::path::Path) -> BuildCase {
 
 fn build_material(root: &std::path::Path) -> BuildMaterial {
     let payload_value =
-        crate::preserves_rail::record("node-control-install-payload", vec![crate::preserves_rail::string(
-            "reproducible-provenance",
-        )]);
+        crate::codec::record("node-control-install-payload", vec![crate::codec::string("reproducible-provenance")]);
     BuildMaterial {
         authority_refs: vec![
             super::super::storage::local_ref("node-control-authority", "reproducible").expect("authority ref"),
@@ -64,7 +62,7 @@ fn build_material(root: &std::path::Path) -> BuildMaterial {
 }
 
 fn build_record_for(material: &BuildMaterial) -> preserves::IOValue {
-    crate::provenance::build_record_value(&crate::provenance::BuildRecordInput {
+    crate::lineage_meta::build_record_value(&crate::lineage_meta::BuildRecordInput {
         expected_artifact_ref: &material.payload_ref,
         source_refs: &material.source_refs,
         dependency_closure_ref: &material.dependency_ref,
@@ -79,9 +77,9 @@ fn build_record_for(material: &BuildMaterial) -> preserves::IOValue {
 }
 
 fn provenance_record_for(material: &BuildMaterial, build_record_refs: &[String]) -> preserves::IOValue {
-    crate::provenance::record_value(&crate::provenance::RecordInput {
+    crate::lineage_meta::record_value(&crate::lineage_meta::RecordInput {
         artifact_ref: &material.payload_ref,
-        trust_state: crate::provenance::TRUST_STATE_REPRODUCIBLE_VERIFIED,
+        trust_state: crate::lineage_meta::TRUST_STATE_REPRODUCIBLE_VERIFIED,
         source_refs: &material.source_refs,
         dependency_closure_ref: &material.dependency_ref,
         toolchain_refs: &material.toolchain_refs,
@@ -98,7 +96,7 @@ fn provenance_record_for(material: &BuildMaterial, build_record_refs: &[String])
 fn verified_refs(root: &std::path::Path, material: &BuildMaterial) -> Vec<String> {
     let build_record = build_record_for(material);
     let build_record_ref = super::super::storage::import_artifact(root, &build_record).expect("import build record");
-    let build_verification = crate::provenance::verify_build(&crate::provenance::BuildVerificationInput {
+    let build_verification = crate::lineage_meta::verify_build(&crate::lineage_meta::BuildVerificationInput {
         build_record_value: &build_record,
         actual_artifact_ref: &material.payload_ref,
         prior_diagnostics: &[],
@@ -113,7 +111,7 @@ fn verified_refs(root: &std::path::Path, material: &BuildMaterial) -> Vec<String
 }
 
 fn install_request_for(case: &BuildCase) -> preserves::IOValue {
-    crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,
         payload_ref: Some(&case.material.payload_ref),
@@ -138,12 +136,12 @@ fn assert_install_passes(root: &std::path::Path, case: &BuildCase) {
             request_entry: Some(&submitted.inbox_entry),
         })
         .expect("dispatch reproducible request");
-    let receipt = crate::node_runtime::parse_control_receipt(&dispatch.control_receipt_value)
-        .expect("reproducible control receipt");
+    let receipt =
+        crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("reproducible control receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(receipt.diagnostics.is_empty());
     assert!(
-        !crate::artifacts::list_artifacts(&root.join("registry"), Some("node-control-artifact"))
+        !crate::objects::list_artifacts(&root.join("registry"), Some("node-control-artifact"))
             .expect("list registry")
             .is_empty()
     );

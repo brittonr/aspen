@@ -26,10 +26,8 @@ pub(super) struct Admitted {
     root: std::path::PathBuf,
 }
 
-fn capability_ref(kind: &'static str, node_id: &str) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(kind, vec![crate::preserves_rail::string(
-        node_id,
-    )]))
+fn capability_ref(kind: &'static str, node_id: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(kind, vec![crate::codec::string(node_id)]))
 }
 
 /// A member's capability for `secret`, extended to its admitted unicast IP when not loopback.
@@ -37,7 +35,7 @@ fn member_capability(
     member: &GuestMember,
     secret: [u8; 32],
     kind: &'static str,
-) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     let capability =
         crate::fabric_transport::EndpointCapability::from_secret_bytes(secret, capability_ref(kind, &member.node_id)?)?;
     let ip = member_address(member)?.ip();
@@ -50,20 +48,20 @@ fn member_capability(
 
 pub(super) fn listener_capability(
     member: &GuestMember,
-) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     member_capability(member, member_secret(member)?, "molten-chaoscontrol-guest-listener-v1")
 }
 
 pub(super) fn dialer_capability(
     member: &GuestMember,
-) -> crate::error::Result<crate::fabric_transport::EndpointCapability> {
+) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
     member_capability(member, member_dialer_secret(member)?, "molten-chaoscontrol-guest-dialer-v1")
 }
 
 /// Read and admit the explicit input, check the data directory against the mode, bind this
 /// member's listener and derive its peers. Nothing durable has happened when this fails.
 // r[impl molten.testing.chaoscontrol_smr_profile]
-pub(super) async fn admit(launch: GuestLaunch) -> crate::error::Result<Admitted> {
+pub(super) async fn admit(launch: GuestLaunch) -> crate::failures::Result<Admitted> {
     let input = read_input(&launch.input)?;
     let member = input.member_for_guest(launch.guest_id)?.clone();
     let root = data_root(&launch)?;
@@ -90,7 +88,9 @@ pub(super) async fn admit(launch: GuestLaunch) -> crate::error::Result<Admitted>
     )
     .await?;
     if endpoints.get(&member.node_id) != Some(listener.handoff()) {
-        return Err(crate::error::Failure::invalid_harness("bound guest listener differs from its derived endpoint"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "bound guest listener differs from its derived endpoint",
+        ));
     }
     Ok(Admitted {
         input_ref: input.input_ref()?,
@@ -104,26 +104,26 @@ pub(super) async fn admit(launch: GuestLaunch) -> crate::error::Result<Admitted>
     })
 }
 
-fn read_input(path: &std::path::Path) -> crate::error::Result<GuestInput> {
-    let metadata = std::fs::symlink_metadata(path).map_err(crate::error::Failure::from)?;
+fn read_input(path: &std::path::Path) -> crate::failures::Result<GuestInput> {
+    let metadata = std::fs::symlink_metadata(path).map_err(crate::failures::Failure::from)?;
     let limit = u64::try_from(MAX_GUEST_INPUT_BYTES).unwrap_or(u64::MAX);
     if !metadata.is_file() || metadata.len() > limit {
-        return Err(crate::error::Failure::invalid_harness("guest input must be a bounded regular file"));
+        return Err(crate::failures::Failure::invalid_harness("guest input must be a bounded regular file"));
     }
-    decode_guest_input(&std::fs::read(path).map_err(crate::error::Failure::from)?)
+    decode_guest_input(&std::fs::read(path).map_err(crate::failures::Failure::from)?)
 }
 
 /// Fresh starts over an absent node directory; recovery reopens an existing one.
-fn data_root(launch: &GuestLaunch) -> crate::error::Result<std::path::PathBuf> {
-    if !std::fs::symlink_metadata(&launch.data).map_err(crate::error::Failure::from)?.is_dir() {
-        return Err(crate::error::Failure::invalid_harness("guest data path must be a directory"));
+fn data_root(launch: &GuestLaunch) -> crate::failures::Result<std::path::PathBuf> {
+    if !std::fs::symlink_metadata(&launch.data).map_err(crate::failures::Failure::from)?.is_dir() {
+        return Err(crate::failures::Failure::invalid_harness("guest data path must be a directory"));
     }
     let root = launch.data.join(DATA_SUBDIRECTORY);
-    let is_present = root.try_exists().map_err(crate::error::Failure::from)?;
+    let is_present = root.try_exists().map_err(crate::failures::Failure::from)?;
     match (launch.mode, is_present) {
         (GuestMode::Fresh, false) | (GuestMode::Recover, true) => Ok(root),
-        (GuestMode::Fresh, true) => Err(crate::error::Failure::invalid_harness("fresh guest found retained state")),
-        (GuestMode::Recover, false) => Err(crate::error::Failure::invalid_harness("recovering guest has no state")),
+        (GuestMode::Fresh, true) => Err(crate::failures::Failure::invalid_harness("fresh guest found retained state")),
+        (GuestMode::Recover, false) => Err(crate::failures::Failure::invalid_harness("recovering guest has no state")),
     }
 }
 
@@ -131,10 +131,10 @@ fn data_root(launch: &GuestLaunch) -> crate::error::Result<std::path::PathBuf> {
 pub(super) async fn start(
     admitted: Admitted,
     emitter: &mut Emitter<impl std::io::Write>,
-) -> crate::error::Result<(Node, GuestInput, GuestLaunch)> {
+) -> crate::failures::Result<(Node, GuestInput, GuestLaunch)> {
     let group = crate::fabric_consistency::raft::tests::active_group();
     let is_recovery = admitted.launch.mode == GuestMode::Recover;
-    std::fs::create_dir_all(&admitted.root).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(&admitted.root).map_err(crate::failures::Failure::from)?;
     let endpoint_ref = admitted.listener.handoff().handoff_ref.clone();
     let node = setup::build_explicit_node_at_root(
         &group,
@@ -146,7 +146,7 @@ pub(super) async fn start(
     )
     .await?;
     let plan = chaoscontrol_smr::admit_profile(&admitted.input.workload)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("guest workload profile: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("guest workload profile: {error}")))?;
     emitter.emit(&GuestRecord::Ready {
         node_id: admitted.node_id,
         guest_id: admitted.launch.guest_id,

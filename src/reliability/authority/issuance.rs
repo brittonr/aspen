@@ -36,7 +36,7 @@ pub struct Grant {
 }
 
 /// Content identity only: computing this digest does not validate an issuer, policy, or authority.
-pub fn grant_identity(grant: &Grant) -> crate::error::Result<String> {
+pub fn grant_identity(grant: &Grant) -> crate::failures::Result<String> {
     super::canonical::identity("operator-grant", grant)
 }
 
@@ -93,7 +93,7 @@ impl VerifiedGrant {
     pub fn allows(&self, operation: &str) -> bool {
         self.grant.allowed_operations.contains(operation)
     }
-    pub fn verify_current(&self, root: &crate::node_state::DirectoryRoot) -> crate::error::Result<()> {
+    pub fn verify_current(&self, root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<()> {
         let current = super::storage::load(root)?;
         if current.reference != self.reference || current.policy_ref != self.policy_ref {
             return Err(super::denied("coordination authority changed since admission"));
@@ -107,7 +107,7 @@ pub(super) fn verify(
     signed: &SignedGrant,
     issuer: &str,
     now: u64,
-) -> crate::error::Result<VerifiedGrant> {
+) -> crate::failures::Result<VerifiedGrant> {
     super::canonical::verify("operator-policy", &policy.policy, issuer, &policy.signature)?;
     let p = &policy.policy;
     let g = &signed.grant;
@@ -143,7 +143,7 @@ pub(super) fn verify(
     })
 }
 
-fn validate_identity(g: &Grant, issuer: &str) -> crate::error::Result<()> {
+fn validate_identity(g: &Grant, issuer: &str) -> crate::failures::Result<()> {
     for identity in [
         &g.grant_id,
         &g.node_id,

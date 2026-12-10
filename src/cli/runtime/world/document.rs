@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_head::WorldBranchId;
 use molten_core::world_head::WorldHeadPolicyRef;

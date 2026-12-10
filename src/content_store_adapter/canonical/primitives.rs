@@ -39,8 +39,8 @@ fn issue_code(issue: &ContentIssue) -> &'static str {
     }
 }
 
-pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::error::Result<Artifact<T>> {
-    let artifact_ref = crate::preserves_rail::canonical_hash(&value)?;
+pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::failures::Result<Artifact<T>> {
+    let artifact_ref = crate::codec::canonical_hash(&value)?;
     Ok(Artifact {
         artifact,
         artifact_ref,
@@ -48,11 +48,11 @@ pub(super) fn artifact<T>(artifact: T, value: preserves::IOValue) -> crate::erro
     })
 }
 
-pub(super) fn require_valid(label: &str, issues: &[ContentIssue]) -> crate::error::Result<()> {
+pub(super) fn require_valid(label: &str, issues: &[ContentIssue]) -> crate::failures::Result<()> {
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(crate::error::Failure::invalid_harness(format!("{label} denied: {issues:?}")))
+        Err(crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}")))
     }
 }
 
@@ -114,7 +114,7 @@ pub(super) fn usize_value(value: usize) -> preserves::IOValue {
 }
 
 pub(super) fn bool_value(value: bool) -> preserves::IOValue {
-    crate::preserves_rail::bool_value(value)
+    crate::codec::bool_value(value)
 }
 
 pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -122,17 +122,17 @@ pub(super) fn field(label: &'static str, value: preserves::IOValue) -> preserves
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 pub(super) fn u64_value(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }

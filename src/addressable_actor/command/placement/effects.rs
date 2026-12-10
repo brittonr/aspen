@@ -6,12 +6,12 @@ use crate::fabric_membership::*;
 /// Native activation behind the placement lifecycle. `prepare` (preview and signing) executes
 /// nothing; `rewake` is the role effect.
 pub(super) trait NativeActivation {
-    fn prepare(&mut self, service_id: &str, tick: u64) -> crate::error::Result<()>;
+    fn prepare(&mut self, service_id: &str, tick: u64) -> crate::failures::Result<()>;
     fn rewake(
         &mut self,
         service_id: &str,
         tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord>;
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord>;
 }
 
 pub(super) struct Native<'a> {
@@ -20,7 +20,7 @@ pub(super) struct Native<'a> {
 }
 
 impl NativeActivation for Native<'_> {
-    fn prepare(&mut self, service_id: &str, tick: u64) -> crate::error::Result<()> {
+    fn prepare(&mut self, service_id: &str, tick: u64) -> crate::failures::Result<()> {
         let preview = self
             .owner
             .actor_preview(crate::node_service_hosting::native::actor::Input::Rewake(service_id), tick)?;
@@ -31,7 +31,7 @@ impl NativeActivation for Native<'_> {
         &mut self,
         service_id: &str,
         tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.owner.actor_rewake(service_id, tick)
     }
 }
@@ -56,14 +56,12 @@ impl<'a> Lifecycle<'a> {
     fn refuse(&mut self, assignment: &RoleAssignment, error: impl std::fmt::Debug) -> RoleEffectFailure {
         let failure = role_failure(error, false);
         let transition_ref = assignment.transition_refs.last().cloned().unwrap_or_default();
-        let refusal_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "actor-placement-pre-effect-refusal-v1",
-            vec![
-                crate::preserves_rail::string(&assignment.assignment_id),
-                crate::preserves_rail::string(&transition_ref),
-                crate::preserves_rail::string(&failure.message),
-            ],
-        ));
+        let refusal_ref =
+            crate::codec::canonical_hash(&crate::codec::record("actor-placement-pre-effect-refusal-v1", vec![
+                crate::codec::string(&assignment.assignment_id),
+                crate::codec::string(&transition_ref),
+                crate::codec::string(&failure.message),
+            ]));
         match refusal_ref {
             Ok(refusal_ref) => {
                 self.refusals.push((assignment.assignment_id.clone(), transition_ref, refusal_ref));

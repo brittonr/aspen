@@ -56,7 +56,7 @@ pub(super) struct WorkObservation {
 
 impl ProtocolTrace {
     /// Project every participant's initial state.
-    pub(super) fn begin(prepared: &PreparedReferenceWorld) -> crate::error::Result<Self> {
+    pub(super) fn begin(prepared: &PreparedReferenceWorld) -> crate::failures::Result<Self> {
         let mut trace = Self::default();
         for (node_id, host) in &prepared.hosts {
             trace.record(ProjectionRecord {
@@ -74,7 +74,7 @@ impl ProtocolTrace {
     }
 
     /// Record one projection and return its canonical ref.
-    pub(super) fn record(&mut self, record: ProjectionRecord<'_>) -> crate::error::Result<String> {
+    pub(super) fn record(&mut self, record: ProjectionRecord<'_>) -> crate::failures::Result<String> {
         let track = self.tracks.entry(record.participant.to_string()).or_default();
         if record.class == molten_core::protocol_oracle::TransitionClass::Applied {
             track.applied_transitions = track.applied_transitions.saturating_add(1);
@@ -106,7 +106,7 @@ impl ProtocolTrace {
             &projection,
         ));
         let encoded_bytes = u64::try_from(encoded.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("protocol projection size overflow"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("protocol projection size overflow"))?;
         self.projected_bytes = self.projected_bytes.saturating_add(encoded_bytes);
         let projection_ref = molten_core::protocol_oracle::projection_ref(&projection);
         self.projections.push(projection);
@@ -114,13 +114,13 @@ impl ProtocolTrace {
     }
 
     /// Project one admitted workload transition and record the run's cumulative work.
-    pub(super) fn record_step(&mut self, input: &StepProjection<'_>) -> crate::error::Result<String> {
+    pub(super) fn record_step(&mut self, input: &StepProjection<'_>) -> crate::failures::Result<String> {
         let operation = input
             .operations
             .iter()
             .find(|(kind, request_ref, _)| *kind == input.step.service && *request_ref == input.step.request_ref)
             .map(|(_, _, operation)| operation)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("reference step names no registered operation"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("reference step names no registered operation"))?;
         let projection_ref = self.record(ProjectionRecord {
             participant: &input.step.node_id,
             generation: input.choice.generation,
@@ -133,7 +133,7 @@ impl ProtocolTrace {
         })?;
         self.record_work(&WorkObservation {
             port_events: u64::try_from(input.router.events().len())
-                .map_err(|_| crate::error::Failure::invalid_harness("port event count overflow"))?,
+                .map_err(|_| crate::failures::Failure::invalid_harness("port event count overflow"))?,
             storage_submissions: input.router.next_submission_ordinal,
         });
         Ok(projection_ref)
@@ -145,11 +145,11 @@ impl ProtocolTrace {
         prepared: &PreparedReferenceWorld,
         fault_id: &str,
         replayed: &std::collections::BTreeMap<String, u64>,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         for (node_id, host) in &prepared.hosts {
             let track = self.tracks.entry(node_id.clone()).or_default();
             track.applied_transitions = replayed.get(node_id).copied().ok_or_else(|| {
-                crate::error::Failure::invalid_harness(format!("recovery replayed no count for {node_id}"))
+                crate::failures::Failure::invalid_harness(format!("recovery replayed no count for {node_id}"))
             })?;
             let generation = track.generation;
             self.record(ProjectionRecord {
@@ -211,7 +211,7 @@ pub(super) fn apply_due_recovery_faults(
     scheduler: &SimulationSchedulerState,
     progress: &mut RecoveryProgress,
     trace: &mut ProtocolTrace,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     for fault in prepared.world.admitted.manifest.faults.clone() {
         if !matches!(fault.kind, SimulationFaultKind::Crash | SimulationFaultKind::Restart)
             || (scheduler.next_choice_position < fault.activate_at_choice
@@ -221,7 +221,7 @@ pub(super) fn apply_due_recovery_faults(
         }
         progress.fired_recovery_faults.insert(fault.fault_id.clone());
         let recovery = router.apply_crash(&fault).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("reference crash recovery denied: {error:?}"))
+            crate::failures::Failure::invalid_harness(format!("reference crash recovery denied: {error:?}"))
         })?;
         let replayed = rebuild_hosts_from_image(prepared, router.storage().durable_image())?;
         trace.record_recovery(prepared, &fault.fault_id, &replayed)?;

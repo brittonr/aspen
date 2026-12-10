@@ -7,7 +7,7 @@ impl IrohEd25519<'_> {
         handle: &OpaqueKeyHandle,
         revocation_evidence_ref: &str,
         policy_ref: &str,
-    ) -> crate::error::Result<StatusReadback> {
+    ) -> crate::failures::Result<StatusReadback> {
         require_blake3_ref("revocation evidence", revocation_evidence_ref)?;
         require_blake3_ref("revocation policy", policy_ref)?;
         let current = self.current_key(handle.purpose, policy_ref, false)?;
@@ -24,7 +24,7 @@ impl IrohEd25519<'_> {
         if !key_revocation_matches(&revocations, KeyRevocationSubject::of(handle)) {
             // Deny before publishing a set that readers would reject as over-bound.
             if revocations.len() >= MAX_KEY_REVOCATIONS {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "{} key revocation set is full ({MAX_KEY_REVOCATIONS} records); the key was not revoked",
                     handle.purpose.as_str()
                 )));
@@ -39,7 +39,7 @@ impl IrohEd25519<'_> {
         }
         self.namespace.write_restricted(
             &marker_path,
-            &crate::preserves_rail::canonical_bytes(&key_revocations_value(&revocations))?,
+            &crate::codec::canonical_bytes(&key_revocations_value(&revocations))?,
             OWNER_ONLY_SECRET_FILE_MODE,
         )?;
         self.status_for_handle(

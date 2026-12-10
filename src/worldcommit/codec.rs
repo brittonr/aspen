@@ -16,8 +16,8 @@ use preserves::ValueImpl;
 use super::CanonicalWorldCommit;
 use super::WORLD_COMMIT_RECORD;
 use super::canonical_world_commit;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const WORLD_COMMIT_RECORD_ARITY: u64 = 6;
 const PROFILE_RECORD_ARITY: u64 = 3;
@@ -26,10 +26,9 @@ const TYPED_ROOT_RECORD_ARITY: u64 = 2;
 // r[impl molten.world_commit.core]
 // r[impl molten.world_commit.verification]
 pub fn parse_canonical_world_commit(bytes: &[u8], bounds: &WorldCommitBounds) -> Result<CanonicalWorldCommit> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields =
-        crate::preserves_rail::simple_record_fields(&decoded.value, WORLD_COMMIT_RECORD, WORLD_COMMIT_RECORD_ARITY)?;
-    let schema = crate::preserves_rail::required_string_field(&fields[0], "world commit schema")?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, WORLD_COMMIT_RECORD, WORLD_COMMIT_RECORD_ARITY)?;
+    let schema = crate::codec::required_string_field(&fields[0], "world commit schema")?;
     if schema != molten_core::world_commit::WORLD_COMMIT_SCHEMA {
         return Err(Failure::invalid_harness(format!("world commit schema {schema} is not supported")));
     }
@@ -66,17 +65,17 @@ pub fn parse_canonical_world_commit_with_ref(
 
 fn parse_version(value: &Value<IOValue>) -> Result<WorldCommitVersion> {
     let fields = wrapped_fields(value, "version", 1)?;
-    let version = crate::preserves_rail::required_string_field(&fields[0], "world commit version")?;
+    let version = crate::codec::required_string_field(&fields[0], "world commit version")?;
     WorldCommitVersion::parse(&version)
         .map_err(|_| Failure::invalid_harness(format!("unsupported world commit version {version}")))
 }
 
 fn parse_profile(value: &Value<IOValue>) -> Result<SnapshotProfile> {
     let fields = wrapped_fields(value, "profile", PROFILE_RECORD_ARITY)?;
-    let kind_text = crate::preserves_rail::required_string_field(&fields[0], "snapshot profile kind")?;
+    let kind_text = crate::codec::required_string_field(&fields[0], "snapshot profile kind")?;
     let kind = SnapshotProfileKind::parse(&kind_text)
         .map_err(|_| Failure::invalid_harness(format!("unsupported snapshot profile kind {kind_text}")))?;
-    let profile_ref = crate::preserves_rail::required_content_ref_string(&fields[1], "snapshot profile ref")?;
+    let profile_ref = crate::codec::required_content_ref_string(&fields[1], "snapshot profile ref")?;
     let cohort_ref = parse_optional_ref(&fields[2], "snapshot cohort ref")?
         .map(SnapshotCohortRef::new)
         .transpose()
@@ -95,7 +94,7 @@ fn parse_parents(value: &Value<IOValue>, maximum: usize) -> Result<Vec<WorldComm
         .as_slice()
         .iter()
         .map(|value| {
-            let reference = crate::preserves_rail::required_content_ref_string(value, "world commit parent")?;
+            let reference = crate::codec::required_content_ref_string(value, "world commit parent")?;
             WorldCommitRef::new(reference)
                 .map_err(|issue| Failure::invalid_harness(format!("invalid world commit parent: {issue:?}")))
         })
@@ -109,10 +108,10 @@ fn parse_roots(value: &Value<IOValue>, maximum: usize) -> Result<Vec<WorldRootRe
 
 fn parse_root(value: &Value<IOValue>) -> Result<WorldRootRef> {
     let fields = wrapped_fields(value, "typed-root", TYPED_ROOT_RECORD_ARITY)?;
-    let kind_text = crate::preserves_rail::required_string_field(&fields[0], "world root kind")?;
+    let kind_text = crate::codec::required_string_field(&fields[0], "world root kind")?;
     let kind = RootKind::parse(&kind_text)
         .map_err(|_| Failure::invalid_harness(format!("unsupported world root kind {kind_text}")))?;
-    let reference = crate::preserves_rail::required_content_ref_string(&fields[1], "world root ref")?;
+    let reference = crate::codec::required_content_ref_string(&fields[1], "world root ref")?;
     WorldRootRef::parse(kind, reference)
         .map_err(|issue| Failure::invalid_harness(format!("invalid {} root ref: {issue:?}", kind.as_str())))
 }
@@ -121,7 +120,7 @@ fn parse_completeness(value: &Value<IOValue>, maximum: usize) -> Result<Complete
     let values = wrapped_sequence(value, "completeness", maximum)?;
     let mut required_roots = Vec::with_capacity(values.len());
     for value in values.as_slice() {
-        let kind_text = crate::preserves_rail::required_string_field(value, "completeness root kind")?;
+        let kind_text = crate::codec::required_string_field(value, "completeness root kind")?;
         required_roots.push(
             RootKind::parse(&kind_text)
                 .map_err(|_| Failure::invalid_harness(format!("unsupported completeness root kind {kind_text}")))?,
@@ -131,25 +130,25 @@ fn parse_completeness(value: &Value<IOValue>, maximum: usize) -> Result<Complete
 }
 
 fn parse_optional_ref(value: &Value<IOValue>, field: &str) -> Result<Option<String>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
+    let value = crate::codec::value_to_iovalue(value);
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
     let fields = value
         .collect_simple_record("some", Some(1))
         .ok_or_else(|| Failure::invalid_harness(format!("expected <none> or <some ref> for {field}")))?;
-    crate::preserves_rail::required_content_ref_string(&fields[0], field).map(Some)
+    crate::codec::required_content_ref_string(&fields[0], field).map(Some)
 }
 
 fn wrapped_fields(value: &Value<IOValue>, label: &str, arity: u64) -> Result<Vec<Value<IOValue>>> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, label, arity)?;
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, label, arity)?;
     Ok(fields.fields_iter().cloned().collect())
 }
 
 fn wrapped_sequence(value: &Value<IOValue>, label: &str, maximum: usize) -> Result<Vec<Value<IOValue>>> {
     let fields = wrapped_fields(value, label, 1)?;
-    let values = crate::preserves_rail::required_sequence_field(&fields[0], label)?;
+    let values = crate::codec::required_sequence_field(&fields[0], label)?;
     if values.len() > maximum {
         return Err(Failure::invalid_harness(format!(
             "world commit {label} count {} exceeds maximum {maximum}",
@@ -160,21 +159,21 @@ fn wrapped_sequence(value: &Value<IOValue>, label: &str, maximum: usize) -> Resu
 }
 
 const WORLD_COMMIT_BOUNDARY_SCHEMA_COUNT: usize = 4;
-const SCHEMA_FIELD: crate::preserves_rail::BoundaryFieldSpec = crate::preserves_rail::BoundaryFieldSpec {
+const SCHEMA_FIELD: crate::codec::BoundaryFieldSpec = crate::codec::BoundaryFieldSpec {
     label: "schema-id",
-    kind: crate::preserves_rail::BoundaryFieldKind::SchemaId,
+    kind: crate::codec::BoundaryFieldKind::SchemaId,
 };
 
 macro_rules! boundary_field {
     ($label:literal, $kind:ident) => {
-        crate::preserves_rail::BoundaryFieldSpec {
+        crate::codec::BoundaryFieldSpec {
             label: $label,
-            kind: crate::preserves_rail::BoundaryFieldKind::$kind,
+            kind: crate::codec::BoundaryFieldKind::$kind,
         }
     };
 }
 
-const WORLD_COMMIT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const WORLD_COMMIT_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("version", AnyRecord),
     boundary_field!("profile", AnyRecord),
@@ -182,7 +181,7 @@ const WORLD_COMMIT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
     boundary_field!("roots", AnySequenceRecord),
     boundary_field!("completeness", AnySequenceRecord),
 ];
-const CAPTURE_RECEIPT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const CAPTURE_RECEIPT_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("decision", StringRecord),
     boundary_field!("commit-ref", OptionalRefRecord),
@@ -193,7 +192,7 @@ const CAPTURE_RECEIPT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
     boundary_field!("issues", StringSequenceRecord),
     boundary_field!("non-claims", UniqueStringSequenceRecord),
 ];
-const CLOSURE_REPORT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const CLOSURE_REPORT_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("commit-ref", RefRecord),
     boundary_field!("decision", StringRecord),
@@ -201,7 +200,7 @@ const CLOSURE_REPORT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
     boundary_field!("issues", StringSequenceRecord),
     boundary_field!("non-claims", UniqueStringSequenceRecord),
 ];
-const RESTORE_PLAN_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const RESTORE_PLAN_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("commit-ref", RefRecord),
     boundary_field!("steps", AnySequenceRecord),
@@ -210,32 +209,31 @@ const RESTORE_PLAN_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
     boundary_field!("non-claims", UniqueStringSequenceRecord),
 ];
 
-pub const WORLD_COMMIT_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
-        family: "molten-world-commit",
-        version: "v1",
-        record_label: super::WORLD_COMMIT_RECORD,
-        schema_id: molten_core::world_commit::WORLD_COMMIT_SCHEMA,
-        fields: WORLD_COMMIT_FIELDS,
-    };
-pub const WORLD_COMMIT_CAPTURE_RECEIPT_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
+pub const WORLD_COMMIT_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec = crate::codec::BoundarySchemaSpec {
+    family: "molten-world-commit",
+    version: "v1",
+    record_label: super::WORLD_COMMIT_RECORD,
+    schema_id: molten_core::world_commit::WORLD_COMMIT_SCHEMA,
+    fields: WORLD_COMMIT_FIELDS,
+};
+pub const WORLD_COMMIT_CAPTURE_RECEIPT_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec =
+    crate::codec::BoundarySchemaSpec {
         family: "molten-world-commit-capture-receipt",
         version: "v1",
         record_label: super::WORLD_COMMIT_CAPTURE_RECEIPT_RECORD,
         schema_id: molten_core::world_commit::WORLD_COMMIT_CAPTURE_RECEIPT_SCHEMA,
         fields: CAPTURE_RECEIPT_FIELDS,
     };
-pub const WORLD_COMMIT_CLOSURE_REPORT_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
+pub const WORLD_COMMIT_CLOSURE_REPORT_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec =
+    crate::codec::BoundarySchemaSpec {
         family: "molten-world-commit-closure-report",
         version: "v1",
         record_label: super::WORLD_COMMIT_CLOSURE_REPORT_RECORD,
         schema_id: molten_core::world_commit::WORLD_COMMIT_CLOSURE_REPORT_SCHEMA,
         fields: CLOSURE_REPORT_FIELDS,
     };
-pub const WORLD_COMMIT_RESTORE_PLAN_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
+pub const WORLD_COMMIT_RESTORE_PLAN_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec =
+    crate::codec::BoundarySchemaSpec {
         family: "molten-world-commit-restore-plan",
         version: "v1",
         record_label: super::WORLD_COMMIT_RESTORE_PLAN_RECORD,
@@ -243,8 +241,7 @@ pub const WORLD_COMMIT_RESTORE_PLAN_BOUNDARY_SCHEMA: crate::preserves_rail::Boun
         fields: RESTORE_PLAN_FIELDS,
     };
 
-pub const WORLD_COMMIT_BOUNDARY_SCHEMAS: [crate::preserves_rail::BoundarySchemaSpec;
-    WORLD_COMMIT_BOUNDARY_SCHEMA_COUNT] = [
+pub const WORLD_COMMIT_BOUNDARY_SCHEMAS: [crate::codec::BoundarySchemaSpec; WORLD_COMMIT_BOUNDARY_SCHEMA_COUNT] = [
     WORLD_COMMIT_BOUNDARY_SCHEMA,
     WORLD_COMMIT_CAPTURE_RECEIPT_BOUNDARY_SCHEMA,
     WORLD_COMMIT_CLOSURE_REPORT_BOUNDARY_SCHEMA,

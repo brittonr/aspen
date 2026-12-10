@@ -72,12 +72,12 @@ pub enum GuestRecord {
     },
 }
 
-fn deny(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("guest record: {message}"))
+fn deny(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("guest record: {message}"))
 }
 
 /// Frame one record as a single bounded output line (without the trailing newline).
-pub fn encode_record(record: &GuestRecord) -> crate::error::Result<String> {
+pub fn encode_record(record: &GuestRecord) -> crate::failures::Result<String> {
     if let GuestRecord::Observation { envelope, .. } = record {
         let envelope_bytes = serde_json::to_vec(envelope).map_err(|error| deny(&error.to_string()))?;
         if envelope_bytes.len() > MAX_GUEST_ENVELOPE_BYTES {
@@ -92,7 +92,7 @@ pub fn encode_record(record: &GuestRecord) -> crate::error::Result<String> {
 }
 
 /// Parse one output line; `None` for lines that are not guest records (for example libtest's own).
-pub fn decode_record(line: &str) -> crate::error::Result<Option<GuestRecord>> {
+pub fn decode_record(line: &str) -> crate::failures::Result<Option<GuestRecord>> {
     let Some(json) = line.strip_prefix(GUEST_RECORD_PREFIX) else {
         return Ok(None);
     };
@@ -110,7 +110,7 @@ pub fn validate_guest_observation(
     group_ref: &str,
     scheduler_ref: &str,
     record: &GuestRecord,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let GuestRecord::Observation { envelope, apply } = record else {
         return Err(deny("not an observation record"));
     };

@@ -131,7 +131,7 @@ pub(super) async fn a_client_endpoint_whose_address_stays_taken_fails_classified
     let error = client.exchange_frame(input, PAYLOAD, STOPPED_PEER_TIMEOUT).await.expect_err("taken address");
     let elapsed = started.elapsed();
     assert!(elapsed < STOPPED_PEER_TIMEOUT + RELEASE_SLACK, "the caller waited {elapsed:?}");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::TransportFailure), "{error}");
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::TransportFailure), "{error}");
 }
 
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]

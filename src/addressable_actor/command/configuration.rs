@@ -50,7 +50,7 @@ impl TimeSelection {
         }
     }
 
-    pub fn admit(&self) -> crate::error::Result<crate::fabric_time::Profile> {
+    pub fn admit(&self) -> crate::failures::Result<crate::fabric_time::Profile> {
         let required: Vec<_> =
             crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.iter().map(|v| v.as_str().to_string()).collect();
         let mut actual = self.non_claims.clone();
@@ -75,7 +75,7 @@ impl TimeSelection {
                 "virtual" => Ok(crate::fabric_time::TimeDomain::Virtual),
                 _ => Err(invalid("unknown time domain")),
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         let ordering = match self.ordering.as_str() {
             "fifo" => crate::fabric_time::SchedulerOrdering::Fifo,
             "priority-then-fifo" => crate::fabric_time::SchedulerOrdering::PriorityThenFifo,
@@ -152,7 +152,7 @@ impl MembershipSelection {
             non_claims: p.non_claims.iter().map(|v| v.as_str().to_string()).collect(),
         }
     }
-    pub fn admit(&self) -> crate::error::Result<crate::fabric_membership::Profile> {
+    pub fn admit(&self) -> crate::failures::Result<crate::fabric_membership::Profile> {
         let claims: Vec<_> = crate::fabric_membership::REQUIRED_MEMBERSHIP_NON_CLAIMS
             .iter()
             .map(|v| v.as_str().to_string())
@@ -191,6 +191,6 @@ impl MembershipSelection {
     }
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

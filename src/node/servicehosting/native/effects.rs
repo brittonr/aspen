@@ -3,7 +3,7 @@ where
     P: crate::fabric_execution::ExecutionFabricPort,
     J: crate::system_extension::NativeHostJournal,
 {
-    pub fn service(&self, member: &str) -> crate::error::Result<&crate::system_extension::Supervisor<P, J>> {
+    pub fn service(&self, member: &str) -> crate::failures::Result<&crate::system_extension::Supervisor<P, J>> {
         self.services.get(member).ok_or_else(|| super::super::invalid("unknown native hosted member"))
     }
 
@@ -11,7 +11,7 @@ where
         &mut self,
         member: &str,
         router: Box<dyn super::super::NativeEffectRouter>,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let instance = self.service(member)?.instance().map_err(super::supervisor_error)?;
         if instance.lifecycle.phase != crate::system_extension::LifecyclePhase::Running
             || !instance.is_accepting_ingress
@@ -30,7 +30,7 @@ where
         member: &str,
         ingress: &crate::system_extension::NativeIngressEnvelope,
         logical_tick: u64,
-    ) -> crate::error::Result<super::super::RuntimeDelivery> {
+    ) -> crate::failures::Result<super::super::RuntimeDelivery> {
         let service =
             self.services.get_mut(member).ok_or_else(|| super::super::invalid("unknown native hosted member"))?;
         let result = service.ingress(ingress, logical_tick).map_err(super::supervisor_error)?;
@@ -60,7 +60,7 @@ fn route<P, J>(
     router: &mut dyn super::super::NativeEffectRouter,
     receipt: &crate::system_extension::CallbackReceipt,
     logical_tick: u64,
-) -> crate::error::Result<super::super::NativeEffectDisposition>
+) -> crate::failures::Result<super::super::NativeEffectDisposition>
 where
     P: crate::fabric_execution::ExecutionFabricPort,
     J: crate::system_extension::NativeHostJournal,

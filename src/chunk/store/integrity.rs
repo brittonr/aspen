@@ -3,7 +3,7 @@
 pub(super) fn reconstruct_object(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     verify_manifest_chunks_into(root, manifest, &mut bytes)?;
     Ok(bytes)
@@ -12,7 +12,7 @@ pub(super) fn reconstruct_object(
 pub(super) fn verify_manifest_chunks(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut sink = Vec::new();
     verify_manifest_chunks_into(root, manifest, &mut sink)
 }
@@ -21,9 +21,9 @@ fn verify_manifest_chunks_into(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
     bytes: &mut impl crate::bounded::VecSink<u8>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let total_len = usize::try_from(manifest.total_len).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "chunk manifest total length is unsupported on this platform: {error}"
         ))
     })?;
@@ -43,12 +43,12 @@ fn verify_manifest_chunks_into(
         )?;
     }
     let actual_len = u64::try_from(bytes.item_count()).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "chunk manifest actual length is unsupported on this platform: {error}"
         ))
     })?;
     if actual_len != manifest.total_len {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk manifest total length mismatch: got {}, expected {}",
             actual_len, manifest.total_len
         )));
@@ -62,9 +62,11 @@ pub(super) fn verify_existing_chunk(
     chunk_ref: &str,
     length: u64,
     chunk_size: usize,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     verify_raw_chunk_bytes(bytes, chunk_ref, length, chunk_size).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("chunk store content path for {chunk_ref} is invalid: {error}"))
+        crate::failures::Failure::invalid_harness(format!(
+            "chunk store content path for {chunk_ref} is invalid: {error}"
+        ))
     })
 }
 
@@ -73,15 +75,15 @@ pub(super) fn verify_raw_chunk_bytes(
     chunk_ref: &str,
     length: u64,
     chunk_size: usize,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let actual_ref = crate::blocks::hash_chunk(bytes, chunk_size);
     if actual_ref != chunk_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk bytes hash mismatch: got {actual_ref}, expected {chunk_ref}"
         )));
     }
     if bytes.len() as u64 != length {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk bytes length {}, expected {length}",
             bytes.len()
         )));
@@ -94,5 +96,5 @@ pub(super) fn chunk_domain(chunk_size: usize) -> String {
 }
 
 pub(super) fn hash_blob_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }

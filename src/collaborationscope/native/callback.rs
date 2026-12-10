@@ -10,16 +10,16 @@ pub const COMMIT_INPUT_SCHEMA: &str = "molten.collaboration-scope.staged-command
 pub const COMMIT_OUTPUT_SCHEMA: &str = "molten.collaboration-scope.committed-command.v1";
 
 pub fn staged_command_value(command: &crate::fabric_consistency::raft::Command) -> preserves::IOValue {
-    crate::preserves_rail::record("collaboration-staged-command-v1", vec![
-        crate::preserves_rail::string(&command.request_ref),
-        crate::preserves_rail::string(&command.command_ref),
-        crate::preserves_rail::string(&command.command_schema_ref),
+    crate::codec::record("collaboration-staged-command-v1", vec![
+        crate::codec::string(&command.request_ref),
+        crate::codec::string(&command.command_ref),
+        crate::codec::string(&command.command_schema_ref),
     ])
 }
 
 pub fn parse_staged_command(
     value: &preserves::IOValue,
-) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
     let f = decode::fields(value, "collaboration-staged-command-v1", 3)?;
     let command = crate::fabric_consistency::raft::Command {
         request_ref: decode::string(&f[0])?,
@@ -27,7 +27,7 @@ pub fn parse_staged_command(
         command_schema_ref: decode::string(&f[2])?,
     };
     for reference in [&command.request_ref, &command.command_ref, &command.command_schema_ref] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     if command.command_schema_ref != command_schema_ref()? {
         return Err(denied(Denial::Domain));
@@ -38,12 +38,12 @@ pub fn parse_staged_command(
 // r[impl molten.collaboration_scope.versioned_extension]
 pub fn handle_callback(
     envelope: &crate::system_extension::DecodedCallbackEnvelope,
-) -> crate::error::Result<crate::system_extension::MaterializedCallbackOutcome> {
+) -> crate::failures::Result<crate::system_extension::MaterializedCallbackOutcome> {
     let mut bridge = bridge::HostState::observe(envelope)?;
     let mut effects = Vec::new();
     if envelope.invocation.callback == crate::system_extension::CallbackKind::Request {
         let payload = envelope.inputs.payload.as_ref().ok_or_else(|| denied(Denial::Missing))?;
-        let value = crate::preserves_rail::parse_canonical_bytes(&payload.bytes)?;
+        let value = crate::codec::parse_canonical_bytes(&payload.bytes)?;
         let command = parse_staged_command(&value)?;
         bridge.intent(&command)?;
         let target = crate::system_extension::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
@@ -77,9 +77,9 @@ pub fn handle_callback(
     })
 }
 
-fn materialized(value: &preserves::IOValue) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
-    let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+fn materialized(value: &preserves::IOValue) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
+    let bytes = crate::codec::canonical_bytes(value)?;
+    let value_ref = crate::codec::content_ref_from_bytes(&bytes);
     Ok(crate::system_extension::NativeCallbackValue { value_ref, bytes })
 }
 
@@ -105,7 +105,7 @@ impl CommitPort {
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
         command: &crate::fabric_consistency::raft::Command,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if binding.binding.key.port_id != COMMIT_PORT_ID
             || binding.binding.key.version != COMMIT_PORT_VERSION
             || effect.operation != COMMIT_OPERATION

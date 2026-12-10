@@ -14,7 +14,7 @@ struct LivePeerAdmissionValueInput<'a> {
 
 pub fn admit_control_live_peer(
     input: &super::offers::ControlLivePeerAdmitInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlLivePeerAdmission> {
+) -> crate::failures::Result<super::entitlements::ControlLivePeerAdmission> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::validate_node_id(input.peer_id)?;
@@ -23,7 +23,7 @@ pub fn admit_control_live_peer(
     super::storage::ensure_state_layout(&state_root)?;
     let ticket = super::issuance::parse_control_live_ticket(input.ticket_value)?;
     super::storage::import_artifact(&state_root, input.ticket_value)?;
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         &state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;
@@ -62,46 +62,44 @@ pub fn admit_control_live_peer(
 
 fn control_live_peer_admission_value(
     input: &LivePeerAdmissionValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
-    Ok(crate::preserves_rail::record("node-control-live-peer-admission-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("peer", vec![crate::preserves_rail::string(input.peer_id)]),
-        crate::preserves_rail::record("ticket", vec![crate::preserves_rail::string(&input.ticket.ticket_ref)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(&input.ticket.node_id)]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(&input.ticket.topic)]),
-        crate::preserves_rail::record("sequence", vec![crate::preserves_rail::string(
-            input.admission_sequence.to_string(),
-        )]),
-        crate::preserves_rail::record("expires-at", vec![super::fields::optional_string(
+    Ok(crate::codec::record("node-control-live-peer-admission-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("peer", vec![crate::codec::string(input.peer_id)]),
+        crate::codec::record("ticket", vec![crate::codec::string(&input.ticket.ticket_ref)]),
+        crate::codec::record("node", vec![crate::codec::string(&input.ticket.node_id)]),
+        crate::codec::record("topic", vec![crate::codec::string(&input.ticket.topic)]),
+        crate::codec::record("sequence", vec![crate::codec::string(input.admission_sequence.to_string())]),
+        crate::codec::record("expires-at", vec![super::fields::optional_string(
             input.expires_at.map(|value| value.to_string()).as_deref(),
         )]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::sequence(
-            input.policy_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("policy", vec![crate::codec::sequence(
+            input.policy_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::sequence(
-            input.evidence_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("ticket-bound"),
-                crate::preserves_rail::string(if input.decision == "pass" { "pass" } else { "fail" }),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("ticket-bound"),
+                crate::codec::string(if input.decision == "pass" { "pass" } else { "fail" }),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("peer-topic-bound"),
-                crate::preserves_rail::string(if input.decision == "pass" { "pass" } else { "fail" }),
+            crate::codec::record("check", vec![
+                crate::codec::string("peer-topic-bound"),
+                crate::codec::string(if input.decision == "pass" { "pass" } else { "fail" }),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bootstrap-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("bootstrap-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("authority-grant-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("authority-grant-still-required"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
@@ -109,17 +107,17 @@ fn control_live_peer_admission_value(
 
 pub fn parse_control_live_peer_admission(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::entitlements::ControlLivePeerAdmission> {
-    let fields = value
-        .collect_simple_record("node-control-live-peer-admission-v1", Some(12))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-live-peer-admission-v1 ...>"))?;
+) -> crate::failures::Result<super::entitlements::ControlLivePeerAdmission> {
+    let fields = value.collect_simple_record("node-control-live-peer-admission-v1", Some(12)).ok_or_else(|| {
+        crate::failures::Failure::invalid_harness("expected <node-control-live-peer-admission-v1 ...>")
+    })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA,
         "node control live peer admission",
     )?;
     Ok(super::entitlements::ControlLivePeerAdmission {
-        admission_ref: crate::preserves_rail::canonical_hash(value)?,
+        admission_ref: crate::codec::canonical_hash(value)?,
         decision: super::fields::record_string(&fields[1], "decision")?,
         peer_id: super::fields::record_string(&fields[2], "peer")?,
         ticket_ref: super::fields::record_ref_string(&fields[3], "ticket")?,

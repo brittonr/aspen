@@ -57,15 +57,15 @@ pub(super) fn encode(
 ) -> Result<super::ImportedGuest, super::ImportIssue> {
     let summary = crate::live_reliability::checker::canonical_value(&summary(expected, inputs, admitted))
         .map_err(|_| super::ImportIssue::Bounds)?;
-    let value = crate::preserves_rail::record(super::GUEST_RECEIPT_RECORD_LABEL, vec![summary, retained(inputs)]);
+    let value = crate::codec::record(super::GUEST_RECEIPT_RECORD_LABEL, vec![summary, retained(inputs)]);
     let packed = crate::codec::canonical_bytes(&value).map_err(|_| super::ImportIssue::Bounds)?;
     if u64::try_from(packed.len()).map_err(|_| super::ImportIssue::Bounds)? > super::MAX_GUEST_RECEIPT_BYTES {
         return Err(super::ImportIssue::Bounds);
     }
-    crate::preserves_rail::packed_bounds::preflight(&packed, crate::preserves_rail::packed_bounds::MAX_VALUE_TOKENS)
+    crate::codec::packed_bounds::preflight(&packed, crate::codec::packed_bounds::MAX_VALUE_TOKENS)
         .map_err(|_| super::ImportIssue::Bounds)?;
     Ok(super::ImportedGuest {
-        receipt_ref: crate::preserves_rail::content_ref_from_bytes(&packed),
+        receipt_ref: crate::codec::content_ref_from_bytes(&packed),
         value,
         status: super::replay::status(&admitted.bundle.verdict).into(),
         verdict: admitted.bundle.verdict.clone(),
@@ -76,8 +76,8 @@ pub(super) fn encode(
 
 fn optional(text: Option<&String>) -> preserves::IOValue {
     match text {
-        Some(text) => crate::preserves_rail::string(text),
-        None => crate::preserves_rail::record(ABSENT_LABEL, Vec::new()),
+        Some(text) => crate::codec::string(text),
+        None => crate::codec::record(ABSENT_LABEL, Vec::new()),
     }
 }
 
@@ -94,13 +94,13 @@ fn retained(inputs: &super::GuestInputs) -> preserves::IOValue {
         &inputs.bundle_signature,
         &inputs.sources,
     ] {
-        fields.push(crate::preserves_rail::string(text));
+        fields.push(crate::codec::string(text));
     }
     for role in super::INTERPRETED_ROLES {
         fields.push(optional(inputs.members.get(role)));
     }
     fields.push(optional(inputs.replay_verdict.as_ref()));
-    crate::preserves_rail::record(super::GUEST_INPUTS_RECORD_LABEL, fields)
+    crate::codec::record(super::GUEST_INPUTS_RECORD_LABEL, fields)
 }
 
 /// Recover the retained inputs of a stored guest-execution receipt for revalidation.

@@ -29,7 +29,7 @@ pub(super) fn run(
 }
 enum Action {
     Message(Option<super::Message>),
-    Event(crate::error::Result<crate::fabric_consistency::raft::ReplicaEvent>),
+    Event(crate::failures::Result<crate::fabric_consistency::raft::ReplicaEvent>),
 }
 async fn drive(
     runtime: &mut super::Driver,
@@ -82,9 +82,9 @@ async fn handle(runtime: &mut super::Driver, message: super::Message) {
     }
 }
 
-fn redacted_failure(error: crate::error::Failure) -> String {
+fn redacted_failure(error: crate::failures::Failure) -> String {
     match error {
-        crate::error::Failure::InvalidHarness(message)
+        crate::failures::Failure::InvalidHarness(message)
             if matches!(
                 message.as_str(),
                 "collaboration-scope/bound"
@@ -121,7 +121,7 @@ mod tests {
             "backend secret: private-token",
             "collaboration-scope/stale/private-token",
         ] {
-            let error = crate::error::Failure::invalid_harness(message);
+            let error = crate::failures::Failure::invalid_harness(message);
             let disclosed = super::redacted_failure(error);
             assert!(!disclosed.contains("private-token"));
             assert_ne!(disclosed, "collaboration-scope/stale");

@@ -2,7 +2,7 @@ use super::*;
 
 type Command = super::NixosVmCommand;
 pub(super) type FilePath = std::path::PathBuf;
-pub(super) type Outcome<T> = molten::error::Result<T>;
+pub(super) type Outcome<T> = molten::failures::Result<T>;
 
 pub(in super::super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -22,7 +22,7 @@ pub(in super::super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn run_topology(input: super::command::TopologyInput) -> Outcome<()> {
-    let value = molten::nixos_vm::topology_value(&molten::nixos_vm::NixosVmTopologyInput {
+    let value = molten::machine::topology_value(&molten::machine::NixosVmTopologyInput {
         nodes: &input.nodes,
         package_ref: &input.package_ref,
         package_path: &input.package_path,
@@ -30,7 +30,7 @@ fn run_topology(input: super::command::TopologyInput) -> Outcome<()> {
         nix_inputs: &input.nix_inputs,
         caveats: &input.caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -48,7 +48,7 @@ fn run_node(input: super::command::NodeInput) -> Outcome<()> {
     let shutdown_ref = super::io::optional_preserves_ref(input.shutdown.as_ref())?;
     let log_refs = super::io::raw_file_refs(&input.logs)?;
     let state_root_text = input.state_root.display().to_string();
-    let value = molten::nixos_vm::node_evidence_value(&molten::nixos_vm::NixosVmNodeEvidenceInput {
+    let value = molten::machine::node_evidence_value(&molten::machine::NixosVmNodeEvidenceInput {
         node: &input.node,
         state_root: &state_root_text,
         identity_receipt_ref: identity_ref.as_deref(),
@@ -59,7 +59,7 @@ fn run_node(input: super::command::NodeInput) -> Outcome<()> {
         shutdown_receipt_ref: shutdown_ref.as_deref(),
         log_refs: &log_refs,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -72,7 +72,7 @@ fn run_receipt(input: super::command::ReceiptInput) -> Outcome<()> {
     let topology_ref = super::io::preserves_file_ref(&input.topology)?;
     let node_evidence_refs = super::io::preserves_file_refs(&input.node_evidence)?;
     let log_refs = super::io::raw_file_refs(&input.logs)?;
-    let value = molten::nixos_vm::test_run_value(&molten::nixos_vm::NixosVmTestRunInput {
+    let value = molten::machine::test_run_value(&molten::machine::NixosVmTestRunInput {
         decision: &input.decision,
         topology_ref: &topology_ref,
         scenario: &input.scenario,
@@ -84,7 +84,7 @@ fn run_receipt(input: super::command::ReceiptInput) -> Outcome<()> {
         log_refs: &log_refs,
         caveats: &input.caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -100,7 +100,7 @@ fn run_validate(input: super::command::ValidateInput) -> Outcome<()> {
     let prod_soak = read_preserves_files(&input.prod_soak)?;
     let child_artifacts = read_preserves_files(&input.child_artifacts)?;
     let expected_child_receipts = parse_expected_child_receipts(&input.expected_child_receipts)?;
-    let validation = molten::nixos_vm::validate_nixos_vm_evidence(&molten::nixos_vm::NixosVmEvidenceInput {
+    let validation = molten::machine::validate_nixos_vm_evidence(&molten::machine::NixosVmEvidenceInput {
         topology_value: &topology,
         node_evidence_values: &node_evidence,
         test_run_value: &test_run,
@@ -124,7 +124,7 @@ fn run_validate(input: super::command::ValidateInput) -> Outcome<()> {
     if validation.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "nixos VM evidence validation denied: {}",
             validation.diagnostics.join(",")
         )))
@@ -135,16 +135,16 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
     let mut entries = Vec::with_capacity(input.artifacts.len() + input.logs.len());
     for artifact in &input.artifacts {
         let value = super::io::read_preserves_file(artifact)?;
-        let rendered = molten::preserves_rail::to_text(&value)?;
-        entries.push(molten::nixos_vm::VmEvidenceManifestEntry {
+        let rendered = molten::codec::to_text(&value)?;
+        entries.push(molten::machine::VmEvidenceManifestEntry {
             path: manifest_path(input.root.as_ref(), artifact),
             kind: super::io::kind(&rendered).to_string(),
-            content_ref: molten::preserves_rail::canonical_hash(&value)?,
+            content_ref: molten::codec::canonical_hash(&value)?,
             diagnostic_only: false,
         });
     }
     for log in &input.logs {
-        entries.push(molten::nixos_vm::VmEvidenceManifestEntry {
+        entries.push(molten::machine::VmEvidenceManifestEntry {
             path: manifest_path(input.root.as_ref(), log),
             kind: "log".to_string(),
             content_ref: super::io::raw_file_ref(log)?,
@@ -152,7 +152,7 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
         });
     }
     let required_artifacts = parse_required_artifacts(&input.required_artifacts)?;
-    let manifest = molten::nixos_vm::build_vm_evidence_manifest(&molten::nixos_vm::VmEvidenceManifestInput {
+    let manifest = molten::machine::build_vm_evidence_manifest(&molten::machine::VmEvidenceManifestInput {
         entries: &entries,
         required_artifacts: &required_artifacts,
         caveats: &input.caveats,
@@ -171,7 +171,7 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
     if manifest.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "nixos VM evidence manifest denied: {}",
             manifest.diagnostics.join(",")
         )))
@@ -181,7 +181,7 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
 fn run_fault_descriptor(input: super::command::FaultDescriptorInput) -> Outcome<()> {
     let topology_ref = super::io::preserves_file_ref(&input.topology)?;
     let preflight_refs = super::io::preserves_file_refs(&input.preflight)?;
-    let value = molten::nixos_vm::vm_fault_descriptor_value(&molten::nixos_vm::NixosVmFaultDescriptorInput {
+    let value = molten::machine::vm_fault_descriptor_value(&molten::machine::NixosVmFaultDescriptorInput {
         fault_id: &input.fault_id,
         topology_ref: &topology_ref,
         target_node: &input.target_node,
@@ -194,7 +194,7 @@ fn run_fault_descriptor(input: super::command::FaultDescriptorInput) -> Outcome<
         preflight_refs: &preflight_refs,
         caveats: &input.caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -210,7 +210,7 @@ fn run_fault_receipt(input: super::command::FaultReceiptInput) -> Outcome<()> {
     let child_refs = super::io::preserves_file_refs(&input.children)?;
     let post_fault_refs = super::io::preserves_file_refs(&input.post_fault)?;
     let log_refs = super::io::raw_file_refs(&input.logs)?;
-    let value = molten::nixos_vm::vm_fault_receipt_value(&molten::nixos_vm::NixosVmFaultReceiptInput {
+    let value = molten::machine::vm_fault_receipt_value(&molten::machine::NixosVmFaultReceiptInput {
         decision: &input.decision,
         descriptor_ref: &descriptor_ref,
         host_support: &input.host_support,
@@ -223,7 +223,7 @@ fn run_fault_receipt(input: super::command::FaultReceiptInput) -> Outcome<()> {
         log_refs: &log_refs,
         caveats: &input.caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -239,15 +239,14 @@ fn run_fault_validate(input: super::command::FaultValidateInput) -> Outcome<()> 
     let attempt = input.attempt_artifact.as_deref().map(super::io::read_preserves_file).transpose()?;
     let pre = input.pre_observation.as_deref().map(super::io::read_preserves_file).transpose()?;
     let post = input.post_observation.as_deref().map(super::io::read_preserves_file).transpose()?;
-    let validation =
-        molten::nixos_vm::validate_nixos_vm_fault_evidence(&molten::nixos_vm::NixosVmFaultEvidenceInput {
-            topology_value: &topology,
-            descriptor_values: &descriptors,
-            receipt_values: &receipts,
-            attempt_value: attempt.as_ref(),
-            pre_observation_value: pre.as_ref(),
-            post_observation_value: post.as_ref(),
-        })?;
+    let validation = molten::machine::validate_nixos_vm_fault_evidence(&molten::machine::NixosVmFaultEvidenceInput {
+        topology_value: &topology,
+        descriptor_values: &descriptors,
+        receipt_values: &receipts,
+        attempt_value: attempt.as_ref(),
+        pre_observation_value: pre.as_ref(),
+        post_observation_value: post.as_ref(),
+    })?;
     let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &validation.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -261,7 +260,7 @@ fn run_fault_validate(input: super::command::FaultValidateInput) -> Outcome<()> 
     if validation.decision == "pass" {
         Ok(())
     } else {
-        Err(molten::error::Failure::invalid_harness(format!(
+        Err(molten::failures::Failure::invalid_harness(format!(
             "nixos VM fault validation denied: {}",
             validation.diagnostics.join(",")
         )))

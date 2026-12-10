@@ -40,7 +40,7 @@ pub fn import_octet_artifacts_to_ledger(input: &OctetArtifactLedgerInput) -> Res
     ensure_count_at_most(values.len(), MAX_OCTET_IMPORTED_REFS, "octet imported artifacts")?;
     let mut imported_refs = Vec::with_capacity(values.len());
     for value in &values {
-        imported_refs.push(crate::ledger::import_artifact(&input.ledger_root, value)?.artifact_ref);
+        imported_refs.push(crate::journal::import_artifact(&input.ledger_root, value)?.artifact_ref);
     }
     push_check(&mut checks, "octet-ledger-imports", !imported_refs.is_empty());
     let decision = if checks.iter().all(|check| check.status == "pass") {

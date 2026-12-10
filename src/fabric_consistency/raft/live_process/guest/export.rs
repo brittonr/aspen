@@ -28,9 +28,9 @@ impl Exporter {
         input: &GuestInput,
         launch: &GuestLaunch,
         group: &crate::fabric_consistency::Group,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let plan = chaoscontrol_smr::admit_profile(&input.workload)
-            .map_err(|error| crate::error::Failure::invalid_harness(format!("guest workload profile: {error}")))?;
+            .map_err(|error| crate::failures::Failure::invalid_harness(format!("guest workload profile: {error}")))?;
         let conformance = ChaosControlConformanceProfile {
             chaoscontrol_profile_ref: plan.profile_ref.clone(),
             observation_mode: ChaosControlObservationMode::Lossless,
@@ -86,7 +86,7 @@ impl Exporter {
         applied_request_refs: &[String],
         observations: &[ReplicaEffectObservation],
         workload: &Workload,
-    ) -> crate::error::Result<Vec<GuestRecord>> {
+    ) -> crate::failures::Result<Vec<GuestRecord>> {
         let fresh = applied_request_refs.get(self.applied_seen..).unwrap_or_default();
         if fresh.is_empty() {
             return Ok(Vec::new());
@@ -104,7 +104,7 @@ impl Exporter {
         let mut records = Vec::with_capacity(fresh.len());
         for (offset, request_ref) in fresh.iter().enumerate() {
             let receipt = receipt_for(offset).ok_or_else(|| {
-                crate::error::Failure::invalid_harness("applied request has no matching application receipt")
+                crate::failures::Failure::invalid_harness("applied request has no matching application receipt")
             })?;
             let position = self.applied_seen + offset + 1;
             let prefix = applied_request_refs.get(..position).unwrap_or_default();
@@ -125,7 +125,7 @@ impl Exporter {
         applied_prefix: &[String],
         receipt_ref: String,
         workload: &Workload,
-    ) -> crate::error::Result<(u64, crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation)> {
+    ) -> crate::failures::Result<(u64, crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation)> {
         let command_ref = workload.command_ref(request_ref)?.to_string();
         let command_index = u64::try_from(position).map_err(|_| guest_error("command index does not fit u64"))?;
         let committed = CommittedApplyObservation {
@@ -147,7 +147,7 @@ impl Exporter {
         &mut self,
         command_index: u64,
         observation: &crate::fabric_consistency::chaoscontrol::ChaosControlChainObservation,
-    ) -> crate::error::Result<GuestRecord> {
+    ) -> crate::failures::Result<GuestRecord> {
         let context = wire::ProjectionContext {
             group_ref: self.group_ref.clone(),
             source_sequence: self.next_sequence,
@@ -169,32 +169,27 @@ impl Exporter {
     }
 }
 
-fn guest_error(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("guest export: {message}"))
+fn guest_error(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("guest export: {message}"))
 }
 
-fn labelled_ref(label: &'static str, index: u64) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![
-        crate::preserves_rail::u64_value(index),
-    ]))
+fn labelled_ref(label: &'static str, index: u64) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::u64_value(index)]))
 }
 
 /// Canonical bytes of one proposed command: request, command and schema identities.
-fn command_bytes(request_ref: &str, command_ref: &str, schema_ref: &str) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-        "molten-chaoscontrol-guest-command-v1",
-        vec![
-            crate::preserves_rail::string(request_ref),
-            crate::preserves_rail::string(command_ref),
-            crate::preserves_rail::string(schema_ref),
-        ],
-    ))
+fn command_bytes(request_ref: &str, command_ref: &str, schema_ref: &str) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("molten-chaoscontrol-guest-command-v1", vec![
+        crate::codec::string(request_ref),
+        crate::codec::string(command_ref),
+        crate::codec::string(schema_ref),
+    ]))
 }
 
 /// The live handler's state projection after exactly `applied` commands.
-fn application_state_ref(applied: &[String]) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-cluster-application-state-v1", vec![
-        crate::preserves_rail::sequence(applied.iter().map(crate::preserves_rail::string).collect()),
+fn application_state_ref(applied: &[String]) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("live-cluster-application-state-v1", vec![
+        crate::codec::sequence(applied.iter().map(crate::codec::string).collect()),
     ]))
 }
 

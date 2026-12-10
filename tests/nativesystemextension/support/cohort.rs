@@ -15,11 +15,11 @@ pub const EFFECT_PORT_VERSION: &str = "v1";
 pub const EFFECT_OPERATION: &str = "fixture-effect";
 /// The fixture's effect schema identities: BLAKE3 content refs of its schema labels.
 pub fn effect_input_schema() -> String {
-    molten::preserves_rail::content_ref_from_bytes(b"molten.fixture.native.effect-input.v1")
+    molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-input.v1")
 }
 
 pub fn effect_output_schema() -> String {
-    molten::preserves_rail::content_ref_from_bytes(b"molten.fixture.native.effect-output.v1")
+    molten::codec::content_ref_from_bytes(b"molten.fixture.native.effect-output.v1")
 }
 pub const EFFECT_OUTPUT_BYTES: &[u8] = b"fixture-native-effect-output-v2";
 pub const GENERATION: u64 = 1;
@@ -83,8 +83,8 @@ impl ExecutionOutputPublisher for Publisher {
         operation_ref: &str,
         stream: &RetainedStream,
     ) -> Result<PublishedStream, OutputPublicationError> {
-        let content_ref = molten::preserves_rail::content_ref_from_bytes(&stream.retained_bytes);
-        let receipt_ref = molten::preserves_rail::content_ref_from_bytes(
+        let content_ref = molten::codec::content_ref_from_bytes(&stream.retained_bytes);
+        let receipt_ref = molten::codec::content_ref_from_bytes(
             format!("{operation_ref}\0{}\0{content_ref}", stream.role).as_bytes(),
         );
         self.published.push(content_ref.clone());
@@ -116,7 +116,7 @@ impl FabricEffectPort for EffectPort {
             .routed
             .checked_add(1)
             .ok_or_else(|| FabricPortError::malformed("fixture effect count overflow"))?;
-        let output_ref = molten::preserves_rail::content_ref_from_bytes(EFFECT_OUTPUT_BYTES);
+        let output_ref = molten::codec::content_ref_from_bytes(EFFECT_OUTPUT_BYTES);
         Ok(PortEffectOutput {
             output_schema_ref: effect_output_schema(),
             output_ref: output_ref.clone(),
@@ -147,7 +147,7 @@ impl Cohort {
     pub fn new() -> TestResult<Self> {
         let executable_path = std::path::PathBuf::from(env!("CARGO_BIN_EXE_molten-native-extension-fixture"));
         let executable_bytes = std::fs::read(&executable_path).or_fail("read native fixture executable")?;
-        let executable_bytes_ref = molten::preserves_rail::content_ref_from_bytes(&executable_bytes);
+        let executable_bytes_ref = molten::codec::content_ref_from_bytes(&executable_bytes);
         let execution_profile = admit_profile(&execution_profile_descriptor()).or_fail("execution profile")?;
         let native_profile =
             admit_native_host_profile(&native_profile(&execution_profile)).or_fail("native host profile")?;
@@ -190,8 +190,8 @@ impl Cohort {
         stdout_max_bytes: u64,
     ) {
         let executable_bytes_ref = std::fs::read(&path).map_or_else(
-            |_| molten::preserves_rail::content_ref_from_bytes(b"missing-native-fixture"),
-            |bytes| molten::preserves_rail::content_ref_from_bytes(&bytes),
+            |_| molten::codec::content_ref_from_bytes(b"missing-native-fixture"),
+            |bytes| molten::codec::content_ref_from_bytes(&bytes),
         );
         self.executable.executable.executable_bytes_ref = executable_bytes_ref.clone();
         self.template.executable = self.executable.clone();
@@ -249,7 +249,7 @@ pub fn ingress(generation: u64, manifest_ref: &str) -> TestResult<NativeIngressE
         alpn: NATIVE_ALPN.to_string(),
         framing: NATIVE_FRAMING.to_string(),
         payload: NativeCallbackValue {
-            value_ref: molten::preserves_rail::content_ref_from_bytes(&payload),
+            value_ref: molten::codec::content_ref_from_bytes(&payload),
             bytes: payload,
         },
         accounted_bytes,

@@ -14,7 +14,7 @@ fn promise_state_predicate_enforces_terminal_and_causal_rules() {
     let pass = evaluate_promise_state_transition(&pending, &resolved);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let changed_terminal = RuntimePromiseState::broken("promise-1", "late failure", vec![cause_ref.clone()]);
     let terminal = evaluate_promise_state_transition(&resolved, &changed_terminal);
@@ -52,7 +52,7 @@ fn promise_pipeline_predicate_bounds_order_and_cleanup() {
     let pass = evaluate_promise_pipeline(&pipeline);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let over_bound = RuntimePromisePipelineState::new(pending, 1, vec![
         RuntimePromisePipelineEntry::new(2, target_a.clone(), "second"),
@@ -175,7 +175,7 @@ fn revocation_cleanup_predicate_denies_future_use_and_requires_cleanup() {
     let pass = evaluate_revocation_cleanup(&pass_state);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let denied_state = RuntimeRevocationCleanupState {
         revoked_refs: vec![revoked.clone()],

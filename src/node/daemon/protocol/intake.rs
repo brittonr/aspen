@@ -32,7 +32,7 @@ struct LiveWorkflowBundleImportReceiptValueInput<'a> {
 
 pub fn import_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleImport> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleImport> {
     super::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_live_workflow_bundle_with_root(&state_root, input)
@@ -41,7 +41,7 @@ pub fn import_control_live_workflow_bundle(
 pub(super) fn import_control_live_workflow_bundle_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleImport> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleImport> {
     super::storage::ensure_state_layout(state_root)?;
     if let Some(node) = input.expected_node {
         super::storage::validate_node_id(node)?;
@@ -89,7 +89,7 @@ pub(super) fn import_control_live_workflow_bundle_with_root(
         imported_refs: &parts.imported_refs,
         diagnostics: &diagnostics,
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleImport {
         bundle_ref: bundle.bundle_ref,
@@ -107,7 +107,7 @@ fn import_parts(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::bundling::ControlLiveWorkflowBundleImportInput<'_>,
     bundle: &super::artifacts::ControlLiveWorkflowBundle,
-) -> crate::error::Result<(ImportParts, Vec<String>)> {
+) -> crate::failures::Result<(ImportParts, Vec<String>)> {
     let mut diagnostics = Vec::new();
     let mut parts = ImportParts {
         imported_refs: Vec::with_capacity(bundle.receipt_values.len().saturating_add(5)),
@@ -158,57 +158,49 @@ fn import_parts(
 
 fn live_workflow_bundle_import_receipt_value(
     input: &LiveWorkflowBundleImportReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
     let binding_status = if input.decision == "pass" { "pass" } else { "fail" };
-    Ok(crate::preserves_rail::record("node-control-live-workflow-bundle-import-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("state-root", vec![crate::preserves_rail::string(
-            &super::storage::state_root_profile_ref(&())?,
+    Ok(crate::codec::record("node-control-live-workflow-bundle-import-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("state-root", vec![crate::codec::string(&super::storage::state_root_profile_ref(&())?)]),
+        crate::codec::record("bundle", vec![crate::codec::string(&input.bundle.bundle_ref)]),
+        crate::codec::record("ticket", vec![crate::codec::string(&input.bundle.ticket_ref)]),
+        crate::codec::record("peer-admission", vec![crate::codec::string(&input.bundle.peer_admission_ref)]),
+        crate::codec::record("authority-grant", vec![crate::codec::string(&input.bundle.authority_grant_ref)]),
+        crate::codec::record("ticket-import", vec![super::fields::optional_string(input.ticket_import_ref)]),
+        crate::codec::record("authority-import", vec![super::fields::optional_string(input.authority_import_ref)]),
+        crate::codec::record("imported", vec![crate::codec::sequence(
+            input.imported_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("bundle", vec![crate::preserves_rail::string(&input.bundle.bundle_ref)]),
-        crate::preserves_rail::record("ticket", vec![crate::preserves_rail::string(&input.bundle.ticket_ref)]),
-        crate::preserves_rail::record("peer-admission", vec![crate::preserves_rail::string(
-            &input.bundle.peer_admission_ref,
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("authority-grant", vec![crate::preserves_rail::string(
-            &input.bundle.authority_grant_ref,
-        )]),
-        crate::preserves_rail::record("ticket-import", vec![super::fields::optional_string(input.ticket_import_ref)]),
-        crate::preserves_rail::record("authority-import", vec![super::fields::optional_string(
-            input.authority_import_ref,
-        )]),
-        crate::preserves_rail::record("imported", vec![crate::preserves_rail::sequence(
-            input.imported_refs.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-kind-version"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-kind-version"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("ticket-admission-imported"),
-                crate::preserves_rail::string(binding_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("ticket-admission-imported"),
+                crate::codec::string(binding_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("authority-grant-imported"),
-                crate::preserves_rail::string(binding_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("authority-grant-imported"),
+                crate::codec::string(binding_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-receipt-imported"),
-                crate::preserves_rail::string(binding_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-receipt-imported"),
+                crate::codec::string(binding_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-import-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-import-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("provenance-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("provenance-still-required"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))

@@ -4,7 +4,7 @@ use super::support::clone_request;
 use super::support::digest;
 use super::support::fixture;
 use super::support::limits;
-use crate::error::Result;
+use crate::failures::Result;
 
 // r[verify molten.world_snapshot.cow]
 #[test]
@@ -85,10 +85,8 @@ fn vm_cohort_plan_ref_hashes_the_explicit_preserves_projection() {
         reservation.endpoints,
         reservation.in_flight,
     );
-    let bytes = crate::preserves_rail::canonical_bytes(
-        &crate::preserves_rail::parse_text(&projection).expect("plan projection text"),
-    )
-    .expect("canonical plan projection");
+    let bytes = crate::codec::canonical_bytes(&crate::codec::parse_text(&projection).expect("plan projection text"))
+        .expect("canonical plan projection");
     let mut hasher = blake3::Hasher::new_derive_key("onixresearch.molten.world-snapshot.vm-cohort-plan.v2");
     for part in [b"mechanism-plan".as_slice(), bytes.as_slice()] {
         hasher.update(&u64::try_from(part.len()).expect("bounded identity input").to_le_bytes());

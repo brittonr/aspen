@@ -131,14 +131,14 @@ fn denied_installs_and_facade_records_match_the_pre_extraction_shell() {
 // r[verify molten.runtime_patterns.sans_io_transition_outputs]
 #[test]
 fn sans_io_records_match_the_pre_extraction_shell() {
-    let sans = crate::sans_io_protocol::Input {
-        state: crate::sans_io_protocol::State {
+    let sans = crate::sans_io_protocol_core::Input {
+        state: crate::sans_io_protocol_core::State {
             protocol_id: "baseline".to_string(),
             phase: "active".to_string(),
             state_ref: test_ref("before"),
             sequence: 1,
         },
-        event: crate::sans_io_protocol::Event {
+        event: crate::sans_io_protocol_core::Event {
             event_kind: "message".to_string(),
             message_ref: test_ref("message"),
             freshness_ref: test_ref("fresh"),
@@ -148,7 +148,7 @@ fn sans_io_records_match_the_pre_extraction_shell() {
             requires_replay: false,
             malformed: false,
         },
-        facts: crate::sans_io_protocol::Facts {
+        facts: crate::sans_io_protocol_core::Facts {
             limit_profile_ref: test_ref("limits"),
             authority_refs: auth(),
             policy_refs: vec![test_ref("policy")],
@@ -157,20 +157,21 @@ fn sans_io_records_match_the_pre_extraction_shell() {
             effect_response_refs: Vec::new(),
         },
     };
-    let decided = crate::sans_io_protocol::evaluate_transition(&sans).expect("transition");
+    let decided = crate::sans_io_protocol_core::evaluate_transition(&sans).expect("transition");
     assert_eq!(decided.transition_ref, "blake3:9b235f94d213b6d7a507ea836396ed3e05498c211f193831af3d99b955c69903");
-    let drained = crate::sans_io_protocol::drain_shell_outputs_after_gates(&crate::sans_io_protocol::ShellDrainInput {
-        transition: decided.clone(),
-        transport_admission_refs: vec![test_ref("transport")],
-        authority_admission_refs: Vec::new(),
-        policy_admission_refs: Vec::new(),
-        resource_admission_refs: resources(),
-        replay_admission_refs: Vec::new(),
-        speculative_mutation_observed: false,
-    })
-    .expect("drain");
+    let drained =
+        crate::sans_io_protocol_core::drain_shell_outputs_after_gates(&crate::sans_io_protocol_core::ShellDrainInput {
+            transition: decided.clone(),
+            transport_admission_refs: vec![test_ref("transport")],
+            authority_admission_refs: Vec::new(),
+            policy_admission_refs: Vec::new(),
+            resource_admission_refs: resources(),
+            replay_admission_refs: Vec::new(),
+            speculative_mutation_observed: false,
+        })
+        .expect("drain");
     assert_eq!(drained.decision_ref, "blake3:712f38e704051b474edcfe60151d333564db060abff5bc6c7fdf090b60a6bccf");
-    let replay = crate::sans_io_protocol::replay_fixture_value(&sans, &decided, &drained).expect("replay");
+    let replay = crate::sans_io_protocol_core::replay_fixture_value(&sans, &decided, &drained).expect("replay");
     assert_eq!(
         molten_preserves_core::build::canonical_hash(&replay),
         "blake3:6f22a9ff6a0849ef490fe692f4567325fe7991c38db2998ac349e18f0ccc80b6"

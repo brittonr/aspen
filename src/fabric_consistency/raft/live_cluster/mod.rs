@@ -36,17 +36,16 @@ pub(super) struct ApplicationHandler {
 impl ApplicationHandler {
     /// Deterministic projection of the actual applied request sequence.
     pub(super) fn state_ref(&self) -> String {
-        let applied = self.applied_request_refs.iter().map(crate::preserves_rail::string).collect();
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "live-cluster-application-state-v1",
-            vec![crate::preserves_rail::sequence(applied)],
-        ))
+        let applied = self.applied_request_refs.iter().map(crate::codec::string).collect();
+        crate::codec::canonical_hash(&crate::codec::record("live-cluster-application-state-v1", vec![
+            crate::codec::sequence(applied),
+        ]))
         .expect("canonical live-cluster application state")
     }
 }
 
 impl CommittedBatchHandler for ApplicationHandler {
-    fn restore_snapshot(&mut self, snapshot: &SnapshotRestore) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, snapshot: &SnapshotRestore) -> crate::failures::Result<String> {
         self.restored_application_state_ref = Some(snapshot.application_state_ref.clone());
         if let Some(application) = &mut self.collaboration {
             return application.restore_snapshot(snapshot);
@@ -54,7 +53,7 @@ impl CommittedBatchHandler for ApplicationHandler {
         Ok(super::tests::test_ref("live-cluster-snapshot-restore"))
     }
 
-    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::failures::Result<String> {
         let request_refs = batch.commands.iter().map(|committed| committed.command.request_ref.clone());
         if let Some(application) = &mut self.collaboration {
             let receipt = application.apply_batch(batch)?;
@@ -172,13 +171,13 @@ fn assert_selected_evidence_and_readback(
     let health = node_a.service.aggregate_health_evidence().expect("aggregate health evidence");
     assert_eq!(health.status, "healthy");
     assert!(!health.production_admitted);
-    crate::preserves_rail::validate_content_ref(&health.evidence_ref).expect("aggregate health ref");
+    crate::codec::validate_content_ref(&health.evidence_ref).expect("aggregate health ref");
     let readback =
         crate::fabric_consistency::live_replica_readback(group, &node_a.service).expect("live operator readback");
     assert_eq!(readback.commit_index, FIRST_REQUEST_INDEX);
     assert!(!readback.production_admitted);
     assert!(readback.selected_evidence_refs.len() <= crate::fabric_consistency::MAX_OPERATOR_EVIDENCE_REFS);
-    crate::preserves_rail::validate_content_ref(&readback.readback_ref).expect("live operator readback ref");
+    crate::codec::validate_content_ref(&readback.readback_ref).expect("live operator readback ref");
     assert!(!node_a.service.ports().durability.adapter().state().durable_log.is_empty());
     assert!(!node_b.service.ports().durability.adapter().state().durable_log.is_empty());
     let node_c_snapshot_ref = &node_c.service.state().snapshot.as_ref().expect("node C snapshot").snapshot_ref;

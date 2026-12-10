@@ -1,7 +1,7 @@
 use molten_core::world_replay::*;
 
 use super::CanonicalWorldReplayRecord;
-use crate::error::Result;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayMemberPayload {

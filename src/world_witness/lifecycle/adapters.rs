@@ -9,11 +9,11 @@ const WALL_CLOCK_UNIT_BOUND: u64 = 1;
 
 /// Live wall clock admitted under the witness wall-clock profile. Every host clock read stays
 /// inside `fabric_time::LiveClockAdapter::observe_wall`.
-pub fn live_clock() -> crate::error::Result<crate::fabric_time::LiveClockAdapter> {
+pub fn live_clock() -> crate::failures::Result<crate::fabric_time::LiveClockAdapter> {
     let profile = crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
         schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: WALL_CLOCK_PROFILE_ID.to_string(),
-        profile_ref: crate::preserves_rail::content_ref_from_bytes(WALL_CLOCK_PROFILE_ID.as_bytes()),
+        profile_ref: crate::codec::content_ref_from_bytes(WALL_CLOCK_PROFILE_ID.as_bytes()),
         kind: crate::fabric_time::TimeProfileKind::Live,
         supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
         max_duration_ticks: WALL_CLOCK_MAX_TICKS,
@@ -37,7 +37,7 @@ pub fn live_clock() -> crate::error::Result<crate::fabric_time::LiveClockAdapter
 }
 
 impl crate::world_witness::WallClock for crate::fabric_time::LiveClockAdapter {
-    fn unix_seconds(&mut self) -> crate::error::Result<u64> {
+    fn unix_seconds(&mut self) -> crate::failures::Result<u64> {
         Ok(std::time::Duration::from_nanos(self.observe_wall()?.unix_nanos).as_secs())
     }
 }
@@ -49,7 +49,7 @@ pub struct LivePorts {
 }
 
 impl LivePorts {
-    pub fn new() -> crate::error::Result<Self> {
+    pub fn new() -> crate::failures::Result<Self> {
         Ok(Self {
             clock: live_clock()?,
             entropy: crate::fabric_time::OperatingSystemEntropySource,
@@ -58,7 +58,7 @@ impl LivePorts {
 }
 
 impl crate::world_witness::WallClock for LivePorts {
-    fn unix_seconds(&mut self) -> crate::error::Result<u64> {
+    fn unix_seconds(&mut self) -> crate::failures::Result<u64> {
         crate::world_witness::WallClock::unix_seconds(&mut self.clock)
     }
 }

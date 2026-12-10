@@ -28,9 +28,9 @@ pub struct Replay<'a> {
 
 /// Drives the production planner, transition laws, and recovery codec with explicit logical inputs.
 /// Signature faults must be denied by the real crypto adapter before an Inventory input can exist.
-pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::error::Result<preserves::IOValue> {
+pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::failures::Result<preserves::IOValue> {
     if inputs.len() > molten_core::federation::MAX_FEDERATION_ENTRIES {
-        return Err(crate::error::Failure::invalid_harness("federation replay exceeds event bound"));
+        return Err(crate::failures::Failure::invalid_harness("federation replay exceeds event bound"));
     }
     let mut events = Vec::with_capacity(inputs.len());
     for input in inputs {
@@ -55,21 +55,21 @@ pub fn replay(state: &mut Replay<'_>, inputs: Vec<Input>) -> crate::error::Resul
             Ok(detail) => ("accepted", detail),
             Err(detail) => ("denied", detail),
         };
-        events.push(crate::preserves_rail::record("federation-replay-event-v1", vec![
+        events.push(crate::codec::record("federation-replay-event-v1", vec![
             observation,
-            crate::preserves_rail::string(decision),
-            crate::preserves_rail::string(detail),
+            crate::codec::string(decision),
+            crate::codec::string(detail),
             match &state.session {
                 Some(session) => super::lifecycle::checkpoint::encode(session),
-                None => crate::preserves_rail::sequence(Vec::new()),
+                None => crate::codec::sequence(Vec::new()),
             },
             super::lifecycle::resources::encode(&state.resource_history)?,
         ]));
     }
-    Ok(crate::preserves_rail::record("federation-deterministic-trace-v1", vec![
-        crate::preserves_rail::u64_value(state.generation),
-        crate::preserves_rail::sequence(events),
-        crate::preserves_rail::string("same-core deterministic regression evidence; not live transport or authority"),
+    Ok(crate::codec::record("federation-deterministic-trace-v1", vec![
+        crate::codec::u64_value(state.generation),
+        crate::codec::sequence(events),
+        crate::codec::string("same-core deterministic regression evidence; not live transport or authority"),
     ]))
 }
 fn inventory(
@@ -136,15 +136,15 @@ fn transition(
 
 fn input_value(input: &Input) -> preserves::IOValue {
     match input {
-        Input::Inventory { record, now, requested } => crate::preserves_rail::record("inventory-input", vec![
-            crate::preserves_rail::string(&record.verification().outcome_ref),
-            crate::preserves_rail::u64_value(*now),
-            crate::preserves_rail::bool_value(*requested),
+        Input::Inventory { record, now, requested } => crate::codec::record("inventory-input", vec![
+            crate::codec::string(&record.verification().outcome_ref),
+            crate::codec::u64_value(*now),
+            crate::codec::bool_value(*requested),
         ]),
-        Input::Resume => crate::preserves_rail::record("resume-input", Vec::new()),
-        Input::Transition { event, generation, now } => crate::preserves_rail::record("transition-input", vec![
-            crate::preserves_rail::u64_value(*generation),
-            crate::preserves_rail::u64_value(*now),
+        Input::Resume => crate::codec::record("resume-input", Vec::new()),
+        Input::Transition { event, generation, now } => crate::codec::record("transition-input", vec![
+            crate::codec::u64_value(*generation),
+            crate::codec::u64_value(*now),
             event_value(event),
         ]),
     }
@@ -173,12 +173,12 @@ fn event_value(event: &molten_core::federation::SessionEvent) -> preserves::IOVa
             &prerequisites.import_ref,
         ]),
     };
-    crate::preserves_rail::record(
+    crate::codec::record(
         kind,
         references
             .into_iter()
             .map(|reference| {
-                crate::preserves_rail::string(if molten_core::federation::canonical_ref(reference) {
+                crate::codec::string(if molten_core::federation::canonical_ref(reference) {
                     reference
                 } else {
                     "invalid-reference"
@@ -194,7 +194,7 @@ pub fn compare_live_plan(
     record: &super::envelope::network::VerifiedRecord,
     now: u64,
     live: &molten_core::federation::Session,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let mut state = (*template).clone();
     let trace = replay(&mut state, vec![Input::Inventory {
         record: Box::new(record.clone()),
@@ -202,14 +202,16 @@ pub fn compare_live_plan(
         requested: true,
     }])?;
     if state.session.as_ref() != Some(live) {
-        return Err(crate::error::Failure::invalid_harness("live and deterministic federation session plans differ"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live and deterministic federation session plans differ",
+        ));
     }
     let status = super::lifecycle::status::session_value(live)?;
-    Ok(crate::preserves_rail::record("federation-live-plan-comparison-v1", vec![
-        crate::preserves_rail::string(&live.session_ref),
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&trace)?),
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&status)?),
-        crate::preserves_rail::string(
+    Ok(crate::codec::record("federation-live-plan-comparison-v1", vec![
+        crate::codec::string(&live.session_ref),
+        crate::codec::string(crate::codec::canonical_hash(&trace)?),
+        crate::codec::string(crate::codec::canonical_hash(&status)?),
+        crate::codec::string(
             "equal production plan/session/status projection; not content or import completion evidence",
         ),
     ]))
@@ -224,9 +226,9 @@ pub struct RecordedRun<'a> {
     pub live: molten_core::federation::Session,
 }
 
-pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::error::Result<preserves::IOValue> {
+pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::failures::Result<preserves::IOValue> {
     let invalid =
-        || crate::error::Failure::invalid_harness("recorded federation terminal trace differs from live effects");
+        || crate::failures::Failure::invalid_harness("recorded federation terminal trace differs from live effects");
     if run.live.phase != molten_core::federation::SessionPhase::Committed
         || run.events.is_empty()
         || run.events.len() >= molten_core::federation::MAX_FEDERATION_ENTRIES
@@ -265,7 +267,7 @@ pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::error::Result<preser
     }
     let status = super::lifecycle::status::session_value(state.session.as_ref().ok_or_else(invalid)?)?;
     let live_status = super::lifecycle::status::session_value(&run.live)?;
-    if crate::preserves_rail::canonical_bytes(&status)? != crate::preserves_rail::canonical_bytes(&live_status)? {
+    if crate::codec::canonical_bytes(&status)? != crate::codec::canonical_bytes(&live_status)? {
         return Err(invalid());
     }
     let terminal = state.session.clone();
@@ -276,11 +278,11 @@ pub fn compare_recorded_run(run: RecordedRun<'_>) -> crate::error::Result<preser
     {
         return Err(invalid());
     }
-    Ok(crate::preserves_rail::record("federation-recorded-terminal-comparison-v1", vec![
-        crate::preserves_rail::string(&run.live.session_ref),
+    Ok(crate::codec::record("federation-recorded-terminal-comparison-v1", vec![
+        crate::codec::string(&run.live.session_ref),
         trace,
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&status)?),
-        crate::preserves_rail::string(
+        crate::codec::string(crate::codec::canonical_hash(&status)?),
+        crate::codec::string(
             "recorded live effects replay identically; duplicate terminal commit denied without mutation",
         ),
     ]))

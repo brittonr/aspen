@@ -3,7 +3,7 @@ pub(super) fn validate(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     installation: &super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     identities(input, plan, installation, time)?;
     resources(input)
 }
@@ -13,9 +13,9 @@ fn identities(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     installation: &super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if !crate::fabric_consistency::raft::is_plan_production_denial(plan)?
-        || input.installation_ref != crate::preserves_rail::canonical_hash(&installation.status_value())?
+        || input.installation_ref != crate::codec::canonical_hash(&installation.status_value())?
         || !input.group.policy_refs.contains(&input.policy_ref)
         || input.resource_ref != input.group.resource_profile_ref
         || input.replica.timer_profile_ref != time.profile_ref
@@ -41,9 +41,9 @@ fn identities(
     Ok(())
 }
 
-fn resources(input: &super::Input) -> crate::error::Result<()> {
+fn resources(input: &super::Input) -> crate::failures::Result<()> {
     for reference in [&input.handler_ref, &input.session_ref, &input.time.capability_ref] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     crate::local_store::Locator::parse(&input.raft_store.storage_namespace)?;
     crate::local_store::Locator::parse(&input.scope_store.storage_namespace)?;
@@ -55,8 +55,8 @@ fn resources(input: &super::Input) -> crate::error::Result<()> {
         if genesis.consistency_epoch == 0 {
             return Err(super::codec::invalid("empty genesis requires explicit admitted currentness"));
         }
-        crate::preserves_rail::validate_content_ref(&genesis.revocation_ref)?;
-        crate::preserves_rail::validate_content_ref(&genesis.observation_ref)?;
+        crate::codec::validate_content_ref(&genesis.revocation_ref)?;
+        crate::codec::validate_content_ref(&genesis.observation_ref)?;
     }
     Ok(())
 }
@@ -65,7 +65,7 @@ pub(super) fn host<E: crate::system_extension::SystemExtensionExecutor>(
     input: &super::Input,
     host: &crate::system_extension::Dispatcher<E>,
     time: &crate::fabric_time::AdmittedTimeProfile,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let manifest = host.manifest().manifest();
     if input.group.max_command_bytes > manifest.resources.max_inflight_bytes {
         return Err(super::codec::invalid("group command bytes exceed installed resources"));
@@ -85,7 +85,7 @@ pub(super) fn host<E: crate::system_extension::SystemExtensionExecutor>(
 fn measured_bindings<E: crate::system_extension::SystemExtensionExecutor>(
     input: &super::Input,
     host: &crate::system_extension::Dispatcher<E>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if input.bindings.len() != crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS.len() {
         return Err(super::codec::invalid("exactly seven measured fabric bindings required"));
     }
@@ -112,7 +112,10 @@ fn measured_bindings<E: crate::system_extension::SystemExtensionExecutor>(
     Ok(())
 }
 
-fn adapter_profiles(input: &super::Input, time: &crate::fabric_time::AdmittedTimeProfile) -> crate::error::Result<()> {
+fn adapter_profiles(
+    input: &super::Input,
+    time: &crate::fabric_time::AdmittedTimeProfile,
+) -> crate::failures::Result<()> {
     for (port_id, profile_id) in [
         (crate::fabric_transport::FABRIC_TRANSPORT_PORT_ID, &input.transport.profile.profile_id),
         (crate::fabric_durability::FABRIC_DURABLE_LOG_PORT_ID, &input.raft_store.profile.profile_id),

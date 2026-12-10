@@ -1,4 +1,4 @@
-//! Local artifact catalog (`molten_catalog_upgrades_core::catalog`): query, result, receipt,
+//! Local artifact catalog (`molten_catalog_upgrades_core::inventory`): query, result, receipt,
 //! summary, view, short-id and chunk-store values; filter validation and matching; receipt
 //! parsing and operator summaries; the classification labels of artifacts whose parsers are
 //! kernel-reachable; and the read-only agent console ([`console`]): request, response and receipt

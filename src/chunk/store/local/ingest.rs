@@ -16,7 +16,7 @@ pub fn put_bytes(
     object_kind: &str,
     bytes: &[u8],
     chunk_size: u64,
-) -> crate::error::Result<crate::blocks::ChunkPut> {
+) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     put_bytes_with_root(&root, object_kind, bytes, chunk_size)
 }
@@ -26,10 +26,10 @@ pub fn put_bytes_with_root(
     object_kind: &str,
     bytes: &[u8],
     chunk_size: u64,
-) -> crate::error::Result<crate::blocks::ChunkPut> {
-    let metadata = crate::preserves_rail::record("chunk-metadata-v1", vec![
-        crate::preserves_rail::record("object-kind", vec![crate::preserves_rail::string(object_kind)]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::string("public-local-fixture")]),
+) -> crate::failures::Result<crate::blocks::ChunkPut> {
+    let metadata = crate::codec::record("chunk-metadata-v1", vec![
+        crate::codec::record("object-kind", vec![crate::codec::string(object_kind)]),
+        crate::codec::record("policy", vec![crate::codec::string("public-local-fixture")]),
     ]);
     put_bytes_with_transforms_root(&CapabilityPutBytesWithTransformsInput {
         root,
@@ -44,7 +44,7 @@ pub fn put_bytes_with_root(
 
 pub fn put_bytes_with_metadata(
     input: &crate::blocks::PutBytesWithMetadataInput<'_>,
-) -> crate::error::Result<crate::blocks::ChunkPut> {
+) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let root = crate::blocks::open_capability_chunk_root(input.root)?;
     put_bytes_with_transforms_root(&CapabilityPutBytesWithTransformsInput {
         root: &root,
@@ -64,7 +64,7 @@ struct Ready {
 
 pub fn put_bytes_with_transforms(
     input: &crate::blocks::PutBytesWithTransformsInput<'_>,
-) -> crate::error::Result<crate::blocks::ChunkPut> {
+) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let root = crate::blocks::open_capability_chunk_root(input.root)?;
     put_bytes_with_transforms_root(&CapabilityPutBytesWithTransformsInput {
         root: &root,
@@ -79,7 +79,7 @@ pub fn put_bytes_with_transforms(
 
 fn put_bytes_with_transforms_root(
     input: &CapabilityPutBytesWithTransformsInput<'_>,
-) -> crate::error::Result<crate::blocks::ChunkPut> {
+) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let ready = prepare_put(input)?;
     let written =
         crate::blocks::local::writer::write_put_parts(input.root, input.bytes, ready.chunk_size, input.transforms)?;
@@ -96,21 +96,21 @@ fn put_bytes_with_transforms_root(
     })
 }
 
-fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::error::Result<Ready> {
+fn prepare_put(input: &CapabilityPutBytesWithTransformsInput<'_>) -> crate::failures::Result<Ready> {
     crate::blocks::layout::ensure_dirs(input.root)?;
     if input.object_kind.is_empty() {
         record_put_denial(input.root, "chunk store object kind must not be empty", vec![
             ("object-kind", "fail"),
             ("denial-receipt", "pass"),
         ])?;
-        return Err(crate::error::Failure::invalid_harness("chunk store object kind must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("chunk store object kind must not be empty"));
     }
     if input.chunk_size == 0 {
         record_put_denial(input.root, "fixed_v1 chunk size must be non-zero", vec![
             ("chunk-size", "fail"),
             ("denial-receipt", "pass"),
         ])?;
-        return Err(crate::error::Failure::invalid_harness("fixed_v1 chunk size must be non-zero"));
+        return Err(crate::failures::Failure::invalid_harness("fixed_v1 chunk size must be non-zero"));
     }
     let chunk_size = match crate::blocks::limits::chunk_size_to_usize(input.chunk_size, "fixed_v1 chunk size") {
         Ok(chunk_size) => chunk_size,
@@ -148,7 +148,7 @@ fn record_put_denial(
     root: &crate::blocks::CapabilityChunkRoot,
     reason: impl Into<String>,
     checks: Vec<(&str, &str)>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let receipt_value =
         crate::blocks::wire::outcome::denial_receipt_value("manifest-create", None, &[], reason, checks);
     crate::blocks::registry::receipt(root, &receipt_value)
@@ -158,17 +158,17 @@ fn record_put_denial(
 fn store_metadata(
     root: &crate::blocks::CapabilityChunkRoot,
     metadata: &preserves::IOValue,
-) -> crate::error::Result<String> {
-    let metadata_ref = crate::preserves_rail::canonical_hash(metadata)?;
+) -> crate::failures::Result<String> {
+    let metadata_ref = crate::codec::canonical_hash(metadata)?;
     crate::blocks::layout::write_immutable_bytes(
         &crate::blocks::layout::ImmutableWrite {
             root,
             receipt_root: root,
             path: &crate::blocks::layout::metadata_path(&metadata_ref)?,
-            bytes: &crate::preserves_rail::canonical_bytes(metadata)?,
+            bytes: &crate::codec::canonical_bytes(metadata)?,
             expected_ref: &metadata_ref,
         },
-        crate::preserves_rail::parse_canonical_bytes,
+        crate::codec::parse_canonical_bytes,
     )?;
     Ok(metadata_ref)
 }

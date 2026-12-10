@@ -1,4 +1,4 @@
-pub(super) fn identity(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Identity {
         shape,
         schema_ref,
@@ -11,7 +11,7 @@ pub(super) fn identity(command: super::Command) -> molten::error::Result<()> {
         return dispatch_mismatch("identity");
     };
     let shape = super::io::read_preserves_file(&shape)?;
-    let value = molten::schema_identity::identity_value(&molten::schema_identity::IdentityInput {
+    let value = molten::descriptor::identity_value(&molten::descriptor::IdentityInput {
         mode,
         schema_ref,
         shape,
@@ -20,10 +20,10 @@ pub(super) fn identity(command: super::Command) -> molten::error::Result<()> {
         policy_refs: vec![super::io::local_ref("policy", "identity")?],
         evidence_refs: vec![super::io::local_ref("evidence", "identity")?],
     })?;
-    let identity = molten::schema_identity::parse_identity(&value)?;
-    let receipt = molten::schema_identity::compatibility_receipt_value(
+    let identity = molten::descriptor::parse_identity(&value)?;
+    let receipt = molten::descriptor::compatibility_receipt_value(
         "fingerprint",
-        &molten::schema_identity::compatibility_decision_value(&molten::schema_identity::CompatibilityInput {
+        &molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
             expected: identity.clone(),
             actual: identity.clone(),
             alias: None,
@@ -33,7 +33,7 @@ pub(super) fn identity(command: super::Command) -> molten::error::Result<()> {
             deny_by_policy: false,
         })?,
     )?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    super::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     println!(
         "schema identity ok identity={} schema={} fingerprint={} out={}",
@@ -45,7 +45,7 @@ pub(super) fn identity(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn alias(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn alias(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Alias {
         from_ref,
         to_ref,
@@ -56,28 +56,27 @@ pub(super) fn alias(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("alias");
     };
-    let value = molten::schema_identity::alias_value(&molten::schema_identity::AliasInput {
+    let value = molten::descriptor::alias_value(&molten::descriptor::AliasInput {
         from_schema_ref: from_ref,
         to_schema_ref: to_ref,
         scope,
         policy_refs: vec![super::io::local_ref("policy", "alias")?],
         evidence_refs: vec![super::io::local_ref("evidence", "alias")?],
     })?;
-    let alias = molten::schema_identity::parse_alias(&value)?;
+    let alias = molten::descriptor::parse_alias(&value)?;
     let expected = local_unique_schema_identity(&alias.to_schema_ref)?;
     let actual = local_unique_schema_identity(&alias.from_schema_ref)?;
-    let compatibility =
-        molten::schema_identity::compatibility_decision_value(&molten::schema_identity::CompatibilityInput {
-            expected,
-            actual,
-            alias: Some(alias.clone()),
-            migration_ref: None,
-            policy_refs: alias.policy_refs.clone(),
-            evidence_refs: alias.evidence_refs.clone(),
-            deny_by_policy: false,
-        })?;
-    let receipt = molten::schema_identity::compatibility_receipt_value("alias-admit", &compatibility)?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    let compatibility = molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
+        expected,
+        actual,
+        alias: Some(alias.clone()),
+        migration_ref: None,
+        policy_refs: alias.policy_refs.clone(),
+        evidence_refs: alias.evidence_refs.clone(),
+        deny_by_policy: false,
+    })?;
+    let receipt = molten::descriptor::compatibility_receipt_value("alias-admit", &compatibility)?;
+    super::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     println!(
         "schema alias ok alias={} from={} to={} out={}",
@@ -89,7 +88,7 @@ pub(super) fn alias(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn compat(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Compat {
         expected_identity,
         actual_identity,
@@ -101,48 +100,47 @@ pub(super) fn compat(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("compat");
     };
-    let expected = molten::schema_identity::parse_identity(&super::io::read_preserves_file(&expected_identity)?)?;
-    let actual = molten::schema_identity::parse_identity(&super::io::read_preserves_file(&actual_identity)?)?;
+    let expected = molten::descriptor::parse_identity(&super::io::read_preserves_file(&expected_identity)?)?;
+    let actual = molten::descriptor::parse_identity(&super::io::read_preserves_file(&actual_identity)?)?;
     let alias = alias
         .as_ref()
-        .map(|path| super::io::read_preserves_file(path).and_then(|value| molten::schema_identity::parse_alias(&value)))
+        .map(|path| super::io::read_preserves_file(path).and_then(|value| molten::descriptor::parse_alias(&value)))
         .transpose()?;
-    let compatibility =
-        molten::schema_identity::compatibility_decision_value(&molten::schema_identity::CompatibilityInput {
-            expected,
-            actual,
-            alias,
-            migration_ref,
-            policy_refs: vec![super::io::local_ref("policy", "compat")?],
-            evidence_refs: vec![super::io::local_ref("evidence", "compat")?],
-            deny_by_policy: false,
-        })?;
-    let parsed = molten::schema_identity::parse_compatibility(&compatibility)?;
-    let receipt = molten::schema_identity::compatibility_receipt_value("compatibility", &compatibility)?;
+    let compatibility = molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
+        expected,
+        actual,
+        alias,
+        migration_ref,
+        policy_refs: vec![super::io::local_ref("policy", "compat")?],
+        evidence_refs: vec![super::io::local_ref("evidence", "compat")?],
+        deny_by_policy: false,
+    })?;
+    let parsed = molten::descriptor::parse_compatibility(&compatibility)?;
+    let receipt = molten::descriptor::compatibility_receipt_value("compatibility", &compatibility)?;
     if let Some(path) = out.as_ref() {
-        super::io::write_file(path, &molten::preserves_rail::to_text(&compatibility)?)?;
+        super::io::write_file(path, &molten::codec::to_text(&compatibility)?)?;
     } else {
-        println!("{}", molten::preserves_rail::to_text(&compatibility)?);
+        println!("{}", molten::codec::to_text(&compatibility)?);
     }
     super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     eprintln!("schema compat ok decision={} compatibility={}", parsed.decision, parsed.compatibility_ref);
     Ok(())
 }
 
-pub(super) fn search_fingerprint(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn search_fingerprint(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::SearchFingerprint { registry, fingerprint } = command else {
         return dispatch_mismatch("search-fingerprint");
     };
-    for identity in molten::schema_identity::search_registry_by_fingerprint(&registry, &fingerprint)? {
+    for identity in molten::descriptor::search_registry_by_fingerprint(&registry, &fingerprint)? {
         println!("{} {} {}", identity.identity_ref, identity.schema_ref, identity.mode);
     }
     Ok(())
 }
 
-fn local_unique_schema_identity(schema_ref: &str) -> molten::error::Result<molten::schema_identity::Identity> {
-    let shape = molten::preserves_rail::record("shape", vec![molten::preserves_rail::string("any-preserves")]);
-    let value = molten::schema_identity::identity_value(&molten::schema_identity::IdentityInput {
-        mode: molten::schema_identity::MODE_UNIQUE.to_string(),
+fn local_unique_schema_identity(schema_ref: &str) -> molten::failures::Result<molten::descriptor::Identity> {
+    let shape = molten::codec::record("shape", vec![molten::codec::string("any-preserves")]);
+    let value = molten::descriptor::identity_value(&molten::descriptor::IdentityInput {
+        mode: molten::descriptor::MODE_UNIQUE.to_string(),
         schema_ref: schema_ref.to_string(),
         shape,
         brand_ref: None,
@@ -150,9 +148,9 @@ fn local_unique_schema_identity(schema_ref: &str) -> molten::error::Result<molte
         policy_refs: vec![super::io::local_ref("policy", schema_ref)?],
         evidence_refs: vec![super::io::local_ref("evidence", schema_ref)?],
     })?;
-    molten::schema_identity::parse_identity(&value)
+    molten::descriptor::parse_identity(&value)
 }
 
-fn dispatch_mismatch(command: &str) -> molten::error::Result<()> {
-    Err(molten::error::Failure::invalid_harness(format!("schema {command} dispatch mismatch")))
+fn dispatch_mismatch(command: &str) -> molten::failures::Result<()> {
+    Err(molten::failures::Failure::invalid_harness(format!("schema {command} dispatch mismatch")))
 }

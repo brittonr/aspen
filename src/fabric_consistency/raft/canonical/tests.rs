@@ -140,7 +140,7 @@ fn assert_roundtrip(envelope: &ReplicaMessageEnvelope) {
     let parsed = parse_replica_message(&first.bytes).expect("strict canonical parse");
     assert_eq!(first, second);
     assert_eq!(&parsed, envelope);
-    assert_eq!(first.envelope_ref, crate::preserves_rail::content_ref_from_bytes(&first.bytes));
+    assert_eq!(first.envelope_ref, crate::codec::content_ref_from_bytes(&first.bytes));
 }
 
 #[test]

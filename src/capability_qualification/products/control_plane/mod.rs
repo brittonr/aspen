@@ -34,7 +34,7 @@ const OUTSIDER: &str = "node-outsider";
 pub(super) fn run(
     scenario: super::super::Scenario,
     launcher: &super::peer::Launcher,
-) -> crate::error::Result<super::Evidence> {
+) -> crate::failures::Result<super::Evidence> {
     match scenario {
         super::super::Scenario::RaftFailoverCommitSurvives => {
             with_run_directory("raft-failover", |directory| scenarios::failover_commit_survives(launcher, directory))
@@ -72,7 +72,7 @@ pub(super) fn run(
 }
 
 /// Peer entry for `raft-fresh-<node>` and `raft-recover-<node>` roles.
-pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate::error::Result<()>> {
+pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate::failures::Result<()>> {
     let role = role.strip_prefix(ROLE_PREFIX)?;
     let (mode, node) = if let Some(node) = role.strip_prefix(FRESH_ROLE) {
         (replica::Mode::Fresh, node)
@@ -89,18 +89,18 @@ pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate:
 
 fn with_run_directory(
     label: &str,
-    scenario: impl FnOnce(&std::path::Path) -> crate::error::Result<super::Evidence>,
-) -> crate::error::Result<super::Evidence> {
+    scenario: impl FnOnce(&std::path::Path) -> crate::failures::Result<super::Evidence>,
+) -> crate::failures::Result<super::Evidence> {
     let scratch = super::scratch(label)?;
     scenario(scratch.path()).map_err(|error| diagnose(error, scratch.path()))
 }
 
 #[cfg(test)]
-fn diagnose(error: crate::error::Failure, directory: &std::path::Path) -> crate::error::Failure {
+fn diagnose(error: crate::failures::Failure, directory: &std::path::Path) -> crate::failures::Failure {
     tests::with_peer_logs(error, directory)
 }
 
 #[cfg(not(test))]
-const fn diagnose(error: crate::error::Failure, _directory: &std::path::Path) -> crate::error::Failure {
+const fn diagnose(error: crate::failures::Failure, _directory: &std::path::Path) -> crate::failures::Failure {
     error
 }

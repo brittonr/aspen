@@ -6,7 +6,7 @@ pub struct Executor {
 /// Creates an absent host only; the owner must activate or restore before service startup.
 pub fn create_host(
     manifest: &crate::mesh::admission::Manifest,
-) -> crate::error::Result<crate::system_extension::Dispatcher<Executor>> {
+) -> crate::failures::Result<crate::system_extension::Dispatcher<Executor>> {
     crate::system_extension::Dispatcher::new(manifest.extension().clone(), Executor {
         pending: None,
         state_ref: manifest.manifest_ref().to_string(),
@@ -35,13 +35,13 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
             effect.incarnation = invocation.incarnation;
             effects.push(effect);
         }
-        let value = crate::preserves_rail::record("federation-callback-state-v1", vec![
-            crate::preserves_rail::string(&self.state_ref),
-            crate::preserves_rail::u64_value(invocation.generation.get()),
-            crate::preserves_rail::u64_value(invocation.incarnation.get()),
-            crate::preserves_rail::u64_value(invocation.sequence),
+        let value = crate::codec::record("federation-callback-state-v1", vec![
+            crate::codec::string(&self.state_ref),
+            crate::codec::u64_value(invocation.generation.get()),
+            crate::codec::u64_value(invocation.incarnation.get()),
+            crate::codec::u64_value(invocation.sequence),
         ]);
-        let state_ref = crate::preserves_rail::canonical_hash(&value).map_err(|error| error.to_string())?;
+        let state_ref = crate::codec::canonical_hash(&value).map_err(|error| error.to_string())?;
         Ok(crate::system_extension::CallbackOutcome {
             output_refs: Vec::new(),
             effects,

@@ -3,7 +3,7 @@
 
 use super::scaffold::*;
 use super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn candidate_explain_lists_known_gc_evidence() {
@@ -67,7 +67,7 @@ fn assert_tampered_bundle_denied(bundle_dir: &std::path::Path, plan_ref: &str) {
     let materialization_receipt = crate::materialization::parse_receipt(&materialization_receipt_value)
         .expect("parse candidate materialization receipt");
     assert!(materialization_receipt.valid());
-    write_store_value(&materialization_receipt_path, &crate::preserves_rail::record("tampered", Vec::new()))
+    write_store_value(&materialization_receipt_path, &crate::codec::record("tampered", Vec::new()))
         .expect("tamper candidate materialization receipt");
     let invalid_receipt = verify_candidate_bundle(CandidateBundleVerifyInput { bundle_dir })
         .expect("verify invalid candidate materialization receipt");
@@ -81,11 +81,8 @@ fn assert_tampered_bundle_denied(bundle_dir: &std::path::Path, plan_ref: &str) {
     write_store_value(&materialization_receipt_path, &materialization_receipt_value)
         .expect("restore candidate materialization receipt");
     let tampered_path = bundle_dir.join("artifacts/gc-plans").join(format!("{}.preserves", ref_file_name(plan_ref)));
-    write_store_value(
-        &tampered_path,
-        &crate::preserves_rail::record("tampered", vec![crate::preserves_rail::string("plan")]),
-    )
-    .expect("tamper bundle plan");
+    write_store_value(&tampered_path, &crate::codec::record("tampered", vec![crate::codec::string("plan")]))
+        .expect("tamper bundle plan");
     let tampered = verify_candidate_bundle(CandidateBundleVerifyInput { bundle_dir })
         .expect("verify tampered retention candidate bundle");
     assert_eq!(tampered.decision, "deny");

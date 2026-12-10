@@ -1,7 +1,7 @@
 use super::*;
 
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn registry_search_finds_matching_fingerprints() {
     let root = temp_dir("schema-registry");
     let shape = parse_text(r#"<shape "string">"#).expect("shape");
     let identity = identity(MODE_STRUCTURAL, "search", &shape, None);
-    let installed = crate::artifacts::install_artifact(&root, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
         kind: "schema-identity".to_string(),
         payload: identity.value.clone(),
         schema_refs: vec![identity.schema_ref.clone()],
@@ -174,7 +174,7 @@ fn registry_search_finds_matching_fingerprints() {
     })
     .expect("install identity");
     assert_eq!(installed.decision, "deny", "identity depends on schema ref not installed yet");
-    let schema_artifact = crate::artifacts::install_artifact(&root, &crate::artifacts::ArtifactInstallInput {
+    let schema_artifact = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
         kind: "schema".to_string(),
         payload: record("schema-source", vec![string("search")]),
         schema_refs: Vec::new(),
@@ -187,7 +187,7 @@ fn registry_search_finds_matching_fingerprints() {
     })
     .expect("install schema");
     let identity = identity_with_schema(MODE_STRUCTURAL, &schema_artifact.artifact_ref, &shape, None);
-    let installed = crate::artifacts::install_artifact(&root, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
         kind: "schema-identity".to_string(),
         payload: identity.value.clone(),
         schema_refs: vec![identity.schema_ref.clone()],

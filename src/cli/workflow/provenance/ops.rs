@@ -1,6 +1,6 @@
 type Command = super::ProvenanceCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -30,7 +30,7 @@ fn build_record(command: Command) -> Outcome<()> {
         return Err(wrong_handler("build-record"));
     };
     let build_params = super::input::parse_build_params(&build_params)?;
-    let value = molten::provenance::build_record_value(&molten::provenance::BuildRecordInput {
+    let value = molten::lineage_meta::build_record_value(&molten::lineage_meta::BuildRecordInput {
         expected_artifact_ref: &expected_artifact_ref,
         source_refs: &source_refs,
         dependency_closure_ref: &dependency_closure_ref,
@@ -41,7 +41,7 @@ fn build_record(command: Command) -> Outcome<()> {
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -61,7 +61,7 @@ fn verify_build(command: Command) -> Outcome<()> {
         return Err(wrong_handler("verify-build"));
     };
     let build_record_value = super::io::read_preserves_file(&build_record)?;
-    let verification = molten::provenance::verify_build(&molten::provenance::BuildVerificationInput {
+    let verification = molten::lineage_meta::verify_build(&molten::lineage_meta::BuildVerificationInput {
         build_record_value: &build_record_value,
         actual_artifact_ref: &actual_artifact_ref,
         prior_diagnostics: &prior_diagnostics,
@@ -99,7 +99,7 @@ fn record(command: Command) -> Outcome<()> {
     else {
         return Err(wrong_handler("record"));
     };
-    let value = molten::provenance::record_value(&molten::provenance::RecordInput {
+    let value = molten::lineage_meta::record_value(&molten::lineage_meta::RecordInput {
         artifact_ref: &artifact_ref,
         trust_state: &trust_state,
         source_refs: &source_refs,
@@ -112,7 +112,7 @@ fn record(command: Command) -> Outcome<()> {
         policy_refs: &policy_refs,
         build_record_refs: &build_record_refs,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -122,8 +122,8 @@ fn record(command: Command) -> Outcome<()> {
 }
 
 fn fixture(artifact_ref: String, out: Option<FilePath>) -> Outcome<()> {
-    let value = molten::provenance::synthetic_reviewed_record(&artifact_ref)?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let value = molten::lineage_meta::synthetic_reviewed_record(&artifact_ref)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -147,7 +147,7 @@ fn evaluate(command: Command) -> Outcome<()> {
     };
     let provenance_values = bounded_values(provenance_paths, "provenance evidence")?;
     let build_verification_values = bounded_values(build_verification_paths, "provenance build verification evidence")?;
-    let evaluation = molten::provenance::evaluate(&molten::provenance::EvaluationInput {
+    let evaluation = molten::lineage_meta::evaluate(&molten::lineage_meta::EvaluationInput {
         operation: &operation,
         profile: &profile,
         artifact_ref: &artifact_ref,
@@ -180,10 +180,10 @@ fn bounded_values(paths: Vec<FilePath>, label: &'static str) -> Outcome<Vec<pres
 
 fn show(artifact: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::provenance::summary(&value)?);
+    println!("{}", molten::lineage_meta::summary(&value)?);
     Ok(())
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("provenance {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("provenance {name} handler called with another command"))
 }

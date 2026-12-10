@@ -86,9 +86,9 @@ pub fn fetch_chain_segment_with_root(
         )));
     }
     for artifact in &parsed.artifacts {
-        crate::ledger::import_artifact(input.ledger_root, &artifact.value)?;
+        crate::journal::import_artifact(input.ledger_root, &artifact.value)?;
     }
-    crate::ledger::import_artifact(input.ledger_root, &bundle)?;
+    crate::journal::import_artifact(input.ledger_root, &bundle)?;
     let receipt_value = chain_receipt_value(&ChainReceiptValueInput {
         operation: "fetch",
         decision: "pass",
@@ -99,7 +99,7 @@ pub fn fetch_chain_segment_with_root(
         verify_receipt_refs: &parsed.verify_receipt_refs,
         checkpoint_refs: &parsed.checkpoint_refs,
     });
-    crate::ledger::import_artifact(input.ledger_root, &receipt_value)?;
+    crate::journal::import_artifact(input.ledger_root, &receipt_value)?;
     Ok(ChainSegment {
         ticket: input.ticket.to_string(),
         bundle_ref: parsed.bundle_ref,
@@ -112,19 +112,14 @@ pub fn fetch_chain_segment_with_root(
 
 fn build_chain_segment_bundle_value(
     ledger_root: &Path,
-    chain: &crate::evidence_chain::ChainScope,
+    chain: &crate::lineage::ChainScope,
     anchor_ref: Option<&str>,
     expected_head: Option<&str>,
-    fork_policy: crate::evidence_chain::ChainForkPolicy,
+    fork_policy: crate::lineage::ChainForkPolicy,
 ) -> Result<IoValue> {
-    let verified = crate::evidence_chain::verify_chain_segment_with_policy(
-        ledger_root,
-        chain,
-        anchor_ref,
-        expected_head,
-        fork_policy,
-    )?;
-    let index = crate::evidence_chain::build_chain_index(ledger_root)?;
+    let verified =
+        crate::lineage::verify_chain_segment_with_policy(ledger_root, chain, anchor_ref, expected_head, fork_policy)?;
+    let index = crate::lineage::build_chain_index(ledger_root)?;
     let mut artifacts = OrderedMap::<String, IoValue>::new();
     for link_ref in &verified.verified_links {
         add_ledger_artifact(ledger_root, &mut artifacts, link_ref)?;
@@ -144,13 +139,13 @@ fn build_chain_segment_bundle_value(
     }
     let mut checkpoint_refs = Vec::new();
     for checkpoint_ref in index.checkpoints_for_chain(chain) {
-        let checkpoint_value = crate::ledger::read_artifact(ledger_root, &checkpoint_ref)?;
-        let checkpoint = crate::evidence_chain::parse_chain_checkpoint(&checkpoint_value)?;
+        let checkpoint_value = crate::journal::read_artifact(ledger_root, &checkpoint_ref)?;
+        let checkpoint = crate::lineage::parse_chain_checkpoint(&checkpoint_value)?;
         add_ledger_artifact(ledger_root, &mut artifacts, &checkpoint_ref)?;
         for checkpoint_link_ref in [&checkpoint.anchor_link_ref, &checkpoint.head_ref] {
             add_ledger_artifact(ledger_root, &mut artifacts, checkpoint_link_ref)?;
-            let checkpoint_link_value = crate::ledger::read_artifact(ledger_root, checkpoint_link_ref)?;
-            let checkpoint_link = crate::evidence_chain::parse_chain_link(&checkpoint_link_value)?;
+            let checkpoint_link_value = crate::journal::read_artifact(ledger_root, checkpoint_link_ref)?;
+            let checkpoint_link = crate::lineage::parse_chain_link(&checkpoint_link_value)?;
             add_ledger_artifact(ledger_root, &mut artifacts, &checkpoint_link.payload.artifact_ref)?;
         }
         add_ledger_artifact(ledger_root, &mut artifacts, &checkpoint.verify_receipt_ref)?;
@@ -166,7 +161,7 @@ fn build_chain_segment_bundle_value(
         .iter()
         .map(|(artifact_ref, value)| {
             record("artifact", vec![
-                string(crate::ledger::artifact_kind(value)),
+                string(crate::journal::artifact_kind(value)),
                 string(artifact_ref),
                 value.clone(),
             ])
@@ -184,7 +179,7 @@ fn build_chain_segment_bundle_value(
 
 fn add_ledger_artifact(root: &Path, artifacts: &mut OrderedMap<String, IoValue>, artifact_ref: &str) -> Result<()> {
     if !artifacts.contains_key(artifact_ref) {
-        artifacts.insert(artifact_ref.to_string(), crate::ledger::read_artifact(root, artifact_ref)?);
+        artifacts.insert(artifact_ref.to_string(), crate::journal::read_artifact(root, artifact_ref)?);
     }
     Ok(())
 }
@@ -210,12 +205,9 @@ fn chain_segment_bundle_value(input: &ChainSegmentBundleValueInput<'_>) -> IoVal
 
 fn parse_chain_segment_bundle(
     value: &IoValue,
-    fork_policy: crate::evidence_chain::ChainForkPolicy,
+    fork_policy: crate::lineage::ChainForkPolicy,
 ) -> Result<ChainSegmentBundle> {
-    crate::preserves_rail::validate_boundary_schema(
-        value,
-        &crate::preserves_rail::EVIDENCE_CHAIN_SEGMENT_BUNDLE_BOUNDARY_SCHEMA,
-    )?;
+    crate::codec::validate_boundary_schema(value, &crate::codec::EVIDENCE_CHAIN_SEGMENT_BUNDLE_BOUNDARY_SCHEMA)?;
     let bundle = value
         .collect_simple_record("chain-segment-bundle-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <chain-segment-bundle-v1 ...>"))?;
@@ -253,17 +245,17 @@ fn parse_chain_segment_bundle(
 
 pub(super) struct Parts<'a> {
     pub(super) artifacts: OrderedMap<String, &'a ChainBundleArtifact>,
-    pub(super) links: OrderedMap<String, crate::evidence_chain::ChainLink>,
-    pub(super) predicates: OrderedMap<String, crate::evidence_chain::ChainPredicateReceipt>,
+    pub(super) links: OrderedMap<String, crate::lineage::ChainLink>,
+    pub(super) predicates: OrderedMap<String, crate::lineage::ChainPredicateReceipt>,
     pub(super) has_forks: bool,
 }
 
 pub(super) struct PrimaryCheck<'a> {
     pub(super) primary: &'a ParsedChainVerifyReceipt,
-    pub(super) chain: &'a crate::evidence_chain::ChainScope,
+    pub(super) chain: &'a crate::lineage::ChainScope,
     pub(super) anchor_ref: Option<&'a str>,
     pub(super) head_ref: Option<&'a str>,
-    pub(super) fork_policy: crate::evidence_chain::ChainForkPolicy,
+    pub(super) fork_policy: crate::lineage::ChainForkPolicy,
     pub(super) has_forks: bool,
 }
 

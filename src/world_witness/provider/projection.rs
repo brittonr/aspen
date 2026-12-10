@@ -4,46 +4,46 @@ pub(super) fn checkpoint_id(
     snapshot: &release_channel_index::model::Snapshot,
 ) -> Result<String, super::types::Error> {
     let pending = snapshot.pending.as_ref().map_or_else(
-        || crate::preserves_rail::record("none", vec![]),
+        || crate::codec::record("none", vec![]),
         |pending| {
-            crate::preserves_rail::record("pending", vec![
-                crate::preserves_rail::string(hex(&pending.reservation)),
+            crate::codec::record("pending", vec![
+                crate::codec::string(hex(&pending.reservation)),
                 claim(Some(&pending.claim)),
-                crate::preserves_rail::string(match pending.status {
+                crate::codec::string(match pending.status {
                     release_channel_index::model::PendingStatus::Reserved => "reserved",
                     release_channel_index::model::PendingStatus::Orphan => "orphan",
                 }),
             ])
         },
     );
-    let projection = crate::preserves_rail::record("world-witness-index-checkpoint-v1", vec![
-        crate::preserves_rail::string(hex(provider)),
-        crate::preserves_rail::record("namespace", vec![
-            crate::preserves_rail::string(&namespace.channel),
-            crate::preserves_rail::string(&namespace.platform),
-            crate::preserves_rail::string(&namespace.track),
+    let projection = crate::codec::record("world-witness-index-checkpoint-v1", vec![
+        crate::codec::string(hex(provider)),
+        crate::codec::record("namespace", vec![
+            crate::codec::string(&namespace.channel),
+            crate::codec::string(&namespace.platform),
+            crate::codec::string(&namespace.track),
         ]),
-        crate::preserves_rail::string(snapshot.revision.to_string()),
+        crate::codec::string(snapshot.revision.to_string()),
         claim(snapshot.highest.as_ref()),
         claim(snapshot.committed.as_ref()),
         pending,
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&projection)
-        .map_err(|error| super::types::Error::invalid(error.to_string()))?;
-    Ok(crate::preserves_rail::content_ref_from_bytes(&bytes))
+    let bytes =
+        crate::codec::canonical_bytes(&projection).map_err(|error| super::types::Error::invalid(error.to_string()))?;
+    Ok(crate::codec::content_ref_from_bytes(&bytes))
 }
 
 fn claim(claim: Option<&release_channel_index::model::Claim>) -> preserves::IOValue {
     claim.map_or_else(
-        || crate::preserves_rail::record("none", vec![]),
+        || crate::codec::record("none", vec![]),
         |claim| {
             let predecessor = claim.predecessor.as_ref().map_or_else(
-                || crate::preserves_rail::record("none", vec![]),
-                |digest| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(hex(digest))]),
+                || crate::codec::record("none", vec![]),
+                |digest| crate::codec::record("some", vec![crate::codec::string(hex(digest))]),
             );
-            crate::preserves_rail::record("claim", vec![
-                crate::preserves_rail::string(claim.generation.to_string()),
-                crate::preserves_rail::string(hex(&claim.digest)),
+            crate::codec::record("claim", vec![
+                crate::codec::string(claim.generation.to_string()),
+                crate::codec::string(hex(&claim.digest)),
                 predecessor,
             ])
         },

@@ -6,8 +6,8 @@ use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_promotion::*;
 
 use super::SignedPromotionAuthority;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 impl SignedPromotionAuthority {
     /// The typed grant this document names. The action must be known and exactly its target

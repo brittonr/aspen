@@ -36,13 +36,13 @@ fn profile() -> SnapshotProfile {
 }
 
 fn observation(kind: RootKind) -> RootObservation {
-    let value = crate::preserves_rail::record("world-root-fixture-v1", vec![
-        crate::preserves_rail::string(kind.as_str()),
-        crate::preserves_rail::string(format!("{}-payload", kind.as_str())),
+    let value = crate::codec::record("world-root-fixture-v1", vec![
+        crate::codec::string(kind.as_str()),
+        crate::codec::string(format!("{}-payload", kind.as_str())),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value).expect("root bytes");
+    let bytes = crate::codec::canonical_bytes(&value).expect("root bytes");
     RootObservation {
-        root: WorldRootRef::parse(kind, crate::preserves_rail::content_ref_from_bytes(&bytes)).expect("typed root"),
+        root: WorldRootRef::parse(kind, crate::codec::content_ref_from_bytes(&bytes)).expect("typed root"),
         source_kind: kind,
         schema_validated: true,
         stability: ObservationStability::Mutable(
@@ -90,32 +90,25 @@ fn port_failures_exclude_sensitive_adapter_messages_from_receipt_codes() {
 fn checked_schema_artifacts_match_the_rust_boundary_specs() {
     // r[verify molten.world_commit.verification]
     for (source, spec) in WORLD_COMMIT_SCHEMA_ARTIFACTS.iter().zip(WORLD_COMMIT_BOUNDARY_SCHEMAS) {
-        let value = crate::preserves_rail::parse_text(source).expect("schema artifact");
-        let fields = crate::preserves_rail::simple_record_fields(
+        let value = crate::codec::parse_text(source).expect("schema artifact");
+        let fields = crate::codec::simple_record_fields(
             &value,
             "preserves-boundary-schema-artifact-v1",
             WORLD_COMMIT_FIELD_COUNT,
         )
         .expect("schema artifact fields");
-        assert_eq!(crate::preserves_rail::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
-        assert_eq!(crate::preserves_rail::record_string_field(&fields[1], "version", "version").unwrap(), spec.version);
+        assert_eq!(crate::codec::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
+        assert_eq!(crate::codec::record_string_field(&fields[1], "version", "version").unwrap(), spec.version);
         assert_eq!(
-            crate::preserves_rail::record_string_field(
-                &fields[2],
-                "preserves-schema-version",
-                "Preserves schema version",
-            )
-            .unwrap(),
+            crate::codec::record_string_field(&fields[2], "preserves-schema-version", "Preserves schema version",)
+                .unwrap(),
             preserves_schema::PRESERVES_SCHEMA_SPEC_VERSION
         );
         assert_eq!(
-            crate::preserves_rail::record_string_field(&fields[3], "record-label", "record label").unwrap(),
+            crate::codec::record_string_field(&fields[3], "record-label", "record label").unwrap(),
             spec.record_label
         );
-        assert_eq!(
-            crate::preserves_rail::record_string_field(&fields[4], "schema-id", "schema id").unwrap(),
-            spec.schema_id
-        );
+        assert_eq!(crate::codec::record_string_field(&fields[4], "schema-id", "schema id").unwrap(), spec.schema_id);
     }
 }
 
@@ -124,8 +117,8 @@ fn versioned_boundary_schemas_have_distinct_canonical_identities() {
     // r[verify molten.world_commit.verification]
     let refs = WORLD_COMMIT_BOUNDARY_SCHEMAS
         .iter()
-        .map(crate::preserves_rail::boundary_schema_ref)
-        .collect::<crate::error::Result<Vec<_>>>()
+        .map(crate::codec::boundary_schema_ref)
+        .collect::<crate::failures::Result<Vec<_>>>()
         .expect("world commit schema refs");
     let unique = refs.iter().map(|reference| reference.as_str()).collect::<std::collections::BTreeSet<_>>();
 
@@ -138,10 +131,9 @@ fn versioned_boundary_schemas_have_distinct_canonical_identities() {
 fn canonical_codec_roundtrips_fixture_and_binds_every_behavior_input() {
     // r[verify molten.world_commit.core]
     let first = canonical_fixture();
-    let fixture =
-        crate::preserves_rail::parse_text(include_str!("../../tests/fixtures/world-commit/logical-v1.preserves"))
-            .expect("logical fixture");
-    let fixture_bytes = crate::preserves_rail::canonical_bytes(&fixture).expect("logical fixture bytes");
+    let fixture = crate::codec::parse_text(include_str!("../../tests/fixtures/world-commit/logical-v1.preserves"))
+        .expect("logical fixture");
+    let fixture_bytes = crate::codec::canonical_bytes(&fixture).expect("logical fixture bytes");
     assert_eq!(fixture_bytes, first.bytes);
     let parsed = parse_canonical_world_commit_with_ref(&first.bytes, &first.commit_ref, &explicit_bounds())
         .expect("roundtrip world commit");
@@ -168,26 +160,23 @@ fn codec_rejects_stale_schema_embedded_evidence_and_non_normalized_roots() {
     )
     .expect("world commit fields");
 
-    let mut stale = fields.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
-    stale[0] = crate::preserves_rail::string("molten.world-commit.v2");
+    let mut stale = fields.fields_iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
+    stale[0] = crate::codec::string("molten.world-commit.v2");
     let stale_bytes =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(WORLD_COMMIT_RECORD, stale))
-            .expect("stale bytes");
+        crate::codec::canonical_bytes(&crate::codec::record(WORLD_COMMIT_RECORD, stale)).expect("stale bytes");
     assert!(parse_canonical_world_commit(&stale_bytes, &explicit_bounds()).is_err());
 
-    let mut embedded = fields.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
-    embedded.push(crate::preserves_rail::record("attestation", vec![crate::preserves_rail::string(fixture_ref(
+    let mut embedded = fields.fields_iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
+    embedded.push(crate::codec::record("attestation", vec![crate::codec::string(fixture_ref(
         "forbidden-attestation",
     ))]));
-    let embedded_bytes =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(WORLD_COMMIT_RECORD, embedded))
-            .expect("embedded evidence bytes");
+    let embedded_bytes = crate::codec::canonical_bytes(&crate::codec::record(WORLD_COMMIT_RECORD, embedded))
+        .expect("embedded evidence bytes");
     assert!(parse_canonical_world_commit(&embedded_bytes, &explicit_bounds()).is_err());
 
     let mut reordered = canonical.core.clone();
     reordered.roots.reverse();
-    let reordered_bytes =
-        crate::preserves_rail::canonical_bytes(&world_commit_value(&reordered)).expect("reordered bytes");
+    let reordered_bytes = crate::codec::canonical_bytes(&world_commit_value(&reordered)).expect("reordered bytes");
     assert!(parse_canonical_world_commit(&reordered_bytes, &explicit_bounds()).is_err());
 }
 
@@ -210,7 +199,7 @@ fn detached_valence_and_artifact_auth_projections_leave_commit_identity_unchange
     assert_eq!(commit.commit_ref, identity_before);
     assert_eq!(
         statement.scope.subject.digest_hex,
-        crate::preserves_rail::content_ref_hex(commit.commit_ref.as_str()).expect("commit digest")
+        crate::codec::content_ref_hex(commit.commit_ref.as_str()).expect("commit digest")
     );
 }
 
@@ -230,12 +219,12 @@ fn closure_report_receipt_identity_uses_typed_issue_codes_not_debug_output() {
         ],
     };
     let canonical = canonical_closure_report(&commit.commit_ref, &report).expect("closure report");
-    let text = crate::preserves_rail::to_text(&canonical.value).expect("closure report text");
+    let text = crate::codec::to_text(&canonical.value).expect("closure report text");
     assert!(text.contains("\"invalid-core:zero-bound:max-closure-objects\""));
     assert!(text.contains("\"missing-root-object:policy\""));
     assert!(!text.contains("ZeroBound"), "Debug output is not receipt data");
     assert!(!text.contains("MissingRootObject"), "Debug output is not receipt data");
-    assert_eq!(canonical.report_ref, crate::preserves_rail::content_ref_from_bytes(&canonical.bytes));
+    assert_eq!(canonical.report_ref, crate::codec::content_ref_from_bytes(&canonical.bytes));
     assert_eq!(
         canonical_closure_report(&commit.commit_ref, &report).expect("repeat").report_ref,
         canonical.report_ref

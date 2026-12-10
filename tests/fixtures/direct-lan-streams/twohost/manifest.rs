@@ -21,28 +21,28 @@ pub struct EvidenceSummary {
 
 impl EvidenceSummary {
     fn value(&self) -> preserves::IOValue {
-        molten::preserves_rail::record("evidence", vec![
-            molten::preserves_rail::string(&self.evidence_ref),
-            molten::preserves_rail::string(&self.actual_peer),
-            molten::preserves_rail::string(&self.delivery),
-            molten::preserves_rail::string(&self.terminal),
-            molten::preserves_rail::string(&self.path),
-            molten::preserves_rail::u64_value(self.sent_bytes),
-            molten::preserves_rail::u64_value(self.received_bytes),
-            molten::preserves_rail::u64_value(self.duration_ms),
+        molten::codec::record("evidence", vec![
+            molten::codec::string(&self.evidence_ref),
+            molten::codec::string(&self.actual_peer),
+            molten::codec::string(&self.delivery),
+            molten::codec::string(&self.terminal),
+            molten::codec::string(&self.path),
+            molten::codec::u64_value(self.sent_bytes),
+            molten::codec::u64_value(self.received_bytes),
+            molten::codec::u64_value(self.duration_ms),
         ])
     }
 }
 
 pub fn summarize(bytes: &[u8]) -> TestResult<EvidenceSummary> {
-    let value = molten::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = molten::codec::parse_canonical_bytes(bytes)?;
     let fields = value
         .collect_simple_record(EVIDENCE_LABEL, Some(EVIDENCE_ARITY))
         .ok_or("retained output is not direct-stream evidence")?;
-    let text = |index: usize| molten::preserves_rail::required_string_field(&fields[index], EVIDENCE_LABEL);
+    let text = |index: usize| molten::codec::required_string_field(&fields[index], EVIDENCE_LABEL);
     let number = |index: usize| -> TestResult<u64> { Ok(fields[index].as_u64().ok_or("unsigned evidence field")??) };
     Ok(EvidenceSummary {
-        evidence_ref: molten::preserves_rail::canonical_hash(&value)?,
+        evidence_ref: molten::codec::canonical_hash(&value)?,
         actual_peer: text(6)?,
         delivery: text(12)?,
         terminal: text(13)?,
@@ -99,13 +99,13 @@ impl CaseRecord {
     fn value(&self) -> preserves::IOValue {
         let summary = |summary: &Option<EvidenceSummary>| match summary {
             Some(summary) => summary.value(),
-            None => molten::preserves_rail::record("no-evidence", vec![]),
+            None => molten::codec::record("no-evidence", vec![]),
         };
-        molten::preserves_rail::record("case", vec![
-            molten::preserves_rail::string(&self.name),
-            molten::preserves_rail::string(if self.is_passed() { "passed" } else { "failed" }),
-            molten::preserves_rail::string(self.failure.as_deref().unwrap_or("")),
-            molten::preserves_rail::u64_value(self.wall_ms),
+        molten::codec::record("case", vec![
+            molten::codec::string(&self.name),
+            molten::codec::string(if self.is_passed() { "passed" } else { "failed" }),
+            molten::codec::string(self.failure.as_deref().unwrap_or("")),
+            molten::codec::u64_value(self.wall_ms),
             summary(&self.listener),
             summary(&self.client),
         ])
@@ -168,37 +168,37 @@ pub fn value(run: &Run<'_>) -> preserves::IOValue {
     let listener_summaries = run.cases.iter().filter_map(|case| case.listener.as_ref());
     let stream_bytes = listener_summaries.clone().map(|summary| summary.sent_bytes + summary.received_bytes).sum();
     let stream_ms = listener_summaries.map(|summary| summary.duration_ms).sum();
-    molten::preserves_rail::record("fabric-direct-stream-two-host-run-v1", vec![
-        molten::preserves_rail::string("molten.fabric.transport.direct-stream-two-host-run.v1"),
-        molten::preserves_rail::string(run.run_id),
-        molten::preserves_rail::record("source", vec![
-            molten::preserves_rail::string(&settings.source_revision),
-            molten::preserves_rail::string(&settings.build_ref),
-            molten::preserves_rail::string(&run.listener.binary_ref),
+    molten::codec::record("fabric-direct-stream-two-host-run-v1", vec![
+        molten::codec::string("molten.fabric.transport.direct-stream-two-host-run.v1"),
+        molten::codec::string(run.run_id),
+        molten::codec::record("source", vec![
+            molten::codec::string(&settings.source_revision),
+            molten::codec::string(&settings.build_ref),
+            molten::codec::string(&run.listener.binary_ref),
         ]),
-        molten::preserves_rail::record("transport", vec![
-            molten::preserves_rail::string(config::PROFILE_ID),
-            molten::preserves_rail::string("direct-ip"),
-            molten::preserves_rail::string("relay-disabled"),
-            molten::preserves_rail::string("discovery-disabled"),
-            molten::preserves_rail::string("explicit-unicast-bind"),
-            molten::preserves_rail::u64_value(u64::from(settings.listener_port)),
+        molten::codec::record("transport", vec![
+            molten::codec::string(config::PROFILE_ID),
+            molten::codec::string("direct-ip"),
+            molten::codec::string("relay-disabled"),
+            molten::codec::string("discovery-disabled"),
+            molten::codec::string("explicit-unicast-bind"),
+            molten::codec::u64_value(u64::from(settings.listener_port)),
         ]),
         host("listener", run.listener, address(settings.listener_ip, Some(settings.listener_port))),
         host("client", run.client, address(settings.client_ip, None)),
-        molten::preserves_rail::sequence(run.cases.iter().map(CaseRecord::value).collect()),
-        molten::preserves_rail::record("totals", vec![
-            molten::preserves_rail::u64_value(run.cases.len() as u64),
-            molten::preserves_rail::u64_value(passed),
-            molten::preserves_rail::u64_value(run.cases.len() as u64 - passed),
-            molten::preserves_rail::u64_value(stream_bytes),
-            molten::preserves_rail::u64_value(stream_ms),
+        molten::codec::sequence(run.cases.iter().map(CaseRecord::value).collect()),
+        molten::codec::record("totals", vec![
+            molten::codec::u64_value(run.cases.len() as u64),
+            molten::codec::u64_value(passed),
+            molten::codec::u64_value(run.cases.len() as u64 - passed),
+            molten::codec::u64_value(stream_bytes),
+            molten::codec::u64_value(stream_ms),
         ]),
-        molten::preserves_rail::u64_value(run.started_ms),
-        molten::preserves_rail::u64_value(run.finished_ms),
-        molten::preserves_rail::string("not-kiln-or-cloud-hypervisor-qualification"),
-        molten::preserves_rail::string("not-vm-migration-resume-or-placement-authority"),
-        molten::preserves_rail::string("not-throughput-wan-or-nat-qualification"),
+        molten::codec::u64_value(run.started_ms),
+        molten::codec::u64_value(run.finished_ms),
+        molten::codec::string("not-kiln-or-cloud-hypervisor-qualification"),
+        molten::codec::string("not-vm-migration-resume-or-placement-authority"),
+        molten::codec::string("not-throughput-wan-or-nat-qualification"),
     ])
 }
 
@@ -211,12 +211,12 @@ fn host(
     observation: &twohost::identity::HostObservation,
     address: preserves::IOValue,
 ) -> preserves::IOValue {
-    molten::preserves_rail::record("host", vec![
-        molten::preserves_rail::string(role),
-        molten::preserves_rail::string(&observation.endpoint_id),
-        molten::preserves_rail::string(text_ref(&observation.hostname)),
-        molten::preserves_rail::string(&observation.machine_ref),
-        molten::preserves_rail::string(&observation.kernel),
+    molten::codec::record("host", vec![
+        molten::codec::string(role),
+        molten::codec::string(&observation.endpoint_id),
+        molten::codec::string(text_ref(&observation.hostname)),
+        molten::codec::string(&observation.machine_ref),
+        molten::codec::string(&observation.kernel),
         address,
     ])
 }
@@ -224,14 +224,12 @@ fn host(
 /// `<address class blake3("<ip>" or "<ip>:<port>") port-or-"ephemeral">`.
 fn address(ip: std::net::IpAddr, port: Option<u16>) -> preserves::IOValue {
     let (text, port) = match port {
-        Some(port) => {
-            (std::net::SocketAddr::new(ip, port).to_string(), molten::preserves_rail::u64_value(u64::from(port)))
-        }
-        None => (ip.to_string(), molten::preserves_rail::string("ephemeral")),
+        Some(port) => (std::net::SocketAddr::new(ip, port).to_string(), molten::codec::u64_value(u64::from(port))),
+        None => (ip.to_string(), molten::codec::string("ephemeral")),
     };
-    molten::preserves_rail::record("address", vec![
-        molten::preserves_rail::string(address_class(ip)),
-        molten::preserves_rail::string(text_ref(&text)),
+    molten::codec::record("address", vec![
+        molten::codec::string(address_class(ip)),
+        molten::codec::string(text_ref(&text)),
         port,
     ])
 }
@@ -255,8 +253,8 @@ pub fn text_ref(text: &str) -> String {
 pub fn write(run: &Run<'_>) -> TestResult {
     let value = value(run);
     let directory = &run.settings.evidence_dir;
-    create_new(&directory.join(FILE), &molten::preserves_rail::canonical_bytes(&value)?)?;
-    create_new(&directory.join(TEXT_FILE), format!("{}\n", molten::preserves_rail::to_text(&value)?).as_bytes())
+    create_new(&directory.join(FILE), &molten::codec::canonical_bytes(&value)?)?;
+    create_new(&directory.join(TEXT_FILE), format!("{}\n", molten::codec::to_text(&value)?).as_bytes())
 }
 
 fn create_new(path: &std::path::Path, bytes: &[u8]) -> TestResult {

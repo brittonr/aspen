@@ -10,7 +10,7 @@ struct SealedRedaction {
 pub(super) fn parse_sealed_report_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::error::Result<super::model::ReproBundle> {
+) -> crate::failures::Result<super::model::ReproBundle> {
     let body = super::unpack::parse_report_body(bundle)?;
     super::sealing::require_report_artifact_refs(&body.artifact_refs, &body.report)?;
     let arity = bundle.fields_iter().count();
@@ -33,7 +33,7 @@ fn parse_sealed_redaction(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
     body: &super::unpack::ReportBundleBody,
     arity: usize,
-) -> crate::error::Result<SealedRedaction> {
+) -> crate::failures::Result<SealedRedaction> {
     if arity != 21 {
         return Ok(SealedRedaction {
             redaction_policy_ref: None,
@@ -44,8 +44,8 @@ fn parse_sealed_redaction(
             has_redaction: false,
         });
     }
-    let redaction_policy_value = crate::preserves_rail::value_to_iovalue(&bundle[16]);
-    let redaction_gate_value = crate::preserves_rail::value_to_iovalue(&bundle[17]);
+    let redaction_policy_value = crate::codec::value_to_iovalue(&bundle[16]);
+    let redaction_gate_value = crate::codec::value_to_iovalue(&bundle[17]);
     let (redaction_policy_ref, redaction_gate_ref) = super::disclosure::validate_redaction_evidence(
         &body.report_value,
         &body.report,
@@ -68,18 +68,18 @@ fn embedded_gate_receipt(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
     index: usize,
     expected_ref: &str,
-) -> crate::error::Result<preserves::IOValue> {
-    let receipt_value = crate::preserves_rail::value_to_iovalue(&bundle[index]);
-    let actual_gate_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+) -> crate::failures::Result<preserves::IOValue> {
+    let receipt_value = crate::codec::value_to_iovalue(&bundle[index]);
+    let actual_gate_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if actual_gate_receipt_ref != expected_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "sealed repro bundle gate receipt ref mismatch: seal has {expected_ref}, embedded receipt hashes to {actual_gate_receipt_ref}"
         )));
     }
     Ok(receipt_value)
 }
 
-fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::error::Result<()> {
+fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::failures::Result<()> {
     for expected in [
         "sealed-report",
         "embedded-gate-receipt",
@@ -107,9 +107,9 @@ fn sealed_report_bundle(
     seal: super::sealing::ReproSeal,
     receipt_value: preserves::IOValue,
     redaction: SealedRedaction,
-) -> crate::error::Result<super::model::ReproBundle> {
+) -> crate::failures::Result<super::model::ReproBundle> {
     Ok(super::model::ReproBundle {
-        bundle_ref: crate::preserves_rail::canonical_hash(bundle_value)?,
+        bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::model::ReproBundleKind::Report,
         artifact_ref: body.report_ref,
         report_value: Some(body.report_value),

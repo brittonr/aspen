@@ -9,7 +9,7 @@ struct BlobInput<'a> {
     blob: &'a crate::blocks::exchange::token::IrohChunkBlob,
 }
 
-fn blob_bytes(input: BlobInput<'_>) -> crate::error::Result<Vec<u8>> {
+fn blob_bytes(input: BlobInput<'_>) -> crate::failures::Result<Vec<u8>> {
     let bytes: Vec<u8> = match crate::blocks::exchange::token::read_iroh_blob(input.iroh_root, &input.blob.blob_ref) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -36,7 +36,7 @@ fn blob_bytes(input: BlobInput<'_>) -> crate::error::Result<Vec<u8>> {
         vec![("chunk-blob-verification", "fail"), ("deny-corrupt-chunk-blob", "pass")],
     );
     crate::blocks::registry::receipt(input.dest_root, &receipt_value)?;
-    Err(crate::error::Failure::invalid_harness(message))
+    Err(crate::failures::Failure::invalid_harness(message))
 }
 
 struct IncomingInput<'a> {
@@ -49,7 +49,7 @@ struct IncomingInput<'a> {
     part_size: usize,
 }
 
-fn copy_incoming(input: IncomingInput<'_>) -> crate::error::Result<Vec<String>> {
+fn copy_incoming(input: IncomingInput<'_>) -> crate::failures::Result<Vec<String>> {
     let mut fetched_chunks = Vec::new();
     for part_ref in input.missing_before {
         let part = crate::blocks::exchange::intake::part_for(input.manifest, part_ref)?;
@@ -106,7 +106,7 @@ struct FinishIncoming<'a> {
     fetched_chunks: Vec<String>,
 }
 
-fn finish_incoming(input: FinishIncoming<'_>) -> crate::error::Result<crate::blocks::ChunkIrohFetch> {
+fn finish_incoming(input: FinishIncoming<'_>) -> crate::failures::Result<crate::blocks::ChunkIrohFetch> {
     crate::blocks::verify_manifest_with_root(input.dest_root, &input.manifest.manifest_ref)?;
     let receipt_value =
         crate::blocks::wire::outcome::receipt_value(crate::blocks::wire::outcome::ChunkReceiptValueInput {
@@ -123,16 +123,16 @@ fn finish_incoming(input: FinishIncoming<'_>) -> crate::error::Result<crate::blo
                 ("transport-does-not-grant-trust", "pass"),
             ],
             details: vec![
-                crate::preserves_rail::record("peer", vec![crate::preserves_rail::string(input.peer)]),
-                crate::preserves_rail::record("ticket", vec![crate::preserves_rail::string(input.ticket_text)]),
-                crate::preserves_rail::record("manifest-blob-ref", vec![crate::preserves_rail::string(
+                crate::codec::record("peer", vec![crate::codec::string(input.peer)]),
+                crate::codec::record("ticket", vec![crate::codec::string(input.ticket_text)]),
+                crate::codec::record("manifest-blob-ref", vec![crate::codec::string(
                     &input.parsed_ticket.manifest_blob_ref,
                 )]),
-                crate::preserves_rail::record("missing-before", vec![crate::preserves_rail::sequence(
-                    input.missing_before.iter().map(crate::preserves_rail::string).collect(),
+                crate::codec::record("missing-before", vec![crate::codec::sequence(
+                    input.missing_before.iter().map(crate::codec::string).collect(),
                 )]),
-                crate::preserves_rail::record("fetched", vec![crate::preserves_rail::sequence(
-                    input.fetched_chunks.iter().map(crate::preserves_rail::string).collect(),
+                crate::codec::record("fetched", vec![crate::codec::sequence(
+                    input.fetched_chunks.iter().map(crate::codec::string).collect(),
                 )]),
             ],
         });
@@ -167,7 +167,7 @@ pub fn fetch_iroh_blobs(
     ticket: &str,
     expected_manifest_ref: Option<&str>,
     peer: &str,
-) -> crate::error::Result<crate::blocks::ChunkIrohFetch> {
+) -> crate::failures::Result<crate::blocks::ChunkIrohFetch> {
     let iroh_root = crate::blocks::open_capability_chunk_root(iroh_root)?;
     let dest_root = crate::blocks::open_capability_chunk_root(dest_root)?;
     fetch_iroh_blobs_with_roots(&iroh_root, &dest_root, ticket, expected_manifest_ref, peer)
@@ -179,7 +179,7 @@ pub fn fetch_iroh_blobs_with_roots(
     ticket: &str,
     expected_manifest_ref: Option<&str>,
     peer: &str,
-) -> crate::error::Result<crate::blocks::ChunkIrohFetch> {
+) -> crate::failures::Result<crate::blocks::ChunkIrohFetch> {
     crate::blocks::layout::ensure_dirs(dest_root)?;
     crate::blocks::layout::ensure_iroh_dirs(iroh_root)?;
     let advertised_manifest_ref =

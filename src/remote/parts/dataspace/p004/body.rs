@@ -31,7 +31,7 @@ pub(super) fn parse_delivery_log_entry(value: &Value<IoValue>) -> Result<Deliver
     }
     if has_idempotency_receipt {
         let receipt_value = record_iovalue(&fields[4], "idempotency-receipt")?;
-        let receipt = crate::delivery_idempotency::parse_receipt(&receipt_value)?;
+        let receipt = crate::dedupe::parse_receipt(&receipt_value)?;
         if receipt.operation_ref != envelope.operation_ref {
             return Err(MoltenError::invalid_harness("remote delivery log idempotency receipt mismatch"));
         }

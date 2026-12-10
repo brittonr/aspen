@@ -7,7 +7,7 @@ mod ops;
 
 pub(crate) type Command = command::Top;
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         command @ Command::Parse { .. } => ops::parse(command),
         command @ Command::Run { .. } => ops::run(command),

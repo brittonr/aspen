@@ -18,7 +18,7 @@ impl<V> RecordingValuePort<V> {
     }
 
     pub(super) fn begin_boundary(&mut self, bytes: &[u8]) {
-        self.request_ref = Some(crate::preserves_rail::content_ref_from_bytes(bytes));
+        self.request_ref = Some(crate::codec::content_ref_from_bytes(bytes));
     }
 }
 
@@ -74,7 +74,7 @@ impl<V: NativeCallbackValuePort> NativeCallbackValuePort for RecordingValuePort<
             Ok(receipt) => {
                 if receipt.value_ref != value.value_ref
                     || receipt.byte_count != value.bytes.len() as u64
-                    || crate::preserves_rail::validate_content_ref(&receipt.publication_ref).is_err()
+                    || crate::codec::validate_content_ref(&receipt.publication_ref).is_err()
                 {
                     let failure = crate::system_extension::ValuePortFailure::new(
                         crate::system_extension::ValuePortFailureKind::UnknownAfterAcceptance,

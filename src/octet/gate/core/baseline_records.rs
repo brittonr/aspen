@@ -26,7 +26,7 @@ pub(super) fn octet_warning_baseline_value(input: &OctetWarningBaselineValueInpu
 
 pub(super) fn octet_baseline_receipt_value(input: OctetBaselineReceiptInput<'_>) -> IoValue {
     record("octet-baseline-receipt-v1", vec![
-        string(crate::preserves_rail::OCTET_BASELINE_RECEIPT_SCHEMA),
+        string(crate::codec::OCTET_BASELINE_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("baseline", vec![string(input.baseline_ref)]),
         record("run-status", vec![string(input.status_ref)]),

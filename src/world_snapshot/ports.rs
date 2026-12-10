@@ -3,7 +3,7 @@ use molten_core::world_snapshot::SnapshotComponent;
 use molten_core::world_snapshot::SnapshotDescriptor;
 use molten_core::world_snapshot::SnapshotRestoreStep;
 
-use crate::error::Result;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotMaterializationObservation {

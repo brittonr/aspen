@@ -102,7 +102,7 @@ fn assert_denied_admission(fixture: &WorkerFixture) {
     .expect("denied admission request");
     let admission = admission_loopback(&fixture.target, &request_value).expect("denied admission");
     assert_eq!(admission.plan.decision, "deny");
-    let admission_ref = crate::preserves_rail::canonical_hash(&admission.receipt_value).expect("denied admission ref");
+    let admission_ref = crate::codec::canonical_hash(&admission.receipt_value).expect("denied admission ref");
     let execution_request = job_execution_request_value(ExecutionRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         admission_ref: &admission_ref,
@@ -116,8 +116,7 @@ fn assert_denied_admission(fixture: &WorkerFixture) {
         resource_refs: &[],
     })
     .expect("denied execution request");
-    let execution_request_ref =
-        crate::preserves_rail::canonical_hash(&execution_request).expect("denied execution ref");
+    let execution_request_ref = crate::codec::canonical_hash(&execution_request).expect("denied execution ref");
     let worker_request = job_worker_request_value(JobWorkerRequestValueInput {
         job_ref: &fixture.installed_job.job_ref,
         target_peer: "peer:b",
@@ -193,33 +192,28 @@ fn assert_stale_sync(fixture: &WorkerFixture) {
 }
 
 fn assert_target_mismatch(fixture: &WorkerFixture) {
-    let envelope = crate::remote_dataspace::incoming_envelope_fixture(crate::remote_dataspace::EnvelopeInput {
+    let envelope = crate::meshspace::incoming_envelope_fixture(crate::meshspace::EnvelopeInput {
         from_peer: "peer:a".to_string(),
         from_actor: "source-worker".to_string(),
         to_peer: "peer:c".to_string(),
         topic: "molten.job.worker".to_string(),
-        operation: crate::remote_dataspace::Operation::Message,
+        operation: crate::meshspace::Operation::Message,
         payload: fixture.worker_request.clone(),
         content_refs: Vec::new(),
         capability_refs: vec![fixture.context_ref.clone()],
         evidence_refs: fixture.evidence_refs.clone(),
     })
     .expect("target mismatch envelope");
-    crate::remote_dataspace::incoming_publish_fixture(
-        &fixture.root.join("target-mismatch-transport"),
-        &envelope,
-        "peer:a",
-    )
-    .expect("publish mismatch");
-    let delivery = crate::remote_dataspace::deliver_local_gossip(
+    crate::meshspace::incoming_publish_fixture(&fixture.root.join("target-mismatch-transport"), &envelope, "peer:a")
+        .expect("publish mismatch");
+    let delivery = crate::meshspace::deliver_local_gossip(
         &fixture.root.join("target-mismatch-transport"),
         "molten.job.worker",
         &envelope.envelope_ref,
         "peer:c",
     )
     .expect("deliver mismatch");
-    let log =
-        crate::remote_dataspace::delivery_log(std::slice::from_ref(&delivery), true).expect("mismatch delivery log");
+    let log = crate::meshspace::delivery_log(std::slice::from_ref(&delivery), true).expect("mismatch delivery log");
     let denied = execute_worker_delivery(JobWorkerExecuteInput {
         target_registry: &fixture.target,
         storage_root: &fixture.root.join("target-mismatch-storage"),

@@ -9,7 +9,7 @@ impl<'a> FrameEvaluator<'a> {
         }
     }
 
-    fn evaluate(mut self) -> crate::error::Result<FrameEvaluation> {
+    fn evaluate(mut self) -> crate::failures::Result<FrameEvaluation> {
         self.collect_admission_diagnostics()?;
         let actual_ref = if self.should_parse_payload() {
             Some(self.evaluate_payload()?)
@@ -22,7 +22,7 @@ impl<'a> FrameEvaluator<'a> {
         })
     }
 
-    fn collect_admission_diagnostics(&mut self) -> crate::error::Result<()> {
+    fn collect_admission_diagnostics(&mut self) -> crate::failures::Result<()> {
         collect_alpn_diagnostic(&self.input.alpn, &mut self.diagnostics).ok();
         validate_text(&self.input.peer, "frame peer", &mut self.diagnostics)?;
         validate_text(&self.input.node, "frame node", &mut self.diagnostics)?;
@@ -45,14 +45,14 @@ impl<'a> FrameEvaluator<'a> {
         self.collect_limit_diagnostics()
     }
 
-    fn collect_registry_diagnostics(&mut self) -> crate::error::Result<()> {
+    fn collect_registry_diagnostics(&mut self) -> crate::failures::Result<()> {
         if !self.registry.handlers.contains_key(&self.input.alpn) {
             push_diagnostic(&mut self.diagnostics, "unsupported ALPN denied before payload delivery")?;
         }
         Ok(())
     }
 
-    fn collect_limit_diagnostics(&mut self) -> crate::error::Result<()> {
+    fn collect_limit_diagnostics(&mut self) -> crate::failures::Result<()> {
         if self.input.declared_length > self.input.limits.max_frame_bytes {
             push_diagnostic(&mut self.diagnostics, "oversized frame denied before parsing payload")?;
         }
@@ -74,7 +74,7 @@ impl<'a> FrameEvaluator<'a> {
         !self.diagnostics.iter().any(|diagnostic| diagnostic.contains("oversized frame"))
     }
 
-    fn evaluate_payload(&mut self) -> crate::error::Result<String> {
+    fn evaluate_payload(&mut self) -> crate::failures::Result<String> {
         let byte_len = self.input.envelope_bytes.len() as u64;
         if byte_len != self.input.declared_length {
             push_diagnostic(
@@ -82,18 +82,18 @@ impl<'a> FrameEvaluator<'a> {
                 format!("declared frame length {} does not match bytes {byte_len}", self.input.declared_length),
             )?;
         }
-        let parsed = match crate::preserves_rail::parse_canonical_bytes(&self.input.envelope_bytes) {
+        let parsed = match crate::codec::parse_canonical_bytes(&self.input.envelope_bytes) {
             Ok(value) => value,
             Err(error) => {
                 push_diagnostic(&mut self.diagnostics, format!("malformed Preserves frame: {error}"))?;
-                crate::preserves_rail::record("invalid-frame", Vec::new())
+                crate::codec::record("invalid-frame", Vec::new())
             }
         };
-        let encoded = crate::preserves_rail::canonical_bytes(&parsed).unwrap_or_default();
+        let encoded = crate::codec::canonical_bytes(&parsed).unwrap_or_default();
         if encoded != self.input.envelope_bytes && !self.input.envelope_bytes.is_empty() {
             push_diagnostic(&mut self.diagnostics, "frame payload is not canonical Preserves bytes")?;
         }
-        let computed = crate::preserves_rail::content_ref_from_bytes(&self.input.envelope_bytes);
+        let computed = crate::codec::content_ref_from_bytes(&self.input.envelope_bytes);
         if computed != self.input.declared_envelope_ref {
             push_diagnostic(
                 &mut self.diagnostics,
@@ -110,7 +110,7 @@ impl<'a> FrameEvaluator<'a> {
 pub fn evaluate_framed_envelope(
     registry: &ProtocolRegistry,
     input: &FramedEnvelopeInput,
-) -> crate::error::Result<FramedEnvelopeDecision> {
+) -> crate::failures::Result<FramedEnvelopeDecision> {
     let evaluation = FrameEvaluator::new(registry, input).evaluate()?;
     let decision = if evaluation.diagnostics.is_empty() {
         "pass"
@@ -149,7 +149,7 @@ pub fn evaluate_framed_envelope(
     })
 }
 
-pub fn evaluate_service_session(input: &ServiceSessionInput) -> crate::error::Result<ServiceSessionDecision> {
+pub fn evaluate_service_session(input: &ServiceSessionInput) -> crate::failures::Result<ServiceSessionDecision> {
     let mut diagnostics = Vec::new();
     validate_bounded_text(&input.service_id, "service id", MAX_SERVICE_ID_BYTES, &mut diagnostics)?;
     validate_bounded_text(&input.operation_id, "operation id", MAX_OPERATION_ID_BYTES, &mut diagnostics)?;
@@ -182,7 +182,7 @@ pub fn evaluate_service_session(input: &ServiceSessionInput) -> crate::error::Re
     })
 }
 
-pub fn network_diagnostics_report(input: &NetworkDiagnosticsInput) -> crate::error::Result<DiagnosticDecision> {
+pub fn network_diagnostics_report(input: &NetworkDiagnosticsInput) -> crate::failures::Result<DiagnosticDecision> {
     let mut diagnostics = input.diagnostics.clone();
     ensure_string_count(&diagnostics, MAX_DIAGNOSTICS, "network diagnostics")?;
     validate_status(&input.udp_status, &["pass", "deny", "degraded", "unavailable"], "UDP status")?;
@@ -205,25 +205,25 @@ pub fn network_diagnostics_report(input: &NetworkDiagnosticsInput) -> crate::err
         "degraded"
     }
     .to_string();
-    let receipt_value = crate::preserves_rail::record("network-diagnostics-report-v1", vec![
-        crate::preserves_rail::string(NETWORK_DIAGNOSTICS_REPORT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("nat", vec![crate::preserves_rail::string(&input.nat_class)]),
-        crate::preserves_rail::record("udp", vec![crate::preserves_rail::string(&input.udp_status)]),
-        crate::preserves_rail::record("direct-path", vec![crate::preserves_rail::string(&input.direct_path_status)]),
-        crate::preserves_rail::record("relay-latency-ms", vec![optional_u64_value(input.relay_latency_ms)]),
-        crate::preserves_rail::record("port-map-protocols", vec![crate::preserves_rail::sequence(
-            input.port_map_protocols.iter().map(crate::preserves_rail::string).collect(),
+    let receipt_value = crate::codec::record("network-diagnostics-report-v1", vec![
+        crate::codec::string(NETWORK_DIAGNOSTICS_REPORT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("nat", vec![crate::codec::string(&input.nat_class)]),
+        crate::codec::record("udp", vec![crate::codec::string(&input.udp_status)]),
+        crate::codec::record("direct-path", vec![crate::codec::string(&input.direct_path_status)]),
+        crate::codec::record("relay-latency-ms", vec![optional_u64_value(input.relay_latency_ms)]),
+        crate::codec::record("port-map-protocols", vec![crate::codec::sequence(
+            input.port_map_protocols.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("interfaces", vec![refs_value(&input.interface_refs)?]),
-        crate::preserves_rail::record("routes", vec![refs_value(&input.route_refs)?]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        crate::codec::record("interfaces", vec![refs_value(&input.interface_refs)?]),
+        crate::codec::record("routes", vec![refs_value(&input.route_refs)?]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("diagnostics-evidence-only", "pass"),
             ("live-observations-recorded", pass_fail(input.live_observations_recorded)),
             ("no-transport-derived-authority", "pass"),
         ]),
-        crate::preserves_rail::record("caveat", vec![crate::preserves_rail::string(EVIDENCE_ONLY_CAVEAT)]),
+        crate::codec::record("caveat", vec![crate::codec::string(EVIDENCE_ONLY_CAVEAT)]),
     ]);
     Ok(DiagnosticDecision {
         decision,

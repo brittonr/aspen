@@ -1,4 +1,4 @@
-pub(super) fn input(input: &super::Input) -> crate::error::Result<()> {
+pub(super) fn input(input: &super::Input) -> crate::failures::Result<()> {
     if input.run_id.is_empty()
         || input.run_id.len() > 256
         || input.group.service_generation != 1
@@ -35,7 +35,7 @@ pub(super) fn input(input: &super::Input) -> crate::error::Result<()> {
     {
         return Err(super::invalid("recipe node IDs, endpoints, bindings, and grant IDs must be unique"));
     }
-    crate::preserves_rail::validate_content_ref(&input.handler_ref)?;
+    crate::codec::validate_content_ref(&input.handler_ref)?;
     keys(input)?;
     for node in &input.nodes {
         node_input(node)?;
@@ -43,7 +43,7 @@ pub(super) fn input(input: &super::Input) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn keys(input: &super::Input) -> crate::error::Result<()> {
+fn keys(input: &super::Input) -> crate::failures::Result<()> {
     let operator = key(&input.operator.public_key)?;
     let mut transport_keys = std::collections::BTreeSet::new();
     let mut probe_keys = std::collections::BTreeSet::new();
@@ -67,7 +67,7 @@ fn keys(input: &super::Input) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn key(value: &str) -> crate::error::Result<String> {
+fn key(value: &str) -> crate::failures::Result<String> {
     let key: iroh::PublicKey = value.parse().map_err(|_| super::invalid("invalid recipe public key"))?;
     if key.to_string() != value {
         return Err(super::invalid("public key must use its canonical spelling"));
@@ -75,7 +75,7 @@ fn key(value: &str) -> crate::error::Result<String> {
     Ok(key.to_string())
 }
 
-fn node_input(node: &super::NodeInput) -> crate::error::Result<()> {
+fn node_input(node: &super::NodeInput) -> crate::failures::Result<()> {
     if node.node_id.is_empty()
         || node.node_id.len() > 256
         || node.grant_id.is_empty()
@@ -104,7 +104,7 @@ fn node_input(node: &super::NodeInput) -> crate::error::Result<()> {
         &node.transport_session_ref,
         &node.supervision_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     crate::node_state::RelativePath::parse(&node.transport_key_file)?;
     crate::node_state::RelativePath::parse(&node.health_path)?;
@@ -116,11 +116,11 @@ fn node_input(node: &super::NodeInput) -> crate::error::Result<()> {
 /// A unicast bind admission names a content reference, an exportable non-loopback listener socket
 /// and a client bind on the same IP, so a bad recipe is denied before any grant is signed.
 // r[impl molten.consensus.live_service_unicast_bind]
-fn unicast_admission(node: &super::NodeInput) -> crate::error::Result<()> {
+fn unicast_admission(node: &super::NodeInput) -> crate::failures::Result<()> {
     let Some(reference) = &node.unicast_bind_ref else {
         return Ok(());
     };
-    crate::preserves_rail::validate_content_ref(reference)?;
+    crate::codec::validate_content_ref(reference)?;
     if node.bind_addr.ip().is_loopback()
         || crate::fabric_transport::admit_ip_hint(&node.bind_addr).is_err()
         || node.client_bind_addr.ip() != node.bind_addr.ip()
@@ -133,7 +133,7 @@ fn unicast_admission(node: &super::NodeInput) -> crate::error::Result<()> {
 pub(super) fn configuration(
     config: &super::super::decoder::Configuration,
     group: &crate::fabric_consistency::Group,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     config.admission.validate()?;
     super::super::decoder::admit_failover(config)?;
     super::super::snapshot::admit_configuration(config)?;

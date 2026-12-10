@@ -2,7 +2,7 @@ use super::command::soak;
 
 type Command = super::command::Command;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 #[path = "readiness.rs"]
 mod readiness;
@@ -31,13 +31,13 @@ fn evidence_export(args: soak::EvidenceExportArgs) -> Outcome<()> {
     let node_evidence_ref = super::io::preserves_file_ref(&node_evidence)?;
     let artifact_refs = super::io::preserves_file_refs(&artifacts)?;
     let log_refs = super::io::raw_file_refs(&logs)?;
-    let value = molten::prod_soak::evidence_export_value(&molten::prod_soak::EvidenceExportInput {
+    let value = molten::burnin::evidence_export_value(&molten::burnin::EvidenceExportInput {
         node: &node,
         node_evidence_ref: &node_evidence_ref,
         artifact_refs: &artifact_refs,
         log_refs: &log_refs,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(out.as_ref(), &value, &format!("prod-soak evidence-export ref={reference} node={node}"))
 }
 
@@ -54,7 +54,7 @@ fn durability(args: soak::DurabilityArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let value = molten::prod_soak::durability_value(&molten::prod_soak::DurabilityInput {
+    let value = molten::burnin::durability_value(&molten::burnin::DurabilityInput {
         decision: &decision,
         scenario: &scenario,
         queued_control_refs: &queued_control_refs,
@@ -65,7 +65,7 @@ fn durability(args: soak::DurabilityArgs) -> Outcome<()> {
         diagnostics: &diagnostics,
         caveats: &caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(
         out.as_ref(),
         &value,
@@ -87,7 +87,7 @@ fn fault_case(args: soak::FaultCaseArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let value = molten::prod_soak::fault_case_value(&molten::prod_soak::FaultCaseInput {
+    let value = molten::burnin::fault_case_value(&molten::burnin::FaultCaseInput {
         decision: &decision,
         scenario: &scenario,
         fault_kind: &fault_kind,
@@ -99,7 +99,7 @@ fn fault_case(args: soak::FaultCaseArgs) -> Outcome<()> {
         diagnostics: &diagnostics,
         caveats: &caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(
         out.as_ref(),
         &value,
@@ -127,7 +127,7 @@ fn resource_envelope(args: soak::ResourceEnvelopeArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let value = molten::prod_soak::resource_envelope_value(&molten::prod_soak::ResourceEnvelopeInput {
+    let value = molten::burnin::resource_envelope_value(&molten::burnin::ResourceEnvelopeInput {
         decision: &decision,
         scenario: &scenario,
         queue_depth,
@@ -145,7 +145,7 @@ fn resource_envelope(args: soak::ResourceEnvelopeArgs) -> Outcome<()> {
         diagnostics: &diagnostics,
         caveats: &caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(
         out.as_ref(),
         &value,
@@ -166,7 +166,7 @@ fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
         out,
     } = args;
     let fault_case_refs = super::io::preserves_file_refs(&fault_cases)?;
-    let value = molten::prod_soak::fault_matrix_value(&molten::prod_soak::FaultMatrixInput {
+    let value = molten::burnin::fault_matrix_value(&molten::burnin::FaultMatrixInput {
         decision: &decision,
         scenario: &scenario,
         fault_case_refs: &fault_case_refs,
@@ -174,7 +174,7 @@ fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
         diagnostics: &diagnostics,
         caveats: &caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(
         out.as_ref(),
         &value,
@@ -208,7 +208,7 @@ fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
     let node_evidence_refs = super::io::preserves_file_refs(&node_evidence)?;
     let evidence_export_refs = super::io::preserves_file_refs(&evidence_exports)?;
     let log_refs = super::io::raw_file_refs(&logs)?;
-    let value = molten::prod_soak::run_value(&molten::prod_soak::RunInput {
+    let value = molten::burnin::run_value(&molten::burnin::RunInput {
         decision: &decision,
         scenario: &scenario,
         topology_ref: &topology_ref,
@@ -228,7 +228,7 @@ fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
         log_refs: &log_refs,
         caveats: &caveats,
     })?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     emit_value(
         out.as_ref(),
         &value,
@@ -244,13 +244,13 @@ fn emit_value(out: Option<&FilePath>, value: &preserves::IOValue, summary: &str)
 
 fn show(artifact: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
-    let rendered = molten::preserves_rail::to_text(&value)?;
+    let reference = molten::codec::canonical_hash(&value)?;
+    let rendered = molten::codec::to_text(&value)?;
     let kind = super::command::artifact_kind(&rendered);
     println!("prod-soak {kind} ref={reference} path={}", artifact.display());
     Ok(())
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("prod-soak {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("prod-soak {name} handler called with another command"))
 }

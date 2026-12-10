@@ -1,6 +1,6 @@
 type Chain = super::command::Chain;
 type Command = super::command::Command;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run_ledger(command: Command) -> Outcome<()> {
     match command {
@@ -10,7 +10,7 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             receipt_out,
         } => {
             let artifact_value = super::io::read_preserves_file(&artifact)?;
-            let imported = molten::ledger::import_artifact(&ledger, &artifact_value)?;
+            let imported = molten::journal::import_artifact(&ledger, &artifact_value)?;
             super::io::emit_named_receipt(receipt_out.as_ref(), "ledger import receipt", &imported.receipt_value)?;
             println!(
                 "ledger import ok artifact={} kind={} ledger={}",
@@ -26,7 +26,7 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             out,
             receipt_out,
         } => {
-            let exported = molten::ledger::export_artifact(&ledger, &artifact_ref, &out)?;
+            let exported = molten::journal::export_artifact(&ledger, &artifact_ref, &out)?;
             super::io::emit_named_receipt(receipt_out.as_ref(), "ledger export receipt", &exported.receipt_value)?;
             println!(
                 "ledger export ok artifact={} kind={} out={}",
@@ -37,13 +37,13 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             Ok(())
         }
         Command::List { ledger } => {
-            for entry in molten::ledger::list_artifacts(&ledger)? {
+            for entry in molten::journal::list_artifacts(&ledger)? {
                 println!("{} {}", entry.artifact_ref, entry.artifact_kind);
             }
             Ok(())
         }
         Command::Pin { artifact_ref, ledger } => {
-            molten::ledger::pin_artifact(&ledger, &artifact_ref)?;
+            molten::journal::pin_artifact(&ledger, &artifact_ref)?;
             println!("ledger pin ok artifact={} ledger={}", artifact_ref, ledger.display());
             Ok(())
         }
@@ -55,7 +55,7 @@ pub(super) fn run_ledger(command: Command) -> Outcome<()> {
             receipt_out,
         } => {
             let retention_evidence = retention.into_retention_evidence();
-            let gc = molten::ledger::gc(&ledger, molten::ledger::GcInput {
+            let gc = molten::journal::gc(&ledger, molten::journal::GcInput {
                 dry_run,
                 retention_evidence: &retention_evidence,
                 apply_refs: &apply_refs,
@@ -87,18 +87,17 @@ pub(super) fn run_chain(command: Chain) -> Outcome<()> {
             fork_policy,
             receipt_out,
         } => {
-            let chain = molten::evidence_chain::ChainScope::new(scope, id, epoch);
+            let chain = molten::lineage::ChainScope::new(scope, id, epoch);
             let policy = parse_policy(&fork_policy)?;
-            let published =
-                molten::iroh_exchange::publish_chain_segment(&molten::iroh_exchange::PublishChainSegmentInput {
-                    iroh_root: &iroh_store,
-                    ledger_root: &ledger,
-                    chain: &chain,
-                    anchor_ref: anchor.as_deref(),
-                    expected_head: head.as_deref(),
-                    node: &node,
-                    fork_policy: policy,
-                })?;
+            let published = molten::netlink::publish_chain_segment(&molten::netlink::PublishChainSegmentInput {
+                iroh_root: &iroh_store,
+                ledger_root: &ledger,
+                chain: &chain,
+                anchor_ref: anchor.as_deref(),
+                expected_head: head.as_deref(),
+                node: &node,
+                fork_policy: policy,
+            })?;
             super::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "iroh chain exchange receipt",
@@ -124,7 +123,7 @@ pub(super) fn run_chain(command: Chain) -> Outcome<()> {
             receipt_out,
         } => {
             let policy = parse_policy(&fork_policy)?;
-            let fetched = molten::iroh_exchange::fetch_chain_segment(&molten::iroh_exchange::FetchChainSegmentInput {
+            let fetched = molten::netlink::fetch_chain_segment(&molten::netlink::FetchChainSegmentInput {
                 iroh_root: &iroh_store,
                 ticket: &ticket,
                 expected_bundle_ref: expected_bundle_ref.as_deref(),
@@ -142,15 +141,13 @@ pub(super) fn run_chain(command: Chain) -> Outcome<()> {
     }
 }
 
-fn parse_policy(value: &str) -> Outcome<molten::evidence_chain::ChainForkPolicy> {
+fn parse_policy(value: &str) -> Outcome<molten::lineage::ChainForkPolicy> {
     match value {
         "reject-unexpected-forks" | "production" | "reject" => {
-            Ok(molten::evidence_chain::ChainForkPolicy::RejectUnexpectedForks)
+            Ok(molten::lineage::ChainForkPolicy::RejectUnexpectedForks)
         }
-        "retain-fork-evidence" | "diagnostic" | "retain" => {
-            Ok(molten::evidence_chain::ChainForkPolicy::RetainForkEvidence)
-        }
-        other => Err(molten::error::Failure::invalid_harness(format!(
+        "retain-fork-evidence" | "diagnostic" | "retain" => Ok(molten::lineage::ChainForkPolicy::RetainForkEvidence),
+        other => Err(molten::failures::Failure::invalid_harness(format!(
             "unsupported chain fork policy {other}; expected reject-unexpected-forks or retain-fork-evidence"
         ))),
     }

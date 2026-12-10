@@ -24,7 +24,7 @@ fn run_receipt_interval(value: &preserves::IOValue) -> String {
 }
 
 fn receipt_text(served: &super::super::outcomes::ControlServe) -> String {
-    crate::preserves_rail::to_text(&served.service_receipt_value).expect("service receipt text")
+    crate::codec::to_text(&served.service_receipt_value).expect("service receipt text")
 }
 
 #[test]

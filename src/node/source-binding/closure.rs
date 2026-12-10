@@ -4,7 +4,7 @@
 pub(super) fn read(
     root: &cap_std::fs::Dir,
     profile: &molten_core::startup_binding::closure::Profile,
-) -> crate::error::Result<molten_core::startup_binding::closure::Closure> {
+) -> crate::failures::Result<molten_core::startup_binding::closure::Closure> {
     let bytes = super::measure::read(root, profile.file, molten_core::startup_binding::closure::MAX_CLOSURE_BYTES)?;
     let measured: molten_core::startup_binding::closure::Closure =
         serde_json::from_slice(&bytes).map_err(|error| super::invalid(format!("measured closure: {error}")))?;
@@ -21,7 +21,7 @@ pub(super) fn read(
 pub(super) fn measure(
     store: &dyn super::store::Store,
     measured: &molten_core::startup_binding::closure::Closure,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     for batch in measured.paths.chunks(super::process::HASH_BATCH) {
         let paths: Vec<std::path::PathBuf> = batch.iter().map(|entry| entry.path.clone().into()).collect();
         let digests = store.nar_refs(&paths)?;
@@ -38,7 +38,7 @@ pub(super) fn measure(
 fn read_graph(
     root: &cap_std::fs::Dir,
     role: &str,
-) -> crate::error::Result<molten_core::startup_binding::closure::Graph> {
+) -> crate::failures::Result<molten_core::startup_binding::closure::Graph> {
     let bytes =
         super::measure::read(root, &format!("{role}-closure"), molten_core::startup_binding::closure::MAX_GRAPH_BYTES)?;
     let text = std::str::from_utf8(&bytes)
@@ -55,7 +55,7 @@ fn read_graph(
     }
     Ok(molten_core::startup_binding::closure::Graph {
         role: role.to_string(),
-        graph_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        graph_ref: crate::codec::content_ref_from_bytes(&bytes),
         paths: paths.into_iter().collect(),
     })
 }

@@ -3,22 +3,22 @@
 
 pub(super) fn exchange(
     input: crate::fabric_transport::ClientInput,
-) -> crate::error::Result<crate::fabric_transport::FrameEvidence> {
+) -> crate::failures::Result<crate::fabric_transport::FrameEvidence> {
     runtime()?.block_on(crate::fabric_transport::exchange_frame(input, super::PAYLOAD, super::EXCHANGE_TIMEOUT))
 }
 
-pub(super) fn runtime() -> crate::error::Result<tokio::runtime::Runtime> {
+pub(super) fn runtime() -> crate::failures::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
-        .map_err(crate::error::Failure::from)
+        .map_err(crate::failures::Failure::from)
 }
 
 pub(super) fn client_input(
     endpoint: crate::fabric_transport::Endpoint,
     expected: crate::fabric_transport::ExpectedEndpointBinding,
-) -> crate::error::Result<crate::fabric_transport::ClientInput> {
+) -> crate::failures::Result<crate::fabric_transport::ClientInput> {
     Ok(crate::fabric_transport::ClientInput {
         profile: profile()?,
         protocol: protocol(),
@@ -39,7 +39,7 @@ pub(super) fn client_input(
 /// from the fixed listener key, never from the handed-off descriptor.
 pub(super) fn expected(
     public_endpoint_identity: String,
-) -> crate::error::Result<crate::fabric_transport::ExpectedEndpointBinding> {
+) -> crate::failures::Result<crate::fabric_transport::ExpectedEndpointBinding> {
     let profile = profile()?;
     let protocol = protocol();
     Ok(crate::fabric_transport::ExpectedEndpointBinding {
@@ -70,49 +70,45 @@ pub(super) fn public_identity(secret: [u8; crate::fabric_transport::IROH_SECRET_
 /// except the OS-assigned loopback locator value and the refs that bind it.
 pub(super) fn endpoint_projection(endpoint: &crate::fabric_transport::Endpoint) -> preserves::IOValue {
     let descriptor = &endpoint.descriptor;
-    crate::preserves_rail::record("qualification-transport-endpoint-v1", vec![
-        crate::preserves_rail::string(&descriptor.schema),
-        crate::preserves_rail::string(&descriptor.profile_id),
-        crate::preserves_rail::string(&descriptor.profile_ref),
-        crate::preserves_rail::string(&descriptor.protocol_id),
-        crate::preserves_rail::string(&descriptor.protocol_version),
-        crate::preserves_rail::string(&descriptor.alpn),
-        crate::preserves_rail::string(&descriptor.service_id),
-        crate::preserves_rail::u64_value(descriptor.generation),
-        crate::preserves_rail::string(&descriptor.public_endpoint_identity),
-        crate::preserves_rail::string(&descriptor.listener_identity_ref),
-        crate::preserves_rail::string(&descriptor.locator_cohort_ref),
-        crate::preserves_rail::sequence(
-            descriptor
-                .locators
-                .iter()
-                .map(|locator| crate::preserves_rail::string(locator.class.as_str()))
-                .collect(),
+    crate::codec::record("qualification-transport-endpoint-v1", vec![
+        crate::codec::string(&descriptor.schema),
+        crate::codec::string(&descriptor.profile_id),
+        crate::codec::string(&descriptor.profile_ref),
+        crate::codec::string(&descriptor.protocol_id),
+        crate::codec::string(&descriptor.protocol_version),
+        crate::codec::string(&descriptor.alpn),
+        crate::codec::string(&descriptor.service_id),
+        crate::codec::u64_value(descriptor.generation),
+        crate::codec::string(&descriptor.public_endpoint_identity),
+        crate::codec::string(&descriptor.listener_identity_ref),
+        crate::codec::string(&descriptor.locator_cohort_ref),
+        crate::codec::sequence(
+            descriptor.locators.iter().map(|locator| crate::codec::string(locator.class.as_str())).collect(),
         ),
-        crate::preserves_rail::string(&descriptor.framing_profile_ref),
-        crate::preserves_rail::string(&descriptor.validity.cohort_ref),
+        crate::codec::string(&descriptor.framing_profile_ref),
+        crate::codec::string(&descriptor.validity.cohort_ref),
     ])
 }
 
 /// Deterministic projection of shell frame evidence (the descriptor/cleanup
 /// refs bind the OS-assigned port and are excluded).
 pub(super) fn frame_projection(frame: &crate::fabric_transport::FrameEvidence) -> preserves::IOValue {
-    crate::preserves_rail::record("qualification-transport-frame-v1", vec![
-        crate::preserves_rail::string(format!("{:?}", frame.role)),
-        crate::preserves_rail::string(&frame.session_ref),
-        crate::preserves_rail::string(&frame.request_ref),
-        crate::preserves_rail::string(&frame.payload_ref),
-        crate::preserves_rail::string(&frame.acknowledgement_ref),
-        crate::preserves_rail::string(&frame.remote_transport_identity_ref),
-        crate::preserves_rail::u64_value(frame.payload_bytes),
-        crate::preserves_rail::string(format!("{:?}", frame.delivery)),
-        crate::preserves_rail::string(format!("{:?}", frame.retry)),
-        crate::preserves_rail::u64_value(frame.automatic_retry_count),
-        crate::preserves_rail::string(format!("{:?}", frame.terminal_class)),
+    crate::codec::record("qualification-transport-frame-v1", vec![
+        crate::codec::string(format!("{:?}", frame.role)),
+        crate::codec::string(&frame.session_ref),
+        crate::codec::string(&frame.request_ref),
+        crate::codec::string(&frame.payload_ref),
+        crate::codec::string(&frame.acknowledgement_ref),
+        crate::codec::string(&frame.remote_transport_identity_ref),
+        crate::codec::u64_value(frame.payload_bytes),
+        crate::codec::string(format!("{:?}", frame.delivery)),
+        crate::codec::string(format!("{:?}", frame.retry)),
+        crate::codec::u64_value(frame.automatic_retry_count),
+        crate::codec::string(format!("{:?}", frame.terminal_class)),
     ])
 }
 
-pub(super) fn profile() -> crate::error::Result<crate::fabric_transport::Profile> {
+pub(super) fn profile() -> crate::failures::Result<crate::fabric_transport::Profile> {
     crate::fabric_transport::profile(&crate::fabric_transport::TransportProfile {
         schema: crate::fabric_transport::TRANSPORT_PROFILE_SCHEMA.to_string(),
         profile_id: "iroh-cross-process-v1".to_string(),
@@ -190,5 +186,5 @@ pub(super) fn request_ref() -> String {
 }
 
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }

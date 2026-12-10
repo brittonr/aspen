@@ -5,8 +5,8 @@ use molten_core::world_replay::*;
 use super::super::*;
 use super::model::*;
 use super::support::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 struct ImportReview {
     verifications: Vec<WorldReplayImportVerification>,

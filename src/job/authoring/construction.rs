@@ -195,7 +195,7 @@ fn construction_worker_identity(path: &FilePath) -> Result<String> {
     hasher
         .update_reader(std::io::Read::take(file, JOB_CONSTRUCTION_MAX_WORKER_BYTES))
         .map_err(MoltenError::from)?;
-    Ok(crate::preserves_rail::content_ref_from_blake3_hash(hasher.finalize()))
+    Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
 fn construction_modules<'a>(
@@ -277,16 +277,16 @@ fn construction_graph_limits() -> choregraph_nickel::construction::model::profil
 /// Identity of the route's lowering source: this file, its included registry and lowering, and the
 /// selected-sequence admission it lowers through.
 fn construction_lowerer_ref() -> Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("job-construction-lowerer-v1", vec![
-        crate::preserves_rail::string(concat!(
+    crate::codec::canonical_hash(&crate::codec::record("job-construction-lowerer-v1", vec![crate::codec::string(
+        concat!(
             include_str!("construction.rs"),
             include_str!("construction/registry.rs"),
             include_str!("construction/lower.rs"),
             include_str!("../selected/registry.rs"),
             include_str!("../selected/registry/admission.rs"),
             include_str!("../selected/routing.rs"),
-        )),
-    ]))
+        ),
+    )]))
 }
 
 #[path = "construction/lower.rs"]

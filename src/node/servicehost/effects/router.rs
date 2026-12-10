@@ -28,7 +28,7 @@ impl Scope {
 // r[impl molten.system_extension.native_effect_authority]
 // r[impl molten.system_extension.native_effect_uncertainty]
 impl crate::node_service_hosting::NativeEffectRouter for Scope {
-    fn admit(&mut self, input: crate::node_service_hosting::NativeEffectRouteInput<'_>) -> crate::error::Result<()> {
+    fn admit(&mut self, input: crate::node_service_hosting::NativeEffectRouteInput<'_>) -> crate::failures::Result<()> {
         let instance = input.instance;
         if !self.pending.is_empty()
             || instance.service_id != self.configuration.service_id
@@ -42,7 +42,7 @@ impl crate::node_service_hosting::NativeEffectRouter for Scope {
             || input.group_id != self.recovery_group.as_deref()
             || input.callback.invocation.generation != instance.lifecycle.generation
             || input.callback.invocation.incarnation != instance.lifecycle.incarnation
-            || crate::preserves_rail::canonical_hash(&input.callback.value)? != input.callback.receipt_ref
+            || crate::codec::canonical_hash(&input.callback.value)? != input.callback.receipt_ref
         {
             return Err(super::super::invalid(
                 "scope effect runtime is stale, uncertain, or bound to another native service",

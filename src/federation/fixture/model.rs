@@ -1,9 +1,9 @@
 pub(super) type BtreeSet<T> = std::collections::BTreeSet<T>;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type Path = std::path::Path;
-pub(super) type Result<T> = crate::error::Result<T>;
-pub(super) type RuntimeAssertion = crate::runtime::RuntimeAssertion;
+pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type RuntimeAssertion = crate::engine::RuntimeAssertion;
 pub(super) type Value<T> = preserves::Value<T>;
 
 pub(super) mod chunk_store {
@@ -13,8 +13,8 @@ pub(super) mod chunk_store {
         ticket: &str,
         expected_manifest_ref: Option<&str>,
         peer: &str,
-    ) -> super::Result<crate::chunk_store::ChunkIrohFetch> {
-        crate::chunk_store::fetch_iroh_blobs(iroh_root, dest_root, ticket, expected_manifest_ref, peer)
+    ) -> super::Result<crate::blocks::ChunkIrohFetch> {
+        crate::blocks::fetch_iroh_blobs(iroh_root, dest_root, ticket, expected_manifest_ref, peer)
     }
 
     #[cfg(test)]
@@ -23,8 +23,8 @@ pub(super) mod chunk_store {
         iroh_root: &super::Path,
         manifest_ref: &str,
         node: &str,
-    ) -> super::Result<crate::chunk_store::ChunkIrohPublish> {
-        crate::chunk_store::publish_iroh_blobs(store_root, iroh_root, manifest_ref, node)
+    ) -> super::Result<crate::blocks::ChunkIrohPublish> {
+        crate::blocks::publish_iroh_blobs(store_root, iroh_root, manifest_ref, node)
     }
 
     #[cfg(test)]
@@ -33,75 +33,75 @@ pub(super) mod chunk_store {
         object_kind: &str,
         bytes: &[u8],
         chunk_size: u64,
-    ) -> super::Result<crate::chunk_store::ChunkPut> {
-        crate::chunk_store::put_bytes(root, object_kind, bytes, chunk_size)
+    ) -> super::Result<crate::blocks::ChunkPut> {
+        crate::blocks::put_bytes(root, object_kind, bytes, chunk_size)
     }
 
     #[cfg(test)]
     pub(in super::super) fn read_object(
         root: &super::Path,
         manifest_ref: &str,
-    ) -> super::Result<crate::chunk_store::ChunkRead> {
-        crate::chunk_store::read_object(root, manifest_ref)
+    ) -> super::Result<crate::blocks::ChunkRead> {
+        crate::blocks::read_object(root, manifest_ref)
     }
 }
 
 pub(super) mod ledger {
     pub(in super::super) fn artifact_kind(value: &super::IoValue) -> &'static str {
-        crate::ledger::artifact_kind(value)
+        crate::journal::artifact_kind(value)
     }
 
     pub(in super::super) fn import_artifact(
         root: &super::Path,
         artifact: &super::IoValue,
-    ) -> super::Result<crate::ledger::Import> {
-        crate::ledger::import_artifact(root, artifact)
+    ) -> super::Result<crate::journal::Import> {
+        crate::journal::import_artifact(root, artifact)
     }
 
-    pub(in super::super) fn list_artifacts(root: &super::Path) -> super::Result<Vec<crate::ledger::Entry>> {
-        crate::ledger::list_artifacts(root)
+    pub(in super::super) fn list_artifacts(root: &super::Path) -> super::Result<Vec<crate::journal::Entry>> {
+        crate::journal::list_artifacts(root)
     }
 
     pub(in super::super) fn read_artifact(root: &super::Path, artifact_ref: &str) -> super::Result<super::IoValue> {
-        crate::ledger::read_artifact(root, artifact_ref)
+        crate::journal::read_artifact(root, artifact_ref)
     }
 }
 
-pub(super) const ANNOUNCEMENT_SCHEMA: &str = crate::preserves_rail::FEDERATION_ANNOUNCEMENT_SCHEMA;
-pub(super) const INVENTORY_SCHEMA: &str = crate::preserves_rail::FEDERATION_INVENTORY_SCHEMA;
-pub(super) const RECEIPT_SCHEMA: &str = crate::preserves_rail::FEDERATION_RECEIPT_SCHEMA;
-pub(super) const SIGNATURE_ALGORITHM: &str = crate::evidence::SIGNATURE_ALGORITHM;
+pub(super) const ANNOUNCEMENT_SCHEMA: &str = crate::codec::FEDERATION_ANNOUNCEMENT_SCHEMA;
+pub(super) const INVENTORY_SCHEMA: &str = crate::codec::FEDERATION_INVENTORY_SCHEMA;
+pub(super) const RECEIPT_SCHEMA: &str = crate::codec::FEDERATION_RECEIPT_SCHEMA;
+pub(super) const SIGNATURE_ALGORITHM: &str = crate::proofs::SIGNATURE_ALGORITHM;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub const ANNOUNCEMENT_PURPOSE: &str = "federation-announcement";

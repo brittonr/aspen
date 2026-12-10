@@ -4,9 +4,9 @@ fn pass_fail(value: bool) -> &'static str {
     if value { "pass" } else { "fail" }
 }
 
-pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalResult> {
+pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::failures::Result<LocalResult> {
     let mut input = input;
-    let final_state_value = molten::coordination::coordination_state_snapshot_value(&input.runtime.state)?;
+    let final_state_value = molten::orchestration::coordination_state_snapshot_value(&input.runtime.state)?;
     let final_state_ref = molten_preserves_core::build::canonical_hash(&final_state_value);
     input.evidence_values.push(final_state_value)?;
     let evidence_refs = input
@@ -17,7 +17,7 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalR
         .collect::<Vec<_>>();
     let decision = if input.diagnostics.is_empty() { "pass" } else { "deny" };
     let report_value =
-        molten::coordination::coordination_apply_report_value(molten::coordination::ApplyReportValueInput {
+        molten::orchestration::coordination_apply_report_value(molten::orchestration::ApplyReportValueInput {
             decision,
             manifest_ref: input.manifest_ref,
             final_state_ref: &final_state_ref,
@@ -27,14 +27,14 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalR
         })?;
     let report_ref = molten_preserves_core::build::canonical_hash(&report_value);
     // The ledger imports coordination reports as `IOValue` artifacts.
-    let report_value = molten::preserves_rail::iovalue_from_packed(&report_value)?;
+    let report_value = molten::codec::iovalue_from_packed(&report_value)?;
     let refs = schedule_refs(&evidence_refs, input.worker);
     let receipt_value = receipt_value(&input, decision, &report_ref, &refs)?;
-    let receipt_ref = molten::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = molten::codec::canonical_hash(&receipt_value)?;
     write_outputs(&input, input.evidence_values.as_slice(), &report_value, &receipt_value)?;
     if let Some(ledger_root) = input.input.ledger_root {
-        molten::ledger::import_artifact(ledger_root, &report_value)?;
-        molten::ledger::import_artifact(ledger_root, &receipt_value)?;
+        molten::journal::import_artifact(ledger_root, &report_value)?;
+        molten::journal::import_artifact(ledger_root, &receipt_value)?;
     }
     Ok(LocalResult {
         decision: decision.to_string(),
@@ -44,7 +44,7 @@ pub(super) fn finalize(input: FinalizeInput<'_>) -> molten::error::Result<LocalR
     })
 }
 
-fn schedule_refs(evidence_refs: &[String], worker: Option<&molten::job_dag::JobWorkerExecution>) -> Vec<String> {
+fn schedule_refs(evidence_refs: &[String], worker: Option<&molten::workload::JobWorkerExecution>) -> Vec<String> {
     let mut refs = evidence_refs.to_vec();
     if let Some(worker) = worker {
         refs.push(worker.receipt_ref.clone());
@@ -58,11 +58,11 @@ fn receipt_value(
     decision: &str,
     report_ref: &str,
     refs: &[String],
-) -> molten::error::Result<preserves::IOValue> {
+) -> molten::failures::Result<preserves::IOValue> {
     let worker_receipt_ref = input.worker.map(|worker| worker.receipt_ref.as_str());
     let result_ref = input.worker.map(|worker| worker.result.result_ref.as_str());
     let token_ref = input.lease.and_then(|lease| lease.token.as_ref()).map(|token| token.token_ref.as_str());
-    molten::job_dag::job_worker_schedule_receipt_value(molten::job_dag::JobWorkerScheduleReceiptValueInput {
+    molten::workload::job_worker_schedule_receipt_value(molten::workload::JobWorkerScheduleReceiptValueInput {
         operation: "worker-schedule-local",
         decision,
         job_ref: &input.request.job_ref,
@@ -99,8 +99,8 @@ fn duplicate_replayed(input: &FinalizeInput<'_>) -> bool {
 }
 
 /// The Preserves text of a packed coordination value, through the `IOValue` rail.
-fn packed_text(value: &Packed) -> molten::error::Result<String> {
-    molten::preserves_rail::to_text(&molten::preserves_rail::iovalue_from_packed(value)?)
+fn packed_text(value: &Packed) -> molten::failures::Result<String> {
+    molten::codec::to_text(&molten::codec::iovalue_from_packed(value)?)
 }
 
 fn write_outputs(
@@ -108,28 +108,28 @@ fn write_outputs(
     evidence_values: &[Packed],
     report_value: &preserves::IOValue,
     receipt_value: &preserves::IOValue,
-) -> molten::error::Result<()> {
-    std::fs::create_dir_all(input.input.out).map_err(molten::error::Failure::from)?;
+) -> molten::failures::Result<()> {
+    std::fs::create_dir_all(input.input.out).map_err(molten::failures::Failure::from)?;
     crate::cli_job::io::write_file(
         &input.input.out.join("schedule-receipt.preserves"),
-        &molten::preserves_rail::to_text(receipt_value)?,
+        &molten::codec::to_text(receipt_value)?,
     )?;
     let coordination_out = input.input.out.join("coordination");
-    std::fs::create_dir_all(&coordination_out).map_err(molten::error::Failure::from)?;
+    std::fs::create_dir_all(&coordination_out).map_err(molten::failures::Failure::from)?;
     crate::cli_job::io::write_file(&coordination_out.join("manifest.preserves"), &packed_text(&evidence_values[0])?)?;
-    crate::cli_job::io::write_file(
-        &coordination_out.join("report.preserves"),
-        &molten::preserves_rail::to_text(report_value)?,
-    )?;
+    crate::cli_job::io::write_file(&coordination_out.join("report.preserves"), &molten::codec::to_text(report_value)?)?;
     let evidence_values = evidence_values
         .iter()
-        .map(molten::preserves_rail::iovalue_from_packed)
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .map(molten::codec::iovalue_from_packed)
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     crate::cli_job::io::write_indexed_values(&coordination_out, "evidence", &evidence_values)?;
     write_optional_receipts(input, &coordination_out)
 }
 
-fn write_optional_receipts(input: &FinalizeInput<'_>, coordination_out: &std::path::Path) -> molten::error::Result<()> {
+fn write_optional_receipts(
+    input: &FinalizeInput<'_>,
+    coordination_out: &std::path::Path,
+) -> molten::failures::Result<()> {
     if let Some(result) = input.enqueue {
         crate::cli_job::io::write_file(
             &coordination_out.join("enqueue-receipt.preserves"),

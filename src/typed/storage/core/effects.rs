@@ -16,7 +16,7 @@ pub(super) fn effect_evidence(input: EffectEvidenceInput<'_>) -> Result<EffectEv
     let handler_binding_ref = canonical_hash(&handler)?;
     let handle = handle(&input, &parts, &handler_binding_ref)?;
     let handle_ref = canonical_hash(&handle)?;
-    let validation = validate_handle_for_request(&handler, &handle, &crate::effects::EffectHandleRequest {
+    let validation = validate_handle_for_request(&handler, &handle, &crate::actions::EffectHandleRequest {
         kind: ADAPTER_KIND_STORAGE,
         operation: input.operation,
         run_ref: &parts.run,
@@ -78,7 +78,7 @@ pub(super) fn scope_parts(input: &EffectEvidenceInput<'_>) -> Result<ScopeParts>
 pub(super) fn binding(input: &EffectEvidenceInput<'_>, parts: &ScopeParts) -> Result<IoValue> {
     let adapter_ref =
         canonical_hash(&record("typed-storage-redb-adapter", vec![string(input.namespace), string(input.schema_ref)]))?;
-    handler_binding_value(&crate::effects::HandlerBindingInput {
+    handler_binding_value(&crate::actions::HandlerBindingInput {
         profile: STORAGE_HANDLER_PROFILE_REDB.to_string(),
         scope: parts.scope.clone(),
         adapter_kind: ADAPTER_KIND_STORAGE.to_string(),
@@ -98,7 +98,7 @@ pub(super) fn handle(
     parts: &ScopeParts,
     handler_binding_ref: &str,
 ) -> Result<IoValue> {
-    effect_handle_value(&crate::effects::EffectHandleInput {
+    effect_handle_value(&crate::actions::EffectHandleInput {
         kind: ADAPTER_KIND_STORAGE.to_string(),
         scope: parts.scope.clone(),
         handler_binding_ref: handler_binding_ref.to_string(),
@@ -109,7 +109,7 @@ pub(super) fn handle(
         not_before: Some(0),
         expires_at: None,
         revocation_refs: Vec::new(),
-        transfer: crate::effects::TRANSFER_LOCAL_ONLY.to_string(),
+        transfer: crate::actions::TRANSFER_LOCAL_ONLY.to_string(),
         parent_handle_ref: None,
         evidence_refs: parts.evidence.clone(),
     })

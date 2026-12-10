@@ -64,35 +64,35 @@ pub(super) struct ClassificationValueInput<'a> {
 /// has a startup but no clean shutdown receipt, and its decision. It is never a shutdown receipt.
 // r[impl molten.node.unclean_run_classification]
 pub(super) fn unclean_run_classification_value(input: &ClassificationValueInput<'_>) -> preserves::IOValue {
-    crate::preserves_rail::record("node-unclean-run-classification-v1", vec![
-        crate::preserves_rail::string(super::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(if input.is_recovered {
+    crate::codec::record("node-unclean-run-classification-v1", vec![
+        crate::codec::string(super::settings::NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(if input.is_recovered {
             "recovered-after-unclean-stop"
         } else {
             "denied-unclean-stop"
         })]),
-        crate::preserves_rail::record("startup", vec![super::fields::optional_string(input.startup_receipt_ref)]),
-        crate::preserves_rail::record("run", vec![super::fields::optional_string(input.run_ref)]),
-        crate::preserves_rail::record("classifier", vec![crate::preserves_rail::string(input.classifier_binding_ref)]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::sequence(
-            input.evidence_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("startup", vec![super::fields::optional_string(input.startup_receipt_ref)]),
+        crate::codec::record("run", vec![super::fields::optional_string(input.run_ref)]),
+        crate::codec::record("classifier", vec![crate::codec::string(input.classifier_binding_ref)]),
+        crate::codec::record("evidence", vec![crate::codec::sequence(
+            input.evidence_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("adapters", vec![crate::preserves_rail::sequence(
+        crate::codec::record("adapters", vec![crate::codec::sequence(
             input
                 .adapters
                 .iter()
                 .map(|(name, class)| {
-                    crate::preserves_rail::record("adapter", vec![
-                        crate::preserves_rail::string(name),
-                        crate::preserves_rail::string(class.label()),
+                    crate::codec::record("adapter", vec![
+                        crate::codec::string(name),
+                        crate::codec::string(class.label()),
                     ])
                 })
                 .collect(),
         )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(
+        crate::codec::record("checks", vec![crate::codec::sequence(
             input
                 .checks
                 .iter()

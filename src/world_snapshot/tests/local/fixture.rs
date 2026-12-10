@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) struct Fixture {
@@ -20,11 +20,11 @@ impl Fixture {
         let root = DirectoryRoot::open(&workspace).expect("root");
         root.create_layout().expect("layout");
         for name in ["config.preserves", "identity.preserves"] {
-            let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record(
-                "explicit-experimental-snapshot-node-v1",
-                vec![crate::preserves_rail::string(name)],
-            ))
-            .expect("node binding");
+            let bytes =
+                crate::codec::canonical_bytes(&crate::codec::record("explicit-experimental-snapshot-node-v1", vec![
+                    crate::codec::string(name),
+                ]))
+                .expect("node binding");
             root.write(&RelativePath::parse(name).expect("path"), &bytes).expect("node identity");
         }
         let signer = SigningKey::from_bytes(&[7; 32]); // explicitly experimental fixture authority
@@ -122,7 +122,7 @@ impl Fixture {
     pub(super) fn adapter(&self) -> LocalLogicalSnapshot {
         LocalLogicalSnapshot::from_root(self.root.clone(), self.signer.verifying_key()).expect("adapter")
     }
-    pub(super) fn restore(&self) -> crate::error::Result<LocalLogicalRestoreOutcome> {
+    pub(super) fn restore(&self) -> crate::failures::Result<LocalLogicalRestoreOutcome> {
         restore_local_logical_snapshot(self.adapter(), &self.descriptor, &self.descriptor.cohort)
     }
 }

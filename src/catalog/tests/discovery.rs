@@ -1,14 +1,14 @@
 //! Registry summaries, chunk-store status, filtered search, and semantic views.
 
 use super::support::*;
-use crate::catalog::*;
+use crate::inventory::*;
 
 fn search_all(
     registry: &std::path::Path,
     filters: Vec<Filter>,
     visibility: VisibilityInput,
-) -> crate::catalog::QueryResult {
-    crate::catalog::search(registry, None, &SearchInput {
+) -> crate::inventory::QueryResult {
+    crate::inventory::search(registry, None, &SearchInput {
         root_refs: Vec::new(),
         include_dependencies: true,
         include_dependents: true,
@@ -27,7 +27,7 @@ fn summaries_include_registry_names_dependencies_and_ledger_classification() {
     let base = install_fixture(&registry, "schema", parse_text("<schema \"base\">"), &[], &[schema_ref]);
     let dependent =
         install_fixture(&registry, "doc", parse_text("<doc \"hello\">"), std::slice::from_ref(&base.artifact_ref), &[]);
-    crate::artifacts::set_name_pointer(&registry, &crate::artifacts::SetNamePointerInput {
+    crate::objects::set_name_pointer(&registry, &crate::objects::SetNamePointerInput {
         pointer_kind: "name",
         name: "docs/main",
         artifact_ref: &dependent.artifact_ref,
@@ -35,8 +35,8 @@ fn summaries_include_registry_names_dependencies_and_ledger_classification() {
         evidence_refs: &[test_ref("evidence")],
     })
     .expect("set name");
-    crate::ledger::import_artifact(&ledger_root, &dependent.artifact.value).expect("ledger import");
-    let listed = crate::catalog::list(&registry, Some(&ledger_root), &ListInput {
+    crate::journal::import_artifact(&ledger_root, &dependent.artifact.value).expect("ledger import");
+    let listed = crate::inventory::list(&registry, Some(&ledger_root), &ListInput {
         kind: Some("doc".to_string()),
         visibility: VisibilityInput::default(),
     })
@@ -51,12 +51,12 @@ fn summaries_include_registry_names_dependencies_and_ledger_classification() {
 #[test]
 fn chunk_store_exposes_availability_dedup_and_pins() {
     let chunks = temp_dir("catalog-chunk-store").join("chunks");
-    let first = crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("first chunk put");
-    let second = crate::chunk_store::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("second chunk put");
-    crate::chunk_store::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
-    crate::chunk_store::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
+    let first = crate::blocks::put_bytes(&chunks, "artifact", b"aaaabbbb", 4).expect("first chunk put");
+    let second = crate::blocks::put_bytes(&chunks, "artifact", b"aaaacccc", 4).expect("second chunk put");
+    crate::blocks::pin_manifest(&chunks, &first.manifest_ref).expect("pin manifest");
+    crate::blocks::pin_chunk(&chunks, &first.chunk_refs[0]).expect("pin chunk");
     let visibility = VisibilityInput::default();
-    let result = crate::catalog::chunk_store(&chunks, &ChunkStoreInput { visibility }).expect("catalog chunk store");
+    let result = crate::inventory::chunk_store(&chunks, &ChunkStoreInput { visibility }).expect("catalog chunk store");
     assert_eq!(result.decision, "pass");
     let text = result.items.iter().map(to_text).collect::<String>();
     let needles = [
@@ -71,7 +71,7 @@ fn chunk_store_exposes_availability_dedup_and_pins() {
     for needle in needles {
         assert!(text.contains(needle), "missing {needle}");
     }
-    let hidden = crate::catalog::chunk_store(&chunks, &ChunkStoreInput {
+    let hidden = crate::inventory::chunk_store(&chunks, &ChunkStoreInput {
         visibility: VisibilityInput {
             hidden_refs: vec![first.chunk_refs[0].clone()],
             ..VisibilityInput::default()
@@ -120,7 +120,7 @@ fn search_filters_schema_dependency_receipt_decision_text_and_visibility() {
 
 fn transcript_receipt(transcript_ref: &str) -> super::support::IoValue {
     record("transcript-run-receipt-v1", vec![
-        string(crate::preserves_rail::TRANSCRIPT_RUN_RECEIPT_SCHEMA),
+        string(crate::codec::TRANSCRIPT_RUN_RECEIPT_SCHEMA),
         record("operation", vec![string("run")]),
         record("decision", vec![string("pass")]),
         record("transcript", vec![string(transcript_ref)]),
@@ -136,7 +136,7 @@ fn transcript_receipt(transcript_ref: &str) -> super::support::IoValue {
 
 fn upgrade_receipt() -> super::support::IoValue {
     record("upgrade-receipt-v1", vec![
-        string(crate::preserves_rail::UPGRADE_RECEIPT_SCHEMA),
+        string(crate::codec::UPGRADE_RECEIPT_SCHEMA),
         record("operation", vec![string("session-create")]),
         record("decision", vec![string("pass")]),
         record("session", vec![string("session-catalog")]),
@@ -160,7 +160,7 @@ fn semantic_search_covers_transcript_upgrade_and_receipt_views() {
     let upgrade = search_all(&registry, vec![Filter::UpgradeStatus("pass".to_string())], VisibilityInput::default());
     assert_eq!(upgrade.items.len(), 1);
     assert!(to_text(&upgrade.value).contains(&upgrade_artifact.artifact_ref));
-    let receipt_view = crate::catalog::receipts(&registry, None, &GraphInput {
+    let receipt_view = crate::inventory::receipts(&registry, None, &GraphInput {
         reference: transcript_artifact.artifact_ref,
         transitive: false,
         visibility: VisibilityInput::default(),

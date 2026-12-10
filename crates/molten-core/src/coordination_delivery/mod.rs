@@ -1,6 +1,6 @@
 //! Pure coordination-delivery policy and transition core.
 //!
-//! Base FIFO enqueue/dequeue semantics remain in `molten::coordination`. This
+//! Base FIFO enqueue/dequeue semantics remain in `molten::orchestration`. This
 //! module owns only the separately versioned delivery extension. It consumes
 //! supplied currentness, logical-time, policy, authority, resource, and
 //! evidence facts. It performs no storage, clock, process, network, timer, or

@@ -9,18 +9,18 @@ pub(super) fn build(
     context: &super::super::service::Context<'_>,
     operator: &super::super::operator::Authority,
     placement: &molten::addressable_actor::command::placement::Selection,
-) -> molten::error::Result<Selected> {
+) -> molten::failures::Result<Selected> {
     let source = context.source;
     let time_ref = super::super::source::record(&source.root, "counter-live-time-selection-v1", vec![
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-        molten::preserves_rail::string("live-logical-monotonic-128-timers-bounded-v1"),
+        molten::codec::string(&source.validation.selected_output_validation_ref),
+        molten::codec::string("live-logical-monotonic-128-timers-bounded-v1"),
     ])?;
     let time = molten::fabric_time::admit_profile(&time_descriptor(time_ref))?;
     super::super::source::retain(&source.root, &time.value)?;
     let membership_ref = super::super::source::record(&source.root, "counter-static-membership-selection-v1", vec![
-        molten::preserves_rail::string(&placement.node_id),
-        molten::preserves_rail::string(&placement.authority_ref),
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
+        molten::codec::string(&placement.node_id),
+        molten::codec::string(&placement.authority_ref),
+        molten::codec::string(&source.validation.selected_output_validation_ref),
     ])?;
     let membership = molten::fabric_membership::profile(&molten::fabric_membership::MembershipSourceProfile {
         schema: molten::fabric_membership::MEMBERSHIP_SOURCE_PROFILE_SCHEMA.to_string(),
@@ -164,10 +164,10 @@ fn delivery_descriptors(context: &super::super::service::Context<'_>) -> Vec<mol
             version: "v1".to_string(),
             class,
             operation_classes: vec!["coordination-delivery".to_string()],
-            input_schema_refs: vec![molten::preserves_rail::content_ref_from_bytes(
+            input_schema_refs: vec![molten::codec::content_ref_from_bytes(
                 molten::core_api::coordination_delivery::DELIVERY_REQUEST_SCHEMA.as_bytes(),
             )],
-            output_schema_refs: vec![molten::preserves_rail::content_ref_from_bytes(
+            output_schema_refs: vec![molten::codec::content_ref_from_bytes(
                 molten::core_api::coordination_delivery::DELIVERY_STATE_SCHEMA.as_bytes(),
             )],
             authority_requirements: vec![authority],

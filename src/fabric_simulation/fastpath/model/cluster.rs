@@ -40,15 +40,15 @@ pub struct FastPathWorld {
 
 impl FastPathWorld {
     /// Admit the input, start the Raft group, and open every replica's acceptance log in view 0.
-    pub fn new(input: super::config::FastPathWorldInput) -> crate::error::Result<Self> {
+    pub fn new(input: super::config::FastPathWorldInput) -> crate::failures::Result<Self> {
         let issues = super::config::validate_world_input(&input);
         if !issues.is_empty() {
-            return Err(crate::error::Failure::invalid_harness(format!("fast-path world denied: {issues:?}")));
+            return Err(crate::failures::Failure::invalid_harness(format!("fast-path world denied: {issues:?}")));
         }
         let voters = usize::try_from(input.voters.voters())
-            .map_err(|_| crate::error::Failure::invalid_harness("voter count exceeds usize"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("voter count exceeds usize"))?;
         let quorums = molten_fastpath_core::envelope::derive_quorums(input.voters.voters())
-            .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path quorums are not derivable"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path quorums are not derivable"))?;
         let ids: Vec<String> = (0..voters).map(super::names::node_id).collect();
         let states = super::membership::start_group(input.voters, &ids)?;
         let workload: Vec<super::names::WorkloadOperation> =

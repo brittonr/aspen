@@ -7,21 +7,21 @@ struct InstallRefs {
 
 struct InstallFinishInput<'a> {
     state_root: &'a crate::node_state::DirectoryRoot,
-    request: &'a crate::node_runtime::ControlRequest,
+    request: &'a crate::kernel::ControlRequest,
     startup_receipt_ref: &'a str,
     payload_ref: &'a str,
     payload_value: preserves::IOValue,
-    provenance: crate::provenance::Evaluation,
+    provenance: crate::lineage_meta::Evaluation,
     diagnostics: Vec<String>,
 }
 
 fn finish_install_dispatch(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     startup_receipt_ref: &str,
     subreceipt_refs: &[String],
     diagnostics: &[String],
-) -> crate::error::Result<super::outcomes::ControlDispatch> {
+) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     super::gating::finalize_operation_dispatch(&super::gating::OperationFinalizeInput {
         state_root,
         request,
@@ -32,10 +32,10 @@ fn finish_install_dispatch(
 }
 
 fn install_refs(
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     payload_ref: &str,
     provenance_receipt_ref: &str,
-) -> crate::error::Result<InstallRefs> {
+) -> crate::failures::Result<InstallRefs> {
     let schema_refs = match request.target_ref.as_ref() {
         Some(target_ref) => vec![target_ref.clone()],
         None => vec![super::storage::local_ref(
@@ -59,13 +59,13 @@ fn install_refs(
     })
 }
 
-fn finish_install(input: InstallFinishInput<'_>) -> crate::error::Result<super::outcomes::ControlDispatch> {
+fn finish_install(input: InstallFinishInput<'_>) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let mut diagnostics = input.diagnostics;
     let provenance_receipt_refs = [input.provenance.receipt_ref.clone()];
     let refs = install_refs(input.request, input.payload_ref, &provenance_receipt_refs[0])?;
     let artifact_root = input.state_root.artifact_store()?;
     let install =
-        match crate::artifacts::install_artifact_with_root(&artifact_root, &crate::artifacts::ArtifactInstallInput {
+        match crate::objects::install_artifact_with_root(&artifact_root, &crate::objects::ArtifactInstallInput {
             kind: "node-control-artifact".to_string(),
             payload: input.payload_value,
             schema_refs: refs.schema_refs,
@@ -88,7 +88,7 @@ fn finish_install(input: InstallFinishInput<'_>) -> crate::error::Result<super::
                 );
             }
         };
-    let install_receipt_ref = crate::preserves_rail::canonical_hash(&install.receipt_value)?;
+    let install_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
     super::storage::write_preserves(
         input.state_root,
         &super::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
@@ -109,8 +109,8 @@ fn finish_install(input: InstallFinishInput<'_>) -> crate::error::Result<super::
 
 pub(super) fn dispatch_install_request(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-) -> crate::error::Result<super::outcomes::ControlDispatch> {
+    request: &crate::kernel::ControlRequest,
+) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let startup = super::leases::current_startup_receipt(state_root)?;
     let mut diagnostics = super::gating::side_effect_preflight_diagnostics(request);
     let Some(payload_ref) = request.payload_ref.as_deref() else {

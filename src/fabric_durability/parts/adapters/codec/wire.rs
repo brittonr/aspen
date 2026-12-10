@@ -1,11 +1,11 @@
 use super::*;
 
-pub(super) fn decode_level(value: u8) -> crate::error::Result<DurabilityLevel> {
+pub(super) fn decode_level(value: u8) -> crate::failures::Result<DurabilityLevel> {
     match value {
         LEVEL_BUFFERED => Ok(DurabilityLevel::Buffered),
         LEVEL_PROCESS_LOSS => Ok(DurabilityLevel::ProcessLoss),
         LEVEL_MACHINE_LOSS => Ok(DurabilityLevel::MachineLoss),
-        _ => Err(crate::error::Failure::invalid_harness(format!("unknown durability level code {value}"))),
+        _ => Err(crate::failures::Failure::invalid_harness(format!("unknown durability level code {value}"))),
     }
 }
 
@@ -16,11 +16,11 @@ pub(super) fn encode_snapshot_kind(kind: SnapshotKind) -> u8 {
     }
 }
 
-pub(super) fn decode_snapshot_kind(value: u8) -> crate::error::Result<SnapshotKind> {
+pub(super) fn decode_snapshot_kind(value: u8) -> crate::failures::Result<SnapshotKind> {
     match value {
         SNAPSHOT_KIND_SNAPSHOT => Ok(SnapshotKind::Snapshot),
         SNAPSHOT_KIND_CHECKPOINT => Ok(SnapshotKind::Checkpoint),
-        _ => Err(crate::error::Failure::invalid_harness(format!("unknown snapshot kind code {value}"))),
+        _ => Err(crate::failures::Failure::invalid_harness(format!("unknown snapshot kind code {value}"))),
     }
 }
 
@@ -36,7 +36,7 @@ pub(super) fn encode_phase(phase: EffectTransactionPhase) -> u8 {
     }
 }
 
-pub(super) fn decode_phase(value: u8) -> crate::error::Result<EffectTransactionPhase> {
+pub(super) fn decode_phase(value: u8) -> crate::failures::Result<EffectTransactionPhase> {
     match value {
         PHASE_RESERVED => Ok(EffectTransactionPhase::Reserved),
         PHASE_COMMITTED => Ok(EffectTransactionPhase::Committed),
@@ -45,7 +45,7 @@ pub(super) fn decode_phase(value: u8) -> crate::error::Result<EffectTransactionP
         PHASE_UNCERTAIN => Ok(EffectTransactionPhase::Uncertain),
         PHASE_RECONCILED_COMMITTED => Ok(EffectTransactionPhase::ReconciledCommitted),
         PHASE_RECONCILED_ABORTED => Ok(EffectTransactionPhase::ReconciledAborted),
-        _ => Err(crate::error::Failure::invalid_harness(format!("unknown effect phase code {value}"))),
+        _ => Err(crate::failures::Failure::invalid_harness(format!("unknown effect phase code {value}"))),
     }
 }
 
@@ -64,7 +64,7 @@ pub(super) fn push_optional_u64(bytes: &mut impl crate::bounded::VecSink<u8>, va
     }
 }
 
-pub(super) fn push_blob(bytes: &mut impl crate::bounded::VecSink<u8>, value: &[u8]) -> crate::error::Result<()> {
+pub(super) fn push_blob(bytes: &mut impl crate::bounded::VecSink<u8>, value: &[u8]) -> crate::failures::Result<()> {
     push_u64(bytes, byte_count(value.len())?);
     bytes.extend_cloned_items(value);
     Ok(())
@@ -80,57 +80,57 @@ impl<'a> ByteCursor<'a> {
         Self { bytes, offset: 0 }
     }
 
-    pub(super) fn take_byte(&mut self) -> crate::error::Result<u8> {
+    pub(super) fn take_byte(&mut self) -> crate::failures::Result<u8> {
         let value = self
             .bytes
             .get(self.offset)
             .copied()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("truncated durable adapter record"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("truncated durable adapter record"))?;
         self.offset = self
             .offset
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("durable adapter cursor overflow"))?;
         Ok(value)
     }
 
-    pub(super) fn take_u64(&mut self) -> crate::error::Result<u64> {
+    pub(super) fn take_u64(&mut self) -> crate::failures::Result<u64> {
         let end = self
             .offset
             .checked_add(LENGTH_PREFIX_BYTES)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("durable adapter cursor overflow"))?;
         let bytes = self
             .bytes
             .get(self.offset..end)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("truncated durable adapter integer"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("truncated durable adapter integer"))?;
         let array: [u8; LENGTH_PREFIX_BYTES] = bytes
             .try_into()
-            .map_err(|_| crate::error::Failure::invalid_harness("invalid durable adapter integer width"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("invalid durable adapter integer width"))?;
         self.offset = end;
         Ok(u64::from_be_bytes(array))
     }
 
-    pub(super) fn take_blob(&mut self) -> crate::error::Result<&'a [u8]> {
+    pub(super) fn take_blob(&mut self) -> crate::failures::Result<&'a [u8]> {
         let length = usize::try_from(self.take_u64()?)
-            .map_err(|_| crate::error::Failure::invalid_harness("durable adapter blob length overflow"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("durable adapter blob length overflow"))?;
         let end = self
             .offset
             .checked_add(length)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("durable adapter cursor overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("durable adapter cursor overflow"))?;
         let value = self
             .bytes
             .get(self.offset..end)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("truncated durable adapter blob"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("truncated durable adapter blob"))?;
         self.offset = end;
         Ok(value)
     }
 
-    pub(super) fn take_string(&mut self) -> crate::error::Result<String> {
+    pub(super) fn take_string(&mut self) -> crate::failures::Result<String> {
         String::from_utf8(self.take_blob()?.to_vec()).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("durable adapter string is not UTF-8: {error}"))
+            crate::failures::Failure::invalid_harness(format!("durable adapter string is not UTF-8: {error}"))
         })
     }
 
-    pub(super) fn take_optional_u64(&mut self) -> crate::error::Result<Option<u64>> {
+    pub(super) fn take_optional_u64(&mut self) -> crate::failures::Result<Option<u64>> {
         if decode_bool(self.take_byte()?)? {
             self.take_u64().map(Some)
         } else {
@@ -138,46 +138,46 @@ impl<'a> ByteCursor<'a> {
         }
     }
 
-    pub(super) fn finish(&self) -> crate::error::Result<()> {
+    pub(super) fn finish(&self) -> crate::failures::Result<()> {
         if self.offset == self.bytes.len() {
             Ok(())
         } else {
-            Err(crate::error::Failure::invalid_harness("durable adapter record contains trailing bytes"))
+            Err(crate::failures::Failure::invalid_harness("durable adapter record contains trailing bytes"))
         }
     }
 }
 
-pub(super) fn decode_bool(value: u8) -> crate::error::Result<bool> {
+pub(super) fn decode_bool(value: u8) -> crate::failures::Result<bool> {
     match value {
         0 => Ok(false),
         1 => Ok(true),
-        _ => Err(crate::error::Failure::invalid_harness(format!("invalid durable adapter boolean {value}"))),
+        _ => Err(crate::failures::Failure::invalid_harness(format!("invalid durable adapter boolean {value}"))),
     }
 }
 
-pub(super) fn snapshot_file_stem(snapshot_ref: &str) -> crate::error::Result<&str> {
+pub(super) fn snapshot_file_stem(snapshot_ref: &str) -> crate::failures::Result<&str> {
     snapshot_ref
         .strip_prefix("blake3:")
-        .ok_or_else(|| crate::error::Failure::invalid_harness("snapshot ref must be a BLAKE3 content ref"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("snapshot ref must be a BLAKE3 content ref"))
 }
 
 pub(super) fn blake3_ref(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-pub(super) fn byte_count(value: usize) -> crate::error::Result<u64> {
-    u64::try_from(value).map_err(|_| crate::error::Failure::invalid_harness("durable adapter byte count overflow"))
+pub(super) fn byte_count(value: usize) -> crate::failures::Result<u64> {
+    u64::try_from(value).map_err(|_| crate::failures::Failure::invalid_harness("durable adapter byte count overflow"))
 }
 
-pub(super) fn checked_adapter_add(left: u64, right: u64) -> crate::error::Result<u64> {
+pub(super) fn checked_adapter_add(left: u64, right: u64) -> crate::failures::Result<u64> {
     left.checked_add(right)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("durable adapter byte accounting overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("durable adapter byte accounting overflow"))
 }
 
-pub(super) fn adapter_error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("durable adapter error: {error}"))
+pub(super) fn adapter_error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("durable adapter error: {error}"))
 }
 
-pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("durable adapter {label} denied: {issues:?}"))
+pub(super) fn adapter_validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("durable adapter {label} denied: {issues:?}"))
 }

@@ -26,9 +26,9 @@ impl AckParts {
     fn into_ack(
         self,
         value: &preserves::IOValue,
-    ) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
+    ) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
         Ok(super::artifacts::ControlLiveWorkflowBundleAck {
-            ack_ref: crate::preserves_rail::canonical_hash(value)?,
+            ack_ref: crate::codec::canonical_hash(value)?,
             ack_value: value.clone(),
             apply_receipt_ref: self.apply_receipt_ref,
             send_receipt_ref: self.send_receipt_ref,
@@ -53,7 +53,7 @@ impl AckParts {
     }
 }
 
-fn validate_ack_members(parts: &AckParts) -> crate::error::Result<()> {
+fn validate_ack_members(parts: &AckParts) -> crate::failures::Result<()> {
     let apply = super::receipts::parse_control_live_workflow_bundle_apply_receipt(&parts.apply_receipt_value)?;
     let reconcile =
         super::receipts::parse_control_live_workflow_bundle_reconcile_receipt(&parts.reconcile_receipt_value)?;
@@ -67,7 +67,7 @@ fn validate_ack_members(parts: &AckParts) -> crate::error::Result<()> {
         super::receipts::parse_control_queue_receipt(value)?;
     }
     if let Some(value) = parts.control_receipt_value.as_ref() {
-        crate::node_runtime::parse_control_receipt(value)?;
+        crate::kernel::parse_control_receipt(value)?;
     }
     super::guards::validate_member_ref(&apply.receipt_ref, &parts.apply_receipt_ref, "ack apply receipt")?;
     super::guards::validate_member_ref(&reconcile.receipt_ref, &parts.reconcile_receipt_ref, "ack reconcile receipt")?;
@@ -97,53 +97,59 @@ fn validate_ack_members(parts: &AckParts) -> crate::error::Result<()> {
 fn validate_ack_reconcile(
     parts: &AckParts,
     reconcile: &super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if reconcile.apply_receipt_ref != parts.apply_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness("node control live workflow bundle ack apply ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "node control live workflow bundle ack apply ref mismatch",
+        ));
     }
     if reconcile.bundle_ref != parts.bundle_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack bundle ref mismatch",
         ));
     }
     if reconcile.send_receipt_ref != parts.send_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness("node control live workflow bundle ack send ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "node control live workflow bundle ack send ref mismatch",
+        ));
     }
     if reconcile.ingress_receipt_ref != parts.ingress_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack ingress ref mismatch",
         ));
     }
     if reconcile.queue_receipt_ref != parts.queue_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness("node control live workflow bundle ack queue ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "node control live workflow bundle ack queue ref mismatch",
+        ));
     }
     if reconcile.control_receipt_ref != parts.control_receipt_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack control ref mismatch",
         ));
     }
     if reconcile.envelope_ref != parts.envelope_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack envelope ref mismatch",
         ));
     }
     if reconcile.operation_ref != parts.operation_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack operation ref mismatch",
         ));
     }
     if reconcile.request_ref != parts.request_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack request ref mismatch",
         ));
     }
     if reconcile.decision != parts.receiver_decision {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack receiver decision mismatch",
         ));
     }
     if reconcile.diagnostics != parts.receiver_diagnostics {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle ack receiver diagnostics mismatch",
         ));
     }
@@ -152,14 +158,14 @@ fn validate_ack_reconcile(
 
 pub fn parse_control_live_workflow_bundle_ack(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
     let fields =
         value.collect_simple_record("node-control-live-workflow-bundle-ack-v1", Some(22)).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-workflow-bundle-ack-v1 ...>")
+            crate::failures::Failure::invalid_harness("expected <node-control-live-workflow-bundle-ack-v1 ...>")
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA,
         "node control live workflow bundle ack",
     )?;
     let receiver_decision = super::fields::record_string(&fields[17], "receiver-decision")?;

@@ -46,7 +46,7 @@ impl SignedSource {
     }
 }
 
-fn clock_stop(_: molten::error::Failure) -> ScenarioStop {
+fn clock_stop(_: molten::failures::Failure) -> ScenarioStop {
     ScenarioStop::Unsupported("supervision-clock".to_string())
 }
 

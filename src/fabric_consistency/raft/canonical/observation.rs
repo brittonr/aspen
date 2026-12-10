@@ -1,7 +1,7 @@
 use super::*;
 
 /// The recovery corpus identity a replica reports for its own state.
-pub(super) fn observation_ref(state: &ReplicaState) -> crate::error::Result<String> {
+pub(super) fn observation_ref(state: &ReplicaState) -> crate::failures::Result<String> {
     canonical::recovery_corpus_ref(state.current_term, state.commit_index, &state.log, state.snapshot.as_ref())
 }
 

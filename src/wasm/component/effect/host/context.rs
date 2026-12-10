@@ -26,11 +26,11 @@ pub struct CurrentInput<'a> {
 }
 
 pub(super) fn scope_value(scope: &Scope) -> preserves::IOValue {
-    crate::preserves_rail::record("component-host-scope-v1", vec![
-        crate::preserves_rail::string(&scope.run_ref),
-        crate::preserves_rail::string(&scope.handler_profile_ref),
-        crate::preserves_rail::string(&scope.turn_ref),
-        crate::preserves_rail::string(&scope.boundary_ref),
+    crate::codec::record("component-host-scope-v1", vec![
+        crate::codec::string(&scope.run_ref),
+        crate::codec::string(&scope.handler_profile_ref),
+        crate::codec::string(&scope.turn_ref),
+        crate::codec::string(&scope.boundary_ref),
     ])
 }
 
@@ -41,7 +41,7 @@ pub(super) fn validate_scope(scope: &Scope) -> super::Result<()> {
         &scope.turn_ref,
         &scope.boundary_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference).map_err(super::super::convert)?;
+        crate::codec::validate_content_ref(reference).map_err(super::super::convert)?;
     }
     Ok(())
 }
@@ -54,19 +54,19 @@ pub fn limits_ref(limits: Limits) -> super::Result<String> {
     {
         return Err(super::super::invalid("component host limits are outside the finite cohort"));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("component-host-limits-v1", vec![
-        crate::preserves_rail::u64_value(limits.max_calls),
-        crate::preserves_rail::u64_value(limits.max_output_bytes),
+    crate::codec::canonical_hash(&crate::codec::record("component-host-limits-v1", vec![
+        crate::codec::u64_value(limits.max_calls),
+        crate::codec::u64_value(limits.max_output_bytes),
     ]))
     .map_err(super::super::convert)
 }
 
 pub fn recording_ref(scope: &Scope, generation: u64, incarnation: u64) -> super::Result<String> {
     validate_scope(scope)?;
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("component-host-recording-v1", vec![
+    crate::codec::canonical_hash(&crate::codec::record("component-host-recording-v1", vec![
         scope_value(scope),
-        crate::preserves_rail::u64_value(generation),
-        crate::preserves_rail::u64_value(incarnation),
+        crate::codec::u64_value(generation),
+        crate::codec::u64_value(incarnation),
     ]))
     .map_err(super::super::convert)
 }
@@ -92,8 +92,8 @@ pub(super) fn admit(
     {
         return Err(super::super::invalid("component host grant differs from current measured inputs"));
     }
-    let profile = crate::effects::parse_handler_profile(current.handler_profile).map_err(super::super::convert)?;
-    let manifest = crate::effects::parse_effect_manifest(current.effect_manifest).map_err(super::super::convert)?;
+    let profile = crate::actions::parse_handler_profile(current.handler_profile).map_err(super::super::convert)?;
+    let manifest = crate::actions::parse_effect_manifest(current.effect_manifest).map_err(super::super::convert)?;
     if profile.profile_ref != scope.handler_profile_ref
         || profile.policy_ref != current.grant.policy_ref
         || profile.capability_context_ref != current.grant.authority_ref
@@ -105,7 +105,7 @@ pub(super) fn admit(
             "component host artifact, handler, policy, capabilities or resources are stale",
         ));
     }
-    let binding = crate::effects::admit_effect_request(
+    let binding = crate::actions::admit_effect_request(
         current.effect_manifest,
         current.handler_profile,
         &request.effect().value,

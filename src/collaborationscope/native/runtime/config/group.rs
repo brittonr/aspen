@@ -11,7 +11,7 @@ pub struct Activation {
 pub(super) fn activate(
     input: &crate::live_reliability::service::Group,
     activation: &Activation,
-) -> crate::error::Result<crate::fabric_consistency::Group> {
+) -> crate::failures::Result<crate::fabric_consistency::Group> {
     let group = declared(input)?;
     let plan = plan(&group, activation)?;
     if !plan.admitted() {
@@ -34,7 +34,9 @@ pub(super) fn activate(
     crate::fabric_consistency::apply_outcome(&group, &plan, &outcome)
 }
 
-fn declared(input: &crate::live_reliability::service::Group) -> crate::error::Result<crate::fabric_consistency::Group> {
+fn declared(
+    input: &crate::live_reliability::service::Group,
+) -> crate::failures::Result<crate::fabric_consistency::Group> {
     crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
         group_id: input.group_id.clone(),
         extension_id: input.extension_id.clone(),
@@ -60,7 +62,7 @@ fn declared(input: &crate::live_reliability::service::Group) -> crate::error::Re
 fn plan(
     group: &crate::fabric_consistency::Group,
     activation: &Activation,
-) -> crate::error::Result<crate::fabric_consistency::PortPlan> {
+) -> crate::failures::Result<crate::fabric_consistency::PortPlan> {
     crate::fabric_consistency::plan(group, crate::fabric_consistency::PortCommandInput {
         request_ref: activation.request_ref.clone(),
         binding_ref: group.binding_ref.clone(),

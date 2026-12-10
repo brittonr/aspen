@@ -15,10 +15,10 @@ impl super::Issuer {
         currentness: molten::collaboration_scope::Currentness,
         mutation: molten::collaboration_scope::Mutation,
     ) -> super::Result<molten::collaboration_scope::MutationRequest> {
-        let value = molten::preserves_rail::record("scope-mutation-request-v1", vec![
-            molten::preserves_rail::string(operation.as_str()),
-            molten::preserves_rail::string(before.as_str()),
-            molten::preserves_rail::string(self.subject()?.as_str()),
+        let value = molten::codec::record("scope-mutation-request-v1", vec![
+            molten::codec::string(operation.as_str()),
+            molten::codec::string(before.as_str()),
+            molten::codec::string(self.subject()?.as_str()),
             molten::collaboration_scope::currentness_value(&currentness),
             molten::collaboration_scope::mutation_value(&mutation),
         ]);
@@ -33,15 +33,14 @@ pub fn prepare(request: molten::collaboration_scope::MutationRequest) -> super::
         return Err("noncanonical intended request".into());
     }
     let command_value = molten::collaboration_scope::intent_value(&request);
-    let command_bytes = molten::preserves_rail::canonical_bytes(&command_value)?;
+    let command_bytes = molten::codec::canonical_bytes(&command_value)?;
     let command = molten::fabric_consistency::raft::Command {
         request_ref: request.reference.as_str().to_owned(),
-        command_ref: molten::preserves_rail::content_ref_from_bytes(&command_bytes),
+        command_ref: molten::codec::content_ref_from_bytes(&command_bytes),
         command_schema_ref: molten::collaboration_scope::command_schema_ref()?,
     };
-    let staged_bytes =
-        molten::preserves_rail::canonical_bytes(&molten::collaboration_scope::staged_command_value(&command))?;
-    let effect_ref = molten::preserves_rail::content_ref_from_bytes(&staged_bytes);
+    let staged_bytes = molten::codec::canonical_bytes(&molten::collaboration_scope::staged_command_value(&command))?;
+    let effect_ref = molten::codec::content_ref_from_bytes(&staged_bytes);
     Ok(Prepared {
         request,
         staged_bytes,

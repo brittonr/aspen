@@ -1,8 +1,8 @@
-pub fn value(input: &serde_json::Value) -> crate::error::Result<preserves::IOValue> {
-    let record = |label, fields| crate::preserves_rail::record(label, fields);
+pub fn value(input: &serde_json::Value) -> crate::failures::Result<preserves::IOValue> {
+    let record = |label, fields| crate::codec::record(label, fields);
     Ok(match input {
         serde_json::Value::Null => record("null", vec![]),
-        serde_json::Value::Bool(v) => record("boolean", vec![crate::preserves_rail::bool_value(*v)]),
+        serde_json::Value::Bool(v) => record("boolean", vec![crate::codec::bool_value(*v)]),
         serde_json::Value::Number(v) => {
             let integer = v
                 .as_i64()
@@ -11,25 +11,25 @@ pub fn value(input: &serde_json::Value) -> crate::error::Result<preserves::IOVal
                 .ok_or_else(|| super::denied("coordination canonical payload forbids floating point"))?;
             record("integer", vec![integer])
         }
-        serde_json::Value::String(v) => record("string", vec![crate::preserves_rail::string(v)]),
-        serde_json::Value::Array(v) => record("array", v.iter().map(value).collect::<crate::error::Result<_>>()?),
+        serde_json::Value::String(v) => record("string", vec![crate::codec::string(v)]),
+        serde_json::Value::Array(v) => record("array", v.iter().map(value).collect::<crate::failures::Result<_>>()?),
         serde_json::Value::Object(v) => {
             let sorted: std::collections::BTreeMap<_, _> = v.iter().collect();
             record(
                 "object",
                 sorted
                     .into_iter()
-                    .map(|(k, v)| Ok(record("field", vec![crate::preserves_rail::string(k), value(v)?])))
-                    .collect::<crate::error::Result<_>>()?,
+                    .map(|(k, v)| Ok(record("field", vec![crate::codec::string(k), value(v)?])))
+                    .collect::<crate::failures::Result<_>>()?,
             )
         }
     })
 }
 
-pub fn identity<T: serde::Serialize>(purpose: &str, payload: &T) -> crate::error::Result<String> {
+pub fn identity<T: serde::Serialize>(purpose: &str, payload: &T) -> crate::failures::Result<String> {
     let json = serde_json::to_value(payload).map_err(|e| super::denied(e.to_string()))?;
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-coordination-authority-v1", vec![
-        crate::preserves_rail::string(purpose),
+    crate::codec::canonical_hash(&crate::codec::record("molten-coordination-authority-v1", vec![
+        crate::codec::string(purpose),
         value(&json)?,
     ]))
 }
@@ -38,7 +38,7 @@ fn statement<T: serde::Serialize>(
     purpose: &str,
     payload: &T,
     key: &iroh::PublicKey,
-) -> crate::error::Result<artifact_auth_core::ArtifactStatement> {
+) -> crate::failures::Result<artifact_auth_core::ArtifactStatement> {
     let digest = identity(purpose, payload)?;
     let reference = artifact_auth_core::ArtifactRef {
         profile: "molten-coordination-canonical-preserves-v1".into(),
@@ -61,7 +61,11 @@ fn statement<T: serde::Serialize>(
     })
 }
 
-pub fn sign<T: serde::Serialize>(purpose: &str, payload: &T, key: &iroh::SecretKey) -> crate::error::Result<Vec<u8>> {
+pub fn sign<T: serde::Serialize>(
+    purpose: &str,
+    payload: &T,
+    key: &iroh::SecretKey,
+) -> crate::failures::Result<Vec<u8>> {
     let statement = statement(purpose, payload, &key.public())?;
     let bytes = artifact_auth_core::canonical_statement_bytes(&statement)
         .map_err(|_| super::denied("invalid coordination signing statement"))?;
@@ -73,7 +77,7 @@ pub fn verify<T: serde::Serialize>(
     payload: &T,
     key: &str,
     signature: &[u8],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let key: iroh::PublicKey = key.parse().map_err(|_| super::denied("invalid coordination public key"))?;
     let statement = statement(purpose, payload, &key)?;
     if artifact_auth_ed25519::verify_statement(&statement, key.as_bytes(), signature)

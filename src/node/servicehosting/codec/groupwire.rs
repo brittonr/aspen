@@ -1,28 +1,28 @@
-pub(super) fn encode(group: &super::super::Group) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn encode(group: &super::super::Group) -> crate::failures::Result<preserves::IOValue> {
     let history = group
         .history
         .iter()
         .map(|attempt| {
-            crate::preserves_rail::record("host-attempt-v1", vec![
-                crate::preserves_rail::string(&attempt.member_id),
-                crate::preserves_rail::u64_value(attempt.observed_at_tick),
+            crate::codec::record("host-attempt-v1", vec![
+                crate::codec::string(&attempt.member_id),
+                crate::codec::u64_value(attempt.observed_at_tick),
             ])
         })
         .collect();
-    let actions = group.pending.iter().map(encode_action).collect::<crate::error::Result<Vec<_>>>()?;
+    let actions = group.pending.iter().map(encode_action).collect::<crate::failures::Result<Vec<_>>>()?;
     let mut fields = declaration_fields(&group.declaration);
     fields.extend([
-        crate::preserves_rail::sequence(history),
-        crate::preserves_rail::u64_value(group.last_tick),
-        crate::preserves_rail::string(&group.admission_ref),
-        crate::preserves_rail::sequence(actions),
-        crate::preserves_rail::bool_value(group.is_terminal),
+        crate::codec::sequence(history),
+        crate::codec::u64_value(group.last_tick),
+        crate::codec::string(&group.admission_ref),
+        crate::codec::sequence(actions),
+        crate::codec::bool_value(group.is_terminal),
     ]);
-    Ok(crate::preserves_rail::record("host-group-v1", fields))
+    Ok(crate::codec::record("host-group-v1", fields))
 }
 
 pub(super) fn declaration_value(declaration: &crate::system_extension::RecoveryGroupDeclaration) -> preserves::IOValue {
-    crate::preserves_rail::record("host-recovery-declaration-v1", declaration_fields(declaration))
+    crate::codec::record("host-recovery-declaration-v1", declaration_fields(declaration))
 }
 
 fn declaration_fields(declaration: &crate::system_extension::RecoveryGroupDeclaration) -> Vec<preserves::IOValue> {
@@ -30,45 +30,45 @@ fn declaration_fields(declaration: &crate::system_extension::RecoveryGroupDeclar
         .members
         .iter()
         .map(|member| {
-            crate::preserves_rail::record("host-member-v1", vec![
-                crate::preserves_rail::string(&member.member_id),
-                crate::preserves_rail::string(member.restart_class.as_str()),
-                crate::preserves_rail::refs_sequence(&member.after),
+            crate::codec::record("host-member-v1", vec![
+                crate::codec::string(&member.member_id),
+                crate::codec::string(member.restart_class.as_str()),
+                crate::codec::refs_sequence(&member.after),
             ])
         })
         .collect();
     vec![
-        crate::preserves_rail::string(&declaration.group_id),
-        crate::preserves_rail::sequence(members),
-        crate::preserves_rail::u64_value(declaration.window_ticks),
-        crate::preserves_rail::u64_value(declaration.backoff_ticks),
-        crate::preserves_rail::u64_value(declaration.max_restarts_per_member),
-        crate::preserves_rail::u64_value(declaration.max_restarts_per_group),
-        crate::preserves_rail::string(&declaration.elapsed_source_ref),
+        crate::codec::string(&declaration.group_id),
+        crate::codec::sequence(members),
+        crate::codec::u64_value(declaration.window_ticks),
+        crate::codec::u64_value(declaration.backoff_ticks),
+        crate::codec::u64_value(declaration.max_restarts_per_member),
+        crate::codec::u64_value(declaration.max_restarts_per_group),
+        crate::codec::string(&declaration.elapsed_source_ref),
     ]
 }
 
-pub(super) fn decode(value: &preserves::IOValue) -> crate::error::Result<super::super::Group> {
-    let fields = crate::preserves_rail::simple_record_fields(value, "host-group-v1", 12)?;
+pub(super) fn decode(value: &preserves::IOValue) -> crate::failures::Result<super::super::Group> {
+    let fields = crate::codec::simple_record_fields(value, "host-group-v1", 12)?;
     let members = super::sequence(&fields[1], super::super::MAX_HOST_MEMBERS)?
         .iter()
         .map(decode_member)
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let history = super::sequence(&fields[7], crate::system_extension::MAX_RECOVERY_HISTORY)?
         .iter()
         .map(|value| {
-            let value = crate::preserves_rail::value_to_iovalue(value);
-            let fields = crate::preserves_rail::simple_record_fields(&value, "host-attempt-v1", 2)?;
+            let value = crate::codec::value_to_iovalue(value);
+            let fields = crate::codec::simple_record_fields(&value, "host-attempt-v1", 2)?;
             Ok(crate::system_extension::RecoveryAttempt {
                 member_id: super::text(&fields[0])?,
                 observed_at_tick: super::number(&fields[1])?,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let pending = super::sequence(&fields[10], super::super::MAX_HOST_MEMBERS * 2)?
         .iter()
         .map(decode_action)
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(super::super::Group {
         declaration: crate::system_extension::RecoveryGroupDeclaration {
             group_id: super::text(&fields[0])?,
@@ -89,9 +89,9 @@ pub(super) fn decode(value: &preserves::IOValue) -> crate::error::Result<super::
 
 fn decode_member(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<crate::system_extension::RecoveryGroupMember> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "host-member-v1", 3)?;
+) -> crate::failures::Result<crate::system_extension::RecoveryGroupMember> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "host-member-v1", 3)?;
     let restart_class = match super::text(&fields[1])?.as_str() {
         "permanent" => crate::system_extension::RestartClass::Permanent,
         "transient" => crate::system_extension::RestartClass::Transient,
@@ -104,11 +104,11 @@ fn decode_member(
         after: super::sequence(&fields[2], super::super::MAX_HOST_MEMBERS)?
             .iter()
             .map(super::text)
-            .collect::<crate::error::Result<Vec<_>>>()?,
+            .collect::<crate::failures::Result<Vec<_>>>()?,
     })
 }
 
-fn encode_action(action: &super::super::Action) -> crate::error::Result<preserves::IOValue> {
+fn encode_action(action: &super::super::Action) -> crate::failures::Result<preserves::IOValue> {
     let (kind, reference) = match &action.kind {
         super::super::RuntimeAction::Start => ("start", None),
         super::super::RuntimeAction::Stop => ("stop", None),
@@ -119,18 +119,18 @@ fn encode_action(action: &super::super::Action) -> crate::error::Result<preserve
         super::super::RuntimeAction::Checkpoint => ("checkpoint", None),
         super::super::RuntimeAction::Upgrade { admission_ref } => ("upgrade", Some(admission_ref.as_str())),
     };
-    Ok(crate::preserves_rail::record("host-action-v1", vec![
-        crate::preserves_rail::string(&action.member),
-        crate::preserves_rail::string(kind),
+    Ok(crate::codec::record("host-action-v1", vec![
+        crate::codec::string(&action.member),
+        crate::codec::string(kind),
         super::optional(reference),
         crate::system_extension::canonical_instance_record(&action.before)?.value,
-        crate::preserves_rail::bool_value(action.is_attempted),
+        crate::codec::bool_value(action.is_attempted),
     ]))
 }
 
-fn decode_action(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<super::super::Action> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, "host-action-v1", 5)?;
+fn decode_action(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<super::super::Action> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, "host-action-v1", 5)?;
     let reference = super::parse_optional(&fields[2])?;
     let kind = match (super::text(&fields[1])?.as_str(), reference) {
         ("start", None) => super::super::RuntimeAction::Start,
@@ -143,7 +143,7 @@ fn decode_action(value: &preserves::Value<preserves::IOValue>) -> crate::error::
         ("upgrade", Some(admission_ref)) => super::super::RuntimeAction::Upgrade { admission_ref },
         _ => return Err(super::super::invalid("invalid stored lifecycle action")),
     };
-    let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::value_to_iovalue(&fields[3]))?;
+    let bytes = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&fields[3]))?;
     Ok(super::super::Action {
         member: super::text(&fields[0])?,
         kind,

@@ -9,20 +9,20 @@ pub(in super::super) async fn run(
     node_id: String,
     run_directory: std::path::PathBuf,
     mode: ChildMode,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let listener = crate::fabric_transport::cross_process::tests::listener_with_secret(secret_byte(&node_id)?).await;
     write_value(&endpoint_path(&run_directory, &node_id), &listener.handoff().value)?;
     wait_for_nodes(&run_directory, "endpoint")?;
     let endpoints = read_endpoints(&run_directory)?;
     let endpoint_identity = endpoints
         .get(&node_id)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("child endpoint identity is absent"))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("child endpoint identity is absent"))?
         .descriptor
         .public_endpoint_identity
         .clone();
     let group = super::super::super::tests::active_group();
     let durability_root = durability_path(&run_directory, &node_id);
-    std::fs::create_dir_all(&durability_root).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(&durability_root).map_err(crate::failures::Failure::from)?;
     let node = match mode {
         ChildMode::Fresh => {
             crate::fabric_consistency::raft::live_cluster::setup::build_node_at_root(
@@ -57,11 +57,11 @@ pub(super) async fn run_fresh_node(
     endpoint_identity: String,
     mut node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let listener = node
         .listener
         .take()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("child live listener is absent"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("child live listener is absent"))?;
     let mut ingress = ReplicaIngressPump::spawn(listener, ReplicaIngressConfig {
         session_ref: node.session_ref.clone(),
         accept_timeout: std::time::Duration::from_secs(CHILD_TIMEOUT_SECONDS),
@@ -92,7 +92,7 @@ pub(in super::super) async fn finish_node(
     endpoint_identity: String,
     node: crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut receipt = from_node(&node_id, &endpoint_identity, &node)?;
     super::client_projection::sample(run_directory, &node, &endpoint_identity, "terminal")?;
     crate::fabric_consistency::raft::live_cluster::setup::close_node(node).await;
@@ -102,7 +102,7 @@ pub(in super::super) async fn finish_node(
 
 pub(super) fn read_endpoints(
     run_directory: &std::path::Path,
-) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::Endpoint>> {
     [
         super::super::super::tests::NODE_A,
         super::super::super::tests::NODE_B,
@@ -121,7 +121,7 @@ pub(super) async fn run_leader(
     ingress: &mut ReplicaIngressPump,
     run_directory: &std::path::Path,
     endpoint_identity: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let timer_ref = node.service.state().active_election_timer_ref.clone();
     require_applied(node.service.handle_event(ReplicaEvent::ElectionTimeout { timer_ref }).await)?;
     let mut is_proposal_started = false;
@@ -161,12 +161,12 @@ pub(super) async fn run_leader(
             write_signal(&run_directory.join(LEADER_DONE_FILE), "leader-done")?;
         }
     }
-    Err(crate::error::Failure::invalid_harness("leader exhausted its bounded event loop"))
+    Err(crate::failures::Failure::invalid_harness("leader exhausted its bounded event loop"))
 }
 
 pub(super) async fn propose(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     require_applied(
         node.service
             .handle_event(ReplicaEvent::Propose {
@@ -180,7 +180,7 @@ pub(super) async fn propose(
 
 pub(super) async fn begin_read(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     require_applied(
         node.service
             .handle_event(ReplicaEvent::Read {
@@ -194,7 +194,7 @@ pub(super) async fn begin_read(
 pub(super) async fn begin_quorum_loss(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     write_signal(&run_directory.join(PARTITION_FILE), "partition")?;
     require_applied(
         node.service
@@ -217,7 +217,7 @@ pub(super) async fn begin_quorum_loss(
 
 pub(super) async fn begin_snapshot_catch_up(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     require_applied(
         node.service
             .handle_event(ReplicaEvent::CreateSnapshot {
@@ -234,7 +234,7 @@ pub(super) async fn run_follower(
     run_directory: &std::path::Path,
     endpoint_identity: &str,
     is_lag_until_snapshot: bool,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let is_client = super::client_projection::input(run_directory)?.is_some();
     for _step in 0..EVENT_LOOP_LIMIT {
         if run_directory.join(STOP_FILE).is_file() {
@@ -258,7 +258,7 @@ pub(super) async fn run_follower(
         }
         require_applied(node.service.handle_event(event.event).await)?;
     }
-    Err(crate::error::Failure::invalid_harness("follower exhausted its bounded event loop"))
+    Err(crate::failures::Failure::invalid_harness("follower exhausted its bounded event loop"))
 }
 
 pub(super) fn should_drop_before_snapshot(state: &ReplicaState, event: &ReplicaEvent) -> bool {
@@ -283,7 +283,7 @@ pub(super) fn write_checkpoint_if_requested(
     run_directory: &std::path::Path,
     endpoint_identity: &str,
     node: &crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let output = checkpoint_path(run_directory, &node.service.state().node_id);
     if !run_directory.join(CHECKPOINT_FILE).is_file() || output.is_file() {
         return Ok(());

@@ -47,7 +47,7 @@ fn admit_capability(
     };
     // Job admission has no independent principal or key source; it admits capability scope
     // only, and the receipt records that non-claim.
-    let admission = crate::authority::admit_capability_scope(
+    let admission = crate::delegation::admit_capability_scope(
         &context_value,
         EXECUTE_CAPABILITY,
         &request.job_ref,
@@ -94,9 +94,9 @@ fn authority_context_value_for_ref(
     context_ref: &str,
 ) -> super::Result<Option<super::IoValue>> {
     super::fields::validate_ref(context_ref, "job admission authority context ref")?;
-    for artifact in crate::artifacts::list_artifacts(target_registry, None)? {
-        let payload = crate::artifacts::read_payload(target_registry, &artifact.artifact_ref)?;
-        if let Ok(context) = crate::authority::parse_context(&payload)
+    for artifact in crate::objects::list_artifacts(target_registry, None)? {
+        let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
+        if let Ok(context) = crate::delegation::parse_context(&payload)
             && context.context_ref == context_ref
         {
             return Ok(Some(payload));
@@ -120,7 +120,7 @@ pub(super) fn sync_evidence_bound(
 /// Whether the request's evidence refs bind the unqualified fixture gate, with its validation ref.
 pub(super) fn fixture_gate_evidence_bound(
     request: &super::JobAdmissionRequest,
-    fixture: &crate::octet_gate::UnqualifiedFixtureGate,
+    fixture: &crate::quality::UnqualifiedFixtureGate,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> (bool, Vec<String>) {
     if request.evidence_refs.iter().any(|reference| reference == fixture.gate_ref()) {
@@ -145,13 +145,12 @@ fn validate_gate_candidate(
         ));
         return Ok(false);
     };
-    let validation =
-        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
-            consumer: "job-remote-admission".to_string(),
-            subject_ref: request.job_ref.clone(),
-            receipt_value: Some(value),
-            source_scope: Vec::new(),
-        })?;
+    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        consumer: "job-remote-admission".to_string(),
+        subject_ref: request.job_ref.clone(),
+        receipt_value: Some(value),
+        source_scope: Vec::new(),
+    })?;
     super::fields::push_bounded(
         validation_refs,
         validation.validation_ref.clone(),
@@ -197,12 +196,12 @@ fn source_gate_value_for_ref(
     gate_ref: &str,
 ) -> super::Result<Option<super::IoValue>> {
     super::fields::validate_ref(gate_ref, "job admission source gate ref")?;
-    if let Ok(value) = crate::artifacts::read_payload(target_registry, gate_ref) {
+    if let Ok(value) = crate::objects::read_payload(target_registry, gate_ref) {
         return Ok(Some(value));
     }
-    for artifact in crate::artifacts::list_artifacts(target_registry, None)? {
-        let payload = crate::artifacts::read_payload(target_registry, &artifact.artifact_ref)?;
-        if crate::preserves_rail::canonical_hash(&payload)? == gate_ref {
+    for artifact in crate::objects::list_artifacts(target_registry, None)? {
+        let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
+        if crate::codec::canonical_hash(&payload)? == gate_ref {
             return Ok(Some(payload));
         }
     }
@@ -220,7 +219,7 @@ pub(super) fn resource_profile_admits(
     }
     let stages = stage_order.iter().map(|stage| (stage.as_str(), STAGE_SLOT_COST)).collect::<Vec<_>>();
     let available_slots = super::fields::usize_to_u64(request.resource_refs.len(), "job resource refs")?;
-    let planned = crate::resources::plan_job_stages(&stages, available_slots)?;
+    let planned = crate::supplies::plan_job_stages(&stages, available_slots)?;
     if planned.len() == stage_order.len() {
         return Ok(true);
     }

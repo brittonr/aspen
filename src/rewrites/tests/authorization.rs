@@ -6,10 +6,10 @@ use super::*;
 #[test]
 fn apply_receipt_builds_upgrade_plan_from_authenticated_source_gate() {
     let (root, input) = rewrite_upgrade_fixture("rewrite-upgrade-hook");
-    let source_gate = crate::node_daemon::AuthenticatedGate::fixture().expect("authenticated gate fixture");
+    let source_gate = crate::daemon_core::AuthenticatedGate::fixture().expect("authenticated gate fixture");
     let refs = UpgradeRefs::new();
     let (applied, plan) = apply_with_upgrade_plan(&root, &input, &refs.input(&source_gate)).expect("upgrade rewrite");
-    let parsed = crate::upgrades::parse_upgrade_plan(&plan).expect("parse upgrade plan");
+    let parsed = crate::migrations::parse_upgrade_plan(&plan).expect("parse upgrade plan");
     assert_eq!(parsed.tasks[0].kind, "install-artifact");
     assert!(parsed.checks.as_slice().iter().any(|check| check == "strict-octet-source-gate-bound"));
     assert_eq!(parsed.initiator_ref, refs.initiator);
@@ -33,7 +33,7 @@ fn apply_receipt_builds_upgrade_plan_from_authenticated_source_gate() {
 #[test]
 fn upgrade_plan_rejects_denied_or_fixture_source_gate_content() {
     let (root, input) = rewrite_upgrade_fixture("rewrite-upgrade-denied-gate");
-    let authenticated = crate::node_daemon::AuthenticatedGate::fixture().expect("authenticated gate fixture");
+    let authenticated = crate::daemon_core::AuthenticatedGate::fixture().expect("authenticated gate fixture");
     let refs = UpgradeRefs::new();
     let denied_value = parse_text(&to_text(authenticated.gate_value()).expect("gate text").replacen(
         "<decision \"pass\">",
@@ -41,7 +41,7 @@ fn upgrade_plan_rejects_denied_or_fixture_source_gate_content() {
         1,
     ))
     .expect("denied gate");
-    let fixture = crate::octet_gate::UnqualifiedFixtureGate::new("rewrite-test").expect("fixture gate");
+    let fixture = crate::quality::UnqualifiedFixtureGate::new("rewrite-test").expect("fixture gate");
     for gate_value in [denied_value, fixture.value().clone()] {
         let gate = authenticated.clone().with_gate_value_for_tests(gate_value).expect("replace gate");
         let error = apply_with_upgrade_plan(&root, &input, &refs.input(&gate)).expect_err("gate denied");
@@ -54,7 +54,7 @@ fn upgrade_plan_rejects_denied_or_fixture_source_gate_content() {
 #[test]
 fn stale_authenticated_source_gate_is_denied_before_replacement_installation() {
     let (root, input) = rewrite_upgrade_fixture("rewrite-upgrade-stale-gate");
-    let authenticated = crate::node_daemon::AuthenticatedGate::fixture().expect("authenticated gate fixture");
+    let authenticated = crate::daemon_core::AuthenticatedGate::fixture().expect("authenticated gate fixture");
     let fields = authenticated
         .gate_value()
         .collect_simple_record("octet-gate-receipt-v1", Some(15))
@@ -70,7 +70,7 @@ fn stale_authenticated_source_gate_is_denied_before_replacement_installation() {
         1,
     ))
     .expect("stale produced gate");
-    crate::octet_gate::validate_produced_octet_gate_receipt(&stale_value)
+    crate::quality::validate_produced_octet_gate_receipt(&stale_value)
         .expect("produced gate admission intentionally does not check workspace freshness");
     let stale = authenticated.with_gate_value_for_tests(stale_value).expect("stale authenticated fixture");
     let refs = UpgradeRefs::new();
@@ -83,7 +83,7 @@ fn stale_authenticated_source_gate_is_denied_before_replacement_installation() {
 #[test]
 fn upgrade_plan_requires_explicit_operator_refs() {
     let (root, rewrite_input) = rewrite_upgrade_fixture("rewrite-upgrade-refs");
-    let source_gate = crate::node_daemon::AuthenticatedGate::fixture().expect("authenticated gate fixture");
+    let source_gate = crate::daemon_core::AuthenticatedGate::fixture().expect("authenticated gate fixture");
     let refs = UpgradeRefs::new();
     let complete = refs.input(&source_gate);
     for input in [
@@ -130,7 +130,7 @@ impl UpgradeRefs {
         }
     }
 
-    fn input<'a>(&'a self, source_gate: &'a crate::node_daemon::AuthenticatedGate) -> RewriteUpgradePlanInput<'a> {
+    fn input<'a>(&'a self, source_gate: &'a crate::daemon_core::AuthenticatedGate) -> RewriteUpgradePlanInput<'a> {
         RewriteUpgradePlanInput {
             session_id: "rewrite-session",
             initiator_ref: &self.initiator,

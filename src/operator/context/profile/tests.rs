@@ -1,7 +1,7 @@
 use super::*;
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn refs() -> RefSet {

@@ -55,13 +55,13 @@ pub(super) fn read_terminal_receipts(run_directory: &std::path::Path) -> [Observ
     ]
 }
 
-fn read(path: &std::path::Path) -> crate::error::Result<Observation> {
+fn read(path: &std::path::Path) -> crate::failures::Result<Observation> {
     parse(&read_value(path)?)
 }
 
-pub(super) fn parse(value: &preserves::IOValue) -> crate::error::Result<Observation> {
+pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Observation> {
     let fields = canonical::required_record(value, RECEIPT_SCHEMA, RECEIPT_FIELD_COUNT)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("invalid participant receipt: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid participant receipt: {error}")))?;
     Ok(Observation {
         node_id: canonical::required_string(&fields[0], "receipt node")?,
         process_id: canonical::required_u64(&fields[1], "receipt process")?,
@@ -94,21 +94,21 @@ pub(super) fn parse(value: &preserves::IOValue) -> crate::error::Result<Observat
 fn parse_member_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
-) -> crate::error::Result<Vec<std::string::String>> {
+) -> crate::failures::Result<Vec<std::string::String>> {
     let members = value
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected sequence for {label}")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for {label}")))?;
     if members.len() > HARNESS_VOTERS {
-        return Err(crate::error::Failure::invalid_harness(format!("{label} exceeds the static voter bound")));
+        return Err(crate::failures::Failure::invalid_harness(format!("{label} exceeds the static voter bound")));
     }
     members.iter().map(|member| canonical::required_string(&member, label)).collect()
 }
 
-fn parse_role(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<ReplicaRole> {
+fn parse_role(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<ReplicaRole> {
     match canonical::required_string(value, "receipt role")?.as_str() {
         "leader" => Ok(ReplicaRole::Leader),
         "follower" => Ok(ReplicaRole::Follower),
-        _ => Err(crate::error::Failure::invalid_harness("participant receipt has an invalid role")),
+        _ => Err(crate::failures::Failure::invalid_harness("participant receipt has an invalid role")),
     }
 }
 
@@ -116,7 +116,7 @@ pub(super) fn from_node(
     node_id: &str,
     endpoint_identity: &str,
     node: &crate::fabric_consistency::raft::live_cluster::Node,
-) -> crate::error::Result<Observation> {
+) -> crate::failures::Result<Observation> {
     let state = node.service.state();
     let application = node.service.ports().application.handler();
     let durability = node.service.ports().durability.adapter().state();
@@ -141,7 +141,7 @@ pub(super) fn from_node(
         last_applied: state.last_applied,
         quorum_term: state.quorum_confirmed_term.unwrap_or(INITIAL_TERM),
         pending_read_count: u64::try_from(state.pending_reads.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("pending read count overflow"))?,
+            .map_err(|_| crate::failures::Failure::invalid_harness("pending read count overflow"))?,
         snapshot_ref: state.snapshot.as_ref().map_or_else(String::new, |snapshot| snapshot.snapshot_ref.clone()),
         request_completed: state.completed_requests.contains_key(&super::super::tests::test_ref(REQUEST_LABEL)),
         quorum_loss_request_uncommitted: !state
@@ -151,9 +151,9 @@ pub(super) fn from_node(
         application_restored: application.restored_application_state_ref
             == Some(super::super::tests::test_ref(APPLICATION_STATE_LABEL)),
         durable_record_count: u64::try_from(durability.durable_log.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("durable record count overflow"))?,
+            .map_err(|_| crate::failures::Failure::invalid_harness("durable record count overflow"))?,
         durable_snapshot_count: u64::try_from(durability.snapshots.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("durable snapshot count overflow"))?,
+            .map_err(|_| crate::failures::Failure::invalid_harness("durable snapshot count overflow"))?,
         clean_shutdown: false,
         recovery_ref: node.recovery_ref.clone().unwrap_or_default(),
         group_binding_ref: state.profile.group_binding_ref.clone(),
@@ -167,41 +167,41 @@ pub(super) fn from_node(
 }
 
 pub(super) fn value(receipt: &Observation) -> preserves::IOValue {
-    crate::preserves_rail::record(RECEIPT_SCHEMA, vec![
-        crate::preserves_rail::string(&receipt.node_id),
-        crate::preserves_rail::u64_value(receipt.process_id),
-        crate::preserves_rail::string(&receipt.endpoint_identity),
-        crate::preserves_rail::string(match receipt.role {
+    crate::codec::record(RECEIPT_SCHEMA, vec![
+        crate::codec::string(&receipt.node_id),
+        crate::codec::u64_value(receipt.process_id),
+        crate::codec::string(&receipt.endpoint_identity),
+        crate::codec::string(match receipt.role {
             ReplicaRole::Leader => "leader",
             _ => "follower",
         }),
-        crate::preserves_rail::u64_value(receipt.term),
-        crate::preserves_rail::u64_value(receipt.commit_index),
-        crate::preserves_rail::u64_value(receipt.last_applied),
-        crate::preserves_rail::u64_value(receipt.quorum_term),
-        crate::preserves_rail::u64_value(receipt.pending_read_count),
-        crate::preserves_rail::string(&receipt.snapshot_ref),
-        crate::preserves_rail::bool_value(receipt.request_completed),
-        crate::preserves_rail::bool_value(receipt.quorum_loss_request_uncommitted),
-        crate::preserves_rail::bool_value(receipt.application_applied),
-        crate::preserves_rail::bool_value(receipt.application_restored),
-        crate::preserves_rail::u64_value(receipt.durable_record_count),
-        crate::preserves_rail::u64_value(receipt.durable_snapshot_count),
-        crate::preserves_rail::bool_value(receipt.clean_shutdown),
-        crate::preserves_rail::string(&receipt.recovery_ref),
-        crate::preserves_rail::string(&receipt.group_binding_ref),
-        crate::preserves_rail::string(&receipt.membership_ref),
-        crate::preserves_rail::u64_value(receipt.config_epoch),
+        crate::codec::u64_value(receipt.term),
+        crate::codec::u64_value(receipt.commit_index),
+        crate::codec::u64_value(receipt.last_applied),
+        crate::codec::u64_value(receipt.quorum_term),
+        crate::codec::u64_value(receipt.pending_read_count),
+        crate::codec::string(&receipt.snapshot_ref),
+        crate::codec::bool_value(receipt.request_completed),
+        crate::codec::bool_value(receipt.quorum_loss_request_uncommitted),
+        crate::codec::bool_value(receipt.application_applied),
+        crate::codec::bool_value(receipt.application_restored),
+        crate::codec::u64_value(receipt.durable_record_count),
+        crate::codec::u64_value(receipt.durable_snapshot_count),
+        crate::codec::bool_value(receipt.clean_shutdown),
+        crate::codec::string(&receipt.recovery_ref),
+        crate::codec::string(&receipt.group_binding_ref),
+        crate::codec::string(&receipt.membership_ref),
+        crate::codec::u64_value(receipt.config_epoch),
         member_sequence_value(&receipt.admitted_voters),
-        crate::preserves_rail::string(&receipt.commit_effect_ref),
-        crate::preserves_rail::string(&receipt.commit_quorum_ref),
+        crate::codec::string(&receipt.commit_effect_ref),
+        crate::codec::string(&receipt.commit_quorum_ref),
         member_sequence_value(&receipt.commit_quorum_members),
     ])
 }
 
 fn member_sequence_value(members: &[std::string::String]) -> preserves::IOValue {
-    let values = members.iter().map(|member| crate::preserves_rail::string(member.as_str())).collect();
-    crate::preserves_rail::sequence(values)
+    let values = members.iter().map(|member| crate::codec::string(member.as_str())).collect();
+    crate::codec::sequence(values)
 }
 
 pub(super) fn assert_active_receipts(receipts: &[Observation; HARNESS_VOTERS]) {
@@ -239,7 +239,7 @@ pub(super) fn assert_recovery_receipts(receipts: &[Observation; HARNESS_VOTERS])
         assert_eq!(receipt.pending_read_count, 0);
         assert!(receipt.request_completed);
         assert!(receipt.quorum_loss_request_uncommitted);
-        crate::preserves_rail::validate_content_ref(&receipt.recovery_ref).expect("recovery receipt ref");
+        crate::codec::validate_content_ref(&receipt.recovery_ref).expect("recovery receipt ref");
     }
     assert_eq!(receipts[0].role, ReplicaRole::Follower);
     assert_eq!(receipts[1].role, ReplicaRole::Leader);
@@ -252,7 +252,7 @@ pub(super) fn assert_recovery_receipts(receipts: &[Observation; HARNESS_VOTERS])
     assert_eq!(receipts[2].durable_snapshot_count, 1);
 }
 
-pub(super) fn validate_commit_quorum(receipt: &Observation) -> crate::error::Result<String> {
+pub(super) fn validate_commit_quorum(receipt: &Observation) -> crate::failures::Result<String> {
     let validated = validate_replica_quorum(&ReplicaQuorum {
         boundary: ReplicaQuorumBoundary::Commit,
         group_binding_ref: receipt.group_binding_ref.clone(),
@@ -265,7 +265,9 @@ pub(super) fn validate_commit_quorum(receipt: &Observation) -> crate::error::Res
         source_ref: receipt.commit_effect_ref.clone(),
     })?;
     if validated.evidence_ref != receipt.commit_quorum_ref {
-        return Err(crate::error::Failure::invalid_harness("distinct-process commit quorum evidence binding mismatch"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "distinct-process commit quorum evidence binding mismatch",
+        ));
     }
     Ok(validated.evidence_ref)
 }

@@ -11,7 +11,7 @@ pub(super) async fn verify_located_chunk<'a>(
     input: StreamGetInput<'a>,
     locator: &ChunkLocator,
     state: &ContentPartialState,
-) -> crate::error::Result<std::result::Result<VerifiedChunk<'a>, ChunkFailure>> {
+) -> crate::failures::Result<std::result::Result<VerifiedChunk<'a>, ChunkFailure>> {
     let StreamGetInput {
         profile,
         publication,
@@ -48,13 +48,13 @@ pub(super) async fn verify_located_chunk<'a>(
         sequence,
         chunk_ref: descriptor.chunk_ref.clone(),
         position: descriptor.position,
-        observed_content_ref: crate::chunk_store::hash_chunk(
+        observed_content_ref: crate::blocks::hash_chunk(
             &bytes,
             usize::try_from(publication.manifest.chunk_size)
-                .map_err(|_| crate::error::Failure::invalid_harness("live Iroh chunk size does not fit usize"))?,
+                .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh chunk size does not fit usize"))?,
         ),
         observed_length: u64::try_from(bytes.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("live Iroh chunk length does not fit u64"))?,
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh chunk length does not fit u64"))?,
     };
     match apply_chunk_observation(profile, &publication.manifest, state, &observation) {
         Ok(next_state) => Ok(Ok(VerifiedChunk {
@@ -73,7 +73,7 @@ pub(super) fn finish_execution(
     state: ContentPartialState,
     events: Vec<Artifact<ContentEvent>>,
     verified_chunks: Vec<VerifiedChunkPayload>,
-) -> crate::error::Result<RemoteExecution> {
+) -> crate::failures::Result<RemoteExecution> {
     Ok(RemoteExecution {
         state: partial_state(profile, &publication.manifest, &state)?,
         events,
@@ -88,10 +88,10 @@ pub(super) fn terminal_event(
     manifest: &ContentManifestDescriptor,
     state: &ContentPartialState,
     chunk_ref: Option<String>,
-) -> crate::error::Result<Artifact<ContentEvent>> {
+) -> crate::failures::Result<Artifact<ContentEvent>> {
     let sequence = state
         .last_sequence
-        .ok_or_else(|| crate::error::Failure::invalid_harness("terminal live Iroh state lacks event sequence"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("terminal live Iroh state lacks event sequence"))?;
     bind_event(
         profile,
         &event(EventInput {
@@ -118,17 +118,17 @@ fn verification_failure(issues: &[ContentIssue]) -> ContentFailure {
     }
 }
 
-pub(super) fn transition_error(issue: ContentIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("live Iroh transition denied: {issue:?}"))
+pub(super) fn transition_error(issue: ContentIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("live Iroh transition denied: {issue:?}"))
 }
 
 async fn receive_bounded_blob(
     connection: iroh::endpoint::Connection,
     hash: iroh_blobs::Hash,
     maximum_bytes: u64,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let maximum = usize::try_from(maximum_bytes)
-        .map_err(|_| crate::error::Failure::invalid_harness("live Iroh receive bound does not fit usize"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("live Iroh receive bound does not fit usize"))?;
     let mut bytes = Vec::new();
     let mut progress = iroh_blobs::get::request::get_blob(connection, hash);
     loop {
@@ -137,19 +137,23 @@ async fn receive_bounded_blob(
                 let next_length = bytes
                     .len()
                     .checked_add(leaf.data.len())
-                    .ok_or_else(|| crate::error::Failure::invalid_harness("live Iroh receive length overflow"))?;
+                    .ok_or_else(|| crate::failures::Failure::invalid_harness("live Iroh receive length overflow"))?;
                 if next_length > maximum {
-                    return Err(crate::error::Failure::invalid_harness("live Iroh blob exceeds admitted chunk bound"));
+                    return Err(crate::failures::Failure::invalid_harness(
+                        "live Iroh blob exceeds admitted chunk bound",
+                    ));
                 }
                 bytes.extend_from_slice(&leaf.data);
             }
             Some(iroh_blobs::get::request::GetBlobItem::Item(bao_tree::io::BaoContentItem::Parent(_))) => {}
             Some(iroh_blobs::get::request::GetBlobItem::Done(_)) => break,
             Some(iroh_blobs::get::request::GetBlobItem::Error(error)) => {
-                return Err(crate::error::Failure::invalid_harness(format!("live Iroh blob stream failed: {error}")));
+                return Err(crate::failures::Failure::invalid_harness(format!(
+                    "live Iroh blob stream failed: {error}"
+                )));
             }
             None => {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "live Iroh blob stream ended without terminal item",
                 ));
             }
@@ -158,13 +162,13 @@ async fn receive_bounded_blob(
     Ok(bytes)
 }
 
-fn next_sequence(state: &ContentPartialState) -> crate::error::Result<u64> {
+fn next_sequence(state: &ContentPartialState) -> crate::failures::Result<u64> {
     state
         .last_sequence
         .map_or(Some(0), |sequence| sequence.checked_add(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Iroh event sequence overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Iroh event sequence overflow"))
 }
 
-pub(super) fn error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("live Iroh content adapter failed: {error}"))
+pub(super) fn error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("live Iroh content adapter failed: {error}"))
 }

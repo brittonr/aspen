@@ -3,7 +3,7 @@
 pub(super) fn evaluate_live_authority_delegation(
     root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.authority_refs.len().saturating_add(2));
     let mut admitted_grant_ref = None;
     let candidate_authority_refs = envelope
@@ -51,7 +51,7 @@ pub(super) fn evaluate_live_authority_delegation(
         grant_ref: admitted_grant_ref.as_deref(),
         diagnostics: &diagnostics,
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         root,
         &super::paths::control_authority_receipt_path(&envelope.envelope_ref)?,

@@ -42,19 +42,19 @@ pub struct ControlHistory {
 
 /// Read the node's control history without writing to the state root.
 // r[impl molten.outside_in.observation]
-pub fn control_history_local(input: &ControlHistoryInput<'_>) -> crate::error::Result<ControlHistory> {
+pub fn control_history_local(input: &ControlHistoryInput<'_>) -> crate::failures::Result<ControlHistory> {
     super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     control_history_with_root(&root)
 }
 
-pub fn control_history_with_root(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<ControlHistory> {
+pub fn control_history_with_root(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<ControlHistory> {
     let mut deliveries = history_deliveries(root)?;
     deliveries.sort();
     let mut pending_request_refs = super::leases::pending_control_requests(root)?
         .into_iter()
         .map(|pending| pending_request_ref(root, &pending))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     pending_request_refs.sort();
     let mut processed = history_processed(root)?;
     processed.sort();
@@ -68,12 +68,12 @@ pub fn control_history_with_root(root: &crate::node_state::DirectoryRoot) -> cra
 fn pending_request_ref(
     root: &crate::node_state::DirectoryRoot,
     pending: &super::leases::PendingControlRequest,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let bytes = root.control_inbox()?.read_entry(&pending.entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-    crate::preserves_rail::canonical_hash(&history_value(bytes, "node control inbox request")?)
+    crate::codec::canonical_hash(&history_value(bytes, "node control inbox request")?)
 }
 
-fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Vec<ControlHistoryDelivery>> {
+fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Vec<ControlHistoryDelivery>> {
     let receipts_path = super::storage::fixed_node_path(super::settings::CONTROL_INGRESS_DIR)?.join("receipts")?;
     if !root.try_exists(&receipts_path)? {
         return Ok(Vec::new());
@@ -97,13 +97,13 @@ fn history_deliveries(root: &crate::node_state::DirectoryRoot) -> crate::error::
         .collect()
 }
 
-fn history_processed(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Vec<ControlHistoryProcessed>> {
+fn history_processed(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Vec<ControlHistoryProcessed>> {
     let outbox = root.control_outbox()?;
     history_entries(&outbox, CONTROL_RECEIPT_SUFFIX)?
         .iter()
         .map(|entry| {
             let bytes = outbox.read_entry(entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-            let receipt = crate::node_runtime::parse_control_receipt(&history_value(bytes, "node control receipt")?)?;
+            let receipt = crate::kernel::parse_control_receipt(&history_value(bytes, "node control receipt")?)?;
             Ok(ControlHistoryProcessed {
                 request_ref: receipt.request_ref,
                 decision: receipt.decision,
@@ -116,22 +116,22 @@ fn history_processed(root: &crate::node_state::DirectoryRoot) -> crate::error::R
 fn history_entries(
     scope: &crate::node_state::Scope,
     suffix: &str,
-) -> crate::error::Result<Vec<crate::node_state::Entry>> {
+) -> crate::failures::Result<Vec<crate::node_state::Entry>> {
     let mut selected = Vec::new();
     for entry in scope.list_entries()? {
         if entry.kind != crate::node_state::EntryKind::RegularFile || !entry.name.ends_with(suffix) {
             continue;
         }
         if selected.len() >= MAX_CONTROL_HISTORY_ENTRIES {
-            return Err(crate::error::Failure::invalid_harness("node control history entry bound exceeded"));
+            return Err(crate::failures::Failure::invalid_harness("node control history entry bound exceeded"));
         }
         selected.push(entry);
     }
     Ok(selected)
 }
 
-fn history_value(bytes: Vec<u8>, label: &str) -> crate::error::Result<preserves::IOValue> {
+fn history_value(bytes: Vec<u8>, label: &str) -> crate::failures::Result<preserves::IOValue> {
     let text = String::from_utf8(bytes)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("{label} is not UTF-8: {error}")))?;
-    crate::preserves_rail::parse_text(&text)
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("{label} is not UTF-8: {error}")))?;
+    crate::codec::parse_text(&text)
 }

@@ -77,7 +77,7 @@ pub(super) fn assert_missing_payload_diagnostic() {
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
     let value = chain_link_value(&sample_genesis_input(&scope.scope, &scope.id, &scope.epoch, "missing-payload"));
     let link = parse_chain_link(&value).expect("parse missing payload link");
-    crate::ledger::import_artifact(&root, &value).expect("raw import missing payload link");
+    crate::journal::import_artifact(&root, &value).expect("raw import missing payload link");
     let verified = verify_chain_segment(&root, &scope, None, Some(&link.link_ref)).expect("verify missing payload");
     assert_eq!(verified.decision, "fail");
     assert!(has_diagnostic(&verified, "missing-payload"));
@@ -106,7 +106,7 @@ fn signed_chain_receipts_can_be_link_payloads_without_changing_subject_hashes() 
     assert_eq!(canonical_hash(&append.receipt_value).expect("append receipt ref after signing"), append.receipt_ref);
 
     let signed_append_ref = canonical_hash(&signed_append).expect("signed append receipt ref");
-    crate::ledger::import_artifact(&root, &signed_append).expect("import signed append receipt");
+    crate::journal::import_artifact(&root, &signed_append).expect("import signed append receipt");
     let signed_chain = ChainScope::new("evidence-ledger", "signed-receipts", "epoch-1");
     let signed_payload_link_value = chain_link_value(&ChainLinkInput::genesis(
         signed_chain.clone(),

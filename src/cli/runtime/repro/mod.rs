@@ -9,6 +9,6 @@ mod ops;
 
 pub(crate) type ReproCommand = command::Top;
 
-pub(crate) fn run_repro_command(command: ReproCommand) -> molten::error::Result<()> {
+pub(crate) fn run_repro_command(command: ReproCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

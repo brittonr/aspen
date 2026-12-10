@@ -10,8 +10,8 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
                 .last_output
                 .clone()
                 .ok_or_else(|| MoltenError::invalid_harness("storage put requires prior preserves output"))?;
-            let admission = crate::typed_storage::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
-            let put = crate::typed_storage::put_value(&state.storage, &crate::typed_storage::PutInput {
+            let admission = crate::cells::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
+            let put = crate::cells::put_value(&state.storage, &crate::cells::PutInput {
                 namespace,
                 key,
                 schema_ref,
@@ -27,8 +27,8 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
             let namespace = option_value(args, "--namespace").unwrap_or("transcript");
             let key = option_value(args, "--key").unwrap_or("value");
             let schema_ref = option_value(args, "--schema-ref");
-            let admission = crate::typed_storage::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
-            let get = crate::typed_storage::get_value(&state.storage, namespace, key, schema_ref, &admission)?;
+            let admission = crate::cells::Admission::local_fixture(&format!("transcript:{namespace}:{key}"));
+            let get = crate::cells::get_value(&state.storage, namespace, key, schema_ref, &admission)?;
             Ok(Some(get.value))
         }
         Some(other) => Err(MoltenError::invalid_harness(format!("unsupported transcript storage command {other}"))),
@@ -39,7 +39,7 @@ pub(super) fn execute_storage_cli(state: &mut RunnerState, args: &[&str]) -> Res
 pub(super) fn execute_cache_cli(state: &mut RunnerState, args: &[&str]) -> Result<Option<IoValue>> {
     match args.first().copied() {
         Some("status") => {
-            let status = crate::eval_cache::status(&state.cache)?;
+            let status = crate::memo::status(&state.cache)?;
             Ok(Some(record("eval-cache-status", vec![
                 u64_value(status.keys as u64),
                 u64_value(status.values as u64),
@@ -48,7 +48,7 @@ pub(super) fn execute_cache_cli(state: &mut RunnerState, args: &[&str]) -> Resul
             ])))
         }
         Some("list") => {
-            let entries = crate::eval_cache::list(&state.cache, &crate::eval_cache::ListFilter::default())?;
+            let entries = crate::memo::list(&state.cache, &crate::memo::ListFilter::default())?;
             Ok(Some(record("eval-cache-list", vec![sequence(
                 entries.iter().map(|entry| string(&entry.key_ref)).collect(),
             )])))
@@ -63,7 +63,7 @@ pub(super) fn execute_report_cli(state: &RunnerState) -> Result<Option<IoValue>>
         .last_output
         .as_ref()
         .ok_or_else(|| MoltenError::invalid_harness("report command requires prior output"))?;
-    let validation = crate::harness::validate_report_value(value)?;
+    let validation = crate::testbed::validate_report_value(value)?;
     Ok(Some(record("report-validation", vec![string(validation.report_ref)])))
 }
 
@@ -225,11 +225,11 @@ fn expect_trace_marker(state: &RunnerState, expected_ref: &str) -> Result<()> {
 
 fn receipt_decision(value: &IoValue, expected_kind: &str) -> Result<String> {
     match expected_kind {
-        "artifact-receipt-v1" => crate::artifacts::parse_artifact_receipt(value).map(|receipt| receipt.decision),
+        "artifact-receipt-v1" => crate::objects::parse_artifact_receipt(value).map(|receipt| receipt.decision),
         "artifact-identity-receipt-v1" => {
-            crate::artifacts::parse_artifact_identity_receipt(value).map(|receipt| receipt.decision)
+            crate::objects::parse_artifact_identity_receipt(value).map(|receipt| receipt.decision)
         }
-        "eval-cache-receipt-v1" => crate::eval_cache::parse_receipt(value).map(|receipt| receipt.decision),
+        "eval-cache-receipt-v1" => crate::memo::parse_receipt(value).map(|receipt| receipt.decision),
         "transcript-run-receipt-v1" => parse_transcript_run_receipt(value).map(|receipt| receipt.decision),
         other => Err(MoltenError::invalid_harness(format!("unsupported transcript receipt oracle kind {other}"))),
     }

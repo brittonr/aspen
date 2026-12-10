@@ -6,12 +6,12 @@ pub(crate) const ADDRESSES: [[u8; 4]; 3] = [[192, 0, 2, 10], [192, 0, 2, 11], [1
 
 /// The startup source binding the synthetic policy admits: the runtime its evidence ran on.
 pub(crate) fn source_binding() -> String {
-    crate::preserves_rail::content_ref_from_bytes(b"synthetic evidenced binding.json")
+    crate::codec::content_ref_from_bytes(b"synthetic evidenced binding.json")
 }
 
 /// Another runtime's startup source binding, such as the binding of an upgraded binary.
 pub(crate) fn upgraded_source_binding() -> String {
-    crate::preserves_rail::content_ref_from_bytes(b"synthetic upgraded binding.json")
+    crate::codec::content_ref_from_bytes(b"synthetic upgraded binding.json")
 }
 
 pub(crate) fn node_id(index: usize) -> String {
@@ -58,9 +58,9 @@ pub(crate) fn declaration() -> serde_json::Value {
 }
 
 pub(crate) fn evidence() -> std::collections::BTreeMap<String, String> {
-    molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES
+    molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES
         .iter()
-        .map(|class| ((*class).to_owned(), crate::preserves_rail::content_ref_from_bytes(class.as_bytes())))
+        .map(|class| ((*class).to_owned(), crate::codec::content_ref_from_bytes(class.as_bytes())))
         .collect()
 }
 

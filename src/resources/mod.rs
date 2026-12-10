@@ -1,9 +1,9 @@
-//! Resource governance (`molten::supplies`, alias `molten::resources`).
+//! Resource governance (`molten::supplies`, alias `molten::supplies`).
 //!
 //! The pure kernels live in the `no_std` crate `molten-resources-core`: grants, backpressure, and
 //! receipts; runtime limit admission; declarative records and deletion gates; the admission
 //! chain; watch informers; placement; and reconcile controllers. This module re-exports them and
-//! binds every fallible kernel function to the root `crate::error::Result`, converting a kernel
+//! binds every fallible kernel function to the root `crate::failures::Result`, converting a kernel
 //! refusal with `Failure::from_kernel`. The one fallible method on a re-exported kernel type,
 //! `ResourceIdentity::validate`, returns the kernel's `ResourceError`; shell code uses
 //! `validate_resource_identity` for the `Failure` form.

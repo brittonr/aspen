@@ -16,8 +16,8 @@ pub struct CoordinationStateSnapshot {
 /// v2 adds the committed coordination time `(time_basis_ref, ticks)` and each lock/election lease
 /// expiry, so lease expiry is replayable from the snapshot alone.
 pub fn coordination_state_snapshot_value(
-    state: &crate::state::CoordinationState,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+    state: &crate::committed::CoordinationState,
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
     molten_preserves_core::bounded::ensure_count_at_most(
         state.locks.len(),
         crate::vocab::MAX_COORDINATION_ITEMS,
@@ -80,7 +80,7 @@ pub fn coordination_state_snapshot_value(
 
 pub fn parse_coordination_state_snapshot(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationStateSnapshot> {
+) -> crate::denial::Result<CoordinationStateSnapshot> {
     let fields = crate::values::simple_record(value, "coordination-state-snapshot-v2", 12)?;
     crate::values::require_schema(
         &fields[0],
@@ -101,12 +101,14 @@ pub fn parse_coordination_state_snapshot(
 }
 
 /// The canonical snapshot of `state`.
-pub fn snapshot_from_state(state: &crate::state::CoordinationState) -> crate::error::Result<CoordinationStateSnapshot> {
+pub fn snapshot_from_state(
+    state: &crate::committed::CoordinationState,
+) -> crate::denial::Result<CoordinationStateSnapshot> {
     parse_coordination_state_snapshot(&coordination_state_snapshot_value(state)?)
 }
 
 /// Token refs of held locks and leaders, then the endpoint and evidence refs of registry entries.
-pub fn retention_refs_for_state(state: &crate::state::CoordinationState) -> crate::error::Result<Vec<String>> {
+pub fn retention_refs_for_state(state: &crate::committed::CoordinationState) -> crate::denial::Result<Vec<String>> {
     let label = "coordination retention refs";
     let mut refs = Vec::new();
     for lock in state.locks.values() {
@@ -123,9 +125,9 @@ pub fn retention_refs_for_state(state: &crate::state::CoordinationState) -> crat
 }
 
 fn lock_records(
-    locks: &alloc::collections::BTreeMap<String, crate::state::LockState>,
+    locks: &alloc::collections::BTreeMap<String, crate::committed::LockState>,
 ) -> Vec<molten_preserves_core::model::PackedValue> {
-    let lock_record = |(key, lock): (&String, &crate::state::LockState)| {
+    let lock_record = |(key, lock): (&String, &crate::committed::LockState)| {
         molten_preserves_core::build::record("lock", vec![
             molten_preserves_core::build::string(key),
             molten_preserves_core::build::string(&lock.owner),
@@ -178,9 +180,9 @@ fn rate_records(rates: &alloc::collections::BTreeMap<String, u64>) -> Vec<molten
 }
 
 fn election_records(
-    elections: &alloc::collections::BTreeMap<String, crate::state::ElectionState>,
+    elections: &alloc::collections::BTreeMap<String, crate::committed::ElectionState>,
 ) -> Vec<molten_preserves_core::model::PackedValue> {
-    let election_record = |(key, election): (&String, &crate::state::ElectionState)| {
+    let election_record = |(key, election): (&String, &crate::committed::ElectionState)| {
         molten_preserves_core::build::record("election", vec![
             molten_preserves_core::build::string(key),
             molten_preserves_core::build::string(&election.leader),
@@ -193,9 +195,9 @@ fn election_records(
 }
 
 fn barrier_records(
-    barriers: &alloc::collections::BTreeMap<String, crate::state::BarrierState>,
+    barriers: &alloc::collections::BTreeMap<String, crate::committed::BarrierState>,
 ) -> Vec<molten_preserves_core::model::PackedValue> {
-    let barrier_record = |(key, barrier): (&String, &crate::state::BarrierState)| {
+    let barrier_record = |(key, barrier): (&String, &crate::committed::BarrierState)| {
         let participants = barrier.participants.iter().cloned().collect::<Vec<_>>();
         molten_preserves_core::build::record("barrier", vec![
             molten_preserves_core::build::string(key),
@@ -208,9 +210,9 @@ fn barrier_records(
 }
 
 fn registry_records(
-    registry: &alloc::collections::BTreeMap<String, crate::state::RegistryEntry>,
+    registry: &alloc::collections::BTreeMap<String, crate::committed::RegistryEntry>,
 ) -> Vec<molten_preserves_core::model::PackedValue> {
-    let entry_record = |(key, entry): (&String, &crate::state::RegistryEntry)| {
+    let entry_record = |(key, entry): (&String, &crate::committed::RegistryEntry)| {
         molten_preserves_core::build::record("registry-entry", vec![
             molten_preserves_core::build::string(key),
             molten_preserves_core::build::string(&entry.endpoint_ref),

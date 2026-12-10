@@ -24,7 +24,7 @@ pub(super) fn sequence_diagnostic(entries: &[EffectLogEntry]) -> Result<Option<S
         }
         expected = expected
             .checked_add(EFFECT_LOG_SEQUENCE_STEP)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("effect sequence overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("effect sequence overflow"))?;
     }
     Ok(None)
 }
@@ -114,7 +114,7 @@ pub(super) fn consumed_effect_value(consumed: ConsumedEffect) -> IoValue {
 
 pub(super) fn validate_effect_log_count(count: usize, label: &str) -> Result<()> {
     if count > EFFECT_LOG_ENTRY_LIMIT {
-        Err(crate::error::Failure::invalid_harness(format!(
+        Err(crate::failures::Failure::invalid_harness(format!(
             "{label} count {count} exceeds bound {EFFECT_LOG_ENTRY_LIMIT}"
         )))
     } else {
@@ -124,11 +124,11 @@ pub(super) fn validate_effect_log_count(count: usize, label: &str) -> Result<()>
 
 pub(super) fn validate_effect_kind(value: &str) -> Result<()> {
     if value.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("effect kind cannot be empty"));
+        return Err(crate::failures::Failure::invalid_harness("effect kind cannot be empty"));
     }
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(crate::error::Failure::invalid_harness("effect kind must be lowercase ascii token"))
+        Err(crate::failures::Failure::invalid_harness("effect kind must be lowercase ascii token"))
     }
 }

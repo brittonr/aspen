@@ -117,19 +117,17 @@ pub fn hostcall_capability(
 
 #[cfg(test)]
 mod tests {
-    fn envelope_with_caps(caps: Vec<crate::runtime::Capability>) -> crate::runtime::Envelope {
-        crate::runtime::Envelope::new(crate::runtime::EnvelopeInput {
-            sender: crate::runtime::ActorId::parse("actor:wasm").expect("sender"),
-            subject: crate::runtime::RuntimeValue::string("service.ready"),
-            body: crate::runtime::RuntimeValue::string("ready"),
+    fn envelope_with_caps(caps: Vec<crate::engine::Capability>) -> crate::engine::Envelope {
+        crate::engine::Envelope::new(crate::engine::EnvelopeInput {
+            sender: crate::engine::ActorId::parse("actor:wasm").expect("sender"),
+            subject: crate::engine::RuntimeValue::string("service.ready"),
+            body: crate::engine::RuntimeValue::string("ready"),
             blob_refs: vec![
-                crate::runtime::ContentRef::parse(&crate::preserves_rail::content_ref_from_bytes(b"blob"))
-                    .expect("blob"),
+                crate::engine::ContentRef::parse(&crate::codec::content_ref_from_bytes(b"blob")).expect("blob"),
             ],
             capabilities: caps,
             evidence_refs: vec![
-                crate::runtime::EvidenceRef::parse(crate::preserves_rail::content_ref_from_bytes(b"evidence"))
-                    .expect("evidence"),
+                crate::engine::EvidenceRef::parse(crate::codec::content_ref_from_bytes(b"evidence")).expect("evidence"),
             ],
         })
         .expect("envelope")
@@ -143,7 +141,7 @@ mod tests {
         assert_eq!(admission.capability, "hostcall:send");
 
         let error = super::admit_hostcall(&envelope, super::RuntimeHostcall::BlobGet).expect_err("blob get denied");
-        assert_eq!(error.category(), crate::runtime::RuntimeErrorCategory::DeniedOperation);
+        assert_eq!(error.category(), crate::engine::RuntimeErrorCategory::DeniedOperation);
     }
 
     #[test]
@@ -166,7 +164,7 @@ mod tests {
             super::hostcall_capability(super::RuntimeHostcall::Subscribe).expect("hostcall cap"),
         ]);
         let record = super::steel_orchestration_record(
-            crate::preserves_rail::content_ref_from_bytes(b"script"),
+            crate::codec::content_ref_from_bytes(b"script"),
             "spawn-inspect",
             &envelope,
         );

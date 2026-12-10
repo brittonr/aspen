@@ -20,31 +20,30 @@ fn local_node_init_run_status_stop_and_restart_recovery_are_receipted() {
         node_id: "node:test",
     })
     .expect("init node");
-    crate::preserves_rail::validate_content_ref(&init.config_ref).expect("config ref is canonical");
-    crate::preserves_rail::validate_content_ref(&init.profile_resolution_ref)
-        .expect("profile resolution ref is canonical");
-    let resolution_text = crate::preserves_rail::to_text(&init.profile_resolution_value).expect("resolution text");
+    crate::codec::validate_content_ref(&init.config_ref).expect("config ref is canonical");
+    crate::codec::validate_content_ref(&init.profile_resolution_ref).expect("profile resolution ref is canonical");
+    let resolution_text = crate::codec::to_text(&init.profile_resolution_value).expect("resolution text");
     assert!(resolution_text.contains("local-fixture-config"));
     let run =
         super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
             .expect("run node");
-    crate::preserves_rail::validate_content_ref(&run.startup_ref).expect("startup ref is canonical");
-    assert_eq!(run.adapter_receipt_refs.len(), crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS.len());
-    let startup = crate::node_runtime::parse_node_startup_receipt(&run.startup_value).expect("startup parse");
+    crate::codec::validate_content_ref(&run.startup_ref).expect("startup ref is canonical");
+    assert_eq!(run.adapter_receipt_refs.len(), crate::kernel::REQUIRED_RUNTIME_ADAPTERS.len());
+    let startup = crate::kernel::parse_node_startup_receipt(&run.startup_value).expect("startup parse");
     assert!(startup.profile_metadata_refs.contains(&init.profile_resolution_ref));
     let status = super::super::running::status_local(&super::super::requests::StatusInput { state_root: &root })
         .expect("status node");
     assert_eq!(status.status, "running");
     let stop = super::super::stopping::stop_local(&super::super::requests::StopInput { state_root: &root })
         .expect("stop node");
-    crate::preserves_rail::validate_content_ref(&stop.shutdown_ref).expect("shutdown ref is canonical");
+    crate::codec::validate_content_ref(&stop.shutdown_ref).expect("shutdown ref is canonical");
     let stopped = super::super::running::status_local(&super::super::requests::StatusInput { state_root: &root })
         .expect("stopped status");
     assert_eq!(stopped.status, "stopped");
     let restarted =
         super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
             .expect("restart node");
-    crate::preserves_rail::validate_content_ref(&restarted.startup_ref).expect("restart startup ref is canonical");
+    crate::codec::validate_content_ref(&restarted.startup_ref).expect("restart startup ref is canonical");
     let restarted_status =
         super::super::running::status_local(&super::super::requests::StatusInput { state_root: &root })
             .expect("restarted status");
@@ -53,17 +52,16 @@ fn local_node_init_run_status_stop_and_restart_recovery_are_receipted() {
         super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
             .expect_err("stale running state denied");
     assert!(stale.to_string().contains("previous startup has no clean shutdown receipt"));
-    let restart =
-        crate::node_runtime::node_restart_health_receipt_value(&crate::node_runtime::RestartHealthReceiptValueInput {
-            startup_receipt: &startup,
-            shutdown_receipt_ref: Some(&stop.shutdown_ref),
-            index_receipt_refs: &super::super::storage::index_receipt_refs(&root).expect("index refs"),
-            head_refs: std::slice::from_ref(&run.startup_ref),
-            open_job_refs: &[],
-            diagnostics: &[],
-        })
-        .expect("restart health");
-    let restart_health = crate::node_runtime::parse_node_health_receipt(&restart).expect("parse health");
+    let restart = crate::kernel::node_restart_health_receipt_value(&crate::kernel::RestartHealthReceiptValueInput {
+        startup_receipt: &startup,
+        shutdown_receipt_ref: Some(&stop.shutdown_ref),
+        index_receipt_refs: &super::super::storage::index_receipt_refs(&root).expect("index refs"),
+        head_refs: std::slice::from_ref(&run.startup_ref),
+        open_job_refs: &[],
+        diagnostics: &[],
+    })
+    .expect("restart health");
+    let restart_health = crate::kernel::parse_node_health_receipt(&restart).expect("parse health");
     assert_eq!(restart_health.decision, "pass");
 }
 

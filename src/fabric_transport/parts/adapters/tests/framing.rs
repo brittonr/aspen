@@ -17,15 +17,15 @@ async fn within<T, E: std::fmt::Display>(
     timeout: std::time::Duration,
     phase: &str,
     step: impl Future<Output = std::result::Result<T, E>>,
-) -> crate::error::Result<T> {
+) -> crate::failures::Result<T> {
     tokio::time::timeout(timeout, step)
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness(format!("test client {phase} timed out")))?
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("test client {phase} timed out")))?
         .map_err(iroh_error)
 }
 
 /// Write `raw` bytes to the loopback server's stream and return the server's outcome.
-async fn serve_raw(raw: &[u8]) -> crate::error::Result<Vec<u8>> {
+async fn serve_raw(raw: &[u8]) -> crate::failures::Result<Vec<u8>> {
     let timeout = std::time::Duration::from_secs(LIVE_LOOPBACK_TIMEOUT_SECONDS);
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     let server = bind_loopback_endpoint(&lookup, TEST_ALPN).await?;

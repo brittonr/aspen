@@ -8,21 +8,21 @@ pub(super) fn parse_synchronization(value: &preserves::Value<IOValue>) -> Result
     let some = inner
         .collect_simple_record("some", Some(1))
         .ok_or_else(|| Failure::invalid_harness("snapshot synchronization must be <none> or <some FACT>"))?;
-    let synchronization_value = crate::preserves_rail::value_to_iovalue(&some[0]);
-    let fields =
-        crate::preserves_rail::simple_record_fields(&synchronization_value, "synchronization", SYNCHRONIZATION_ARITY)?;
-    let logical_commit_ref = molten_core::world_commit::WorldCommitRef::new(
-        crate::preserves_rail::required_content_ref_string(&fields[0], "synchronized logical commit")?,
-    )
+    let synchronization_value = crate::codec::value_to_iovalue(&some[0]);
+    let fields = crate::codec::simple_record_fields(&synchronization_value, "synchronization", SYNCHRONIZATION_ARITY)?;
+    let logical_commit_ref = molten_core::world_commit::WorldCommitRef::new(crate::codec::required_content_ref_string(
+        &fields[0],
+        "synchronized logical commit",
+    )?)
     .map_err(|issue| Failure::invalid_harness(format!("invalid synchronized commit: {issue:?}")))?;
-    let opaque_ref = crate::preserves_rail::required_content_ref_string(&fields[1], "synchronized opaque root")?;
+    let opaque_ref = crate::codec::required_content_ref_string(&fields[1], "synchronized opaque root")?;
     let opaque_snapshot_ref = molten_core::world_commit::WorldRootRef::parse(
         molten_core::world_commit::RootKind::OpaqueMachineSnapshot,
         opaque_ref,
     )
     .map_err(|issue| Failure::invalid_harness(format!("invalid synchronized opaque root: {issue:?}")))?;
     let observation_ref =
-        crate::preserves_rail::required_content_ref_string(&fields[2], "snapshot synchronization observation")?;
+        crate::codec::required_content_ref_string(&fields[2], "snapshot synchronization observation")?;
     Ok(Some(SnapshotSynchronization {
         logical_commit_ref,
         opaque_snapshot_ref,
@@ -31,11 +31,11 @@ pub(super) fn parse_synchronization(value: &preserves::Value<IOValue>) -> Result
 }
 
 pub(super) fn required_named_string(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
-    crate::preserves_rail::required_string_field(&named_field_value(value, label)?, label)
+    crate::codec::required_string_field(&named_field_value(value, label)?, label)
 }
 
 pub(super) fn required_named_ref(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
-    crate::preserves_rail::required_content_ref_string(&named_field_value(value, label)?, label)
+    crate::codec::required_content_ref_string(&named_field_value(value, label)?, label)
 }
 
 pub(super) fn required_named_sequence(
@@ -44,7 +44,7 @@ pub(super) fn required_named_sequence(
     maximum: usize,
 ) -> Result<Vec<preserves::Value<IOValue>>> {
     let inner = named_field_value(value, label)?;
-    let values = crate::preserves_rail::required_sequence_field(&inner, label)?;
+    let values = crate::codec::required_sequence_field(&inner, label)?;
     if values.len() > maximum {
         return Err(Failure::invalid_harness(format!(
             "snapshot {label} count {} exceeds maximum {maximum}",
@@ -77,7 +77,7 @@ pub(super) fn snapshot_parse_issue(issue: SnapshotIssue) -> Failure {
 }
 
 pub(super) fn canonical(kind: SnapshotIdentityKind, value: IOValue) -> Result<CanonicalSnapshotArtifact> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     let artifact_ref = identify_snapshot_artifact(kind, &bytes)
         .map_err(|issue| Failure::invalid_harness(format!("snapshot identity denied: {issue:?}")))?;
     Ok(CanonicalSnapshotArtifact {
@@ -178,13 +178,13 @@ pub(super) fn boolean(value: bool) -> IOValue {
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 pub(super) fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

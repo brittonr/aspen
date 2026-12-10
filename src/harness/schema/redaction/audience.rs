@@ -14,13 +14,13 @@ pub(super) fn validate_redaction_transform_manifest(
     source_suite_ref: &str,
     report: &super::model::Report,
     profile: super::model::ReproExportProfile,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let manifest = super::fields::simple_record(value, "redaction-transform-manifest-v1", 9)?;
     let schema = super::fields::required_string(&manifest[0], "redaction transform manifest schema")?;
-    if schema != crate::preserves_rail::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform manifest schema {schema}; expected {}",
-            crate::preserves_rail::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA
+            crate::codec::HARNESS_REDACTION_TRANSFORM_MANIFEST_SCHEMA
         )));
     }
     let manifest_source_report =
@@ -38,13 +38,13 @@ pub(super) fn validate_redaction_transform_manifest(
         || manifest_output_suite != report.suite_ref
         || manifest_profile != profile.as_str()
     {
-        return Err(crate::error::Failure::invalid_harness("redaction transform manifest binding mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("redaction transform manifest binding mismatch"));
     }
     super::manifest::validate_sequence_record(&manifest[6], "markers", "redaction transform manifest markers")?;
     let manifest_encrypted_refs =
         super::fields::required_record_hash_sequence(&manifest[7], "encrypted-refs", "manifest encrypted refs")?;
     if profile == super::model::ReproExportProfile::EncryptedPrivate && manifest_encrypted_refs.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "encrypted-private repro bundle transform manifest missing encrypted refs",
         ));
     }
@@ -57,13 +57,13 @@ pub(super) fn validate_redaction_transform_manifest(
     Ok(())
 }
 
-pub(super) fn collect_redaction_marker_refs(value: &preserves::IOValue) -> crate::error::Result<Vec<String>> {
+pub(super) fn collect_redaction_marker_refs(value: &preserves::IOValue) -> crate::failures::Result<Vec<String>> {
     let mut refs = Vec::with_capacity(8);
     let mut stack = vec![value.clone()];
     while let Some(current) = stack.pop() {
         if current.collect_simple_record("redaction-marker-v1", None).is_some() {
             super::scrub::ensure_redaction_bound(refs.len() + 1, MAX_REDACTION_MARKER_REFS, "redaction marker refs")?;
-            refs.push(crate::secrets::parse_redaction_marker(&current)?.marker_ref);
+            refs.push(crate::vault::parse_redaction_marker(&current)?.marker_ref);
             continue;
         }
         match current.value_class() {
@@ -72,13 +72,13 @@ pub(super) fn collect_redaction_marker_refs(value: &preserves::IOValue) -> crate
             | preserves::ValueClass::Compound(preserves::CompoundClass::Sequence)
             | preserves::ValueClass::Compound(preserves::CompoundClass::Set) => {
                 for child in current.iter() {
-                    stack.push(crate::preserves_rail::value_to_iovalue(&child));
+                    stack.push(crate::codec::value_to_iovalue(&child));
                 }
             }
             preserves::ValueClass::Compound(preserves::CompoundClass::Dictionary) => {
                 for (key, value) in current.entries() {
-                    stack.push(crate::preserves_rail::value_to_iovalue(&key));
-                    stack.push(crate::preserves_rail::value_to_iovalue(&value));
+                    stack.push(crate::codec::value_to_iovalue(&key));
+                    stack.push(crate::codec::value_to_iovalue(&value));
                 }
             }
         }
@@ -97,18 +97,12 @@ pub(super) struct ReproExportProfileEvidence {
 }
 
 pub(super) fn repro_export_profile_value(profile: super::model::ReproExportProfile) -> preserves::IOValue {
-    crate::preserves_rail::record("repro-export-profile-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_REDACTION_PROFILE_SCHEMA),
-        crate::preserves_rail::record("name", vec![crate::preserves_rail::string(profile.as_str())]),
-        crate::preserves_rail::record("loss-classification", vec![crate::preserves_rail::string(
-            profile.loss_classification(),
-        )]),
-        crate::preserves_rail::record("gate-preserving", vec![crate::preserves_rail::bool_value(
-            profile.is_gate_preserving(),
-        )]),
-        crate::preserves_rail::record("requires-reveal", vec![crate::preserves_rail::bool_value(
-            profile.requires_reveal(),
-        )]),
+    crate::codec::record("repro-export-profile-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA),
+        crate::codec::record("name", vec![crate::codec::string(profile.as_str())]),
+        crate::codec::record("loss-classification", vec![crate::codec::string(profile.loss_classification())]),
+        crate::codec::record("gate-preserving", vec![crate::codec::bool_value(profile.is_gate_preserving())]),
+        crate::codec::record("requires-reveal", vec![crate::codec::bool_value(profile.requires_reveal())]),
         super::ledgering::checks_value_for_names(&[
             "explicit-export-profile",
             "loss-classification-bound",
@@ -120,13 +114,13 @@ pub(super) fn repro_export_profile_value(profile: super::model::ReproExportProfi
 
 pub(super) fn parse_repro_export_profile(
     value: &preserves::IOValue,
-) -> crate::error::Result<ReproExportProfileEvidence> {
+) -> crate::failures::Result<ReproExportProfileEvidence> {
     let profile_value = super::fields::simple_record(value, "repro-export-profile-v1", 6)?;
     let schema = super::fields::required_string(&profile_value[0], "repro export profile schema")?;
-    if schema != crate::preserves_rail::HARNESS_REDACTION_PROFILE_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported repro export profile schema {schema}; expected {}",
-            crate::preserves_rail::HARNESS_REDACTION_PROFILE_SCHEMA
+            crate::codec::HARNESS_REDACTION_PROFILE_SCHEMA
         )));
     }
     let name = super::fields::required_record_string(&profile_value[1], "name", "repro export profile name")?;
@@ -137,19 +131,19 @@ pub(super) fn parse_repro_export_profile(
         "repro export loss classification",
     )?;
     if loss_classification != profile.loss_classification() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "repro export profile loss classification is not canonical",
         ));
     }
     let is_gate_preserving =
         super::fields::required_record_bool(&profile_value[3], "gate-preserving", "repro export gate preserving flag")?;
     if is_gate_preserving != profile.is_gate_preserving() {
-        return Err(crate::error::Failure::invalid_harness("repro export gate-preserving flag is not canonical"));
+        return Err(crate::failures::Failure::invalid_harness("repro export gate-preserving flag is not canonical"));
     }
     let is_requires_reveal =
         super::fields::required_record_bool(&profile_value[4], "requires-reveal", "repro export reveal flag")?;
     if is_requires_reveal != profile.requires_reveal() {
-        return Err(crate::error::Failure::invalid_harness("repro export reveal flag is not canonical"));
+        return Err(crate::failures::Failure::invalid_harness("repro export reveal flag is not canonical"));
     }
     let checks = super::disclosure::parse_redaction_gate_checks(&profile_value[5])?;
     super::disclosure::require_redaction_check(&checks, "explicit-export-profile")?;
@@ -158,7 +152,7 @@ pub(super) fn parse_repro_export_profile(
     super::disclosure::require_redaction_check(&checks, "reveal-requirement-bound")?;
     Ok(ReproExportProfileEvidence {
         profile,
-        profile_ref: crate::preserves_rail::canonical_hash(value)?,
+        profile_ref: crate::codec::canonical_hash(value)?,
         loss_classification,
         is_gate_preserving,
         requires_reveal: is_requires_reveal,
@@ -182,16 +176,11 @@ pub(super) fn profiled_repro_checks_value(profile: super::model::ReproExportProf
             checks.push("encrypted-ref-validation");
         }
     }
-    crate::preserves_rail::record("seal-checks", vec![crate::preserves_rail::sequence(
+    crate::codec::record("seal-checks", vec![crate::codec::sequence(
         checks
             .as_slice()
             .iter()
-            .map(|name| {
-                crate::preserves_rail::record("check", vec![
-                    crate::preserves_rail::string(*name),
-                    crate::preserves_rail::string("pass"),
-                ])
-            })
+            .map(|name| crate::codec::record("check", vec![crate::codec::string(*name), crate::codec::string("pass")]))
             .collect(),
     )])
 }
@@ -199,7 +188,7 @@ pub(super) fn profiled_repro_checks_value(profile: super::model::ReproExportProf
 pub(super) fn validate_profiled_output(
     value: &preserves::IOValue,
     profile: super::model::ReproExportProfile,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut encrypted_refs = Vec::with_capacity(8);
     let mut stack = vec![value.clone()];
     while let Some(current) = stack.pop() {
@@ -207,22 +196,22 @@ pub(super) fn validate_profiled_output(
             if let Some(label) = current.label().as_symbol() {
                 let label = label.as_ref();
                 if matches!(label, "secret" | "confidential" | "credential" | "private" | "secret-ref-v1") {
-                    return Err(crate::error::Failure::invalid_harness(format!(
+                    return Err(crate::failures::Failure::invalid_harness(format!(
                         "redaction transform missed sensitive marker {label}"
                     )));
                 }
                 if label == "encrypted-ref" {
-                    return Err(crate::error::Failure::invalid_harness(
+                    return Err(crate::failures::Failure::invalid_harness(
                         "malformed encrypted-ref marker in redacted repro bundle",
                     ));
                 }
                 if label == "encrypted-ref-v1" {
                     if profile != super::model::ReproExportProfile::EncryptedPrivate {
-                        return Err(crate::error::Failure::invalid_harness(
+                        return Err(crate::failures::Failure::invalid_harness(
                             "encrypted refs are allowed only in encrypted-private repro bundles",
                         ));
                     }
-                    let encrypted = crate::secrets::parse_encrypted_ref(&current)?;
+                    let encrypted = crate::vault::parse_encrypted_ref(&current)?;
                     super::scrub::ensure_redaction_bound(
                         encrypted_refs.len() + 1,
                         MAX_REDACTION_ENCRYPTED_REFS,
@@ -232,7 +221,7 @@ pub(super) fn validate_profiled_output(
                     continue;
                 }
             }
-            stack.push(crate::preserves_rail::value_to_iovalue(&current.label()));
+            stack.push(crate::codec::value_to_iovalue(&current.label()));
         }
         match current.value_class() {
             preserves::ValueClass::Atomic(_) | preserves::ValueClass::Embedded => {}
@@ -240,13 +229,13 @@ pub(super) fn validate_profiled_output(
             | preserves::ValueClass::Compound(preserves::CompoundClass::Sequence)
             | preserves::ValueClass::Compound(preserves::CompoundClass::Set) => {
                 for child in current.iter() {
-                    stack.push(crate::preserves_rail::value_to_iovalue(&child));
+                    stack.push(crate::codec::value_to_iovalue(&child));
                 }
             }
             preserves::ValueClass::Compound(preserves::CompoundClass::Dictionary) => {
                 for (key, value) in current.entries() {
-                    stack.push(crate::preserves_rail::value_to_iovalue(&key));
-                    stack.push(crate::preserves_rail::value_to_iovalue(&value));
+                    stack.push(crate::codec::value_to_iovalue(&key));
+                    stack.push(crate::codec::value_to_iovalue(&value));
                 }
             }
         }

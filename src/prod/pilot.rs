@@ -1,5 +1,5 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 
 const EXTERNAL_LIVE_PILOT_SCHEMA: &str = "molten.external-live-pilot-decision-v1";
 
@@ -61,7 +61,7 @@ pub fn validate_decision(input: &DecisionInput) -> Result<DecisionReceipt> {
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, input);
-    let receipt_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let receipt_ref = crate::codec::canonical_hash(&value)?;
     Ok(DecisionReceipt {
         decision: decision.to_string(),
         diagnostics,
@@ -91,7 +91,7 @@ fn require_non_empty(diagnostics: &mut impl crate::bounded::VecSink<String>, lab
 }
 
 fn receipt_value(decision: &str, diagnostics: &[String], input: &DecisionInput) -> IoValue {
-    crate::preserves_rail::record("external-live-pilot-decision-v1", vec![
+    crate::codec::record("external-live-pilot-decision-v1", vec![
         string(EXTERNAL_LIVE_PILOT_SCHEMA),
         field("decision", decision),
         list_field("allowed-workloads", &input.scope.allowed_workloads),
@@ -105,15 +105,15 @@ fn receipt_value(decision: &str, diagnostics: &[String], input: &DecisionInput) 
 }
 
 fn field(label: &'static str, value: &str) -> IoValue {
-    crate::preserves_rail::record(label, vec![string(value)])
+    crate::codec::record(label, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {
-    crate::preserves_rail::record(label, vec![crate::preserves_rail::sequence(values.iter().map(string).collect())])
+    crate::codec::record(label, vec![crate::codec::sequence(values.iter().map(string).collect())])
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 #[cfg(test)]
@@ -169,7 +169,6 @@ mod tests {
     }
 
     fn test_ref(label: &str) -> String {
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("pilot-test-ref", vec![string(label)]))
-            .expect("test ref")
+        crate::codec::canonical_hash(&crate::codec::record("pilot-test-ref", vec![string(label)])).expect("test ref")
     }
 }

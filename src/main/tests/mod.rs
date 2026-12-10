@@ -11,8 +11,8 @@ pub(crate) fn temp_dir(label: &str) -> crate::test_support::ProcessWorkspace {
 
 pub(in crate::tests) type Path = std::path::Path;
 pub(in crate::tests) type PathBuf = std::path::PathBuf;
-pub(in crate::tests) type MoltenError = molten::error::Failure;
-pub(in crate::tests) type Result<T> = molten::error::Result<T>;
+pub(in crate::tests) type MoltenError = molten::failures::Failure;
+pub(in crate::tests) type Result<T> = molten::failures::Result<T>;
 pub(in crate::tests) type Top = crate::cli_chunk::Top;
 pub(in crate::tests) type CoordinationCommand = crate::cli_coordination::CoordinationCommand;
 pub(in crate::tests) type DeliveryCommand = crate::cli_delivery::DeliveryCommand;
@@ -35,7 +35,7 @@ pub(in crate::tests) type SecretsCommand = crate::cli_secrets::SecretsCommand;
 pub(in crate::tests) type ServiceCommand = crate::cli_service::ServiceCommand;
 pub(in crate::tests) type UpgradeCommand = crate::cli_upgrade::UpgradeCommand;
 
-pub(in crate::tests) const PASS_EVIDENCE_PURPOSE: &str = molten::evidence::PASS_EVIDENCE_PURPOSE;
+pub(in crate::tests) const PASS_EVIDENCE_PURPOSE: &str = molten::proofs::PASS_EVIDENCE_PURPOSE;
 pub(in crate::tests) const COORDINATION_DUPLICATE_REPLAY_TRANSITION: &str = "duplicate-replay";
 
 pub(in crate::tests) mod fs {
@@ -64,23 +64,23 @@ pub(in crate::tests) mod fs {
 }
 
 pub(in crate::tests) fn canonical_hash(value: &preserves::IOValue) -> Result<String> {
-    molten::preserves_rail::canonical_hash(value)
+    molten::codec::canonical_hash(value)
 }
 
 pub(in crate::tests) fn parse_text(source: &str) -> Result<preserves::IOValue> {
-    molten::preserves_rail::parse_text(source)
+    molten::codec::parse_text(source)
 }
 
 pub(in crate::tests) fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    molten::preserves_rail::record(label, fields)
+    molten::codec::record(label, fields)
 }
 
 pub(in crate::tests) fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    molten::preserves_rail::string(value)
+    molten::codec::string(value)
 }
 
 pub(in crate::tests) fn to_text(value: &preserves::IOValue) -> Result<String> {
-    molten::preserves_rail::to_text(value)
+    molten::codec::to_text(value)
 }
 
 pub(in crate::tests) fn failure_value(
@@ -88,15 +88,15 @@ pub(in crate::tests) fn failure_value(
     error: &MoltenError,
     diagnostics: Vec<preserves::IOValue>,
 ) -> preserves::IOValue {
-    molten::harness::failure_value(phase, error, diagnostics)
+    molten::testbed::failure_value(phase, error, diagnostics)
 }
 
-pub(in crate::tests) fn parse_failure(value: &preserves::IOValue) -> Result<molten::harness::Failure> {
-    molten::harness::parse_failure(value)
+pub(in crate::tests) fn parse_failure(value: &preserves::IOValue) -> Result<molten::testbed::Failure> {
+    molten::testbed::parse_failure(value)
 }
 
-pub(in crate::tests) fn parse_repro_bundle(value: &preserves::IOValue) -> Result<molten::harness::ReproBundle> {
-    molten::harness::parse_repro_bundle(value)
+pub(in crate::tests) fn parse_repro_bundle(value: &preserves::IOValue) -> Result<molten::testbed::ReproBundle> {
+    molten::testbed::parse_repro_bundle(value)
 }
 
 pub(in crate::tests) fn run(command: Top) -> Result<()> {

@@ -14,7 +14,7 @@ pub(super) struct PlannedArtifact {
     pub(super) content: String,
 }
 
-pub(in super::super) fn preflight() -> molten::error::Result<()> {
+pub(in super::super) fn preflight() -> molten::failures::Result<()> {
     let world = molten::fabric_simulation::build_reference_simulated_world()?;
     println!(
         "fabric-simulation preflight ok world={} nodes={} ports={} workload={} faults={} profile={}",
@@ -28,7 +28,7 @@ pub(in super::super) fn preflight() -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(in super::super) fn run(out: std::path::PathBuf) -> molten::error::Result<()> {
+pub(in super::super) fn run(out: std::path::PathBuf) -> molten::failures::Result<()> {
     let fixture = molten::fabric_simulation::run_reference_fixture()?;
     let plan = plan_run_artifacts(&fixture)?;
     write_artifacts(&out, &plan)?;
@@ -46,18 +46,18 @@ pub(in super::super) fn run(out: std::path::PathBuf) -> molten::error::Result<()
     Ok(())
 }
 
-pub(in super::super) fn replay(report: std::path::PathBuf) -> molten::error::Result<()> {
+pub(in super::super) fn replay(report: std::path::PathBuf) -> molten::failures::Result<()> {
     let value = read_report(&report)?;
     let expected = molten::fabric_simulation::parse_run_readback(&value)?;
     let replay = molten::fabric_simulation::run_reference_fixture()?;
     if expected.world_ref != replay.world.world_ref {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation replay world mismatch: expected={} actual={}",
             expected.world_ref, replay.world.world_ref
         )));
     }
     if expected.run_ref != replay.run.run_ref {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation replay diverged: expected={} actual={}",
             expected.run_ref, replay.run.run_ref
         )));
@@ -73,7 +73,7 @@ pub(in super::super) fn replay(report: std::path::PathBuf) -> molten::error::Res
     Ok(())
 }
 
-pub(in super::super) fn shrink(out: std::path::PathBuf) -> molten::error::Result<()> {
+pub(in super::super) fn shrink(out: std::path::PathBuf) -> molten::failures::Result<()> {
     let fixture = molten::fabric_simulation::run_reference_shrink_fixture()?;
     let plan = plan_shrink_artifacts(&fixture)?;
     write_artifacts(&out, &plan)?;
@@ -90,7 +90,7 @@ pub(in super::super) fn shrink(out: std::path::PathBuf) -> molten::error::Result
     Ok(())
 }
 
-pub(in super::super) fn inspect(report: std::path::PathBuf) -> molten::error::Result<()> {
+pub(in super::super) fn inspect(report: std::path::PathBuf) -> molten::failures::Result<()> {
     let value = read_report(&report)?;
     let readback = molten::fabric_simulation::parse_run_readback(&value)?;
     println!(
@@ -111,7 +111,7 @@ pub(in super::super) fn inspect(report: std::path::PathBuf) -> molten::error::Re
     Ok(())
 }
 
-pub(in super::super) fn export(out: std::path::PathBuf) -> molten::error::Result<()> {
+pub(in super::super) fn export(out: std::path::PathBuf) -> molten::failures::Result<()> {
     let fixture = molten::fabric_simulation::run_reference_fixture()?;
     let plan = plan_export_artifacts(&fixture)?;
     write_artifacts(&out, &plan)?;
@@ -131,15 +131,15 @@ pub(in super::super) fn export(out: std::path::PathBuf) -> molten::error::Result
 
 pub(super) fn plan_run_artifacts(
     fixture: &molten::fabric_simulation::ReferenceFixtureRun,
-) -> molten::error::Result<Vec<PlannedArtifact>> {
+) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifact_count = fixture
         .observations
         .len()
         .checked_add(fixture.port_events.len())
         .and_then(|count| count.checked_add(RUN_FIXED_ARTIFACT_COUNT))
-        .ok_or_else(|| molten::error::Failure::invalid_harness("fabric-simulation artifact count overflow"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("fabric-simulation artifact count overflow"))?;
     if artifact_count > MAX_ARTIFACTS {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation artifact count {artifact_count} exceeds {MAX_ARTIFACTS}"
         )));
     }
@@ -166,7 +166,7 @@ pub(super) fn plan_run_artifacts(
 
 pub(super) fn plan_export_artifacts(
     fixture: &molten::fabric_simulation::ReferenceFixtureRun,
-) -> molten::error::Result<Vec<PlannedArtifact>> {
+) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifacts = vec![
         world_artifact("world.preserves", &fixture.world)?,
         run_artifact("report.preserves", &fixture.run)?,
@@ -176,7 +176,7 @@ pub(super) fn plan_export_artifacts(
         differential_evidence_artifact("differential-evidence.preserves", &fixture.differential_evidence)?,
     ];
     if artifacts.len() != EXPORT_ARTIFACT_COUNT {
-        return Err(molten::error::Failure::invalid_harness("fabric-simulation export artifact count drifted"));
+        return Err(molten::failures::Failure::invalid_harness("fabric-simulation export artifact count drifted"));
     }
     validate_artifact_plan(&artifacts)?;
     Ok(artifacts)
@@ -184,14 +184,14 @@ pub(super) fn plan_export_artifacts(
 
 pub(super) fn plan_shrink_artifacts(
     fixture: &molten::fabric_simulation::ReferenceShrinkFixture,
-) -> molten::error::Result<Vec<PlannedArtifact>> {
+) -> molten::failures::Result<Vec<PlannedArtifact>> {
     let artifacts = vec![
         world_artifact("original-world.preserves", &fixture.original_world)?,
         world_artifact("shrunk-world.preserves", &fixture.shrunk_world)?,
         shrink_artifact("shrink.preserves", &fixture.shrink)?,
     ];
     if artifacts.len() != SHRINK_ARTIFACT_COUNT {
-        return Err(molten::error::Failure::invalid_harness("fabric-simulation shrink artifact count drifted"));
+        return Err(molten::failures::Failure::invalid_harness("fabric-simulation shrink artifact count drifted"));
     }
     validate_artifact_plan(&artifacts)?;
     Ok(artifacts)
@@ -200,70 +200,73 @@ pub(super) fn plan_shrink_artifacts(
 fn world_artifact(
     path: impl Into<std::path::PathBuf>,
     world: &molten::fabric_simulation::SimulatedWorld,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &world.value)
 }
 
 fn run_artifact(
     path: impl Into<std::path::PathBuf>,
     run: &molten::fabric_simulation::Run,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &run.value)
 }
 
 fn bundle_artifact(
     path: impl Into<std::path::PathBuf>,
     bundle: &molten::fabric_simulation::ReproBundle,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &bundle.value)
 }
 
 fn differential_artifact(
     path: impl Into<std::path::PathBuf>,
     differential: &molten::fabric_simulation::Differential,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &differential.value)
 }
 
 fn execution_differential_artifact(
     path: impl Into<std::path::PathBuf>,
     differential: &molten::fabric_simulation::ExecutionDifferential,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &differential.value)
 }
 
 fn differential_evidence_artifact(
     path: impl Into<std::path::PathBuf>,
     evidence: &molten::fabric_simulation::DifferentialEvidence,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &evidence.value)
 }
 
 fn observation_artifact(
     path: impl Into<std::path::PathBuf>,
     observation: &molten::fabric_simulation::Observation,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &observation.value)
 }
 
 fn event_artifact(
     path: impl Into<std::path::PathBuf>,
     event: &molten::fabric_simulation::PortEvent,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &event.value)
 }
 
 fn shrink_artifact(
     path: impl Into<std::path::PathBuf>,
     shrink: &molten::fabric_simulation::Shrink,
-) -> molten::error::Result<PlannedArtifact> {
+) -> molten::failures::Result<PlannedArtifact> {
     planned(path, &shrink.value)
 }
 
-fn planned(path: impl Into<std::path::PathBuf>, value: &preserves::IOValue) -> molten::error::Result<PlannedArtifact> {
-    let content = molten::preserves_rail::to_text(value)?;
+fn planned(
+    path: impl Into<std::path::PathBuf>,
+    value: &preserves::IOValue,
+) -> molten::failures::Result<PlannedArtifact> {
+    let content = molten::codec::to_text(value)?;
     if content.len() > MAX_ARTIFACT_CONTENT_BYTES {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation artifact is {} bytes; maximum is {MAX_ARTIFACT_CONTENT_BYTES}",
             content.len()
         )));
@@ -274,9 +277,9 @@ fn planned(path: impl Into<std::path::PathBuf>, value: &preserves::IOValue) -> m
     })
 }
 
-pub(super) fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::error::Result<()> {
+pub(super) fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
     if artifacts.len() > MAX_ARTIFACTS {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation artifact plan exceeds {MAX_ARTIFACTS} entries"
         )));
     }
@@ -284,7 +287,7 @@ pub(super) fn validate_artifact_plan(artifacts: &[PlannedArtifact]) -> molten::e
     for artifact in artifacts {
         validate_relative_artifact_path(&artifact.relative_path)?;
         if !paths.insert(artifact.relative_path.clone()) {
-            return Err(molten::error::Failure::invalid_harness(format!(
+            return Err(molten::failures::Failure::invalid_harness(format!(
                 "duplicate fabric-simulation artifact path {}",
                 artifact.relative_path.display()
             )));

@@ -21,7 +21,7 @@ fn canonical_claim_and_artifact_auth_statement_bind_exact_transition_bytes() {
     assert!(!bytes.is_empty());
     assert_eq!(
         statement.scope.subject.digest_hex,
-        crate::preserves_rail::content_ref_hex(canonical.claim_ref.as_str()).unwrap()
+        crate::codec::content_ref_hex(canonical.claim_ref.as_str()).unwrap()
     );
     assert!(statement_ref.as_str().starts_with("blake3:"));
 
@@ -165,7 +165,7 @@ fn uncertain_storage_outcome_enters_reconciliation_without_success_overclaim() {
     let reconciliation = store.reconciliation_receipt.as_ref().expect("reconciliation receipt recorded");
     assert_eq!(reconciliation.bytes, result.receipt.bytes, "the uncertain table holds the returned receipt");
     assert_eq!(receipt_decision(reconciliation), "uncertain");
-    let receipt_text = crate::preserves_rail::to_text(&result.receipt.value).expect("world-head receipt text");
+    let receipt_text = crate::codec::to_text(&result.receipt.value).expect("world-head receipt text");
     assert!(receipt_text.contains("does-not-prove-whole-store-rollback-detection"));
     assert!(!receipt_text.contains("remote-convergence-proven"));
 }

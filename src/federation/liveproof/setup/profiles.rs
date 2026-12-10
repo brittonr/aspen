@@ -1,6 +1,6 @@
 pub fn crypto(
     scope: &crate::node_state::Scope,
-) -> crate::error::Result<crate::fabric_crypto_identity::IrohEd25519<'_>> {
+) -> crate::failures::Result<crate::fabric_crypto_identity::IrohEd25519<'_>> {
     let profile = crate::fabric_crypto_identity::profile(&crate::fabric_crypto_identity::production_ed25519_profile(
         super::transport::reference("federated-pull-live-ed25519"),
         super::transport::reference("system-entropy-v1"),
@@ -11,7 +11,7 @@ pub fn crypto(
         super::transport::reference("federated-pull-live-key-backend"),
     )
 }
-pub fn content() -> crate::error::Result<molten_core::content_store_adapter::ContentAdapterProfile> {
+pub fn content() -> crate::failures::Result<molten_core::content_store_adapter::ContentAdapterProfile> {
     crate::content_store_adapter::profile(
         "federated-pull-capability-local-v1",
         super::transport::reference("federated-pull-content-profile-v1"),
@@ -32,7 +32,7 @@ pub fn content() -> crate::error::Result<molten_core::content_store_adapter::Con
         vec![super::transport::reference(include_str!("profiles.rs"))],
     )
 }
-pub fn time() -> crate::error::Result<crate::fabric_time::Profile> {
+pub fn time() -> crate::failures::Result<crate::fabric_time::Profile> {
     crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
         schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: "federated-pull-live-time-v1".to_string(),
@@ -57,22 +57,22 @@ pub fn time() -> crate::error::Result<crate::fabric_time::Profile> {
         non_claims: crate::fabric_time::REQUIRED_TIME_NON_CLAIMS.to_vec(),
     })
 }
-pub const ARTIFACT_SCHEMA: crate::preserves_rail::BoundarySchemaSpec = crate::preserves_rail::BoundarySchemaSpec {
+pub const ARTIFACT_SCHEMA: crate::codec::BoundarySchemaSpec = crate::codec::BoundarySchemaSpec {
     family: "federation-live-artifact",
     version: "v1",
     record_label: "federation-live-artifact-v1",
     schema_id: "molten.federation.live-artifact.v1",
-    fields: &[crate::preserves_rail::BoundaryFieldSpec {
+    fields: &[crate::codec::BoundaryFieldSpec {
         label: "message",
-        kind: crate::preserves_rail::BoundaryFieldKind::StringRecord,
+        kind: crate::codec::BoundaryFieldKind::StringRecord,
     }],
 };
 pub fn artifact() -> preserves::IOValue {
-    crate::preserves_rail::record("federation-live-artifact-v1", vec![crate::preserves_rail::record("message", vec![
-        crate::preserves_rail::string("receiver-admitted signed pull"),
+    crate::codec::record("federation-live-artifact-v1", vec![crate::codec::record("message", vec![
+        crate::codec::string("receiver-admitted signed pull"),
     ])])
 }
-pub fn local_policy(head: &str, signer: &str) -> crate::error::Result<crate::mesh::admission::rules::LocalPolicy> {
+pub fn local_policy(head: &str, signer: &str) -> crate::failures::Result<crate::mesh::admission::rules::LocalPolicy> {
     let mut policy = crate::mesh::admission::rules::LocalPolicy {
         schema: ARTIFACT_SCHEMA,
         allowed_heads: std::collections::BTreeSet::from([head.to_string()]),
@@ -87,21 +87,21 @@ pub fn local_policy(head: &str, signer: &str) -> crate::error::Result<crate::mes
     policy.provenance_policy_ref = crate::mesh::admission::rules::provenance_rule_ref(&policy)?;
     Ok(policy)
 }
-pub fn proofset(head: &str, holder: &str) -> crate::error::Result<crate::capability_tokens::CapabilityProofset> {
+pub fn proofset(head: &str, holder: &str) -> crate::failures::Result<crate::capabilities_core::CapabilityProofset> {
     let context = super::transport::reference("federation-live-local-authority-context");
     let session = super::transport::reference("federation-live-local-authority-session");
-    let rule = crate::preserves_rail::record("federation-live-local-grant-rule-v1", vec![
-        crate::preserves_rail::string(holder),
-        crate::preserves_rail::string(head),
-        crate::preserves_rail::string("federation:import"),
-        crate::preserves_rail::string("local-registry"),
-        crate::preserves_rail::u64_value(super::transport::UNTIL),
+    let rule = crate::codec::record("federation-live-local-grant-rule-v1", vec![
+        crate::codec::string(holder),
+        crate::codec::string(head),
+        crate::codec::string("federation:import"),
+        crate::codec::string("local-registry"),
+        crate::codec::u64_value(super::transport::UNTIL),
     ]);
-    let policies = vec![crate::preserves_rail::canonical_hash(&rule)?];
+    let policies = vec![crate::codec::canonical_hash(&rule)?];
     let resources = vec![crate::mesh::admission::rules::resource_rule_ref(
         super::transport::LIMIT,
     )?];
-    let token = crate::capability_tokens::CapabilityToken {
+    let token = crate::capabilities_core::CapabilityToken {
         token_kind: "local-grant".to_string(),
         issuer_ref: holder.to_string(),
         holder_ref: holder.to_string(),
@@ -119,7 +119,7 @@ pub fn proofset(head: &str, holder: &str) -> crate::error::Result<crate::capabil
         delegation_refs: Vec::new(),
         evidence_refs: vec![holder.to_string()],
     };
-    Ok(crate::capability_tokens::CapabilityProofset {
+    Ok(crate::capabilities_core::CapabilityProofset {
         holder_ref: holder.to_string(),
         session_ref: session,
         context_ref: context,

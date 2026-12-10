@@ -1,10 +1,10 @@
 use super::*;
 
-pub(super) fn review_entries(input: ReviewInput<'_>, candidates: &[Entry]) -> crate::error::Result<Review> {
+pub(super) fn review_entries(input: ReviewInput<'_>, candidates: &[Entry]) -> crate::failures::Result<Review> {
     let mut review = Review::default();
     for entry in candidates {
         let retention_class = retention_class(&entry.artifact_kind);
-        let admission = crate::retention::admit_destructive_evidence(crate::retention::DestructiveAdmissionInput {
+        let admission = crate::custody::admit_destructive_evidence(crate::custody::DestructiveAdmissionInput {
             root: input.root,
             evidence: input.source.retention_evidence,
             object_ref: &entry.artifact_ref,
@@ -18,7 +18,7 @@ pub(super) fn review_entries(input: ReviewInput<'_>, candidates: &[Entry]) -> cr
             "ledger retention admission diagnostics",
         )?;
         extend_refs(&mut review.admission_refs, &admission.admitted_refs, "ledger retention admission refs")?;
-        let evaluation = crate::retention::evaluate(crate::retention::EvaluationInput {
+        let evaluation = crate::custody::evaluate(crate::custody::EvaluationInput {
             root: input.root,
             object_ref: &entry.artifact_ref,
             object_kind: &entry.artifact_kind,
@@ -56,25 +56,25 @@ pub(super) fn extend_refs(
     target: &mut impl crate::bounded::VecSink<String>,
     values: &[String],
     label: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     for value in values {
         push_bounded(target, value.clone(), MAX_SCAN_ENTRIES, label)?;
     }
     Ok(())
 }
 
-pub(super) fn pinned_refs(root: &std::path::Path) -> crate::error::Result<Vec<String>> {
+pub(super) fn pinned_refs(root: &std::path::Path) -> crate::failures::Result<Vec<String>> {
     let pins = root.join("pins");
     if !pins.exists() {
         return Ok(Vec::new());
     }
     let mut refs = Vec::new();
-    for entry in std::fs::read_dir(pins).map_err(crate::error::Failure::from)? {
-        let entry = entry.map_err(crate::error::Failure::from)?;
-        if entry.file_type().map_err(crate::error::Failure::from)?.is_file() {
-            let reference = std::fs::read_to_string(entry.path()).map_err(crate::error::Failure::from)?;
-            crate::preserves_rail::validate_content_ref(&reference).map_err(|error| {
-                crate::error::Failure::invalid_harness(format!(
+    for entry in std::fs::read_dir(pins).map_err(crate::failures::Failure::from)? {
+        let entry = entry.map_err(crate::failures::Failure::from)?;
+        if entry.file_type().map_err(crate::failures::Failure::from)?.is_file() {
+            let reference = std::fs::read_to_string(entry.path()).map_err(crate::failures::Failure::from)?;
+            crate::codec::validate_content_ref(&reference).map_err(|error| {
+                crate::failures::Failure::invalid_harness(format!(
                     "ledger pin file contains invalid content ref {reference}: {error}"
                 ))
             })?;

@@ -11,7 +11,7 @@ fn cli_happy_path_produces_gateable_report_and_repro_bundle() -> CliResult<()> {
     assert!(stdout(&run).contains("report blake3:"));
 
     let report_value = read_preserves(&report)?;
-    let summary = molten::harness::report_summary(&report_value)?;
+    let summary = molten::testbed::report_summary(&report_value)?;
     assert!(summary.contains("status=pass"));
     assert!(summary.contains("replay_status=deterministic"));
 
@@ -25,11 +25,11 @@ fn cli_happy_path_produces_gateable_report_and_repro_bundle() -> CliResult<()> {
 
     let gate = molten_cmd().args(["test", "gate", "check"]).arg(&report).output()?;
     assert_success(&gate, "test gate check");
-    let receipt_value = molten::preserves_rail::parse_text(&stdout(&gate))?;
-    let receipt = molten::harness::parse_receipt(&receipt_value)?;
+    let receipt_value = molten::codec::parse_text(&stdout(&gate))?;
+    let receipt = molten::testbed::parse_receipt(&receipt_value)?;
     assert_eq!(receipt.decision, "pass");
     assert_eq!(receipt.artifact_kind, "report");
-    assert!(molten::harness::receipt_summary(&receipt_value)?.contains("decision=pass"));
+    assert!(molten::testbed::receipt_summary(&receipt_value)?.contains("decision=pass"));
 
     assert_report_repro_flow(&dir, &report, &report_value, &receipt.report_ref)?;
     Ok(())
@@ -97,16 +97,16 @@ fn assert_report_repro_flow(
     assert!(stdout(&export).contains("repro bundle written"));
 
     let bundle = read_preserves(&repro.join("refs.preserves"))?;
-    let parsed_bundle = molten::harness::parse_repro_bundle(&bundle)?;
-    assert_eq!(parsed_bundle.kind, molten::harness::ReproBundleKind::Report);
+    let parsed_bundle = molten::testbed::parse_repro_bundle(&bundle)?;
+    assert_eq!(parsed_bundle.kind, molten::testbed::ReproBundleKind::Report);
     assert!(parsed_bundle.gate_receipt_ref.is_some());
     let embedded_value = parsed_bundle
         .receipt_value
         .as_ref()
         .ok_or_else(|| test_error("sealed repro bundle missing embedded report gate receipt"))?;
-    let embedded_receipt = molten::harness::parse_receipt(embedded_value)?;
+    let embedded_receipt = molten::testbed::parse_receipt(embedded_value)?;
     assert_eq!(embedded_receipt.artifact_kind, "report");
-    let exported_receipt = molten::harness::parse_receipt(&read_preserves(&repro.join("gate-receipt.preserves"))?)?;
+    let exported_receipt = molten::testbed::parse_receipt(&read_preserves(&repro.join("gate-receipt.preserves"))?)?;
     assert_eq!(exported_receipt.receipt_ref, embedded_receipt.receipt_ref);
 
     let verify_receipt = dir.join("verify-receipt.preserves");
@@ -118,7 +118,7 @@ fn assert_report_repro_flow(
         .output()?;
     assert_success(&verify_bundle, "test repro verify");
     assert!(stdout(&verify_bundle).contains("repro verify receipt blake3:"));
-    let verify = molten::harness::parse_repro_verify_receipt(&read_preserves(&verify_receipt)?)?;
+    let verify = molten::testbed::parse_repro_verify_receipt(&read_preserves(&verify_receipt)?)?;
     assert_eq!(verify.decision, "pass");
     assert_eq!(verify.report_ref, report_ref);
 
@@ -132,10 +132,10 @@ fn assert_report_repro_flow(
     assert_success(&unpack, "test repro unpack");
     assert!(stdout(&unpack).contains("repro bundle unpacked"));
     assert_eq!(
-        molten::preserves_rail::canonical_hash(&read_preserves(&unpacked.join("report.preserves"))?)?,
-        molten::preserves_rail::canonical_hash(report_value)?
+        molten::codec::canonical_hash(&read_preserves(&unpacked.join("report.preserves"))?)?,
+        molten::codec::canonical_hash(report_value)?
     );
-    molten::harness::parse_repro_verify_receipt(&read_preserves(&unpacked.join("verify-receipt.preserves"))?)?;
+    molten::testbed::parse_repro_verify_receipt(&read_preserves(&unpacked.join("verify-receipt.preserves"))?)?;
 
     let bundle_receipt = dir.join("bundle.gate-receipt.preserves");
     let gate_bundle = molten_cmd()
@@ -146,7 +146,7 @@ fn assert_report_repro_flow(
         .output()?;
     assert_success(&gate_bundle, "test gate check repro bundle");
     assert!(stdout(&gate_bundle).contains("gate receipt blake3:"));
-    let receipt = molten::harness::parse_receipt(&read_preserves(&bundle_receipt)?)?;
+    let receipt = molten::testbed::parse_receipt(&read_preserves(&bundle_receipt)?)?;
     assert_eq!(receipt.artifact_kind, "repro-bundle");
     Ok(())
 }

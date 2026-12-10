@@ -30,7 +30,7 @@ fn verify_preserves_mismatched_signer_metadata_and_denies() {
     let mut forged = signature.clone();
     forged.metadata.signer_public_ref = test_ref("forged-signer");
     forged.value = signature_value(&forged.metadata, &forged.signature);
-    forged.outcome_ref = crate::preserves_rail::canonical_hash(&forged.value).expect("forged outcome ref");
+    forged.outcome_ref = crate::codec::canonical_hash(&forged.value).expect("forged outcome ref");
     let denied = adapter
         .verify(&key.public_key, VerificationInput {
             signature: &forged,
@@ -191,8 +191,8 @@ fn a_full_revocation_set_denies_further_revocation_without_breaking_resolution()
         })
         .collect::<Vec<_>>();
     let marker_path = file_adapter::revocation_path(KeyPurpose::EvidenceSigning).expect("marker path");
-    let marker = crate::preserves_rail::canonical_bytes(&file_adapter::key_revocations_value(&historical))
-        .expect("marker bytes");
+    let marker =
+        crate::codec::canonical_bytes(&file_adapter::key_revocations_value(&historical)).expect("marker bytes");
     namespace.write_restricted(&marker_path, &marker, OWNER_ONLY_SECRET_FILE_MODE).expect("full set");
     adapter
         .resolve_or_generate(KeyPurpose::EvidenceSigning, &test_ref("generation-policy"), false)

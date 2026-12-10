@@ -45,15 +45,11 @@ fn cli_cluster_harness_executes_checked_fixture_and_verifies_offline() -> CliRes
     ] {
         assert!(run_dir.join(artifact).exists(), "missing cluster harness artifact {artifact}");
     }
-    let parent_text =
-        molten::preserves_rail::to_text(&read_preserves(&run_dir.join("cluster-run-receipt.preserves"))?)?;
-    let drift_text = molten::preserves_rail::to_text(&read_preserves(&run_dir.join("drift-summary.preserves"))?)?;
+    let parent_text = molten::codec::to_text(&read_preserves(&run_dir.join("cluster-run-receipt.preserves"))?)?;
+    let drift_text = molten::codec::to_text(&read_preserves(&run_dir.join("drift-summary.preserves"))?)?;
     let node_a_startup = read_preserves(&run_dir.join("children/receipts/fixture-a/startup-receipt.preserves"))?;
     let node_b_startup = read_preserves(&run_dir.join("children/receipts/fixture-b/startup-receipt.preserves"))?;
-    assert_ne!(
-        molten::preserves_rail::canonical_hash(&node_a_startup)?,
-        molten::preserves_rail::canonical_hash(&node_b_startup)?
-    );
+    assert_ne!(molten::codec::canonical_hash(&node_a_startup)?, molten::codec::canonical_hash(&node_b_startup)?);
     assert!(parent_text.contains("child-receipts"));
     assert!(drift_text.contains("expected-equalities"));
     assert!(drift_text.contains("allowed-variances"));
@@ -154,7 +150,7 @@ fn cli_cluster_harness_exports_sealed_bundle_when_children_cannot_spawn() -> Cli
         .output()?;
     assert_failure(&run, "cluster harness spawn failure");
     let bundle = read_preserves(&run_dir.join("failure-repro-bundle.preserves"))?;
-    let bundle_text = molten::preserves_rail::to_text(&bundle)?;
+    let bundle_text = molten::codec::to_text(&bundle)?;
     assert!(bundle_text.contains("multinode-failure-repro-bundle-v1"));
     assert!(bundle_text.contains("sealed #t"));
     assert!(run_dir.join("failure-repro-verification.preserves").exists());

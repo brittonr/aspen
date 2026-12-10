@@ -43,13 +43,13 @@ pub struct GuestInput {
     pub workload: chaoscontrol_smr::SmrWorkloadProfile,
 }
 
-fn deny(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("guest cohort input: {message}"))
+fn deny(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("guest cohort input: {message}"))
 }
 
 /// Decode and admit one cohort input; any violation rejects before effects.
 // r[impl molten.testing.chaoscontrol_smr_profile]
-pub fn decode_guest_input(bytes: &[u8]) -> crate::error::Result<GuestInput> {
+pub fn decode_guest_input(bytes: &[u8]) -> crate::failures::Result<GuestInput> {
     if bytes.len() > MAX_GUEST_INPUT_BYTES {
         return Err(deny("exceeds its byte bound"));
     }
@@ -59,14 +59,14 @@ pub fn decode_guest_input(bytes: &[u8]) -> crate::error::Result<GuestInput> {
 }
 
 /// The application state before any command: the live handler's empty applied sequence.
-pub fn guest_initial_state_ref() -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-cluster-application-state-v1", vec![
-        crate::preserves_rail::sequence(Vec::new()),
+pub fn guest_initial_state_ref() -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("live-cluster-application-state-v1", vec![
+        crate::codec::sequence(Vec::new()),
     ]))
 }
 
 impl GuestInput {
-    pub fn validate(&self) -> crate::error::Result<()> {
+    pub fn validate(&self) -> crate::failures::Result<()> {
         if self.schema != GUEST_INPUT_SCHEMA
             || self.profile != crate::fabric_simulation::bounded_client::GUEST_PROFILE
             || self.key_profile != GUEST_KEY_PROFILE
@@ -88,7 +88,7 @@ impl GuestInput {
         self.validate_profiles()
     }
 
-    fn validate_members(&self) -> crate::error::Result<()> {
+    fn validate_members(&self) -> crate::failures::Result<()> {
         if !self
             .members
             .iter()
@@ -114,7 +114,7 @@ impl GuestInput {
         Ok(())
     }
 
-    fn validate_requests(&self) -> crate::error::Result<()> {
+    fn validate_requests(&self) -> crate::failures::Result<()> {
         if self.requests.is_empty() || self.requests.len() > MAX_GUEST_REQUESTS {
             return Err(deny("request count is outside its bound"));
         }
@@ -132,7 +132,7 @@ impl GuestInput {
         Ok(())
     }
 
-    fn validate_profiles(&self) -> crate::error::Result<()> {
+    fn validate_profiles(&self) -> crate::failures::Result<()> {
         self.protocol.admit().map_err(|error| deny(&format!("protocol profile: {error}")))?;
         let participant_ids = self
             .protocol
@@ -162,7 +162,7 @@ impl GuestInput {
         Ok(())
     }
 
-    pub fn member_for_guest(&self, guest_id: u32) -> crate::error::Result<&GuestMember> {
+    pub fn member_for_guest(&self, guest_id: u32) -> crate::failures::Result<&GuestMember> {
         self.members
             .iter()
             .find(|member| member.guest_id == guest_id)
@@ -172,7 +172,7 @@ impl GuestInput {
     pub fn participant_for_guest(
         &self,
         guest_id: u32,
-    ) -> crate::error::Result<&chaoscontrol_smr::observation::Participant> {
+    ) -> crate::failures::Result<&chaoscontrol_smr::observation::Participant> {
         self.protocol
             .participants
             .iter()
@@ -181,43 +181,40 @@ impl GuestInput {
     }
 
     /// Canonical identity of the admitted input. Member keys enter only through their digests.
-    pub fn input_ref(&self) -> crate::error::Result<String> {
+    pub fn input_ref(&self) -> crate::failures::Result<String> {
         let members = self
             .members
             .iter()
             .map(|member| {
-                Ok(crate::preserves_rail::record("molten-chaoscontrol-guest-member-v1", vec![
-                    crate::preserves_rail::string(&member.node_id),
-                    crate::preserves_rail::u64_value(u64::from(member.guest_id)),
-                    crate::preserves_rail::string(member_address(member)?.to_string()),
-                    crate::preserves_rail::string(format!("blake3:{}", blake3::hash(member.secret_key.as_bytes()))),
+                Ok(crate::codec::record("molten-chaoscontrol-guest-member-v1", vec![
+                    crate::codec::string(&member.node_id),
+                    crate::codec::u64_value(u64::from(member.guest_id)),
+                    crate::codec::string(member_address(member)?.to_string()),
+                    crate::codec::string(format!("blake3:{}", blake3::hash(member.secret_key.as_bytes()))),
                 ]))
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         let protocol_ref = self.protocol.admit().map_err(|error| deny(&error.to_string()))?;
         let workload_ref = chaoscontrol_smr::admit_profile(&self.workload)
             .map_err(|error| deny(&error.to_string()))?
             .profile_ref;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "molten-chaoscontrol-guest-input-v1",
-            vec![
-                crate::preserves_rail::string(&self.schema),
-                crate::preserves_rail::string(&self.profile),
-                crate::preserves_rail::string(&self.key_profile),
-                crate::preserves_rail::sequence(members),
-                crate::preserves_rail::string(&self.client),
-                crate::preserves_rail::sequence(self.requests.iter().map(crate::preserves_rail::string).collect()),
-                crate::preserves_rail::u64_value(self.tick_millis),
-                crate::preserves_rail::u64_value(self.run_millis),
-                crate::preserves_rail::string(protocol_ref),
-                crate::preserves_rail::string(workload_ref),
-            ],
-        ))
+        crate::codec::canonical_hash(&crate::codec::record("molten-chaoscontrol-guest-input-v1", vec![
+            crate::codec::string(&self.schema),
+            crate::codec::string(&self.profile),
+            crate::codec::string(&self.key_profile),
+            crate::codec::sequence(members),
+            crate::codec::string(&self.client),
+            crate::codec::sequence(self.requests.iter().map(crate::codec::string).collect()),
+            crate::codec::u64_value(self.tick_millis),
+            crate::codec::u64_value(self.run_millis),
+            crate::codec::string(protocol_ref),
+            crate::codec::string(workload_ref),
+        ]))
     }
 }
 
 /// The explicit unicast (or, for a native control, loopback) address a member binds.
-pub fn member_address(member: &GuestMember) -> crate::error::Result<std::net::SocketAddr> {
+pub fn member_address(member: &GuestMember) -> crate::failures::Result<std::net::SocketAddr> {
     let address = member.address.parse::<std::net::SocketAddr>().map_err(|_| deny("member address is not IP:PORT"))?;
     crate::fabric_transport::admit_ip_hint(&address).map_err(|issue| deny(issue.as_str()))?;
     if address.port() == 0 {
@@ -227,7 +224,7 @@ pub fn member_address(member: &GuestMember) -> crate::error::Result<std::net::So
 }
 
 /// The member's 32-byte disposable listener key.
-pub fn member_secret(member: &GuestMember) -> crate::error::Result<[u8; SECRET_KEY_BYTES]> {
+pub fn member_secret(member: &GuestMember) -> crate::failures::Result<[u8; SECRET_KEY_BYTES]> {
     if member.secret_key.len() != SECRET_KEY_BYTES * 2
         || member.secret_key.bytes().any(|byte| byte.is_ascii_uppercase())
     {
@@ -242,18 +239,16 @@ pub fn member_secret(member: &GuestMember) -> crate::error::Result<[u8; SECRET_K
 }
 
 /// The member's dialing key, derived from its listener key so both come from one input entry.
-pub fn member_dialer_secret(member: &GuestMember) -> crate::error::Result<[u8; SECRET_KEY_BYTES]> {
+pub fn member_dialer_secret(member: &GuestMember) -> crate::failures::Result<[u8; SECRET_KEY_BYTES]> {
     let mut hasher = blake3::Hasher::new_derive_key("molten.chaoscontrol-guest.dialer-key.v1");
     hasher.update(&member_secret(member)?);
     Ok(*hasher.finalize().as_bytes())
 }
 
 /// Canonical request and command identities of one workload label.
-pub fn request_refs(label: &str) -> crate::error::Result<(String, String)> {
+pub fn request_refs(label: &str) -> crate::failures::Result<(String, String)> {
     let reference = |kind: &'static str| {
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(kind, vec![
-            crate::preserves_rail::string(label),
-        ]))
+        crate::codec::canonical_hash(&crate::codec::record(kind, vec![crate::codec::string(label)]))
     };
     Ok((
         reference("molten-chaoscontrol-guest-request-v1")?,

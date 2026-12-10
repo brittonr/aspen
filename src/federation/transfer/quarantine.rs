@@ -1,7 +1,7 @@
 /// The capability must name quarantine, not the trusted artifact registry.
 pub struct VerificationPort<'a> {
     pub staged: &'a std::cell::RefCell<Option<super::dagnetwork::StagedObject>>,
-    pub root: &'a crate::chunk_store::CapabilityChunkRoot,
+    pub root: &'a crate::blocks::CapabilityChunkRoot,
     pub profile: &'a molten_core::content_store_adapter::ContentAdapterProfile,
     pub policy_ref: &'a str,
     pub now: u64,
@@ -32,8 +32,8 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
         plan: &molten_core::dag_sync::DagSyncPlan,
         envelope: &crate::dag_sync::DagTransportEnvelope,
         authority_ref: &str,
-    ) -> crate::error::Result<molten_core::dag_sync::DagResponseObservation> {
-        crate::preserves_rail::validate_content_ref(authority_ref)?;
+    ) -> crate::failures::Result<molten_core::dag_sync::DagResponseObservation> {
+        crate::codec::validate_content_ref(authority_ref)?;
         if self.completed.borrow().len() >= self.maximum_objects
             || self.maximum_objects > molten_core::dag_sync::MAX_DAG_NODES
         {
@@ -52,8 +52,8 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
             .payload
             .collect_simple_record("federation-object-v1", Some(4))
             .ok_or_else(|| invalid("malformed staged response"))?;
-        let manifest_value = crate::preserves_rail::value_to_iovalue(&fields[2]);
-        let manifest = crate::chunk_store::parse_manifest_value(&manifest_value, None)?;
+        let manifest_value = crate::codec::value_to_iovalue(&fields[2]);
+        let manifest = crate::blocks::parse_manifest_value(&manifest_value, None)?;
         let values = fields[3].collect_sequence().ok_or_else(|| invalid("object bytes must be a sequence"))?;
         if u64::try_from(values.len()).ok().is_none_or(|size| size > self.maximum_bytes)
             || u64::try_from(values.len()).ok() != Some(manifest.total_len)
@@ -69,8 +69,8 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
                     .and_then(|value| u8::try_from(value).ok())
                     .ok_or_else(|| invalid("invalid object byte"))
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != envelope.object_ref.as_str() {
+            .collect::<crate::failures::Result<Vec<_>>>()?;
+        if crate::codec::content_ref_from_bytes(&bytes) != envelope.object_ref.as_str() {
             crate::mesh::envelope::boundary::observe(
                 self.diagnostics,
                 crate::mesh::envelope::boundary::FailureClass::ContentIdentityRejected,
@@ -120,6 +120,6 @@ impl crate::dag_sync::DagContentVerificationPort for VerificationPort<'_> {
         })
     }
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

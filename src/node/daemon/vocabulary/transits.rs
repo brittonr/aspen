@@ -9,7 +9,7 @@ pub struct ControlIngressEnvelope {
     pub to_node: String,
     pub sequence: u64,
     pub operation_ref: String,
-    pub request: crate::node_runtime::ControlRequest,
+    pub request: crate::kernel::ControlRequest,
     pub peer_bootstrap_refs: Vec<String>,
     pub authority_refs: Vec<String>,
     pub policy_refs: Vec<String>,

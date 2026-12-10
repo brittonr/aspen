@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 
 use molten_core::dag_sync::*;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const JOB_NODE_CONTEXT: &str = "onixresearch.molten.dag-sync.job-node.v1";
 const JOB_ROOT_CONTEXT: &str = "onixresearch.molten.dag-sync.job-root.v1";
@@ -36,7 +36,7 @@ pub fn project_job_dag(dag: &crate::workload::JobDag) -> Result<DagGraph> {
         .nodes
         .iter()
         .map(|node| {
-            let bytes = crate::preserves_rail::canonical_bytes(&node.config)?;
+            let bytes = crate::codec::canonical_bytes(&node.config)?;
             let encoded_bytes =
                 u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("job node bytes exceed u64"))?;
             let payload_ref = node

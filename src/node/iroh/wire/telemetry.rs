@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::error::Result<DiagnosticDecision> {
+pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::failures::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.source_node, "source node", &mut diagnostics)?;
     validate_text(&input.target_node, "target node", &mut diagnostics)?;
@@ -39,23 +39,19 @@ pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::erro
         "pass"
     }
     .to_string();
-    let receipt_value = crate::preserves_rail::record("network-connectivity-probe-receipt-v1", vec![
-        crate::preserves_rail::string(NETWORK_CONNECTIVITY_PROBE_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("source", vec![crate::preserves_rail::string(&input.source_node)]),
-        crate::preserves_rail::record("target", vec![crate::preserves_rail::string(&input.target_node)]),
-        crate::preserves_rail::record("path", vec![crate::preserves_rail::string(path_status)]),
-        crate::preserves_rail::record("expected-endpoint", vec![crate::preserves_rail::string(
-            &input.expected_endpoint_ref,
-        )]),
-        crate::preserves_rail::record("observed-endpoint", vec![optional_string_value(
-            input.observed_endpoint_ref.as_deref(),
-        )]),
-        crate::preserves_rail::record("authority", vec![refs_value(&input.authority_refs)?]),
-        crate::preserves_rail::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::preserves_rail::record("resource", vec![refs_value(&input.resource_refs)?]),
-        crate::preserves_rail::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = crate::codec::record("network-connectivity-probe-receipt-v1", vec![
+        crate::codec::string(NETWORK_CONNECTIVITY_PROBE_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("source", vec![crate::codec::string(&input.source_node)]),
+        crate::codec::record("target", vec![crate::codec::string(&input.target_node)]),
+        crate::codec::record("path", vec![crate::codec::string(path_status)]),
+        crate::codec::record("expected-endpoint", vec![crate::codec::string(&input.expected_endpoint_ref)]),
+        crate::codec::record("observed-endpoint", vec![optional_string_value(input.observed_endpoint_ref.as_deref())]),
+        crate::codec::record("authority", vec![refs_value(&input.authority_refs)?]),
+        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
+        crate::codec::record("resource", vec![refs_value(&input.resource_refs)?]),
+        crate::codec::record("evidence", vec![refs_value(&input.evidence_refs)?]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("connectivity-diagnostic-only", "pass"),
             ("no-state-mutation", pass_fail(decision != "pass" || !input.evidence_refs.is_empty())),
@@ -69,7 +65,7 @@ pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::erro
     })
 }
 
-pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::error::Result<DiagnosticDecision> {
+pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::failures::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_status(&input.mode, &["probe", "mutate"], "port mapping mode")?;
     validate_bounded_value_count(input.available_protocols.len(), MAX_NETWORK_OBSERVATIONS, "available protocol")?;
@@ -100,24 +96,24 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::error::Result<Di
         "deny"
     }
     .to_string();
-    let receipt_value = crate::preserves_rail::record("network-port-mapping-receipt-v1", vec![
-        crate::preserves_rail::string(NETWORK_PORT_MAPPING_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(&input.mode)]),
-        crate::preserves_rail::record("protocol", vec![crate::preserves_rail::string(&input.protocol)]),
-        crate::preserves_rail::record("requester", vec![optional_string_value(input.requester_ref.as_deref())]),
-        crate::preserves_rail::record("node", vec![optional_string_value(input.identity_ref.as_deref())]),
-        crate::preserves_rail::record("external-port", vec![optional_u64_value(input.external_port)]),
-        crate::preserves_rail::record("internal-port", vec![optional_u64_value(input.internal_port)]),
-        crate::preserves_rail::record("duration-seconds", vec![optional_u64_value(input.duration_seconds)]),
-        crate::preserves_rail::record("available-protocols", vec![crate::preserves_rail::sequence(
-            input.available_protocols.iter().map(crate::preserves_rail::string).collect(),
+    let receipt_value = crate::codec::record("network-port-mapping-receipt-v1", vec![
+        crate::codec::string(NETWORK_PORT_MAPPING_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("mode", vec![crate::codec::string(&input.mode)]),
+        crate::codec::record("protocol", vec![crate::codec::string(&input.protocol)]),
+        crate::codec::record("requester", vec![optional_string_value(input.requester_ref.as_deref())]),
+        crate::codec::record("node", vec![optional_string_value(input.identity_ref.as_deref())]),
+        crate::codec::record("external-port", vec![optional_u64_value(input.external_port)]),
+        crate::codec::record("internal-port", vec![optional_u64_value(input.internal_port)]),
+        crate::codec::record("duration-seconds", vec![optional_u64_value(input.duration_seconds)]),
+        crate::codec::record("available-protocols", vec![crate::codec::sequence(
+            input.available_protocols.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("authority", vec![refs_value(&input.authority_refs)?]),
-        crate::preserves_rail::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::preserves_rail::record("resource", vec![refs_value(&input.resource_refs)?]),
-        crate::preserves_rail::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        crate::codec::record("authority", vec![refs_value(&input.authority_refs)?]),
+        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
+        crate::codec::record("resource", vec![refs_value(&input.resource_refs)?]),
+        crate::codec::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("probe-does-not-mutate", pass_fail(input.mode == "probe")),
             ("mutation-deny-by-default", pass_fail(input.mode != "mutate" || decision == "pass")),
@@ -131,7 +127,7 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::error::Result<Di
     })
 }
 
-pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::error::Result<DiagnosticDecision> {
+pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::failures::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.node, "watcher node", &mut diagnostics)?;
     validate_text(&input.interface_state, "interface state", &mut diagnostics)?;
@@ -143,30 +139,26 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::error::Resu
         push_diagnostic(&mut diagnostics, "retained watcher event count exceeds observed event count")?;
     }
     let retained_event_count = usize::try_from(input.retained_event_count).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("retained watcher event count unsupported: {error}"))
+        crate::failures::Failure::invalid_harness(format!("retained watcher event count unsupported: {error}"))
     })?;
     if retained_event_count > MAX_WATCHER_ITEMS {
         push_diagnostic(&mut diagnostics, "retained watcher events exceed latest-state bound")?;
     }
     collect_ref_diagnostics(&input.evidence_refs, "watcher evidence", &mut diagnostics)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "degraded" }.to_string();
-    let receipt_value = crate::preserves_rail::record("network-watcher-snapshot-v1", vec![
-        crate::preserves_rail::string(NETWORK_WATCHER_SNAPSHOT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(&input.node)]),
-        crate::preserves_rail::record("interface", vec![crate::preserves_rail::string(&input.interface_state)]),
-        crate::preserves_rail::record("address", vec![crate::preserves_rail::string(&input.address_state)]),
-        crate::preserves_rail::record("default-route", vec![crate::preserves_rail::string(&input.default_route)]),
-        crate::preserves_rail::record("relay", vec![crate::preserves_rail::string(&input.relay_state)]),
-        crate::preserves_rail::record("endpoint", vec![crate::preserves_rail::string(&input.endpoint_state)]),
-        crate::preserves_rail::record("observed-events", vec![crate::preserves_rail::u64_value(
-            input.observed_event_count,
-        )]),
-        crate::preserves_rail::record("retained-events", vec![crate::preserves_rail::u64_value(
-            input.retained_event_count,
-        )]),
-        crate::preserves_rail::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = crate::codec::record("network-watcher-snapshot-v1", vec![
+        crate::codec::string(NETWORK_WATCHER_SNAPSHOT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("node", vec![crate::codec::string(&input.node)]),
+        crate::codec::record("interface", vec![crate::codec::string(&input.interface_state)]),
+        crate::codec::record("address", vec![crate::codec::string(&input.address_state)]),
+        crate::codec::record("default-route", vec![crate::codec::string(&input.default_route)]),
+        crate::codec::record("relay", vec![crate::codec::string(&input.relay_state)]),
+        crate::codec::record("endpoint", vec![crate::codec::string(&input.endpoint_state)]),
+        crate::codec::record("observed-events", vec![crate::codec::u64_value(input.observed_event_count)]),
+        crate::codec::record("retained-events", vec![crate::codec::u64_value(input.retained_event_count)]),
+        crate::codec::record("evidence", vec![refs_value(&input.evidence_refs)?]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("latest-state-only", "pass"),
             ("bounded-event-buffer", pass_fail(retained_event_count <= MAX_WATCHER_ITEMS)),
@@ -180,7 +172,7 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::error::Resu
     })
 }
 
-pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::error::Result<MetricsSnapshotDecision> {
+pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::failures::Result<MetricsSnapshotDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.node, "metrics node", &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.scrape_ref), "scrape", &mut diagnostics)?;
@@ -196,25 +188,25 @@ pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::error::Result<Me
         .samples
         .iter()
         .map(|sample| {
-            crate::preserves_rail::record("metric", vec![
-                crate::preserves_rail::string(&sample.name),
-                crate::preserves_rail::string(&sample.kind),
-                crate::preserves_rail::u64_value(sample.value),
+            crate::codec::record("metric", vec![
+                crate::codec::string(&sample.name),
+                crate::codec::string(&sample.kind),
+                crate::codec::u64_value(sample.value),
             ])
         })
         .collect();
-    let receipt_value = crate::preserves_rail::record("metrics-snapshot-receipt-v1", vec![
-        crate::preserves_rail::string(METRICS_SNAPSHOT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(&input.node)]),
-        crate::preserves_rail::record("scrape", vec![crate::preserves_rail::string(&input.scrape_ref)]),
-        crate::preserves_rail::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::preserves_rail::record("redaction", vec![refs_value(&input.redaction_refs)?]),
-        crate::preserves_rail::record("metrics", vec![crate::preserves_rail::sequence(metric_refs)]),
-        crate::preserves_rail::record("openmetrics-ref", vec![crate::preserves_rail::string(
-            crate::preserves_rail::content_ref_from_bytes(openmetrics.as_bytes()),
-        )]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = crate::codec::record("metrics-snapshot-receipt-v1", vec![
+        crate::codec::string(METRICS_SNAPSHOT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("node", vec![crate::codec::string(&input.node)]),
+        crate::codec::record("scrape", vec![crate::codec::string(&input.scrape_ref)]),
+        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
+        crate::codec::record("redaction", vec![refs_value(&input.redaction_refs)?]),
+        crate::codec::record("metrics", vec![crate::codec::sequence(metric_refs)]),
+        crate::codec::record("openmetrics-ref", vec![crate::codec::string(crate::codec::content_ref_from_bytes(
+            openmetrics.as_bytes(),
+        ))]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("labels-bounded", pass_fail(diagnostics.is_empty())),
             ("labels-redacted", pass_fail(diagnostics.is_empty())),
@@ -231,7 +223,7 @@ pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::error::Result<Me
 
 pub fn external_diagnostics_bridge_receipt(
     input: &ExternalDiagnosticsBridgeInput,
-) -> crate::error::Result<DiagnosticDecision> {
+) -> crate::failures::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_status(&input.mode, &["push", "remote-request"], "external diagnostics mode")?;
     if !input.enabled {
@@ -255,27 +247,21 @@ pub fn external_diagnostics_bridge_receipt(
         "deny"
     }
     .to_string();
-    let receipt_value = crate::preserves_rail::record("external-diagnostics-bridge-receipt-v1", vec![
-        crate::preserves_rail::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(&decision)]),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(&input.mode)]),
-        crate::preserves_rail::record("enabled", vec![crate::preserves_rail::string(if input.enabled {
-            "true"
-        } else {
-            "false"
-        })]),
-        crate::preserves_rail::record("target-service", vec![optional_string_value(
-            input.target_service_ref.as_deref(),
-        )]),
-        crate::preserves_rail::record("capability", vec![refs_value(&input.capability_refs)?]),
-        crate::preserves_rail::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::preserves_rail::record("redaction-policy", vec![refs_value(&input.redaction_policy_refs)?]),
-        crate::preserves_rail::record("api-secret-provenance", vec![optional_string_value(
+    let receipt_value = crate::codec::record("external-diagnostics-bridge-receipt-v1", vec![
+        crate::codec::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
+        crate::codec::record("mode", vec![crate::codec::string(&input.mode)]),
+        crate::codec::record("enabled", vec![crate::codec::string(if input.enabled { "true" } else { "false" })]),
+        crate::codec::record("target-service", vec![optional_string_value(input.target_service_ref.as_deref())]),
+        crate::codec::record("capability", vec![refs_value(&input.capability_refs)?]),
+        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
+        crate::codec::record("redaction-policy", vec![refs_value(&input.redaction_policy_refs)?]),
+        crate::codec::record("api-secret-provenance", vec![optional_string_value(
             input.api_secret_provenance_ref.as_deref(),
         )]),
-        crate::preserves_rail::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        crate::preserves_rail::record("expiry", vec![optional_string_value(input.expiry_ref.as_deref())]),
-        crate::preserves_rail::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        crate::codec::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
+        crate::codec::record("expiry", vec![optional_string_value(input.expiry_ref.as_deref())]),
+        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("disabled-by-default", pass_fail(!input.enabled || decision == "pass")),
             ("secret-redacted", "pass"),

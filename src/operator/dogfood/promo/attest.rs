@@ -68,7 +68,7 @@ pub(super) fn decode_octet_receipt(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Option<IoValue>> {
     let decoded = match std::str::from_utf8(receipt_bytes) {
-        Ok(text) => crate::preserves_rail::parse_text(text).map_err(|error| error.to_string()),
+        Ok(text) => crate::codec::parse_text(text).map_err(|error| error.to_string()),
         Err(error) => Err(format!("not UTF-8 Preserves text: {error}")),
     };
     match decoded {
@@ -99,15 +99,15 @@ pub fn verify_release_promotion_octet_receipt(
     let mut diagnostics = Vec::new();
     let decoded = decode_octet_receipt(receipt_bytes, &mut diagnostics)?;
     let receipt_ref = match decoded.as_ref() {
-        Some(value) => crate::preserves_rail::canonical_hash(value)?,
-        None => crate::preserves_rail::content_ref_from_bytes(receipt_bytes),
+        Some(value) => crate::codec::canonical_hash(value)?,
+        None => crate::codec::content_ref_from_bytes(receipt_bytes),
     };
     let closure = decoded
         .as_ref()
-        .map(|value| crate::octet_gate::verify_octet_source_closure(value, object_corpus_bytes, candidate_root))
+        .map(|value| crate::quality::verify_octet_source_closure(value, object_corpus_bytes, candidate_root))
         .transpose()?;
-    let validation = crate::octet_gate::validate_octet_candidate_source_gate(
-        &crate::octet_gate::OctetSourceGateValidationInput {
+    let validation = crate::quality::validate_octet_candidate_source_gate(
+        &crate::quality::OctetSourceGateValidationInput {
             consumer: RELEASE_PROMOTION_OCTET_CONSUMER.to_string(),
             subject_ref: subject_ref.to_string(),
             receipt_value: decoded,
@@ -150,8 +150,8 @@ pub fn verify_release_promotion_cairn_receipt(
     let mut diagnostics = Vec::new();
     let binding = decode_cairn_binding(receipt_bytes, &mut diagnostics)?;
     let receipt_ref = match binding.as_ref() {
-        Some(binding) => crate::preserves_rail::canonical_hash(&binding.value)?,
-        None => crate::preserves_rail::content_ref_from_bytes(receipt_bytes),
+        Some(binding) => crate::codec::canonical_hash(&binding.value)?,
+        None => crate::codec::content_ref_from_bytes(receipt_bytes),
     };
     let mut declared_receipt_hash = None;
     if let Some(binding) = binding.as_ref() {

@@ -2,7 +2,7 @@ pub(super) fn timer(
     input: &super::Input,
     profile: crate::fabric_time::AdmittedTimeProfile,
     sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
-) -> crate::error::Result<
+) -> crate::failures::Result<
     crate::fabric_consistency::raft::TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
 > {
     crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(
@@ -23,7 +23,7 @@ pub(super) fn timer(
 
 pub(super) fn control(
     input: &super::Input,
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     crate::fabric_consistency::raft::ChannelReplicaPort,
     tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
 )> {
@@ -42,7 +42,7 @@ pub(super) fn control(
 pub(super) fn application(
     input: &super::Input,
     application: super::super::super::Application,
-) -> crate::error::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::super::Application>> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::super::Application>> {
     let initial_applied_index = application.state().currentness.committed_index;
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
@@ -59,7 +59,7 @@ pub(super) fn application(
 pub(super) fn ingress(
     input: &super::Input,
     listener: crate::fabric_transport::Listener,
-) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaIngressPump> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaIngressPump> {
     crate::fabric_consistency::raft::ReplicaIngressPump::spawn(
         listener,
         crate::fabric_consistency::raft::ReplicaIngressConfig {

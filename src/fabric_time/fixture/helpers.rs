@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn validate_ports(live: &Profile, simulation: &Profile) -> crate::error::Result<Vec<String>> {
+pub(super) fn validate_ports(live: &Profile, simulation: &Profile) -> crate::failures::Result<Vec<String>> {
     let mut refs = Vec::new();
     for profile in [live, simulation] {
         let descriptors = port_descriptors(profile);
@@ -18,7 +18,7 @@ pub(super) fn validate_ports(live: &Profile, simulation: &Profile) -> crate::err
 pub(super) fn ensure_shared_conformance(
     live: &AdapterConformanceObservation,
     simulation: &AdapterConformanceObservation,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if live.timer_action != simulation.timer_action
         || live.delivery_count != simulation.delivery_count
         || live.stale_generation_discarded != simulation.stale_generation_discarded
@@ -27,7 +27,7 @@ pub(super) fn ensure_shared_conformance(
         || live.scheduler_cancellation_recorded != simulation.scheduler_cancellation_recorded
         || live.entropy_bound_rejected != simulation.entropy_bound_rejected
     {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "live and simulation adapters diverged: live={live:?} simulation={simulation:?}"
         )));
     }
@@ -98,7 +98,7 @@ pub(super) fn select_boundary_ref(
     live_ref: &str,
     simulation_ref: &str,
     trace_kind: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     match selection {
         Selection::Live => Ok(live_ref.to_string()),
         Selection::DeterministicSimulation => Ok(simulation_ref.to_string()),
@@ -110,7 +110,7 @@ pub(super) fn trace_for_kinds(
     events: &[&Event],
     kinds: &[EventKind],
     trace_kind: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let refs = events
         .iter()
         .filter(|event| kinds.contains(&event.kind))
@@ -119,24 +119,24 @@ pub(super) fn trace_for_kinds(
     trace_ref(trace_kind, &refs)
 }
 
-pub(super) fn count_events(events: &[&Event], kinds: &[EventKind]) -> crate::error::Result<u64> {
+pub(super) fn count_events(events: &[&Event], kinds: &[EventKind]) -> crate::failures::Result<u64> {
     u64::try_from(events.iter().filter(|event| kinds.contains(&event.kind)).count())
-        .map_err(|_| crate::error::Failure::invalid_harness("fabric-time event count overflow"))
+        .map_err(|_| crate::failures::Failure::invalid_harness("fabric-time event count overflow"))
 }
 
-pub(super) fn checked_increment(value: u64, label: &str) -> crate::error::Result<u64> {
+pub(super) fn checked_increment(value: u64, label: &str) -> crate::failures::Result<u64> {
     value
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("{label} overflow")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{label} overflow")))
 }
 
-pub(super) fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{label}: {error:?}"))
+pub(super) fn core_error(label: &str, error: impl std::fmt::Debug) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{label}: {error:?}"))
 }
 
 pub(super) fn scheduler_owner(
     profile: &Profile,
-) -> crate::error::Result<SchedulerRuntime<SimulationSchedulerWakeAdapter>> {
+) -> crate::failures::Result<SchedulerRuntime<SimulationSchedulerWakeAdapter>> {
     let context =
         ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     Ok(SchedulerRuntime::activate(
@@ -149,7 +149,7 @@ pub(super) fn scheduler_owner(
 pub(super) fn scheduler_command(
     owner: &mut SchedulerRuntime<SimulationSchedulerWakeAdapter>,
     command: SchedulerCommand,
-) -> crate::error::Result<SchedulerTransition> {
+) -> crate::failures::Result<SchedulerTransition> {
     let key = match &command {
         SchedulerCommand::Wake { key, .. }
         | SchedulerCommand::Yield { key }
@@ -160,17 +160,18 @@ pub(super) fn scheduler_command(
     let action = owner.command(command)?;
     let delivered = owner.effects_mut().drain_next();
     if matches!(action, SchedulerAction::Woken | SchedulerAction::Yielded) {
-        let token = delivered
-            .ok_or_else(|| crate::error::Failure::invalid_harness("simulation consumer received no admitted wake"))?;
+        let token = delivered.ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("simulation consumer received no admitted wake")
+        })?;
         if owner.resolve_wake(token).is_none_or(|runnable| runnable.key != key)
             || owner.capacity_state().queue_usage == 0
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "simulation consumer observed an uncommitted scheduler wake",
             ));
         }
     } else if delivered.is_some() {
-        return Err(crate::error::Failure::invalid_harness("simulation consumer received a denied wake"));
+        return Err(crate::failures::Failure::invalid_harness("simulation consumer received a denied wake"));
     }
     Ok(SchedulerTransition {
         next: owner.state().clone(),
@@ -185,7 +186,7 @@ pub(super) fn run_scheduler_saturation(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let saturation_fault = Fault::SaturateSchedulerQueue;
     let mut owner = scheduler_owner(profile)?;
     for index in 0..profile.profile.max_scheduler_queue_depth {
@@ -194,15 +195,14 @@ pub(super) fn run_scheduler_saturation(
             key: key.clone(),
             priority: 0,
         })?;
-        let delivered = owner
-            .effects_mut()
-            .drain_next()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("saturation consumer received no admitted wake"))?;
+        let delivered = owner.effects_mut().drain_next().ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("saturation consumer received no admitted wake")
+        })?;
         if action != SchedulerAction::Woken
             || owner.resolve_wake(delivered).is_none_or(|runnable| runnable.key != key)
             || owner.capacity_state().queue_usage != index + 1
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "saturation consumer observed inconsistent committed usage",
             ));
         }
@@ -246,7 +246,7 @@ pub(super) fn scheduler_snapshot<P: SchedulerWakePort>(
 pub(super) fn live_scheduler_wake(
     owner: &mut SchedulerRuntime<ThreadSchedulerWakeAdapter>,
     key: RunnableKey,
-) -> crate::error::Result<SchedulerTransition> {
+) -> crate::failures::Result<SchedulerTransition> {
     const CHANNEL_CAPACITY: usize = 1;
     const OBSERVATION_TIMEOUT_SECONDS: u64 = 5;
     let (sender, receiver) = std::sync::mpsc::sync_channel(CHANNEL_CAPACITY);
@@ -272,12 +272,12 @@ pub(super) fn live_scheduler_wake(
     let joined = parked.join();
     let is_unregistered = !is_registered || owner.effects_mut().unregister(&key);
     joined
-        .map_err(|_| crate::error::Failure::invalid_harness("retention wake target panicked"))?
-        .map_err(|_| crate::error::Failure::invalid_harness("retention wake receiver disconnected"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("retention wake target panicked"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("retention wake receiver disconnected"))?;
     let action = result?;
-    observed.map_err(|_| crate::error::Failure::invalid_harness("retention wake receiver did not finish"))?;
+    observed.map_err(|_| crate::failures::Failure::invalid_harness("retention wake receiver did not finish"))?;
     if !is_unregistered {
-        return Err(crate::error::Failure::invalid_harness("retention wake target was not registered"));
+        return Err(crate::failures::Failure::invalid_harness("retention wake target was not registered"));
     }
     Ok(scheduler_snapshot(owner, key, action))
 }

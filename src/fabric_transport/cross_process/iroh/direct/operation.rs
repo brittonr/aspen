@@ -51,7 +51,7 @@ pub(super) async fn exchange<S: ProtectedSocketService>(
     };
     *session = Some(establish_session(descriptor, &request.request_ref, role, protocol.generation, &gated)?);
     let authority_ref = service.authorize(gated, request).map_err(|_| DirectStreamTerminal::Denied)?;
-    crate::preserves_rail::validate_content_ref(&authority_ref).map_err(|_| DirectStreamTerminal::Denied)?;
+    crate::codec::validate_content_ref(&authority_ref).map_err(|_| DirectStreamTerminal::Denied)?;
     progress.authority_ref = Some(authority_ref.clone());
     let admitted = AdmittedOperation {
         request: request.clone(),

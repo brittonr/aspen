@@ -1,26 +1,26 @@
 pub fn inventory_payload(
     inventory: &molten_core::federation::InventoryObservation,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     if inventory.entries.len() > molten_core::federation::MAX_FEDERATION_ENTRIES {
         return Err(invalid("inventory entry bound exceeded"));
     }
-    Ok(crate::preserves_rail::record("federation-inventory-v1", vec![
-        crate::preserves_rail::string(&inventory.peer_ref),
-        crate::preserves_rail::string(&inventory.signer_ref),
-        crate::preserves_rail::u64_value(inventory.generation),
-        crate::preserves_rail::sequence(
+    Ok(crate::codec::record("federation-inventory-v1", vec![
+        crate::codec::string(&inventory.peer_ref),
+        crate::codec::string(&inventory.signer_ref),
+        crate::codec::u64_value(inventory.generation),
+        crate::codec::sequence(
             inventory
                 .entries
                 .iter()
                 .map(|entry| {
-                    crate::preserves_rail::record("federation-entry-v1", vec![
-                        crate::preserves_rail::string(&entry.name),
-                        crate::preserves_rail::string(&entry.head_ref),
-                        crate::preserves_rail::string(&entry.ancestry_ref),
-                        crate::preserves_rail::string(&entry.policy_ref),
-                        crate::preserves_rail::u64_value(entry.bytes),
-                        crate::preserves_rail::u64_value(entry.dag_nodes),
-                        crate::preserves_rail::u64_value(entry.chunks),
+                    crate::codec::record("federation-entry-v1", vec![
+                        crate::codec::string(&entry.name),
+                        crate::codec::string(&entry.head_ref),
+                        crate::codec::string(&entry.ancestry_ref),
+                        crate::codec::string(&entry.policy_ref),
+                        crate::codec::u64_value(entry.bytes),
+                        crate::codec::u64_value(entry.dag_nodes),
+                        crate::codec::u64_value(entry.chunks),
                     ])
                 })
                 .collect(),
@@ -32,7 +32,7 @@ pub fn inventory_payload(
 pub fn verified_inventory(
     record: &super::network::VerifiedRecord,
     bounds: &molten_core::federation::PullBounds,
-) -> crate::error::Result<molten_core::federation::InventoryObservation> {
+) -> crate::failures::Result<molten_core::federation::InventoryObservation> {
     if record.record().purpose != molten_core::federation::RecordPurpose::Inventory {
         return Err(invalid("receiver inventory requires inventory signature domain"));
     }
@@ -53,7 +53,7 @@ pub fn verified_inventory(
     let entries = entries
         .iter()
         .map(|entry| {
-            let entry = crate::preserves_rail::value_to_iovalue(entry);
+            let entry = crate::codec::value_to_iovalue(entry);
             let fields = entry
                 .collect_simple_record("federation-entry-v1", Some(7))
                 .ok_or_else(|| invalid("malformed inventory entry"))?;
@@ -67,7 +67,7 @@ pub fn verified_inventory(
                 chunks: integer(&fields[6])?,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(molten_core::federation::InventoryObservation {
         peer_ref,
         signer_ref,
@@ -96,17 +96,17 @@ pub struct DelegateHint {
     pub verification_ref: String,
 }
 
-pub fn delegate_payload(input: &DelegatePayload) -> crate::error::Result<preserves::IOValue> {
+pub fn delegate_payload(input: &DelegatePayload) -> crate::failures::Result<preserves::IOValue> {
     validate_delegate(input)?;
-    Ok(crate::preserves_rail::record("federation-delegate-v1", vec![
-        crate::preserves_rail::string(&input.subject_ref),
-        crate::preserves_rail::string(&input.delegate_ref),
-        crate::preserves_rail::string(&input.capability),
-        crate::preserves_rail::string(&input.policy_ref),
+    Ok(crate::codec::record("federation-delegate-v1", vec![
+        crate::codec::string(&input.subject_ref),
+        crate::codec::string(&input.delegate_ref),
+        crate::codec::string(&input.capability),
+        crate::codec::string(&input.policy_ref),
     ]))
 }
 
-pub fn verified_delegate(record: &super::network::VerifiedRecord) -> crate::error::Result<DelegateHint> {
+pub fn verified_delegate(record: &super::network::VerifiedRecord) -> crate::failures::Result<DelegateHint> {
     if record.record().purpose != molten_core::federation::RecordPurpose::Delegate {
         return Err(invalid("delegate requires its admitted signature domain"));
     }
@@ -131,9 +131,9 @@ pub fn verified_delegate(record: &super::network::VerifiedRecord) -> crate::erro
     })
 }
 
-fn validate_delegate(input: &DelegatePayload) -> crate::error::Result<()> {
+fn validate_delegate(input: &DelegatePayload) -> crate::failures::Result<()> {
     for reference in [&input.subject_ref, &input.delegate_ref, &input.policy_ref] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     if input.capability.is_empty() || input.capability.len() > 128 || input.capability.chars().any(char::is_control) {
         return Err(invalid("malformed federation delegate capability"));
@@ -141,21 +141,21 @@ fn validate_delegate(input: &DelegatePayload) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn text(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
+fn text(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
     let text = value.as_string().ok_or_else(|| invalid("expected inventory string"))?;
     if text.len() > 256 {
         return Err(invalid("inventory string exceeds bound"));
     }
     Ok(text.into_owned())
 }
-fn integer(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<u64> {
+fn integer(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| invalid("expected inventory integer"))?
         .map_err(|_| invalid("inventory integer exceeds u64"))
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -167,19 +167,19 @@ pub struct AnnouncementPayload {
     pub policy_ref: String,
 }
 
-pub fn announcement_payload(input: &AnnouncementPayload) -> crate::error::Result<preserves::IOValue> {
+pub fn announcement_payload(input: &AnnouncementPayload) -> crate::failures::Result<preserves::IOValue> {
     validate_announcement(input)?;
-    Ok(crate::preserves_rail::record("federation-announcement-v1", vec![
-        crate::preserves_rail::string(&input.peer_ref),
-        crate::preserves_rail::string(&input.subject_ref),
-        crate::preserves_rail::string(&input.schema_ref),
-        crate::preserves_rail::string(&input.locator_ref),
-        crate::preserves_rail::string(&input.policy_ref),
+    Ok(crate::codec::record("federation-announcement-v1", vec![
+        crate::codec::string(&input.peer_ref),
+        crate::codec::string(&input.subject_ref),
+        crate::codec::string(&input.schema_ref),
+        crate::codec::string(&input.locator_ref),
+        crate::codec::string(&input.policy_ref),
     ]))
 }
 
 /// Parsed discovery metadata has no import, installation, pin or merge authority.
-pub fn verified_announcement(record: &super::network::VerifiedRecord) -> crate::error::Result<AnnouncementPayload> {
+pub fn verified_announcement(record: &super::network::VerifiedRecord) -> crate::failures::Result<AnnouncementPayload> {
     if record.record().purpose != molten_core::federation::RecordPurpose::Announcement {
         return Err(invalid("announcement requires its admitted signature domain"));
     }
@@ -198,7 +198,7 @@ pub fn verified_announcement(record: &super::network::VerifiedRecord) -> crate::
     validate_announcement(&announcement)?;
     Ok(announcement)
 }
-fn validate_announcement(input: &AnnouncementPayload) -> crate::error::Result<()> {
+fn validate_announcement(input: &AnnouncementPayload) -> crate::failures::Result<()> {
     for reference in [
         &input.peer_ref,
         &input.subject_ref,
@@ -206,7 +206,7 @@ fn validate_announcement(input: &AnnouncementPayload) -> crate::error::Result<()
         &input.locator_ref,
         &input.policy_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     Ok(())
 }

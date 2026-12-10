@@ -1,13 +1,13 @@
 #[test]
 fn configuration_rejects_duplicate_keys_instead_of_overwriting_authority_fields() {
-    let duplicate = crate::preserves_rail::record("object", vec![
-        crate::preserves_rail::record("entry", vec![
-            crate::preserves_rail::string("policy_ref"),
-            crate::preserves_rail::record("text", vec![crate::preserves_rail::string("first")]),
+    let duplicate = crate::codec::record("object", vec![
+        crate::codec::record("entry", vec![
+            crate::codec::string("policy_ref"),
+            crate::codec::record("text", vec![crate::codec::string("first")]),
         ]),
-        crate::preserves_rail::record("entry", vec![
-            crate::preserves_rail::string("policy_ref"),
-            crate::preserves_rail::record("text", vec![crate::preserves_rail::string("second")]),
+        crate::codec::record("entry", vec![
+            crate::codec::string("policy_ref"),
+            crate::codec::record("text", vec![crate::codec::string("second")]),
         ]),
     ]);
     assert!(super::codec::parse(&duplicate, 0).is_err());
@@ -25,12 +25,12 @@ fn configuration_rejects_signed_and_fractional_numeric_resources() {
 
 #[test]
 fn configuration_rejects_excessive_nesting_and_unknown_record_shapes() {
-    let mut value = crate::preserves_rail::record("null", Vec::new());
+    let mut value = crate::codec::record("null", Vec::new());
     for _ in 0..17 {
-        value = crate::preserves_rail::record("array", vec![value]);
+        value = crate::codec::record("array", vec![value]);
     }
     assert!(super::codec::parse(&value, 0).is_err());
-    assert!(super::codec::parse(&crate::preserves_rail::record("callback-success", Vec::new()), 0).is_err());
+    assert!(super::codec::parse(&crate::codec::record("callback-success", Vec::new()), 0).is_err());
 }
 
 #[test]

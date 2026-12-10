@@ -8,7 +8,7 @@ use crate::content_store_adapter::ClientConfig;
 use crate::content_store_adapter::LocalTier;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn profile() -> ContentAdapterProfile {
@@ -62,7 +62,7 @@ async fn fetch_with(response: &'static [u8], delay: Option<Duration>, timeout: O
     }
     .expect("client");
     let profile = profile();
-    let chunk_ref = crate::chunk_store::hash_chunk(b"hello", 5);
+    let chunk_ref = crate::blocks::hash_chunk(b"hello", 5);
     let manifest = ContentManifestDescriptor {
         manifest_ref: reference("manifest"),
         total_length: 5,
@@ -94,7 +94,7 @@ async fn fetch_with(response: &'static [u8], delay: Option<Duration>, timeout: O
         manifest,
         keys: vec![format!(
             "objects/{}",
-            crate::preserves_rail::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
+            crate::codec::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
         )],
         backend_hint_ref: reference("backend"),
     };
@@ -113,22 +113,22 @@ async fn fetch_with(response: &'static [u8], delay: Option<Duration>, timeout: O
     if execution.state.artifact.terminal != ContentTerminal::Verified {
         assert_eq!(client.local_tier_bytes(), 0, "failed observations must not enter the tier");
     }
-    let fixture_value = crate::preserves_rail::record("content-store-mock-get-command-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(response)),
-        crate::preserves_rail::u64_value(delay.map_or(0, |value| value.as_millis() as u64)),
-        crate::preserves_rail::u64_value(timeout.map_or(30_000, |value| value.as_millis() as u64)),
-        crate::preserves_rail::string(
+    let fixture_value = crate::codec::record("content-store-mock-get-command-v1", vec![
+        crate::codec::string(crate::codec::content_ref_from_bytes(response)),
+        crate::codec::u64_value(delay.map_or(0, |value| value.as_millis() as u64)),
+        crate::codec::u64_value(timeout.map_or(30_000, |value| value.as_millis() as u64)),
+        crate::codec::string(
             crate::content_store_adapter::bind_command(&profile, &publication.manifest, &command, 0, 0)
                 .expect("command digest")
                 .artifact_ref,
         ),
     ]);
-    let value = crate::preserves_rail::record("content-store-mock-get-parity-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::canonical_hash(&fixture_value).expect("fixture digest")),
-        crate::preserves_rail::string(&execution.state.artifact_ref),
-        crate::preserves_rail::string(execution.state.artifact.terminal.as_str()),
-        crate::preserves_rail::u64_value(client.local_tier_bytes()),
-        crate::preserves_rail::string("http-mock-only-no-performance-claim"),
+    let value = crate::codec::record("content-store-mock-get-parity-v1", vec![
+        crate::codec::string(crate::codec::canonical_hash(&fixture_value).expect("fixture digest")),
+        crate::codec::string(&execution.state.artifact_ref),
+        crate::codec::string(execution.state.artifact.terminal.as_str()),
+        crate::codec::u64_value(client.local_tier_bytes()),
+        crate::codec::string("http-mock-only-no-performance-claim"),
     ]);
     let class = execution.state.artifact.failure.map_or("verified", ContentFailure::as_str);
     super::completion_tests::retain_receipt(&format!("mock-get-{class}.preserves"), &value);

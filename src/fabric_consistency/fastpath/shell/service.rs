@@ -83,7 +83,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         decision: &Decision,
         replica: &P,
         ports: super::FastPathPorts<T, R, B>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let state = replica.base_state();
         let super::FastPathPorts {
             descriptor,

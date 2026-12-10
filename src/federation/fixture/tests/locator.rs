@@ -37,7 +37,7 @@ fn iroh_locator_records_are_hint_only_and_admission_requires_verification() {
     .expect("locator announcement");
     assert_eq!(announcement.decision, "pass");
     assert!(!announcement.can_import);
-    let text = crate::preserves_rail::to_text(&announcement.value).expect("locator text");
+    let text = crate::codec::to_text(&announcement.value).expect("locator text");
     assert!(text.contains("hint-only"));
 
     let locator_only = admit_locator_import(&LocatorAdmissionInput {

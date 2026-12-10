@@ -21,7 +21,7 @@ fn real_signed_campaign_bundle_imports_as_bounded_guest_evidence() {
     assert_eq!(imported.replay_class, "not-replayed");
     assert_eq!(imported.execution_ref, fixture::EXECUTION_REF);
     assert_eq!(imported.receipt_ref, fixture::RECEIPT_REF);
-    assert_eq!(imported.receipt_ref, crate::preserves_rail::canonical_hash(&imported.value).unwrap());
+    assert_eq!(imported.receipt_ref, crate::codec::canonical_hash(&imported.value).unwrap());
 }
 
 // r[verify molten.testing.chaoscontrol_smr_boundary]
@@ -40,7 +40,7 @@ fn receipt_states_no_authority_and_every_molten_non_claim() {
     let imported = super::import(&fixture::real_inputs()).unwrap();
     let fields = imported.value.collect_simple_record(super::GUEST_RECEIPT_RECORD_LABEL, Some(2)).unwrap();
     let summary: &preserves::IOValue = (&fields[0]).into();
-    let text = crate::preserves_rail::to_text(summary).unwrap();
+    let text = crate::codec::to_text(summary).unwrap();
     assert!(text.contains("<entry \"authority\" #f>"));
     assert!(text.contains("<entry \"evidence_class\" \"guest-execution\">"));
     for claim in super::GUEST_RECEIPT_NON_CLAIMS {

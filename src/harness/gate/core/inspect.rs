@@ -259,8 +259,8 @@ pub(super) fn replay_value(check: &Check) -> IoValue {
 }
 
 pub(super) struct PassLink {
-    pub(super) chain: crate::evidence_chain::ChainScope,
-    pub(super) producer: crate::evidence_chain::ChainProducer,
+    pub(super) chain: crate::lineage::ChainScope,
+    pub(super) producer: crate::lineage::ChainProducer,
     pub(super) link_ref: String,
     pub(super) link_value: IoValue,
     pub(super) payload_refs: Vec<String>,
@@ -288,5 +288,5 @@ pub(super) struct Pred<'a> {
     pub(super) subject_refs: &'a [String],
     pub(super) input_refs: &'a [String],
     pub(super) context_refs: &'a [String],
-    pub(super) checks: &'a [crate::evidence_chain::ChainCheck],
+    pub(super) checks: &'a [crate::lineage::ChainCheck],
 }

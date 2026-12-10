@@ -29,37 +29,37 @@ pub struct ObjectExecution {
 /// Publishes every verified chunk under one locator key and returns the ordered key set.
 pub async fn publish_object_chunks(
     profile: &ContentAdapterProfile,
-    root: &crate::chunk_store::CapabilityChunkRoot,
+    root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
     client: &mut CachedClient,
     key_prefix: &str,
-) -> crate::error::Result<ObjectPublication> {
+) -> crate::failures::Result<ObjectPublication> {
     if profile.class != ContentAdapterClass::ObjectStorage {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "object-storage publication requires an object-storage adapter profile",
         ));
     }
     validate_key_prefix(key_prefix)?;
     let issues = validate_content_profile(profile);
     if !issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("object-storage profile denied: {issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("object-storage profile denied: {issues:?}")));
     }
-    let source_manifest = crate::chunk_store::read_manifest_with_root(root, manifest_ref)?;
+    let source_manifest = crate::blocks::read_manifest_with_root(root, manifest_ref)?;
     let manifest = manifest_descriptor(&source_manifest);
     let issues = validate_manifest_descriptor(&manifest);
     if !issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("object-storage manifest denied: {issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("object-storage manifest denied: {issues:?}")));
     }
     if manifest.total_length > profile.bounds.max_total_bytes || manifest.chunks.len() > profile.bounds.max_chunk_count
     {
-        return Err(crate::error::Failure::invalid_harness("object-storage publication exceeds adapter bounds"));
+        return Err(crate::failures::Failure::invalid_harness("object-storage publication exceeds adapter bounds"));
     }
     let chunk_size = usize::try_from(source_manifest.chunk_size)
-        .map_err(|_| crate::error::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
     let mut keys = Vec::with_capacity(source_manifest.chunks.len());
     for chunk in &source_manifest.chunks {
-        let bytes = crate::chunk_store::read_verified_chunk(root, chunk, chunk_size)?;
-        let object_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, chunk_size)?;
+        let object_ref = crate::codec::content_ref_from_bytes(&bytes);
         let key = format!("{key_prefix}/{}", object_ref.trim_start_matches("blake3:"));
         client.put(&key, &bytes).await?;
         keys.push(key);
@@ -83,7 +83,7 @@ pub struct FetchInput<'a> {
 pub async fn fetch_object_chunks(
     input: FetchInput<'_>,
     client: &mut CachedClient,
-) -> crate::error::Result<ObjectExecution> {
+) -> crate::failures::Result<ObjectExecution> {
     let FetchInput {
         profile,
         publication,
@@ -92,25 +92,27 @@ pub async fn fetch_object_chunks(
         retained,
     } = input;
     if profile.class != ContentAdapterClass::ObjectStorage {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "object-storage fetch requires an object-storage adapter profile",
         ));
     }
     if !matches!(command.operation, ContentOperation::Get | ContentOperation::Export)
         || publication.keys.len() != publication.manifest.chunks.len()
     {
-        return Err(crate::error::Failure::invalid_harness("object fetch requires get/export and complete locators"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "object fetch requires get/export and complete locators",
+        ));
     }
     let preflight = preflight_content_operation(profile, &publication.manifest, command, 0, 0);
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "object-storage preflight denied: {:?}",
             preflight.issues
         )));
     }
     let mut state =
         begin_partial_state(profile, &publication.manifest, command, generation, retained).map_err(|issues| {
-            crate::error::Failure::invalid_harness(format!("object-storage partial state denied: {issues:?}"))
+            crate::failures::Failure::invalid_harness(format!("object-storage partial state denied: {issues:?}"))
         })?;
     let mut events = Vec::with_capacity(publication.keys.len());
     let mut verified_chunks = Vec::with_capacity(publication.keys.len());
@@ -120,7 +122,7 @@ pub async fn fetch_object_chunks(
             return terminate(profile, publication, command, state, events, verified_chunks);
         };
         let chunk_size = usize::try_from(publication.manifest.chunk_size)
-            .map_err(|_| crate::error::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("object-storage chunk size does not fit usize"))?;
         let bytes = match client.get_chunk(key, &descriptor.chunk_ref, chunk_size, descriptor.length).await {
             Ok(bytes) => bytes,
             Err(failure) => {
@@ -130,7 +132,7 @@ pub async fn fetch_object_chunks(
             }
         };
         if bytes.len() as u64 != descriptor.length
-            || crate::chunk_store::hash_chunk(&bytes, chunk_size) != descriptor.chunk_ref
+            || crate::blocks::hash_chunk(&bytes, chunk_size) != descriptor.chunk_ref
         {
             state = classify_content_failure(
                 profile,
@@ -146,14 +148,14 @@ pub async fn fetch_object_chunks(
             return terminate(profile, publication, command, state, events, verified_chunks);
         }
         let observed_length = u64::try_from(bytes.len())
-            .map_err(|_| crate::error::Failure::invalid_harness("object-storage chunk length does not fit u64"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("object-storage chunk length does not fit u64"))?;
         let observation = ContentChunkObservation {
             operation_ref: command.operation_ref.clone(),
             manifest_ref: publication.manifest.manifest_ref.clone(),
             sequence: next_sequence(&state)?,
             chunk_ref: descriptor.chunk_ref.clone(),
             position: descriptor.position,
-            observed_content_ref: crate::chunk_store::hash_chunk(&bytes, chunk_size),
+            observed_content_ref: crate::blocks::hash_chunk(&bytes, chunk_size),
             observed_length,
         };
         match apply_chunk_observation(profile, &publication.manifest, &state, &observation) {
@@ -198,7 +200,7 @@ fn terminate(
     state: ContentPartialState,
     mut events: Vec<Artifact<ContentEvent>>,
     verified_chunks: Vec<VerifiedChunkPayload>,
-) -> crate::error::Result<ObjectExecution> {
+) -> crate::failures::Result<ObjectExecution> {
     events.push(terminal_event(profile, publication, command, &state)?);
     finish(profile, publication, state, events, verified_chunks)
 }
@@ -209,7 +211,7 @@ fn finish(
     state: ContentPartialState,
     events: Vec<Artifact<ContentEvent>>,
     verified_chunks: Vec<VerifiedChunkPayload>,
-) -> crate::error::Result<ObjectExecution> {
+) -> crate::failures::Result<ObjectExecution> {
     Ok(ObjectExecution {
         state: partial_state(profile, &publication.manifest, &state)?,
         events,
@@ -223,14 +225,14 @@ fn terminal_event(
     publication: &ObjectPublication,
     command: &ContentCommand,
     state: &ContentPartialState,
-) -> crate::error::Result<Artifact<ContentEvent>> {
+) -> crate::failures::Result<Artifact<ContentEvent>> {
     bind_event(
         profile,
         &event(EventInput {
             command,
             sequence: state
                 .last_sequence
-                .ok_or_else(|| crate::error::Failure::invalid_harness("terminal state lacks sequence"))?,
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("terminal state lacks sequence"))?,
             terminal: state.terminal,
             chunk_ref: None,
             observed_bytes: 0,
@@ -240,30 +242,30 @@ fn terminal_event(
     )
 }
 
-fn next_sequence(state: &ContentPartialState) -> crate::error::Result<u64> {
+fn next_sequence(state: &ContentPartialState) -> crate::failures::Result<u64> {
     state
         .last_sequence
         .map_or(Some(0), |sequence| sequence.checked_add(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("object-storage event sequence overflow"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("object-storage event sequence overflow"))
 }
 
-fn transition_error(issue: ContentIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("object-storage transition denied: {issue:?}"))
+fn transition_error(issue: ContentIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("object-storage transition denied: {issue:?}"))
 }
 
-fn validate_key_prefix(prefix: &str) -> crate::error::Result<()> {
+fn validate_key_prefix(prefix: &str) -> crate::failures::Result<()> {
     if prefix.is_empty()
         || prefix.starts_with('/')
         || prefix.contains("..")
         || !prefix.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'/'))
     {
-        return Err(crate::error::Failure::invalid_harness("object-storage key prefix is not bounded"));
+        return Err(crate::failures::Failure::invalid_harness("object-storage key prefix is not bounded"));
     }
     Ok(())
 }
 
-fn backend_hint_ref(class: ContentAdapterClass, label: &str) -> crate::error::Result<String> {
-    Ok(crate::preserves_rail::content_ref_from_bytes(format!("{}\0{label}", class.as_str()).as_bytes()))
+fn backend_hint_ref(class: ContentAdapterClass, label: &str) -> crate::failures::Result<String> {
+    Ok(crate::codec::content_ref_from_bytes(format!("{}\0{label}", class.as_str()).as_bytes()))
 }
 
 #[cfg(test)]
@@ -276,7 +278,7 @@ mod tests {
     use crate::content_store_adapter::LocalTier;
 
     fn reference(label: &str) -> String {
-        crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+        crate::codec::content_ref_from_bytes(label.as_bytes())
     }
 
     fn profile() -> ContentAdapterProfile {
@@ -330,7 +332,7 @@ mod tests {
         )
         .expect("client");
         let profile = profile();
-        let chunk_ref = crate::chunk_store::hash_chunk(b"hello", 5);
+        let chunk_ref = crate::blocks::hash_chunk(b"hello", 5);
         let manifest = ContentManifestDescriptor {
             manifest_ref: reference("manifest"),
             total_length: 5,
@@ -362,7 +364,7 @@ mod tests {
             manifest,
             keys: vec![format!(
                 "objects/{}",
-                crate::preserves_rail::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
+                crate::codec::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
             )],
             backend_hint_ref: reference("backend"),
         };
@@ -405,7 +407,7 @@ mod publish_tests {
     use crate::content_store_adapter::LocalTier;
 
     fn reference(label: &str) -> String {
-        crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+        crate::codec::content_ref_from_bytes(label.as_bytes())
     }
 
     fn profile() -> ContentAdapterProfile {
@@ -445,8 +447,8 @@ mod publish_tests {
                 .expect("write");
         });
         let chunk_dir = tempfile::tempdir().expect("chunk root");
-        let chunk_root = crate::chunk_store::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
-        let object = crate::chunk_store::put_bytes_with_root(&chunk_root, "artifact", b"hello", 5).expect("put");
+        let chunk_root = crate::blocks::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
+        let object = crate::blocks::put_bytes_with_root(&chunk_root, "artifact", b"hello", 5).expect("put");
         let tier_dir = tempfile::tempdir().expect("tier");
         let tier = LocalTier::open(tier_dir.path(), 1024, false).expect("tier");
         let mut client = CachedClient::connect(
@@ -497,7 +499,7 @@ mod publish_tests {
         )
         .expect("client");
         let profile = profile();
-        let chunk_ref = crate::chunk_store::hash_chunk(b"hello", 5);
+        let chunk_ref = crate::blocks::hash_chunk(b"hello", 5);
         let manifest = ContentManifestDescriptor {
             manifest_ref: reference("manifest"),
             total_length: 5,
@@ -529,7 +531,7 @@ mod publish_tests {
             manifest,
             keys: vec![format!(
                 "objects/{}",
-                crate::preserves_rail::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
+                crate::codec::content_ref_from_bytes(b"hello").trim_start_matches("blake3:")
             )],
             backend_hint_ref: reference("backend"),
         };
@@ -561,7 +563,7 @@ mod live_tests {
     use crate::content_store_adapter::LocalTier;
 
     fn reference(label: &str) -> String {
-        crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+        crate::codec::content_ref_from_bytes(label.as_bytes())
     }
 
     fn profile() -> ContentAdapterProfile {
@@ -593,8 +595,8 @@ mod live_tests {
         let endpoint = std::env::var("MOLTEN_S3_ENDPOINT").expect("endpoint");
         let bucket = std::env::var("MOLTEN_S3_BUCKET").expect("bucket");
         let chunk_dir = tempfile::tempdir().expect("chunk root");
-        let chunk_root = crate::chunk_store::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
-        let object = crate::chunk_store::put_bytes_with_root(&chunk_root, "artifact", b"live-object", 4).expect("put");
+        let chunk_root = crate::blocks::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
+        let object = crate::blocks::put_bytes_with_root(&chunk_root, "artifact", b"live-object", 4).expect("put");
         let tier_dir = tempfile::tempdir().expect("tier");
         let tier = LocalTier::open(tier_dir.path(), 4096, false).expect("tier");
         let mut client = CachedClient::connect(
@@ -652,7 +654,7 @@ mod live_fault_tests {
     use crate::content_store_adapter::LocalTier;
 
     fn reference(label: &str) -> String {
-        crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+        crate::codec::content_ref_from_bytes(label.as_bytes())
     }
 
     fn profile() -> ContentAdapterProfile {
@@ -684,8 +686,8 @@ mod live_fault_tests {
         let endpoint = std::env::var("MOLTEN_S3_ENDPOINT").expect("endpoint");
         let bucket = std::env::var("MOLTEN_S3_BUCKET").expect("bucket");
         let chunk_dir = tempfile::tempdir().expect("chunk root");
-        let chunk_root = crate::chunk_store::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
-        let object = crate::chunk_store::put_bytes_with_root(&chunk_root, "artifact", b"live", 4).expect("put");
+        let chunk_root = crate::blocks::CapabilityChunkRoot::open(chunk_dir.path()).expect("chunk root");
+        let object = crate::blocks::put_bytes_with_root(&chunk_root, "artifact", b"live", 4).expect("put");
         let tier_dir = tempfile::tempdir().expect("tier");
         let tier = LocalTier::open(tier_dir.path(), 4096, false).expect("tier");
         let mut client = CachedClient::connect(
@@ -764,18 +766,18 @@ pub async fn delete_chunk(
     key: &str,
     chunk_ref: &str,
     authority: Option<&ContentProtectionAuthority>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if admit_content_deletion(authority) != ContentAuthorityDecision::Admit || retention.is_protected(chunk_ref) {
-        return Err(crate::error::Failure::invalid_harness("object-storage delete denied by retention"));
+        return Err(crate::failures::Failure::invalid_harness("object-storage delete denied by retention"));
     }
     let object_ref = object_ref_from_key(key)?;
     client.delete(key, &object_ref).await
 }
 
-fn object_ref_from_key(key: &str) -> crate::error::Result<String> {
+fn object_ref_from_key(key: &str) -> crate::failures::Result<String> {
     let hex = key.rsplit('/').next().unwrap_or_default();
     if hex.len() != 64 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
-        return Err(crate::error::Failure::invalid_harness("object-storage key does not name a canonical object"));
+        return Err(crate::failures::Failure::invalid_harness("object-storage key does not name a canonical object"));
     }
     Ok(format!("blake3:{hex}"))
 }
@@ -807,7 +809,7 @@ mod retention_tests {
         let temporary = tempfile::tempdir().expect("tier");
         let tier = LocalTier::open(temporary.path(), 1024, false).expect("tier");
         let mut client = CachedClient::connect(config(format!("http://{address}")), tier).expect("client");
-        let raw = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let raw = crate::codec::content_ref_from_bytes(b"hello");
         let key = format!("objects/{}", raw.trim_start_matches("blake3:"));
         let mut retention = Retention::default();
         retention.protect("chunk-ref");
@@ -831,7 +833,7 @@ mod retention_tests {
         let temporary = tempfile::tempdir().expect("tier");
         let tier = LocalTier::open(temporary.path(), 1024, false).expect("tier");
         let mut client = CachedClient::connect(config(format!("http://{address}")), tier).expect("client");
-        let raw = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let raw = crate::codec::content_ref_from_bytes(b"hello");
         let key = format!("objects/{}", raw.trim_start_matches("blake3:"));
         client.cache_verified(b"hello").expect("cache");
         assert!(client.contains(&raw).expect("tier"));

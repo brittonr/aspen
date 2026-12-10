@@ -25,8 +25,8 @@ use super::WorldRootObservationPort;
 use super::canonical_capture_receipt;
 use super::canonical_world_commit;
 use super::denied_capture_receipt;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureShellInput {
@@ -155,7 +155,7 @@ pub fn execute_restore_plan<P: WorldRestorePort>(plan: &RestorePlan, port: &mut 
     let mut evidence_refs = Vec::with_capacity(plan.steps.len());
     for step in &plan.steps {
         let outcome = port.execute_restore_step(step).map_err(port_error)?;
-        crate::preserves_rail::validate_content_ref(&outcome.evidence_ref)?;
+        crate::codec::validate_content_ref(&outcome.evidence_ref)?;
         if outcome.step != *step {
             return Err(Failure::invalid_harness("world restore port returned evidence for a different restore step"));
         }
@@ -205,9 +205,9 @@ fn verify_root_material(
     root: &molten_core::world_commit::WorldRootRef,
     bytes: &[u8],
 ) -> std::result::Result<(), WorldCommitPortError> {
-    crate::preserves_rail::strict_canonical_decode(bytes)
+    crate::codec::strict_canonical_decode(bytes)
         .map_err(|error| WorldCommitPortError::new("root-noncanonical", error.to_string()))?;
-    let observed = crate::preserves_rail::content_ref_from_bytes(bytes);
+    let observed = crate::codec::content_ref_from_bytes(bytes);
     if observed != root.as_str() {
         return Err(WorldCommitPortError::new(
             "root-identity-mismatch",

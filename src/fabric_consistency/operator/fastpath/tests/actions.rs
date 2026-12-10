@@ -14,7 +14,7 @@ struct RecordingEffects {
 }
 
 impl super::super::FastPathOperatorEffects for RecordingEffects {
-    fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String> {
+    fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
         self.rollbacks.push(rollback.clone());
         Ok(super::test_ref(&format!("rollback-{}", self.rollbacks.len())))
     }
@@ -73,7 +73,7 @@ fn enable_dry_runs_only_for_an_admitted_active_loopback_harness() {
     assert_eq!(execution.status, Status::DryRun);
     assert_eq!(execution.effect_ref, None);
     assert_eq!(execution.plan_ref, preflight.preflight_ref);
-    crate::preserves_rail::validate_content_ref(&execution.execution_ref).expect("execution ref");
+    crate::codec::validate_content_ref(&execution.execution_ref).expect("execution ref");
 
     for (selection, admission, is_active, dry_run, denial) in [
         (Selection::ExperimentalLoopbackHarness, Admission::Admitted, true, false, Denial::ApplyWithheld),

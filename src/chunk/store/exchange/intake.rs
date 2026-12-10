@@ -5,7 +5,7 @@ pub(super) fn claim_manifest(
     dest_root: &crate::blocks::CapabilityChunkRoot,
     ticket: &str,
     expected_manifest_ref: Option<&str>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let advertised_manifest_ref = match ticket.strip_prefix("iroh-local-chunk:") {
         Some(manifest_ref) => manifest_ref,
         None => {
@@ -17,7 +17,7 @@ pub(super) fn claim_manifest(
                 vec![("ticket-shape", "fail"), ("deny-unsupported-ticket", "pass")],
             );
             crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "unsupported Iroh chunk ticket; expected iroh-local-chunk:<manifest-ref>",
             ));
         }
@@ -34,7 +34,7 @@ pub(super) fn claim_manifest(
             vec![("ticket-manifest-binding", "fail"), ("deny-wrong-manifest", "pass")],
         );
         crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     Ok(advertised_manifest_ref.to_string())
 }
@@ -43,7 +43,7 @@ pub(super) fn loaded_ticket(
     iroh_root: &crate::blocks::CapabilityChunkRoot,
     dest_root: &crate::blocks::CapabilityChunkRoot,
     advertised_manifest_ref: &str,
-) -> crate::error::Result<crate::blocks::exchange::token::IrohChunkTicket> {
+) -> crate::failures::Result<crate::blocks::exchange::token::IrohChunkTicket> {
     let ticket_value = match crate::blocks::exchange::token::read_iroh_ticket(iroh_root, advertised_manifest_ref) {
         Ok(ticket_value) => ticket_value,
         Err(error) => {
@@ -88,7 +88,7 @@ pub(super) fn loaded_ticket(
             vec![("ticket-manifest-binding", "fail"), ("deny-wrong-manifest", "pass")],
         );
         crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     Ok(parsed_ticket)
 }
@@ -97,7 +97,7 @@ pub(super) fn received_manifest(
     iroh_root: &crate::blocks::CapabilityChunkRoot,
     dest_root: &crate::blocks::CapabilityChunkRoot,
     parsed_ticket: &crate::blocks::exchange::token::IrohChunkTicket,
-) -> crate::error::Result<crate::blocks::ChunkManifest> {
+) -> crate::failures::Result<crate::blocks::ChunkManifest> {
     let manifest_bytes =
         match crate::blocks::exchange::token::read_iroh_blob(iroh_root, &parsed_ticket.manifest_blob_ref) {
             Ok(bytes) => bytes,
@@ -129,10 +129,10 @@ pub(super) fn received_manifest(
             ],
         );
         crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
-    let manifest_value = crate::preserves_rail::parse_canonical_bytes(&manifest_bytes)?;
-    let manifest_ref = crate::preserves_rail::canonical_hash(&manifest_value)?;
+    let manifest_value = crate::codec::parse_canonical_bytes(&manifest_bytes)?;
+    let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
     if manifest_ref != parsed_ticket.manifest_ref {
         let message = format!("Iroh manifest blob hashes to {manifest_ref}, expected {}", parsed_ticket.manifest_ref);
         let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
@@ -146,7 +146,7 @@ pub(super) fn received_manifest(
             ],
         );
         crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     crate::blocks::layout::write_immutable_bytes(
         &crate::blocks::layout::ImmutableWrite {
@@ -156,7 +156,7 @@ pub(super) fn received_manifest(
             bytes: &manifest_bytes,
             expected_ref: &manifest_ref,
         },
-        crate::preserves_rail::parse_canonical_bytes,
+        crate::codec::parse_canonical_bytes,
     )?;
     crate::blocks::parse_manifest_value(&manifest_value, Some(&manifest_ref))
 }
@@ -173,7 +173,7 @@ fn require_part(
     manifest: &crate::blocks::ChunkManifest,
     refs: &[String],
     part_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if parts.contains_key(part_ref) {
         return Ok(());
     }
@@ -186,7 +186,7 @@ fn require_part(
         vec![("ticket-chunk-map", "fail"), ("deny-incomplete-ticket", "pass")],
     );
     crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-    Err(crate::error::Failure::invalid_harness(message))
+    Err(crate::failures::Failure::invalid_harness(message))
 }
 
 fn available_ref(
@@ -195,7 +195,7 @@ fn available_ref(
     refs: &[String],
     part: &crate::blocks::ChunkRef,
     part_size: usize,
-) -> crate::error::Result<Option<String>> {
+) -> crate::failures::Result<Option<String>> {
     if crate::blocks::layout::needs_chunk_copy(dest_root, part)? {
         return Ok(None);
     }
@@ -224,7 +224,7 @@ pub(super) fn plan_incoming(
     refs: &[String],
     parts: &std::collections::BTreeMap<String, crate::blocks::exchange::token::IrohChunkBlob>,
     part_size: usize,
-) -> crate::error::Result<crate::blocks::exchange::mirror::Scan> {
+) -> crate::failures::Result<crate::blocks::exchange::mirror::Scan> {
     let mut missing_before = Vec::new();
     let mut already_available = Vec::new();
     for part in &manifest.chunks {
@@ -254,20 +254,20 @@ pub(super) fn plan_incoming(
 pub(super) fn part_for<'a>(
     manifest: &'a crate::blocks::ChunkManifest,
     part_ref: &str,
-) -> crate::error::Result<&'a crate::blocks::ChunkRef> {
+) -> crate::failures::Result<&'a crate::blocks::ChunkRef> {
     manifest
         .chunks
         .iter()
         .find(|candidate| candidate.chunk_ref == part_ref)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("manifest missing expected chunk {part_ref}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("manifest missing expected chunk {part_ref}")))
 }
 
 pub(super) fn blob_for<'a>(
     parts: &'a std::collections::BTreeMap<String, crate::blocks::exchange::token::IrohChunkBlob>,
     part_ref: &str,
-) -> crate::error::Result<&'a crate::blocks::exchange::token::IrohChunkBlob> {
+) -> crate::failures::Result<&'a crate::blocks::exchange::token::IrohChunkBlob> {
     parts.get(part_ref).ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("Iroh ticket lacks blob mapping for chunk {part_ref}"))
+        crate::failures::Failure::invalid_harness(format!("Iroh ticket lacks blob mapping for chunk {part_ref}"))
     })
 }
 
@@ -277,7 +277,7 @@ pub(super) fn require_blob_len(
     refs: &[String],
     part: &crate::blocks::ChunkRef,
     blob: &crate::blocks::exchange::token::IrohChunkBlob,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if blob.length == part.length {
         return Ok(());
     }
@@ -293,5 +293,5 @@ pub(super) fn require_blob_len(
         vec![("ticket-chunk-map", "fail"), ("deny-incomplete-ticket", "pass")],
     );
     crate::blocks::registry::receipt(dest_root, &receipt_value)?;
-    Err(crate::error::Failure::invalid_harness(message))
+    Err(crate::failures::Failure::invalid_harness(message))
 }

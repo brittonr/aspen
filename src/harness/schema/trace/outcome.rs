@@ -17,27 +17,27 @@ pub struct ReportValueInput<'a> {
 pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
     let executor_preflights = match super::readiness::executor_preflights_value(input.suite) {
         Ok(value) => value,
-        Err(error) => crate::preserves_rail::record("executor-preflights-invalid-v1", vec![
-            crate::preserves_rail::string(crate::preserves_rail::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
-            crate::preserves_rail::record("error", vec![crate::preserves_rail::string(error.to_string())]),
+        Err(error) => crate::codec::record("executor-preflights-invalid-v1", vec![
+            crate::codec::string(crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
+            crate::codec::record("error", vec![crate::codec::string(error.to_string())]),
         ]),
     };
-    crate::preserves_rail::record("harness-report-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_REPORT_SCHEMA),
-        crate::preserves_rail::string("pass"),
-        crate::preserves_rail::string("deterministic"),
-        crate::preserves_rail::string("local-deterministic"),
-        crate::preserves_rail::string(crate::preserves_rail::HASH_ALGORITHM),
-        crate::preserves_rail::string(input.suite_ref),
-        crate::preserves_rail::string(input.initial_state_hash),
-        crate::preserves_rail::string(input.final_state_hash),
+    crate::codec::record("harness-report-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_REPORT_SCHEMA),
+        crate::codec::string("pass"),
+        crate::codec::string("deterministic"),
+        crate::codec::string("local-deterministic"),
+        crate::codec::string(crate::codec::HASH_ALGORITHM),
+        crate::codec::string(input.suite_ref),
+        crate::codec::string(input.initial_state_hash),
+        crate::codec::string(input.final_state_hash),
         input.suite.source_value.clone(),
         input.policy_gate,
         input.capability_gate,
         input.budget_gate,
         super::roster::actor_registry_value(&input.suite.actors),
         executor_preflights,
-        crate::preserves_rail::sequence(input.observations),
+        crate::codec::sequence(input.observations),
         super::tape::effect_log_value(&input.effect_log),
         super::allowance::budget_value(input.budget, input.usage),
     ])
@@ -45,76 +45,72 @@ pub fn report_value(input: ReportValueInput<'_>) -> preserves::IOValue {
 
 pub fn failure_value(
     phase: &str,
-    error: &crate::error::Failure,
+    error: &crate::failures::Failure,
     mut diagnostics: Vec<preserves::IOValue>,
 ) -> preserves::IOValue {
     diagnostics.extend(error_diagnostics(error));
-    crate::preserves_rail::record("harness-failure-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_FAILURE_SCHEMA),
-        crate::preserves_rail::record("phase", vec![crate::preserves_rail::string(phase)]),
-        crate::preserves_rail::record("kind", vec![crate::preserves_rail::string(error_kind(error))]),
-        crate::preserves_rail::record("message", vec![crate::preserves_rail::string(error.to_string())]),
-        crate::preserves_rail::sequence(diagnostics),
+    crate::codec::record("harness-failure-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_FAILURE_SCHEMA),
+        crate::codec::record("phase", vec![crate::codec::string(phase)]),
+        crate::codec::record("kind", vec![crate::codec::string(error_kind(error))]),
+        crate::codec::record("message", vec![crate::codec::string(error.to_string())]),
+        crate::codec::sequence(diagnostics),
     ])
 }
 
 pub fn suite_failure_value(
     phase: &str,
-    error: &crate::error::Failure,
+    error: &crate::failures::Failure,
     suite_value: &preserves::IOValue,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     Ok(failure_value(phase, error, vec![
-        crate::preserves_rail::record("suite-ref", vec![crate::preserves_rail::string(
-            crate::preserves_rail::canonical_hash(suite_value)?,
-        )]),
-        crate::preserves_rail::record("suite", vec![suite_value.clone()]),
+        crate::codec::record("suite-ref", vec![crate::codec::string(crate::codec::canonical_hash(suite_value)?)]),
+        crate::codec::record("suite", vec![suite_value.clone()]),
     ]))
 }
 
 pub fn report_failure_value(
     phase: &str,
-    error: &crate::error::Failure,
+    error: &crate::failures::Failure,
     report_value: &preserves::IOValue,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     Ok(failure_value(phase, error, vec![
-        crate::preserves_rail::record("report-ref", vec![crate::preserves_rail::string(
-            crate::preserves_rail::canonical_hash(report_value)?,
-        )]),
-        crate::preserves_rail::record("report", vec![report_value.clone()]),
+        crate::codec::record("report-ref", vec![crate::codec::string(crate::codec::canonical_hash(report_value)?)]),
+        crate::codec::record("report", vec![report_value.clone()]),
     ]))
 }
 
-pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::error::Result<super::model::Failure> {
+pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::failures::Result<super::model::Failure> {
     let failure = super::fields::simple_record(failure_value, "harness-failure-v1", 5)?;
     let schema = super::fields::required_string(&failure[0], "failure schema")?;
-    if schema != crate::preserves_rail::HARNESS_FAILURE_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::HARNESS_FAILURE_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported failure schema {schema}; expected {}",
-            crate::preserves_rail::HARNESS_FAILURE_SCHEMA
+            crate::codec::HARNESS_FAILURE_SCHEMA
         )));
     }
-    let phase_value = crate::preserves_rail::value_to_iovalue(&failure[1]);
+    let phase_value = crate::codec::value_to_iovalue(&failure[1]);
     let phase_record = super::fields::simple_record(&phase_value, "phase", 1)?;
     let phase = super::fields::required_string(&phase_record[0], "failure phase")?;
     if !matches!(phase.as_str(), "preflight" | "execute" | "replay" | "validate" | "export" | "verify" | "unpack") {
-        return Err(crate::error::Failure::invalid_harness(format!("unsupported failure phase {phase}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("unsupported failure phase {phase}")));
     }
-    let kind_value = crate::preserves_rail::value_to_iovalue(&failure[2]);
+    let kind_value = crate::codec::value_to_iovalue(&failure[2]);
     let kind_record = super::fields::simple_record(&kind_value, "kind", 1)?;
     let kind = super::fields::required_string(&kind_record[0], "failure kind")?;
     if kind.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("failure kind must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("failure kind must not be empty"));
     }
-    let message_value = crate::preserves_rail::value_to_iovalue(&failure[3]);
+    let message_value = crate::codec::value_to_iovalue(&failure[3]);
     let message_record = super::fields::simple_record(&message_value, "message", 1)?;
     let message = super::fields::required_string(&message_record[0], "failure message")?;
     let diagnostic_values = super::fields::required_sequence(&failure[4], "failure diagnostics")?;
     let mut diagnostics = Vec::with_capacity(diagnostic_values.len());
     for diagnostic in diagnostic_values.iter() {
-        diagnostics.push(crate::preserves_rail::value_to_iovalue(&diagnostic));
+        diagnostics.push(crate::codec::value_to_iovalue(&diagnostic));
     }
     Ok(super::model::Failure {
-        failure_ref: crate::preserves_rail::canonical_hash(failure_value)?,
+        failure_ref: crate::codec::canonical_hash(failure_value)?,
         phase,
         kind,
         message,
@@ -122,7 +118,7 @@ pub fn parse_failure(failure_value: &preserves::IOValue) -> crate::error::Result
     })
 }
 
-pub fn failure_summary(failure_value: &preserves::IOValue) -> crate::error::Result<String> {
+pub fn failure_summary(failure_value: &preserves::IOValue) -> crate::failures::Result<String> {
     let failure = parse_failure(failure_value)?;
     Ok(format!(
         "failure {}\nstatus=fail\nphase={}\nkind={}\nmessage={}\ndiagnostics={}",
@@ -134,45 +130,41 @@ pub fn failure_summary(failure_value: &preserves::IOValue) -> crate::error::Resu
     ))
 }
 
-fn error_kind(error: &crate::error::Failure) -> String {
+fn error_kind(error: &crate::failures::Failure) -> String {
     match error {
-        crate::error::Failure::Io(_) => "io".to_string(),
-        crate::error::Failure::NodeStateWriteOpenDenied { .. }
-        | crate::error::Failure::NodeStatusHealthOpenDenied { .. } => {
-            crate::error::FailureClass::StorageFailure.code().to_string()
+        crate::failures::Failure::Io(_) => "io".to_string(),
+        crate::failures::Failure::NodeStateWriteOpenDenied { .. }
+        | crate::failures::Failure::NodeStatusHealthOpenDenied { .. } => {
+            crate::failures::FailureClass::StorageFailure.code().to_string()
         }
-        crate::error::Failure::Preserves(_) => "preserves".to_string(),
-        crate::error::Failure::InvalidHarness(_) => "invalid-harness".to_string(),
-        crate::error::Failure::Classified { class, .. } => class.code().to_string(),
-        crate::error::Failure::HarnessDivergence(divergence) => divergence.kind.clone(),
+        crate::failures::Failure::Preserves(_) => "preserves".to_string(),
+        crate::failures::Failure::InvalidHarness(_) => "invalid-harness".to_string(),
+        crate::failures::Failure::Classified { class, .. } => class.code().to_string(),
+        crate::failures::Failure::HarnessDivergence(divergence) => divergence.kind.clone(),
     }
 }
 
-fn error_diagnostics(error: &crate::error::Failure) -> Vec<preserves::IOValue> {
+fn error_diagnostics(error: &crate::failures::Failure) -> Vec<preserves::IOValue> {
     match error {
-        crate::error::Failure::HarnessDivergence(divergence) => {
+        crate::failures::Failure::HarnessDivergence(divergence) => {
             let mut diagnostics = Vec::new();
             if let Some(step) = divergence.step {
-                diagnostics.push(crate::preserves_rail::record("step", vec![crate::preserves_rail::u64_value(step)]));
+                diagnostics.push(crate::codec::record("step", vec![crate::codec::u64_value(step)]));
             }
-            diagnostics.push(crate::preserves_rail::record("expected", vec![crate::preserves_rail::string(
-                &divergence.expected,
-            )]));
-            diagnostics
-                .push(crate::preserves_rail::record("actual", vec![crate::preserves_rail::string(&divergence.actual)]));
-            diagnostics
-                .push(crate::preserves_rail::record("detail", vec![crate::preserves_rail::string(&divergence.detail)]));
+            diagnostics.push(crate::codec::record("expected", vec![crate::codec::string(&divergence.expected)]));
+            diagnostics.push(crate::codec::record("actual", vec![crate::codec::string(&divergence.actual)]));
+            diagnostics.push(crate::codec::record("detail", vec![crate::codec::string(&divergence.detail)]));
             diagnostics
         }
-        crate::error::Failure::NodeStateWriteOpenDenied { path, errno }
-        | crate::error::Failure::NodeStatusHealthOpenDenied { path, errno, .. } => vec![
-            crate::preserves_rail::record("path", vec![crate::preserves_rail::string(path)]),
-            crate::preserves_rail::record("errno", vec![crate::preserves_rail::string(errno.to_string())]),
-            crate::preserves_rail::record("phase", vec![crate::preserves_rail::string("open-before-write")]),
+        crate::failures::Failure::NodeStateWriteOpenDenied { path, errno }
+        | crate::failures::Failure::NodeStatusHealthOpenDenied { path, errno, .. } => vec![
+            crate::codec::record("path", vec![crate::codec::string(path)]),
+            crate::codec::record("errno", vec![crate::codec::string(errno.to_string())]),
+            crate::codec::record("phase", vec![crate::codec::string("open-before-write")]),
         ],
-        crate::error::Failure::Io(_)
-        | crate::error::Failure::Preserves(_)
-        | crate::error::Failure::InvalidHarness(_)
-        | crate::error::Failure::Classified { .. } => Vec::new(),
+        crate::failures::Failure::Io(_)
+        | crate::failures::Failure::Preserves(_)
+        | crate::failures::Failure::InvalidHarness(_)
+        | crate::failures::Failure::Classified { .. } => Vec::new(),
     }
 }

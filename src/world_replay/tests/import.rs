@@ -113,7 +113,7 @@ fn canonical_records_are_stable_and_import_receipts_reject_authority_claims() {
     let second = canonical_world_transition_trace(&fixture.request.trace).expect("stable trace record");
     assert_eq!(first.record_ref, second.record_ref);
     assert_eq!(first.bytes, second.bytes);
-    crate::preserves_rail::strict_canonical_decode(&first.bytes).expect("strict canonical trace");
+    crate::codec::strict_canonical_decode(&first.bytes).expect("strict canonical trace");
 
     let error = canonicalize_world_replay_import_receipt(WorldReplayImportReceipt {
         schema: WORLD_REPLAY_IMPORT_RECEIPT_SCHEMA.to_string(),

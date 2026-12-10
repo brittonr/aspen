@@ -88,7 +88,7 @@ pub(super) fn check_target_selection(
 }
 
 pub(super) fn check_target_selection_with_root(
-    input: SelectionInput<'_, crate::artifacts::CapabilityArtifactRoot>,
+    input: SelectionInput<'_, crate::objects::CapabilityArtifactRoot>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     checks: &mut impl crate::bounded::VecSink<(&'static str, &'static str)>,
 ) -> super::Result<()> {
@@ -96,7 +96,7 @@ pub(super) fn check_target_selection_with_root(
 }
 
 /// The closure refs of a target closure that lacks no ref.
-fn complete_closure_refs(closure: crate::artifacts::ArtifactClosure) -> super::Result<Vec<String>> {
+fn complete_closure_refs(closure: crate::objects::ArtifactClosure) -> super::Result<Vec<String>> {
     if !closure.missing_refs.is_empty() {
         return Err(super::MoltenError::invalid_harness(format!(
             "job execution target closure missing refs: {}",
@@ -113,15 +113,15 @@ fn recompute_execution_closure(
 ) -> super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::OrderedSet<_>>();
     let roots = super::readiness::admission_roots(target_registry, dag, &selected)?;
-    complete_closure_refs(crate::artifacts::dependency_closure(target_registry, &roots)?)
+    complete_closure_refs(crate::objects::dependency_closure(target_registry, &roots)?)
 }
 
 fn recompute_execution_closure_with_root(
-    target_registry: &crate::artifacts::CapabilityArtifactRoot,
+    target_registry: &crate::objects::CapabilityArtifactRoot,
     dag: &super::JobDag,
     stage_order: &[String],
 ) -> super::Result<Vec<String>> {
     let selected = stage_order.iter().cloned().collect::<super::OrderedSet<_>>();
     let roots = super::readiness::admission_roots_with_root(target_registry, dag, &selected)?;
-    complete_closure_refs(crate::artifacts::dependency_closure_with_root(target_registry, &roots)?)
+    complete_closure_refs(crate::objects::dependency_closure_with_root(target_registry, &roots)?)
 }

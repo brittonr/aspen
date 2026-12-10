@@ -189,7 +189,7 @@ impl Scenario {
         self.definition().capability == HARNESS
     }
 
-    pub fn parse(value: &str) -> crate::error::Result<Self> {
+    pub fn parse(value: &str) -> crate::failures::Result<Self> {
         Self::ALL
             .into_iter()
             .find(|scenario| scenario.id() == value)
@@ -232,22 +232,22 @@ pub struct Validated {
     pub canonical_decision: &'static str,
 }
 
-pub fn adapter_ref(capability: &NativeProducer) -> crate::error::Result<String> {
+pub fn adapter_ref(capability: &NativeProducer) -> crate::failures::Result<String> {
     let label = if *capability == HARNESS {
         "capability-harness-adapter-v1"
     } else {
         "capability-product-adapter-v1"
     };
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![
-        crate::preserves_rail::string(capability.adapter),
-        crate::preserves_rail::string(capability.adapter_scope),
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![
+        crate::codec::string(capability.adapter),
+        crate::codec::string(capability.adapter_scope),
     ]))
 }
 
 pub(super) fn subject(
     binding: &crate::core_api::startup_binding::Binding,
     capability: &NativeProducer,
-) -> crate::error::Result<Subject> {
+) -> crate::failures::Result<Subject> {
     Ok(Subject {
         source_ref: binding.source_ref.clone(),
         build_ref: binding.executable_ref.clone(),
@@ -262,7 +262,7 @@ pub(super) fn subject(
 
 pub(super) fn subjects(
     binding: &crate::core_api::startup_binding::Binding,
-) -> crate::error::Result<std::collections::BTreeMap<String, Subject>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, Subject>> {
     CAPABILITIES
         .iter()
         .map(|capability| Ok((capability.id.to_string(), subject(binding, capability)?)))

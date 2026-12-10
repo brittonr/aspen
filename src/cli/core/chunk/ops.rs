@@ -4,7 +4,7 @@ mod metadata;
 mod object;
 
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: super::Top) -> Outcome<()> {
     match command {
@@ -29,19 +29,19 @@ pub(super) fn run(command: super::Top) -> Outcome<()> {
 }
 
 fn read_bytes(path: &std::path::Path) -> Outcome<Vec<u8>> {
-    std::fs::read(path).map_err(molten::error::Failure::from)
+    std::fs::read(path).map_err(molten::failures::Failure::from)
 }
 
 fn write_bytes(path: &std::path::Path, bytes: &[u8]) -> Outcome<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
     }
-    std::fs::write(path, bytes).map_err(molten::error::Failure::from)
+    std::fs::write(path, bytes).map_err(molten::failures::Failure::from)
 }
 
 fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &preserves::IOValue) -> Outcome<()> {
-    let receipt_text = molten::preserves_rail::to_text(receipt)?;
-    let receipt_ref = molten::preserves_rail::canonical_hash(receipt)?;
+    let receipt_text = molten::codec::to_text(receipt)?;
+    let receipt_ref = molten::codec::canonical_hash(receipt)?;
     if let Some(path) = path {
         super::io::write_file(path, &receipt_text)?;
         println!("{label} {receipt_ref} written to {}", path.display());
@@ -53,7 +53,7 @@ fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &preserves:
 }
 
 fn wrong_handler(name: &'static str) -> Outcome<()> {
-    Err(molten::error::Failure::invalid_harness(format!(
+    Err(molten::failures::Failure::invalid_harness(format!(
         "chunk {name} handler received a mismatched command"
     )))
 }

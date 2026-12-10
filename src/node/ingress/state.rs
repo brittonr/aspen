@@ -8,17 +8,17 @@ pub(super) fn metadata(phase: PublicationPhase) -> preserves::IOValue {
         PublicationPhase::Dispatching => "dispatching",
         PublicationPhase::Dispatched => "dispatched",
     };
-    crate::preserves_rail::record("node-ingress-publication-v1", vec![
-        crate::preserves_rail::string("molten.node.ingress-publication.v1"),
-        crate::preserves_rail::record("phase", vec![crate::preserves_rail::string(phase)]),
+    crate::codec::record("node-ingress-publication-v1", vec![
+        crate::codec::string("molten.node.ingress-publication.v1"),
+        crate::codec::record("phase", vec![crate::codec::string(phase)]),
     ])
 }
 
-pub(super) fn phase(intent: &crate::delivery_idempotency::PublicationIntent) -> crate::error::Result<PublicationPhase> {
+pub(super) fn phase(intent: &crate::dedupe::PublicationIntent) -> crate::failures::Result<PublicationPhase> {
     let fields = intent
         .metadata
         .collect_simple_record("node-ingress-publication-v1", Some(2))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected node ingress publication state"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected node ingress publication state"))?;
     super::super::guards::require_schema(
         &fields[0],
         "molten.node.ingress-publication.v1",
@@ -30,15 +30,15 @@ pub(super) fn phase(intent: &crate::delivery_idempotency::PublicationIntent) -> 
         "published" => Ok(PublicationPhase::Published),
         "dispatching" => Ok(PublicationPhase::Dispatching),
         "dispatched" => Ok(PublicationPhase::Dispatched),
-        _ => Err(crate::error::Failure::invalid_harness("unsupported node ingress publication phase")),
+        _ => Err(crate::failures::Failure::invalid_harness("unsupported node ingress publication phase")),
     }
 }
 
 pub(super) fn transition(
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
-    intent: &mut Option<crate::delivery_idempotency::PublicationIntent>,
+    store: &mut crate::dedupe::PublicationStore<'_>,
+    intent: &mut Option<crate::dedupe::PublicationIntent>,
     next: PublicationPhase,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(intent) = intent
         && phase(intent)? != next
     {
@@ -51,14 +51,14 @@ pub(super) fn transition(
 
 pub(super) fn decide(
     envelope: &ControlIngressEnvelope,
-    store: &crate::delivery_idempotency::PublicationStore<'_>,
-    intent: Option<&crate::delivery_idempotency::PublicationIntent>,
+    store: &crate::dedupe::PublicationStore<'_>,
+    intent: Option<&crate::dedupe::PublicationIntent>,
     evidence: &observations::Evidence,
     dedup: DedupObservation,
-) -> crate::error::Result<PublicationDecision> {
+) -> crate::failures::Result<PublicationDecision> {
     let intent = intent
         .map(|intent| {
-            Ok::<_, crate::error::Failure>(PublicationIntentObservation {
+            Ok::<_, crate::failures::Failure>(PublicationIntentObservation {
                 operation_ref: &intent.operation_ref,
                 request_ref: &intent.payload_ref,
                 phase: phase(intent)?,

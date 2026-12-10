@@ -86,10 +86,10 @@ fn cli_ci_run_receipt_binds_nextest_metadata_and_junit_view() -> CliResult<()> {
     assert!(receipt_text.contains("<skipped 0>"));
     // The checked-in evidence-matrix row binds exactly this canonical receipt
     // and the content refs of the inputs this test wrote.
-    let receipt_ref = molten::preserves_rail::canonical_hash(&molten::preserves_rail::parse_text(&receipt_text)?)?;
+    let receipt_ref = molten::codec::canonical_hash(&molten::codec::parse_text(&receipt_text)?)?;
     let mut artifact_refs = [&nextest_config, &cargo_metadata, &binaries_metadata, &junit]
         .into_iter()
-        .map(|path| Ok(molten::preserves_rail::content_ref_from_bytes(&std::fs::read(path)?)))
+        .map(|path| Ok(molten::codec::content_ref_from_bytes(&std::fs::read(path)?)))
         .collect::<CliResult<Vec<_>>>()?;
     artifact_refs.sort();
     assert_evidence_matrix_row(
@@ -148,7 +148,7 @@ fn cli_evidence_qualify_peer_starts_a_transport_listener_peer() -> CliResult<()>
     let handoff = std::fs::read(&endpoint);
     child.kill()?;
     child.wait()?;
-    let handoff = molten::preserves_rail::strict_canonical_decode(&handoff?)?.value;
+    let handoff = molten::codec::strict_canonical_decode(&handoff?)?.value;
     let parsed = molten::fabric_transport::parse_endpoint(&handoff)?;
     assert!(parsed.descriptor.public_endpoint_identity.starts_with("iroh:"));
     assert_eq!(parsed.descriptor.profile_id, "iroh-cross-process-v1");

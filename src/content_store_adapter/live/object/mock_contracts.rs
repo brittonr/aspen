@@ -48,7 +48,7 @@ async fn put_faults_use_shared_terminal_classifier() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("listener");
         let endpoint = format!("http://{}", listener.local_addr().expect("address"));
         let response = response.to_vec();
-        let fixture_ref = crate::preserves_rail::content_ref_from_bytes(&response);
+        let fixture_ref = crate::codec::content_ref_from_bytes(&response);
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.expect("accept");
             let mut buffer = [0; 4096];
@@ -76,15 +76,15 @@ async fn put_faults_use_shared_terminal_classifier() {
         if expected != ContentTerminal::Durable {
             assert_eq!(client.local_tier_bytes(), 0);
         }
-        let value = crate::preserves_rail::record("content-store-mock-put-parity-v1", vec![
-            crate::preserves_rail::string(&fixture_ref),
-            crate::preserves_rail::string(
+        let value = crate::codec::record("content-store-mock-put-parity-v1", vec![
+            crate::codec::string(&fixture_ref),
+            crate::codec::string(
                 bind_command(&profile, &publication.manifest, &command, 0, 0).expect("command digest").artifact_ref,
             ),
-            crate::preserves_rail::string(&result.state.artifact_ref),
-            crate::preserves_rail::string(result.state.artifact.terminal.as_str()),
-            crate::preserves_rail::u64_value(client.local_tier_bytes()),
-            crate::preserves_rail::string("http-mock-not-live-provider-or-multipart-wire-evidence"),
+            crate::codec::string(&result.state.artifact_ref),
+            crate::codec::string(result.state.artifact.terminal.as_str()),
+            crate::codec::u64_value(client.local_tier_bytes()),
+            crate::codec::string("http-mock-not-live-provider-or-multipart-wire-evidence"),
         ]);
         retain_receipt(&format!("mock-put-{}.preserves", result.state.artifact.terminal.as_str()), &value);
         server.await.expect("server");
@@ -134,13 +134,13 @@ async fn put_timeout_remains_uncertain_without_local_growth() {
     assert_eq!(result.state.artifact.failure, Some(ContentFailure::Timeout));
     assert!(result.verified_chunks.is_empty());
     assert_eq!(client.local_tier_bytes(), 0);
-    let value = crate::preserves_rail::record("content-store-mock-put-timeout-v1", vec![
-        crate::preserves_rail::string(&result.state.artifact_ref),
-        crate::preserves_rail::string(
+    let value = crate::codec::record("content-store-mock-put-timeout-v1", vec![
+        crate::codec::string(&result.state.artifact_ref),
+        crate::codec::string(
             bind_command(&profile, &publication.manifest, &command, 0, 0).expect("command digest").artifact_ref,
         ),
-        crate::preserves_rail::u64_value(20),
-        crate::preserves_rail::string("timeout-uncertain-no-implicit-retry"),
+        crate::codec::u64_value(20),
+        crate::codec::string("timeout-uncertain-no-implicit-retry"),
     ]);
     retain_receipt("mock-put-timeout.preserves", &value);
     server.await.expect("server");

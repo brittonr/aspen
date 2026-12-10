@@ -1,6 +1,6 @@
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type PackedValue = molten_preserves_core::model::PackedValue;
-pub(super) type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+pub(super) type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_BLOB;
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_DATASPACE;
@@ -63,11 +63,11 @@ pub(super) fn kernel<T>(result: molten_capability_authority_core::denial::Result
 }
 
 pub(super) fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::preserves_rail::packed_from_iovalue(value)
+    crate::codec::packed_from_iovalue(value)
 }
 
 pub(super) fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::preserves_rail::iovalue_from_packed(value)
+    crate::codec::iovalue_from_packed(value)
 }
 
 /// Builds a record in the kernel and hands it to `IOValue` callers.

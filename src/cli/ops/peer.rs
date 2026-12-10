@@ -1,4 +1,4 @@
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 type FilePath = std::path::PathBuf;
 
 const CLI_TICK: u64 = 1;
@@ -41,17 +41,17 @@ pub(crate) enum Command {
 
 pub(crate) fn run(command: Command) -> Outcome<()> {
     match command {
-        Command::InviteCreate { peer, out } => write_transition(peer, molten::peer_bootstrap::StateKind::Invited, out),
-        Command::InviteAccept { peer, out } => write_transition(peer, molten::peer_bootstrap::StateKind::Admitted, out),
-        Command::Connect { peer, out } => write_transition(peer, molten::peer_bootstrap::StateKind::Connected, out),
+        Command::InviteCreate { peer, out } => write_transition(peer, molten::peering::StateKind::Invited, out),
+        Command::InviteAccept { peer, out } => write_transition(peer, molten::peering::StateKind::Admitted, out),
+        Command::Connect { peer, out } => write_transition(peer, molten::peering::StateKind::Connected, out),
         Command::Status { peer } => {
-            let session = base_record(&peer, molten::peer_bootstrap::StateKind::Discovered)?;
+            let session = base_record(&peer, molten::peering::StateKind::Discovered)?;
             println!("peer status peer={} state={} session={}", peer, session.state.as_str(), session.session_ref);
             Ok(())
         }
-        Command::Revoke { peer, out } => write_transition(peer, molten::peer_bootstrap::StateKind::Revoked, out),
+        Command::Revoke { peer, out } => write_transition(peer, molten::peering::StateKind::Revoked, out),
         Command::Diagnose { peer } => {
-            let denial = molten::peer_bootstrap::record_as_authority_denial(&synthetic_ref(&peer)?, "diagnose")?;
+            let denial = molten::peering::record_as_authority_denial(&synthetic_ref(&peer)?, "diagnose")?;
             println!(
                 "peer diagnose peer={} decision={} diagnostics={}",
                 peer,
@@ -63,11 +63,11 @@ pub(crate) fn run(command: Command) -> Outcome<()> {
     }
 }
 
-fn write_transition(peer: String, target: molten::peer_bootstrap::StateKind, out: FilePath) -> Outcome<()> {
+fn write_transition(peer: String, target: molten::peering::StateKind, out: FilePath) -> Outcome<()> {
     let authority_ref = synthetic_ref("authority")?;
     let bootstrap_ref = synthetic_ref("bootstrap")?;
     let prior = base_record(&peer, prior_state(target))?;
-    let receipt = molten::peer_bootstrap::apply_transition(&molten::peer_bootstrap::TransitionInput {
+    let receipt = molten::peering::apply_transition(&molten::peering::TransitionInput {
         prior,
         event: event_for_target(target),
         target,
@@ -78,7 +78,7 @@ fn write_transition(peer: String, target: molten::peer_bootstrap::StateKind, out
         required_recovery_ref: None,
         revocation_ref: revocation_for_target(target, authority_ref),
     })?;
-    std::fs::write(&out, molten::preserves_rail::to_text(&receipt.value)?)?;
+    std::fs::write(&out, molten::codec::to_text(&receipt.value)?)?;
     println!(
         "peer transition peer={} target={} decision={} receipt={} out={}",
         peer,
@@ -90,38 +90,38 @@ fn write_transition(peer: String, target: molten::peer_bootstrap::StateKind, out
     Ok(())
 }
 
-fn event_for_target(target: molten::peer_bootstrap::StateKind) -> molten::peer_bootstrap::EventKind {
+fn event_for_target(target: molten::peering::StateKind) -> molten::peering::EventKind {
     match target {
-        molten::peer_bootstrap::StateKind::Invited => molten::peer_bootstrap::EventKind::Invite,
-        molten::peer_bootstrap::StateKind::Admitted => molten::peer_bootstrap::EventKind::Admit,
-        molten::peer_bootstrap::StateKind::Connected => molten::peer_bootstrap::EventKind::Connect,
-        molten::peer_bootstrap::StateKind::Revoked => molten::peer_bootstrap::EventKind::Revoke,
-        molten::peer_bootstrap::StateKind::Expired => molten::peer_bootstrap::EventKind::Expire,
-        molten::peer_bootstrap::StateKind::Quarantined => molten::peer_bootstrap::EventKind::Quarantine,
-        _ => molten::peer_bootstrap::EventKind::Recover,
+        molten::peering::StateKind::Invited => molten::peering::EventKind::Invite,
+        molten::peering::StateKind::Admitted => molten::peering::EventKind::Admit,
+        molten::peering::StateKind::Connected => molten::peering::EventKind::Connect,
+        molten::peering::StateKind::Revoked => molten::peering::EventKind::Revoke,
+        molten::peering::StateKind::Expired => molten::peering::EventKind::Expire,
+        molten::peering::StateKind::Quarantined => molten::peering::EventKind::Quarantine,
+        _ => molten::peering::EventKind::Recover,
     }
 }
 
-fn revocation_for_target(target: molten::peer_bootstrap::StateKind, authority_ref: String) -> Option<String> {
-    if target == molten::peer_bootstrap::StateKind::Revoked {
+fn revocation_for_target(target: molten::peering::StateKind, authority_ref: String) -> Option<String> {
+    if target == molten::peering::StateKind::Revoked {
         Some(authority_ref)
     } else {
         None
     }
 }
 
-fn prior_state(target: molten::peer_bootstrap::StateKind) -> molten::peer_bootstrap::StateKind {
+fn prior_state(target: molten::peering::StateKind) -> molten::peering::StateKind {
     match target {
-        molten::peer_bootstrap::StateKind::Invited => molten::peer_bootstrap::StateKind::Discovered,
-        molten::peer_bootstrap::StateKind::Admitted => molten::peer_bootstrap::StateKind::Negotiated,
-        molten::peer_bootstrap::StateKind::Connected => molten::peer_bootstrap::StateKind::Admitted,
-        molten::peer_bootstrap::StateKind::Revoked => molten::peer_bootstrap::StateKind::Connected,
+        molten::peering::StateKind::Invited => molten::peering::StateKind::Discovered,
+        molten::peering::StateKind::Admitted => molten::peering::StateKind::Negotiated,
+        molten::peering::StateKind::Connected => molten::peering::StateKind::Admitted,
+        molten::peering::StateKind::Revoked => molten::peering::StateKind::Connected,
         other => other,
     }
 }
 
-fn base_record(peer: &str, state: molten::peer_bootstrap::StateKind) -> Outcome<molten::peer_bootstrap::Record> {
-    Ok(molten::peer_bootstrap::Record {
+fn base_record(peer: &str, state: molten::peering::StateKind) -> Outcome<molten::peering::Record> {
+    Ok(molten::peering::Record {
         peer_ref: synthetic_ref(peer)?,
         session_ref: synthetic_ref(&format!("session:{peer}"))?,
         topic: "node-control".to_string(),
@@ -136,7 +136,5 @@ fn base_record(peer: &str, state: molten::peer_bootstrap::StateKind) -> Outcome<
 }
 
 fn synthetic_ref(label: &str) -> Outcome<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("peer-cli-ref", vec![
-        molten::preserves_rail::string(label),
-    ]))
+    molten::codec::canonical_hash(&molten::codec::record("peer-cli-ref", vec![molten::codec::string(label)]))
 }

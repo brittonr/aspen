@@ -4,39 +4,39 @@ pub(crate) fn fields(
     value: &preserves::IOValue,
     label: &str,
     arity: usize,
-) -> crate::error::Result<Vec<preserves::IOValue>> {
-    Ok(crate::preserves_rail::simple_record_fields(value, label, arity as u64)?
+) -> crate::failures::Result<Vec<preserves::IOValue>> {
+    Ok(crate::codec::simple_record_fields(value, label, arity as u64)?
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect())
 }
-pub(crate) fn string(value: &preserves::IOValue) -> crate::error::Result<String> {
+pub(crate) fn string(value: &preserves::IOValue) -> crate::failures::Result<String> {
     value.as_string().map(|value| value.to_string()).ok_or_else(|| denied(Denial::Domain))
 }
-pub(crate) fn integer(value: &preserves::IOValue) -> crate::error::Result<u64> {
+pub(crate) fn integer(value: &preserves::IOValue) -> crate::failures::Result<u64> {
     value.as_u64().ok_or_else(|| denied(Denial::Domain))?.map_err(|_| denied(Denial::Bound))
 }
-pub(crate) fn items(value: &preserves::IOValue, maximum: usize) -> crate::error::Result<Vec<preserves::IOValue>> {
+pub(crate) fn items(value: &preserves::IOValue, maximum: usize) -> crate::failures::Result<Vec<preserves::IOValue>> {
     let values = value.collect_sequence().ok_or_else(|| denied(Denial::Domain))?;
     if values.len() > maximum {
         return Err(denied(Denial::Bound));
     }
-    Ok(values.iter().map(crate::preserves_rail::value_to_iovalue).collect())
+    Ok(values.iter().map(crate::codec::value_to_iovalue).collect())
 }
-pub(crate) fn option(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(crate) fn option(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     let values = value.collect_simple_record("optional", None).ok_or_else(|| denied(Denial::Domain))?;
     if values.fields_iter().count() > 1 {
         return Err(denied(Denial::Bound));
     }
-    let values: Vec<_> = values.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect();
+    let values: Vec<_> = values.fields_iter().map(crate::codec::value_to_iovalue).collect();
     values.first().map(string).transpose()
 }
-pub(crate) fn expiration(value: &preserves::IOValue) -> crate::error::Result<Option<u64>> {
+pub(crate) fn expiration(value: &preserves::IOValue) -> crate::failures::Result<Option<u64>> {
     let values = value.collect_simple_record("expiry", None).ok_or_else(|| denied(Denial::Domain))?;
     if values.fields_iter().count() > 1 {
         return Err(denied(Denial::Bound));
     }
-    let values: Vec<_> = values.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect();
+    let values: Vec<_> = values.fields_iter().map(crate::codec::value_to_iovalue).collect();
     values.first().map(integer).transpose()
 }
 macro_rules! reference {
@@ -45,7 +45,7 @@ macro_rules! reference {
     };
 }
 
-pub fn parse_ability(value: &preserves::IOValue) -> crate::error::Result<Ability> {
+pub fn parse_ability(value: &preserves::IOValue) -> crate::failures::Result<Ability> {
     match string(value)?.as_str() {
         "resource/read" => Ok(Ability::Read),
         "resource/use" => Ok(Ability::Use),
@@ -57,7 +57,7 @@ pub fn parse_ability(value: &preserves::IOValue) -> crate::error::Result<Ability
         _ => Err(denied(Denial::Domain)),
     }
 }
-fn abilities(value: &preserves::IOValue) -> crate::error::Result<std::collections::BTreeSet<Ability>> {
+fn abilities(value: &preserves::IOValue) -> crate::failures::Result<std::collections::BTreeSet<Ability>> {
     let mut result = std::collections::BTreeSet::new();
     for value in items(value, 7)? {
         if !result.insert(parse_ability(&value)?) {
@@ -66,7 +66,7 @@ fn abilities(value: &preserves::IOValue) -> crate::error::Result<std::collection
     }
     Ok(result)
 }
-pub fn parse_currentness(value: &preserves::IOValue) -> crate::error::Result<Currentness> {
+pub fn parse_currentness(value: &preserves::IOValue) -> crate::failures::Result<Currentness> {
     let f = fields(value, "scope-currentness-v1", 6)?;
     Ok(Currentness {
         service_generation: integer(&f[0])?,
@@ -77,7 +77,7 @@ pub fn parse_currentness(value: &preserves::IOValue) -> crate::error::Result<Cur
         observation: reference!(molten_core::nominal::EvidenceRef, &f[5]),
     })
 }
-pub fn parse_membership(value: &preserves::IOValue) -> crate::error::Result<Membership> {
+pub fn parse_membership(value: &preserves::IOValue) -> crate::failures::Result<Membership> {
     let f = fields(value, "scope-member-v1", 8)?;
     let role = match string(&f[7])?.as_str() {
         "owner" => MembershipRole::Owner,
@@ -97,7 +97,7 @@ pub fn parse_membership(value: &preserves::IOValue) -> crate::error::Result<Memb
         operation: reference!(molten_core::nominal::OperationRef, &f[6]),
     })
 }
-pub fn parse_space(value: &preserves::IOValue) -> crate::error::Result<CollaborationScope> {
+pub fn parse_space(value: &preserves::IOValue) -> crate::failures::Result<CollaborationScope> {
     let f = fields(value, "collaboration-scope-v1", 8)?;
     let kind = match string(&f[1])?.as_str() {
         "personal" => ScopeKind::Personal,
@@ -127,7 +127,7 @@ pub fn parse_space(value: &preserves::IOValue) -> crate::error::Result<Collabora
         members,
     })
 }
-pub fn parse_binding(value: &preserves::IOValue) -> crate::error::Result<ScopedResourceBinding> {
+pub fn parse_binding(value: &preserves::IOValue) -> crate::failures::Result<ScopedResourceBinding> {
     let f = fields(value, "scoped-resource-binding-v1", 9)?;
     Ok(ScopedResourceBinding {
         reference: reference!(BindingRef, &f[0]),
@@ -142,7 +142,7 @@ pub fn parse_binding(value: &preserves::IOValue) -> crate::error::Result<ScopedR
     })
 }
 
-pub fn parse_state(value: &preserves::IOValue) -> crate::error::Result<State> {
+pub fn parse_state(value: &preserves::IOValue) -> crate::failures::Result<State> {
     let f = fields(value, "collaboration-state-v1", 5)?;
     if string(&f[0])? != SCHEMA {
         return Err(denied(Denial::Domain));

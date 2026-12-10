@@ -21,21 +21,21 @@ pub struct RemoteGcClearanceImportInput<'a, Root: ?Sized = std::path::Path> {
     pub expected_remote_ref: Option<&'a str>,
 }
 
-fn open(root: &std::path::Path) -> crate::error::Result<super::super::CapabilityRetentionRoot> {
+fn open(root: &std::path::Path) -> crate::failures::Result<super::super::CapabilityRetentionRoot> {
     super::super::stockroom::open_capability_retention_root(root)
 }
 
 pub fn store_remote_gc_clearance(
     root: &std::path::Path,
     input: &molten_retention_core::peer::slip::RemoteGcClearanceInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::slip::RemoteGcClearance> {
+) -> crate::failures::Result<molten_retention_core::peer::slip::RemoteGcClearance> {
     store_remote_gc_clearance_with_root(&open(root)?, input)
 }
 
 pub fn store_remote_gc_clearance_with_root(
     root: &super::super::CapabilityRetentionRoot,
     input: &molten_retention_core::peer::slip::RemoteGcClearanceInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::slip::RemoteGcClearance> {
+) -> crate::failures::Result<molten_retention_core::peer::slip::RemoteGcClearance> {
     super::super::stockroom::ensure_store(root)?;
     let value = molten_retention_core::peer::slip::remote_gc_clearance_value(input)?;
     let clearance = molten_retention_core::peer::slip::parse_remote_gc_clearance(&value)?;
@@ -47,14 +47,14 @@ pub fn store_remote_gc_clearance_with_root(
 pub fn store_remote_gc_clearance_request(
     root: &std::path::Path,
     input: &molten_retention_core::peer::ask::RemoteGcClearanceRequestInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
+) -> crate::failures::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
     store_remote_gc_clearance_request_with_root(&open(root)?, input)
 }
 
 pub fn store_remote_gc_clearance_request_with_root(
     root: &super::super::CapabilityRetentionRoot,
     input: &molten_retention_core::peer::ask::RemoteGcClearanceRequestInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
+) -> crate::failures::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
     super::super::stockroom::ensure_store(root)?;
     let value = molten_retention_core::peer::ask::remote_gc_clearance_request_value(input)?;
     let request = molten_retention_core::peer::ask::parse_remote_gc_clearance_request(&value)?;
@@ -65,7 +65,7 @@ pub fn store_remote_gc_clearance_request_with_root(
 
 pub fn store_remote_gc_clearance_response(
     input: RemoteGcClearanceResponseInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
+) -> crate::failures::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
     let root = open(input.root)?;
     store_remote_gc_clearance_response_with_root(RemoteGcClearanceResponseInput {
         root: &root,
@@ -80,7 +80,7 @@ pub fn store_remote_gc_clearance_response(
 
 pub fn store_remote_gc_clearance_response_with_root(
     input: RemoteGcClearanceResponseInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
+) -> crate::failures::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
     super::super::stockroom::ensure_store(input.root)?;
     let terms = molten_retention_core::peer::answer::ResponseTerms {
         evidence_refs: input.evidence_refs,
@@ -97,7 +97,7 @@ pub fn store_remote_gc_clearance_response_with_root(
 
 pub fn import_remote_gc_clearance_response(
     input: RemoteGcClearanceImportInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::intake::RemoteGcClearanceImport> {
+) -> crate::failures::Result<molten_retention_core::peer::intake::RemoteGcClearanceImport> {
     let root = open(input.root)?;
     import_remote_gc_clearance_response_with_root(RemoteGcClearanceImportInput {
         root: &root,
@@ -110,7 +110,7 @@ pub fn import_remote_gc_clearance_response(
 
 pub fn import_remote_gc_clearance_response_with_root(
     input: RemoteGcClearanceImportInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::peer::intake::RemoteGcClearanceImport> {
+) -> crate::failures::Result<molten_retention_core::peer::intake::RemoteGcClearanceImport> {
     super::super::stockroom::ensure_store(input.root)?;
     let request_value = input.request_value.packed()?;
     let response_value = input.response_value.packed()?;
@@ -133,14 +133,14 @@ pub fn import_remote_gc_clearance_response_with_root(
 pub fn store_remote_gc_clearance_live_workflow(
     root: &std::path::Path,
     value: &dyn super::super::bridge::ArtifactValue,
-) -> crate::error::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
+) -> crate::failures::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
     store_remote_gc_clearance_live_workflow_with_root(&open(root)?, value)
 }
 
 pub fn store_remote_gc_clearance_live_workflow_with_root(
     root: &super::super::CapabilityRetentionRoot,
     value: &dyn super::super::bridge::ArtifactValue,
-) -> crate::error::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
+) -> crate::failures::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
     super::super::stockroom::ensure_store(root)?;
     let workflow = molten_retention_core::peer::relay::parse_remote_gc_clearance_live_workflow(&value.packed()?)?;
     let workflows = molten_retention_core::port::Directory::RemoteClearanceLiveWorkflows;

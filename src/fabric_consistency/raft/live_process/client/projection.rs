@@ -2,12 +2,12 @@ use super::*;
 
 pub(super) fn input(
     directory: &std::path::Path,
-) -> crate::error::Result<Option<crate::fabric_simulation::bounded_client::Input>> {
+) -> crate::failures::Result<Option<crate::fabric_simulation::bounded_client::Input>> {
     let path = directory.join(crate::fabric_simulation::bounded_client::CLIENT_INPUT_FILE);
-    if !path.try_exists().map_err(crate::error::Failure::from)? {
+    if !path.try_exists().map_err(crate::failures::Failure::from)? {
         return Ok(None);
     }
-    let bytes = std::fs::read(path).map_err(crate::error::Failure::from)?;
+    let bytes = std::fs::read(path).map_err(crate::failures::Failure::from)?;
     crate::fabric_simulation::bounded_client::decode_input(&bytes).map(Some)
 }
 
@@ -16,7 +16,7 @@ pub(super) fn sample(
     node: &crate::fabric_consistency::raft::live_cluster::Node,
     endpoint: &str,
     phase: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(input) = input(directory)? else {
         return Ok(());
     };
@@ -25,21 +25,21 @@ pub(super) fn sample(
     let request = super::super::tests::test_ref(REQUEST_LABEL);
     let count = handler.applied_request_refs.iter().filter(|reference| **reference == request).count();
     let observation = from_node(&state.node_id, endpoint, node)?;
-    let owner_ref = crate::preserves_rail::canonical_hash(&value(&observation))?;
+    let owner_ref = crate::codec::canonical_hash(&value(&observation))?;
     write_value(&directory.join(format!("{}-client-{phase}-owner.preserves", state.node_id)), &value(&observation))?;
     let health = node.service.ports().durability.adapter().health();
-    let sample = crate::preserves_rail::record("molten-client-native-sample-v1", vec![
-        crate::preserves_rail::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
-        crate::preserves_rail::string(&state.node_id),
-        crate::preserves_rail::string(&request),
-        crate::preserves_rail::u64_value(count as u64),
-        crate::preserves_rail::string(owner_ref),
-        crate::preserves_rail::string(health_name(health)),
-        crate::preserves_rail::bool_value(state.completed_requests.contains_key(&request)),
-        crate::preserves_rail::u64_value(state.current_term),
+    let sample = crate::codec::record("molten-client-native-sample-v1", vec![
+        crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
+        crate::codec::string(&state.node_id),
+        crate::codec::string(&request),
+        crate::codec::u64_value(count as u64),
+        crate::codec::string(owner_ref),
+        crate::codec::string(health_name(health)),
+        crate::codec::bool_value(state.completed_requests.contains_key(&request)),
+        crate::codec::u64_value(state.current_term),
         // Local restore provenance is observed before peer ingress. Voting
         // admission is a separate recovery protocol, not the source of bytes.
-        crate::preserves_rail::string(
+        crate::codec::string(
             if observation.request_completed
                 && (observation.application_applied || observation.application_restored)
                 && (observation.durable_record_count > 0 || observation.durable_snapshot_count > 0)
@@ -52,7 +52,7 @@ pub(super) fn sample(
                 "unavailable"
             },
         ),
-        crate::preserves_rail::string(&observation.recovery_ref),
+        crate::codec::string(&observation.recovery_ref),
     ]);
     write_value(&directory.join(format!("{}-client-{phase}.preserves", state.node_id)), &sample)
 }
@@ -63,7 +63,7 @@ pub(super) fn sample(
 pub(super) fn duplicate_if_requested(
     node: &mut crate::fabric_consistency::raft::live_cluster::Node,
     directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(input) = input(directory)? else {
         return Ok(());
     };
@@ -81,7 +81,7 @@ pub(super) fn duplicate_if_requested(
         .log
         .iter()
         .find(|entry| entry.request_ref == request)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("mutant admitted entry unavailable"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("mutant admitted entry unavailable"))?;
     let batch = CommittedBatch {
         last_index: entry.index,
         commands: vec![CommittedCommand {
@@ -106,11 +106,11 @@ pub(super) fn duplicate_if_requested(
     if count > 1 {
         write_value(
             &marker,
-            &crate::preserves_rail::record("molten-client-mutant-reached-v1", vec![
-                crate::preserves_rail::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
-                crate::preserves_rail::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
-                crate::preserves_rail::string(receipt),
-                crate::preserves_rail::u64_value(count as u64),
+            &crate::codec::record("molten-client-mutant-reached-v1", vec![
+                crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(&input)?),
+                crate::codec::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
+                crate::codec::string(receipt),
+                crate::codec::u64_value(count as u64),
             ]),
         )?;
     }
@@ -139,7 +139,7 @@ impl RecoveryHorizon {
         step: u64,
         term: u64,
         input: &crate::fabric_simulation::bounded_client::Input,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if self.is_complete {
             return Ok(());
         }
@@ -156,15 +156,15 @@ impl RecoveryHorizon {
         let path = directory.join(format!("{node_id}-client-horizon.preserves"));
         write_value(
             &path,
-            &crate::preserves_rail::record("molten-client-native-horizon-v2", vec![
-                crate::preserves_rail::string(crate::fabric_simulation::bounded_client::input_ref(input)?),
-                crate::preserves_rail::string(node_id),
-                crate::preserves_rail::u64_value(self.start_term),
-                crate::preserves_rail::u64_value(first_step),
-                crate::preserves_rail::u64_value(step),
-                crate::preserves_rail::u64_value(first_term),
-                crate::preserves_rail::u64_value(term),
-                crate::preserves_rail::bool_value(true),
+            &crate::codec::record("molten-client-native-horizon-v2", vec![
+                crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(input)?),
+                crate::codec::string(node_id),
+                crate::codec::u64_value(self.start_term),
+                crate::codec::u64_value(first_step),
+                crate::codec::u64_value(step),
+                crate::codec::u64_value(first_term),
+                crate::codec::u64_value(term),
+                crate::codec::bool_value(true),
             ]),
         )?;
         self.is_complete = true;

@@ -28,13 +28,13 @@ pub struct ApplyReportValueInput<'a> {
 
 pub fn coordination_apply_report_value(
     input: ApplyReportValueInput<'_>,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::validate::validate_decision(input.decision)?;
-    crate::refs::validate_ref(input.manifest_ref, "coordination apply report manifest ref")?;
-    crate::refs::validate_ref(input.final_state_ref, "coordination apply report state ref")?;
-    crate::refs::validate_refs(input.receipt_refs, "coordination apply report receipt ref")?;
-    crate::refs::validate_refs(input.assertion_refs, "coordination apply report assertion ref")?;
-    crate::refs::validate_refs(input.evidence_refs, "coordination apply report evidence ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::checks::validate_decision(input.decision)?;
+    crate::refcheck::validate_ref(input.manifest_ref, "coordination apply report manifest ref")?;
+    crate::refcheck::validate_ref(input.final_state_ref, "coordination apply report state ref")?;
+    crate::refcheck::validate_refs(input.receipt_refs, "coordination apply report receipt ref")?;
+    crate::refcheck::validate_refs(input.assertion_refs, "coordination apply report assertion ref")?;
+    crate::refcheck::validate_refs(input.evidence_refs, "coordination apply report evidence ref")?;
     Ok(molten_preserves_core::build::record("coordination-apply-report-v1", vec![
         molten_preserves_core::build::string(molten_preserves_core::schema::COORDINATION_APPLY_REPORT_SCHEMA),
         molten_preserves_core::build::record("decision", vec![molten_preserves_core::build::string(input.decision)]),
@@ -57,7 +57,7 @@ pub fn coordination_apply_report_value(
 
 pub fn parse_coordination_apply_report(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationApplyReport> {
+) -> crate::denial::Result<CoordinationApplyReport> {
     let fields = crate::values::simple_record(value, "coordination-apply-report-v1", 8)?;
     crate::values::require_schema(
         &fields[0],
@@ -65,7 +65,7 @@ pub fn parse_coordination_apply_report(
         "coordination apply report schema",
     )?;
     let decision = crate::values::record_string(&fields[1], "decision")?;
-    crate::validate::validate_decision(&decision)?;
+    crate::checks::validate_decision(&decision)?;
     let manifest_ref = crate::values::record_ref(&fields[2], "manifest")?;
     let final_state_ref = crate::values::record_ref(&fields[3], "state")?;
     let receipt_refs = crate::values::record_ref_sequence(&fields[4], "receipts")?;

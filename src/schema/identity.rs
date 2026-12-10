@@ -1,7 +1,7 @@
 type IoValue = preserves::IOValue;
-type MoltenError = crate::error::Failure;
+type MoltenError = crate::failures::Failure;
 type Record<T> = preserves::Record<T>;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 type Value<T> = preserves::Value<T>;
 
 use preserves::ValueImpl;
@@ -27,25 +27,25 @@ pub use self::compatibility::parse_compatibility_receipt;
 pub use self::compatibility::search_registry_by_fingerprint;
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }

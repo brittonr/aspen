@@ -2,7 +2,7 @@
 
 pub fn preflight_control_live_send(
     input: &super::offers::ControlLiveSendInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveSendPreflight> {
+) -> crate::failures::Result<super::transits::ControlLiveSendPreflight> {
     let state_root = input.state_root.map(crate::node_state::DirectoryRoot::open).transpose()?;
     preflight_control_live_send_with_root(input, state_root.as_ref())
 }
@@ -10,7 +10,7 @@ pub fn preflight_control_live_send(
 pub(super) fn preflight_control_live_send_with_root(
     input: &super::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
-) -> crate::error::Result<super::transits::ControlLiveSendPreflight> {
+) -> crate::failures::Result<super::transits::ControlLiveSendPreflight> {
     validate_live_send_request(input, state_root)?;
     let ticket = super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let envelope = super::ingresses::control_live_ingress_envelope(&super::requests::ControlIngressEnvelopeInput {
@@ -74,7 +74,7 @@ pub(super) fn preflight_control_live_send_with_root(
 fn validate_live_send_request(
     input: &super::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(path) = input.state_root {
         super::storage::validate_state_root(path)?;
     }
@@ -102,7 +102,7 @@ fn validate_live_send_request(
 pub(super) fn validate_send_input(
     input: &super::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(path) = input.state_root {
         super::storage::validate_state_root(path)?;
     }
@@ -136,7 +136,7 @@ pub(super) fn validate_send_input(
 pub(super) fn send_envelope(
     input: &super::offers::ControlLiveSendInput<'_>,
     ticket: &super::entitlements::ControlLiveTicket,
-) -> crate::error::Result<super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
     super::ingresses::control_live_ingress_envelope(&super::requests::ControlIngressEnvelopeInput {
         request_value: input.request_value,
         from_peer: input.from_peer,
@@ -156,7 +156,7 @@ pub(super) fn send_receiver_addr(
     state_root: Option<&crate::node_state::DirectoryRoot>,
     ticket: &super::entitlements::ControlLiveTicket,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<std::result::Result<iroh::EndpointAddr, Vec<String>>> {
+) -> crate::failures::Result<std::result::Result<iroh::EndpointAddr, Vec<String>>> {
     let mut diagnostics = super::admissibility::live_send_ticket_diagnostics(input, ticket);
     let profile = super::shaping::live_send_profile_preflight(super::offers::LiveProfilePreflightInput {
         send: input,

@@ -4,14 +4,14 @@ pub struct ThreadSchedulerWakeAdapter {
 }
 
 impl ThreadSchedulerWakeAdapter {
-    pub fn register(&mut self, key: super::RunnableKey, thread: std::thread::Thread) -> crate::error::Result<()> {
+    pub fn register(&mut self, key: super::RunnableKey, thread: std::thread::Thread) -> crate::failures::Result<()> {
         match self.targets.entry(key) {
             std::collections::btree_map::Entry::Vacant(entry) => {
                 entry.insert(thread);
                 Ok(())
             }
             std::collections::btree_map::Entry::Occupied(_) => {
-                Err(crate::error::Failure::invalid_harness("scheduler wake target already registered"))
+                Err(crate::failures::Failure::invalid_harness("scheduler wake target already registered"))
             }
         }
     }
@@ -112,7 +112,7 @@ pub(super) fn run_scheduler_conformance(
     profile: &super::AdmittedTimeProfile,
     service_id: &str,
     generation: u64,
-) -> crate::error::Result<(bool, bool)> {
+) -> crate::failures::Result<(bool, bool)> {
     let runnable = |occurrence_sequence| super::RunnableKey {
         service_id: service_id.to_string(),
         generation,
@@ -125,7 +125,7 @@ pub(super) fn run_scheduler_conformance(
             let mut owner =
                 super::SchedulerRuntime::activate(context, profile.clone(), ThreadSchedulerWakeAdapter::default())?;
             let runnable = runnable(owner.next_occurrence_sequence().map_err(|_| {
-                crate::error::Failure::invalid_harness("scheduler conformance occurrence issuance exhausted")
+                crate::failures::Failure::invalid_harness("scheduler conformance occurrence issuance exhausted")
             })?);
             let worker = std::thread::spawn(std::thread::park);
             let registration = owner.effects_mut().register(runnable.clone(), worker.thread().clone());
@@ -135,22 +135,21 @@ pub(super) fn run_scheduler_conformance(
             }
             worker
                 .join()
-                .map_err(|_| crate::error::Failure::invalid_harness("scheduler conformance worker panicked"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("scheduler conformance worker panicked"))?;
             result
         }
         super::TimeProfileKind::DeterministicSimulation => {
             let effects = SimulationSchedulerWakeAdapter::activate(profile)?;
             let owner = super::SchedulerRuntime::activate(context, profile.clone(), effects)?;
             let runnable = runnable(owner.next_occurrence_sequence().map_err(|_| {
-                crate::error::Failure::invalid_harness("scheduler conformance occurrence issuance exhausted")
+                crate::failures::Failure::invalid_harness("scheduler conformance occurrence issuance exhausted")
             })?);
             scheduler_owner_conformance(owner, &runnable, |owner| {
-                let token = owner
-                    .effects_mut()
-                    .drain_next()
-                    .ok_or_else(|| crate::error::Failure::invalid_harness("simulation conformance delivery missing"))?;
+                let token = owner.effects_mut().drain_next().ok_or_else(|| {
+                    crate::failures::Failure::invalid_harness("simulation conformance delivery missing")
+                })?;
                 if owner.resolve_wake(token).is_none() || owner.capacity_state().queue_usage != 1 {
-                    return Err(crate::error::Failure::invalid_harness(
+                    return Err(crate::failures::Failure::invalid_harness(
                         "simulation conformance delivery preceded commit",
                     ));
                 }
@@ -163,8 +162,8 @@ pub(super) fn run_scheduler_conformance(
 pub(super) fn scheduler_owner_conformance<P: super::SchedulerWakePort>(
     mut owner: super::SchedulerRuntime<P>,
     runnable: &super::RunnableKey,
-    consume: impl FnOnce(&mut super::SchedulerRuntime<P>) -> crate::error::Result<()>,
-) -> crate::error::Result<(bool, bool)> {
+    consume: impl FnOnce(&mut super::SchedulerRuntime<P>) -> crate::failures::Result<()>,
+) -> crate::failures::Result<(bool, bool)> {
     owner.command(super::SchedulerCommand::Wake {
         key: runnable.clone(),
         priority: 0,

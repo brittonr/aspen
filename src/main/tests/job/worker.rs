@@ -12,7 +12,7 @@ impl JobSenderSource {
         let sender = setup.dir.join("worker-sender-state");
         let receiver = setup.dir.join("worker-receiver-state");
         for (root, node_id) in [(&sender, "peer:source"), (&receiver, "peer:loopback")] {
-            molten::node_daemon::init_local(&molten::node_daemon::InitInput {
+            molten::daemon_core::init_local(&molten::daemon_core::InitInput {
                 state_root: root,
                 node_id,
             })
@@ -20,24 +20,23 @@ impl JobSenderSource {
         }
         let sender_root = molten::node_state::DirectoryRoot::open_existing(&sender).expect("sender capability");
         let receiver_root = molten::node_state::DirectoryRoot::open_existing(&receiver).expect("receiver capability");
-        let owner =
-            molten::remote_dataspace::RecordedSessionStore::open(&receiver_root).expect("receiver source owner");
+        let owner = molten::meshspace::RecordedSessionStore::open(&receiver_root).expect("receiver source owner");
         let admitted = owner.admit_local(&sender_root, "molten.job.worker").expect("admit actual local session");
-        let request = molten::job_dag::parse_job_worker_request_value(
+        let request = molten::workload::parse_job_worker_request_value(
             &read_preserves_file(request_path).expect("actual worker request"),
         )
         .expect("parse worker request");
         // Introduce actual workload operands, not caller-carried proof or authority metadata.
-        let introduction = molten::preserves_rail::record("job-worker-operands-v1", vec![
-            molten::preserves_rail::string(&request.job_ref),
-            molten::preserves_rail::string(&request.execution_request_ref),
+        let introduction = molten::codec::record("job-worker-operands-v1", vec![
+            molten::codec::string(&request.job_ref),
+            molten::codec::string(&request.execution_request_ref),
         ]);
         owner
             .commit(
                 "peer:source",
                 "molten.job.worker",
                 admitted.generation,
-                molten::remote_dataspace::Operation::Assert,
+                molten::meshspace::Operation::Assert,
                 &introduction,
             )
             .expect("receiver commits workload introduction");
@@ -95,7 +94,7 @@ pub(super) fn exercise_job_worker(setup: &JobSetup, sync: &JobSync, admission: &
     }))
     .expect("job worker local run");
     let worker_receipt = read_preserves_file(&worker_out.join("worker-receipt.preserves")).expect("worker receipt");
-    assert_eq!(molten::ledger::artifact_kind(&worker_receipt), "job-worker-receipt");
+    assert_eq!(molten::journal::artifact_kind(&worker_receipt), "job-worker-receipt");
     assert!(fs::read_to_string(worker_out.join("output.preserves")).expect("worker output").contains("3"));
     let worker_receipt_ref = canonical_hash(&worker_receipt).expect("worker receipt ref");
     run_job_command(JobCommand::ReceiptShow(cli_job::command::refs::ReceiptShow {
@@ -141,7 +140,7 @@ fn exercise_job_worker_schedule(
     .expect("job worker scheduled local run");
     let schedule_receipt =
         read_preserves_file(&schedule_out.join("schedule-receipt.preserves")).expect("schedule receipt");
-    assert_eq!(molten::ledger::artifact_kind(&schedule_receipt), "job-worker-schedule-receipt");
+    assert_eq!(molten::journal::artifact_kind(&schedule_receipt), "job-worker-schedule-receipt");
     assert!(
         fs::read_to_string(schedule_out.join("worker").join("output.preserves"))
             .expect("scheduled worker output")
@@ -153,8 +152,8 @@ fn exercise_job_worker_schedule(
     let duplicate_enqueue_value =
         read_preserves_file(&schedule_out.join("coordination").join("enqueue-duplicate-receipt.preserves"))
             .expect("duplicate enqueue receipt");
-    let duplicate_enqueue = molten::coordination::parse_coordination_receipt(
-        &molten::preserves_rail::packed_from_iovalue(&duplicate_enqueue_value).expect("packed duplicate receipt"),
+    let duplicate_enqueue = molten::orchestration::parse_coordination_receipt(
+        &molten::codec::packed_from_iovalue(&duplicate_enqueue_value).expect("packed duplicate receipt"),
     )
     .expect("parse duplicate enqueue receipt");
     assert_eq!(duplicate_enqueue.transition_kind, COORDINATION_DUPLICATE_REPLAY_TRANSITION);

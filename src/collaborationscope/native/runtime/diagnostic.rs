@@ -10,16 +10,16 @@ pub struct Observation {
 
 impl Observation {
     pub fn value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("collaboration-scope-observation-v1", vec![
-            crate::preserves_rail::string(self.read.as_str()),
-            crate::preserves_rail::string(self.state.as_str()),
+        crate::codec::record("collaboration-scope-observation-v1", vec![
+            crate::codec::string(self.read.as_str()),
+            crate::codec::string(self.state.as_str()),
             crate::collaboration_scope::currentness_value(&self.currentness),
-            crate::preserves_rail::u64_value(self.unix_seconds),
+            crate::codec::u64_value(self.unix_seconds),
         ])
     }
 
     /// Parsing diagnostic data never constructs a `CurrentState` authority marker.
-    pub fn parse(value: &preserves::IOValue) -> crate::error::Result<Self> {
+    pub fn parse(value: &preserves::IOValue) -> crate::failures::Result<Self> {
         let f = crate::collaboration_scope::decode::fields(value, "collaboration-scope-observation-v1", 4)?;
         Ok(Self {
             read: crate::collaboration_scope::RequestRef::new(crate::collaboration_scope::decode::string(&f[0])?)
@@ -39,7 +39,7 @@ pub struct Observer {
 }
 
 impl Observer {
-    pub fn observe(&self, read: crate::collaboration_scope::RequestRef) -> crate::error::Result<Observation> {
+    pub fn observe(&self, read: crate::collaboration_scope::RequestRef) -> crate::failures::Result<Observation> {
         let (reply, result) = std::sync::mpsc::sync_channel(1);
         self.sender
             .try_send(super::Message::Observe(read, reply))
@@ -47,7 +47,7 @@ impl Observer {
         result
             .recv_timeout(self.timeout + std::time::Duration::from_secs(1))
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Uncertain))?
-            .map_err(crate::error::Failure::invalid_harness)
+            .map_err(crate::failures::Failure::invalid_harness)
     }
 }
 
@@ -81,29 +81,26 @@ mod tests {
             },
             unix_seconds: u64::MAX,
         };
-        let encoded = crate::preserves_rail::canonical_bytes(&observation.value()).expect("encode");
-        let value = crate::preserves_rail::parse_canonical_bytes(&encoded).expect("canonical data");
+        let encoded = crate::codec::canonical_bytes(&observation.value()).expect("encode");
+        let value = crate::codec::parse_canonical_bytes(&encoded).expect("canonical data");
         assert_eq!(super::Observation::parse(&value).expect("decode"), observation);
         let fields = crate::collaboration_scope::decode::fields(&value, "collaboration-scope-observation-v1", 4)
             .expect("fields");
         for (index, replacement) in [
-            (0, crate::preserves_rail::string("not-a-reference")),
-            (1, crate::preserves_rail::string("not-a-reference")),
-            (2, crate::preserves_rail::string("not-currentness")),
-            (3, crate::preserves_rail::string("not-unix-seconds")),
+            (0, crate::codec::string("not-a-reference")),
+            (1, crate::codec::string("not-a-reference")),
+            (2, crate::codec::string("not-currentness")),
+            (3, crate::codec::string("not-unix-seconds")),
         ] {
             let mut malformed = fields.clone();
             malformed[index] = replacement;
             assert!(
-                super::Observation::parse(&crate::preserves_rail::record(
-                    "collaboration-scope-observation-v1",
-                    malformed,
-                ))
-                .is_err()
+                super::Observation::parse(&crate::codec::record("collaboration-scope-observation-v1", malformed,))
+                    .is_err()
             );
         }
         assert!(
-            super::Observation::parse(&crate::preserves_rail::record(
+            super::Observation::parse(&crate::codec::record(
                 "collaboration-scope-observation-v1",
                 fields[..3].to_vec(),
             ))

@@ -16,10 +16,10 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use molten::error::Failure;
-use molten::error::Result;
-use molten::retention::CandidateExplainInput;
-use molten::retention::explain_candidate;
+use molten::custody::CandidateExplainInput;
+use molten::custody::explain_candidate;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_commit::LocalWorldCommitStore;
 use molten::world_distribution::canonical_world_closure_plan;
 use molten::world_distribution::load_world_dag_projection;
@@ -201,7 +201,7 @@ fn unavailable_sync(state_root: &Path, commit: &str, progress: Option<&Path>) ->
     let _projection = local_projection(state_root, &commit)?;
     if let Some(progress) = progress {
         let bytes = std::fs::read(progress)?;
-        let _ = molten::preserves_rail::strict_canonical_decode(&bytes)?;
+        let _ = molten::codec::strict_canonical_decode(&bytes)?;
     }
     println!("commit_ref={commit}");
     println!("decision=denied");
@@ -223,7 +223,7 @@ fn claims_inspect(state_root: &Path, branch: &str) -> Result<()> {
     println!("branch={branch}");
     println!("conflicts={}", conflicts.len());
     for conflict in conflicts {
-        println!("conflict_ref={}", molten::preserves_rail::content_ref_from_bytes(&conflict));
+        println!("conflict_ref={}", molten::codec::content_ref_from_bytes(&conflict));
     }
     println!("selection=not-performed");
     Ok(())

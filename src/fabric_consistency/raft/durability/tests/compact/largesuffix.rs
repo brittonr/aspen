@@ -155,7 +155,7 @@ pub(super) fn every_interrupted_base_prefix_preserves_committed_suffix_or_denies
         .iter()
         .position(|record| Some(record.sequence) == coverage.map(|value| value + 1))
         .expect("header immediately follows snapshot coverage");
-    let bytes = crate::preserves_rail::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
+    let bytes = crate::codec::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
     let group = super::tests::active_group();
     let start = || recovery_start_plan(&group, initial.clone());
     for end in base_start..=records.len() {
@@ -185,24 +185,23 @@ pub(super) fn every_interrupted_base_prefix_preserves_committed_suffix_or_denies
     let mut wrong_footer = records[base_start..].to_vec();
     let last = wrong_footer.last_mut().expect("footer");
     last.value =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-compaction-end-v1", vec![
-            crate::preserves_rail::string(super::tests::test_ref("different-base-header")),
-        ]))
+        crate::codec::canonical_bytes(&crate::codec::record("raft-compaction-end-v1", vec![crate::codec::string(
+            super::tests::test_ref("different-base-header"),
+        )]))
         .expect("wrong footer bytes");
-    last.value_ref = crate::preserves_rail::content_ref_from_bytes(&last.value);
+    last.value_ref = crate::codec::content_ref_from_bytes(&last.value);
     assert!(plan_replica(start(), &wrong_footer, Some(&bytes), coverage).is_err());
     // A complete base cannot rewrite a committed request from the pre-truncation log.
     let mut changed_base = records.to_vec();
     let mut changed_entry = suffix[0].clone();
     changed_entry.request_ref = super::tests::test_ref("changed-committed-request");
     let changed = &mut changed_base[base_start + 1];
-    changed.value =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-log-mutation-v1", vec![
-            crate::preserves_rail::record("none", Vec::new()),
-            crate::preserves_rail::sequence(vec![canonical::entry_value(&changed_entry)]),
-        ]))
-        .expect("changed entry bytes");
-    changed.value_ref = crate::preserves_rail::content_ref_from_bytes(&changed.value);
+    changed.value = crate::codec::canonical_bytes(&crate::codec::record("raft-log-mutation-v1", vec![
+        crate::codec::record("none", Vec::new()),
+        crate::codec::sequence(vec![canonical::entry_value(&changed_entry)]),
+    ]))
+    .expect("changed entry bytes");
+    changed.value_ref = crate::codec::content_ref_from_bytes(&changed.value);
     let error = plan_replica(start(), &changed_base, Some(&bytes), coverage).expect_err("committed replacement denied");
     assert!(error.to_string().contains("compaction base changes committed entries"));
 }

@@ -238,24 +238,24 @@ fn service_registry_updates_and_local_committed_reads_are_control_plane_bound() 
 fn coordination_engine_epoch_gate_denies_stale_or_inactive_consensus_evidence() {
     // r[verify molten.coordination.engine_agnostic_evidence]
     // r[verify molten.coordination.engine_switchover_gates]
-    let stale = coordination_engine_epoch_admission(&crate::raft_control_plane::ConsensusEngineEpochGateInput {
+    let stale = coordination_engine_epoch_admission(&crate::quorum::ConsensusEngineEpochGateInput {
         operation: OP_RELEASE.to_string(),
-        active_profile: crate::raft_control_plane::CONSENSUS_PROFILE_RAFT.to_string(),
-        active_engine_epoch: crate::raft_control_plane::INITIAL_CONSENSUS_ENGINE_EPOCH.saturating_add(1),
-        presented_profile: crate::raft_control_plane::CONSENSUS_PROFILE_RAFT.to_string(),
-        presented_engine_epoch: crate::raft_control_plane::INITIAL_CONSENSUS_ENGINE_EPOCH,
+        active_profile: crate::quorum::CONSENSUS_PROFILE_RAFT.to_string(),
+        active_engine_epoch: crate::quorum::INITIAL_CONSENSUS_ENGINE_EPOCH.saturating_add(1),
+        presented_profile: crate::quorum::CONSENSUS_PROFILE_RAFT.to_string(),
+        presented_engine_epoch: crate::quorum::INITIAL_CONSENSUS_ENGINE_EPOCH,
         activation_receipt_ref: Some(fixture_ref("activation")),
     })
     .expect("stale epoch gate");
     assert_eq!(stale.decision, "deny");
     assert!(stale.diagnostics.join(";").contains("stale engine epoch"));
 
-    let inactive = coordination_engine_epoch_admission(&crate::raft_control_plane::ConsensusEngineEpochGateInput {
+    let inactive = coordination_engine_epoch_admission(&crate::quorum::ConsensusEngineEpochGateInput {
         operation: OP_READ.to_string(),
-        active_profile: crate::raft_control_plane::CONSENSUS_PROFILE_RAFT.to_string(),
-        active_engine_epoch: crate::raft_control_plane::INITIAL_CONSENSUS_ENGINE_EPOCH,
-        presented_profile: crate::raft_control_plane::CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL.to_string(),
-        presented_engine_epoch: crate::raft_control_plane::INITIAL_CONSENSUS_ENGINE_EPOCH.saturating_add(1),
+        active_profile: crate::quorum::CONSENSUS_PROFILE_RAFT.to_string(),
+        active_engine_epoch: crate::quorum::INITIAL_CONSENSUS_ENGINE_EPOCH,
+        presented_profile: crate::quorum::CONSENSUS_PROFILE_LEADERLESS_EXPERIMENTAL.to_string(),
+        presented_engine_epoch: crate::quorum::INITIAL_CONSENSUS_ENGINE_EPOCH.saturating_add(1),
         activation_receipt_ref: None,
     })
     .expect("inactive epoch gate");

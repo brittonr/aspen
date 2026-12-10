@@ -1,51 +1,51 @@
 pub(super) fn declaration_ref(
     declaration: &crate::system_extension::RecoveryGroupDeclaration,
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&groupwire::declaration_value(declaration))
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&groupwire::declaration_value(declaration))
 }
 
 mod groupwire;
 mod workwire;
 
-pub(super) fn encode(state: &super::State) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn encode(state: &super::State) -> crate::failures::Result<preserves::IOValue> {
     validate_bounds(state)?;
-    let groups = state.groups.values().map(groupwire::encode).collect::<crate::error::Result<Vec<_>>>()?;
+    let groups = state.groups.values().map(groupwire::encode).collect::<crate::failures::Result<Vec<_>>>()?;
     let members = state
         .members
         .values()
         .map(|member| crate::system_extension::canonical_instance_record(member).map(|record| record.value))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let work = state.work.values().map(workwire::encode).collect();
-    Ok(crate::preserves_rail::record("node-service-host-state-v1", vec![
-        crate::preserves_rail::u64_value(state.revision),
-        crate::preserves_rail::sequence(groups),
-        crate::preserves_rail::sequence(members),
-        crate::preserves_rail::sequence(work),
+    Ok(crate::codec::record("node-service-host-state-v1", vec![
+        crate::codec::u64_value(state.revision),
+        crate::codec::sequence(groups),
+        crate::codec::sequence(members),
+        crate::codec::sequence(work),
     ]))
 }
 
-pub(super) fn decode(bytes: &[u8]) -> crate::error::Result<super::State> {
-    let value = crate::preserves_rail::strict_canonical_decode(bytes)?.value;
-    let fields = crate::preserves_rail::simple_record_fields(&value, "node-service-host-state-v1", 4)?;
+pub(super) fn decode(bytes: &[u8]) -> crate::failures::Result<super::State> {
+    let value = crate::codec::strict_canonical_decode(bytes)?.value;
+    let fields = crate::codec::simple_record_fields(&value, "node-service-host-state-v1", 4)?;
     let mut state = super::State {
         revision: number(&fields[0])?,
         ..super::State::default()
     };
     for value in sequence(&fields[1], super::MAX_HOST_GROUPS)? {
-        let group = groupwire::decode(&crate::preserves_rail::value_to_iovalue(&value))?;
+        let group = groupwire::decode(&crate::codec::value_to_iovalue(&value))?;
         if state.groups.insert(group.declaration.group_id.clone(), group).is_some() {
             return Err(super::invalid("duplicate hosted group"));
         }
     }
     for value in sequence(&fields[2], super::MAX_HOST_MEMBERS)? {
-        let bytes = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::value_to_iovalue(&value))?;
+        let bytes = crate::codec::canonical_bytes(&crate::codec::value_to_iovalue(&value))?;
         let member = crate::system_extension::decode_instance_record(&bytes)?;
         if state.members.insert(member.service_id.clone(), member).is_some() {
             return Err(super::invalid("duplicate hosted member"));
         }
     }
     for value in sequence(&fields[3], super::MAX_HOST_WORK)? {
-        let work = workwire::decode(&crate::preserves_rail::value_to_iovalue(&value))?;
+        let work = workwire::decode(&crate::codec::value_to_iovalue(&value))?;
         if state.work.insert(work.presentation.work_ref.clone(), work).is_some() {
             return Err(super::invalid("duplicate hosted durable work"));
         }
@@ -54,30 +54,30 @@ pub(super) fn decode(bytes: &[u8]) -> crate::error::Result<super::State> {
     Ok(state)
 }
 
-pub(super) fn number(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<u64> {
+pub(super) fn number(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| super::invalid("hosting field must be u64"))?
         .map_err(|error| super::invalid(format!("hosting u64 out of range: {error}")))
 }
 
-pub(super) fn text(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
-    crate::preserves_rail::required_string_field(value, "hosting text")
+pub(super) fn text(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
+    crate::codec::required_string_field(value, "hosting text")
 }
 
-pub(super) fn reference(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
-    crate::preserves_rail::required_content_ref_string(value, "hosting content reference")
+pub(super) fn reference(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
+    crate::codec::required_content_ref_string(value, "hosting content reference")
 }
 
-pub(super) fn boolean(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<bool> {
+pub(super) fn boolean(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<bool> {
     value.as_boolean().ok_or_else(|| super::invalid("hosting field must be boolean"))
 }
 
 pub(super) fn sequence(
     value: &preserves::Value<preserves::IOValue>,
     maximum: usize,
-) -> crate::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
-    let values = crate::preserves_rail::required_sequence_field(value, "hosting collection")?;
+) -> crate::failures::Result<Vec<preserves::Value<preserves::IOValue>>> {
+    let values = crate::codec::required_sequence_field(value, "hosting collection")?;
     if values.len() > maximum {
         return Err(super::invalid("hosting collection exceeds item bound"));
     }
@@ -85,15 +85,15 @@ pub(super) fn sequence(
 }
 
 pub(super) fn optional(reference: Option<&str>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(reference.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(reference.iter().map(crate::codec::string).collect())
 }
 
-pub(super) fn parse_optional(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Option<String>> {
+pub(super) fn parse_optional(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Option<String>> {
     let values = sequence(value, 1)?;
     values.first().map(reference).transpose()
 }
 
-fn validate_bounds(state: &super::State) -> crate::error::Result<()> {
+fn validate_bounds(state: &super::State) -> crate::failures::Result<()> {
     if state.groups.len() > super::MAX_HOST_GROUPS
         || state.members.len() > super::MAX_HOST_MEMBERS
         || state.work.len() > super::MAX_HOST_WORK

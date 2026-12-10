@@ -10,9 +10,9 @@ fn fixture_gate_is_denied_by_strict_admission_and_labelled_in_fixture_admission(
     let case = copy_case();
     let sync_ref = assert_copy(&case);
     let context_ref = install_job_execute_authority_context(&case.target, &case.installed_job.job_ref);
-    let fixture = crate::octet_gate::UnqualifiedFixtureGate::new("dogfood:local-node").expect("fixture gate");
+    let fixture = crate::quality::UnqualifiedFixtureGate::new("dogfood:local-node").expect("fixture gate");
     // Even registered under the Octet gate kind, the fixture is not an Octet gate receipt.
-    crate::artifacts::install_artifact(&case.target, &crate::artifacts::ArtifactInstallInput {
+    crate::objects::install_artifact(&case.target, &crate::objects::ArtifactInstallInput {
         kind: "octet-gate-receipt".to_string(),
         payload: fixture.value().clone(),
         schema_refs: Vec::new(),
@@ -46,7 +46,7 @@ fn fixture_gate_is_denied_by_strict_admission_and_labelled_in_fixture_admission(
     assert!(admitted.plan.is_unqualified_fixture_gate);
     assert_eq!(admitted.plan.source_gate_validation_refs, vec![fixture.validation_ref().to_string()]);
     for value in [&admitted.plan.value, &admitted.receipt_value] {
-        let text = crate::preserves_rail::to_text(value).expect("admission text");
+        let text = crate::codec::to_text(value).expect("admission text");
         assert!(text.contains(r#"<check "strict-octet-source-gate-bound" "fail">"#), "{text}");
         assert!(text.contains(r#"<check "unqualified-fixture-source-gate" "pass">"#), "{text}");
     }

@@ -1,6 +1,6 @@
 use super::*;
 impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
-    pub fn open(input: super::Open<'a, '_, C>) -> crate::error::Result<Self> {
+    pub fn open(input: super::Open<'a, '_, C>) -> crate::failures::Result<Self> {
         let super::Open {
             storage,
             engine_epoch,
@@ -34,16 +34,18 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
 
     /// Bootstrap actor metadata only from the actual admitted drained native checkpoint.
     /// This does not install a manifest, choose placement or start a callback.
-    pub fn initialize(&mut self, logical_tick: u64) -> crate::error::Result<crate::addressable_actor::PublishedState> {
+    pub fn initialize(
+        &mut self,
+        logical_tick: u64,
+    ) -> crate::failures::Result<crate::addressable_actor::PublishedState> {
         let key = identify_actor_key(&self.configuration.actor_key);
         if self.store.load(&key).map_err(problem)?.is_some() {
             return Err(super::invalid("actor is already initialized"));
         }
-        let input_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("native-actor-initialize-v1", vec![
-                crate::preserves_rail::string(&key),
-                crate::preserves_rail::string(identify_addressable_actor_profile(&self.configuration.profile)),
-            ]))?;
+        let input_ref = crate::codec::canonical_hash(&crate::codec::record("native-actor-initialize-v1", vec![
+            crate::codec::string(&key),
+            crate::codec::string(identify_addressable_actor_profile(&self.configuration.profile)),
+        ]))?;
         let observed = super::binding::observe(self.owner, self.signing, self.placement, super::binding::Input {
             configuration: self.configuration,
             input_ref: &input_ref,
@@ -96,7 +98,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         Ok(next)
     }
 
-    pub fn fence(&mut self, logical_tick: u64) -> crate::error::Result<super::Fence> {
+    pub fn fence(&mut self, logical_tick: u64) -> crate::failures::Result<super::Fence> {
         let key = identify_actor_key(&self.configuration.actor_key);
         let current =
             self.store.load(&key).map_err(problem)?.ok_or_else(|| super::invalid("actor is not initialized"))?;
@@ -118,7 +120,7 @@ impl<'a, C: crate::fabric_time::TimerClockAdapter> super::Consumer<'a, C> {
         })
     }
 
-    pub fn apply(&mut self, input: super::Apply<'_>) -> crate::error::Result<crate::addressable_actor::Outcome> {
+    pub fn apply(&mut self, input: super::Apply<'_>) -> crate::failures::Result<crate::addressable_actor::Outcome> {
         let super::Apply {
             fence,
             operation_id,

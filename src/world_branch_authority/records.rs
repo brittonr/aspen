@@ -8,8 +8,8 @@ use molten_core::world_branch_authority::valid_content_ref;
 use preserves::IOValue;
 
 use super::ports::ActivationOutcome;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod vocabulary;
 
@@ -142,7 +142,7 @@ pub fn activation_outcome_receipt(
 
 pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<(String, Vec<u8>)> {
     validate_receipt(receipt)?;
-    let value = crate::preserves_rail::record(RECEIPT_RECORD, vec![
+    let value = crate::codec::record(RECEIPT_RECORD, vec![
         string(receipt.schema),
         field("kind", string(receipt.kind.as_str())),
         field("plan-ref", string(&receipt.plan_ref)),
@@ -160,7 +160,7 @@ pub fn encode_receipt(receipt: &WorldBranchAuthorityReceipt) -> Result<(String, 
         field("evidence-refs", sequence(receipt.evidence_refs.iter().map(string).collect())),
         field("non-claims", sequence(receipt.non_claims.iter().map(string).collect())),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(RECEIPT_IDENTITY_DOMAIN);
     let length =
         u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("branch-authority receipt exceeds u64"))?;
@@ -214,24 +214,24 @@ fn non_empty(value: &str) -> Option<&str> {
 }
 
 fn field(label: &'static str, value: IOValue) -> IOValue {
-    crate::preserves_rail::record(label, vec![value])
+    crate::codec::record(label, vec![value])
 }
 
 fn optional_text(value: Option<&str>) -> IOValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |text| crate::preserves_rail::record("some", vec![string(text)]),
+        || crate::codec::record("none", Vec::new()),
+        |text| crate::codec::record("some", vec![string(text)]),
     )
 }
 
 fn boolean(value: bool) -> IOValue {
-    crate::preserves_rail::record(if value { "true" } else { "false" }, Vec::new())
+    crate::codec::record(if value { "true" } else { "false" }, Vec::new())
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }

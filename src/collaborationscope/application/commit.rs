@@ -12,15 +12,15 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Application {
     fn restore_snapshot(
         &mut self,
         snapshot: &crate::fabric_consistency::raft::SnapshotRestore,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if self.reference.as_str() == snapshot.application_state_ref {
-            return crate::preserves_rail::canonical_hash(&self.status());
+            return crate::codec::canonical_hash(&self.status());
         }
         let value = self
             .values
             .materialize(&snapshot.application_state_ref, MAX_RECORD_BYTES)
             .map_err(|_| denied(Denial::Uncertain))?;
-        let loaded = parse_state(&crate::preserves_rail::parse_canonical_bytes(&value.bytes)?)?;
+        let loaded = parse_state(&crate::codec::parse_canonical_bytes(&value.bytes)?)?;
         let reference = validated_state_ref(&loaded)?;
         if reference.as_str() != snapshot.application_state_ref
             || loaded.currentness.service_generation != self.state.currentness.service_generation
@@ -37,7 +37,10 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Application {
     /// Every batch, a batch of leader no-ops alone included, advances `committed_index` to the
     /// batch's last log index, so it stays equal to the Raft applied index that the currentness
     /// check compares it with.
-    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(
+        &mut self,
+        batch: &crate::fabric_consistency::raft::CommittedBatch,
+    ) -> crate::failures::Result<String> {
         if batch.commands.len() > MAX_OPERATIONS {
             return Err(denied(Denial::Bound));
         }
@@ -59,7 +62,7 @@ impl Application {
     fn plan_committed(
         &mut self,
         batch: &crate::fabric_consistency::raft::CommittedBatch,
-    ) -> crate::error::Result<Batch> {
+    ) -> crate::failures::Result<Batch> {
         let mut plan = Batch {
             next: self.state.clone(),
             reference: self.reference.clone(),
@@ -75,9 +78,9 @@ impl Application {
             previous_index = Some(committed.log_index);
             let outcome = self.plan_command(&mut plan.next, &plan.reference, committed)?;
             plan.reference = validated_state_ref(&plan.next)?;
-            plan.outcomes.push(crate::preserves_rail::record("collaboration-command-outcome-v1", vec![
-                crate::preserves_rail::string(&committed.command.request_ref),
-                crate::preserves_rail::string(outcome),
+            plan.outcomes.push(crate::codec::record("collaboration-command-outcome-v1", vec![
+                crate::codec::string(&committed.command.request_ref),
+                crate::codec::string(outcome),
             ]));
         }
         if batch.last_index > plan.next.currentness.committed_index {
@@ -94,7 +97,7 @@ impl Application {
         next: &mut State,
         reference: &StateRef,
         committed: &crate::fabric_consistency::raft::CommittedCommand,
-    ) -> crate::error::Result<&'static str> {
+    ) -> crate::failures::Result<&'static str> {
         let command = &committed.command;
         if command.command_schema_ref != command_schema_ref()? {
             return Err(denied(Denial::Domain));
@@ -134,18 +137,15 @@ impl Application {
     fn replayed_result(
         &self,
         commands: &[crate::fabric_consistency::raft::CommittedCommand],
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if let [committed] = commands {
             return self.store.result(&committed.command.request_ref);
         }
         let results = commands
             .iter()
-            .map(|committed| self.store.result(&committed.command.request_ref).map(crate::preserves_rail::string))
-            .collect::<crate::error::Result<Vec<_>>>()?;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "collaboration-idempotent-batch-v1",
-            results,
-        ))
+            .map(|committed| self.store.result(&committed.command.request_ref).map(crate::codec::string))
+            .collect::<crate::failures::Result<Vec<_>>>()?;
+        crate::codec::canonical_hash(&crate::codec::record("collaboration-idempotent-batch-v1", results))
     }
 }
 
@@ -156,22 +156,19 @@ fn receipt_value(
     commands: &[crate::fabric_consistency::raft::CommittedCommand],
     outcomes: Vec<preserves::IOValue>,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("collaboration-commit-receipt-v1", vec![
-        crate::preserves_rail::string(application.reference.as_str()),
-        crate::preserves_rail::string(after.as_str()),
+    crate::codec::record("collaboration-commit-receipt-v1", vec![
+        crate::codec::string(application.reference.as_str()),
+        crate::codec::string(after.as_str()),
         currentness_value(&state.currentness),
-        crate::preserves_rail::string("machine-loss-durable"),
-        crate::preserves_rail::sequence(
-            commands
-                .iter()
-                .map(|committed| crate::preserves_rail::string(&committed.command.request_ref))
-                .collect(),
+        crate::codec::string("machine-loss-durable"),
+        crate::codec::sequence(
+            commands.iter().map(|committed| crate::codec::string(&committed.command.request_ref)).collect(),
         ),
-        crate::preserves_rail::record("collaboration-durability-profile-v1", vec![
-            crate::preserves_rail::string(application.store.profile_ref()),
-            crate::preserves_rail::string(application.store.mode()),
-            crate::preserves_rail::string("not-exactly-once-or-global-revocation-or-confidentiality-or-release-proof"),
+        crate::codec::record("collaboration-durability-profile-v1", vec![
+            crate::codec::string(application.store.profile_ref()),
+            crate::codec::string(application.store.mode()),
+            crate::codec::string("not-exactly-once-or-global-revocation-or-confidentiality-or-release-proof"),
         ]),
-        crate::preserves_rail::sequence(outcomes),
+        crate::codec::sequence(outcomes),
     ])
 }

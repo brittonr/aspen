@@ -34,7 +34,7 @@ pub(super) enum ShardAdmission {
 /// from its own fields and whose decision is consistent with its observations. Legacy claimed-pass
 /// shards, fixture values and records carrying obsolete fields are denied.
 pub(super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmission> {
-    let shard_ref = crate::preserves_rail::canonical_hash(value)?;
+    let shard_ref = crate::codec::canonical_hash(value)?;
     let Some(record) = value.collect_simple_record("nixos-vm-shard-run-v1", None) else {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-not-a-shard-run:{shard_ref}")));
     };

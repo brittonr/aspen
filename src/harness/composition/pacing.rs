@@ -20,18 +20,18 @@ pub struct ModeledSaturation {
 
 impl ModeledSaturation {
     /// Work that needs `quanta` full quanta of the admitted time-sliced profile.
-    pub fn for_quanta(quanta: u64) -> Result<Self, crate::error::Failure> {
+    pub fn for_quanta(quanta: u64) -> Result<Self, crate::failures::Failure> {
         let profile = crate::wasm_component::time_sliced()
-            .map_err(|denial| crate::error::Failure::invalid_harness(format!("time-sliced profile: {denial:?}")))?;
+            .map_err(|denial| crate::failures::Failure::invalid_harness(format!("time-sliced profile: {denial:?}")))?;
         let slicing = profile
             .slicing
-            .ok_or_else(|| crate::error::Failure::invalid_harness("the time-sliced profile binds no slicing"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("the time-sliced profile binds no slicing"))?;
         let ledger = crate::wasm_component::SliceLedger::new(slicing.quantum_fuel, slicing.total_budget_fuel)
-            .map_err(|issue| crate::error::Failure::invalid_harness(format!("slice ledger: {issue:?}")))?;
+            .map_err(|issue| crate::failures::Failure::invalid_harness(format!("slice ledger: {issue:?}")))?;
         let required_fuel = slicing
             .quantum_fuel
             .checked_mul(quanta)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("saturating work overflows its fuel"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("saturating work overflows its fuel"))?;
         Ok(Self { ledger, required_fuel })
     }
 }
@@ -57,11 +57,11 @@ impl SaturatingWork for ModeledSaturation {
 const SATURATION_SLICE_LIMIT: usize = 1_024;
 const SATURATING_QUANTA: u64 = 8;
 
-fn saturation_time_profile() -> Result<molten_core::fabric_time::AdmittedTimeProfile, crate::error::Failure> {
+fn saturation_time_profile() -> Result<molten_core::fabric_time::AdmittedTimeProfile, crate::failures::Failure> {
     let descriptor = molten_core::fabric_time::TimeProfileDescriptor {
         schema: molten_core::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: "molten.composition.saturation".to_string(),
-        profile_ref: crate::preserves_rail::content_ref_from_bytes(b"molten.composition.saturation"),
+        profile_ref: crate::codec::content_ref_from_bytes(b"molten.composition.saturation"),
         kind: molten_core::fabric_time::TimeProfileKind::DeterministicSimulation,
         supported_domains: molten_core::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
         max_duration_ticks: PROFILE_LIMIT,
@@ -106,7 +106,7 @@ fn continuation_for(service_id: &str, occurrence_sequence: u64) -> crate::wasm_c
 pub fn run_saturation_scenario(
     variant: ScenarioVariant,
     work: &mut dyn SaturatingWork,
-) -> Result<ScenarioFacts, crate::error::Failure> {
+) -> Result<ScenarioFacts, crate::failures::Failure> {
     let profile = saturation_time_profile()?;
     let heavy = continuation_for(STATEFUL_SERVICE_ID, 1);
     let sibling_key = continuation_for(SIBLING_SERVICE_ID, 2).runnable_key();
@@ -119,7 +119,7 @@ pub fn run_saturation_scenario(
             &command,
         )
         .map(|transition| transition.next)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("scheduler denied: {error:?}")))
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("scheduler denied: {error:?}")))
     };
     let mut state = molten_core::fabric_time::new_scheduler_state(&profile, INITIAL_GENERATION);
     for key in [heavy.runnable_key(), sibling_key.clone()] {
@@ -133,7 +133,7 @@ pub fn run_saturation_scenario(
         }
         let selection =
             molten_core::fabric_time::choose_runnable(&profile, saturation_policy(), &state, INITIAL_GENERATION, None)
-                .map_err(|error| crate::error::Failure::invalid_harness(format!("no runnable: {error:?}")))?;
+                .map_err(|error| crate::failures::Failure::invalid_harness(format!("no runnable: {error:?}")))?;
         state = selection.next;
         let command = if selection.selected == sibling_key {
             sibling_completed_at = Some(step);
@@ -170,7 +170,7 @@ pub fn run_saturation_scenario(
     Ok(facts)
 }
 
-pub(super) fn cpu_saturation(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::error::Failure> {
+pub(super) fn cpu_saturation(variant: ScenarioVariant) -> Result<ScenarioFacts, crate::failures::Failure> {
     let mut work = ModeledSaturation::for_quanta(SATURATING_QUANTA)?;
     run_saturation_scenario(variant, &mut work)
 }

@@ -218,25 +218,25 @@ pub fn binding_ref(binding: &ApplyBinding) -> Result<String, Issue> {
         return Err(Issue::Transition);
     }
     let chain = &binding.chain;
-    let value = crate::preserves_rail::record("molten-chaoscontrol-apply-binding-v1", vec![
-        crate::preserves_rail::string(&binding.group_ref),
-        crate::preserves_rail::string(&binding.participant_ref),
-        crate::preserves_rail::string(&binding.operation_ref),
-        crate::preserves_rail::string(&binding.command_ref),
+    let value = crate::codec::record("molten-chaoscontrol-apply-binding-v1", vec![
+        crate::codec::string(&binding.group_ref),
+        crate::codec::string(&binding.participant_ref),
+        crate::codec::string(&binding.operation_ref),
+        crate::codec::string(&binding.command_ref),
         preserves::IOValue::bytes(binding.command_bytes.clone()),
-        crate::preserves_rail::u64_value(binding.lifecycle_generation),
-        crate::preserves_rail::string(&binding.application_receipt_ref),
-        crate::preserves_rail::record("chaoscontrol-smr-chain-observation-v1", vec![
-            crate::preserves_rail::u64_value(chain.event_sequence),
-            crate::preserves_rail::string(&chain.profile_ref),
-            crate::preserves_rail::string(&chain.replica_id),
-            crate::preserves_rail::u64_value(chain.command_index),
-            crate::preserves_rail::string(&chain.prior_digest),
-            crate::preserves_rail::string(&chain.digest),
-            crate::preserves_rail::string(&chain.application_state_ref),
+        crate::codec::u64_value(binding.lifecycle_generation),
+        crate::codec::string(&binding.application_receipt_ref),
+        crate::codec::record("chaoscontrol-smr-chain-observation-v1", vec![
+            crate::codec::u64_value(chain.event_sequence),
+            crate::codec::string(&chain.profile_ref),
+            crate::codec::string(&chain.replica_id),
+            crate::codec::u64_value(chain.command_index),
+            crate::codec::string(&chain.prior_digest),
+            crate::codec::string(&chain.digest),
+            crate::codec::string(&chain.application_state_ref),
         ]),
     ]);
-    crate::preserves_rail::canonical_hash(&value).map_err(|_| Issue::CanonicalBinding)
+    crate::codec::canonical_hash(&value).map_err(|_| Issue::CanonicalBinding)
 }
 
 #[path = "wire/checks.rs"]

@@ -16,8 +16,8 @@ use sha2::Sha256;
 use time::OffsetDateTime;
 use time::macros::format_description;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const MAX_KEY_BYTES: usize = 1024;
 const MAX_OBJECT_BYTES: u64 = 64 * 1_048_576;
@@ -102,7 +102,7 @@ impl Client {
         let response = self.execute(reqwest::Method::PUT, key, bytes).await?;
         classify_status(response.status())?;
         Ok(ObjectObservation {
-            object_ref: crate::preserves_rail::content_ref_from_bytes(bytes),
+            object_ref: crate::codec::content_ref_from_bytes(bytes),
             bytes: bytes.len() as u64,
         })
     }

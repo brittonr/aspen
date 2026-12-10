@@ -3,19 +3,15 @@
 pub fn parse_manifest_value(
     value: &preserves::IOValue,
     expected_manifest_ref: Option<&str>,
-) -> crate::error::Result<crate::blocks::ChunkManifest> {
+) -> crate::failures::Result<crate::blocks::ChunkManifest> {
     let fields = crate::blocks::wire::fields::simple_record_any(value, "chunk-manifest-v1")?;
     let arity = crate::blocks::wire::fields::record_arity(&fields);
     if arity != 10 && arity != 11 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "expected <chunk-manifest-v1 ...> with arity 10 or 11, got {arity}"
         )));
     }
-    crate::blocks::wire::fields::require_schema(
-        &fields[0],
-        crate::preserves_rail::CHUNK_MANIFEST_SCHEMA,
-        "chunk manifest",
-    )?;
+    crate::blocks::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_MANIFEST_SCHEMA, "chunk manifest")?;
     let object_kind = crate::blocks::wire::fields::record_string(&fields[1], "object-kind")?;
     let total_len = crate::blocks::wire::fields::record_u64(&fields[2], "total-len")?;
     let chunker = crate::blocks::wire::fields::record_string(&fields[3], "chunker")?;
@@ -42,7 +38,7 @@ pub fn parse_manifest_value(
     if let Some(expected) = expected_manifest_ref
         && manifest_ref != expected
     {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk manifest hash mismatch: got {manifest_ref}, expected {expected}"
         )));
     }
@@ -78,7 +74,7 @@ struct ManifestRefs<'a> {
 
 /// Bounds the manifest's ref and chunk counts, then requires canonical content refs, in decode
 /// order.
-fn validate_manifest_refs(refs: &ManifestRefs<'_>) -> crate::error::Result<()> {
+fn validate_manifest_refs(refs: &ManifestRefs<'_>) -> crate::failures::Result<()> {
     crate::bounded::ensure_count_at_most(
         refs.policy_refs.len(),
         crate::blocks::limits::MAX_CHUNK_STORE_REFS,
@@ -101,22 +97,22 @@ fn validate_manifest_refs(refs: &ManifestRefs<'_>) -> crate::error::Result<()> {
 }
 
 /// Requires the declared root ref to equal the root recomputed from the parsed chunk refs.
-fn require_root(chunks: &[crate::blocks::ChunkRef], root_ref: &str) -> crate::error::Result<()> {
+fn require_root(chunks: &[crate::blocks::ChunkRef], root_ref: &str) -> crate::failures::Result<()> {
     let recomputed_root = crate::blocks::wire::encode::chunk_root_ref(chunks)?;
     if recomputed_root != root_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk manifest root mismatch: got {root_ref}, expected {recomputed_root}"
         )));
     }
     Ok(())
 }
 
-fn validate_chunker_shape(chunker: &str, chunk_size: u64) -> crate::error::Result<()> {
+fn validate_chunker_shape(chunker: &str, chunk_size: u64) -> crate::failures::Result<()> {
     if chunker != crate::blocks::FIXED_V1_CHUNKER {
-        return Err(crate::error::Failure::invalid_harness(format!("unsupported chunker {chunker}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("unsupported chunker {chunker}")));
     }
     if chunk_size == 0 {
-        return Err(crate::error::Failure::invalid_harness("chunk manifest chunk-size must be non-zero"));
+        return Err(crate::failures::Failure::invalid_harness("chunk manifest chunk-size must be non-zero"));
     }
     Ok(())
 }
@@ -125,12 +121,12 @@ fn refs_from_values(
     values: &[preserves::IOValue],
     chunk_size: u64,
     transforms: &crate::blocks::ChunkTransforms,
-) -> crate::error::Result<Vec<crate::blocks::ChunkRef>> {
+) -> crate::failures::Result<Vec<crate::blocks::ChunkRef>> {
     let mut chunks = Vec::new();
     for value in values {
         let chunk = parse_chunk_ref_value(value, chunk_size)?;
         if chunk.transforms != *transforms {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "chunk transform mismatch for {}: manifest transforms differ from chunk ref transforms",
                 chunk.chunk_ref
             )));
@@ -145,22 +141,22 @@ fn refs_from_values(
     Ok(chunks)
 }
 
-pub(super) fn validate_content_ref_field(value: &str, label: &str) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("{label} is invalid: {error}")))
+pub(super) fn validate_content_ref_field(value: &str, label: &str) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(value)
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("{label} is invalid: {error}")))
 }
 
-fn validate_content_ref_sequence(values: &[String], label: &str) -> crate::error::Result<()> {
+fn validate_content_ref_sequence(values: &[String], label: &str) -> crate::failures::Result<()> {
     for value in values {
         validate_content_ref_field(value, label)?;
     }
     Ok(())
 }
 
-fn ensure_distinct_commitments(chunks: &[crate::blocks::ChunkRef]) -> crate::error::Result<()> {
+fn ensure_distinct_commitments(chunks: &[crate::blocks::ChunkRef]) -> crate::failures::Result<()> {
     for chunk in chunks {
         if chunk.transforms.protected_commitment_ref.as_deref() == Some(chunk.chunk_ref.as_str()) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "protected commitment ref for chunk {} must differ from the plaintext chunk ref",
                 chunk.chunk_ref
             )));
@@ -172,15 +168,15 @@ fn ensure_distinct_commitments(chunks: &[crate::blocks::ChunkRef]) -> crate::err
 pub fn parse_chunk_ref_value(
     value: &preserves::IOValue,
     expected_chunk_size: u64,
-) -> crate::error::Result<crate::blocks::ChunkRef> {
+) -> crate::failures::Result<crate::blocks::ChunkRef> {
     let fields = crate::blocks::wire::fields::simple_record_any(value, "chunk-ref-v1")?;
     let arity = crate::blocks::wire::fields::record_arity(&fields);
     if arity != 7 && arity != 8 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "expected <chunk-ref-v1 ...> with arity 7 or 8, got {arity}"
         )));
     }
-    crate::blocks::wire::fields::require_schema(&fields[0], crate::preserves_rail::CHUNK_REF_SCHEMA, "chunk ref")?;
+    crate::blocks::wire::fields::require_schema(&fields[0], crate::codec::CHUNK_REF_SCHEMA, "chunk ref")?;
     let chunk_ref = crate::blocks::wire::fields::record_string(&fields[1], "hash")?;
     let length = crate::blocks::wire::fields::record_u64(&fields[2], "length")?;
     let domain = crate::blocks::wire::fields::record_string(&fields[3], "domain")?;
@@ -196,18 +192,18 @@ pub fn parse_chunk_ref_value(
     validate_content_ref_field(&chunk_ref, "chunk ref hash")?;
     validate_content_ref_sequence(&evidence_refs, "chunk ref evidence-ref")?;
     if chunker != crate::blocks::FIXED_V1_CHUNKER {
-        return Err(crate::error::Failure::invalid_harness(format!("unsupported chunk ref chunker {chunker}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("unsupported chunk ref chunker {chunker}")));
     }
     let expected_chunk_size_usize =
         crate::blocks::limits::chunk_size_to_usize(expected_chunk_size, "expected chunk size")?;
     let expected_domain = crate::blocks::integrity::chunk_domain(expected_chunk_size_usize);
     if domain != expected_domain {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk ref domain mismatch: got {domain}, expected {expected_domain}"
         )));
     }
     if length == 0 || length > expected_chunk_size {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk ref length {length} outside fixed_v1 bounds 1..={expected_chunk_size}"
         )));
     }
@@ -222,18 +218,18 @@ pub fn parse_chunk_ref_value(
 }
 
 /// Hashes a manifest value and requires the codec facade to accept it as a chunk-store manifest.
-fn codec_checked_manifest_ref(value: &preserves::IOValue) -> crate::error::Result<String> {
-    let manifest_ref = crate::preserves_rail::canonical_hash(value)?;
+fn codec_checked_manifest_ref(value: &preserves::IOValue) -> crate::failures::Result<String> {
+    let manifest_ref = crate::codec::canonical_hash(value)?;
     molten_core::codec::validate_domain_artifact(&molten_core::codec::DomainArtifactInput {
         domain: "chunk-store",
         label: "chunk-manifest-v1",
-        schema: crate::preserves_rail::CHUNK_MANIFEST_SCHEMA,
+        schema: crate::codec::CHUNK_MANIFEST_SCHEMA,
         artifact_ref: &manifest_ref,
-        expected_schema: crate::preserves_rail::CHUNK_MANIFEST_SCHEMA,
+        expected_schema: crate::codec::CHUNK_MANIFEST_SCHEMA,
         supported_labels: &["chunk-manifest-v1"],
     })
     .map_err(|issue| {
-        crate::error::Failure::invalid_harness(format!("chunk manifest codec facade rejected artifact: {issue}"))
+        crate::failures::Failure::invalid_harness(format!("chunk manifest codec facade rejected artifact: {issue}"))
     })?;
     Ok(manifest_ref)
 }

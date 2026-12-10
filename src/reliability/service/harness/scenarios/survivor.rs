@@ -86,7 +86,7 @@ fn signed_batches(
     client: &super::client::Session,
     leader: std::net::SocketAddr,
     term: u64,
-) -> crate::error::Result<Vec<Vec<crate::live_reliability::protocol::Request>>> {
+) -> crate::failures::Result<Vec<Vec<crate::live_reliability::protocol::Request>>> {
     let per_client = OUTAGE.as_millis().div_ceil(PACE.as_millis());
     (0..CLIENTS)
         .map(|_| {

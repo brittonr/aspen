@@ -1,5 +1,5 @@
 //! The shell's binding of the `molten-resources-core` record, informer, placement, and reconcile
-//! laws: each keeps the root `crate::error::Result` signature and converts a kernel refusal with
+//! laws: each keeps the root `crate::failures::Result` signature and converts a kernel refusal with
 //! `Failure::from_kernel`, so its class (`InvalidHarness`) and exact text are unchanged.
 
 use molten_resources_core::controllers::*;
@@ -7,7 +7,7 @@ use molten_resources_core::informers::*;
 use molten_resources_core::records::*;
 use molten_resources_core::scheduling::*;
 
-type Failure = crate::error::Failure;
+type Failure = crate::failures::Failure;
 type Result<T, E = Failure> = std::result::Result<T, E>;
 
 /// Validate the identity and metadata of a canonical resource record.

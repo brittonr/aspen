@@ -86,10 +86,10 @@ pub(super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedN
     let replay_index_text = read_output_text(output_path, "replay-evidence-index.preserves")?;
     let summary_text = read_output_text(output_path, "dogfood-summary.txt")?;
     let nextest_text = read_output_text(output_path, "after-nextest.txt")?;
-    let report_value = crate::preserves_rail::parse_text(&report_text)?;
-    let release_gate_value = crate::preserves_rail::parse_text(&release_gate_text)?;
-    let replay_verify_value = crate::preserves_rail::parse_text(&replay_verify_text)?;
-    let replay_index_value = crate::preserves_rail::parse_text(&replay_index_text)?;
+    let report_value = crate::codec::parse_text(&report_text)?;
+    let release_gate_value = crate::codec::parse_text(&release_gate_text)?;
+    let replay_verify_value = crate::codec::parse_text(&replay_verify_text)?;
+    let replay_index_value = crate::codec::parse_text(&replay_index_text)?;
     let report = parse_dogfood_report(&report_value)?;
     let release_gate = parse_release_gate_receipt(&release_gate_value)?;
     let replay_verify_ref = parse_release_replay_verify(&replay_verify_value)?;
@@ -150,7 +150,7 @@ pub(super) fn parse_release_replay_verify(value: &IoValue) -> Result<String> {
     let fields = value
         .collect_simple_record("deterministic-replay-verify-v1", Some(13))
         .ok_or_else(|| MoltenError::invalid_harness("expected <deterministic-replay-verify-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "release replay verify")?;
+    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA, "release replay verify")?;
     let decision = required_string(&fields[1], "release replay verify decision")?;
     if decision != "pass" {
         return Err(MoltenError::invalid_harness(format!(
@@ -163,7 +163,7 @@ pub(super) fn parse_release_replay_verify(value: &IoValue) -> Result<String> {
             "release replay verify divergence is {divergence}; expected none"
         )));
     }
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) const REPLAY_INDEX_FIELD_COUNT: usize = 16;
@@ -174,7 +174,7 @@ pub(super) fn parse_release_replay_index(value: &IoValue) -> Result<String> {
     let fields = value
         .collect_simple_record("deterministic-replay-index-v1", Some(REPLAY_INDEX_FIELD_COUNT))
         .ok_or_else(|| MoltenError::invalid_harness("expected <deterministic-replay-index-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::DETERMINISTIC_REPLAY_INDEX_SCHEMA, "release replay index")?;
+    require_schema(&fields[0], crate::codec::DETERMINISTIC_REPLAY_INDEX_SCHEMA, "release replay index")?;
     let decision = record_string(&fields[1], "decision")?;
     if decision != "pass" {
         return Err(MoltenError::invalid_harness(format!(
@@ -184,7 +184,7 @@ pub(super) fn parse_release_replay_index(value: &IoValue) -> Result<String> {
     let checks = parse_replay_index_checks(&fields[REPLAY_INDEX_CHECKS_FIELD])?;
     require_check(&checks, "evidence-only", "release replay index")?;
     require_check(&checks, "no-authority-grant", "release replay index")?;
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn parse_release_replay_index_receipt_refs(value: &IoValue) -> Result<Vec<String>> {
@@ -199,7 +199,7 @@ pub(super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(S
     ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, "release replay index checks")?;
     let mut checks = Vec::new();
     for item in items.iter() {
-        let item = crate::preserves_rail::value_to_iovalue(item);
+        let item = crate::codec::value_to_iovalue(item);
         let fields = simple_record(&item, "check", 2)?;
         let name = required_string(&fields[0], "release replay index check name")?;
         let status = required_string(&fields[1], "release replay index check status")?;
@@ -211,9 +211,8 @@ pub(super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(S
 pub(super) fn observe_release_bundle_output(output_path: &Path) -> Result<ObservedReleaseBundleOutput> {
     let observed_nix = observe_nix_dogfood_output(output_path)?;
     let nix_evidence_value =
-        crate::preserves_rail::parse_text(&read_output_text(output_path, "nix-dogfood-evidence.preserves")?)?;
-    let nix_verify_value =
-        crate::preserves_rail::parse_text(&read_output_text(output_path, "nix-dogfood-verify.preserves")?)?;
+        crate::codec::parse_text(&read_output_text(output_path, "nix-dogfood-evidence.preserves")?)?;
+    let nix_verify_value = crate::codec::parse_text(&read_output_text(output_path, "nix-dogfood-verify.preserves")?)?;
     let nix_evidence = parse_nix_dogfood_evidence(&nix_evidence_value)?;
     let nix_verify = parse_nix_dogfood_verify_receipt(&nix_verify_value)?;
     ensure_nix_release_artifacts_match(&observed_nix, &nix_evidence, &nix_verify)?;

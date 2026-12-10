@@ -16,7 +16,7 @@ pub struct IntroducedReferences {
 impl IntroducedReferences {
     /// Derive the introduced set from the session bootstrap references and the
     /// session's live assertions.
-    pub fn derive(state: &crate::runtime::RuntimeState, session_owner: &str, bootstrap_references: &[String]) -> Self {
+    pub fn derive(state: &crate::engine::RuntimeState, session_owner: &str, bootstrap_references: &[String]) -> Self {
         let mut references: std::collections::BTreeSet<String> = bootstrap_references.iter().cloned().collect();
         for assertion in state.live_assertions().iter().filter(|assertion| assertion.actor == session_owner) {
             for reference in references_in_value(&assertion.value) {
@@ -43,10 +43,10 @@ impl IntroducedReferences {
 }
 
 /// The canonical content references named by a value.
-pub fn references_in_value(value: &crate::runtime::RuntimeValue) -> Vec<String> {
+pub fn references_in_value(value: &crate::engine::RuntimeValue) -> Vec<String> {
     // Invalid typed carriers cannot establish introductions. Delivery parsing
     // reports their schema error; the pure derivation remains fail-closed.
-    crate::runtime::runtime_value_iovalue(value)
+    crate::engine::runtime_value_iovalue(value)
         .and_then(|payload| semantic_payload_references(&payload))
         .unwrap_or_default()
 }
@@ -85,20 +85,20 @@ pub fn semantic_payload_references(payload: &IoValue) -> Result<Vec<String>> {
     loop {
         let current = nested_body.as_ref().unwrap_or(payload);
         if current.collect_simple_record("protocol-message-v1", None).is_some() {
-            let packed = crate::preserves_rail::packed_from_iovalue(current)?;
-            let message = crate::protocol_session::parse_protocol_message(&packed)?;
+            let packed = crate::codec::packed_from_iovalue(current)?;
+            let message = crate::conversation::parse_protocol_message(&packed)?;
             // The installed protocol/schema and evidence identify interpretation,
             // not transferred object references. Only body-or-ref is application data.
-            nested_body = Some(crate::preserves_rail::iovalue_from_packed(&message.body_or_ref)?);
+            nested_body = Some(crate::codec::iovalue_from_packed(&message.body_or_ref)?);
             continue;
         }
         if current.collect_simple_record("job-worker-request-v1", None).is_some() {
-            let request = crate::job_dag::parse_job_worker_request_value(current)?;
+            let request = crate::workload::parse_job_worker_request_value(current)?;
             // Workload operands are content references; admission/sync receipts and
             // authority/resource/bootstrap/evidence lists remain independent gates.
             refs.extend([request.job_ref, request.execution_request_ref]);
         } else {
-            refs.extend(references_in_text(&crate::preserves_rail::to_text(current)?));
+            refs.extend(references_in_text(&crate::codec::to_text(current)?));
         }
         return Ok(refs.into_iter().collect());
     }

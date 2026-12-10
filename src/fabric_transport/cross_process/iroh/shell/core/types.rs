@@ -36,8 +36,8 @@ impl EndpointCapability {
     pub fn from_secret_bytes(
         secret_bytes: [u8; IROH_SECRET_KEY_BYTES],
         capability_ref: String,
-    ) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(&capability_ref)?;
+    ) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(&capability_ref)?;
         Ok(Self {
             secret_key: iroh::SecretKey::from_bytes(&secret_bytes),
             capability_ref,
@@ -56,7 +56,7 @@ impl EndpointCapability {
     /// IPv4-mapped addresses deny, and a capability admits at most one such IP.
     // r[impl molten.testing.chaoscontrol_smr_profile]
     #[cfg(test)]
-    pub fn with_unicast_bind(self, ip: std::net::IpAddr) -> crate::error::Result<Self> {
+    pub fn with_unicast_bind(self, ip: std::net::IpAddr) -> crate::failures::Result<Self> {
         self.extend_unicast(UnicastBind {
             ip,
             listener_port: None,
@@ -64,12 +64,12 @@ impl EndpointCapability {
         })
     }
 
-    pub(super) fn extend_unicast(mut self, bind: UnicastBind) -> crate::error::Result<Self> {
+    pub(super) fn extend_unicast(mut self, bind: UnicastBind) -> crate::failures::Result<Self> {
         if let Some(issue) = unicast_bind_issue(bind.ip) {
-            return Err(crate::error::Failure::invalid_harness(format!("unicast bind IP is not admitted: {issue}")));
+            return Err(crate::failures::Failure::invalid_harness(format!("unicast bind IP is not admitted: {issue}")));
         }
         if self.unicast_bind.is_some() {
-            return Err(crate::error::Failure::invalid_harness("endpoint capability already admits a unicast bind"));
+            return Err(crate::failures::Failure::invalid_harness("endpoint capability already admits a unicast bind"));
         }
         self.unicast_bind = Some(bind);
         Ok(self)
@@ -230,7 +230,7 @@ pub enum ConnectionRejectionKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectionRejection {
     pub kind: ConnectionRejectionKind,
-    pub failure: crate::error::Failure,
+    pub failure: crate::failures::Failure,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

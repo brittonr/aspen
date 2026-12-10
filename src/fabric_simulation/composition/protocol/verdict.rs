@@ -17,7 +17,7 @@ pub(super) fn judge_reference_run(
     trace: ProtocolTrace,
     observations: &[Observation],
     context: &ProtocolRunContext<'_>,
-) -> crate::error::Result<ReferenceRunVerdict> {
+) -> crate::failures::Result<ReferenceRunVerdict> {
     let protocol = evaluate_protocol_trace(prepared, trace, context)?;
     let plain_observations = observations.iter().map(|item| item.observation.clone()).collect::<Vec<_>>();
     let invariant_results = evaluate_invariants(
@@ -85,7 +85,7 @@ pub struct SeedNovelty {
 pub fn explore_reference_seeds(
     manifest: &SimulatedWorldManifest,
     seeds: &[u64],
-) -> crate::error::Result<Vec<SeedNovelty>> {
+) -> crate::failures::Result<Vec<SeedNovelty>> {
     let mut guidance = molten_core::protocol_oracle::NoveltyGuidance::new();
     let mut scores = Vec::with_capacity(seeds.len());
     for seed in seeds {

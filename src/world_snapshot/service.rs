@@ -18,8 +18,8 @@ use super::canonical_snapshot_compatibility;
 use super::canonical_snapshot_descriptor;
 use super::canonical_snapshot_receipt;
 use super::canonical_snapshot_restore_plan;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod validation;
 use self::validation::*;

@@ -18,7 +18,7 @@ pub(crate) struct Init {
     pub(crate) profile_source_kind: String,
     #[arg(long, default_value = "pilot")]
     pub(crate) profile_tier: String,
-    #[arg(long, default_value = molten::preserves_rail::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA)]
+    #[arg(long, default_value = molten::codec::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA)]
     pub(crate) profile_schema_id: String,
     #[arg(long, default_value = "1")]
     pub(crate) profile_schema_version: String,
@@ -70,7 +70,7 @@ pub(crate) struct RunLoop {
     /// Opt in to an independently signed observation selection inside state-root.
     #[arg(long)]
     pub(crate) linux_observation_selection: Option<String>,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LOOP_REQUESTS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LOOP_REQUESTS)]
     pub(crate) max_requests: u64,
     #[arg(long)]
     pub(crate) receipt_out: Option<std::path::PathBuf>,
@@ -85,30 +85,30 @@ pub(crate) struct Serve {
     /// Opt in to an independently signed observation selection inside state-root.
     #[arg(long)]
     pub(crate) linux_observation_selection: Option<String>,
-    #[arg(long, default_value = molten::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC)]
+    #[arg(long, default_value = molten::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]
     pub(crate) topic: String,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_SERVICE_TICKS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_SERVICE_TICKS)]
     pub(crate) max_ticks: u64,
     /// Wait between idle ticks in milliseconds (1..=60000); a tick that did work does not wait.
     #[arg(
         long,
-        default_value_t = molten::node_daemon::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        default_value_t = molten::daemon_core::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         value_parser = clap::value_parser!(u64).range(1..=60_000)
     )]
     pub(crate) tick_interval_ms: u64,
     /// State-root-relative marker whose presence ends the run at the next tick boundary.
     #[arg(long)]
     pub(crate) stop_marker: Option<String>,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LOOP_REQUESTS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LOOP_REQUESTS)]
     pub(crate) max_requests_per_tick: u64,
     #[arg(long)]
     pub(crate) live_iroh: bool,
     /// Serve serial local service-host requests through the retained native owner.
     #[arg(long, requires = "live_iroh")]
     pub(crate) service_host_control_stdio: bool,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LIVE_LISTENER_EVENTS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LIVE_LISTENER_EVENTS)]
     pub(crate) live_max_events: u64,
-    #[arg(long, default_value_t = molten::node_daemon::DEFAULT_CONTROL_LIVE_LISTENER_TIMEOUT_MS)]
+    #[arg(long, default_value_t = molten::daemon_core::DEFAULT_CONTROL_LIVE_LISTENER_TIMEOUT_MS)]
     pub(crate) live_event_timeout_ms: u64,
     /// Explicit routable `IP:PORT` for the live listener (for example a VM's LAN address); the
     /// default stays `127.0.0.1` with an ephemeral port. Wildcards and port 0 are refused.
@@ -162,5 +162,5 @@ pub(crate) struct Show {
 
 /// `--live-bind` parser: one explicit unicast `IP:PORT`, never a wildcard or port 0.
 pub(crate) fn parse_live_bind(text: &str) -> Result<std::net::SocketAddr, String> {
-    molten::node_daemon::parse_live_bind_address(text).map_err(|error| error.to_string())
+    molten::daemon_core::parse_live_bind_address(text).map_err(|error| error.to_string())
 }

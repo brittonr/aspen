@@ -5,7 +5,7 @@ pub(super) const FAULT_START_TICK: u64 = 1;
 pub(super) const FAULT_DURATION_TICKS: u64 = 2;
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn topology() -> Topology {

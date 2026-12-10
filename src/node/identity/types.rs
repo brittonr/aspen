@@ -10,8 +10,8 @@ pub(super) const GROUP_OR_OTHER_SECRET_PERMISSION_BITS: u32 = 0o077;
 pub(super) const IDENTITY_NAMESPACE_LABEL: &str = "node-state/identity";
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 
 #[cfg(test)]
@@ -35,15 +35,15 @@ pub(super) mod fs {
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub(super) const SECRET_FILE: &str = "node-endpoint.secret";

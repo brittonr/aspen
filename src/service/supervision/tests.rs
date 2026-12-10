@@ -3,8 +3,8 @@
 
 use super::*;
 
-type ListInput = crate::catalog::ListInput;
-type VisibilityInput = crate::catalog::VisibilityInput;
+type ListInput = crate::inventory::ListInput;
+type VisibilityInput = crate::inventory::VisibilityInput;
 
 fn temp_dir(label: &str) -> std::path::PathBuf {
     crate::test_support::cleanup_stale_molten_temp_dirs();
@@ -35,11 +35,11 @@ fn suite_with_attempt(attempt: u64) -> IoValue {
 }
 
 fn shell(value: &PackedValue) -> IoValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("shell value")
+    crate::codec::iovalue_from_packed(value).expect("shell value")
 }
 
 fn hash(value: &IoValue) -> String {
-    crate::preserves_rail::canonical_hash(value).expect("canonical hash")
+    crate::codec::canonical_hash(value).expect("canonical hash")
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
@@ -88,15 +88,15 @@ fn facade_keeps_the_pre_extraction_denials() {
         foreign_ref_claims: Vec::new(),
     };
     let error = service_owned_state_value(&bad_ref).expect_err("short ref denied");
-    assert!(matches!(error, crate::error::Failure::InvalidHarness(_)));
+    assert!(matches!(error, crate::failures::Failure::InvalidHarness(_)));
     assert_eq!(
         error.to_string(),
         "invalid harness artifact: expected canonical content ref for service observer ref, got blake3:short: invalid \
          harness artifact: content ref must be blake3:<64 lowercase hex chars>, got blake3:short"
     );
-    let negative = crate::preserves_rail::parse_text(&format!(
+    let negative = crate::codec::parse_text(&format!(
         "<service-supervision-report-v1 \"{}\">",
-        crate::preserves_rail::SERVICE_SUPERVISION_REPORT_SCHEMA
+        crate::codec::SERVICE_SUPERVISION_REPORT_SCHEMA
     ))
     .expect("short report");
     let error = service_supervision_summary(&negative).expect_err("short report denied");
@@ -109,43 +109,42 @@ fn ledger_catalog_and_mcp_classify_supervision_artifacts() {
     let run = run_service_supervision_suite_value(&suite_value).expect("run supervision");
     let report = shell(&run.value);
     let gate = gate_service_supervision_report(&report).expect("gate supervision report");
-    assert_eq!(crate::ledger::artifact_kind(&suite_value), "service-supervision-suite");
-    assert_eq!(crate::ledger::artifact_kind(&report), "service-supervision-report");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&gate.value)), "service-supervision-gate-receipt");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&run.failure_markers[0])), "service-failure");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&run.monitor_notifications[0])), "service-monitor-notification");
+    assert_eq!(crate::journal::artifact_kind(&suite_value), "service-supervision-suite");
+    assert_eq!(crate::journal::artifact_kind(&report), "service-supervision-report");
+    assert_eq!(crate::journal::artifact_kind(&shell(&gate.value)), "service-supervision-gate-receipt");
+    assert_eq!(crate::journal::artifact_kind(&shell(&run.failure_markers[0])), "service-failure");
+    assert_eq!(crate::journal::artifact_kind(&shell(&run.monitor_notifications[0])), "service-monitor-notification");
 
     let denied = run_service_supervision_suite_value(&suite_with_attempt(2)).expect("denied supervision");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&denied.cleanup_receipts[0])), "service-cleanup-receipt");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&denied.retractions[0])), "service-retraction");
-    assert_eq!(crate::ledger::artifact_kind(&shell(&denied.retention_inputs[0])), "service-retention-input");
+    assert_eq!(crate::journal::artifact_kind(&shell(&denied.cleanup_receipts[0])), "service-cleanup-receipt");
+    assert_eq!(crate::journal::artifact_kind(&shell(&denied.retractions[0])), "service-retraction");
+    assert_eq!(crate::journal::artifact_kind(&shell(&denied.retention_inputs[0])), "service-retention-input");
 
     let dir = temp_dir("service-supervision-catalog");
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
-    let imported = crate::ledger::import_artifact(&ledger_root, &report).expect("ledger import supervision report");
+    let imported = crate::journal::import_artifact(&ledger_root, &report).expect("ledger import supervision report");
     assert_eq!(imported.artifact_kind, "service-supervision-report");
-    let listed = crate::catalog::list(&catalog_root, Some(&ledger_root), &ListInput {
+    let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &ListInput {
         kind: Some("service-supervision-report".to_string()),
         visibility: VisibilityInput::default(),
     })
     .expect("catalog list supervision report");
     assert_eq!(listed.items.len(), 1);
     assert!(
-        crate::preserves_rail::to_text(&listed.value)
+        crate::codec::to_text(&listed.value)
             .expect("render catalog result")
             .contains("ledger-kind:service-supervision-report")
     );
-    let request =
-        crate::catalog_mcp::mcp_request_value("catalog.list", vec![crate::preserves_rail::record("kind", vec![
-            crate::preserves_rail::string("service-supervision-report"),
-        ])])
-        .expect("MCP request");
+    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![crate::codec::record("kind", vec![
+        crate::codec::string("service-supervision-report"),
+    ])])
+    .expect("MCP request");
     let mcp =
-        crate::catalog_mcp::call(&catalog_root, Some(&ledger_root), &request).expect("MCP list supervision report");
+        crate::inventory_api::call(&catalog_root, Some(&ledger_root), &request).expect("MCP list supervision report");
     assert_eq!(mcp.decision, "pass");
     assert!(
-        crate::preserves_rail::to_text(&mcp.response_value)
+        crate::codec::to_text(&mcp.response_value)
             .expect("render MCP response")
             .contains("service-supervision-report")
     );
@@ -153,11 +152,11 @@ fn ledger_catalog_and_mcp_classify_supervision_artifacts() {
 
 #[test]
 fn malformed_os_parentage_is_not_supervision_evidence() {
-    let value = crate::preserves_rail::parse_text(
+    let value = crate::codec::parse_text(
         "<service-link-v1 \"molten.service.link.v1\" <supervisor-id \"supervisor:web\"> <parent-service \"1234\"> \
          <child-service \"svc:web\"> <propagation \"restart\"> <policy []> <checks [<check \"logical-supervision\" \
          \"pass\">]>>",
     )
     .expect("parse malformed link");
-    assert!(crate::service_records::parse_service_link(&value).is_err());
+    assert!(crate::registry::parse_service_link(&value).is_err());
 }

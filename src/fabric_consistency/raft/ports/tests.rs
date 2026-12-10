@@ -13,18 +13,18 @@ struct RecordingBatchHandler {
 }
 
 impl CommittedBatchHandler for RecordingBatchHandler {
-    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, _snapshot: &SnapshotRestore) -> crate::failures::Result<String> {
         self.calls += 1;
         if self.fail {
-            return Err(crate::error::Failure::invalid_harness("injected application failure"));
+            return Err(crate::failures::Failure::invalid_harness("injected application failure"));
         }
         Ok(super::tests::test_ref("application-snapshot-handler-evidence"))
     }
 
-    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(&mut self, batch: &CommittedBatch) -> crate::failures::Result<String> {
         self.calls += 1;
         if self.fail {
-            return Err(crate::error::Failure::invalid_harness("injected application failure"));
+            return Err(crate::failures::Failure::invalid_harness("injected application failure"));
         }
         self.batches.push(batch.clone());
         Ok(super::tests::test_ref("application-handler-evidence"))
@@ -87,23 +87,23 @@ fn application_receipt_of_a_batch_without_a_noop_keeps_its_exact_bytes() {
     let entry_values = entries
         .iter()
         .map(|entry| {
-            crate::preserves_rail::record("entry", vec![
-                crate::preserves_rail::u64_value(entry.index),
-                crate::preserves_rail::string(&entry.request_ref),
-                crate::preserves_rail::string(&entry.command_ref),
-                crate::preserves_rail::string(&entry.command_schema_ref),
+            crate::codec::record("entry", vec![
+                crate::codec::u64_value(entry.index),
+                crate::codec::string(&entry.request_ref),
+                crate::codec::string(&entry.command_ref),
+                crate::codec::string(&entry.command_schema_ref),
             ])
         })
         .collect();
-    let expected = crate::preserves_rail::record("raft-application-batch-v1", vec![
-        crate::preserves_rail::string(super::tests::test_ref("application-manifest")),
-        crate::preserves_rail::string(super::tests::test_ref("application-handler")),
-        crate::preserves_rail::u64_value(FIRST_INDEX),
-        crate::preserves_rail::u64_value(SECOND_INDEX),
-        crate::preserves_rail::sequence(entry_values),
-        crate::preserves_rail::string(super::tests::test_ref("application-handler-evidence")),
+    let expected = crate::codec::record("raft-application-batch-v1", vec![
+        crate::codec::string(super::tests::test_ref("application-manifest")),
+        crate::codec::string(super::tests::test_ref("application-handler")),
+        crate::codec::u64_value(FIRST_INDEX),
+        crate::codec::u64_value(SECOND_INDEX),
+        crate::codec::sequence(entry_values),
+        crate::codec::string(super::tests::test_ref("application-handler-evidence")),
     ]);
-    assert_eq!(receipt_ref, crate::preserves_rail::canonical_hash(&expected).expect("expected receipt"));
+    assert_eq!(receipt_ref, crate::codec::canonical_hash(&expected).expect("expected receipt"));
 }
 
 // r[verify molten.fabric_consistency.live_service_ports]
@@ -221,7 +221,7 @@ fn channel_control_denies_zero_generation_before_publication() {
 fn application(
     schema_ref: String,
     handler: RecordingBatchHandler,
-) -> crate::error::Result<AdmittedReplicaPort<RecordingBatchHandler>> {
+) -> crate::failures::Result<AdmittedReplicaPort<RecordingBatchHandler>> {
     AdmittedReplicaPort::new(
         ServiceReplicaConfig {
             group_binding_ref: super::tests::test_ref("application-group"),

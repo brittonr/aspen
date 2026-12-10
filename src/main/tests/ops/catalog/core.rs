@@ -25,7 +25,7 @@ fn catalog_install_fixture(dir: &Path) -> CatalogCliFixture {
         .expect("write catalog dep payload");
     let base = install_catalog_artifact(dir, &registry, "catalog-base", "schema", Vec::new());
     let dep = install_catalog_artifact(dir, &registry, "catalog-dependent", "doc", vec![base.artifact_ref.clone()]);
-    molten::ledger::import_artifact(&ledger_root, &dep.value).expect("import dep artifact to ledger");
+    molten::journal::import_artifact(&ledger_root, &dep.value).expect("import dep artifact to ledger");
     CatalogCliFixture {
         registry,
         ledger_root,
@@ -42,7 +42,7 @@ fn install_catalog_artifact(
     name: &str,
     kind: &str,
     dependencies: Vec<String>,
-) -> molten::artifacts::ArtifactRecord {
+) -> molten::objects::ArtifactRecord {
     let artifact_out = dir.join(format!("{name}-artifact.preserves"));
     crate::cli_artifact::run(crate::cli_artifact::Command::Install {
         payload: dir.join(format!("{name}.preserves")),
@@ -55,7 +55,7 @@ fn install_catalog_artifact(
         receipt_out: Some(dir.join(format!("{name}-install-receipt.preserves"))),
     })
     .expect("install catalog artifact");
-    molten::artifacts::parse_artifact_value(&read_preserves_file(&artifact_out).expect("read catalog artifact"))
+    molten::objects::parse_artifact_value(&read_preserves_file(&artifact_out).expect("read catalog artifact"))
         .expect("parse catalog artifact")
 }
 
@@ -179,7 +179,7 @@ fn write_catalog_mcp_request(path: &Path, base_ref: &str) {
     write_file(
         path,
         &to_text(
-            &molten::catalog_mcp::mcp_request_value("catalog.search", vec![
+            &molten::inventory_api::mcp_request_value("catalog.search", vec![
                 record("kind", vec![string("doc")]),
                 record("dependency-ref", vec![string(base_ref)]),
                 record("text", vec![string("searchable")]),

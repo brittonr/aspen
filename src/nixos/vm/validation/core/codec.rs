@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn required_record_ref(value: &Value<IoValue>, label: &str, context: &str) -> Result<String> {
     let reference = required_record_string(value, label, context)?;
-    crate::preserves_rail::validate_content_ref(&reference)?;
+    crate::codec::validate_content_ref(&reference)?;
     Ok(reference)
 }
 
@@ -63,7 +63,7 @@ pub(super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
         )));
     }
     for reference in refs {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     Ok(())
 }
@@ -120,19 +120,19 @@ pub(super) fn push_diagnostic(
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn check_value(name: &'static str, state: &'static str) -> IoValue {

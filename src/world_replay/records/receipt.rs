@@ -5,8 +5,8 @@ use super::CanonicalWorldReplayRecord;
 use super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD;
 use super::WORLD_REPLAY_RECEIPT_RECORD;
 use super::support::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.receipt.v1";
 const WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.import-receipt.v1";

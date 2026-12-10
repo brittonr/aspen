@@ -1,10 +1,10 @@
 use chaoscontrol_snapshot_descriptor as chaos;
 use preserves::IOValue;
 
-use crate::preserves_rail::record;
-use crate::preserves_rail::sequence;
-use crate::preserves_rail::string;
-use crate::preserves_rail::u64_value;
+use crate::codec::record;
+use crate::codec::sequence;
+use crate::codec::string;
+use crate::codec::u64_value;
 
 // Identity projections. Each destructures its DTO exhaustively (no `..`) and matches enums without
 // a wildcard, so an upstream field or variant change fails to compile here instead of silently

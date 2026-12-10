@@ -15,8 +15,8 @@
 
 use std::path::PathBuf;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_operator::plan_world_operator_request;
 use molten_core::world_operator::*;
 

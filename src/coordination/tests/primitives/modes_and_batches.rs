@@ -86,7 +86,7 @@ pub(super) fn mode_request(service: &str, operation: &str, key: &str, label: &st
 fn in_process_runtime_admits_local_committed_and_denies_linearizable() {
     // r[verify molten.coordination.read_consistency_modes]
     // r[verify molten.coordination.local_stale_boundaries]
-    const UNSUPPORTED: &str = crate::raft_control_plane::IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED;
+    const UNSUPPORTED: &str = crate::quorum::IN_PROCESS_REGISTRY_LINEARIZABLE_UNSUPPORTED;
     let mut runtime = runtime();
     let committed = mode_request(SERVICE_LOCK, OP_ACQUIRE, "resource:committed", "committed-acquire", LOCAL_COMMITTED);
     let committed = apply_coordination_request(&mut runtime, &committed).expect("local-committed acquire");

@@ -24,9 +24,9 @@ pub struct ProtocolStatus {
     pub first_failure: Option<String>,
 }
 
-fn count(items: impl Iterator<Item = bool>) -> crate::error::Result<u64> {
+fn count(items: impl Iterator<Item = bool>) -> crate::failures::Result<u64> {
     u64::try_from(items.filter(|is_counted| *is_counted).count())
-        .map_err(|_| crate::error::Failure::invalid_harness("protocol status count overflow"))
+        .map_err(|_| crate::failures::Failure::invalid_harness("protocol status count overflow"))
 }
 
 /// Summarize protocol oracle evidence for operators.
@@ -34,8 +34,8 @@ fn count(items: impl Iterator<Item = bool>) -> crate::error::Result<u64> {
 pub fn protocol_status(
     evidence: &molten_core::protocol_oracle::ProtocolOracleEvidence,
     evidence_ref: &str,
-) -> crate::error::Result<ProtocolStatus> {
-    crate::preserves_rail::validate_content_ref(evidence_ref)?;
+) -> crate::failures::Result<ProtocolStatus> {
+    crate::codec::validate_content_ref(evidence_ref)?;
     let verdict = match molten_core::protocol_oracle::evidence_verdict(evidence) {
         molten_core::protocol_oracle::EvidenceVerdict::Pass => "pass",
         molten_core::protocol_oracle::EvidenceVerdict::Fail => "fail",
@@ -89,39 +89,39 @@ pub fn protocol_status(
 }
 
 pub(super) fn protocol_status_value(status: &ProtocolStatus) -> preserves::IOValue {
-    crate::preserves_rail::record(PROTOCOL_STATUS_LABEL, vec![
-        crate::preserves_rail::string(FABRIC_SIMULATION_PROTOCOL_STATUS_SCHEMA),
-        field("evidence-ref", crate::preserves_rail::string(&status.evidence_ref)),
-        field("verdict", crate::preserves_rail::string(&status.verdict)),
-        field("projections", crate::preserves_rail::u64_value(status.projections)),
-        field("gaps", crate::preserves_rail::u64_value(status.gaps)),
-        field("safety-pass", crate::preserves_rail::u64_value(status.safety_pass)),
-        field("safety-fail", crate::preserves_rail::u64_value(status.safety_fail)),
-        field("safety-incomplete", crate::preserves_rail::u64_value(status.safety_incomplete)),
-        field("safety-not-evaluated", crate::preserves_rail::u64_value(status.safety_not_evaluated)),
-        field("liveness-pass", crate::preserves_rail::u64_value(status.liveness_pass)),
-        field("liveness-fail", crate::preserves_rail::u64_value(status.liveness_fail)),
-        field("liveness-open", crate::preserves_rail::u64_value(status.liveness_open)),
-        field("novelty", crate::preserves_rail::u64_value(status.novelty)),
+    crate::codec::record(PROTOCOL_STATUS_LABEL, vec![
+        crate::codec::string(FABRIC_SIMULATION_PROTOCOL_STATUS_SCHEMA),
+        field("evidence-ref", crate::codec::string(&status.evidence_ref)),
+        field("verdict", crate::codec::string(&status.verdict)),
+        field("projections", crate::codec::u64_value(status.projections)),
+        field("gaps", crate::codec::u64_value(status.gaps)),
+        field("safety-pass", crate::codec::u64_value(status.safety_pass)),
+        field("safety-fail", crate::codec::u64_value(status.safety_fail)),
+        field("safety-incomplete", crate::codec::u64_value(status.safety_incomplete)),
+        field("safety-not-evaluated", crate::codec::u64_value(status.safety_not_evaluated)),
+        field("liveness-pass", crate::codec::u64_value(status.liveness_pass)),
+        field("liveness-fail", crate::codec::u64_value(status.liveness_fail)),
+        field("liveness-open", crate::codec::u64_value(status.liveness_open)),
+        field("novelty", crate::codec::u64_value(status.novelty)),
         field("first-failure", optional_string(status.first_failure.as_deref())),
     ])
 }
 
 pub(super) fn parse_protocol_status(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<ProtocolStatus> {
+) -> crate::failures::Result<ProtocolStatus> {
     let status = named_field_value(value, "protocol")?;
     let fields = status
         .collect_simple_record(PROTOCOL_STATUS_LABEL, Some(PROTOCOL_STATUS_FIELD_COUNT))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected canonical protocol status"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected canonical protocol status"))?;
     if required_string(&fields[0], "protocol status schema")? != FABRIC_SIMULATION_PROTOCOL_STATUS_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness("protocol status schema mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("protocol status schema mismatch"));
     }
     let evidence_ref = record_string_field(&fields[1], "evidence-ref")?;
-    crate::preserves_rail::validate_content_ref(&evidence_ref)?;
+    crate::codec::validate_content_ref(&evidence_ref)?;
     let verdict = record_string_field(&fields[2], "verdict")?;
     if !matches!(verdict.as_str(), "pass" | "fail" | "incomplete") {
-        return Err(crate::error::Failure::invalid_harness(format!("unsupported protocol verdict: {verdict}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("unsupported protocol verdict: {verdict}")));
     }
     let failure = named_field_value(&fields[13], "first-failure")?;
     let first_failure = if failure.collect_simple_record("none", Some(0)).is_some() {
@@ -129,7 +129,7 @@ pub(super) fn parse_protocol_status(
     } else {
         let some = failure
             .collect_simple_record("some", Some(1))
-            .ok_or_else(|| crate::error::Failure::invalid_harness("expected optional protocol failure"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("expected optional protocol failure"))?;
         Some(required_string(&some[0], "first-failure")?)
     };
     Ok(ProtocolStatus {

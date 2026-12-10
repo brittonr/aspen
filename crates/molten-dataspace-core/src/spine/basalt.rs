@@ -30,7 +30,7 @@ pub struct BasaltUcanAuthorityReceipt {
 /// An invalid-input boundary error for a ref the shell would have rejected, with the shell's
 /// rendering of that rejection.
 pub(crate) fn invalid_ref(component: &'static str, reference: &str) -> BoundaryResult<()> {
-    crate::error::validate_content_ref(reference)
+    crate::denial::validate_content_ref(reference)
         .map_err(|error| RuntimeBoundaryError::invalid_input(component, error.shell_display()))
 }
 

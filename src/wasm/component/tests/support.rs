@@ -157,7 +157,7 @@ pub fn valid_import_manifest(profile: &RuntimeProfile) -> DeclaredManifest {
 }
 
 pub fn input_value() -> preserves::IOValue {
-    crate::preserves_rail::record("component-fixture-input", vec![crate::preserves_rail::string("ok")])
+    crate::codec::record("component-fixture-input", vec![crate::codec::string("ok")])
 }
 
 pub fn fixture_ref(label: &str) -> String {

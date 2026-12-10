@@ -28,10 +28,10 @@ pub(super) fn observe(
             "replacement changed Scope state, replay reservations or protected Raft proposal/commit inventory".into()
         );
     }
-    Ok(molten::preserves_rail::record("collaboration-native-process-replacement-observation-v1", vec![
+    Ok(molten::codec::record("collaboration-native-process-replacement-observation-v1", vec![
         observed.value,
-        molten::preserves_rail::u64_value(index),
-        molten::preserves_rail::string(&observed.work_ref),
+        molten::codec::u64_value(index),
+        molten::codec::string(&observed.work_ref),
         molten::system_extension::canonical_instance_record(&before_native)?.value,
         before,
         serving,
@@ -39,7 +39,7 @@ pub(super) fn observe(
         reopened,
         molten::system_extension::canonical_instance_record(&after_native)?.value,
         after,
-        molten::preserves_rail::sequence(
+        molten::codec::sequence(
             [
                 "No Unknown delivery, callback, proposal, reactivation or reconciliation was retried.",
                 "Replacement install admission is not scope mutation authority or effect completion.",
@@ -49,7 +49,7 @@ pub(super) fn observe(
                 "Replacement activation may re-observe its own instance; the predecessor effect, consumed completions and generation/incarnation fence stay identical.",
             ]
             .into_iter()
-            .map(molten::preserves_rail::string)
+            .map(molten::codec::string)
             .collect(),
         ),
     ]))
@@ -104,8 +104,8 @@ fn startup(
     let status_tick = tick.checked_add(2).ok_or("replacement tick overflow")?;
     Ok(match crate::driver::await_ready(node) {
         Ok(output) => {
-            let ready = molten::preserves_rail::parse_text(crate::driver::flow::value(&output, crate::driver::READY)?)?;
-            let fields = molten::preserves_rail::simple_record_fields(&ready, crate::driver::READY, 4)?;
+            let ready = molten::codec::parse_text(crate::driver::flow::value(&output, crate::driver::READY)?)?;
+            let fields = molten::codec::simple_record_fields(&ready, crate::driver::READY, 4)?;
             if crate::driver::operations::wire::text(&fields[0])? != fixture.bundle_ref
                 || crate::driver::operations::wire::number(&fields[2])? != tick
             {
@@ -115,7 +115,7 @@ fn startup(
             let status = super::admission::readback::live_status(node, fixture, status_tick)?;
             super::admission::readback::require_unknown(&status, work_ref)?;
             crate::driver::finish(node)?;
-            molten::preserves_rail::record("collaboration-native-replacement-ready-v1", vec![ready, preview, status])
+            molten::codec::record("collaboration-native-replacement-ready-v1", vec![ready, preview, status])
         }
         Err(error) => {
             // A readiness timeout, panic, signal or still-owned child is not a predecessor denial.
@@ -133,9 +133,9 @@ fn startup(
             if output.lines().any(|line| line.trim_start().starts_with("<node-service-host-ready-v1")) {
                 return Err("failed replacement published readiness".into());
             }
-            molten::preserves_rail::record("collaboration-native-replacement-exited-v1", vec![
-                molten::preserves_rail::u64_value(tick),
-                molten::preserves_rail::u64_value(1),
+            molten::codec::record("collaboration-native-replacement-exited-v1", vec![
+                molten::codec::u64_value(tick),
+                molten::codec::u64_value(1),
             ])
         }
     })
@@ -149,12 +149,12 @@ fn fenced_preview(
 ) -> crate::producer::Result<preserves::IOValue> {
     let read = crate::producer::reference(&format!("replacement-scope-read-{}-{tick}", node.index));
     let operation = crate::driver::operations::wire::operation("scope-observe", vec![
-        molten::preserves_rail::string(crate::producer::SERVICE),
-        molten::preserves_rail::string(&read),
+        molten::codec::string(crate::producer::SERVICE),
+        molten::codec::string(&read),
     ]);
     fixture.root.write(
         &molten::node_state::RelativePath::parse("operation.preserves")?,
-        &molten::preserves_rail::canonical_bytes(&operation)?,
+        &molten::codec::canonical_bytes(&operation)?,
     )?;
     let (success, output) = crate::driver::process::invoke(
         &crate::driver::process::host_of(node),
@@ -170,10 +170,10 @@ fn fenced_preview(
         return Err("replacement unresolved predecessor exposed a scope observation or signing request".into());
     }
     // Retained control only discloses its closed public error vocabulary, never raw process logs.
-    Ok(molten::preserves_rail::record("collaboration-native-replacement-scope-preview-denied-v1", vec![
-        molten::preserves_rail::u64_value(tick),
-        molten::preserves_rail::string(&read),
-        molten::preserves_rail::string(output),
+    Ok(molten::codec::record("collaboration-native-replacement-scope-preview-denied-v1", vec![
+        molten::codec::u64_value(tick),
+        molten::codec::string(&read),
+        molten::codec::string(output),
     ]))
 }
 
@@ -194,13 +194,10 @@ fn install_admission(
     {
         return Err("replacement install request is not bound to the exact current effects configuration".into());
     }
-    let key = molten::preserves_rail::canonical_hash(&molten::preserves_rail::record(
-        "node-service-host-replay-key-v1",
-        vec![
-            molten::preserves_rail::string(issuer.holder_did()),
-            preserves::IOValue::bytes(crate::driver::process::nonce(index, tick, 3)?),
-        ],
-    ))?;
+    let key = molten::codec::canonical_hash(&molten::codec::record("node-service-host-replay-key-v1", vec![
+        molten::codec::string(issuer.holder_did()),
+        preserves::IOValue::bytes(crate::driver::process::nonce(index, tick, 3)?),
+    ]))?;
     // The credential path is the exact producer request digest, so its file binds this request.
     let credential = molten::node_service_host::authority::wire::decode_credential(
         &fixture.root.read(&molten::node_service_host::authority::credential_path(&reference)?, 1_048_576)?,
@@ -212,8 +209,8 @@ fn install_admission(
         &molten::node_state::RelativePath::parse(&format!("service-host-replay-{}.preserves", &key[7..]))?,
         65_536,
     )?;
-    let receipt = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
-    let fields = molten::preserves_rail::simple_record_fields(&receipt, "node-service-host-replay-admission-v1", 2)?;
+    let receipt = molten::codec::parse_canonical_bytes(&bytes)?;
+    let fields = molten::codec::simple_record_fields(&receipt, "node-service-host-replay-admission-v1", 2)?;
     let digest: [u8; 32] = fields[1]
         .as_bytestring()
         .ok_or("install admission digest missing")?
@@ -236,7 +233,7 @@ fn inventory(cohort: &crate::producer::Cohort) -> crate::producer::Result<preser
     let mut nodes = Vec::with_capacity(cohort.nodes.len());
     for fixture in &cohort.nodes {
         let retained = super::uncommitted::inventory(fixture)?;
-        let records = molten::preserves_rail::required_sequence_field(&retained, "actual replacement Raft records")?;
+        let records = molten::codec::required_sequence_field(&retained, "actual replacement Raft records")?;
         let proposals = records
             .as_slice()
             .iter()
@@ -244,17 +241,17 @@ fn inventory(cohort: &crate::producer::Cohort) -> crate::producer::Result<preser
                 value.collect_simple_record("raft-log-mutation-v1", Some(2)).is_some()
                     || value.collect_simple_record("raft-commit-boundary-v1", Some(1)).is_some()
             })
-            .map(molten::preserves_rail::value_to_iovalue)
+            .map(molten::codec::value_to_iovalue)
             .collect();
         let state = crate::driver::scope::persisted(fixture)?;
-        nodes.push(molten::preserves_rail::record("collaboration-native-replacement-durable-inventory-v1", vec![
-            molten::preserves_rail::string(&fixture.runtime.node_id),
-            molten::preserves_rail::sequence(proposals),
+        nodes.push(molten::codec::record("collaboration-native-replacement-durable-inventory-v1", vec![
+            molten::codec::string(&fixture.runtime.node_id),
+            molten::codec::sequence(proposals),
             molten::collaboration_scope::state_value(&state),
             replay(fixture)?,
         ]));
     }
-    Ok(molten::preserves_rail::sequence(nodes))
+    Ok(molten::codec::sequence(nodes))
 }
 
 /// Compare semantic replay keys and exact admitted digests, not incidental journal layout.
@@ -273,16 +270,16 @@ fn replay(fixture: &crate::producer::Node) -> crate::producer::Result<preserves:
         .iter()
         .filter(|(key, _)| key.starts_with(b"collaboration/replay/"))
         .map(|(key, stored)| {
-            let value = molten::preserves_rail::parse_canonical_bytes(&stored.value)?;
-            let fields = molten::preserves_rail::simple_record_fields(&value, "collaboration-replay-admission-v1", 2)?;
+            let value = molten::codec::parse_canonical_bytes(&stored.value)?;
+            let fields = molten::codec::simple_record_fields(&value, "collaboration-replay-admission-v1", 2)?;
             let reference = crate::driver::operations::wire::text(&fields[0])?;
             if key.as_slice() != format!("collaboration/replay/{reference}").as_bytes()
-                || molten::preserves_rail::canonical_hash(&value)? != stored.value_ref
+                || molten::codec::canonical_hash(&value)? != stored.value_ref
             {
                 return Err("actual Scope replay admission key or value identity mismatched".into());
             }
             Ok(value)
         })
         .collect();
-    Ok(molten::preserves_rail::sequence(values?))
+    Ok(molten::codec::sequence(values?))
 }

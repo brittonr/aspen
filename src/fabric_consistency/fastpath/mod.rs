@@ -22,10 +22,10 @@ pub use warrant::*;
 /// A rejected fast-path model input is a malformed observation: the core refused a transition,
 /// retry, profile, contract, or scenario as given, and resubmitting the same input fails again.
 // r[impl molten.consensus.no_std_raft_and_reliability_kernels]
-pub fn failure(rejection: impl Into<Rejection>) -> crate::error::Failure {
+pub fn failure(rejection: impl Into<Rejection>) -> crate::failures::Failure {
     let rejection = rejection.into();
-    crate::error::Failure::classified(
-        crate::error::FailureClass::MalformedObservation,
+    crate::failures::Failure::classified(
+        crate::failures::FailureClass::MalformedObservation,
         format!("fast-path model rejected input: {rejection}"),
     )
 }

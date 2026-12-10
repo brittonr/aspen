@@ -24,9 +24,9 @@ enum RedactionTraversalFrame {
     },
 }
 
-pub(super) fn ensure_redaction_bound(count: usize, limit: usize, context: &str) -> crate::error::Result<()> {
+pub(super) fn ensure_redaction_bound(count: usize, limit: usize, context: &str) -> crate::failures::Result<()> {
     if count > limit {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "{context} exceeds redaction transform bound {limit}"
         )));
     }
@@ -44,7 +44,7 @@ impl RedactionFrameStack {
         }
     }
 
-    fn push(&mut self, frame: RedactionTraversalFrame) -> crate::error::Result<()> {
+    fn push(&mut self, frame: RedactionTraversalFrame) -> crate::failures::Result<()> {
         ensure_redaction_bound(self.frames.len() + 1, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal stack")?;
         self.frames.push(frame);
         Ok(())
@@ -54,7 +54,7 @@ impl RedactionFrameStack {
         self.frames.pop()
     }
 
-    fn push_children(&mut self, child_entries: Vec<(preserves::IOValue, String)>) -> crate::error::Result<()> {
+    fn push_children(&mut self, child_entries: Vec<(preserves::IOValue, String)>) -> crate::failures::Result<()> {
         ensure_redaction_bound(
             self.frames.len() + child_entries.len(),
             MAX_REDACTION_TRANSFORM_NODES,
@@ -81,30 +81,30 @@ impl RedactionOutputStack {
         }
     }
 
-    fn push(&mut self, value: preserves::IOValue) -> crate::error::Result<()> {
+    fn push(&mut self, value: preserves::IOValue) -> crate::failures::Result<()> {
         ensure_redaction_bound(self.values.len() + 1, MAX_REDACTION_TRANSFORM_NODES, "redaction traversal outputs")?;
         self.values.push(value);
         Ok(())
     }
 
-    fn take(&mut self, count: usize) -> crate::error::Result<Vec<preserves::IOValue>> {
+    fn take(&mut self, count: usize) -> crate::failures::Result<Vec<preserves::IOValue>> {
         if self.values.len() < count {
-            return Err(crate::error::Failure::invalid_harness("redaction traversal stack underflow"));
+            return Err(crate::failures::Failure::invalid_harness("redaction traversal stack underflow"));
         }
         Ok(self.values.split_off(self.values.len() - count))
     }
 
-    fn finish(mut self) -> crate::error::Result<preserves::IOValue> {
+    fn finish(mut self) -> crate::failures::Result<preserves::IOValue> {
         if self.values.len() != 1 {
-            return Err(crate::error::Failure::invalid_harness("redaction traversal produced invalid output"));
+            return Err(crate::failures::Failure::invalid_harness("redaction traversal produced invalid output"));
         }
         self.values
             .pop()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("redaction traversal produced no output"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("redaction traversal produced no output"))
     }
 }
 
-fn bounded_redaction_child_count(value: &preserves::IOValue, context: &str) -> crate::error::Result<usize> {
+fn bounded_redaction_child_count(value: &preserves::IOValue, context: &str) -> crate::failures::Result<usize> {
     let count = value.iter().count();
     ensure_redaction_bound(count, MAX_REDACTION_CONTAINER_ITEMS, context)?;
     Ok(count)
@@ -114,11 +114,11 @@ fn redaction_child_entries(
     value: &preserves::IOValue,
     path: &str,
     context: &str,
-) -> crate::error::Result<Vec<(preserves::IOValue, String)>> {
+) -> crate::failures::Result<Vec<(preserves::IOValue, String)>> {
     let child_count = bounded_redaction_child_count(value, context)?;
     let mut entries = Vec::with_capacity(child_count);
     for (index, child) in value.iter().enumerate() {
-        entries.push((crate::preserves_rail::value_to_iovalue(&child), format!("{path}/{index}")));
+        entries.push((crate::codec::value_to_iovalue(&child), format!("{path}/{index}")));
     }
     Ok(entries)
 }
@@ -138,7 +138,7 @@ impl<'a> RedactionTraversal<'a> {
         }
     }
 
-    pub(super) fn run(mut self, value: &preserves::IOValue, path: &str) -> crate::error::Result<preserves::IOValue> {
+    pub(super) fn run(mut self, value: &preserves::IOValue, path: &str) -> crate::failures::Result<preserves::IOValue> {
         self.stack.push(RedactionTraversalFrame::Enter {
             value: value.clone(),
             path: path.to_string(),
@@ -152,7 +152,7 @@ impl<'a> RedactionTraversal<'a> {
         self.outputs.finish()
     }
 
-    fn handle(&mut self, frame: RedactionTraversalFrame) -> crate::error::Result<()> {
+    fn handle(&mut self, frame: RedactionTraversalFrame) -> crate::failures::Result<()> {
         match frame {
             RedactionTraversalFrame::Enter { value, path } => self.enter(value, path),
             RedactionTraversalFrame::ExitRecord {
@@ -164,7 +164,7 @@ impl<'a> RedactionTraversal<'a> {
         }
     }
 
-    fn enter(&mut self, value: preserves::IOValue, path: String) -> crate::error::Result<()> {
+    fn enter(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
         if let Some(label) = super::masking::record_label_string(&value)
             && super::disclosure::is_sensitive_record_label(&label)
         {
@@ -180,8 +180,8 @@ impl<'a> RedactionTraversal<'a> {
         }
     }
 
-    fn enter_record(&mut self, value: preserves::IOValue, path: String) -> crate::error::Result<()> {
-        let label = crate::preserves_rail::value_to_iovalue(&value.label());
+    fn enter_record(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
+        let label = crate::codec::value_to_iovalue(&value.label());
         let child_entries = redaction_child_entries(&value, &path, "redaction record fields")?;
         self.stack.push(RedactionTraversalFrame::ExitRecord {
             original: value,
@@ -191,7 +191,7 @@ impl<'a> RedactionTraversal<'a> {
         self.stack.push_children(child_entries)
     }
 
-    fn enter_sequence(&mut self, value: preserves::IOValue, path: String) -> crate::error::Result<()> {
+    fn enter_sequence(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
         let child_entries = redaction_child_entries(&value, &path, "redaction sequence items")?;
         self.stack.push(RedactionTraversalFrame::ExitSequence {
             original: value,
@@ -205,17 +205,21 @@ impl<'a> RedactionTraversal<'a> {
         original: preserves::IOValue,
         label: preserves::IOValue,
         field_count: usize,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let fields = self.outputs.take(field_count)?;
         self.push_rebuilt(original, preserves::IOValue::record(label, fields))
     }
 
-    fn exit_sequence(&mut self, original: preserves::IOValue, item_count: usize) -> crate::error::Result<()> {
+    fn exit_sequence(&mut self, original: preserves::IOValue, item_count: usize) -> crate::failures::Result<()> {
         let values = self.outputs.take(item_count)?;
-        self.push_rebuilt(original, crate::preserves_rail::sequence(values))
+        self.push_rebuilt(original, crate::codec::sequence(values))
     }
 
-    fn push_rebuilt(&mut self, original: preserves::IOValue, rebuilt: preserves::IOValue) -> crate::error::Result<()> {
+    fn push_rebuilt(
+        &mut self,
+        original: preserves::IOValue,
+        rebuilt: preserves::IOValue,
+    ) -> crate::failures::Result<()> {
         if rebuilt == original {
             self.outputs.push(original)
         } else {

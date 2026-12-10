@@ -137,7 +137,7 @@ fn require_publication(outcome: EnvelopePublication) -> Result<Exchange> {
         EnvelopePublication::Published(exchange) => Ok(exchange),
         EnvelopePublication::Denied { receipt_value } => Err(MoltenError::invalid_harness(format!(
             "remote envelope publication denied: {}",
-            crate::preserves_rail::to_text(&receipt_value)?
+            crate::codec::to_text(&receipt_value)?
         ))),
     }
 }

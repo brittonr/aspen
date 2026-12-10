@@ -7,7 +7,7 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"selected artifact");
+    let reference = crate::codec::content_ref_from_bytes(b"selected artifact");
     let selection = super::NodeObservationSelection {
         source_validation_ref: reference.clone(),
         checked_profile_path: "checked/profile.json".into(),
@@ -89,7 +89,7 @@ fn provision(f: &Fixture) {
     .expect("credential write");
 }
 
-fn verify(f: &Fixture, selection: &super::NodeObservationSelection) -> crate::error::Result<String> {
+fn verify(f: &Fixture, selection: &super::NodeObservationSelection) -> crate::failures::Result<String> {
     crate::node_service_host::authority::boundaries::verify(
         &f.trust,
         &f.credential,
@@ -108,7 +108,7 @@ fn verify(f: &Fixture, selection: &super::NodeObservationSelection) -> crate::er
 fn exact_selection_signature_rejects_substitution_and_durable_replay() {
     let mut f = fixture();
     let mut variants = vec![f.selection.clone(); 10];
-    let other = crate::preserves_rail::content_ref_from_bytes(b"substitution");
+    let other = crate::codec::content_ref_from_bytes(b"substitution");
     variants[0].source_validation_ref = other.clone();
     variants[1].checked_profile_path = "other/profile.json".into();
     variants[2].checked_profile_ref = other.clone();

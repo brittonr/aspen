@@ -36,7 +36,7 @@ fn snapshot_model_covers_handler_state_indexes() {
     assert_eq!(snapshot.messages.len(), 1);
     assert_eq!(snapshot.assertions.len(), 1);
     assert_eq!(snapshot.observers.len(), 1);
-    crate::error::validate_content_ref(&snapshot.snapshot_ref()).expect("snapshot ref shape");
+    crate::denial::validate_content_ref(&snapshot.snapshot_ref()).expect("snapshot ref shape");
 }
 
 #[test]

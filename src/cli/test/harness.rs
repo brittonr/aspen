@@ -1,39 +1,39 @@
 type Path = std::path::Path;
 type PathBuf = std::path::PathBuf;
 type IoValue = preserves::IOValue;
-type MoltenError = molten::error::Failure;
-type Result<T> = molten::error::Result<T>;
+type MoltenError = molten::failures::Failure;
+type Result<T> = molten::failures::Result<T>;
 
 fn failure_value(phase: &str, error: &MoltenError, diagnostics: Vec<IoValue>) -> IoValue {
-    molten::harness::failure_value(phase, error, diagnostics)
+    molten::testbed::failure_value(phase, error, diagnostics)
 }
 
-fn replay_report_value(report_value: &IoValue) -> Result<molten::harness::ReplayOutcome> {
-    molten::harness::replay_report_value(report_value)
+fn replay_report_value(report_value: &IoValue) -> Result<molten::testbed::ReplayOutcome> {
+    molten::testbed::replay_report_value(report_value)
 }
 
 fn report_failure_value(phase: &str, error: &MoltenError, report_value: &IoValue) -> Result<IoValue> {
-    molten::harness::report_failure_value(phase, error, report_value)
+    molten::testbed::report_failure_value(phase, error, report_value)
 }
 
-fn run_suite_value(value: &IoValue) -> Result<molten::harness::HarnessRun> {
-    molten::harness::run_suite_value(value)
+fn run_suite_value(value: &IoValue) -> Result<molten::testbed::HarnessRun> {
+    molten::testbed::run_suite_value(value)
 }
 
 fn suite_failure_value(phase: &str, error: &MoltenError, suite_value: &IoValue) -> Result<IoValue> {
-    molten::harness::suite_failure_value(phase, error, suite_value)
+    molten::testbed::suite_failure_value(phase, error, suite_value)
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    molten::preserves_rail::canonical_hash(value)
+    molten::codec::canonical_hash(value)
 }
 
 fn parse_text(text: &str) -> Result<IoValue> {
-    molten::preserves_rail::parse_text(text)
+    molten::codec::parse_text(text)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    molten::preserves_rail::to_text(value)
+    molten::codec::to_text(value)
 }
 
 pub(crate) fn run_harness_suite_command(suite: PathBuf, report_out: Option<PathBuf>) -> Result<()> {

@@ -1,6 +1,6 @@
 type Command = super::ReceiptKeyCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 struct ImportInput {
     ledger: FilePath,
@@ -76,7 +76,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn import(input: ImportInput) -> Outcome<()> {
-    let key_value = molten::evidence::signed_receipt_key_value(&molten::evidence::SignedReceiptKeyInput {
+    let key_value = molten::proofs::signed_receipt_key_value(&molten::proofs::SignedReceiptKeyInput {
         key_id: &input.key_id,
         signer: &input.signer,
         trust_root: &input.trust_root,
@@ -84,7 +84,7 @@ fn import(input: ImportInput) -> Outcome<()> {
         generation: 1,
         predecessor_ref: None,
     })?;
-    let imported = molten::ledger::import_artifact(&input.ledger, &key_value)?;
+    let imported = molten::journal::import_artifact(&input.ledger, &key_value)?;
     super::io::emit_named_receipt(input.receipt_out.as_ref(), "receipts key import receipt", &imported.receipt_value)?;
     println!(
         "receipts key import ok key={} key-id={} signer={} trust-root={} status=current evidence-only=pass",
@@ -125,7 +125,7 @@ fn list(ledger: FilePath) -> Outcome<()> {
 }
 
 fn show(key_ref: String, ledger: FilePath) -> Outcome<()> {
-    let value = molten::ledger::read_artifact(&ledger, &key_ref)?;
+    let value = molten::journal::read_artifact(&ledger, &key_ref)?;
     println!("{}", super::keyring::summary(&value)?);
     Ok(())
 }
@@ -133,20 +133,20 @@ fn show(key_ref: String, ledger: FilePath) -> Outcome<()> {
 fn revoke(input: RevokeInput) -> Outcome<()> {
     let keyring = super::load_signed_receipt_keyring(&input.ledger)?;
     if super::keyring::revocation(&keyring, &input.key_ref).is_some() {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "signed receipt key {} is already revoked",
             input.key_ref
         )));
     }
-    let key_value = molten::ledger::read_artifact(&input.ledger, &input.key_ref)?;
-    let key = molten::evidence::parse_signed_receipt_key(&key_value)?;
+    let key_value = molten::journal::read_artifact(&input.ledger, &input.key_ref)?;
+    let key = molten::proofs::parse_signed_receipt_key(&key_value)?;
     let revocation_value =
-        molten::evidence::signed_receipt_key_revocation_value(&molten::evidence::SignedReceiptKeyRevocationInput {
+        molten::proofs::signed_receipt_key_revocation_value(&molten::proofs::SignedReceiptKeyRevocationInput {
             key: &key,
             reason: &input.reason,
             superseded_by: None,
         })?;
-    let imported = molten::ledger::import_artifact(&input.ledger, &revocation_value)?;
+    let imported = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
     super::io::emit_named_receipt(input.receipt_out.as_ref(), "receipts key revoke receipt", &imported.receipt_value)?;
     println!(
         "receipts key revoke ok revocation={} key={} key-id={} signer={} reason={} evidence-only=pass",
@@ -158,18 +158,18 @@ fn revoke(input: RevokeInput) -> Outcome<()> {
 fn rotate(input: RotateInput) -> Outcome<()> {
     let keyring = super::load_signed_receipt_keyring(&input.ledger)?;
     if super::keyring::revocation(&keyring, &input.old_key_ref).is_some() {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "signed receipt key {} is already revoked and cannot be rotated",
             input.old_key_ref
         )));
     }
-    let old_value = molten::ledger::read_artifact(&input.ledger, &input.old_key_ref)?;
-    let old_key = molten::evidence::parse_signed_receipt_key(&old_value)?;
+    let old_value = molten::journal::read_artifact(&input.ledger, &input.old_key_ref)?;
+    let old_key = molten::proofs::parse_signed_receipt_key(&old_value)?;
     let generation = old_key
         .generation
         .checked_add(1)
-        .ok_or_else(|| molten::error::Failure::invalid_harness("signed receipt key generation overflow"))?;
-    let new_value = molten::evidence::signed_receipt_key_value(&molten::evidence::SignedReceiptKeyInput {
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("signed receipt key generation overflow"))?;
+    let new_value = molten::proofs::signed_receipt_key_value(&molten::proofs::SignedReceiptKeyInput {
         key_id: &input.new_key_id,
         signer: &old_key.signer,
         trust_root: &old_key.trust_root,
@@ -177,14 +177,14 @@ fn rotate(input: RotateInput) -> Outcome<()> {
         generation,
         predecessor_ref: Some(&old_key.key_ref),
     })?;
-    let new_import = molten::ledger::import_artifact(&input.ledger, &new_value)?;
+    let new_import = molten::journal::import_artifact(&input.ledger, &new_value)?;
     let revocation_value =
-        molten::evidence::signed_receipt_key_revocation_value(&molten::evidence::SignedReceiptKeyRevocationInput {
+        molten::proofs::signed_receipt_key_revocation_value(&molten::proofs::SignedReceiptKeyRevocationInput {
             key: &old_key,
             reason: &input.reason,
             superseded_by: Some(&new_import.artifact_ref),
         })?;
-    let revocation_import = molten::ledger::import_artifact(&input.ledger, &revocation_value)?;
+    let revocation_import = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
     super::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts key rotate receipt",

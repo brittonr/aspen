@@ -83,7 +83,7 @@ pub fn guest_dependency_blockers(dependencies: &GuestDependencies) -> Vec<String
         ("property catalog", Some(dependencies.property_catalog_ref.as_str())),
         ("generator", Some(dependencies.generator_ref.as_str())),
     ] {
-        if reference.is_none_or(|reference| crate::preserves_rail::validate_content_ref(reference).is_err()) {
+        if reference.is_none_or(|reference| crate::codec::validate_content_ref(reference).is_err()) {
             blockers.push(format!("{name} identity unavailable"));
         }
     }

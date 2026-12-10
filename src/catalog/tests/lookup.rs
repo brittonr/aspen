@@ -1,15 +1,15 @@
 //! Short-id resolution over the registry, redacted and ledger views, and the identity property.
 
 use super::support::*;
-use crate::catalog::*;
+use crate::inventory::*;
 
 fn resolve(
     registry: &std::path::Path,
     prefix: &str,
     min_length: usize,
     hidden_refs: Vec<String>,
-) -> crate::catalog::ShortIdResolution {
-    crate::catalog::resolve_short_id(registry, None, &ShortIdInput {
+) -> crate::inventory::ShortIdResolution {
+    crate::inventory::resolve_short_id(registry, None, &ShortIdInput {
         prefix: prefix.to_string(),
         min_length,
         visibility: VisibilityInput {
@@ -70,7 +70,7 @@ fn short_id_resolution_rejects_malformed_ref_shapes_and_uppercase_prefixes() {
 fn view_redacts_sensitive_payloads_before_rendering() {
     let registry = temp_dir("catalog-redact").join("registry");
     let secret = install_fixture(&registry, "doc", parse_text("<doc <secret \"do-not-render\">>"), &[], &[]);
-    let viewed = crate::catalog::view(&registry, None, &ViewInput {
+    let viewed = crate::inventory::view(&registry, None, &ViewInput {
         reference: secret.artifact_ref,
         include_payload: true,
         redacted: true,
@@ -94,7 +94,7 @@ fn finding_key(key: &str, lint: &str, path: &str) -> super::support::IoValue {
 
 fn octet_baseline(review_ref: &str) -> super::support::IoValue {
     record("octet-warning-baseline-v1", vec![
-        string(crate::preserves_rail::OCTET_WARNING_BASELINE_SCHEMA),
+        string(crate::codec::OCTET_WARNING_BASELINE_SCHEMA),
         record("scope", vec![string("workspace")]),
         record("created-at", vec![string("2026-05-31T00:00:00Z")]),
         record("expires-at", vec![string("2026-06-30T00:00:00Z")]),
@@ -124,8 +124,9 @@ fn view_renders_octet_baseline_quarantine_metadata() {
     let (registry, ledger_root) = (dir.join("registry"), dir.join("ledger"));
     std::fs::create_dir_all(&registry).expect("create registry");
     let review_ref = test_ref("octet-review");
-    let imported = crate::ledger::import_artifact(&ledger_root, &octet_baseline(&review_ref)).expect("import baseline");
-    let viewed = crate::catalog::view(&registry, Some(&ledger_root), &ViewInput {
+    let imported =
+        crate::journal::import_artifact(&ledger_root, &octet_baseline(&review_ref)).expect("import baseline");
+    let viewed = crate::inventory::view(&registry, Some(&ledger_root), &ViewInput {
         reference: imported.artifact_ref,
         include_payload: true,
         redacted: true,
@@ -147,8 +148,8 @@ fn view_renders_octet_baseline_quarantine_metadata() {
     }
 }
 
-fn list_docs(registry: &std::path::Path) -> crate::catalog::QueryResult {
-    crate::catalog::list(registry, None, &ListInput {
+fn list_docs(registry: &std::path::Path) -> crate::inventory::QueryResult {
+    crate::inventory::list(registry, None, &ListInput {
         kind: Some("doc".to_string()),
         visibility: VisibilityInput::default(),
     })
@@ -170,7 +171,7 @@ fn hegel_catalog_identity_short_ids_and_visibility_are_stable(tc: hegel::TestCas
     let registry = temp_dir("catalog-hegel").join("registry");
     let installed = install_fixture(&registry, "doc", record("doc", vec![string(format!("payload-{salt}"))]), &[], &[]);
     let first = list_docs(&registry);
-    crate::artifacts::set_name_pointer(&registry, &crate::artifacts::SetNamePointerInput {
+    crate::objects::set_name_pointer(&registry, &crate::objects::SetNamePointerInput {
         pointer_kind: "name",
         name: &format!("display-{salt}"),
         artifact_ref: &installed.artifact_ref,

@@ -34,8 +34,8 @@ pub(super) fn conflicts(state_root: &Path, branch: &str, out_dir: Option<&Path>)
     if let Some(out_dir) = out_dir {
         std::fs::create_dir_all(out_dir)?;
         for bytes in &records {
-            let reference = molten::preserves_rail::content_ref_from_bytes(bytes);
-            let digest = molten::preserves_rail::content_ref_hex(&reference)?;
+            let reference = molten::codec::content_ref_from_bytes(bytes);
+            let digest = molten::codec::content_ref_hex(&reference)?;
             std::fs::write(out_dir.join(format!("{digest}.preserves")), bytes)?;
         }
     }

@@ -144,7 +144,7 @@ fn reopen_after_ack_and_lost_stop_keeps_charge_until_release_evidence() {
     assert!(readback.allocations[0].is_logically_fenced);
     let record = after_stop.inspect_record("host-a", 20).unwrap().unwrap();
     assert_eq!(canonical::parse_readback(&record.value).unwrap(), readback);
-    assert_eq!(record.reference, crate::preserves_rail::canonical_hash(&record.value).unwrap());
+    assert_eq!(record.reference, crate::codec::canonical_hash(&record.value).unwrap());
     let next = after_stop.reserve(&fixture_request("operation-2")).unwrap();
     assert!(matches!(next, ReserveOutcome::Denied(CapacityIssue::InsufficientCapacity)));
     assert!(matches!(after_stop.reconcile_release(&owner()).unwrap(), ReleaseOutcome::Released(_)));

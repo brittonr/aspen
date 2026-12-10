@@ -9,7 +9,7 @@ impl crate::fabric_execution::ExecutionOutputPublisher for Publisher {
         stream: &crate::fabric_execution::RetainedStream,
     ) -> Result<crate::fabric_execution::PublishedStream, crate::fabric_execution::OutputPublicationError> {
         let value = crate::system_extension::NativeCallbackValue {
-            value_ref: crate::preserves_rail::content_ref_from_bytes(&stream.retained_bytes),
+            value_ref: crate::codec::content_ref_from_bytes(&stream.retained_bytes),
             bytes: stream.retained_bytes.clone(),
         };
         let receipt = self
@@ -48,8 +48,8 @@ struct Prepared {
 pub fn materialize(
     root: &crate::node_state::DirectoryRoot,
     bundle: super::codec::Bundle,
-    gate: &crate::node_runtime::ValidatedNodeSourceGate,
-) -> crate::error::Result<Materialized> {
+    gate: &crate::kernel::ValidatedNodeSourceGate,
+) -> crate::failures::Result<Materialized> {
     let mut output = Materialized {
         runtime: Native::new(std::collections::BTreeMap::new())?,
         groups: std::collections::BTreeMap::new(),
@@ -89,9 +89,9 @@ fn select_recovered(
     root: &crate::node_state::DirectoryRoot,
     service: Prepared,
     replacements: &[super::codec::ReplacementInput],
-    gate: &crate::node_runtime::ValidatedNodeSourceGate,
+    gate: &crate::kernel::ValidatedNodeSourceGate,
     output: &mut Materialized,
-) -> crate::error::Result<Prepared> {
+) -> crate::failures::Result<Prepared> {
     let journal = service.journal.as_ref().ok_or_else(|| super::invalid("missing native recovery journal"))?;
     let record = crate::system_extension::NativeHostJournal::latest_instance(
         &*journal.lock().map_err(|_| super::invalid("native recovery lock poisoned"))?,
@@ -123,10 +123,10 @@ fn select_recovered(
 fn prepare(
     root: &crate::node_state::DirectoryRoot,
     input: super::codec::ExtensionInput,
-    gate: &crate::node_runtime::ValidatedNodeSourceGate,
+    gate: &crate::kernel::ValidatedNodeSourceGate,
     output: &mut Materialized,
     open_journal: bool,
-) -> crate::error::Result<Prepared> {
+) -> crate::failures::Result<Prepared> {
     if input.executable.source_gate_ref != gate.validation_ref() {
         return Err(super::invalid("native executable source gate differs from validated startup gate"));
     }
@@ -189,11 +189,11 @@ fn bind_executable(
     expected: &str,
     resolved: &mut crate::fabric_execution::ResolvedContext,
     output: &mut Materialized,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = crate::node_state::RelativePath::parse(path)?;
     let file = root.open_executable(&path)?;
     let bytes = file.read_bounded(crate::node_state::MAX_EXECUTABLE_BYTES)?;
-    if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected {
+    if crate::codec::content_ref_from_bytes(&bytes) != expected {
         return Err(super::invalid("materialized executable byte identity differs from admitted evidence"));
     }
     resolved.executable_path = file.process_path()?;
@@ -203,7 +203,7 @@ fn bind_executable(
 
 fn install_or_restore(
     service: Prepared,
-) -> crate::error::Result<(String, crate::system_extension::Supervisor<Port, crate::system_extension::Durable>)> {
+) -> crate::failures::Result<(String, crate::system_extension::Supervisor<Port, crate::system_extension::Durable>)> {
     let journal = service.journal.ok_or_else(|| super::invalid("service installation requires a durable journal"))?;
     let id = service.template.context.instance_id.clone();
     let record = crate::system_extension::NativeHostJournal::latest_instance(

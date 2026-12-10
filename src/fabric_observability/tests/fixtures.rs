@@ -25,7 +25,7 @@ const SAMPLE_VALUE: i64 = 9;
 pub(super) const MAX_SCAN_BYTES: u64 = 1_024;
 
 pub(super) fn test_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn profile() -> ObservationProfile {

@@ -111,7 +111,7 @@ fn status_and_backend_protection_are_redacted_bounded_and_non_authoritative() {
         issues: Vec::new(),
     })
     .expect("status");
-    let status_text = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert!(!status_text.contains(backend_label));
     let protection =
         backend_protection_status(&profile, &test_ref("protected-manifest"), false).expect("unprotect status");

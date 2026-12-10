@@ -111,12 +111,12 @@ pub struct RunReadback {
 
 // r[impl molten.fabric_simulation.world_manifest]
 // r[impl molten.fabric_simulation.same_core]
-pub fn admit_world(manifest: &SimulatedWorldManifest) -> crate::error::Result<SimulatedWorld> {
+pub fn admit_world(manifest: &SimulatedWorldManifest) -> crate::failures::Result<SimulatedWorld> {
     let admitted = admit_simulated_world(manifest).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("fabric simulation world denied: {issues:?}"))
+        crate::failures::Failure::invalid_harness(format!("fabric simulation world denied: {issues:?}"))
     })?;
     let value = world_value(&admitted.manifest);
-    let world_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let world_ref = crate::codec::canonical_hash(&value)?;
     Ok(SimulatedWorld {
         world_ref,
         admitted,
@@ -125,39 +125,30 @@ pub fn admit_world(manifest: &SimulatedWorldManifest) -> crate::error::Result<Si
 }
 
 // r[impl molten.fabric_simulation.invariants]
-pub fn observation(observation: SimulationObservation) -> crate::error::Result<Observation> {
+pub fn observation(observation: SimulationObservation) -> crate::failures::Result<Observation> {
     for reference in [
         &observation.state_ref,
         &observation.history_ref,
         &observation.port_event_ref,
         &observation.projection_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
-    let value = crate::preserves_rail::record("fabric-simulation-observation-v1", vec![
-        crate::preserves_rail::string(FABRIC_SIMULATION_OBSERVATION_SCHEMA),
-        field("sequence", crate::preserves_rail::u64_value(observation.sequence)),
-        field("node-id", crate::preserves_rail::string(&observation.node_id)),
+    let value = crate::codec::record("fabric-simulation-observation-v1", vec![
+        crate::codec::string(FABRIC_SIMULATION_OBSERVATION_SCHEMA),
+        field("sequence", crate::codec::u64_value(observation.sequence)),
+        field("node-id", crate::codec::string(&observation.node_id)),
         field("service", optional_string(observation.service.map(|service| service.as_str()))),
-        field("generation", crate::preserves_rail::u64_value(observation.generation)),
-        field("state-ref", crate::preserves_rail::string(&observation.state_ref)),
-        field("history-ref", crate::preserves_rail::string(&observation.history_ref)),
-        field("port-event-ref", crate::preserves_rail::string(&observation.port_event_ref)),
-        field("ambient-effect", crate::preserves_rail::bool_value(observation.ambient_effect)),
-        field(
-            "stale-generation-mutation",
-            crate::preserves_rail::bool_value(observation.stale_generation_mutation),
-        ),
-        field("resource-bound-bypass", crate::preserves_rail::bool_value(observation.resource_bound_bypass)),
-        field(
-            "port-state-machine-violation",
-            crate::preserves_rail::bool_value(observation.port_state_machine_violation),
-        ),
-        field(
-            "terminal-cleanup-complete",
-            crate::preserves_rail::bool_value(observation.terminal_cleanup_complete),
-        ),
-        field("projection-ref", crate::preserves_rail::string(&observation.projection_ref)),
+        field("generation", crate::codec::u64_value(observation.generation)),
+        field("state-ref", crate::codec::string(&observation.state_ref)),
+        field("history-ref", crate::codec::string(&observation.history_ref)),
+        field("port-event-ref", crate::codec::string(&observation.port_event_ref)),
+        field("ambient-effect", crate::codec::bool_value(observation.ambient_effect)),
+        field("stale-generation-mutation", crate::codec::bool_value(observation.stale_generation_mutation)),
+        field("resource-bound-bypass", crate::codec::bool_value(observation.resource_bound_bypass)),
+        field("port-state-machine-violation", crate::codec::bool_value(observation.port_state_machine_violation)),
+        field("terminal-cleanup-complete", crate::codec::bool_value(observation.terminal_cleanup_complete)),
+        field("projection-ref", crate::codec::string(&observation.projection_ref)),
         checks(&[
             "redacted-canonical-observation",
             "generation-explicit",
@@ -165,7 +156,7 @@ pub fn observation(observation: SimulationObservation) -> crate::error::Result<O
             "secret-payload-excluded",
         ]),
     ]);
-    let observation_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let observation_ref = crate::codec::canonical_hash(&value)?;
     Ok(Observation {
         observation_ref,
         observation,
@@ -184,16 +175,16 @@ pub struct PortEventInput<'a> {
 
 // r[impl molten.fabric_simulation.port_substitution]
 // r[impl molten.fabric_simulation.fault_model]
-pub fn port_event(input: PortEventInput<'_>) -> crate::error::Result<PortEvent> {
-    crate::preserves_rail::validate_content_ref(input.request_ref)?;
-    crate::preserves_rail::validate_content_ref(input.output_ref)?;
-    let value = crate::preserves_rail::record("fabric-simulation-port-event-v1", vec![
-        crate::preserves_rail::string(FABRIC_SIMULATION_PORT_EVENT_SCHEMA),
-        field("choice-position", crate::preserves_rail::u64_value(input.choice_position)),
-        field("class", crate::preserves_rail::string(input.class.as_str())),
-        field("port-id", crate::preserves_rail::string(input.port_id)),
-        field("request-ref", crate::preserves_rail::string(input.request_ref)),
-        field("output-ref", crate::preserves_rail::string(input.output_ref)),
+pub fn port_event(input: PortEventInput<'_>) -> crate::failures::Result<PortEvent> {
+    crate::codec::validate_content_ref(input.request_ref)?;
+    crate::codec::validate_content_ref(input.output_ref)?;
+    let value = crate::codec::record("fabric-simulation-port-event-v1", vec![
+        crate::codec::string(FABRIC_SIMULATION_PORT_EVENT_SCHEMA),
+        field("choice-position", crate::codec::u64_value(input.choice_position)),
+        field("class", crate::codec::string(input.class.as_str())),
+        field("port-id", crate::codec::string(input.port_id)),
+        field("request-ref", crate::codec::string(input.request_ref)),
+        field("output-ref", crate::codec::string(input.output_ref)),
         field("fault", optional_string(input.fault.map(SimulationFaultKind::as_str))),
         checks(&[
             "named-port-boundary",
@@ -202,7 +193,7 @@ pub fn port_event(input: PortEventInput<'_>) -> crate::error::Result<PortEvent> 
             "adapter-event-is-not-live-evidence",
         ]),
     ]);
-    let event_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let event_ref = crate::codec::canonical_hash(&value)?;
     Ok(PortEvent {
         event_ref,
         choice_position: input.choice_position,
@@ -218,7 +209,7 @@ pub fn port_event(input: PortEventInput<'_>) -> crate::error::Result<PortEvent> 
 // r[impl molten.fabric_simulation.scheduler]
 // r[impl molten.fabric_simulation.invariants]
 // r[impl molten.fabric_simulation.evidence]
-pub fn run(input: RunInput<'_>) -> crate::error::Result<Run> {
+pub fn run(input: RunInput<'_>) -> crate::failures::Result<Run> {
     let RunInput {
         world_ref,
         profile,
@@ -227,7 +218,7 @@ pub fn run(input: RunInput<'_>) -> crate::error::Result<Run> {
         port_event_refs,
         protocol,
     } = input;
-    crate::preserves_rail::validate_content_ref(world_ref)?;
+    crate::codec::validate_content_ref(world_ref)?;
     validate_refs("observation", &observation_refs)?;
     validate_refs("port-event", &port_event_refs)?;
     validate_refs("final-state", &summary.final_state_refs)?;
@@ -235,23 +226,26 @@ pub fn run(input: RunInput<'_>) -> crate::error::Result<Run> {
     validate_count("invariant results", summary.invariant_results.len())?;
     validate_count("observation refs", observation_refs.len())?;
     validate_count("port event refs", port_event_refs.len())?;
-    let choice_values =
-        summary.choice_records.iter().map(choice_record_value).collect::<crate::error::Result<Vec<_>>>()?;
+    let choice_values = summary
+        .choice_records
+        .iter()
+        .map(choice_record_value)
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let invariant_values = summary.invariant_results.iter().map(invariant_result_value).collect();
-    let value = crate::preserves_rail::record("fabric-simulation-run-v1", vec![
-        crate::preserves_rail::string(FABRIC_SIMULATION_RUN_SCHEMA),
-        field("decision", crate::preserves_rail::string(summary.decision.as_str())),
-        field("profile", crate::preserves_rail::string(profile.as_str())),
+    let value = crate::codec::record("fabric-simulation-run-v1", vec![
+        crate::codec::string(FABRIC_SIMULATION_RUN_SCHEMA),
+        field("decision", crate::codec::string(summary.decision.as_str())),
+        field("profile", crate::codec::string(profile.as_str())),
         field("choice-count", u64_len(summary.choice_records.len())?),
         field("event-count", u64_len(observation_refs.len())?),
         field("invariant-count", u64_len(summary.invariant_results.len())?),
-        field("resource-units", crate::preserves_rail::u64_value(summary.resource_units)),
-        field("virtual-ticks", crate::preserves_rail::u64_value(summary.virtual_ticks)),
-        field("world-ref", crate::preserves_rail::string(world_ref)),
+        field("resource-units", crate::codec::u64_value(summary.resource_units)),
+        field("virtual-ticks", crate::codec::u64_value(summary.virtual_ticks)),
+        field("world-ref", crate::codec::string(world_ref)),
         field("final-state-refs", strings_value(summary.final_state_refs.iter().map(String::as_str))),
         field("first-divergence", optional_divergence_value(summary.first_divergence.as_ref())),
-        field("choices", crate::preserves_rail::sequence(choice_values)),
-        field("invariants", crate::preserves_rail::sequence(invariant_values)),
+        field("choices", crate::codec::sequence(choice_values)),
+        field("invariants", crate::codec::sequence(invariant_values)),
         field("observation-refs", strings_value(observation_refs.iter().map(String::as_str))),
         field("port-event-refs", strings_value(port_event_refs.iter().map(String::as_str))),
         field("protocol", protocol_status_value(protocol)),
@@ -263,7 +257,7 @@ pub fn run(input: RunInput<'_>) -> crate::error::Result<Run> {
             "profile-non-claims-preserved",
         ]),
     ]);
-    let run_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let run_ref = crate::codec::canonical_hash(&value)?;
     Ok(Run {
         run_ref,
         world_ref: world_ref.to_string(),

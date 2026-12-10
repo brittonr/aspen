@@ -123,7 +123,7 @@ pub struct RemoteGcClearanceLiveRequestSend {
     pub request: molten_retention_core::peer::ask::RemoteGcClearanceRequest,
     pub control_ref: String,
     pub control_value: preserves::IOValue,
-    pub send: crate::node_daemon::ControlLiveSend,
+    pub send: crate::daemon_core::ControlLiveSend,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,7 +131,7 @@ pub struct RemoteGcClearanceLiveResponseSend {
     pub response: molten_retention_core::peer::answer::RemoteGcClearanceResponse,
     pub control_ref: String,
     pub control_value: preserves::IOValue,
-    pub send: crate::node_daemon::ControlLiveSend,
+    pub send: crate::daemon_core::ControlLiveSend,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

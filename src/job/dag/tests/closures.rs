@@ -49,9 +49,9 @@ fn remote_execution_fixture(label: &str) -> RemoteExecutionFixture {
         root_artifact_ref: root_ref.clone(),
         closure_descriptor: descriptor_value.clone(),
         entrypoint_id: "main".to_string(),
-        argument: crate::preserves_rail::record("argument-ref", vec![crate::preserves_rail::string(test_ref(
-            &format!("remote-argument-{label}"),
-        ))]),
+        argument: crate::codec::record("argument-ref", vec![crate::codec::string(test_ref(&format!(
+            "remote-argument-{label}"
+        )))]),
         effect_manifest_ref: effect_ref.clone(),
         handler_profile: "local-echo-v1".to_string(),
         capability_refs: vec![capability_ref.clone()],
@@ -120,7 +120,7 @@ fn remote_execution_ref_request_plans_and_admits_verified_closure() {
     assert_eq!(admitted.fetched_refs, vec![fixture.dependency_ref.clone()]);
     let parsed = parse_remote_execution_admission_receipt(&admitted.value).expect("parse admission");
     assert_eq!(parsed.decision, "pass");
-    let receipt_text = crate::preserves_rail::to_text(&admitted.value).expect("admission text");
+    let receipt_text = crate::codec::to_text(&admitted.value).expect("admission text");
     assert!(receipt_text.contains("receiver-closure-complete"));
     assert!(receipt_text.contains("handler-profile-admission-bound"));
 }
@@ -133,7 +133,7 @@ fn remote_execution_request_rejects_mobile_payloads_and_profile_mismatch() {
         root_artifact_ref: fixture.root_ref.clone(),
         closure_descriptor: fixture.descriptor_value.clone(),
         entrypoint_id: "main".to_string(),
-        argument: crate::preserves_rail::record("raw-closure", vec![crate::preserves_rail::string("heap")]),
+        argument: crate::codec::record("raw-closure", vec![crate::codec::string("heap")]),
         effect_manifest_ref: fixture.effect_ref.clone(),
         handler_profile: "local-echo-v1".to_string(),
         capability_refs: vec![fixture.capability_ref.clone()],
@@ -152,7 +152,7 @@ fn remote_execution_request_rejects_mobile_payloads_and_profile_mismatch() {
         root_artifact_ref: fixture.root_ref.clone(),
         closure_descriptor: fixture.descriptor_value.clone(),
         entrypoint_id: "main".to_string(),
-        argument: crate::preserves_rail::string("ok"),
+        argument: crate::codec::string("ok"),
         effect_manifest_ref: fixture.effect_ref.clone(),
         handler_profile: "wrong-profile".to_string(),
         capability_refs: vec![fixture.capability_ref.clone()],

@@ -1,5 +1,5 @@
 pub struct LocalPolicy {
-    pub schema: crate::preserves_rail::BoundarySchemaSpec,
+    pub schema: crate::codec::BoundarySchemaSpec,
     pub allowed_heads: std::collections::BTreeSet<String>,
     pub allowed_signers: std::collections::BTreeSet<String>,
     pub maximum_bytes: u64,
@@ -12,7 +12,7 @@ pub struct LocalPolicy {
 pub struct PolicyPort<'a> {
     policy: &'a LocalPolicy,
     policy_ref: String,
-    proofset: &'a crate::capability_tokens::CapabilityProofset,
+    proofset: &'a crate::capabilities_core::CapabilityProofset,
     origins: &'a std::cell::RefCell<Vec<crate::mesh::transfer::quarantine::QuarantinedObject>>,
     remaining_bytes: u64,
     evidence_values: Vec<preserves::IOValue>,
@@ -21,14 +21,14 @@ pub struct PolicyPort<'a> {
 pub struct PolicyInput<'a, 'm> {
     pub manifest: &'m super::Manifest,
     pub policy: &'a LocalPolicy,
-    pub proofset: &'a crate::capability_tokens::CapabilityProofset,
+    pub proofset: &'a crate::capabilities_core::CapabilityProofset,
     pub origins: &'a std::cell::RefCell<Vec<crate::mesh::transfer::quarantine::QuarantinedObject>>,
 }
 
 impl<'a> PolicyPort<'a> {
-    pub fn admit(input: PolicyInput<'a, '_>) -> crate::error::Result<Self> {
+    pub fn admit(input: PolicyInput<'a, '_>) -> crate::failures::Result<Self> {
         let value = policy_value(input.policy)?;
-        let policy_ref = crate::preserves_rail::canonical_hash(&value)?;
+        let policy_ref = crate::codec::canonical_hash(&value)?;
         if policy_ref != input.manifest.local_policy_ref()
             || input.policy.allowed_heads.len() > 4096
             || input.policy.allowed_signers.len() > 256
@@ -38,9 +38,8 @@ impl<'a> PolicyPort<'a> {
         {
             return Err(invalid("local federation policy does not match admitted manifest or bounds"));
         }
-        let proofset_ref = crate::preserves_rail::canonical_hash(
-            &crate::capability_tokens::capability_proofset_value(input.proofset)?,
-        )?;
+        let proofset_ref =
+            crate::codec::canonical_hash(&crate::capabilities_core::capability_proofset_value(input.proofset)?)?;
         if !input.manifest.extension().manifest().capability_refs.contains(&proofset_ref) {
             return Err(invalid("federation local capability proofset is not manifest-admitted"));
         }
@@ -66,14 +65,14 @@ impl<'a> PolicyPort<'a> {
         &mut self,
         gate: crate::mesh::transfer::import::Gate,
         subject: &crate::mesh::transfer::import::LocalSubject<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if subject.now > self.policy.expires_at || !self.policy.allowed_heads.contains(subject.head_ref) {
             return Err(invalid("local federation import policy expired or object is not allowed"));
         }
         match gate {
             crate::mesh::transfer::import::Gate::Schema => {
-                let bytes = crate::preserves_rail::canonical_bytes(subject.artifact)?;
-                let report = crate::preserves_rail::validate_boundary_bytes(&bytes, &self.policy.schema)?;
+                let bytes = crate::codec::canonical_bytes(subject.artifact)?;
+                let report = crate::codec::validate_boundary_bytes(&bytes, &self.policy.schema)?;
                 if report.decision != "pass" || report.decoded_value_ref.as_str() != subject.head_ref {
                     return Err(invalid("local federation schema gate denied"));
                 }
@@ -82,7 +81,7 @@ impl<'a> PolicyPort<'a> {
             crate::mesh::transfer::import::Gate::Capability => self.capability(subject),
             crate::mesh::transfer::import::Gate::Provenance => self.provenance(subject),
             crate::mesh::transfer::import::Gate::Resource => {
-                let length = u64::try_from(crate::preserves_rail::canonical_bytes(subject.artifact)?.len())
+                let length = u64::try_from(crate::codec::canonical_bytes(subject.artifact)?.len())
                     .map_err(|_| invalid("local import size overflow"))?;
                 self.remaining_bytes = self
                     .remaining_bytes
@@ -91,7 +90,7 @@ impl<'a> PolicyPort<'a> {
                 Ok(self.policy.resource_profile_ref.clone())
             }
             crate::mesh::transfer::import::Gate::Retention => {
-                crate::preserves_rail::validate_content_ref(&self.policy.retention_policy_ref)?;
+                crate::codec::validate_content_ref(&self.policy.retention_policy_ref)?;
                 Ok(self.policy.retention_policy_ref.clone())
             }
             crate::mesh::transfer::import::Gate::Policy | crate::mesh::transfer::import::Gate::Import => {
@@ -100,9 +99,9 @@ impl<'a> PolicyPort<'a> {
         }
     }
 
-    fn capability(&self, subject: &crate::mesh::transfer::import::LocalSubject<'_>) -> crate::error::Result<String> {
+    fn capability(&self, subject: &crate::mesh::transfer::import::LocalSubject<'_>) -> crate::failures::Result<String> {
         let receipt =
-            crate::capability_tokens::admit_capability(self.proofset, &crate::capability_tokens::CapabilityRequest {
+            crate::capabilities_core::admit_capability(self.proofset, &crate::capabilities_core::CapabilityRequest {
                 holder_ref: self.proofset.holder_ref.clone(),
                 session_ref: self.proofset.session_ref.clone(),
                 context_ref: self.proofset.context_ref.clone(),
@@ -121,7 +120,7 @@ impl<'a> PolicyPort<'a> {
         Ok(receipt.receipt_ref)
     }
 
-    fn provenance(&self, subject: &crate::mesh::transfer::import::LocalSubject<'_>) -> crate::error::Result<String> {
+    fn provenance(&self, subject: &crate::mesh::transfer::import::LocalSubject<'_>) -> crate::failures::Result<String> {
         for object in self.origins.borrow().iter() {
             let origin = object.origin();
             let record = origin.record();
@@ -133,7 +132,7 @@ impl<'a> PolicyPort<'a> {
                 && self.policy.allowed_signers.contains(&record.signature.metadata.signer_public_ref)
                 && subject.now <= record.expires_at
             {
-                crate::preserves_rail::validate_content_ref(&self.policy.provenance_policy_ref)?;
+                crate::codec::validate_content_ref(&self.policy.provenance_policy_ref)?;
                 return Ok(origin.verification().outcome_ref.clone());
             }
         }
@@ -146,21 +145,21 @@ impl crate::mesh::transfer::import::LocalImportAdmissionPort for PolicyPort<'_> 
         &mut self,
         gate: crate::mesh::transfer::import::Gate,
         subject: &crate::mesh::transfer::import::LocalSubject<'_>,
-    ) -> crate::error::Result<crate::mesh::transfer::import::LocalGateObservation> {
+    ) -> crate::failures::Result<crate::mesh::transfer::import::LocalGateObservation> {
         if self.evidence_values.len() >= 4096 {
             return Err(invalid("local admission evidence retention exhausted"));
         }
         let source_ref = self.evidence(gate, subject)?;
-        let value = crate::preserves_rail::record("federation-local-admission-v1", vec![
-            crate::preserves_rail::string(gate_name(gate)),
-            crate::preserves_rail::string(subject.session_ref),
-            crate::preserves_rail::u64_value(subject.generation),
-            crate::preserves_rail::string(subject.head_ref),
-            crate::preserves_rail::u64_value(subject.now),
-            crate::preserves_rail::string(&self.policy_ref),
-            crate::preserves_rail::string(source_ref),
+        let value = crate::codec::record("federation-local-admission-v1", vec![
+            crate::codec::string(gate_name(gate)),
+            crate::codec::string(subject.session_ref),
+            crate::codec::u64_value(subject.generation),
+            crate::codec::string(subject.head_ref),
+            crate::codec::u64_value(subject.now),
+            crate::codec::string(&self.policy_ref),
+            crate::codec::string(source_ref),
         ]);
-        let evidence_ref = crate::preserves_rail::canonical_hash(&value)?;
+        let evidence_ref = crate::codec::canonical_hash(&value)?;
         self.evidence_values.push(value);
         Ok(crate::mesh::transfer::import::LocalGateObservation {
             gate,
@@ -173,7 +172,7 @@ impl crate::mesh::transfer::import::LocalImportAdmissionPort for PolicyPort<'_> 
     }
 }
 
-pub fn policy_value(policy: &LocalPolicy) -> crate::error::Result<preserves::IOValue> {
+pub fn policy_value(policy: &LocalPolicy) -> crate::failures::Result<preserves::IOValue> {
     if policy.allowed_heads.len() > 4096 || policy.allowed_signers.len() > 256 || policy.maximum_bytes == 0 {
         return Err(invalid("local federation policy exceeds bounded profile"));
     }
@@ -182,19 +181,19 @@ pub fn policy_value(policy: &LocalPolicy) -> crate::error::Result<preserves::IOV
         &policy.provenance_policy_ref,
         &policy.resource_profile_ref,
     ] {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     validate(policy)?;
-    let schema_ref = crate::preserves_rail::boundary_schema_ref(&policy.schema)?;
-    Ok(crate::preserves_rail::record("federation-local-policy-v1", vec![
-        crate::preserves_rail::string(schema_ref.as_str()),
-        crate::preserves_rail::sequence(policy.allowed_heads.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::sequence(policy.allowed_signers.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::u64_value(policy.maximum_bytes),
-        crate::preserves_rail::u64_value(policy.expires_at),
-        crate::preserves_rail::string(&policy.retention_policy_ref),
-        crate::preserves_rail::string(&policy.provenance_policy_ref),
-        crate::preserves_rail::string(&policy.resource_profile_ref),
+    let schema_ref = crate::codec::boundary_schema_ref(&policy.schema)?;
+    Ok(crate::codec::record("federation-local-policy-v1", vec![
+        crate::codec::string(schema_ref.as_str()),
+        crate::codec::sequence(policy.allowed_heads.iter().map(crate::codec::string).collect()),
+        crate::codec::sequence(policy.allowed_signers.iter().map(crate::codec::string).collect()),
+        crate::codec::u64_value(policy.maximum_bytes),
+        crate::codec::u64_value(policy.expires_at),
+        crate::codec::string(&policy.retention_policy_ref),
+        crate::codec::string(&policy.provenance_policy_ref),
+        crate::codec::string(&policy.resource_profile_ref),
     ]))
 }
 fn gate_name(gate: crate::mesh::transfer::import::Gate) -> &'static str {
@@ -208,39 +207,37 @@ fn gate_name(gate: crate::mesh::transfer::import::Gate) -> &'static str {
         crate::mesh::transfer::import::Gate::Import => "import",
     }
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-pub fn retention_rule_ref(policy: &LocalPolicy) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-retention-rule-v1", vec![
-        crate::preserves_rail::string("retain-durable-value; no deletion or remote retention claim"),
-        crate::preserves_rail::u64_value(policy.expires_at),
-        crate::preserves_rail::u64_value(policy.maximum_bytes),
-        crate::preserves_rail::sequence(policy.allowed_heads.iter().map(crate::preserves_rail::string).collect()),
+pub fn retention_rule_ref(policy: &LocalPolicy) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("federation-retention-rule-v1", vec![
+        crate::codec::string("retain-durable-value; no deletion or remote retention claim"),
+        crate::codec::u64_value(policy.expires_at),
+        crate::codec::u64_value(policy.maximum_bytes),
+        crate::codec::sequence(policy.allowed_heads.iter().map(crate::codec::string).collect()),
     ]))
 }
-pub fn provenance_rule_ref(policy: &LocalPolicy) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-provenance-rule-v1", vec![
-        crate::preserves_rail::string("current verified response for exact head from allowed signer"),
-        crate::preserves_rail::sequence(policy.allowed_signers.iter().map(crate::preserves_rail::string).collect()),
+pub fn provenance_rule_ref(policy: &LocalPolicy) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("federation-provenance-rule-v1", vec![
+        crate::codec::string("current verified response for exact head from allowed signer"),
+        crate::codec::sequence(policy.allowed_signers.iter().map(crate::codec::string).collect()),
     ]))
 }
-pub fn resource_rule_ref(maximum_bytes: u64) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-import-resource-rule-v1", vec![
-        crate::preserves_rail::u64_value(maximum_bytes),
-        crate::preserves_rail::string(
-            "checked cumulative bytes; reservation exhaustion denies before registry mutation",
-        ),
+pub fn resource_rule_ref(maximum_bytes: u64) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("federation-import-resource-rule-v1", vec![
+        crate::codec::u64_value(maximum_bytes),
+        crate::codec::string("checked cumulative bytes; reservation exhaustion denies before registry mutation"),
     ]))
 }
 
-fn validate(policy: &LocalPolicy) -> crate::error::Result<()> {
+fn validate(policy: &LocalPolicy) -> crate::failures::Result<()> {
     if policy.retention_policy_ref != retention_rule_ref(policy)?
         || policy.provenance_policy_ref != provenance_rule_ref(policy)?
         || policy.resource_profile_ref != resource_rule_ref(policy.maximum_bytes)?
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "local federation policy references do not identify the actual evaluated retention, provenance and resource rules",
         ));
     }

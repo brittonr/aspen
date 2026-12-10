@@ -12,7 +12,7 @@ use super::*;
 
 /// The canonical `blake3:` reference of `label`'s bytes.
 fn r(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn rs(labels: &[&str]) -> Vec<String> {
@@ -22,7 +22,7 @@ fn rs(labels: &[&str]) -> Vec<String> {
 fn check(cases: Vec<(&'static str, IoValue)>, expected: &[(&str, &str)]) {
     let actual = cases
         .iter()
-        .map(|(name, value)| (*name, crate::preserves_rail::canonical_hash(value).expect("canonical hash")))
+        .map(|(name, value)| (*name, crate::codec::canonical_hash(value).expect("canonical hash")))
         .collect::<Vec<_>>();
     let rendered = actual.iter().map(|(name, hash)| format!("(\"{name}\", \"{hash}\"),")).collect::<Vec<_>>();
     let expected = expected.iter().map(|(name, hash)| (*name, (*hash).to_string())).collect::<Vec<_>>();

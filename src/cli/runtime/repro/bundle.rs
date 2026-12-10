@@ -5,17 +5,17 @@ pub(crate) fn export_report(
     report_value: &preserves::IOValue,
     out: &std::path::Path,
     command: &[String],
-    profile: molten::harness::ReproExportProfile,
+    profile: molten::testbed::ReproExportProfile,
     failure_out: Option<&std::path::PathBuf>,
-) -> molten::error::Result<()> {
-    let bundle_value = match molten::harness::repro_bundle_value_with_export_profile(report_value, command, profile) {
+) -> molten::failures::Result<()> {
+    let bundle_value = match molten::testbed::repro_bundle_value_with_export_profile(report_value, command, profile) {
         Ok(bundle_value) => bundle_value,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
             return Err(error);
         }
     };
-    let bundle = match molten::harness::parse_repro_bundle(&bundle_value) {
+    let bundle = match molten::testbed::parse_repro_bundle(&bundle_value) {
         Ok(bundle) => bundle,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out, "export", &error, report_value)?;
@@ -23,20 +23,20 @@ pub(crate) fn export_report(
         }
     };
     let exported_report_value = bundle.report_value.as_ref().unwrap_or(report_value);
-    let suite_value = match molten::harness::report_suite_value(exported_report_value) {
+    let suite_value = match molten::testbed::report_suite_value(exported_report_value) {
         Ok(suite_value) => suite_value,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out, "export", &error, exported_report_value)?;
             return Err(error);
         }
     };
-    let export = (|| -> molten::error::Result<()> {
+    let export = (|| -> molten::failures::Result<()> {
         let mut payloads = vec![
-            materialization_payload("report.preserves", molten::preserves_rail::to_text(exported_report_value)?),
-            materialization_payload("suite.preserves", molten::preserves_rail::to_text(&suite_value)?),
-            materialization_payload("summary.txt", molten::harness::report_summary(exported_report_value)?),
+            materialization_payload("report.preserves", molten::codec::to_text(exported_report_value)?),
+            materialization_payload("suite.preserves", molten::codec::to_text(&suite_value)?),
+            materialization_payload("summary.txt", molten::testbed::report_summary(exported_report_value)?),
             materialization_payload("commands.txt", REPORT_COMMANDS),
-            materialization_payload("refs.preserves", molten::preserves_rail::to_text(&bundle_value)?),
+            materialization_payload("refs.preserves", molten::codec::to_text(&bundle_value)?),
         ];
         push_optional_payload(&mut payloads, "gate-receipt.preserves", bundle.receipt_value.as_ref())?;
         push_optional_payload(&mut payloads, "export-profile.preserves", bundle.export_profile_value.as_ref())?;
@@ -70,7 +70,7 @@ pub(crate) fn unpack_report(
     out: &std::path::Path,
     reveal_receipt_values: &[preserves::IOValue],
     failure_out: Option<&std::path::PathBuf>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     unpack::run(bundle_value, out, reveal_receipt_values, failure_out)
 }
 
@@ -79,20 +79,20 @@ pub(crate) fn export_failure(
     out: &std::path::Path,
     command: &[String],
     failure_out: Option<&std::path::PathBuf>,
-) -> molten::error::Result<()> {
-    let bundle_value = match molten::harness::failure_repro_bundle_value_with_command(failure_value, command) {
+) -> molten::failures::Result<()> {
+    let bundle_value = match molten::testbed::failure_repro_bundle_value_with_command(failure_value, command) {
         Ok(bundle_value) => bundle_value,
         Err(error) => {
             super::io::write_optional_artifact_failure(failure_out, "export", &error, failure_value)?;
             return Err(error);
         }
     };
-    let export = (|| -> molten::error::Result<()> {
+    let export = (|| -> molten::failures::Result<()> {
         let payloads = vec![
-            materialization_payload("failure.preserves", molten::preserves_rail::to_text(failure_value)?),
-            materialization_payload("summary.txt", molten::harness::failure_summary(failure_value)?),
+            materialization_payload("failure.preserves", molten::codec::to_text(failure_value)?),
+            materialization_payload("summary.txt", molten::testbed::failure_summary(failure_value)?),
             materialization_payload("commands.txt", FAILURE_COMMANDS),
-            materialization_payload("refs.preserves", molten::preserves_rail::to_text(&bundle_value)?),
+            materialization_payload("refs.preserves", molten::codec::to_text(&bundle_value)?),
         ];
         materialize_repro_payloads(out, "repro-failure-export-v1", &payloads)
     })();
@@ -112,14 +112,11 @@ fn push_optional_payload(
     payloads: &mut impl Extend<molten::materialization::Payload>,
     logical_path: &str,
     value: Option<&preserves::IOValue>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let Some(value) = value else {
         return Ok(());
     };
-    payloads.extend([materialization_payload(
-        logical_path,
-        molten::preserves_rail::to_text(value)?,
-    )]);
+    payloads.extend([materialization_payload(logical_path, molten::codec::to_text(value)?)]);
     Ok(())
 }
 
@@ -127,7 +124,7 @@ pub(super) fn materialize_repro_payloads(
     out: &std::path::Path,
     profile: &str,
     payloads: &[molten::materialization::Payload],
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     // r[impl molten.filesystem_materialization.root]
     // r[impl molten.filesystem_materialization.commit]
     let policy = molten::materialization::Policy::bounded(
@@ -141,7 +138,7 @@ pub(super) fn materialize_repro_payloads(
     )?;
     let receipt_payload = [materialization_payload(
         "materialization-receipt.preserves",
-        molten::preserves_rail::to_text(&receipt.value)?,
+        molten::codec::to_text(&receipt.value)?,
     )];
     molten::materialization::materialize_path(out, &receipt_policy, &receipt_payload)?;
     Ok(())

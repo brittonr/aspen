@@ -32,16 +32,16 @@ pub struct Add {
 }
 
 impl State {
-    pub fn decode(bytes: &[u8]) -> crate::error::Result<Self> {
+    pub fn decode(bytes: &[u8]) -> crate::failures::Result<Self> {
         codec::decode_state(bytes)
     }
 
-    pub fn materialize(&self) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         codec::state_value(self)
     }
 
     /// Exact logical replay returns the original result, not today's counter value.
-    pub fn apply(&mut self, input: &Add) -> crate::error::Result<u64> {
+    pub fn apply(&mut self, input: &Add) -> crate::failures::Result<u64> {
         codec::validate_add(input)?;
         if input.actor_key_ref != self.actor_key_ref {
             return Err(invalid("counter request targets another actor key"));
@@ -67,11 +67,11 @@ impl State {
 }
 
 impl Add {
-    pub fn materialize(&self) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    pub fn materialize(&self) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         codec::add_value(self)
     }
 
-    pub fn decode(bytes: &[u8]) -> crate::error::Result<Self> {
+    pub fn decode(bytes: &[u8]) -> crate::failures::Result<Self> {
         codec::decode_add(bytes)
     }
 }
@@ -79,8 +79,8 @@ impl Add {
 /// Pure callback behavior. A callback result is not itself evidence of durable publication.
 pub fn invoke(
     envelope: &crate::system_extension::DecodedCallbackEnvelope,
-) -> crate::error::Result<crate::system_extension::MaterializedCallbackOutcome> {
-    crate::preserves_rail::ContentRef::parse(&envelope.context.service_id)?;
+) -> crate::failures::Result<crate::system_extension::MaterializedCallbackOutcome> {
+    crate::codec::ContentRef::parse(&envelope.context.service_id)?;
     let mut state = match &envelope.inputs.state {
         Some(value) => State::decode(&value.bytes)?,
         None if envelope.invocation.callback == crate::system_extension::CallbackKind::Initialize => State {
@@ -121,24 +121,24 @@ pub fn invoke(
 }
 
 /// Native executable boundary; use as the entry point of the measured counter guest binary.
-pub fn run_stdio() -> crate::error::Result<()> {
+pub fn run_stdio() -> crate::failures::Result<()> {
     use std::io::Read;
     use std::io::Write;
     let mut bytes = Vec::new();
     std::io::stdin()
         .take(MAX_CALLBACK_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     if bytes.len() as u64 > MAX_CALLBACK_BYTES {
         return Err(invalid("counter callback exceeds byte limit"));
     }
     let envelope = crate::system_extension::decode_callback_envelope(&bytes, MAX_CALLBACK_BYTES, MAX_VALUE_BYTES, 64)?;
     let result = crate::system_extension::encode_callback_outcome(&invoke(&envelope)?)?;
     let mut output = std::io::stdout().lock();
-    output.write_all(&result).map_err(crate::error::Failure::from)?;
-    output.flush().map_err(crate::error::Failure::from)
+    output.write_all(&result).map_err(crate::failures::Failure::from)?;
+    output.flush().map_err(crate::failures::Failure::from)
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

@@ -1,8 +1,8 @@
 use molten_core::world_operator::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const MAX_LINKS_PER_EXECUTED_OPERATION: usize = 2;
 
@@ -221,5 +221,5 @@ fn stale_plan_blocker(plan: &WorldWorkflowPlan, submitted_plan_ref: &str) -> Opt
 }
 
 fn canonical_ref(value: &str) -> Option<String> {
-    crate::preserves_rail::validate_content_ref(value).ok().map(|()| value.to_string())
+    crate::codec::validate_content_ref(value).ok().map(|()| value.to_string())
 }

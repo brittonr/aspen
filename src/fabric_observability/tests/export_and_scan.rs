@@ -147,7 +147,7 @@ fn integrity_plan(bytes: &[u8]) -> IntegrityPlan {
         targets: vec![IntegrityTarget {
             item_ref: test_ref("integrity-item"),
             kind: IntegrityTargetKind::DurableRecord,
-            expected_content_ref: Some(crate::preserves_rail::content_ref_from_bytes(bytes)),
+            expected_content_ref: Some(crate::codec::content_ref_from_bytes(bytes)),
             expected_length: Some(u64::try_from(bytes.len()).expect("fixture length")),
         }],
         resource_ref: test_ref("integrity-resource"),

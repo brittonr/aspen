@@ -1,7 +1,7 @@
 //! Field readers for verification-run receipts, with the traceability diagnostics.
 
 use super::super::checks::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

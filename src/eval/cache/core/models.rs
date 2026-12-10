@@ -31,7 +31,7 @@ pub struct InvalidateInput {
     pub revocation_ref: Option<String>,
     pub operation: Option<String>,
     pub reason: String,
-    pub retention_evidence: crate::retention::DestructiveEvidence,
+    pub retention_evidence: crate::custody::DestructiveEvidence,
     pub apply_refs: Vec<String>,
 }
 

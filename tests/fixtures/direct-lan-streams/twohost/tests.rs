@@ -165,25 +165,25 @@ fn two_host_observations_require_distinct_machines_keys_and_one_binary() {
 #[test]
 fn two_host_observation_round_trips_canonically() -> TestResult {
     let observed = observation("listener-key", "machine-a", "desktop", "binary");
-    let bytes = molten::preserves_rail::canonical_bytes(&observed.value())?;
+    let bytes = molten::codec::canonical_bytes(&observed.value())?;
     assert_eq!(twohost::identity::HostObservation::parse(&bytes)?, observed);
-    let other = molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record("other", vec![]))?;
+    let other = molten::codec::canonical_bytes(&molten::codec::record("other", vec![]))?;
     assert!(twohost::identity::HostObservation::parse(&other).is_err());
     Ok(())
 }
 
 fn evidence(peer: &str, delivery: &str, path: &str) -> TestResult<Vec<u8>> {
     let mut fields: Vec<preserves::IOValue> =
-        (0..31).map(|index| molten::preserves_rail::string(format!("field-{index}"))).collect();
-    fields[6] = molten::preserves_rail::string(peer);
-    fields[12] = molten::preserves_rail::string(delivery);
-    fields[13] = molten::preserves_rail::string("clean");
-    fields[14] = molten::preserves_rail::string(path);
+        (0..31).map(|index| molten::codec::string(format!("field-{index}"))).collect();
+    fields[6] = molten::codec::string(peer);
+    fields[12] = molten::codec::string(delivery);
+    fields[13] = molten::codec::string("clean");
+    fields[14] = molten::codec::string(path);
     for index in [10, 15, 16, 17, 18, 19, 20, 21, 22] {
-        fields[index] = molten::preserves_rail::u64_value(index as u64);
+        fields[index] = molten::codec::u64_value(index as u64);
     }
-    let value = molten::preserves_rail::record(twohost::manifest::EVIDENCE_LABEL, fields);
-    Ok(molten::preserves_rail::canonical_bytes(&value)?)
+    let value = molten::codec::record(twohost::manifest::EVIDENCE_LABEL, fields);
+    Ok(molten::codec::canonical_bytes(&value)?)
 }
 
 fn identities() -> config::Identities {
@@ -228,9 +228,9 @@ fn two_host_manifest_binds_hosts_path_bytes_and_case_results() -> TestResult {
         started_ms: 1,
         finished_ms: 2,
     });
-    let bytes = molten::preserves_rail::canonical_bytes(&value)?;
-    assert_eq!(molten::preserves_rail::parse_canonical_bytes(&bytes)?, value);
-    let text = molten::preserves_rail::to_text(&value)?;
+    let bytes = molten::codec::canonical_bytes(&value)?;
+    assert_eq!(molten::codec::parse_canonical_bytes(&bytes)?, value);
+    let text = molten::codec::to_text(&value)?;
     let digest = twohost::manifest::text_ref;
     for needle in [
         "\"direct-ip\" \"relay-disabled\" \"discovery-disabled\" \"explicit-unicast-bind\" 47390>".to_owned(),
@@ -279,7 +279,7 @@ fn two_host_manifest_rejects_foreign_peer_or_non_direct_delivery() -> TestResult
     assert!(loopback.failure.as_deref().is_some_and(|failure| failure.contains("direct-ip")));
     let denied = observe(evidence("not-authenticated", "not-delivered", "unavailable"), None)?;
     assert!(denied.is_passed());
-    let not_evidence = molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record("other", vec![]))?;
+    let not_evidence = molten::codec::canonical_bytes(&molten::codec::record("other", vec![]))?;
     assert!(twohost::manifest::summarize(&not_evidence).is_err());
     Ok(())
 }

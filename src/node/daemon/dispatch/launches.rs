@@ -13,10 +13,10 @@ struct RunStart {
 
 struct CompleteRunInput<'a> {
     state_root: &'a crate::node_state::DirectoryRoot,
-    request: &'a crate::node_runtime::ControlRequest,
+    request: &'a crate::kernel::ControlRequest,
     startup_receipt_ref: &'a str,
     prepared: PreparedRun,
-    provenance: crate::provenance::Evaluation,
+    provenance: crate::lineage_meta::Evaluation,
     diagnostics: Vec<String>,
 }
 
@@ -24,12 +24,12 @@ type RunStartResult = std::result::Result<RunStart, Box<super::outcomes::Control
 
 struct RunDenyInput<'a> {
     state_root: &'a crate::node_state::DirectoryRoot,
-    request: &'a crate::node_runtime::ControlRequest,
+    request: &'a crate::kernel::ControlRequest,
     startup_receipt_ref: &'a str,
     diagnostics: Vec<String>,
 }
 
-fn deny_run_start(input: RunDenyInput<'_>) -> crate::error::Result<RunStartResult> {
+fn deny_run_start(input: RunDenyInput<'_>) -> crate::failures::Result<RunStartResult> {
     let dispatch = super::gating::finalize_operation_dispatch(&super::gating::OperationFinalizeInput {
         state_root: input.state_root,
         request: input.request,
@@ -42,9 +42,9 @@ fn deny_run_start(input: RunDenyInput<'_>) -> crate::error::Result<RunStartResul
 
 fn prepare_run(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     startup_receipt_ref: &str,
-) -> crate::error::Result<RunStartResult> {
+) -> crate::failures::Result<RunStartResult> {
     let mut diagnostics = super::gating::side_effect_preflight_diagnostics(request);
     let Some(execution_request_ref) = request.payload_ref.as_deref() else {
         diagnostics.push("node control run requires execution request payload ref".to_string());
@@ -84,7 +84,7 @@ fn prepare_run(
             });
         }
     };
-    let execution_request = match crate::job_dag::parse_job_execution_request_value(&execution_request_value) {
+    let execution_request = match crate::workload::parse_job_execution_request_value(&execution_request_value) {
         Ok(execution_request) => execution_request,
         Err(error) => {
             diagnostics.push(format!("node control run execution request malformed: {error}"));
@@ -106,7 +106,7 @@ fn prepare_run(
     }))
 }
 
-fn complete_run(input: CompleteRunInput<'_>) -> crate::error::Result<super::outcomes::ControlDispatch> {
+fn complete_run(input: CompleteRunInput<'_>) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let mut diagnostics = input.diagnostics;
     let provenance_receipt_refs = [input.provenance.receipt_ref.clone()];
     let admission_receipt_value =
@@ -123,7 +123,7 @@ fn complete_run(input: CompleteRunInput<'_>) -> crate::error::Result<super::outc
                 });
             }
         };
-    let execution = crate::job_dag::execution_loopback_with_node_state(
+    let execution = crate::workload::execution_loopback_with_node_state(
         input.state_root,
         &admission_receipt_value,
         &input.prepared.execution_request_value,
@@ -138,7 +138,7 @@ fn complete_run(input: CompleteRunInput<'_>) -> crate::error::Result<super::outc
     subreceipt_refs.push(input.provenance.receipt_ref);
     subreceipt_refs.push(execution.receipt_ref.clone());
     if let Some(run) = execution.run.as_ref() {
-        let run_ref = crate::preserves_rail::canonical_hash(&run.receipt_value)?;
+        let run_ref = crate::codec::canonical_hash(&run.receipt_value)?;
         super::storage::write_preserves(
             input.state_root,
             &super::paths::control_operation_subreceipt_path(&input.request.request_ref, "job-run")?,
@@ -162,8 +162,8 @@ fn complete_run(input: CompleteRunInput<'_>) -> crate::error::Result<super::outc
 
 pub(super) fn dispatch_run_request(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-) -> crate::error::Result<super::outcomes::ControlDispatch> {
+    request: &crate::kernel::ControlRequest,
+) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let startup = super::leases::current_startup_receipt(state_root)?;
     let start = match prepare_run(state_root, request, &startup.receipt_ref)? {
         Ok(start) => start,

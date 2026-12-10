@@ -10,7 +10,7 @@ use super::*;
 /// prefix durable. A provider throttle is retryable, a torn put is uncertain
 /// because the remote may have accepted bytes, and a multipart abort is failed.
 /// No failure arm returns verified payloads or a durable terminal.
-pub fn execute_simulated_put(input: SimulatedStreamInput<'_>) -> crate::error::Result<ModelExecution> {
+pub fn execute_simulated_put(input: SimulatedStreamInput<'_>) -> crate::failures::Result<ModelExecution> {
     let SimulatedStreamInput {
         profile,
         manifest,
@@ -19,10 +19,10 @@ pub fn execute_simulated_put(input: SimulatedStreamInput<'_>) -> crate::error::R
         ..
     } = input;
     if command.operation != ContentOperation::Put && command.operation != ContentOperation::Import {
-        return Err(crate::error::Failure::invalid_harness("simulated put requires put or import operation"));
+        return Err(crate::failures::Failure::invalid_harness("simulated put requires put or import operation"));
     }
     if input.retained.is_some_and(|state| state.terminal == ContentTerminal::Uncertain) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "uncertain put requires explicit reconciliation before retry",
         ));
     }
@@ -111,7 +111,7 @@ fn finish(
     manifest: &ContentManifestDescriptor,
     state: ContentPartialState,
     events: Vec<Artifact<ContentEvent>>,
-) -> crate::error::Result<ModelExecution> {
+) -> crate::failures::Result<ModelExecution> {
     Ok(ModelExecution {
         state: partial_state(profile, manifest, &state)?,
         events,

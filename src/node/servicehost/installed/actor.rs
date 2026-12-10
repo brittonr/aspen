@@ -6,12 +6,12 @@ impl super::Owner {
         &self,
         input: crate::node_service_hosting::native::actor::Input<'_>,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_preview(input, logical_tick)
     }
 
     /// Borrow admitted manifest metadata, which neither grants authority nor performs an effect.
-    pub fn actor_manifest(&self, member: &str) -> crate::error::Result<&crate::system_extension::AdmittedManifest> {
+    pub fn actor_manifest(&self, member: &str) -> crate::failures::Result<&crate::system_extension::AdmittedManifest> {
         self.host.actor_manifest(member)
     }
 
@@ -21,7 +21,7 @@ impl super::Owner {
         member: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_admission_preview(member, input_ref, logical_tick)
     }
 
@@ -32,7 +32,7 @@ impl super::Owner {
         member: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.host.actor_authorize(member, input_ref, logical_tick)
     }
 
@@ -41,7 +41,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.host.actor_instance(member, logical_tick)
     }
 
@@ -50,7 +50,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.host.actor_checkpoint(member, logical_tick)
     }
 
@@ -60,7 +60,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.host.actor_sleep(member, logical_tick)
     }
 
@@ -69,7 +69,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.host.actor_drain(member, logical_tick)
     }
 
@@ -79,7 +79,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         self.host.actor_rewake(member, logical_tick)
     }
 
@@ -89,7 +89,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         self.host.actor_state(member, logical_tick)
     }
 
@@ -98,7 +98,7 @@ impl super::Owner {
         &mut self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeCallbackValue> {
+    ) -> crate::failures::Result<crate::system_extension::NativeCallbackValue> {
         self.host.actor_checkpoint_value(member, logical_tick)
     }
 
@@ -109,7 +109,7 @@ impl super::Owner {
         presentation: &crate::system_extension::WorkPresentation,
         payload: &crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_submit_dormant_preview(member, presentation, payload, logical_tick)
     }
 
@@ -122,7 +122,7 @@ impl super::Owner {
         presentation: crate::system_extension::WorkPresentation,
         payload: crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.host.actor_submit_dormant(member, presentation, payload, logical_tick)
     }
 
@@ -134,7 +134,7 @@ impl super::Owner {
         member: &str,
         work_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::DeliveryClaim> {
+    ) -> crate::failures::Result<crate::system_extension::DeliveryClaim> {
         self.host.readmit(member, work_ref, logical_tick)
     }
 
@@ -142,7 +142,7 @@ impl super::Owner {
     pub fn actor_ingress_preview(
         &self,
         input: &crate::node_service_hosting::DeliveryInput,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.preview(crate::node_service_hosting::preview::Input::Deliver(input), input.logical_tick)
     }
 
@@ -150,7 +150,7 @@ impl super::Owner {
     pub fn actor_ingress(
         &mut self,
         input: &crate::node_service_hosting::DeliveryInput,
-    ) -> crate::error::Result<crate::node_service_hosting::RuntimeDelivery> {
+    ) -> crate::failures::Result<crate::node_service_hosting::RuntimeDelivery> {
         self.host.actor_ingress(input)
     }
 
@@ -161,7 +161,7 @@ impl super::Owner {
         bridge: &crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
         commit: Option<&crate::addressable_actor::delivery::Commit>,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_delivery_preview(member, bridge, request, commit)
     }
 
@@ -172,7 +172,7 @@ impl super::Owner {
         member: &str,
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
-    ) -> crate::error::Result<crate::coordination_delivery::Outcome> {
+    ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         self.host.actor_delivery_apply(member, bridge, request)
     }
 
@@ -184,7 +184,7 @@ impl super::Owner {
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
         commit: &crate::addressable_actor::delivery::Commit,
-    ) -> crate::error::Result<crate::addressable_actor::delivery::Acknowledgement> {
+    ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
         self.host.actor_delivery_acknowledge(delivery_member, actor_member, bridge, request, commit)
     }
 
@@ -194,7 +194,7 @@ impl super::Owner {
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
         self.host.actor_delivery_native_commit_preview(member, ingress_request_ref, logical_tick)
     }
 
@@ -205,7 +205,7 @@ impl super::Owner {
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::addressable_actor::delivery::Commit> {
+    ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
         self.host.actor_delivery_native_commit(member, ingress_request_ref, logical_tick)
     }
 
@@ -215,7 +215,7 @@ impl super::Owner {
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<Option<crate::addressable_actor::delivery::Commit>> {
+    ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
         self.host.actor_delivery_native_commit_optional(member, ingress_request_ref, logical_tick)
     }
 }

@@ -145,10 +145,10 @@ pub(super) fn packed_command_preflight_bounds_depth_and_tokens_before_tree_decod
         bytes
     };
     let exact = nested(32);
-    assert!(super::bounds::command(&exact, &crate::preserves_rail::content_ref_from_bytes(&exact)).is_ok());
+    assert!(super::bounds::command(&exact, &crate::codec::content_ref_from_bytes(&exact)).is_ok());
     let deep = nested(33);
     assert_eq!(
-        super::bounds::command(&deep, &crate::preserves_rail::content_ref_from_bytes(&deep)).unwrap_err(),
+        super::bounds::command(&deep, &crate::codec::content_ref_from_bytes(&deep)).unwrap_err(),
         super::ImportIssue::Bounds
     );
     let wide = |count: usize| {
@@ -158,10 +158,10 @@ pub(super) fn packed_command_preflight_bounds_depth_and_tokens_before_tree_decod
         bytes
     };
     let exact = wide(8_190);
-    assert!(super::bounds::command(&exact, &crate::preserves_rail::content_ref_from_bytes(&exact)).is_ok());
+    assert!(super::bounds::command(&exact, &crate::codec::content_ref_from_bytes(&exact)).is_ok());
     let excess = wide(8_191);
     assert_eq!(
-        super::bounds::command(&excess, &crate::preserves_rail::content_ref_from_bytes(&excess)).unwrap_err(),
+        super::bounds::command(&excess, &crate::codec::content_ref_from_bytes(&excess)).unwrap_err(),
         super::ImportIssue::Bounds
     );
 }

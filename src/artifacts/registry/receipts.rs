@@ -35,7 +35,7 @@ pub fn parse_artifact_receipt(value: &IoValue) -> Result<ArtifactReceipt> {
     let fields = value
         .collect_simple_record("artifact-receipt-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::ARTIFACT_RECEIPT_SCHEMA, "artifact receipt")?;
+    require_schema(&fields[0], crate::codec::ARTIFACT_RECEIPT_SCHEMA, "artifact receipt")?;
     let checks = parse_checks(&fields[7])?;
     if checks.is_empty() {
         return Err(MoltenError::invalid_harness("artifact receipt missing checks"));
@@ -211,7 +211,7 @@ pub(super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> R
     validate_ref(input.subject_ref, "artifact receipt subject ref")?;
     validate_refs(input.refs, "artifact receipt ref")?;
     Ok(record("artifact-receipt-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_RECEIPT_SCHEMA),
+        string(crate::codec::ARTIFACT_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
         record("decision", vec![string(input.decision)]),
         record("subject", vec![string(input.subject_ref)]),

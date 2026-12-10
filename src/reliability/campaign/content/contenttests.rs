@@ -2,7 +2,7 @@
 //! classes the table names and refused for the rest, and every way a run's content fails to prove
 //! a bounded-valid campaign on the bundle's environment and binding is refused.
 
-use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
+use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
 
 type Issue = super::bundle::Issue;
 type RunKind = super::classes::RunKind;
@@ -126,7 +126,7 @@ fn metadata_only_and_summary_less_runs_are_refused() {
 // r[verify molten.fabric_consistency.production_evidence_content]
 #[test]
 fn a_workload_run_on_another_binding_or_environment_is_refused() {
-    let upgraded = Site::on(&crate::preserves_rail::content_ref_from_bytes(b"upgraded binding.json"));
+    let upgraded = Site::on(&crate::codec::content_ref_from_bytes(b"upgraded binding.json"));
     let run = || super::contentfixtures::workload(Scenario::restart(), "run-a", &upgraded);
     assert!(judged("crash-and-restart", &upgraded, run()).is_ok(), "a run on its own binding");
     let fixture = Site::fixture();

@@ -14,7 +14,7 @@ pub(super) async fn recovered(
     mut node: super::Node,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::super::super::peer::write_value(
         &super::super::receipt::node_file(run_directory, &node.node_id, "recovered"),
         &super::node_receipt(&node)?.value(),
@@ -80,7 +80,7 @@ async fn drive_campaign(
     node: &mut super::Node,
     run_directory: &std::path::Path,
     campaign_polls: Option<u64>,
-) -> crate::error::Result<Option<u64>> {
+) -> crate::failures::Result<Option<u64>> {
     let state = node.service.state();
     if state.role == crate::fabric_consistency::raft::ReplicaRole::Leader || super::is_recovering(node) {
         return Ok(campaign_polls);
@@ -102,7 +102,7 @@ async fn drive_campaign(
     }
 }
 
-async fn finish(mut node: super::Node, run_directory: &std::path::Path) -> crate::error::Result<()> {
+async fn finish(mut node: super::Node, run_directory: &std::path::Path) -> crate::failures::Result<()> {
     if !super::super::receipt::rejoin_is_voter(&node.service.state().rejoin) {
         return Err(crate::capability_qualification::invalid(
             "recovered live Raft replica never regained voting admission",

@@ -3,53 +3,56 @@ use molten_core::content_replication::*;
 use super::*;
 
 pub trait AuthorityPort {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<AuthorityObservation>;
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<AuthorityObservation>;
 }
 
 pub trait IdentityPort {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<IdentityObservation>;
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<IdentityObservation>;
 }
 
 pub trait MembershipPort {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<MembershipObservation>;
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<MembershipObservation>;
 }
 
 pub trait PlacementPort {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<PlacementObservation>;
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<PlacementObservation>;
 }
 
 pub trait TimePort {
-    fn observe(&mut self, manifest: &Manifest) -> crate::error::Result<TimeObservation>;
+    fn observe(&mut self, manifest: &Manifest) -> crate::failures::Result<TimeObservation>;
 }
 
 pub trait ResourcePort {
-    fn reserve(&mut self, plan: &Plan) -> crate::error::Result<ResourceObservation>;
+    fn reserve(&mut self, plan: &Plan) -> crate::failures::Result<ResourceObservation>;
 }
 
 pub trait ContentPort {
-    fn inventory(&mut self, manifest: &Manifest) -> crate::error::Result<Inventory>;
+    fn inventory(&mut self, manifest: &Manifest) -> crate::failures::Result<Inventory>;
 
-    fn verify(&mut self, action: &Action, envelope: &TransferEnvelope)
-    -> crate::error::Result<VerificationObservation>;
+    fn verify(
+        &mut self,
+        action: &Action,
+        envelope: &TransferEnvelope,
+    ) -> crate::failures::Result<VerificationObservation>;
 
-    fn cleanup(&mut self, action: &Action, admission: &CleanupObservation) -> crate::error::Result<String>;
+    fn cleanup(&mut self, action: &Action, admission: &CleanupObservation) -> crate::failures::Result<String>;
 }
 
 pub trait TransportPort {
-    fn fetch(&mut self, action: &Action) -> crate::error::Result<TransferOutcome>;
+    fn fetch(&mut self, action: &Action) -> crate::failures::Result<TransferOutcome>;
 }
 
 pub trait DurablePort {
-    fn load_history(&mut self, manifest: &Manifest) -> crate::error::Result<Vec<PriorOperation>>;
+    fn load_history(&mut self, manifest: &Manifest) -> crate::failures::Result<Vec<PriorOperation>>;
 
-    fn store_operation(&mut self, operation: &PriorOperation) -> crate::error::Result<String>;
+    fn store_operation(&mut self, operation: &PriorOperation) -> crate::failures::Result<String>;
 
-    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> crate::error::Result<String>;
+    fn store_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<String>;
 }
 
 // r[impl molten.content_replication.retention_confidentiality]
 pub trait RetentionPort {
-    fn acquire_pin(&mut self, action: &Action) -> crate::error::Result<PinObservation>;
+    fn acquire_pin(&mut self, action: &Action) -> crate::failures::Result<PinObservation>;
 
     /// First-class cryptographic-erasure barrier hook evaluated after transfer
     /// envelope validation and before replica verification. Returning `Err`
@@ -58,21 +61,21 @@ pub trait RetentionPort {
         &mut self,
         _action: &Action,
         _envelope: &TransferEnvelope,
-    ) -> crate::error::Result<Option<String>> {
+    ) -> crate::failures::Result<Option<String>> {
         Ok(None)
     }
 
-    fn authorize_cleanup(&mut self, action: &Action) -> crate::error::Result<CleanupObservation>;
+    fn authorize_cleanup(&mut self, action: &Action) -> crate::failures::Result<CleanupObservation>;
 }
 
 pub trait ObservationPort {
-    fn publish_plan(&mut self, plan: &CanonicalReplicationRecord) -> crate::error::Result<()>;
+    fn publish_plan(&mut self, plan: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
 
-    fn publish_operation(&mut self, operation: &CanonicalReplicationRecord) -> crate::error::Result<()>;
+    fn publish_operation(&mut self, operation: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
 
-    fn publish_status(&mut self, status: &CanonicalReplicationRecord) -> crate::error::Result<()>;
+    fn publish_status(&mut self, status: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
 }
 
 pub trait ReceiptPort {
-    fn publish_receipt(&mut self, receipt: &CanonicalReplicationRecord) -> crate::error::Result<()>;
+    fn publish_receipt(&mut self, receipt: &CanonicalReplicationRecord) -> crate::failures::Result<()>;
 }

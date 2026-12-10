@@ -72,7 +72,7 @@ const INLINE_TOKENS: [&str; 3] = ["inline-bytes", "inline-executable", "inline-d
 /// byte strings; the kernel parser then rescans every string, symbol, and label.
 // r[impl molten.blob_ref_jobs.no_inline_large_bytes]
 fn reject_inline_text_tokens(value: &super::IoValue) -> super::Result<()> {
-    let text = crate::preserves_rail::to_text(value)?;
+    let text = crate::codec::to_text(value)?;
     match INLINE_TOKENS.iter().find(|token| text.contains(**token)) {
         Some(token) => Err(super::MoltenError::invalid_harness(format!(
             "job ref submission must use content refs, found inline token {token}"

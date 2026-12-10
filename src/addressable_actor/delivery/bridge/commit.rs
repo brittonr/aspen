@@ -6,7 +6,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         authority: &mut impl AuthorityPort,
         native: &crate::system_extension::Dispatcher<E>,
         request: &DeliveryRequest,
-    ) -> crate::error::Result<crate::coordination_delivery::Outcome> {
+    ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         if !matches!(
             request.operation,
             DeliveryOperation::Enqueue { .. } | DeliveryOperation::Claim | DeliveryOperation::ExpireLease { .. }
@@ -27,7 +27,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         >,
         request: &DeliveryRequest,
         commit: &Commit,
-    ) -> crate::error::Result<Acknowledgement> {
+    ) -> crate::failures::Result<Acknowledgement> {
         let DeliveryOperation::Acknowledge { token } = &request.operation else {
             return Err(invalid("native completion requires an acknowledge request"));
         };
@@ -67,11 +67,11 @@ impl<C: TimerClockAdapter> Bridge<C> {
 
     /// Poll actual scheduled fabric timers. The caller handles returned expiry intents
     /// through an independently authorized ExpireLease request; polling grants no authority.
-    pub fn poll_due(&mut self) -> crate::error::Result<Vec<DeliveryTimerIntent>> {
+    pub fn poll_due(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
         self.timers.poll_due()
     }
 
-    pub fn await_next(&mut self) -> crate::error::Result<Vec<DeliveryTimerIntent>> {
+    pub fn await_next(&mut self) -> crate::failures::Result<Vec<DeliveryTimerIntent>> {
         self.timers.await_next()
     }
 
@@ -83,7 +83,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
     pub(super) fn binding<E: SystemExtensionExecutor>(
         &self,
         native: &crate::system_extension::Dispatcher<E>,
-    ) -> crate::error::Result<crate::coordination_delivery::BindingFacts> {
+    ) -> crate::failures::Result<crate::coordination_delivery::BindingFacts> {
         crate::coordination_delivery::project_binding(
             native.manifest(),
             native.state().generation.get(),
@@ -99,7 +99,7 @@ impl<C: TimerClockAdapter> Bridge<C> {
         native: &crate::system_extension::Dispatcher<E>,
         request: &DeliveryRequest,
         commit: Option<&Commit>,
-    ) -> crate::error::Result<crate::coordination_delivery::Outcome> {
+    ) -> crate::failures::Result<crate::coordination_delivery::Outcome> {
         let binding = self.binding(native)?;
         let observed = self.local.load(&request.queue_id).map_err(problem)?;
         if let DeliveryOperation::Enqueue { item_ref, .. } = &request.operation

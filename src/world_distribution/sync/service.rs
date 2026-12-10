@@ -13,8 +13,8 @@ use crate::dag_sync::DagSyncOutcome;
 use crate::dag_sync::DagSyncPorts;
 use crate::dag_sync::DagTransportPort;
 use crate::dag_sync::run_dag_sync;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub trait WorldDistributionReceiptPort {
     fn publish_world_distribution_receipt(&mut self, receipt: &CanonicalWorldDistributionRecord) -> Result<()>;

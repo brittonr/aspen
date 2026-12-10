@@ -6,7 +6,7 @@ pub fn compare(
     outcome: &crate::mesh::transfer::execution::PullOutcome,
     gates: &[preserves::IOValue],
     durable: &crate::node_state::Scope,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if outcome.imports.len() != 1 {
         return Err(invalid("terminal fixture requires one actual local import receipt"));
     }
@@ -36,7 +36,7 @@ pub fn compare(
         },
         molten_core::federation::SessionEvent::Committed {
             head_ref: head,
-            evidence_ref: crate::preserves_rail::canonical_hash(imported)?,
+            evidence_ref: crate::codec::canonical_hash(imported)?,
         },
     ];
     let proof = crate::mesh::simulation::compare_recorded_run(crate::mesh::simulation::RecordedRun {
@@ -62,7 +62,7 @@ fn admission(
     session: &str,
     generation: u64,
     head: &str,
-) -> crate::error::Result<(molten_core::federation::ImportPrerequisites, u64)> {
+) -> crate::failures::Result<(molten_core::federation::ImportPrerequisites, u64)> {
     if gates.len() != 7 {
         return Err(invalid("terminal parity requires seven actual local admission gates"));
     }
@@ -82,7 +82,7 @@ fn admission(
             return Err(invalid("actual local gate evidence differs from imported session, generation, head or tick"));
         }
         observed_tick = Some(now);
-        if references.insert(name, crate::preserves_rail::canonical_hash(value)?).is_some() {
+        if references.insert(name, crate::codec::canonical_hash(value)?).is_some() {
             return Err(invalid("actual local gate evidence duplicates a gate"));
         }
     }
@@ -97,24 +97,24 @@ fn admission(
     };
     Ok((prerequisites, observed_tick.ok_or_else(|| invalid("actual gate observation tick is absent"))?))
 }
-fn reference(references: &std::collections::BTreeMap<String, String>, gate: &str) -> crate::error::Result<String> {
+fn reference(references: &std::collections::BTreeMap<String, String>, gate: &str) -> crate::failures::Result<String> {
     references
         .get(gate)
         .cloned()
         .ok_or_else(|| invalid("terminal parity lacks a required actual gate observation"))
 }
-fn text(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
+fn text(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| invalid("actual evidence lacks a required string"))
 }
-fn number(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<u64> {
+fn number(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .and_then(|value| value.ok())
         .ok_or_else(|| invalid("actual evidence lacks a required integer"))
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

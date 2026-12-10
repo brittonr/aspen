@@ -90,7 +90,10 @@ pub struct FastPathStatus {
 /// (`raft::production_admission_decision().receipt_ref`).
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-pub fn fast_path_status(snapshot: &Snapshot, production_admission_ref: &str) -> crate::error::Result<FastPathStatus> {
+pub fn fast_path_status(
+    snapshot: &Snapshot,
+    production_admission_ref: &str,
+) -> crate::failures::Result<FastPathStatus> {
     validate_snapshot(snapshot, production_admission_ref)?;
     Ok(FastPathStatus {
         node_id: snapshot.node_id.clone(),
@@ -127,31 +130,31 @@ pub fn fast_path_status(snapshot: &Snapshot, production_admission_ref: &str) -> 
 
 /// Refuse a status that is not exactly the bound production denial.
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-pub fn verify_fast_path_status(status: &FastPathStatus) -> crate::error::Result<()> {
+pub fn verify_fast_path_status(status: &FastPathStatus) -> crate::failures::Result<()> {
     verify_production_denial(status.production_admitted, &status.production_admission_ref)
 }
 
-fn verify_production_denial(admitted: bool, decision_ref: &str) -> crate::error::Result<()> {
+fn verify_production_denial(admitted: bool, decision_ref: &str) -> crate::failures::Result<()> {
     if crate::fabric_consistency::raft::is_production_denial(admitted, decision_ref)? {
         return Ok(());
     }
-    Err(crate::error::Failure::invalid_harness(
+    Err(crate::failures::Failure::invalid_harness(
         "fast-path status is not bound to the live Raft production denial receipt",
     ))
 }
 
-fn validate_snapshot(snapshot: &Snapshot, production_admission_ref: &str) -> crate::error::Result<()> {
+fn validate_snapshot(snapshot: &Snapshot, production_admission_ref: &str) -> crate::failures::Result<()> {
     verify_production_denial(snapshot.is_production_admitted, production_admission_ref)?;
     let is_missing_non_claim = molten_fastpath_core::acceleration::blueprint::required_non_claims()
         .iter()
         .any(|claim| !snapshot.non_claims.contains(*claim));
     if is_missing_non_claim {
-        return Err(crate::error::Failure::invalid_harness("fast-path status lacks a required non-claim"));
+        return Err(crate::failures::Failure::invalid_harness("fast-path status lacks a required non-claim"));
     }
     if snapshot.route.is_some() && !snapshot.is_active {
-        return Err(crate::error::Failure::invalid_harness("an inactive fast path reports a routing decision"));
+        return Err(crate::failures::Failure::invalid_harness("an inactive fast path reports a routing decision"));
     }
-    crate::preserves_rail::validate_content_ref(&snapshot.evidence_ref)
+    crate::codec::validate_content_ref(&snapshot.evidence_ref)
 }
 
 fn fast_health(snapshot: &Snapshot) -> PathHealth {

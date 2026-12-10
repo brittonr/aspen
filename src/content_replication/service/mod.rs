@@ -26,10 +26,12 @@ pub struct ReconcilePorts<'a> {
 }
 
 // r[impl molten.content_replication.manifest]
-pub fn activate(manifest: Manifest, ports: ActivationPorts<'_>) -> crate::error::Result<ServiceInstance> {
+pub fn activate(manifest: Manifest, ports: ActivationPorts<'_>) -> crate::failures::Result<ServiceInstance> {
     let issues = validate_manifest(&manifest);
     if !issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("content-replication manifest denied: {issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "content-replication manifest denied: {issues:?}"
+        )));
     }
     let authority = ports.authority.observe(&manifest)?;
     validate_authority(&manifest, &authority)?;
@@ -48,9 +50,9 @@ pub fn activate(manifest: Manifest, ports: ActivationPorts<'_>) -> crate::error:
     })
 }
 
-pub fn restart(instance: &ServiceInstance, ports: ActivationPorts<'_>) -> crate::error::Result<ServiceInstance> {
+pub fn restart(instance: &ServiceInstance, ports: ActivationPorts<'_>) -> crate::failures::Result<ServiceInstance> {
     if !matches!(instance.state, LifecycleState::Stopped | LifecycleState::Failed) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication restart requires a stopped or failed instance",
         ));
     }
@@ -58,22 +60,22 @@ pub fn restart(instance: &ServiceInstance, ports: ActivationPorts<'_>) -> crate:
     restarted.restart_count = instance
         .restart_count
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("content-replication restart count overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("content-replication restart count overflow"))?;
     Ok(restarted)
 }
 
-pub fn drain(instance: &ServiceInstance) -> crate::error::Result<ServiceInstance> {
+pub fn drain(instance: &ServiceInstance) -> crate::failures::Result<ServiceInstance> {
     if instance.state != LifecycleState::Active {
-        return Err(crate::error::Failure::invalid_harness("content-replication drain requires an active instance"));
+        return Err(crate::failures::Failure::invalid_harness("content-replication drain requires an active instance"));
     }
     let mut drained = instance.clone();
     drained.state = LifecycleState::Draining;
     Ok(drained)
 }
 
-pub fn stop(instance: &ServiceInstance) -> crate::error::Result<ServiceInstance> {
+pub fn stop(instance: &ServiceInstance) -> crate::failures::Result<ServiceInstance> {
     if !matches!(instance.state, LifecycleState::Active | LifecycleState::Draining) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "content-replication stop requires an active or draining instance",
         ));
     }
@@ -106,7 +108,7 @@ pub fn operator_status(outcome: &ReconcileOutcome) -> OperatorStatusView {
 pub fn reconcile(
     mut instance: ServiceInstance,
     mut ports: ReconcilePorts<'_>,
-) -> crate::error::Result<ReconcileOutcome> {
+) -> crate::failures::Result<ReconcileOutcome> {
     require_active(&instance)?;
     let facts = observe_current_facts(&instance.manifest, FactPorts {
         authority_port: &mut *ports.authority,
@@ -184,11 +186,11 @@ fn plan_reconciliation(
     manifest: &Manifest,
     facts: &CurrentFacts,
     ports: &mut ReconcilePorts<'_>,
-) -> crate::error::Result<Planning> {
+) -> crate::failures::Result<Planning> {
     let inventory = ports.content.inventory(manifest)?;
     let observed_inventory = inventory.clone();
     let repair_plan = plan_closure(&closure_repair_input(manifest, &inventory)).map_err(|issue| {
-        crate::error::Failure::invalid_harness(format!("closure repair planning denied: {issue:?}"))
+        crate::failures::Failure::invalid_harness(format!("closure repair planning denied: {issue:?}"))
     })?;
     let history = ports.durable.load_history(manifest)?;
     let input = ReconcileInput {
@@ -198,10 +200,14 @@ fn plan_reconciliation(
         history: history.clone(),
         observed_tick: facts.time.observed_tick,
     };
-    let plan = molten_core::content_replication::plan(&input)
-        .map_err(|issue| crate::error::Failure::invalid_harness(format!("replication planning denied: {issue:?}")))?;
+    let plan = molten_core::content_replication::plan(&input).map_err(|issue| {
+        crate::failures::Failure::invalid_harness(format!("replication planning denied: {issue:?}"))
+    })?;
     if plan.decision == Decision::Denied {
-        return Err(crate::error::Failure::invalid_harness(format!("replication planning denied: {:?}", plan.issues)));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "replication planning denied: {:?}",
+            plan.issues
+        )));
     }
     Ok(Planning {
         plan,
@@ -225,7 +231,7 @@ fn publish_status_and_receipt(
     operations: Vec<PriorOperation>,
     ports: PublicationPorts<'_>,
     evidence_refs: Vec<String>,
-) -> crate::error::Result<(Status, CanonicalReplicationRecord, ExecutionReceipt, CanonicalReplicationRecord)> {
+) -> crate::failures::Result<(Status, CanonicalReplicationRecord, ExecutionReceipt, CanonicalReplicationRecord)> {
     let status = molten_core::content_replication::status(plan, &operations);
     let canonical_status = canonical_status(&status)?;
     let durable_status_ref = ports.durable.store_status(&canonical_status)?;

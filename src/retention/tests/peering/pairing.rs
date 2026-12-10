@@ -3,7 +3,7 @@
 
 use super::super::support::*;
 use super::mesh::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn remote_clearance_live_multihost_two_node_happy_path_uses_real_receive_evidence() {
@@ -34,12 +34,12 @@ struct TwoNodeRefs {
 
 struct SentRequest {
     send: RemoteGcClearanceLiveRequestSend,
-    receive: crate::node_daemon::ControlLiveIngressReceive,
+    receive: crate::daemon_core::ControlLiveIngressReceive,
 }
 
 struct SentResponse {
     send: RemoteGcClearanceLiveResponseSend,
-    receive: crate::node_daemon::ControlLiveIngressReceive,
+    receive: crate::daemon_core::ControlLiveIngressReceive,
 }
 
 fn two_node_refs(root: &std::path::Path) -> TwoNodeRefs {
@@ -71,7 +71,7 @@ async fn send_two_node_request(live: &mut TwoNodeLive, refs: &TwoNodeRefs) -> Se
         peer_node_id: "peer-node",
         topic: live.topic,
         sequence: 1,
-        max_attempts: crate::node_daemon::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
+        max_attempts: crate::daemon_core::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
         join_timeout_ms: 10_000,
         requester_ref: &refs.requester_ref,
         peer_ref: &refs.peer_ref,
@@ -91,7 +91,7 @@ async fn send_two_node_request(live: &mut TwoNodeLive, refs: &TwoNodeRefs) -> Se
     })
     .await
     .expect("two-node request send");
-    let receipt = crate::node_daemon::parse_control_live_send_receipt(&send.send.send_receipt_value)
+    let receipt = crate::daemon_core::parse_control_live_send_receipt(&send.send.send_receipt_value)
         .expect("request send receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(send.send.transport_receipt_ref.is_some());
@@ -113,7 +113,7 @@ async fn send_two_node_response(live: &mut TwoNodeLive, request: &SentRequest) -
         requester_node_id: "requester-node",
         topic: live.topic,
         sequence: 1,
-        max_attempts: crate::node_daemon::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
+        max_attempts: crate::daemon_core::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
         join_timeout_ms: 10_000,
         response_evidence_refs: &peer_response_evidence,
         retained_refs: &[],
@@ -128,7 +128,7 @@ async fn send_two_node_response(live: &mut TwoNodeLive, request: &SentRequest) -
     })
     .await
     .expect("two-node response send");
-    let receipt = crate::node_daemon::parse_control_live_send_receipt(&send.send.send_receipt_value)
+    let receipt = crate::daemon_core::parse_control_live_send_receipt(&send.send.send_receipt_value)
         .expect("response send receipt");
     assert_eq!(receipt.decision, "pass");
     assert!(send.send.transport_receipt_ref.is_some());

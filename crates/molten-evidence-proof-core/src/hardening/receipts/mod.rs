@@ -9,7 +9,7 @@ pub(super) mod rerun;
 
 use super::model::*;
 use super::vocabulary::*;
-use crate::error::*;
+use crate::denial::*;
 
 type Families = alloc::collections::BTreeMap<String, TamperFamilyInput>;
 

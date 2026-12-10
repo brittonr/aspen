@@ -177,7 +177,7 @@ struct SightglassSubprocessOutput {
     stderr: Vec<u8>,
 }
 
-fn supervision_denial(error: crate::error::Failure) -> super::model::Denial {
+fn supervision_denial(error: crate::failures::Failure) -> super::model::Denial {
     super::model::Denial::new(format!("Sightglass supervision clock denied: {error}"))
 }
 

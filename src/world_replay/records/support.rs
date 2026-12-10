@@ -2,8 +2,8 @@ use molten_core::world_replay::*;
 use preserves::IOValue;
 
 use super::CanonicalWorldReplayRecord;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const WORLD_REPLAY_RECORD_CONTEXT: &str = "onixresearch.molten.world-replay.record.v1";
 
@@ -61,7 +61,7 @@ pub(super) fn core_issue(issue: WorldReplayIssue) -> Failure {
 }
 
 pub(super) fn validate_ref(reference: &str, field_name: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference)
+    crate::codec::validate_content_ref(reference)
         .map_err(|_| Failure::invalid_harness(format!("{field_name} is not a canonical content reference")))
 }
 
@@ -70,7 +70,7 @@ pub(super) fn canonical(
     record_kind: &'static str,
     value: IOValue,
 ) -> Result<CanonicalWorldReplayRecord> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_REPLAY_CANONICAL_BYTES {
         return Err(Failure::invalid_harness("world replay canonical record exceeds the byte bound"));
     }
@@ -84,7 +84,7 @@ pub(super) fn canonical(
 }
 
 pub(super) fn domain_identity(context: &'static str, value: &IOValue) -> Result<String> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)?;
+    let bytes = crate::codec::canonical_bytes(value)?;
     domain_identity_with_context(context, "identity", &bytes)
 }
 
@@ -127,17 +127,17 @@ pub(super) fn usize_value(value: usize) -> IOValue {
 }
 
 pub(super) fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 pub(super) fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

@@ -1,10 +1,8 @@
 use super::*;
 
 pub(super) fn id(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("consumer-control-id", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .unwrap()
+    crate::codec::canonical_hash(&crate::codec::record("consumer-control-id", vec![crate::codec::string(label)]))
+        .unwrap()
 }
 
 pub(super) fn fixture() -> (super::ExpectedCohort, super::Bundle) {

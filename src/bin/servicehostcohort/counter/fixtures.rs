@@ -6,7 +6,7 @@ pub(super) struct Inputs<'a> {
     pub bundle_ref: &'a str,
 }
 
-pub(super) fn publish(source: &super::super::source::Prepared, inputs: Inputs<'_>) -> molten::error::Result<String> {
+pub(super) fn publish(source: &super::super::source::Prepared, inputs: Inputs<'_>) -> molten::failures::Result<String> {
     let Inputs {
         configuration,
         placement,
@@ -61,13 +61,13 @@ fn checkpoints(
     root: &molten::node_state::DirectoryRoot,
     key: &str,
     state: &mut molten::addressable_actor::counter::State,
-) -> molten::error::Result<Vec<String>> {
+) -> molten::failures::Result<Vec<String>> {
     let mut checkpoint_refs = Vec::with_capacity(2);
     for (index, increment) in [1_u64, 2].into_iter().enumerate() {
         let request_id = super::super::source::record(root, "counter-pinned-logical-request-v1", vec![
-            molten::preserves_rail::string(key),
-            molten::preserves_rail::u64_value(index as u64 + 1),
-            molten::preserves_rail::u64_value(increment),
+            molten::codec::string(key),
+            molten::codec::u64_value(index as u64 + 1),
+            molten::codec::u64_value(increment),
         ])?;
         let add = molten::addressable_actor::counter::Add {
             actor_key_ref: key.to_string(),
@@ -78,8 +78,8 @@ fn checkpoints(
         value(root, &format!("request-{}.preserves", index + 1), &payload)?;
         if index == 0 {
             let wrong_key = super::super::source::record(root, "counter-negative-target-not-selected-v1", vec![
-                molten::preserves_rail::string(key),
-                molten::preserves_rail::string("denied-target-only-not-another-actor-configuration"),
+                molten::codec::string(key),
+                molten::codec::string("denied-target-only-not-another-actor-configuration"),
             ])?;
             let wrong = molten::addressable_actor::counter::Add {
                 actor_key_ref: wrong_key,
@@ -89,12 +89,12 @@ fn checkpoints(
             value(root, "request-wrong-key.preserves", &wrong.materialize()?)?;
         }
         let result = state.apply(&add)?;
-        let expected = molten::preserves_rail::record("addressable-counter-result-v1", vec![
-            molten::preserves_rail::string(key),
-            molten::preserves_rail::string(&add.request_id),
-            molten::preserves_rail::u64_value(result),
+        let expected = molten::codec::record("addressable-counter-result-v1", vec![
+            molten::codec::string(key),
+            molten::codec::string(&add.request_id),
+            molten::codec::u64_value(result),
         ]);
-        let bytes = molten::preserves_rail::canonical_bytes(&expected)?;
+        let bytes = molten::codec::canonical_bytes(&expected)?;
         root.write_new(
             &molten::node_state::RelativePath::parse(&format!("expected-result-{}.preserves", index + 1))?,
             &bytes,
@@ -110,11 +110,11 @@ fn value(
     root: &molten::node_state::DirectoryRoot,
     path: &str,
     value: &molten::system_extension::NativeCallbackValue,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     molten::system_extension::admit_callback_value(value, 262_144)
         .map_err(|error| super::super::invalid(format!("counter fixture value denied: {error:?}")))?;
     root.write_new(&molten::node_state::RelativePath::parse(path)?, &value.bytes)?;
-    let canonical = molten::preserves_rail::strict_canonical_decode(&value.bytes)?.value;
+    let canonical = molten::codec::strict_canonical_decode(&value.bytes)?.value;
     super::super::source::retain(root, &canonical)?;
     Ok(())
 }
@@ -122,14 +122,12 @@ fn json(
     root: &molten::node_state::DirectoryRoot,
     path: &str,
     value: &impl serde::Serialize,
-) -> molten::error::Result<String> {
+) -> molten::failures::Result<String> {
     let bytes = serde_json::to_vec(value).map_err(|error| super::super::invalid(error.to_string()))?;
     root.write_new(&molten::node_state::RelativePath::parse(path)?, &bytes)?;
     super::super::source::record(root, "counter-authored-json-selection-v1", vec![
-        molten::preserves_rail::string(path),
-        molten::preserves_rail::string(
-            std::str::from_utf8(&bytes).map_err(|error| super::super::invalid(error.to_string()))?,
-        ),
-        molten::preserves_rail::string("exact-authoring-input-not-a-successful-runtime-observation"),
+        molten::codec::string(path),
+        molten::codec::string(std::str::from_utf8(&bytes).map_err(|error| super::super::invalid(error.to_string()))?),
+        molten::codec::string("exact-authoring-input-not-a-successful-runtime-observation"),
     ])
 }

@@ -1,6 +1,6 @@
 type Command = super::DeliveryCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -18,8 +18,8 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn scope(scope_profile: String, scope_name: String, retention_refs: Vec<String>, out: Option<FilePath>) -> Outcome<()> {
-    let value = molten::delivery_idempotency::scope_profile_value(&scope_profile, &scope_name, &retention_refs)?;
-    let reference = molten::preserves_rail::canonical_hash(&value)?;
+    let value = molten::dedupe::scope_profile_value(&scope_profile, &scope_name, &retention_refs)?;
+    let reference = molten::codec::canonical_hash(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -45,16 +45,15 @@ fn operation_id(command: Command) -> Outcome<()> {
         return Err(wrong_handler("operation"));
     };
     let resolved_scope_ref = resolve_delivery_scope_ref(&scope_profile, scope_name.as_deref(), scope_ref.as_deref())?;
-    let operation =
-        molten::delivery_idempotency::derive_operation_id(molten::delivery_idempotency::OperationIdInput {
-            scope_ref: resolved_scope_ref,
-            producer,
-            consumer,
-            sequence,
-            intent,
-            payload_ref,
-            policy_refs,
-        })?;
+    let operation = molten::dedupe::derive_operation_id(molten::dedupe::OperationIdInput {
+        scope_ref: resolved_scope_ref,
+        producer,
+        consumer,
+        sequence,
+        intent,
+        payload_ref,
+        policy_refs,
+    })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &operation.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -87,7 +86,7 @@ fn check(command: Command) -> Outcome<()> {
         return Err(wrong_handler("check"));
     };
     let resolved_scope_ref = resolve_delivery_scope_ref(&scope_profile, scope_name.as_deref(), scope_ref.as_deref())?;
-    let delivery = molten::delivery_idempotency::check(molten::delivery_idempotency::CheckInput {
+    let delivery = molten::dedupe::check(molten::dedupe::CheckInput {
         root: &root,
         scope_profile: &scope_profile,
         scope_ref: &resolved_scope_ref,
@@ -117,14 +116,14 @@ fn check(command: Command) -> Outcome<()> {
 }
 
 fn receipt_show(receipt_ref: String, root: FilePath) -> Outcome<()> {
-    let value = molten::delivery_idempotency::read_idempotency_receipt(&root, &receipt_ref)?;
-    println!("{}", molten::delivery_idempotency::summary(&value)?);
+    let value = molten::dedupe::read_idempotency_receipt(&root, &receipt_ref)?;
+    println!("{}", molten::dedupe::summary(&value)?);
     Ok(())
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::delivery_idempotency::summary(&value)?);
+    println!("{}", molten::dedupe::summary(&value)?);
     Ok(())
 }
 
@@ -135,23 +134,23 @@ fn resolve_delivery_scope_ref(
 ) -> Outcome<String> {
     match (scope_name, scope_ref) {
         (_, Some(reference)) => Ok(reference.to_string()),
-        (Some(name), None) => molten::delivery_idempotency::scope_ref(scope_profile, name),
+        (Some(name), None) => molten::dedupe::scope_ref(scope_profile, name),
         (None, None) => {
-            Err(molten::error::Failure::invalid_harness("delivery command requires --scope-ref or --scope-name"))
+            Err(molten::failures::Failure::invalid_harness("delivery command requires --scope-ref or --scope-name"))
         }
     }
 }
 
-fn parse_delivery_gap_policy(value: &str) -> Outcome<molten::delivery_idempotency::GapPolicy> {
+fn parse_delivery_gap_policy(value: &str) -> Outcome<molten::dedupe::GapPolicy> {
     match value {
-        "deny" => Ok(molten::delivery_idempotency::GapPolicy::Deny),
-        "retry" => Ok(molten::delivery_idempotency::GapPolicy::Retry),
-        other => Err(molten::error::Failure::invalid_harness(format!(
+        "deny" => Ok(molten::dedupe::GapPolicy::Deny),
+        "retry" => Ok(molten::dedupe::GapPolicy::Retry),
+        other => Err(molten::failures::Failure::invalid_harness(format!(
             "unsupported delivery gap policy {other}; expected deny or retry"
         ))),
     }
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("delivery {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("delivery {name} handler called with another command"))
 }

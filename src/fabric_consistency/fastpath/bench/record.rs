@@ -75,24 +75,24 @@ fn arm_position(arm: molten_fastpath_core::acceleration::ledger::BenchmarkArm) -
 fn run_ref(
     profile: &super::profile::BenchProfile,
     runs: &[molten_fastpath_core::acceleration::ledger::ArmRun],
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let arms = runs
         .iter()
         .map(|run| {
             let metrics = run.metrics;
-            crate::preserves_rail::record("fastpath-bench-arm-v1", vec![
-                crate::preserves_rail::u64_value(arm_position(run.arm)),
-                crate::preserves_rail::u64_value(metrics.operations),
-                crate::preserves_rail::u64_value(metrics.elapsed_micros),
-                crate::preserves_rail::u64_value(metrics.latency.max_micros),
-                crate::preserves_rail::u64_value(metrics.cpu_micros),
-                crate::preserves_rail::u64_value(metrics.network_bytes),
+            crate::codec::record("fastpath-bench-arm-v1", vec![
+                crate::codec::u64_value(arm_position(run.arm)),
+                crate::codec::u64_value(metrics.operations),
+                crate::codec::u64_value(metrics.elapsed_micros),
+                crate::codec::u64_value(metrics.latency.max_micros),
+                crate::codec::u64_value(metrics.cpu_micros),
+                crate::codec::u64_value(metrics.network_bytes),
             ])
         })
         .collect();
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-bench-run-v1", vec![
-        crate::preserves_rail::string(profile.profile_ref()),
-        crate::preserves_rail::sequence(arms),
+    crate::codec::canonical_hash(&crate::codec::record("fastpath-bench-run-v1", vec![
+        crate::codec::string(profile.profile_ref()),
+        crate::codec::sequence(arms),
     ]))
 }
 
@@ -100,7 +100,7 @@ fn run_ref(
 pub(super) fn benchmark(
     profile: &super::profile::BenchProfile,
     runs: Vec<molten_fastpath_core::acceleration::ledger::ArmRun>,
-) -> crate::error::Result<Ledger> {
+) -> crate::failures::Result<Ledger> {
     Ok(Ledger {
         benchmark_profile_ref: profile.profile_ref(),
         thresholds_ref: super::profile::THRESHOLDS_REF.to_owned(),
@@ -116,7 +116,7 @@ pub(super) fn benchmark(
 
 /// The experimental descriptor the fast arms' children run, with its admission evidence and the
 /// evidence scope of a three-voter group.
-pub(super) fn admitted_descriptor() -> crate::error::Result<(Descriptor, Payload, molten_fastpath_core::acceleration::ledger::EvidenceScope)> {
+pub(super) fn admitted_descriptor() -> crate::failures::Result<(Descriptor, Payload, molten_fastpath_core::acceleration::ledger::EvidenceScope)> {
     let group = crate::fabric_consistency::raft::tests::active_group();
     let state = crate::fabric_consistency::raft::tests::started_state(&group, super::super::VOTERS[0]);
     let (decision, descriptor) = super::super::profile::decision(&state, true)?;
@@ -143,7 +143,7 @@ pub(super) fn admitted_descriptor() -> crate::error::Result<(Descriptor, Payload
 /// invalid benchmark record is refused, so it yields none.
 pub(super) fn ledger(
     benchmark: Ledger,
-) -> crate::error::Result<(crate::fabric_consistency::fastpath::shell::FastPathLedger, Option<String>)> {
+) -> crate::failures::Result<(crate::fabric_consistency::fastpath::shell::FastPathLedger, Option<String>)> {
     let (descriptor, admission, scope) = admitted_descriptor()?;
     let mut ledger =
         crate::fabric_consistency::fastpath::shell::FastPathLedger::new(scope, descriptor.resources, descriptor.non_claims);

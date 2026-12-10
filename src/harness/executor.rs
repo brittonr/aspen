@@ -1,8 +1,8 @@
 type ActorDecl = super::schema::ActorDecl;
 type ActorExecutorConfig = super::schema::ActorExecutorConfig;
 type ActorKind = super::schema::ActorKind;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
+type MoltenError = crate::failures::Failure;
+type Result<T> = crate::failures::Result<T>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActorExecutorKind {

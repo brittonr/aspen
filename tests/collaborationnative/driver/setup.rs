@@ -35,7 +35,7 @@ pub fn prepare(
     };
     eprintln!("setup {index}: activation authorize");
     let operation =
-        super::operations::wire::operation("install", vec![molten::preserves_rail::string(crate::producer::GROUP_ID)]);
+        super::operations::wire::operation("install", vec![molten::codec::string(crate::producer::GROUP_ID)]);
     super::flow::authorize(&activation_host, node, &operation, 0)?;
     eprintln!("setup {index}: activation authorized");
     eprintln!("setup {index}: activation invoke");
@@ -88,14 +88,12 @@ pub(super) fn authorize_replacement(
     index: u64,
     tick: u64,
 ) -> crate::producer::Result<molten::node_service_hosting::OperationRequest> {
-    let startup = molten::preserves_rail::record("node-service-host-startup-v1", vec![
-        molten::preserves_rail::string(crate::producer::ADMISSION),
-        molten::preserves_rail::u64_value(tick),
+    let startup = molten::codec::record("node-service-host-startup-v1", vec![
+        molten::codec::string(crate::producer::ADMISSION),
+        molten::codec::u64_value(tick),
     ]);
-    node.root.write(
-        &molten::node_state::RelativePath::parse(STARTUP)?,
-        &molten::preserves_rail::canonical_bytes(&startup)?,
-    )?;
+    node.root
+        .write(&molten::node_state::RelativePath::parse(STARTUP)?, &molten::codec::canonical_bytes(&startup)?)?;
     let host = super::process::Host {
         signed_main,
         state_root: &node.path,
@@ -122,7 +120,7 @@ fn preview_load(
     let operation = preserves::IOValue::record(preserves::IOValue::symbol("node-service-host-status-v1"), Vec::new());
     node.root.write(
         &molten::node_state::RelativePath::parse("operation.preserves")?,
-        &molten::preserves_rail::canonical_bytes(&operation)?,
+        &molten::codec::canonical_bytes(&operation)?,
     )?;
     let output = std::process::Command::new(signed_main)
         .args(["node", "service-host", "status", "--state-root"])
@@ -139,26 +137,24 @@ fn preview_load(
         .lines()
         .find(|line| line.trim_start().starts_with("<node-service-host-operation-request-v1"))
         .ok_or("missing load preview request")?;
-    let parsed = molten::preserves_rail::parse_text(line)?;
-    let fields = molten::preserves_rail::simple_record_fields(&parsed, "node-service-host-operation-request-v1", 5)?;
+    let parsed = molten::codec::parse_text(line)?;
+    let fields = molten::codec::simple_record_fields(&parsed, "node-service-host-operation-request-v1", 5)?;
     Ok(molten::node_service_hosting::OperationRequest {
-        operation: molten::preserves_rail::required_string_field(&fields[0], "load operation")?,
-        subject: molten::preserves_rail::required_string_field(&fields[1], "load subject")?,
+        operation: molten::codec::required_string_field(&fields[0], "load operation")?,
+        subject: molten::codec::required_string_field(&fields[1], "load subject")?,
         logical_tick: fields[2].as_u64().ok_or("load tick")??,
-        state_ref: molten::preserves_rail::required_string_field(&fields[3], "load validation")?,
-        input_ref: molten::preserves_rail::required_string_field(&fields[4], "load input")?,
+        state_ref: molten::codec::required_string_field(&fields[3], "load validation")?,
+        input_ref: molten::codec::required_string_field(&fields[4], "load input")?,
     })
 }
 
 fn write_startup(node: &crate::producer::Node, tick: u64) -> crate::producer::Result<()> {
-    let value = molten::preserves_rail::record("node-service-host-startup-v1", vec![
-        molten::preserves_rail::string(crate::producer::ADMISSION),
-        molten::preserves_rail::u64_value(tick),
+    let value = molten::codec::record("node-service-host-startup-v1", vec![
+        molten::codec::string(crate::producer::ADMISSION),
+        molten::codec::u64_value(tick),
     ]);
-    node.root.write_new(
-        &molten::node_state::RelativePath::parse(STARTUP)?,
-        &molten::preserves_rail::canonical_bytes(&value)?,
-    )?;
+    node.root
+        .write_new(&molten::node_state::RelativePath::parse(STARTUP)?, &molten::codec::canonical_bytes(&value)?)?;
     Ok(())
 }
 

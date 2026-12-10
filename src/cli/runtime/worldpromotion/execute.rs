@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 
 pub(super) fn promote(
     state_root: &Path,

@@ -34,7 +34,7 @@ pub struct Programs {
 
 impl Programs {
     /// Peers of the executing binary and the host `/bin/sh`, as production qualification runs them.
-    pub fn current() -> crate::error::Result<Self> {
+    pub fn current() -> crate::failures::Result<Self> {
         Ok(Self {
             peer: Launcher::current()?,
             effect_shell: std::path::PathBuf::from(PRODUCTION_EFFECT_SHELL),
@@ -71,26 +71,26 @@ impl Evidence {
 /// The fixed, subject-independent plan a product scenario executes.
 pub(super) fn plan(scenario: super::Scenario) -> preserves::IOValue {
     let definition = scenario.definition();
-    crate::preserves_rail::record("capability-product-plan-v1", vec![
-        crate::preserves_rail::string(super::model::PRODUCT_PLAN_SCHEMA),
-        crate::preserves_rail::string(definition.id),
-        crate::preserves_rail::string(definition.capability.id),
-        crate::preserves_rail::string(definition.family),
-        crate::preserves_rail::string(definition.requirement),
-        crate::preserves_rail::string(definition.coverage_kind),
-        crate::preserves_rail::string(definition.capability.execution_profile),
-        crate::preserves_rail::string(environment_id(definition.capability.environment)),
+    crate::codec::record("capability-product-plan-v1", vec![
+        crate::codec::string(super::model::PRODUCT_PLAN_SCHEMA),
+        crate::codec::string(definition.id),
+        crate::codec::string(definition.capability.id),
+        crate::codec::string(definition.family),
+        crate::codec::string(definition.requirement),
+        crate::codec::string(definition.coverage_kind),
+        crate::codec::string(definition.capability.execution_profile),
+        crate::codec::string(environment_id(definition.capability.environment)),
     ])
 }
 
 /// Execute the actual runtime path. An error is a canonical failure, never a pass.
-pub(super) fn execute(scenario: super::Scenario, programs: &Programs) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn execute(scenario: super::Scenario, programs: &Programs) -> crate::failures::Result<preserves::IOValue> {
     let evidence = run(scenario, programs)?;
     observation(scenario, &evidence)
 }
 
 /// Dispatch one scenario to the native producer of its reviewed capability.
-fn run(scenario: super::Scenario, programs: &Programs) -> crate::error::Result<Evidence> {
+fn run(scenario: super::Scenario, programs: &Programs) -> crate::failures::Result<Evidence> {
     let capability = scenario.definition().capability;
     if capability == super::model::DURABLE_STATE_RECOVERY {
         return durable::run(scenario);
@@ -110,7 +110,10 @@ fn run(scenario: super::Scenario, programs: &Programs) -> crate::error::Result<E
     Err(super::invalid("scenario has no native product producer"))
 }
 
-pub(super) fn observation(scenario: super::Scenario, evidence: &Evidence) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn observation(
+    scenario: super::Scenario,
+    evidence: &Evidence,
+) -> crate::failures::Result<preserves::IOValue> {
     if evidence.checks.is_empty() || evidence.runtime.is_empty() {
         return Err(super::invalid("product producer observed no invariant or runtime receipt"));
     }
@@ -122,31 +125,28 @@ pub(super) fn observation(scenario: super::Scenario, evidence: &Evidence) -> cra
         return Err(super::invalid("product observation repeats an invariant check"));
     }
     let definition = scenario.definition();
-    Ok(crate::preserves_rail::record("capability-product-observation-v1", vec![
-        crate::preserves_rail::string(super::model::PRODUCT_OBSERVATION_SCHEMA),
-        crate::preserves_rail::string(definition.id),
-        crate::preserves_rail::string(definition.requirement),
-        crate::preserves_rail::string(definition.coverage_kind),
-        crate::preserves_rail::sequence(
+    Ok(crate::codec::record("capability-product-observation-v1", vec![
+        crate::codec::string(super::model::PRODUCT_OBSERVATION_SCHEMA),
+        crate::codec::string(definition.id),
+        crate::codec::string(definition.requirement),
+        crate::codec::string(definition.coverage_kind),
+        crate::codec::sequence(
             evidence
                 .checks
                 .iter()
                 .map(|(name, held)| {
-                    crate::preserves_rail::record("check", vec![
-                        crate::preserves_rail::string(name),
-                        crate::preserves_rail::bool_value(*held),
-                    ])
+                    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::bool_value(*held)])
                 })
                 .collect(),
         ),
-        crate::preserves_rail::sequence(evidence.runtime.clone()),
+        crate::codec::sequence(evidence.runtime.clone()),
     ]))
 }
 
 /// Structural readback of a product observation: exact scenario, requirement and
 /// polarity binding and every recorded invariant held. Identity with an actual
 /// run is checked separately against the admitted binary's re-execution.
-pub(super) fn verify_observation(scenario: super::Scenario, value: &preserves::IOValue) -> crate::error::Result<()> {
+pub(super) fn verify_observation(scenario: super::Scenario, value: &preserves::IOValue) -> crate::failures::Result<()> {
     let fields = value
         .collect_simple_record("capability-product-observation-v1", Some(6))
         .ok_or_else(|| super::invalid("expected native product observation"))?;
@@ -191,22 +191,22 @@ pub(super) fn environment_id(environment: super::Environment) -> &'static str {
 
 /// Canonical class of a runtime error for deterministic observations. Messages
 /// carry scratch paths or adapter text and are never part of an observation.
-pub(super) fn error_class(error: &crate::error::Failure) -> preserves::IOValue {
+pub(super) fn error_class(error: &crate::failures::Failure) -> preserves::IOValue {
     let class = match error {
-        crate::error::Failure::Io(_) => "io",
-        crate::error::Failure::NodeStateWriteOpenDenied { .. } => "node-state-write-open-denied",
-        crate::error::Failure::NodeStatusHealthOpenDenied { .. } => "node-status-health-open-denied",
-        crate::error::Failure::Preserves(_) => "preserves",
-        crate::error::Failure::InvalidHarness(_) => "invalid-harness",
-        crate::error::Failure::HarnessDivergence(_) => "harness-divergence",
-        crate::error::Failure::Classified { class, .. } => class.code(),
+        crate::failures::Failure::Io(_) => "io",
+        crate::failures::Failure::NodeStateWriteOpenDenied { .. } => "node-state-write-open-denied",
+        crate::failures::Failure::NodeStatusHealthOpenDenied { .. } => "node-status-health-open-denied",
+        crate::failures::Failure::Preserves(_) => "preserves",
+        crate::failures::Failure::InvalidHarness(_) => "invalid-harness",
+        crate::failures::Failure::HarnessDivergence(_) => "harness-divergence",
+        crate::failures::Failure::Classified { class, .. } => class.code(),
     };
-    crate::preserves_rail::record("runtime-error-class-v1", vec![crate::preserves_rail::string(class)])
+    crate::codec::record("runtime-error-class-v1", vec![crate::codec::string(class)])
 }
 
-pub(super) fn scratch(label: &str) -> crate::error::Result<tempfile::TempDir> {
+pub(super) fn scratch(label: &str) -> crate::failures::Result<tempfile::TempDir> {
     tempfile::Builder::new()
         .prefix(&format!("aspen-qualification-{label}-"))
         .tempdir()
-        .map_err(crate::error::Failure::from)
+        .map_err(crate::failures::Failure::from)
 }

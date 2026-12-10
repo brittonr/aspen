@@ -1,31 +1,30 @@
 use super::*;
 
 pub(super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
-    let policy = store_gc_fixture(seed, crate::retention::ADMISSION_KIND_POLICY, "policy", &[])?;
-    let authority = store_gc_fixture(seed, crate::retention::ADMISSION_KIND_AUTHORITY, "authority", &[])?;
-    let support = store_gc_fixture(seed, crate::retention::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", &[])?;
-    let index = store_gc_fixture(seed, crate::retention::ADMISSION_KIND_REFERENCE_INDEX, "index", &[])?;
-    let remote_gc = store_gc_fixture(seed, crate::retention::ADMISSION_KIND_REMOTE_GC, "remote-gc", seed.remote_refs)?;
+    let policy = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_POLICY, "policy", &[])?;
+    let authority = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_AUTHORITY, "authority", &[])?;
+    let support = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", &[])?;
+    let index = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REFERENCE_INDEX, "index", &[])?;
+    let remote_gc = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_REMOTE_GC, "remote-gc", seed.remote_refs)?;
     let clearance_evidence = vec![support.admission_ref.clone()];
-    let clearance =
-        crate::retention::store_remote_gc_clearance(seed.root, &crate::retention::RemoteGcClearanceInput {
-            decision: "pass",
-            requester_ref: seed.requester_ref,
-            peer_ref: seed.peer_ref,
-            object_ref: seed.object_ref,
-            object_kind: seed.object_kind,
-            retention_class: seed.class,
-            action: seed.action,
-            remote_ref: seed.remote_ref,
-            policy_ref: &policy.admission_ref,
-            authority_ref: &authority.admission_ref,
-            evidence_refs: &clearance_evidence,
-            retained_refs: &[],
-            is_current: true,
-            revoked_refs: &[],
-            diagnostics: &[],
-        })?;
-    let evidence = crate::retention::DestructiveEvidence {
+    let clearance = crate::custody::store_remote_gc_clearance(seed.root, &crate::custody::RemoteGcClearanceInput {
+        decision: "pass",
+        requester_ref: seed.requester_ref,
+        peer_ref: seed.peer_ref,
+        object_ref: seed.object_ref,
+        object_kind: seed.object_kind,
+        retention_class: seed.class,
+        action: seed.action,
+        remote_ref: seed.remote_ref,
+        policy_ref: &policy.admission_ref,
+        authority_ref: &authority.admission_ref,
+        evidence_refs: &clearance_evidence,
+        retained_refs: &[],
+        is_current: true,
+        revoked_refs: &[],
+        diagnostics: &[],
+    })?;
+    let evidence = crate::custody::DestructiveEvidence {
         requester_ref: Some(seed.requester_ref.to_string()),
         policy_refs: vec![policy.admission_ref.clone()],
         authority_refs: vec![authority.admission_ref.clone()],
@@ -52,9 +51,9 @@ pub(super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
 pub(super) fn gc_flow(
     input: GcWorkflowInput<'_>,
     seed: GcSeed<'_>,
-    evidence: &crate::retention::DestructiveEvidence,
+    evidence: &crate::custody::DestructiveEvidence,
 ) -> Result<GcFlow> {
-    let plan = crate::retention::store_gc_plan(crate::retention::GcPlanInput {
+    let plan = crate::custody::store_gc_plan(crate::custody::GcPlanInput {
         root: input.root,
         subsystem: "ledger-gc",
         object_ref: seed.object_ref,
@@ -63,11 +62,11 @@ pub(super) fn gc_flow(
         action: seed.action,
         evidence,
     })?;
-    let apply = crate::retention::apply_gc_plan(crate::retention::GcApplyFromPlanInput {
+    let apply = crate::custody::apply_gc_plan(crate::custody::GcApplyFromPlanInput {
         root: input.root,
         plan_ref: &plan.plan_ref,
     })?;
-    let execution = crate::retention::store_gc_execution_gate(crate::retention::GcExecutionGateInput {
+    let execution = crate::custody::store_gc_execution_gate(crate::custody::GcExecutionGateInput {
         root: input.root,
         subsystem: "ledger-gc",
         action: seed.action,
@@ -76,11 +75,11 @@ pub(super) fn gc_flow(
         retention_class: seed.class,
         apply_ref: Some(&apply.apply_ref),
     })?;
-    let audit = crate::retention::audit_gc_execution(crate::retention::GcAuditInput {
+    let audit = crate::custody::audit_gc_execution(crate::custody::GcAuditInput {
         root: input.root,
         execution_ref: &execution.execution_ref,
     })?;
-    let explain = crate::retention::explain_candidate(crate::retention::CandidateExplainInput {
+    let explain = crate::custody::explain_candidate(crate::custody::CandidateExplainInput {
         root: input.root,
         object_ref: seed.object_ref,
         object_kind: Some(seed.object_kind),
@@ -88,17 +87,17 @@ pub(super) fn gc_flow(
         action: Some(seed.action),
         subsystem: Some("ledger-gc"),
     })?;
-    let bundle = crate::retention::export_candidate_bundle(crate::retention::CandidateBundleExportInput {
+    let bundle = crate::custody::export_candidate_bundle(crate::custody::CandidateBundleExportInput {
         root: input.root,
         explain_value: &explain.value,
         out: input.bundle_dir,
-        profile: crate::retention::CandidateBundleExportProfile::Public,
+        profile: crate::custody::CandidateBundleExportProfile::Public,
     })?;
-    let profile_value = crate::preserves_rail::parse_text(
+    let profile_value = crate::codec::parse_text(
         &std::fs::read_to_string(input.bundle_dir.join("bundle-profile.preserves")).map_err(MoltenError::from)?,
     )?;
-    let profile = crate::retention::parse_candidate_bundle_profile(&profile_value)?;
-    let verify = crate::retention::verify_candidate_bundle(crate::retention::CandidateBundleVerifyInput {
+    let profile = crate::custody::parse_candidate_bundle_profile(&profile_value)?;
+    let verify = crate::custody::verify_candidate_bundle(crate::custody::CandidateBundleVerifyInput {
         bundle_dir: input.bundle_dir,
     })?;
     Ok(GcFlow {
@@ -131,9 +130,9 @@ pub(super) fn import_gc_values(root: &Path, admissions: &GcAdmissions, flow: &Gc
         &flow.profile.value,
         &flow.verify.value,
     ] {
-        let imported = crate::ledger::import_artifact(root, &crate::preserves_rail::iovalue_from_packed(value)?)?;
+        let imported = crate::journal::import_artifact(root, &crate::codec::iovalue_from_packed(value)?)?;
         refs.push_limited_value(
-            crate::preserves_rail::canonical_hash(&imported.receipt_value)?,
+            crate::codec::canonical_hash(&imported.receipt_value)?,
             MAX_OPERATOR_REFS,
             "retention dogfood ledger imports",
         )?;
@@ -145,14 +144,14 @@ pub(super) fn gc_catalog(
     registry_root: &Path,
     ledger_root: &Path,
     object_ref: &str,
-) -> Result<(crate::catalog_mcp::Call, String)> {
-    let mcp_request = crate::catalog_mcp::mcp_request_value("search_retention_gc", vec![
-        crate::preserves_rail::record("stage", vec![crate::preserves_rail::string("audit")]),
-        crate::preserves_rail::record("object-ref", vec![crate::preserves_rail::string(object_ref)]),
-        crate::preserves_rail::record("subsystem", vec![crate::preserves_rail::string("ledger-gc")]),
+) -> Result<(crate::inventory_api::Call, String)> {
+    let mcp_request = crate::inventory_api::mcp_request_value("search_retention_gc", vec![
+        crate::codec::record("stage", vec![crate::codec::string("audit")]),
+        crate::codec::record("object-ref", vec![crate::codec::string(object_ref)]),
+        crate::codec::record("subsystem", vec![crate::codec::string("ledger-gc")]),
     ])?;
-    let mcp_call = crate::catalog_mcp::call(registry_root, Some(ledger_root), &mcp_request)?;
-    let catalog_receipt_ref = crate::preserves_rail::canonical_hash(&mcp_call.receipt_value)?;
+    let mcp_call = crate::inventory_api::call(registry_root, Some(ledger_root), &mcp_request)?;
+    let catalog_receipt_ref = crate::codec::canonical_hash(&mcp_call.receipt_value)?;
     Ok((mcp_call, catalog_receipt_ref))
 }
 
@@ -240,9 +239,9 @@ pub(super) fn finish_gc_run(input: GcFinishInput) -> GcRun {
 
 pub(super) fn store_retention_admission_fixture(
     input: RetentionAdmissionFixtureInput<'_>,
-) -> Result<crate::retention::EvidenceAdmission> {
+) -> Result<crate::custody::EvidenceAdmission> {
     let bound_refs = vec![dogfood_ref(&format!("retention-{}-bound", input.label))?];
-    crate::retention::store_evidence_admission(input.root, &crate::retention::EvidenceAdmissionInput {
+    crate::custody::store_evidence_admission(input.root, &crate::custody::EvidenceAdmissionInput {
         kind: input.kind,
         decision: "pass",
         requester_ref: input.requester_ref,

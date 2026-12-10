@@ -276,12 +276,12 @@ pub(crate) type RuntimeCommand = cli_root::RuntimeCommand;
 pub(crate) type TestCommand = cli_root::TestCommand;
 
 #[cfg(test)]
-pub(crate) fn run_runtime_command(command: RuntimeCommand) -> molten::error::Result<()> {
+pub(crate) fn run_runtime_command(command: RuntimeCommand) -> molten::failures::Result<()> {
     cli_root::run_runtime_command(command)
 }
 
 #[cfg(test)]
-pub(crate) fn run_test_command(command: TestCommand) -> molten::error::Result<()> {
+pub(crate) fn run_test_command(command: TestCommand) -> molten::failures::Result<()> {
     cli_root::run_test_command(command)
 }
 

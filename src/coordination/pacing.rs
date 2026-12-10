@@ -2,7 +2,7 @@
 //! clocks for simulation runtimes and test fixtures. It implements the kernel's
 //! [`CoordinationClockPort`].
 
-use molten_coordination_core::time::CoordinationClockPort;
+use molten_coordination_core::chronology::CoordinationClockPort;
 
 // r[impl molten.coordination.truthful_tokens_assertions_and_expiry]
 /// The shell-owned implementation of the kernel's [`CoordinationClockPort`]. Coordination never
@@ -30,31 +30,31 @@ pub(super) enum ClockSource {
 ///
 /// Code outside the shell cannot mint a seal:
 /// ```compile_fail,E0451
-/// let _seal = molten::coordination::CoordinationClockSeal { _sealed: () };
+/// let _seal = molten::orchestration::CoordinationClockSeal { _sealed: () };
 /// ```
 /// so the kernel constructor cannot skip the live provenance check:
 /// ```compile_fail,E0308
-/// fn bypass(manifest: &molten_preserves_core::model::PackedValue, clock: molten::coordination::CoordinationClock) {
-///     let _ = molten_coordination_core::runtime::CoordinationRuntime::build(manifest, manifest, clock, ());
+/// fn bypass(manifest: &molten_preserves_core::model::PackedValue, clock: molten::orchestration::CoordinationClock) {
+///     let _ = molten_coordination_core::machine::CoordinationRuntime::build(manifest, manifest, clock, ());
 /// }
 /// ```
 /// nor can a caller pick the clock or the shared reading of a basis transition:
 /// ```compile_fail,E0308
-/// use molten::coordination::{CoordinationClock, CoordinationRuntime, CoordinationState};
-/// use molten_coordination_core::clock::{AdmittedClock, commit_clock_transition};
-/// use molten_coordination_core::time::SharedClockReading;
+/// use molten::orchestration::{CoordinationClock, CoordinationRuntime, CoordinationState};
+/// use molten_coordination_core::regime::{AdmittedClock, commit_clock_transition};
+/// use molten_coordination_core::chronology::SharedClockReading;
 /// fn rebase(runtime: &mut CoordinationRuntime, clock: CoordinationClock, authority: &[String]) {
 ///     let reading = |_: &CoordinationClock, state: &CoordinationState, _: &CoordinationClock| {
-///         molten::error::Result::Ok(SharedClockReading { retiring_ticks: state.time_ticks, next_ticks: 0 })
+///         molten::failures::Result::Ok(SharedClockReading { retiring_ticks: state.time_ticks, next_ticks: 0 })
 ///     };
-///     let screen = molten::raft_control_plane::TextCommandScreen;
+///     let screen = molten::quorum::TextCommandScreen;
 ///     let next = AdmittedClock { clock, admission: () };
 ///     let _ = commit_clock_transition(runtime, next, authority, reading, &screen);
 /// }
 /// ```
 /// and the kernel's test-only clock hook is not compiled into the library:
 /// ```compile_fail,E0599
-/// use molten::coordination::{CoordinationClock, CoordinationRuntime};
+/// use molten::orchestration::{CoordinationClock, CoordinationRuntime};
 /// fn freeze(runtime: &mut CoordinationRuntime, frozen: CoordinationClock) {
 ///     runtime.install_clock_for_test(frozen);
 /// }
@@ -134,7 +134,7 @@ impl CoordinationClock {
     /// admitted live lease-clock profile. Its basis ref binds that profile, the wall instant
     /// the origin was anchored at, and a process-local open sequence, so two live clocks never
     /// share a basis.
-    pub fn live() -> crate::error::Result<Self> {
+    pub fn live() -> crate::failures::Result<Self> {
         let profile = crate::fabric_time::admit_profile(&super::rebasing::coordination_live_time_profile())?;
         let mut wall = crate::fabric_time::LiveClockAdapter::new(&profile.profile, 0)?;
         let anchor = wall.observe_wall()?;
@@ -156,7 +156,7 @@ impl CoordinationClock {
     pub fn new(
         time_basis_ref: impl Into<String>,
         adapter: Box<dyn crate::fabric_time::TimerClockAdapter + Send>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let time_basis_ref = time_basis_ref.into();
         super::validate_coordination_ref(&time_basis_ref, "coordination time basis ref")?;
         Ok(Self {
@@ -169,12 +169,12 @@ impl CoordinationClock {
     /// installing a fixture clock with later ticks.
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn fixture(ticks: u64) -> Self {
-        Self::deterministic(molten_coordination_core::fixture::coordination_fixture_time_basis_ref(), ticks)
+        Self::deterministic(molten_coordination_core::scripted::coordination_fixture_time_basis_ref(), ticks)
     }
 
     /// Test-only deterministic clock reading `ticks` on an explicit basis.
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn fixture_on_basis(time_basis_ref: impl Into<String>, ticks: u64) -> crate::error::Result<Self> {
+    pub fn fixture_on_basis(time_basis_ref: impl Into<String>, ticks: u64) -> crate::failures::Result<Self> {
         let time_basis_ref = time_basis_ref.into();
         super::validate_coordination_ref(&time_basis_ref, "coordination time basis ref")?;
         Ok(Self::deterministic(time_basis_ref, ticks))
@@ -193,7 +193,7 @@ impl CoordinationClock {
 
     /// The frozen simulation clock of the deterministic coordination fixture.
     pub(super) fn simulation_fixture() -> Self {
-        Self::deterministic(molten_coordination_core::fixture::coordination_fixture_time_basis_ref(), 0)
+        Self::deterministic(molten_coordination_core::scripted::coordination_fixture_time_basis_ref(), 0)
     }
 
     pub fn is_live(&self) -> bool {
@@ -202,15 +202,15 @@ impl CoordinationClock {
 
     /// Verifies that this is a sealed live clock whose basis ref is the one its provenance commits
     /// to: the admitted lease-clock profile and the node monotonic origin it counts from.
-    pub(super) fn verify_live_provenance(&self) -> crate::error::Result<()> {
+    pub(super) fn verify_live_provenance(&self) -> crate::failures::Result<()> {
         let ClockSource::Live(live) = &self.source else {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "coordination accepts only a live node monotonic clock here; deterministic clocks belong to simulation runtimes",
             ));
         };
         let profile = crate::fabric_time::admit_profile(&super::rebasing::coordination_live_time_profile())?;
         if live.profile_ref != profile.profile_ref || live.basis_ref() != self.time_basis_ref {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "coordination live clock provenance does not match its time basis",
             ));
         }
@@ -220,19 +220,19 @@ impl CoordinationClock {
 
 impl CoordinationClockPort for CoordinationClock {
     type Admission = CoordinationClockSeal;
-    type Error = crate::error::Failure;
+    type Error = crate::failures::Failure;
 
     fn time_basis_ref(&self) -> &str {
         &self.time_basis_ref
     }
 
     /// A port failure keeps its fabric failure class.
-    fn sample(&mut self) -> crate::error::Result<molten_coordination_core::time::CoordinationTimeSample> {
+    fn sample(&mut self) -> crate::failures::Result<molten_coordination_core::chronology::CoordinationTimeSample> {
         let ticks = match &mut self.source {
             ClockSource::Live(live) => live.ticks_at(read_node_monotonic_instant())?,
             ClockSource::Deterministic(adapter) => adapter.now_ticks()?,
         };
-        Ok(molten_coordination_core::time::CoordinationTimeSample {
+        Ok(molten_coordination_core::chronology::CoordinationTimeSample {
             time_basis_ref: self.time_basis_ref.clone(),
             ticks,
         })

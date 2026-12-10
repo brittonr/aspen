@@ -8,7 +8,7 @@ pub(super) struct Database {
 }
 
 impl Database {
-    pub(super) fn open(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Self> {
+    pub(super) fn open(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Self> {
         let ledger = root.ledger()?;
         let path = crate::node_state::RelativePath::parse("node-service-host.redb")?;
         let file = ledger.open_database_file(&path)?;
@@ -21,7 +21,7 @@ impl Database {
         Ok(Self { database })
     }
 
-    pub(super) fn load(&self) -> crate::error::Result<super::State> {
+    pub(super) fn load(&self) -> crate::failures::Result<super::State> {
         let read = self.database.begin_read().map_err(storage_error)?;
         let table = read.open_table(TABLE).map_err(storage_error)?;
         let row = table.get("state").map_err(storage_error)?;
@@ -36,8 +36,8 @@ impl Database {
         }
     }
 
-    pub(super) fn save(&mut self, state: &super::State) -> crate::error::Result<()> {
-        let bytes = crate::preserves_rail::canonical_bytes(&super::codec::encode(state)?)?;
+    pub(super) fn save(&mut self, state: &super::State) -> crate::failures::Result<()> {
+        let bytes = crate::codec::canonical_bytes(&super::codec::encode(state)?)?;
         if bytes.len() > MAX_STATE_BYTES {
             return Err(super::invalid("node hosting state exceeds byte bound"));
         }
@@ -51,6 +51,6 @@ impl Database {
     }
 }
 
-fn storage_error(error: impl std::fmt::Display) -> crate::error::Failure {
+fn storage_error(error: impl std::fmt::Display) -> crate::failures::Failure {
     super::invalid(format!("node hosting durable store: {error}"))
 }

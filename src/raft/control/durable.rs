@@ -1,9 +1,9 @@
 //! Redb persistence of a control-registry runtime: its log entries, snapshots, client sessions and
 //! receipts, each stored as canonical packed bytes under its content ref.
 
-use molten_coordination_core::registry::ControlRegistryRuntime;
-use molten_coordination_core::registry::RaftSnapshot;
-use molten_coordination_core::registry::session_record_value;
+use molten_coordination_core::roster::ControlRegistryRuntime;
+use molten_coordination_core::roster::RaftSnapshot;
+use molten_coordination_core::roster::session_record_value;
 use redb::ReadableDatabase;
 use redb::ReadableTableMetadata;
 
@@ -30,7 +30,7 @@ pub fn persist_control_registry_runtime(
     root: &Path,
     runtime: &ControlRegistryRuntime,
     snapshot: &RaftSnapshot,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let db = ensure_store_tables(root)?;
     let write_txn = db.begin_write().map_err(store_error)?;
     {
@@ -64,7 +64,7 @@ pub fn persist_control_registry_runtime(
     write_txn.commit().map_err(store_error)
 }
 
-fn persist_receipts(receipts: &mut Table<'_>, runtime: &ControlRegistryRuntime) -> crate::error::Result<()> {
+fn persist_receipts(receipts: &mut Table<'_>, runtime: &ControlRegistryRuntime) -> crate::failures::Result<()> {
     for receipt in &runtime.registry_receipts {
         insert(receipts, &receipt.receipt_ref, &molten_preserves_core::writer::encode_canonical(&receipt.value))?;
     }
@@ -77,14 +77,14 @@ fn persist_receipts(receipts: &mut Table<'_>, runtime: &ControlRegistryRuntime) 
     Ok(())
 }
 
-fn insert(table: &mut Table<'_>, key: &str, bytes: &[u8]) -> crate::error::Result<()> {
+fn insert(table: &mut Table<'_>, key: &str, bytes: &[u8]) -> crate::failures::Result<()> {
     table.insert(key, bytes).map(drop).map_err(store_error)
 }
 
-pub fn control_registry_store_status(root: &Path) -> crate::error::Result<ControlRegistryStoreStatus> {
+pub fn control_registry_store_status(root: &Path) -> crate::failures::Result<ControlRegistryStoreStatus> {
     let db = ensure_store_tables(root)?;
     let read_txn = db.begin_read().map_err(store_error)?;
-    let count = |table: TableDefinition| -> crate::error::Result<u64> {
+    let count = |table: TableDefinition| -> crate::failures::Result<u64> {
         read_txn.open_table(table).map_err(store_error)?.len().map_err(store_error)
     };
     Ok(ControlRegistryStoreStatus {
@@ -95,8 +95,8 @@ pub fn control_registry_store_status(root: &Path) -> crate::error::Result<Contro
     })
 }
 
-fn ensure_store_tables(root: &Path) -> crate::error::Result<Database> {
-    std::fs::create_dir_all(root).map_err(crate::error::Failure::from)?;
+fn ensure_store_tables(root: &Path) -> crate::failures::Result<Database> {
+    std::fs::create_dir_all(root).map_err(crate::failures::Failure::from)?;
     let db = Database::create(root.join(STORE_FILE)).map_err(store_error)?;
     let write_txn = db.begin_write().map_err(store_error)?;
     for table in [STORE_LOGS, STORE_SNAPSHOTS, STORE_SESSIONS, STORE_RECEIPTS] {
@@ -106,6 +106,6 @@ fn ensure_store_tables(root: &Path) -> crate::error::Result<Database> {
     Ok(db)
 }
 
-fn store_error(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("control registry redb store error: {error}"))
+fn store_error(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("control registry redb store error: {error}"))
 }

@@ -17,7 +17,7 @@ pub(super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) -> Result<Io
     validate_dependency_label(scope, "artifact dependency edge scope")?;
     validate_refs(evidence_refs, "artifact dependency edge evidence ref")?;
     Ok(record("artifact-dependency-edge-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_DEPENDENCY_EDGE_SCHEMA),
+        string(crate::codec::ARTIFACT_DEPENDENCY_EDGE_SCHEMA),
         record("source", vec![string(source_ref)]),
         record("target", vec![string(target_ref)]),
         record("target-kind", vec![string(target_kind)]),
@@ -33,7 +33,7 @@ pub(super) fn parse_dependency_edge_value(value: &IoValue) -> Result<ArtifactDep
     let fields = value
         .collect_simple_record("artifact-dependency-edge-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-dependency-edge-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::ARTIFACT_DEPENDENCY_EDGE_SCHEMA, "artifact dependency edge")?;
+    require_schema(&fields[0], crate::codec::ARTIFACT_DEPENDENCY_EDGE_SCHEMA, "artifact dependency edge")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "direct-edge", "artifact dependency edge")?;
     let required_value = value_to_iovalue(&fields[5]);

@@ -18,8 +18,8 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::path::PathBuf;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_commit::LocalWorldCommitStore;
 use molten::world_commit::WorldCommitPublicationPort;
 use molten::world_commit::WorldImmutableObjectPort;

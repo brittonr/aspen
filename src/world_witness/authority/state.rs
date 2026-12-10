@@ -2,7 +2,7 @@
 pub fn provision_revocations(
     store: &durable_authority_state_redb::view::RevocationRedbStore,
     trust: &super::wire::Trust,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let snapshot = snapshot(trust)?;
     let observed =
         revocation_view_core::RevocationViewPort::load(store, snapshot.source()).map_err(|_| super::denied())?;
@@ -35,7 +35,7 @@ pub(super) fn current<'a>(
     store: &'a durable_authority_state_redb::view::RevocationRedbStore,
     trust: &super::wire::Trust,
     now: u64,
-) -> crate::error::Result<
+) -> crate::failures::Result<
     basalt::ucan::DurableRevocationChecker<'a, durable_authority_state_redb::view::RevocationRedbStore>,
 > {
     let expected = snapshot(trust)?;
@@ -56,12 +56,12 @@ pub(super) fn current<'a>(
     Ok(basalt::ucan::DurableRevocationChecker::new(store, context))
 }
 
-fn snapshot(trust: &super::wire::Trust) -> crate::error::Result<revocation_view_core::RevocationSnapshot> {
-    let source = crate::preserves_rail::record("world-head-revocation-source-v1", vec![
-        crate::preserves_rail::string(&trust.issuer),
+fn snapshot(trust: &super::wire::Trust) -> crate::failures::Result<revocation_view_core::RevocationSnapshot> {
+    let source = crate::codec::record("world-head-revocation-source-v1", vec![
+        crate::codec::string(&trust.issuer),
         preserves::IOValue::bytes(trust.issuer_key),
     ]);
-    let source = *blake3::hash(&crate::preserves_rail::canonical_bytes(&source)?).as_bytes();
+    let source = *blake3::hash(&crate::codec::canonical_bytes(&source)?).as_bytes();
     let entries = trust
         .revoked
         .iter()
@@ -70,7 +70,7 @@ fn snapshot(trust: &super::wire::Trust) -> crate::error::Result<revocation_view_
             revocation_view_core::RevocationEntryDigest::new(basalt::ucan::durable_revocation_entry_digest(&reference))
                 .map_err(|_| super::denied())
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     revocation_view_core::RevocationSnapshot::admit(revocation_view_core::SnapshotInput {
         source: Some(revocation_view_core::SourceDigest::new(source).map_err(|_| super::denied())?),
         generation: Some(

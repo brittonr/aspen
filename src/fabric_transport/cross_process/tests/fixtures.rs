@@ -200,11 +200,11 @@ pub(super) fn canonical_endpoint_roundtrips_and_default_status_redacts_raw_locat
     let endpoint = endpoint(&test_profile().profile, &protocol(), &fake_bindings()).expect("canonical endpoint");
     let parsed = parse_endpoint(&endpoint.value).expect("parsed endpoint");
     assert_eq!(parsed, endpoint);
-    let handoff_text = crate::preserves_rail::to_text(&endpoint.value).expect("handoff text");
+    let handoff_text = crate::codec::to_text(&endpoint.value).expect("handoff text");
     assert!(handoff_text.contains(FAKE_IP_LOCATOR));
 
     let status = endpoint_status(&endpoint.descriptor).expect("endpoint status");
-    let status_text = crate::preserves_rail::to_text(&status.value).expect("status text");
+    let status_text = crate::codec::to_text(&status.value).expect("status text");
     assert!(status_text.contains("locator-classes"));
     assert!(!status_text.contains(FAKE_IP_LOCATOR));
     assert!(!status_text.contains("private-key"));
@@ -221,11 +221,11 @@ pub(super) fn canonical_endpoint_import_rejects_a_tampered_binding_reference() {
         .collect_simple_record("fabric-transport-endpoint-descriptor-v1", Some(OUTER_FIELD_COUNT))
         .expect("endpoint outer record");
     let values = fields.iter().collect::<Vec<_>>();
-    let tampered = crate::preserves_rail::record("fabric-transport-endpoint-descriptor-v1", vec![
-        crate::preserves_rail::string(CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
-        crate::preserves_rail::string(WRONG_REF),
-        crate::preserves_rail::value_to_iovalue(&values[OUTER_BINDING_INDEX]),
-        crate::preserves_rail::value_to_iovalue(&values[OUTER_CHECKS_INDEX]),
+    let tampered = crate::codec::record("fabric-transport-endpoint-descriptor-v1", vec![
+        crate::codec::string(CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
+        crate::codec::string(WRONG_REF),
+        crate::codec::value_to_iovalue(&values[OUTER_BINDING_INDEX]),
+        crate::codec::value_to_iovalue(&values[OUTER_CHECKS_INDEX]),
     ]);
     let error = parse_endpoint(&tampered).expect_err("tampered ref must deny");
     assert!(error.to_string().contains("descriptor ref mismatch"));

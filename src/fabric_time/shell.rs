@@ -10,9 +10,9 @@
 )]
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric::FabricPortKey;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::system_extension::Dispatcher;
 use crate::system_extension::SystemExtensionExecutor;
 

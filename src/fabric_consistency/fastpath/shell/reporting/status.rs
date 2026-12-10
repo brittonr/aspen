@@ -51,7 +51,7 @@ fn admission_outcome(decision: &Decision) -> molten_fastpath_core::acceleration:
 impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathService<T, R, B> {
     /// The current readback.
     // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-    pub fn status(&self) -> crate::error::Result<FastPathStatusSnapshot> {
+    pub fn status(&self) -> crate::failures::Result<FastPathStatusSnapshot> {
         let node = self.active.as_ref().map(|active| &active.node);
         let quorums = match &self.decision {
             Decision::Admitted(composite) => Some(composite.quorums),
@@ -90,7 +90,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     /// latency samples, availability, and resource peaks. The latency samples are whatever this
     /// environment measured; they support no performance claim.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub fn record_aggregate(&mut self, window_ref: &str) -> crate::error::Result<Option<String>> {
+    pub fn record_aggregate(&mut self, window_ref: &str) -> crate::failures::Result<Option<String>> {
         let Some(node) = self.active.as_ref().map(|active| &active.node) else {
             return Ok(None);
         };
@@ -114,7 +114,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
                 inflight_fast_attempts: node.peak_inflight(),
                 recovery_set: 0,
                 fanout: u32::try_from(node.config().voters.len().saturating_sub(1))
-                    .map_err(|_| crate::error::Failure::invalid_harness("fast-path fan-out exceeds its bound"))?,
+                    .map_err(|_| crate::failures::Failure::invalid_harness("fast-path fan-out exceeds its bound"))?,
             },
         };
         self.ledger

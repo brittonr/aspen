@@ -1,5 +1,5 @@
 pub fn encode(session: &molten_core::federation::Session) -> preserves::IOValue {
-    crate::preserves_rail::record("federation-session-state-v1", vec![
+    crate::codec::record("federation-session-state-v1", vec![
         text(&session.session_ref),
         number(session.generation),
         number(session.attempts.into()),
@@ -26,7 +26,7 @@ pub fn encode(session: &molten_core::federation::Session) -> preserves::IOValue 
                 .conflicts
                 .iter()
                 .map(|conflict| {
-                    crate::preserves_rail::record("conflict", vec![
+                    crate::codec::record("conflict", vec![
                         text(&conflict.name),
                         text(&conflict.local_ref),
                         entry(&conflict.remote),
@@ -44,7 +44,7 @@ pub fn encode(session: &molten_core::federation::Session) -> preserves::IOValue 
 pub fn decode(
     value: &preserves::IOValue,
     bounds: &molten_core::federation::PullBounds,
-) -> crate::error::Result<molten_core::federation::Session> {
+) -> crate::failures::Result<molten_core::federation::Session> {
     let fields = value.collect_simple_record("federation-session-state-v1", Some(18)).ok_or_else(invalid)?;
     let generation = integer(&fields[1])?;
     let phase = match string(&fields[3])?.as_str() {
@@ -59,7 +59,7 @@ pub fn decode(
     let missing = items(&fields[12], bounds.inventory_entries)?
         .iter()
         .map(decode_entry)
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let conflicts = items(&fields[13], bounds.inventory_entries)?
         .iter()
         .map(|value| {
@@ -70,7 +70,7 @@ pub fn decode(
                 remote: decode_entry(&parts[2])?,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let session = molten_core::federation::Session {
         session_ref: reference(&fields[0])?,
         generation,
@@ -111,7 +111,7 @@ pub fn decode(
 }
 
 fn entry(entry: &molten_core::federation::InventoryEntry) -> preserves::IOValue {
-    crate::preserves_rail::record("entry", vec![
+    crate::codec::record("entry", vec![
         text(&entry.name),
         text(&entry.head_ref),
         text(&entry.ancestry_ref),
@@ -123,7 +123,7 @@ fn entry(entry: &molten_core::federation::InventoryEntry) -> preserves::IOValue 
 }
 fn decode_entry(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<molten_core::federation::InventoryEntry> {
+) -> crate::failures::Result<molten_core::federation::InventoryEntry> {
     let fields = value.collect_simple_record("entry", Some(7)).ok_or_else(invalid)?;
     let name = string(&fields[0])?;
     if name.is_empty() || name.len() > 256 {
@@ -142,41 +142,41 @@ fn decode_entry(
 pub(super) fn items(
     value: &preserves::Value<preserves::IOValue>,
     bound: usize,
-) -> crate::error::Result<Vec<preserves::Value<preserves::IOValue>>> {
+) -> crate::failures::Result<Vec<preserves::Value<preserves::IOValue>>> {
     let values = value.collect_sequence().ok_or_else(invalid)?;
     if values.len() > bound {
         return Err(invalid());
     }
     Ok(values.into_owned())
 }
-fn decode_refs(value: &preserves::Value<preserves::IOValue>, bound: usize) -> crate::error::Result<Vec<String>> {
+fn decode_refs(value: &preserves::Value<preserves::IOValue>, bound: usize) -> crate::failures::Result<Vec<String>> {
     items(value, bound)?.iter().map(reference).collect()
 }
 fn refs(values: &[String]) -> preserves::IOValue {
     sequence(values.iter().map(|value| text(value)).collect())
 }
 fn text(value: &str) -> preserves::IOValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 fn number(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
-pub(super) fn string(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
+pub(super) fn string(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
     value.as_string().map(|value| value.to_string()).ok_or_else(invalid)
 }
-pub(super) fn integer(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<u64> {
+pub(super) fn integer(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<u64> {
     value.as_u64().ok_or_else(invalid)?.map_err(|_| invalid())
 }
-fn reference(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<String> {
+fn reference(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<String> {
     let reference = string(value)?;
-    crate::preserves_rail::validate_content_ref(&reference)?;
+    crate::codec::validate_content_ref(&reference)?;
     Ok(reference)
 }
-fn invalid() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("invalid bounded federation checkpoint")
+fn invalid() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("invalid bounded federation checkpoint")
 }
 
 #[cfg(test)]
@@ -238,8 +238,8 @@ mod tests {
     #[test]
     fn distributed_federation_resume_preserves_retry_and_generation_fences() {
         let original = session();
-        let bytes = crate::preserves_rail::canonical_bytes(&encode(&original)).unwrap();
-        let value = crate::preserves_rail::parse_canonical_bytes(&bytes).unwrap();
+        let bytes = crate::codec::canonical_bytes(&encode(&original)).unwrap();
+        let value = crate::codec::parse_canonical_bytes(&bytes).unwrap();
         let recovered = decode(&value, &bounds()).unwrap();
         assert_eq!(recovered, original);
         assert_eq!(

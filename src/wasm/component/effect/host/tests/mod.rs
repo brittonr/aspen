@@ -32,21 +32,20 @@ fn signed_request_reads_actual_bytes_and_replays_exactly() {
         })
         .expect("exact playback");
     assert_eq!(replayed, response);
-    let validation =
-        crate::deterministic_replay::validate_effect_log(crate::deterministic_replay::EffectLogValidationInput {
-            expected_run_identity_ref: &fixture.scope.run_ref,
-            expected_handler_profile_ref: &fixture.scope.handler_profile_ref,
-            entries: std::slice::from_ref(&outcome.entry),
-            consumed: &[crate::deterministic_replay::ConsumedEffect {
-                sequence: 0,
-                effect_kind: "blob-get".to_string(),
-                request_ref: request.request_ref().to_string(),
-                response_ref: outcome.entry.response_ref.clone(),
-                boundary_ref: fixture.scope.boundary_ref.clone(),
-                used_live_fallback: false,
-            }],
-        })
-        .expect("existing effect log validator");
+    let validation = crate::playback::validate_effect_log(crate::playback::EffectLogValidationInput {
+        expected_run_identity_ref: &fixture.scope.run_ref,
+        expected_handler_profile_ref: &fixture.scope.handler_profile_ref,
+        entries: std::slice::from_ref(&outcome.entry),
+        consumed: &[crate::playback::ConsumedEffect {
+            sequence: 0,
+            effect_kind: "blob-get".to_string(),
+            request_ref: request.request_ref().to_string(),
+            response_ref: outcome.entry.response_ref.clone(),
+            boundary_ref: fixture.scope.boundary_ref.clone(),
+            used_live_fallback: false,
+        }],
+    })
+    .expect("existing effect log validator");
     assert_eq!(validation.decision, "pass");
 }
 

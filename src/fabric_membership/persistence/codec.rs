@@ -42,7 +42,7 @@ impl AssignmentRecord {
             ));
         }
         Ok(crate::fabric_membership::CurrentAssignment {
-            assignment_ref: crate::preserves_rail::canonical_hash(&assignment_value(&self.assignment))
+            assignment_ref: crate::codec::canonical_hash(&assignment_value(&self.assignment))
                 .map_err(crate::fabric::FabricPortError::from)?,
             assignment: self.assignment.clone(),
         })
@@ -91,12 +91,12 @@ impl AssignmentRecord {
                 "assignment commit lacks exact role-effect evidence",
             ));
         }
-        let value = crate::preserves_rail::record("fabric-assignment-owner-commit-v1", vec![
-            crate::preserves_rail::string(intent_ref),
-            crate::preserves_rail::sequence(effect_ref.into_iter().map(crate::preserves_rail::string).collect()),
+        let value = crate::codec::record("fabric-assignment-owner-commit-v1", vec![
+            crate::codec::string(intent_ref),
+            crate::codec::sequence(effect_ref.into_iter().map(crate::codec::string).collect()),
             assignment_value(&transition.next),
         ]);
-        let commit_ref = crate::preserves_rail::canonical_hash(&value).map_err(crate::fabric::FabricPortError::from)?;
+        let commit_ref = crate::codec::canonical_hash(&value).map_err(crate::fabric::FabricPortError::from)?;
         let bytes = encode_state(&transition.next, None)?;
         // A committed quarantine records its observed quarantine role effect as reconciliation.
         let reconciliation = match (transition.kind, effect_ref) {
@@ -128,7 +128,7 @@ impl AssignmentRecord {
             return Ok(None);
         };
         Ok(Some(crate::fabric_membership::PendingAssignmentIntent {
-            committed_ref: crate::preserves_rail::canonical_hash(&assignment_value(&self.assignment))
+            committed_ref: crate::codec::canonical_hash(&assignment_value(&self.assignment))
                 .map_err(crate::fabric::FabricPortError::from)?,
             committed: self.assignment.clone(),
             transition: transition.clone(),

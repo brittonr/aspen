@@ -17,7 +17,7 @@ fn generated_map_node(id: &str) -> IoValue {
         "map",
         &["in".to_string()],
         &["out".to_string()],
-        crate::preserves_rail::record("op", vec![crate::preserves_rail::string("identity")]),
+        crate::codec::record("op", vec![crate::codec::string("identity")]),
     )
     .expect("generated map node")
 }
@@ -181,10 +181,10 @@ fn capability_node_runner_fails_closed_for_typed_storage_without_losing_chunk_au
         stage_artifact_ref: None,
         input_ports: Vec::new(),
         output_ports: vec!["out".to_string()],
-        config: crate::preserves_rail::record("source", vec![crate::preserves_rail::record("typed-storage", vec![
-            crate::preserves_rail::string("namespace"),
-            crate::preserves_rail::string("key"),
-            crate::preserves_rail::record("none", Vec::new()),
+        config: crate::codec::record("source", vec![crate::codec::record("typed-storage", vec![
+            crate::codec::string("namespace"),
+            crate::codec::string("key"),
+            crate::codec::record("none", Vec::new()),
         ])]),
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
@@ -197,12 +197,12 @@ fn capability_node_runner_fails_closed_for_typed_storage_without_losing_chunk_au
     assert!(error.to_string().contains("capability-aware typed storage adapter"));
     assert!(effects.is_empty());
 
-    let put = crate::chunk_store::put_bytes_with_root(
+    let put = crate::blocks::put_bytes_with_root(
         &chunk_root,
         "job-capability-test",
         b"still-authorized",
-        crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE,
+        crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
     )
     .expect("chunk authority remains usable");
-    crate::chunk_store::read_object_with_root(&chunk_root, &put.manifest_ref).expect("read capability chunk");
+    crate::blocks::read_object_with_root(&chunk_root, &put.manifest_ref).expect("read capability chunk");
 }

@@ -140,7 +140,7 @@ where
         if let DispatchResult::Executed { receipt, .. } = &dispatch {
             let value = NativeCallbackValue {
                 value_ref: receipt.receipt_ref.clone(),
-                bytes: crate::preserves_rail::canonical_bytes(&receipt.value)?,
+                bytes: crate::codec::canonical_bytes(&receipt.value)?,
             };
             self.host
                 .executor_mut()
@@ -203,7 +203,7 @@ where
             generation: molten_core::system_extension::Generation::new(completion.generation),
         };
         let plan = admit_native_effect_completion(&self.instance()?, &input).map_err(Failure::Admission)?;
-        let completion_bytes = crate::preserves_rail::canonical_bytes(&completion.value)?;
+        let completion_bytes = crate::codec::canonical_bytes(&completion.value)?;
         let completion_value = NativeCallbackValue {
             value_ref: completion.completion_ref.clone(),
             bytes: completion_bytes,

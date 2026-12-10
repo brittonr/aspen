@@ -52,9 +52,9 @@ impl Publication {
         }
     }
 
-    pub async fn shutdown(self) -> crate::error::Result<()> {
+    pub async fn shutdown(self) -> crate::failures::Result<()> {
         self.router.shutdown().await.map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Iroh blob router shutdown failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("live Iroh blob router shutdown failed: {error}"))
         })
     }
 }
@@ -67,28 +67,30 @@ impl Publication {
 )]
 pub async fn publish_chunks(
     profile: &ContentAdapterProfile,
-    root: &crate::chunk_store::CapabilityChunkRoot,
+    root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
     identity: Identity<'_>,
-) -> crate::error::Result<Publication> {
+) -> crate::failures::Result<Publication> {
     if profile.class != ContentAdapterClass::IrohBlobs {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Iroh publication requires iroh-blobs adapter profile",
         ));
     }
-    let source_manifest = crate::chunk_store::read_manifest_with_root(root, manifest_ref)?;
+    let source_manifest = crate::blocks::read_manifest_with_root(root, manifest_ref)?;
     let manifest = manifest_descriptor(&source_manifest);
     let profile_issues = validate_content_profile(profile);
     if !profile_issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("live Iroh profile denied: {profile_issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!("live Iroh profile denied: {profile_issues:?}")));
     }
     let manifest_issues = validate_manifest_descriptor(&manifest);
     if !manifest_issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!("live Iroh manifest denied: {manifest_issues:?}")));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "live Iroh manifest denied: {manifest_issues:?}"
+        )));
     }
     if manifest.total_length > profile.bounds.max_total_bytes || manifest.chunks.len() > profile.bounds.max_chunk_count
     {
-        return Err(crate::error::Failure::invalid_harness("live Iroh publication exceeds adapter bounds"));
+        return Err(crate::failures::Failure::invalid_harness("live Iroh publication exceeds adapter bounds"));
     }
     let secret_key = crate::fabric_crypto_identity::load_transport_secret_for(
         identity.namespace,
@@ -105,11 +107,12 @@ pub async fn publish_chunks(
     let store = iroh_blobs::store::mem::MemStore::new();
     let mut locators = Vec::with_capacity(source_manifest.chunks.len());
     for (position, chunk) in source_manifest.chunks.iter().enumerate() {
-        let manifest_chunk_size = usize::try_from(source_manifest.chunk_size)
-            .map_err(|_| crate::error::Failure::invalid_harness("live Iroh manifest chunk size does not fit usize"))?;
-        let bytes = crate::chunk_store::read_verified_chunk(root, chunk, manifest_chunk_size)?;
+        let manifest_chunk_size = usize::try_from(source_manifest.chunk_size).map_err(|_| {
+            crate::failures::Failure::invalid_harness("live Iroh manifest chunk size does not fit usize")
+        })?;
+        let bytes = crate::blocks::read_verified_chunk(root, chunk, manifest_chunk_size)?;
         let tag = store.blobs().add_bytes(bytes).await.map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Iroh blob import failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("live Iroh blob import failed: {error}"))
         })?;
         locators.push(ChunkLocator {
             chunk_ref: chunk.chunk_ref.clone(),
@@ -150,7 +153,7 @@ pub struct StreamGetInput<'a> {
     any(feature = "profiler", feature = "profiler-disabled"),
     flux_profiler::timed("molten_iroh_stream_get")
 )]
-pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::error::Result<RemoteExecution> {
+pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::failures::Result<RemoteExecution> {
     let StreamGetInput {
         profile,
         publication,
@@ -160,18 +163,18 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::error::Result<Rem
         ..
     } = input;
     if profile.class != ContentAdapterClass::IrohBlobs {
-        return Err(crate::error::Failure::invalid_harness("live Iroh get requires iroh-blobs adapter profile"));
+        return Err(crate::failures::Failure::invalid_harness("live Iroh get requires iroh-blobs adapter profile"));
     }
     let preflight = preflight_content_operation(profile, &publication.manifest, command, 0, 0);
     if preflight.terminal != ContentTerminal::Accepted || !preflight.issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "live Iroh preflight denied: {:?}",
             preflight.issues
         )));
     }
     let mut state =
         begin_partial_state(profile, &publication.manifest, command, generation, retained).map_err(|issues| {
-            crate::error::Failure::invalid_harness(format!("live Iroh partial state denied: {issues:?}"))
+            crate::failures::Failure::invalid_harness(format!("live Iroh partial state denied: {issues:?}"))
         })?;
     let client = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
@@ -215,7 +218,7 @@ pub async fn fetch_stream(input: StreamGetInput<'_>) -> crate::error::Result<Rem
     }
     client.close().await;
     if !content_is_available(&publication.manifest, &state) {
-        return Err(crate::error::Failure::invalid_harness("live Iroh transfer ended before full verification"));
+        return Err(crate::failures::Failure::invalid_harness("live Iroh transfer ended before full verification"));
     }
     finish_execution(profile, publication, state, events, verified_chunks)
 }

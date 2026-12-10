@@ -78,7 +78,7 @@ pub struct Input {
 }
 
 impl Input {
-    pub fn native(recovery_ticks: u64, control: SemanticControl) -> crate::error::Result<Self> {
+    pub fn native(recovery_ticks: u64, control: SemanticControl) -> crate::failures::Result<Self> {
         let steps = CLIENT_PHASES
             .into_iter()
             .map(|command| {
@@ -87,7 +87,7 @@ impl Input {
                     command,
                 })
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         let input = Self {
             schema: CLIENT_SCHEMA.to_string(),
             profile: NATIVE_PROFILE.to_string(),
@@ -106,36 +106,38 @@ impl Input {
     }
 
     // r[impl molten.chaoscontrol_client.bounded_input]
-    pub fn validate(&self) -> crate::error::Result<()> {
+    pub fn validate(&self) -> crate::failures::Result<()> {
         if self.schema != CLIENT_SCHEMA || self.profile != NATIVE_PROFILE {
-            return Err(crate::error::Failure::invalid_harness("unsupported client schema or execution profile"));
+            return Err(crate::failures::Failure::invalid_harness("unsupported client schema or execution profile"));
         }
         if !self.participants.iter().map(String::as_str).eq(CLIENT_PARTICIPANTS) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "client topology must match the three admitted Raft participants",
             ));
         }
         if self.submit_request_ref != native_operation_ref("distinct-process-request")?
             || self.command_ref != native_operation_ref("distinct-process-command")?
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "unsupported native submit request or command identity",
             ));
         }
         if self.max_payload_bytes != 0 || !(1..=MAX_RECOVERY_TICKS).contains(&self.recovery_ticks) {
-            return Err(crate::error::Failure::invalid_harness("unsupported payload or recovery budget"));
+            return Err(crate::failures::Failure::invalid_harness("unsupported payload or recovery budget"));
         }
         if self.max_event_loop_iterations != CLIENT_EVENT_LOOP_LIMIT as u64
             || self.child_timeout_seconds != CLIENT_CHILD_TIMEOUT_SECONDS
         {
-            return Err(crate::error::Failure::invalid_harness("unsupported native termination budget"));
+            return Err(crate::failures::Failure::invalid_harness("unsupported native termination budget"));
         }
         if self.steps.is_empty() || self.steps.len() > CLIENT_PHASES.len() {
-            return Err(crate::error::Failure::invalid_harness("client operation count is outside the finite profile"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "client operation count is outside the finite profile",
+            ));
         }
         for (step, required) in self.steps.iter().zip(CLIENT_PHASES) {
             if step.command != required || step.request_ref != native_phase_ref(required)? {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "client prefix violates phase prerequisites or canonical request identity",
                 ));
             }
@@ -147,7 +149,7 @@ impl Input {
         self.steps.len() == CLIENT_PHASES.len()
     }
 
-    pub fn differential_workload(&self) -> crate::error::Result<crate::fabric_simulation::LiveWorkload> {
+    pub fn differential_workload(&self) -> crate::failures::Result<crate::fabric_simulation::LiveWorkload> {
         self.validate()?;
         crate::fabric_simulation::LiveWorkload::new(
             self.steps
@@ -165,17 +167,17 @@ impl Input {
                 })
                 .collect(),
         )
-        .map_err(|issues| crate::error::Failure::invalid_harness(format!("client differential input: {issues:?}")))
+        .map_err(|issues| crate::failures::Failure::invalid_harness(format!("client differential input: {issues:?}")))
     }
 
     /// Reducing suffixes preserves every participant and prerequisite. The caller
     /// reruns candidates; agreement of stored outcomes is not a reduction oracle.
-    pub fn valid_prefix(&self, length: u32) -> crate::error::Result<Self> {
+    pub fn valid_prefix(&self, length: u32) -> crate::failures::Result<Self> {
         self.validate()?;
         let length = usize::try_from(length)
-            .map_err(|_| crate::error::Failure::invalid_harness("invalid client prefix length"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("invalid client prefix length"))?;
         if length == 0 || length > self.steps.len() {
-            return Err(crate::error::Failure::invalid_harness("invalid client prefix length"));
+            return Err(crate::failures::Failure::invalid_harness("invalid client prefix length"));
         }
         let mut prefix = self.clone();
         prefix.steps.truncate(length);
@@ -195,11 +197,11 @@ pub struct ReducedInput {
 pub fn reduce_valid_prefix(
     input: &Input,
     property: &str,
-    mut reproduces: impl FnMut(&Input, &str) -> crate::error::Result<bool>,
-) -> crate::error::Result<ReducedInput> {
+    mut reproduces: impl FnMut(&Input, &str) -> crate::failures::Result<bool>,
+) -> crate::failures::Result<ReducedInput> {
     input.validate()?;
     if property != APPLY_ONCE_PROPERTY || !reproduces(input, property)? {
-        return Err(crate::error::Failure::invalid_harness("original client failure/property did not reproduce"));
+        return Err(crate::failures::Failure::invalid_harness("original client failure/property did not reproduce"));
     }
     for length in 1..=input.steps.len() as u32 {
         let prefix = input.valid_prefix(length)?;
@@ -211,17 +213,17 @@ pub fn reduce_valid_prefix(
             });
         }
     }
-    Err(crate::error::Failure::invalid_harness("no valid client prefix reproduced the original property"))
+    Err(crate::failures::Failure::invalid_harness("no valid client prefix reproduced the original property"))
 }
 
-fn native_phase_ref(command: Command) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("molten-client-phase-request-v1", vec![
-        crate::preserves_rail::string(command.as_str()),
-    ]))
+fn native_phase_ref(command: Command) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("molten-client-phase-request-v1", vec![crate::codec::string(
+        command.as_str(),
+    )]))
 }
 
-fn native_operation_ref(label: &str) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-consistency-live-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
+fn native_operation_ref(label: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-live-test-ref", vec![crate::codec::string(
+        label,
+    )]))
 }

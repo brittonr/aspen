@@ -25,7 +25,7 @@ fn generated_distributed_cases_preserve_deny_repro_seed() {
         generated_case_with_fault("missing-authority", "missing authority denies", "stale-evidence", "op-deny");
     case.simulation.commands[0].authority_ref = None;
     let repro = run_generated_distributed_case(&case).expect("generated deny repro");
-    let rendered = crate::preserves_rail::to_text(&repro.value).expect("render repro");
+    let rendered = crate::codec::to_text(&repro.value).expect("render repro");
 
     assert_eq!(repro.decision, PASS_DECISION);
     assert_eq!(repro.run_ref, repro.replay_run_ref);

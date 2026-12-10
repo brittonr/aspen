@@ -11,9 +11,9 @@
 //! testing-hardening receipts, deterministic drift comparison and state-machine proof traces.
 //! It links no filesystem, clock, environment or `preserves` crate code: canonical values are
 //! `molten-preserves-core` packed values, the ledger enters through
-//! [`chain::store::ChainArtifactStore`], and lifecycle receipt validation enters through
-//! [`prooftrace::StepReceiptVerifier`]. Errors are the typed [`error::EvidenceError`]; the `molten`
-//! shell maps each class to its `Failure`.
+//! [`lineage::port::ChainArtifactStore`], and lifecycle receipt validation enters through
+//! [`prooftrace::StepReceiptVerifier`]. Errors are the typed [`denial::EvidenceError`]; the
+//! `molten` shell maps each class to its `Failure`.
 // r[impl molten.evidence_gates.no_std_evidence_proof_kernel]
 
 extern crate alloc;
@@ -37,39 +37,18 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
-/// use, as the root crate's `compat_module!` facade does.
-macro_rules! compat_module {
-    ($name:ident, $target:ident) => {
-        pub mod $name {
-            pub use super::$target::*;
-        }
-    };
-}
-
-#[doc(hidden)]
 #[path = "signed/mod.rs"]
 pub mod attestation;
-#[doc(hidden)]
 #[path = "traceability/mod.rs"]
 pub mod conformance;
-#[doc(hidden)]
 #[path = "error.rs"]
 pub mod denial;
 pub mod drift;
 pub mod hardening;
-#[doc(hidden)]
 #[path = "chain/mod.rs"]
 pub mod lineage;
-#[doc(hidden)]
 #[path = "provenance/mod.rs"]
 pub mod origin;
 mod packed;
 pub mod prooftrace;
 pub mod refs;
-
-compat_module!(chain, lineage);
-compat_module!(error, denial);
-compat_module!(provenance, origin);
-compat_module!(signed, attestation);
-compat_module!(traceability, conformance);

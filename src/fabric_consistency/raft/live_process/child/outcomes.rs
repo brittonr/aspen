@@ -2,7 +2,7 @@ use super::*;
 
 pub(in super::super) async fn poll_event(
     ingress: &mut ReplicaIngressPump,
-) -> crate::error::Result<Option<ReceivedReplicaEvent>> {
+) -> crate::failures::Result<Option<ReceivedReplicaEvent>> {
     tokio::select! {
         result = ingress.next() => result.map(Some),
         () = tokio::time::sleep(std::time::Duration::from_millis(EVENT_POLL_MILLISECONDS)) => Ok(None),
@@ -14,13 +14,13 @@ pub(super) fn has_read_outcome(outcome: &ReplicaExecutionOutcome) -> bool {
         if applied.observations.iter().any(|observation| observation.kind == ReplicaEffectKind::ReadOutcome))
 }
 
-pub(in super::super) fn require_applied(outcome: ReplicaExecutionOutcome) -> crate::error::Result<()> {
+pub(in super::super) fn require_applied(outcome: ReplicaExecutionOutcome) -> crate::failures::Result<()> {
     match outcome {
         ReplicaExecutionOutcome::Applied(_) => Ok(()),
         ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
-            Err(crate::error::Failure::invalid_harness(format!("distinct-process turn denied: {diagnostic}")))
+            Err(crate::failures::Failure::invalid_harness(format!("distinct-process turn denied: {diagnostic}")))
         }
-        ReplicaExecutionOutcome::Failed(failed) => Err(crate::error::Failure::invalid_harness(format!(
+        ReplicaExecutionOutcome::Failed(failed) => Err(crate::failures::Failure::invalid_harness(format!(
             "distinct-process effect {} failed: {}",
             failed.failed_kind.as_str(),
             failed.diagnostic
@@ -28,11 +28,11 @@ pub(in super::super) fn require_applied(outcome: ReplicaExecutionOutcome) -> cra
     }
 }
 
-pub(super) fn secret_byte(node_id: &str) -> crate::error::Result<u8> {
+pub(super) fn secret_byte(node_id: &str) -> crate::failures::Result<u8> {
     match node_id {
         super::super::super::tests::NODE_A => Ok(NODE_A_SECRET_BYTE),
         super::super::super::tests::NODE_B => Ok(NODE_B_SECRET_BYTE),
         super::super::super::tests::NODE_C => Ok(NODE_C_SECRET_BYTE),
-        _ => Err(crate::error::Failure::invalid_harness("child secret requested outside static membership")),
+        _ => Err(crate::failures::Failure::invalid_harness("child secret requested outside static membership")),
     }
 }

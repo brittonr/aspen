@@ -4,7 +4,7 @@ pub(super) fn lifecycle_run_value(
     input: &LifecycleRunInput,
     decision: &str,
     diagnostics: &[String],
-) -> crate::error::Result<IoValue> {
+) -> crate::failures::Result<IoValue> {
     Ok(record("cluster-lifecycle-run-v1", vec![
         string(CLUSTER_LIFECYCLE_RUN_SCHEMA),
         record("decision", vec![string(decision)]),
@@ -43,9 +43,9 @@ fn lifecycle_decision_status(diagnostics: &[String], prefix: &str) -> &'static s
     }
 }
 
-fn lifecycle_phase_values(phases: &[LifecyclePhaseObservation]) -> crate::error::Result<Vec<IoValue>> {
+fn lifecycle_phase_values(phases: &[LifecyclePhaseObservation]) -> crate::failures::Result<Vec<IoValue>> {
     if phases.len() > MAX_CLUSTER_LIFECYCLE_ITEMS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster lifecycle phase count {} exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}",
             phases.len()
         )));
@@ -62,9 +62,9 @@ fn lifecycle_phase_values(phases: &[LifecyclePhaseObservation]) -> crate::error:
         .collect())
 }
 
-fn lifecycle_node_values(summaries: &[LifecycleNodeSummary]) -> crate::error::Result<Vec<IoValue>> {
+fn lifecycle_node_values(summaries: &[LifecycleNodeSummary]) -> crate::failures::Result<Vec<IoValue>> {
     if summaries.len() > MAX_CLUSTER_LIFECYCLE_ITEMS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster lifecycle node summary count {} exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}",
             summaries.len()
         )));
@@ -103,7 +103,7 @@ pub(super) fn push_lifecycle_optional_ref_field(
     node_id: &str,
     label: &str,
     reference: Option<&str>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = format!("node:{node_id}:{label}");
     match reference {
         Some(reference) => push_lifecycle_summary_field(fields, &path, reference, true),
@@ -115,7 +115,7 @@ pub(super) fn push_lifecycle_ref_fields(
     fields: &mut impl crate::bounded::VecSink<crate::drift_core::EvidenceField>,
     prefix: &str,
     refs: &[String],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if refs.is_empty() {
         push_lifecycle_summary_field(fields, prefix, CLUSTER_LIFECYCLE_NONE, false)?;
         return Ok(());
@@ -131,9 +131,9 @@ pub(super) fn push_lifecycle_summary_field(
     path: &str,
     value: &str,
     is_ref: bool,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if fields.item_count() >= MAX_CLUSTER_LIFECYCLE_ITEMS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster lifecycle drift field count exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}"
         )));
     }
@@ -153,15 +153,15 @@ pub(super) fn join_lifecycle_values(values: &[String]) -> String {
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn refs_sequence(refs: &[String]) -> IoValue {

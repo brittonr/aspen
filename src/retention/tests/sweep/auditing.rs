@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn gc_audit_rejects_tombstone_bound_to_pending_receipt() {
@@ -63,18 +63,18 @@ fn gc_audit_rejects_tombstone_bound_to_pending_receipt() {
 
 /// A well-formed tombstone for the fixture object that names a receipt the store never wrote.
 fn pending_tombstone_value(fixture: &PlanFixture, pending_receipt_ref: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("retention-tombstone-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::RETENTION_TOMBSTONE_SCHEMA),
+    crate::codec::record("retention-tombstone-v1", vec![
+        crate::codec::string(crate::codec::RETENTION_TOMBSTONE_SCHEMA),
         object_record(&fixture.object_ref, "chunk"),
-        crate::preserves_rail::record("class", vec![crate::preserves_rail::string(CLASS_DURABLE_VALUE)]),
-        crate::preserves_rail::record("action", vec![crate::preserves_rail::string(ACTION_DELETE)]),
-        crate::preserves_rail::record("receipt", vec![crate::preserves_rail::string(pending_receipt_ref)]),
-        crate::preserves_rail::record("policy", vec![text_sequence(&fixture.evidence.policy_refs)]),
-        crate::preserves_rail::record("evidence", vec![text_sequence(&fixture.evidence.evidence_refs)]),
-        crate::preserves_rail::record("public-metadata", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("object-kind", vec![crate::preserves_rail::string("chunk")]),
-            crate::preserves_rail::record("class", vec![crate::preserves_rail::string(CLASS_DURABLE_VALUE)]),
-            crate::preserves_rail::record("content", vec![crate::preserves_rail::string("redacted-or-deleted")]),
+        crate::codec::record("class", vec![crate::codec::string(CLASS_DURABLE_VALUE)]),
+        crate::codec::record("action", vec![crate::codec::string(ACTION_DELETE)]),
+        crate::codec::record("receipt", vec![crate::codec::string(pending_receipt_ref)]),
+        crate::codec::record("policy", vec![text_sequence(&fixture.evidence.policy_refs)]),
+        crate::codec::record("evidence", vec![text_sequence(&fixture.evidence.evidence_refs)]),
+        crate::codec::record("public-metadata", vec![crate::codec::sequence(vec![
+            crate::codec::record("object-kind", vec![crate::codec::string("chunk")]),
+            crate::codec::record("class", vec![crate::codec::string(CLASS_DURABLE_VALUE)]),
+            crate::codec::record("content", vec![crate::codec::string("redacted-or-deleted")]),
         ])]),
         checks_record(&[
             ("audit-visible-tombstone", "pass"),

@@ -5,7 +5,7 @@ fn node_names(values: &[&str]) -> Vec<String> {
 }
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(format!("cluster-lifecycle:{label}").as_bytes())
+    crate::codec::content_ref_from_bytes(format!("cluster-lifecycle:{label}").as_bytes())
 }
 
 fn phase(name: &str) -> LifecyclePhaseObservation {
@@ -60,7 +60,7 @@ fn lifecycle_input() -> LifecycleRunInput {
 fn lifecycle_run_receipt_binds_complete_two_node_workflow() {
     // r[verify molten.testing.cluster_lifecycle_receipt.run_receipt]
     let receipt = build_lifecycle_run_receipt(&lifecycle_input()).expect("cluster lifecycle receipt");
-    let rendered = crate::preserves_rail::to_text(&receipt.value).expect("render lifecycle receipt");
+    let rendered = crate::codec::to_text(&receipt.value).expect("render lifecycle receipt");
 
     assert_eq!(receipt.decision, CLUSTER_LIFECYCLE_PASS);
     assert!(receipt.diagnostics.is_empty());
@@ -113,7 +113,7 @@ fn lifecycle_drift_summary_compares_stable_fields() {
     // r[verify molten.testing.cluster_lifecycle_summary_drift.receipt_summary]
     let first = lifecycle_drift_summary(&lifecycle_input()).expect("first lifecycle summary");
     let second = lifecycle_drift_summary(&lifecycle_input()).expect("second lifecycle summary");
-    let comparison = crate::deterministic_drift::compare(&crate::deterministic_drift::ComparisonInput {
+    let comparison = crate::drift_core::compare(&crate::drift_core::ComparisonInput {
         left: first,
         right: second,
         allowed_variances: Vec::new(),
@@ -131,7 +131,7 @@ fn lifecycle_drift_summary_denies_child_node_and_field_kind_drift() {
     let mut changed_child_input = lifecycle_input();
     changed_child_input.node_summaries[0].startup_ref = Some(local_ref("node-a:startup:changed"));
     let changed_child = lifecycle_drift_summary(&changed_child_input).expect("changed child summary");
-    let child_comparison = crate::deterministic_drift::compare(&crate::deterministic_drift::ComparisonInput {
+    let child_comparison = crate::drift_core::compare(&crate::drift_core::ComparisonInput {
         left: left.clone(),
         right: changed_child,
         allowed_variances: Vec::new(),
@@ -141,7 +141,7 @@ fn lifecycle_drift_summary_denies_child_node_and_field_kind_drift() {
     let mut changed_order_input = lifecycle_input();
     changed_order_input.ordered_node_ids.reverse();
     let changed_order = lifecycle_drift_summary(&changed_order_input).expect("changed order summary");
-    let order_comparison = crate::deterministic_drift::compare(&crate::deterministic_drift::ComparisonInput {
+    let order_comparison = crate::drift_core::compare(&crate::drift_core::ComparisonInput {
         left: left.clone(),
         right: changed_order,
         allowed_variances: Vec::new(),
@@ -151,7 +151,7 @@ fn lifecycle_drift_summary_denies_child_node_and_field_kind_drift() {
     let mut missing_field_input = lifecycle_input();
     missing_field_input.node_summaries[0].startup_ref = None;
     let missing_field = lifecycle_drift_summary(&missing_field_input).expect("missing field summary");
-    let field_kind_comparison = crate::deterministic_drift::compare(&crate::deterministic_drift::ComparisonInput {
+    let field_kind_comparison = crate::drift_core::compare(&crate::drift_core::ComparisonInput {
         left,
         right: missing_field,
         allowed_variances: Vec::new(),

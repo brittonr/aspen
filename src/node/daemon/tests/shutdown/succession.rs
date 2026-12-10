@@ -10,7 +10,7 @@ fn current_run_protected_state(root: &std::path::Path) -> Vec<(std::path::PathBu
         root.join(super::super::tracking::CURRENT_RUN_FILE),
     ];
     paths.extend(
-        crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS
+        crate::kernel::REQUIRED_RUNTIME_ADAPTERS
             .iter()
             .map(|name| root.join(format!("receipts/adapter-shutdown-{name}.preserves"))),
     );
@@ -44,14 +44,14 @@ fn current_run_shutdown_observation_binds_completion_and_restart_lineage() {
     let stopped = super::super::stopping::stop_local_with_root(&root).expect("current shutdown");
     let observations = super::super::tracking::read_node_run_observations(&root, &first.startup_receipt_ref)
         .expect("completed observations");
-    let control = crate::node_runtime::parse_control_receipt(&stopped.control_receipt_value).expect("shutdown control");
+    let control = crate::kernel::parse_control_receipt(&stopped.control_receipt_value).expect("shutdown control");
     let completion = observations.shutdown_observation.as_ref().expect("run-bound completion");
     assert_eq!(completion.run_ref, first.run_ref);
     assert_eq!(completion.shutdown_receipt_ref, stopped.shutdown_ref);
     assert_eq!(completion.control_receipt_ref, stopped.control_receipt_ref);
     assert_eq!(
         observations.classify("shutdown", Some(&control), true).lifecycle,
-        crate::node_runtime::NodeRunLifecycle::Stopped
+        crate::kernel::NodeRunLifecycle::Stopped
     );
     super::super::running::run_local_with_root_fixture_for_tests(&root).expect("restart with completed evidence");
     let second = super::super::tracking::current_node_run_binding(&root).expect("second binding");
@@ -96,7 +96,7 @@ fn current_run_observation_rejection_precedes_shutdown_effects() {
             .expect_err("inconsistent current-run observations reject status");
         assert_eq!(current_run_protected_state(&workspace), before, "lifecycle changed after {damage}");
         assert!(!workspace.join(super::super::settings::SHUTDOWN_FILE).exists());
-        for name in crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS {
+        for name in crate::kernel::REQUIRED_RUNTIME_ADAPTERS {
             assert!(!workspace.join(format!("receipts/adapter-shutdown-{name}.preserves")).exists());
         }
     }
@@ -106,7 +106,7 @@ fn damage_current_run(
     damage: &str,
     workspace: &std::path::Path,
     root: &crate::node_state::DirectoryRoot,
-    binding: &crate::node_runtime::NodeRunBinding,
+    binding: &crate::kernel::NodeRunBinding,
 ) {
     match damage {
         "missing-run" => {
@@ -131,8 +131,8 @@ fn damage_current_run(
         }
         "conflicting-completion" => {
             let other = super::super::storage::local_ref("different-node-run", "conflicting").expect("other run ref");
-            let value = crate::node_runtime::node_run_shutdown_observation_value(
-                &crate::node_runtime::NodeRunShutdownObservationValueInput {
+            let value = crate::kernel::node_run_shutdown_observation_value(
+                &crate::kernel::NodeRunShutdownObservationValueInput {
                     run_ref: &other,
                     startup_receipt_ref: &binding.startup_receipt_ref,
                     shutdown_receipt_ref: &other,
@@ -177,13 +177,13 @@ fn legacy_completion_without_run_binding_cannot_report_stopped_or_restart() {
         std::fs::remove_file(workspace.join(missing)).expect("remove current-run observation");
         let before = current_run_protected_state(&workspace);
         assert_eq!(
-            crate::node_runtime::parse_node_shutdown_receipt(&stopped.shutdown_value)
+            crate::kernel::parse_node_shutdown_receipt(&stopped.shutdown_value)
                 .expect("historical shutdown remains readable")
                 .receipt_ref,
             stopped.shutdown_ref
         );
         assert_eq!(
-            crate::node_runtime::parse_control_receipt(&stopped.control_receipt_value)
+            crate::kernel::parse_control_receipt(&stopped.control_receipt_value)
                 .expect("historical control remains readable")
                 .receipt_ref,
             stopped.control_receipt_ref

@@ -1,9 +1,9 @@
 //! Runs a routed agent request against the registry, ledger and chunk store.
 
-use molten_catalog_upgrades_core::catalog::console::*;
+use molten_catalog_upgrades_core::inventory::console::*;
 
 type Path = super::Path;
-type Result<T, E = crate::error::Failure> = super::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = super::Result<T, E>;
 
 /// The catalog answer to `request`; routing, store, and missing chunk-root denials are errors the
 /// caller turns into a fail-closed call.
@@ -13,9 +13,9 @@ pub(super) fn run(
     chunk_root: Option<&Path>,
     request: &Request,
 ) -> Result<Answer> {
-    let route = molten_catalog_upgrades_core::catalog::console::route(
+    let route = molten_catalog_upgrades_core::inventory::console::route(
         request,
-        crate::artifacts::RELEASE_SNAPSHOT_ARTIFACT_KIND,
+        crate::objects::RELEASE_SNAPSHOT_ARTIFACT_KIND,
     )?;
     let catalog = crate::inventory::walk::Stores {
         registry_root,
@@ -32,7 +32,7 @@ pub(super) fn run(
         Route::ShortId(input) => return Ok(catalog.resolve_short_id(&input)?.into()),
         Route::ChunkStore(input) => {
             let Some(chunk_root) = chunk_root else {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "catalog MCP chunk-store tool requires a chunk store root supplied by the caller",
                 ));
             };

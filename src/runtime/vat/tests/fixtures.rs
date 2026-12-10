@@ -18,7 +18,7 @@ fn vat_fixture_binds_near_far_actormap_pipeline_and_revocation_predicates() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.revocation-cleanup.v1")
     );
-    assert!(run.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny));
+    assert!(run.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
     assert!(run.diagnostics.iter().any(|diagnostic| diagnostic == "expected-denials-present"));
     assert!(run.run_ref.starts_with("blake3:"));
 }
@@ -42,8 +42,8 @@ fn vat_snapshot_fixture_denies_unheld_authority() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.snapshot-authority.v2")
     );
-    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass));
-    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny));
+    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
+    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
     assert!(
         snapshot
             .receipts
@@ -79,13 +79,13 @@ fn vat_distributed_ref_fixture_records_lifetime_and_handoff() {
         distributed_ref
             .receipts
             .iter()
-            .any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass)
+            .any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass)
     );
     assert!(
         distributed_ref
             .receipts
             .iter()
-            .any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny)
+            .any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny)
     );
     assert!(
         distributed_ref
@@ -114,8 +114,8 @@ fn vat_rights_fixture_records_unseal_and_denials() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.rights-amplification.v1")
     );
-    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass));
-    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny));
+    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
+    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
     assert!(
         rights
             .receipts
@@ -143,8 +143,8 @@ fn vat_ambient_authority_fixture_denies_unendowed_authority() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.object-authority.v1")
     );
-    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass));
-    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny));
+    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
+    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
     assert!(
         authority
             .receipts
@@ -179,8 +179,8 @@ fn vat_promise_fixture_records_terminal_results_and_denials() {
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.promise-pipeline.v1")
     );
     assert!(promise.receipts.iter().any(|receipt| receipt.predicate == "molten.trellis-runtime.promise-use.v1"));
-    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Pass));
-    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::runtime::PredicateDecision::Deny));
+    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
+    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
     assert!(
         promise
             .receipts

@@ -24,7 +24,7 @@ pub(in super::super) fn deployment_profile(args: ops::DeploymentProfileArgs) -> 
     } = args;
     let profile_identity = profile_identity.unwrap_or_else(|| profile_name.clone());
     Ok(Emission {
-        value: molten::prod_readiness::deployment_profile_value(&molten::prod_readiness::DeploymentProfileInput {
+        value: molten::launch::deployment_profile_value(&molten::launch::DeploymentProfileInput {
             decision: &decision,
             profile_name: &profile_name,
             schema_id: &schema_id,
@@ -65,7 +65,7 @@ pub(in super::super) fn backup_restore_drill(args: ops::BackupRestoreDrillArgs) 
         out,
     } = args;
     Ok(Emission {
-        value: molten::prod_readiness::backup_restore_drill_value(&molten::prod_readiness::BackupRestoreDrillInput {
+        value: molten::launch::backup_restore_drill_value(&molten::launch::BackupRestoreDrillInput {
             decision: &decision,
             drill_name: &drill_name,
             ledger_refs: &ledger_refs,
@@ -98,18 +98,16 @@ pub(in super::super) fn upgrade_rollback_drill(args: ops::UpgradeRollbackDrillAr
         out,
     } = args;
     Ok(Emission {
-        value: molten::prod_readiness::upgrade_rollback_drill_value(
-            &molten::prod_readiness::UpgradeRollbackDrillInput {
-                decision: &decision,
-                plan_name: &plan_name,
-                migration_refs: &migration_refs,
-                smoke_refs: &smoke_refs,
-                rollback_eligibility_refs: &rollback_eligibility_refs,
-                irreversible_exclusion_refs: &irreversible_exclusion_refs,
-                post_rollback_refs: &post_rollback_refs,
-                diagnostics: &diagnostics,
-            },
-        )?,
+        value: molten::launch::upgrade_rollback_drill_value(&molten::launch::UpgradeRollbackDrillInput {
+            decision: &decision,
+            plan_name: &plan_name,
+            migration_refs: &migration_refs,
+            smoke_refs: &smoke_refs,
+            rollback_eligibility_refs: &rollback_eligibility_refs,
+            irreversible_exclusion_refs: &irreversible_exclusion_refs,
+            post_rollback_refs: &post_rollback_refs,
+            diagnostics: &diagnostics,
+        })?,
         out,
         kind: "upgrade-rollback-drill",
         subject: plan_name,
@@ -134,7 +132,7 @@ pub(in super::super) fn observability_slo(args: ops::ObservabilitySloArgs) -> Ou
         out,
     } = args;
     Ok(Emission {
-        value: molten::prod_readiness::observability_slo_value(&molten::prod_readiness::ObservabilitySloInput {
+        value: molten::launch::observability_slo_value(&molten::launch::ObservabilitySloInput {
             decision: &decision,
             snapshot_name: &snapshot_name,
             adapter_health_refs: &adapter_health_refs,
@@ -167,7 +165,7 @@ pub(in super::super) fn runbook_check(args: ops::RunbookCheckArgs) -> Outcome<Em
         out,
     } = args;
     Ok(Emission {
-        value: molten::prod_readiness::runbook_check_value(&molten::prod_readiness::RunbookCheckInput {
+        value: molten::launch::runbook_check_value(&molten::launch::RunbookCheckInput {
             decision: &decision,
             runbook_name: &runbook_name,
             operation: &operation,
@@ -197,7 +195,7 @@ pub(in super::super) fn pilot_decision(args: ops::PilotDecisionArgs) -> Outcome<
         out,
     } = args;
     Ok(Emission {
-        value: molten::prod_readiness::pilot_decision_value(&molten::prod_readiness::PilotDecisionInput {
+        value: molten::launch::pilot_decision_value(&molten::launch::PilotDecisionInput {
             decision: &decision,
             scope: &scope,
             allowed_workloads: &allowed_workloads,

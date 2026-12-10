@@ -6,7 +6,7 @@
 use super::*;
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn refs(values: &[String]) -> IoValue {
@@ -38,8 +38,8 @@ pub(super) fn reference(label: &str) -> String {
 
 pub(super) fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {
     assert_eq!(
-        crate::preserves_rail::canonical_bytes(kernel).expect("kernel bytes"),
-        crate::preserves_rail::canonical_bytes(rail).expect("rail bytes")
+        crate::codec::canonical_bytes(kernel).expect("kernel bytes"),
+        crate::codec::canonical_bytes(rail).expect("rail bytes")
     );
 }
 
@@ -76,7 +76,7 @@ fn rail_append_receipt(link: &ChainLink, head_before: Option<&str>, predicate_re
         checks.push(pass("genesis-valid"));
     }
     record("chain-append-receipt-v1", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_APPEND_RECEIPT_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_APPEND_RECEIPT_SCHEMA),
         record("decision", vec![string("pass")]),
         chain_record(&link.chain),
         record("link", vec![string(&link.link_ref)]),
@@ -105,7 +105,7 @@ fn chain_anchor_bytes_match_the_rail_encoding() {
     let policies = vec![reference("policy-a"), reference("policy-b")];
     let kernel = super::super::chain_anchor_value(&scope(), &link.link_ref, &policies, &producer()).expect("anchor");
     let rail = record("chain-anchor-v1", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_ANCHOR_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_ANCHOR_SCHEMA),
         chain_record(&scope()),
         record("anchor", vec![string(&link.link_ref)]),
         record("policy", vec![refs(&policies)]),
@@ -119,7 +119,7 @@ fn chain_anchor_bytes_match_the_rail_encoding() {
 
 fn rail_checkpoint(input: &ChainCheckpointInput) -> IoValue {
     record("chain-checkpoint-v2", vec![
-        string(crate::preserves_rail::EVIDENCE_CHAIN_CHECKPOINT_SCHEMA),
+        string(crate::codec::EVIDENCE_CHAIN_CHECKPOINT_SCHEMA),
         chain_record(&input.chain),
         record("prior-checkpoint", vec![optional_ref(input.prior_checkpoint_ref.as_deref())]),
         record("range", vec![

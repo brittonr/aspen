@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_promotion::LocalIntentMaterial;
 use molten::world_promotion::WorldEffectIntentMaterial;
 use molten_core::world_promotion::WorldEffectIntent;

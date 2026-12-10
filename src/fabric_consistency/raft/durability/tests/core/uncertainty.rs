@@ -170,15 +170,19 @@ impl UncertaintyPorts {
 }
 
 impl ReplicaDurabilityEffects for UncertaintyPorts {
-    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    fn persist_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.durable.persist_rebuild_marker(rebuild)
     }
 
-    fn persist_hard_state(&mut self, term: u64, vote: Option<&str>, required: bool) -> crate::error::Result<String> {
+    fn persist_hard_state(&mut self, term: u64, vote: Option<&str>, required: bool) -> crate::failures::Result<String> {
         self.durable.persist_hard_state(term, vote, required)
     }
 
-    fn persist_entries(&mut self, truncate: Option<u64>, entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
+    fn persist_entries(
+        &mut self,
+        truncate: Option<u64>,
+        entries: &[ReplicatedEntry],
+    ) -> crate::failures::Result<String> {
         self.assert_durable_intent();
         // The fault is armed only after the executor has acknowledged its
         // intent, not during election hard state or the intent transaction.
@@ -186,11 +190,11 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
         self.durable.persist_entries(truncate, entries)
     }
 
-    fn flush_log(&mut self, index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, index: u64) -> crate::failures::Result<String> {
         self.durable.flush_log(index)
     }
 
-    fn persist_commit(&mut self, index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, index: u64) -> crate::failures::Result<String> {
         self.assert_durable_intent();
         self.durable.persist_commit(index)
     }
@@ -200,7 +204,7 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
         snapshot: &ReplicaSnapshot,
         is_suffix_retained: bool,
         retained: &ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.durable.persist_snapshot(snapshot, is_suffix_retained, retained)
     }
 }
@@ -208,26 +212,26 @@ impl ReplicaDurabilityEffects for UncertaintyPorts {
 impl ReplicaTransportEffects for UncertaintyPorts {
     fn send_round<'a>(&'a mut self, envelopes: &'a [&'a ReplicaMessageEnvelope]) -> ReplicaSendRoundFuture<'a> {
         self.sent.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
-        let results: Vec<crate::error::Result<String>> =
+        let results: Vec<crate::failures::Result<String>> =
             envelopes.iter().map(|_| Ok(super::tests::test_ref("uncertainty-send"))).collect();
         Box::pin(async move { results })
     }
 }
 
 impl ReplicaTimeEffects for UncertaintyPorts {
-    fn arm_election_timer(&mut self, _: &str, _: ElectionArm) -> crate::error::Result<String> {
+    fn arm_election_timer(&mut self, _: &str, _: ElectionArm) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-election-timer"))
     }
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-heartbeat-timer"))
     }
 }
 
 impl ReplicaApplicationEffects for UncertaintyPorts {
-    fn restore_snapshot(&mut self, _: &ReplicaSnapshot) -> crate::error::Result<String> {
+    fn restore_snapshot(&mut self, _: &ReplicaSnapshot) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-restore"))
     }
-    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::error::Result<String> {
+    fn apply_committed(&mut self, entries: &[ReplicatedEntry]) -> crate::failures::Result<String> {
         self.assert_durable_intent();
         self.applied.extend_from_slice(entries);
         Ok(super::tests::test_ref("uncertainty-apply"))
@@ -235,7 +239,7 @@ impl ReplicaApplicationEffects for UncertaintyPorts {
 }
 
 impl ReplicaControlEffects for UncertaintyPorts {
-    fn proposal_outcome(&mut self, _: &str, _: ProposalDisposition, _: Option<u64>) -> crate::error::Result<String> {
+    fn proposal_outcome(&mut self, _: &str, _: ProposalDisposition, _: Option<u64>) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-proposal-outcome"))
     }
     fn read_outcome(
@@ -244,10 +248,10 @@ impl ReplicaControlEffects for UncertaintyPorts {
         _: crate::fabric_consistency::ReadMode,
         _: ReadDisposition,
         _: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-read-outcome"))
     }
-    fn lifecycle_changed(&mut self, _: ReplicaLifecycle) -> crate::error::Result<String> {
+    fn lifecycle_changed(&mut self, _: ReplicaLifecycle) -> crate::failures::Result<String> {
         Ok(super::tests::test_ref("uncertainty-lifecycle"))
     }
 }

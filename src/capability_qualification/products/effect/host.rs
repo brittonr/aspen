@@ -7,7 +7,7 @@ pub(super) fn open(
     root: &crate::node_state::DirectoryRoot,
     attempts: &std::rc::Rc<std::cell::Cell<u64>>,
     shell: &std::path::Path,
-) -> crate::error::Result<crate::node_service_hosting::Host<Authority, ProcessRuntime>> {
+) -> crate::failures::Result<crate::node_service_hosting::Host<Authority, ProcessRuntime>> {
     crate::node_service_hosting::Host::open(root, Authority, ProcessRuntime::new(attempts.clone(), shell)?)
 }
 
@@ -15,7 +15,7 @@ pub(super) fn open(
 /// delivery runs one real child-process effect whose outcome is unknown.
 pub(super) fn deliver_work(
     host: &mut crate::node_service_hosting::Host<Authority, ProcessRuntime>,
-) -> crate::error::Result<crate::error::Result<()>> {
+) -> crate::failures::Result<crate::failures::Result<()>> {
     host.install(
         crate::system_extension::RecoveryGroupDeclaration {
             group_id: super::GROUP_ID.to_string(),
@@ -74,17 +74,17 @@ fn presentation() -> crate::system_extension::WorkPresentation {
 
 fn payload() -> crate::system_extension::NativeCallbackValue {
     crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(super::WORK_PAYLOAD),
+        value_ref: crate::codec::content_ref_from_bytes(super::WORK_PAYLOAD),
         bytes: super::WORK_PAYLOAD.to_vec(),
     }
 }
 
 /// Uncertainty is the typed `UncertainExternalOutcome` class, never any error.
-pub(super) fn is_uncertain(delivered: &crate::error::Result<()>) -> bool {
+pub(super) fn is_uncertain(delivered: &crate::failures::Result<()>) -> bool {
     matches!(
         delivered,
-        Err(crate::error::Failure::Classified {
-            class: crate::error::FailureClass::UncertainExternalOutcome,
+        Err(crate::failures::Failure::Classified {
+            class: crate::failures::FailureClass::UncertainExternalOutcome,
             ..
         })
     )
@@ -95,8 +95,8 @@ pub(super) fn work_ref() -> String {
 }
 
 /// The persisted work state from the host's own canonical status readback.
-pub(super) fn work_state(status: &preserves::IOValue) -> crate::error::Result<String> {
-    let text = crate::preserves_rail::to_text(status)?;
+pub(super) fn work_state(status: &preserves::IOValue) -> crate::failures::Result<String> {
+    let text = crate::codec::to_text(status)?;
     let marker = format!("<host-work-status-v1 \"{}\" \"{}\" \"", super::SERVICE_ID, work_ref());
     let start = text
         .find(&marker)
@@ -111,13 +111,13 @@ pub(super) fn work_state(status: &preserves::IOValue) -> crate::error::Result<St
 pub(super) struct Authority;
 
 impl crate::node_service_hosting::AuthorityPort for Authority {
-    fn admit(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::error::Result<String> {
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("qualification-host-admission-v1", vec![
-            crate::preserves_rail::string(&request.operation),
-            crate::preserves_rail::string(&request.subject),
-            crate::preserves_rail::u64_value(request.logical_tick),
-            crate::preserves_rail::string(&request.state_ref),
-            crate::preserves_rail::string(&request.input_ref),
+    fn admit(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::failures::Result<String> {
+        crate::codec::canonical_hash(&crate::codec::record("qualification-host-admission-v1", vec![
+            crate::codec::string(&request.operation),
+            crate::codec::string(&request.subject),
+            crate::codec::u64_value(request.logical_tick),
+            crate::codec::string(&request.state_ref),
+            crate::codec::string(&request.input_ref),
         ]))
     }
 }
@@ -134,7 +134,7 @@ impl ProcessRuntime {
     pub(super) fn new(
         attempts: std::rc::Rc<std::cell::Cell<u64>>,
         shell: &std::path::Path,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Ok(Self {
             instance: crate::system_extension::NativeInstanceRecord {
                 schema: crate::system_extension::NATIVE_INSTANCE_STATE_SCHEMA.to_string(),
@@ -171,7 +171,7 @@ impl ProcessRuntime {
 }
 
 impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
-    fn instance(&self, member: &str) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         if member != super::SERVICE_ID {
             return Err(super::super::super::invalid("unknown qualification effect member"));
         }
@@ -183,7 +183,7 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
         member: &str,
         action: &crate::node_service_hosting::RuntimeAction,
         _logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         if member != super::SERVICE_ID {
             return Err(super::super::super::invalid("unknown qualification effect member"));
         }
@@ -213,7 +213,7 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
         member: &str,
         _ingress: &crate::system_extension::NativeIngressEnvelope,
         _logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::RuntimeDelivery> {
+    ) -> crate::failures::Result<crate::node_service_hosting::RuntimeDelivery> {
         if member != super::SERVICE_ID {
             return Err(super::super::super::invalid("unknown qualification effect member"));
         }
@@ -225,15 +225,15 @@ impl crate::node_service_hosting::RuntimePort for ProcessRuntime {
         if failure.kind == crate::fabric_execution::PortFailureKind::UnknownAfterStart
             && self.effect.reconcile() == crate::fabric_execution::ReconciliationStatus::UnknownRequiresReconciliation
         {
-            return Err(crate::error::Failure::classified(
-                crate::error::FailureClass::UncertainExternalOutcome,
+            return Err(crate::failures::Failure::classified(
+                crate::failures::FailureClass::UncertainExternalOutcome,
                 "native work process effect started without definitive completion",
             ));
         }
         Err(super::super::super::invalid("qualification effect did not reach its post-start boundary"))
     }
 
-    fn migration(&mut self, _member: &str, _migration_ref: &str) -> crate::error::Result<preserves::IOValue> {
+    fn migration(&mut self, _member: &str, _migration_ref: &str) -> crate::failures::Result<preserves::IOValue> {
         Err(super::super::super::invalid("qualification effect runtime has no migrations"))
     }
 }

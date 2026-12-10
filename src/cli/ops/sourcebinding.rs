@@ -29,27 +29,27 @@ pub(crate) struct VerifyAttestation {
     out: std::path::PathBuf,
 }
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         Command::VerifyAttestation(input) => verify_attestation(input),
     }
 }
 
-fn verify_attestation(input: VerifyAttestation) -> molten::error::Result<()> {
-    let verified = molten::node_daemon::verify_source_attestation(&molten::node_daemon::AttestationInput {
+fn verify_attestation(input: VerifyAttestation) -> molten::failures::Result<()> {
+    let verified = molten::daemon_core::verify_source_attestation(&molten::daemon_core::AttestationInput {
         nix: input.nix,
         public_key: input.public_key,
         runtime: input.runtime,
         attestation: input.attestation,
         rebuild: input.rebuild,
     })?;
-    let bytes = molten::preserves_rail::canonical_bytes(&verified.verification_value)?;
+    let bytes = molten::codec::canonical_bytes(&verified.verification_value)?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&input.out)
-        .map_err(molten::error::Failure::from)?;
-    std::io::Write::write_all(&mut file, &bytes).map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
+    std::io::Write::write_all(&mut file, &bytes).map_err(molten::failures::Failure::from)?;
     println!(
         "source attestation verified binding_ref={} provenance_ref={} verification_ref={}",
         verified.binding_ref, verified.provenance_ref, verified.verification_ref

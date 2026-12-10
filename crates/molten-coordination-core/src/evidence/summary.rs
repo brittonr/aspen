@@ -3,8 +3,8 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::error::Result<String> {
-    if let Ok(report) = crate::report::parse_coordination_apply_report(value) {
+pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::denial::Result<String> {
+    if let Ok(report) = crate::tally::parse_coordination_apply_report(value) {
         return Ok(format!(
             "coordination apply report decision={} manifest={} state={} receipts={} assertions={} evidence={}",
             report.decision,
@@ -15,7 +15,7 @@ pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -
             report.evidence_refs.len()
         ));
     }
-    if let Ok(batch) = crate::batch::parse_coordination_batch_envelope(value) {
+    if let Ok(batch) = crate::grouped::parse_coordination_batch_envelope(value) {
         return Ok(format!(
             "coordination batch envelope ref={} requests={} compare_state={} policy_refs={}",
             batch.batch_ref,
@@ -24,7 +24,7 @@ pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -
             batch.policy_refs.len()
         ));
     }
-    if let Ok(receipt) = crate::receipt::parse_coordination_receipt(value) {
+    if let Ok(receipt) = crate::voucher::parse_coordination_receipt(value) {
         return Ok(format!(
             "coordination receipt decision={} service={} operation={} read_consistency={} request={} state={} diagnostics={}",
             receipt.decision,
@@ -36,7 +36,7 @@ pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -
             receipt.diagnostics.join(";")
         ));
     }
-    if let Ok(request) = crate::request::parse_coordination_request(value) {
+    if let Ok(request) = crate::petition::parse_coordination_request(value) {
         return Ok(format!(
             "coordination request service={} operation={} read_consistency={} key={} session={} operation_id={}",
             request.service,
@@ -51,14 +51,14 @@ pub fn coordination_summary(value: &molten_preserves_core::model::PackedValue) -
 }
 
 /// Summaries for fencing tokens, manifests, state snapshots, and status assertions.
-fn other_coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::error::Result<String> {
+fn other_coordination_summary(value: &molten_preserves_core::model::PackedValue) -> crate::denial::Result<String> {
     if let Ok(token) = crate::tokens::parse_fencing_token(value) {
         return Ok(format!(
             "coordination fencing token key={} owner={} token={} commit={}",
             token.key, token.owner, token.token, token.commit_receipt_ref
         ));
     }
-    if let Ok(manifest) = crate::manifest::parse_coordination_service_manifest(value) {
+    if let Ok(manifest) = crate::charter::parse_coordination_service_manifest(value) {
         return Ok(format!(
             "coordination manifest service={} primitives={} control_group={}",
             manifest.service_id,
@@ -66,14 +66,14 @@ fn other_coordination_summary(value: &molten_preserves_core::model::PackedValue)
             manifest.control_group_ref
         ));
     }
-    if let Ok(snapshot) = crate::snapshot::parse_coordination_state_snapshot(value) {
+    if let Ok(snapshot) = crate::capture::parse_coordination_state_snapshot(value) {
         return Ok(format!(
             "coordination state {} retention_refs={}",
             snapshot.state_ref,
             snapshot.retention_refs.len()
         ));
     }
-    if let Ok(assertion) = crate::assertion::parse_coordination_status_assertion(value) {
+    if let Ok(assertion) = crate::projection::parse_coordination_status_assertion(value) {
         return Ok(format!(
             "coordination assertion service={} key={} read_consistency={} state={} control_plane_receipt={}",
             assertion.service,
@@ -83,5 +83,5 @@ fn other_coordination_summary(value: &molten_preserves_core::model::PackedValue)
             assertion.control_plane_receipt_ref
         ));
     }
-    Err(crate::error::CoordinationError::Denied("unsupported coordination artifact"))
+    Err(crate::denial::CoordinationError::Denied("unsupported coordination artifact"))
 }

@@ -33,7 +33,7 @@ pub fn validate_cairn_receipt_ref(reference: &str) -> core::result::Result<(), R
 
 pub fn valence_evidence_ref(reference: impl Into<String>, claim: impl Into<String>) -> Result<ValenceEvidenceRef> {
     let evidence_ref = reference.into();
-    crate::error::validate_content_ref(&evidence_ref)?;
+    crate::denial::validate_content_ref(&evidence_ref)?;
     Ok(ValenceEvidenceRef {
         evidence_ref,
         claim: claim.into(),
@@ -49,7 +49,7 @@ pub struct ReceiptIndex {
 impl ReceiptIndex {
     pub fn insert(&mut self, key: impl Into<String>, receipt_ref: impl Into<String>) -> Result<()> {
         let receipt_ref = receipt_ref.into();
-        crate::error::validate_content_ref(&receipt_ref)?;
+        crate::denial::validate_content_ref(&receipt_ref)?;
         self.entries.insert(key.into(), receipt_ref);
         Ok(())
     }

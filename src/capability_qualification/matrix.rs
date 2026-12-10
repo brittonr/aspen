@@ -82,12 +82,12 @@ pub(crate) fn assert_scenario_bound(scenario: super::Scenario) -> preserves::IOV
         "pass",
         "{} artifact: {}",
         scenario.id(),
-        crate::preserves_rail::to_text(&artifact).unwrap_or_default()
+        crate::codec::to_text(&artifact).unwrap_or_default()
     );
     if !scenario.is_harness() {
         super::products::verify_observation(scenario, &artifact).expect("product observation readback");
     }
-    let actual = crate::preserves_rail::canonical_hash(&artifact).expect("runtime artifact ref");
+    let actual = crate::codec::canonical_hash(&artifact).expect("runtime artifact ref");
     assert_eq!(
         scenario_entry(scenario).receipt_ref,
         actual,

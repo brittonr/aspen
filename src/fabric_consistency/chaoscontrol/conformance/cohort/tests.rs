@@ -8,10 +8,7 @@ mod launchtests;
 mod recordtests;
 
 fn labelled(label: &'static str, value: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![crate::preserves_rail::string(
-        value,
-    )]))
-    .expect("fixture ref")
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(value)])).expect("fixture ref")
 }
 
 /// The ChaosControl protocol profile of the three-guest fixture cohort (guest ids 0, 1, 2).
@@ -117,7 +114,7 @@ fn fixture_input_admits_and_round_trips() {
     assert_eq!(decoded.member_for_guest(1).expect("member").node_id, "node-b");
     assert!(decoded.member_for_guest(3).is_err());
     let input_ref = decoded.input_ref().expect("input ref");
-    crate::preserves_rail::validate_content_ref(&input_ref).expect("input ref shape");
+    crate::codec::validate_content_ref(&input_ref).expect("input ref shape");
     let mut rekeyed = decoded.clone();
     rekeyed.members[2].secret_key = hex::encode([0x44_u8; 32]);
     assert_ne!(rekeyed.input_ref().expect("rekeyed ref"), input_ref);

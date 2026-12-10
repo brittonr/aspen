@@ -1,10 +1,7 @@
 //! Fault-specific readback through actual public status and released durable journals.
 
 pub fn receipt(output: &str) -> crate::producer::Result<preserves::IOValue> {
-    Ok(molten::preserves_rail::parse_text(crate::driver::flow::value(
-        output,
-        "node-service-host-receipt-v1",
-    )?)?)
+    Ok(molten::codec::parse_text(crate::driver::flow::value(output, "node-service-host-receipt-v1")?)?)
 }
 
 pub fn live_status(
@@ -30,30 +27,30 @@ pub fn live_status(
 }
 
 pub fn status(receipt: &preserves::IOValue) -> crate::producer::Result<[preserves::IOValue; 4]> {
-    let fields = molten::preserves_rail::simple_record_fields(receipt, "node-service-host-receipt-v1", 5)?;
-    let value = molten::preserves_rail::value_to_iovalue(&fields[4]);
-    let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-status-v1", 4)?;
-    Ok(std::array::from_fn(|index| molten::preserves_rail::value_to_iovalue(&fields[index])))
+    let fields = molten::codec::simple_record_fields(receipt, "node-service-host-receipt-v1", 5)?;
+    let value = molten::codec::value_to_iovalue(&fields[4]);
+    let fields = molten::codec::simple_record_fields(&value, "node-service-host-status-v1", 4)?;
+    Ok(std::array::from_fn(|index| molten::codec::value_to_iovalue(&fields[index])))
 }
 
 pub fn member(receipt: &preserves::IOValue) -> crate::producer::Result<[preserves::IOValue; 10]> {
     let status = status(receipt)?;
-    let members = molten::preserves_rail::required_sequence_field(&status[2], "actual members")?;
+    let members = molten::codec::required_sequence_field(&status[2], "actual members")?;
     let [member] = members.as_slice() else {
         return Err("one actual service member required".into());
     };
-    let value = molten::preserves_rail::value_to_iovalue(member);
-    let fields = molten::preserves_rail::simple_record_fields(&value, "host-member-status-v1", 10)?;
-    Ok(std::array::from_fn(|index| molten::preserves_rail::value_to_iovalue(&fields[index])))
+    let value = molten::codec::value_to_iovalue(member);
+    let fields = molten::codec::simple_record_fields(&value, "host-member-status-v1", 10)?;
+    Ok(std::array::from_fn(|index| molten::codec::value_to_iovalue(&fields[index])))
 }
 
 pub fn require_unknown(receipt: &preserves::IOValue, reference: &str) -> crate::producer::Result<()> {
     let status = status(receipt)?;
-    let work = molten::preserves_rail::required_sequence_field(&status[3], "actual work")?;
+    let work = molten::codec::required_sequence_field(&status[3], "actual work")?;
     let mut has_found_work = false;
     for entry in work.iter() {
-        let value = molten::preserves_rail::value_to_iovalue(entry);
-        let fields = molten::preserves_rail::simple_record_fields(&value, "host-work-status-v1", 10)?;
+        let value = molten::codec::value_to_iovalue(entry);
+        let fields = molten::codec::simple_record_fields(&value, "host-work-status-v1", 10)?;
         if crate::driver::operations::wire::text(&fields[1])? == reference {
             if has_found_work || crate::driver::operations::wire::text(&fields[2])? != "unknown" {
                 return Err("possibly performed work was completed, requeued, or duplicated".into());
@@ -122,5 +119,5 @@ pub fn materialize(fixture: &crate::producer::Node, reference: &str) -> crate::p
         molten::collaboration_scope::MAX_RECORD_BYTES,
     )
     .map_err(|error| format!("actual callback value unavailable: {error:?}"))?;
-    Ok(molten::preserves_rail::parse_canonical_bytes(&value.bytes)?)
+    Ok(molten::codec::parse_canonical_bytes(&value.bytes)?)
 }

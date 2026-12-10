@@ -1,4 +1,4 @@
-pub(crate) fn record(args: super::command::base::Record) -> molten::error::Result<()> {
+pub(crate) fn record(args: super::command::base::Record) -> molten::failures::Result<()> {
     let super::command::base::Record {
         root,
         decision,
@@ -18,7 +18,7 @@ pub(crate) fn record(args: super::command::base::Record) -> molten::error::Resul
         diagnostics,
         out,
     } = args;
-    let clearance = molten::retention::store_remote_gc_clearance(&root, &molten::retention::RemoteGcClearanceInput {
+    let clearance = molten::custody::store_remote_gc_clearance(&root, &molten::custody::RemoteGcClearanceInput {
         decision: &decision,
         requester_ref: &requester_ref,
         peer_ref: &peer_ref,
@@ -46,7 +46,7 @@ pub(crate) fn record(args: super::command::base::Record) -> molten::error::Resul
     Ok(())
 }
 
-pub(crate) fn request(args: super::command::base::Request) -> molten::error::Result<()> {
+pub(crate) fn request(args: super::command::base::Request) -> molten::failures::Result<()> {
     let super::command::base::Request {
         root,
         requester_ref,
@@ -61,9 +61,8 @@ pub(crate) fn request(args: super::command::base::Request) -> molten::error::Res
         evidence_refs,
         out,
     } = args;
-    let request = molten::retention::store_remote_gc_clearance_request(
-        &root,
-        &molten::retention::RemoteGcClearanceRequestInput {
+    let request =
+        molten::custody::store_remote_gc_clearance_request(&root, &molten::custody::RemoteGcClearanceRequestInput {
             requester_ref: &requester_ref,
             peer_ref: &peer_ref,
             object_ref: &object_ref,
@@ -74,8 +73,7 @@ pub(crate) fn request(args: super::command::base::Request) -> molten::error::Res
             policy_ref: &policy_ref,
             authority_ref: &authority_ref,
             evidence_refs: &evidence_refs,
-        },
-    )?;
+        })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &request.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,
@@ -87,7 +85,7 @@ pub(crate) fn request(args: super::command::base::Request) -> molten::error::Res
     Ok(())
 }
 
-pub(crate) fn respond(args: super::command::base::Respond) -> molten::error::Result<()> {
+pub(crate) fn respond(args: super::command::base::Respond) -> molten::failures::Result<()> {
     let super::command::base::Respond {
         root,
         request,
@@ -100,7 +98,7 @@ pub(crate) fn respond(args: super::command::base::Respond) -> molten::error::Res
     } = args;
     let request_value = super::io::read_preserves_file(&request)?;
     let response =
-        molten::retention::store_remote_gc_clearance_response(molten::retention::RemoteGcClearanceResponseInput {
+        molten::custody::store_remote_gc_clearance_response(molten::custody::RemoteGcClearanceResponseInput {
             root: &root,
             request_value: &request_value,
             evidence_refs: &evidence_refs,
@@ -120,7 +118,7 @@ pub(crate) fn respond(args: super::command::base::Respond) -> molten::error::Res
     Ok(())
 }
 
-pub(crate) fn import(args: super::command::base::Import) -> molten::error::Result<()> {
+pub(crate) fn import(args: super::command::base::Import) -> molten::failures::Result<()> {
     let super::command::base::Import {
         root,
         request,
@@ -131,14 +129,13 @@ pub(crate) fn import(args: super::command::base::Import) -> molten::error::Resul
     } = args;
     let request_value = super::io::read_preserves_file(&request)?;
     let response_value = super::io::read_preserves_file(&response)?;
-    let import =
-        molten::retention::import_remote_gc_clearance_response(molten::retention::RemoteGcClearanceImportInput {
-            root: &root,
-            request_value: &request_value,
-            response_value: &response_value,
-            expected_peer_ref: expected_peer_ref.as_deref(),
-            expected_remote_ref: expected_remote_ref.as_deref(),
-        })?;
+    let import = molten::custody::import_remote_gc_clearance_response(molten::custody::RemoteGcClearanceImportInput {
+        root: &root,
+        request_value: &request_value,
+        response_value: &response_value,
+        expected_peer_ref: expected_peer_ref.as_deref(),
+        expected_remote_ref: expected_remote_ref.as_deref(),
+    })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &import.value)?;
     super::io::print_or_log_summary(
         is_written_to_file,

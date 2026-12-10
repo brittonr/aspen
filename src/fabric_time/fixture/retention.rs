@@ -8,8 +8,8 @@ use super::*;
 pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
     profile: &Profile,
     owner: &mut SchedulerRuntime<P>,
-    mut wake: impl FnMut(&mut SchedulerRuntime<P>, RunnableKey) -> crate::error::Result<SchedulerTransition>,
-) -> crate::error::Result<(RunnableKey, RunnableKey, Vec<Event>)> {
+    mut wake: impl FnMut(&mut SchedulerRuntime<P>, RunnableKey) -> crate::failures::Result<SchedulerTransition>,
+) -> crate::failures::Result<(RunnableKey, RunnableKey, Vec<Event>)> {
     let repetitions = profile
         .profile
         .max_runnables
@@ -28,7 +28,7 @@ pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
         let key = runnable_key("retained-logical-name", owner.next_occurrence_sequence()?);
         let transition = wake(owner, key.clone())?;
         if transition.action != SchedulerAction::Woken {
-            return Err(crate::error::Failure::invalid_harness("fresh retained-name occurrence was not admitted"));
+            return Err(crate::failures::Failure::invalid_harness("fresh retained-name occurrence was not admitted"));
         }
         events.push(scheduler_transition(&profile.profile_ref, &transition)?);
         let choice = owner.choose(Some(&key))?;
@@ -57,16 +57,16 @@ pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
             || owner.capacity_state().runnable_usage != 0
             || owner.capacity_state().queue_usage != 0
         {
-            return Err(crate::error::Failure::invalid_harness("terminal retention exceeded its admitted bound"));
+            return Err(crate::failures::Failure::invalid_harness("terminal retention exceeded its admitted bound"));
         }
     }
     if owner.state().runnables.iter().flatten().any(|row| row.key == stale) {
-        return Err(crate::error::Failure::invalid_harness("oldest terminal occurrence was not reclaimed"));
+        return Err(crate::failures::Failure::invalid_harness("oldest terminal occurrence was not reclaimed"));
     }
     let fresh = runnable_key("retained-logical-name", owner.next_occurrence_sequence()?);
     let transition = wake(owner, fresh.clone())?;
     if transition.action != SchedulerAction::Woken {
-        return Err(crate::error::Failure::invalid_harness("fresh occurrence after reclamation was denied"));
+        return Err(crate::failures::Failure::invalid_harness("fresh occurrence after reclamation was denied"));
     }
     events.push(scheduler_transition(&profile.profile_ref, &transition)?);
     reject_evicted_callbacks(owner, &stale)?;
@@ -77,7 +77,7 @@ pub(super) fn scheduler_retention_scenario<P: SchedulerWakePort>(
 pub(super) fn reject_evicted_callbacks<P: SchedulerWakePort>(
     owner: &mut SchedulerRuntime<P>,
     stale: &RunnableKey,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let before = owner.state().clone();
     let usage = owner.capacity_state().clone();
     let rejected = owner.command(SchedulerCommand::Wake {
@@ -85,7 +85,7 @@ pub(super) fn reject_evicted_callbacks<P: SchedulerWakePort>(
         priority: 0,
     });
     if !matches!(rejected, Err(SchedulerRuntimeError::Core(SchedulerError::StaleOccurrence { .. }))) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "evicted wake callback did not reject its stale occurrence",
         ));
     }
@@ -96,18 +96,18 @@ pub(super) fn reject_evicted_callbacks<P: SchedulerWakePort>(
         SchedulerCommand::Cancel { key: stale.clone() },
     ] {
         if !matches!(owner.command(command), Err(SchedulerRuntimeError::Core(SchedulerError::UnknownRunnable(_)))) {
-            return Err(crate::error::Failure::invalid_harness("evicted callback targeted fresh work"));
+            return Err(crate::failures::Failure::invalid_harness("evicted callback targeted fresh work"));
         }
     }
     if owner.state() != &before || owner.capacity_state() != &usage {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "stale callbacks changed committed scheduler state or accounting",
         ));
     }
     Ok(())
 }
 
-pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> crate::error::Result<Vec<Event>> {
+pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> crate::failures::Result<Vec<Event>> {
     let mut owner = scheduler_owner(profile)?;
     let mut first_token = None;
     let mut current_token = None;
@@ -119,23 +119,24 @@ pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> crate::
         let token = owner
             .effects_mut()
             .drain_next()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("retention consumer received no wake"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("retention consumer received no wake"))?;
         if owner.resolve_wake(token).is_none_or(|row| row.key != key) {
-            return Err(crate::error::Failure::invalid_harness("retention consumer received a stale wake token"));
+            return Err(crate::failures::Failure::invalid_harness("retention consumer received a stale wake token"));
         }
         first_token.get_or_insert(token);
         current_token = Some(token);
         Ok(scheduler_snapshot(owner, key, action))
     })?;
-    let token = first_token.ok_or_else(|| crate::error::Failure::invalid_harness("missing initial retention wake"))?;
+    let token =
+        first_token.ok_or_else(|| crate::failures::Failure::invalid_harness("missing initial retention wake"))?;
     let current =
-        current_token.ok_or_else(|| crate::error::Failure::invalid_harness("missing current retention wake"))?;
+        current_token.ok_or_else(|| crate::failures::Failure::invalid_harness("missing current retention wake"))?;
     if current.occurrence != token.occurrence
         || owner.resolve_wake(current).is_none()
         || owner.resolve_wake(token).is_some()
         || owner.effects_mut().drain_next().is_some()
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "reclaimed token resolved or stale callback delivered a wake",
         ));
     }
@@ -144,7 +145,7 @@ pub(in super::super) fn scheduler_retention_events(profile: &Profile) -> crate::
     Ok(events)
 }
 
-pub(super) fn live_scheduler_retention_events(profile: &Profile) -> crate::error::Result<Vec<Event>> {
+pub(super) fn live_scheduler_retention_events(profile: &Profile) -> crate::failures::Result<Vec<Event>> {
     let context =
         ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     let mut owner =
@@ -159,18 +160,18 @@ pub(super) fn live_scheduler_retention_events(profile: &Profile) -> crate::error
     let registration = owner.effects_mut().register(fresh.clone(), parked.thread().clone());
     let result = registration
         .map_err(SchedulerRuntimeError::Admission)
-        .map_err(crate::error::Failure::from)
+        .map_err(crate::failures::Failure::from)
         .and_then(|()| reject_evicted_callbacks(&mut owner, &stale));
     let observed = receiver.recv_timeout(std::time::Duration::from_millis(STALE_CALLBACK_OBSERVATION_MILLIS));
     parked.thread().unpark();
     parked
         .join()
-        .map_err(|_| crate::error::Failure::invalid_harness("stale-callback receiver panicked"))?
-        .map_err(|_| crate::error::Failure::invalid_harness("stale-callback receiver disconnected"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("stale-callback receiver panicked"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("stale-callback receiver disconnected"))?;
     owner.effects_mut().unregister(&fresh);
     result?;
     if observed != Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
-        return Err(crate::error::Failure::invalid_harness("stale occurrence unparked the fresh receiver"));
+        return Err(crate::failures::Failure::invalid_harness("stale occurrence unparked the fresh receiver"));
     }
     owner.cleanup_generation(FIXTURE_GENERATION)?;
     events.push(scheduler_cleanup(&profile.profile_ref, owner.state(), FIXTURE_GENERATION)?);
@@ -178,9 +179,12 @@ pub(super) fn live_scheduler_retention_events(profile: &Profile) -> crate::error
 }
 
 #[cfg(test)]
-pub(in super::super) fn replay_scheduler_retention(profile: &Profile, recorded: &[Event]) -> crate::error::Result<()> {
+pub(in super::super) fn replay_scheduler_retention(
+    profile: &Profile,
+    recorded: &[Event],
+) -> crate::failures::Result<()> {
     if scheduler_retention_events(profile)? != recorded {
-        return Err(crate::error::Failure::invalid_harness("scheduler retention replay diverged"));
+        return Err(crate::failures::Failure::invalid_harness("scheduler retention replay diverged"));
     }
     Ok(())
 }

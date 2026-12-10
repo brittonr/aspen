@@ -5,7 +5,7 @@ use molten_core::world_promotion::*;
 
 use super::super::*;
 use super::support::CURRENT_GENERATION;
-use crate::error::Result;
+use crate::failures::Result;
 
 pub(super) const OBSERVED_UNIX_SECONDS: u64 = 1_000;
 pub(super) const GRANT_EXPIRES_AT: u64 = 2_000;

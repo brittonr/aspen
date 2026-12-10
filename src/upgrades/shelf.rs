@@ -9,13 +9,13 @@ use molten_preserves_core::bounded::VecSink;
 
 use super::*;
 
-type Failure = crate::error::Failure;
+type Failure = crate::failures::Failure;
 type Result<T, E = Failure> = std::result::Result<T, E>;
 type StoreLocator = crate::local_store::Locator;
 type StoreMemberKind = crate::local_store::MemberKind;
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
-const MAX_UPGRADE_POINTERS: u64 = molten_catalog_upgrades_core::upgrades::MAX_UPGRADE_POINTERS;
+const MAX_UPGRADE_POINTERS: u64 = molten_catalog_upgrades_core::migrations::MAX_UPGRADE_POINTERS;
 
 /// The store directories whose contents a denial must leave unchanged.
 const UPGRADE_STATE_SNAPSHOT_DIRS: &[&str] = &["plans", "names", "status"];
@@ -69,7 +69,7 @@ pub(super) fn upgrade_state_snapshot_ref(root: &UpgradeStore) -> Result<String> 
     for dir_name in UPGRADE_STATE_SNAPSHOT_DIRS {
         collect_upgrade_state_snapshot_entries(root, dir_name, &mut entries)?;
     }
-    Ok(molten_catalog_upgrades_core::upgrades::state_snapshot_ref(entries))
+    Ok(molten_catalog_upgrades_core::migrations::state_snapshot_ref(entries))
 }
 
 fn collect_upgrade_state_snapshot_entries(
@@ -78,7 +78,7 @@ fn collect_upgrade_state_snapshot_entries(
     entries: &mut impl VecSink<(String, String)>,
 ) -> Result<()> {
     visit_store_members(root, dir_name, &mut |path| {
-        let content_ref = molten_catalog_upgrades_core::upgrades::state_file_ref(&root.root().read_to_string(path)?);
+        let content_ref = molten_catalog_upgrades_core::migrations::state_file_ref(&root.root().read_to_string(path)?);
         let label = "upgrade state snapshot entries";
         molten_preserves_core::bounded::push(entries, (path.display(), content_ref), MAX_UPGRADE_POINTERS, label)?;
         Ok(true)
@@ -86,7 +86,7 @@ fn collect_upgrade_state_snapshot_entries(
 }
 
 pub(super) fn write_status(root: &UpgradeStore, plan: &UpgradePlan, task_id: &str, receipt_ref: &str) -> Result<()> {
-    molten_catalog_upgrades_core::upgrades::validate_ref(receipt_ref, "upgrade task status receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(receipt_ref, "upgrade task status receipt ref")?;
     root.root().publish(&status_path(&plan.session_id, task_id)?, receipt_ref.as_bytes())
 }
 
@@ -102,16 +102,17 @@ pub(super) fn read_status_receipt_ref(
         return Ok(None);
     }
     let receipt_ref = root.root().read_to_string(&path)?;
-    molten_catalog_upgrades_core::upgrades::validate_ref(&receipt_ref, "upgrade task status receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(&receipt_ref, "upgrade task status receipt ref")?;
     let Ok(receipt) = read_stored_receipt(root, &receipt_ref) else {
         return Ok(None);
     };
-    let is_complete = molten_catalog_upgrades_core::upgrades::receipt_completes_task(&receipt, &plan.plan_ref, task_id);
+    let is_complete =
+        molten_catalog_upgrades_core::migrations::receipt_completes_task(&receipt, &plan.plan_ref, task_id);
     Ok(is_complete.then_some(receipt_ref))
 }
 
 pub(super) fn read_stored_receipt(root: &UpgradeStore, receipt_ref: &str) -> Result<UpgradeReceipt> {
-    molten_catalog_upgrades_core::upgrades::validate_ref(receipt_ref, "upgrade stored receipt ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(receipt_ref, "upgrade stored receipt ref")?;
     let receipt = super::values::parse_upgrade_receipt(&read_store_preserves(root, &receipt_path(receipt_ref)?)?)?;
     if receipt.receipt_ref == receipt_ref {
         Ok(receipt)
@@ -152,7 +153,7 @@ pub(super) fn ensure_dirs(root: &UpgradeStore) -> Result<()> {
 /// Plans and receipts are content-addressed: publication never replaces a member, and an existing
 /// member must already hold the same bytes.
 fn publish_immutable(root: &UpgradeStore, path: &StoreLocator, value: &IoValue) -> Result<()> {
-    let text = crate::preserves_rail::to_text(value)?;
+    let text = crate::codec::to_text(value)?;
     let store = root.root();
     if store.entry_kind_optional(path)?.is_none() {
         match store.publish_new(path, text.as_bytes()) {
@@ -175,11 +176,11 @@ fn publish_immutable(root: &UpgradeStore, path: &StoreLocator, value: &IoValue) 
 /// Name pointers are replaced in one step: across a crash a pointer holds its previous or its new
 /// value.
 pub(super) fn publish_pointer(root: &UpgradeStore, name: &str, pointer: &IoValue) -> Result<()> {
-    root.root().publish(&name_pointer_path(name)?, crate::preserves_rail::to_text(pointer)?.as_bytes())
+    root.root().publish(&name_pointer_path(name)?, crate::codec::to_text(pointer)?.as_bytes())
 }
 
 pub(super) fn read_store_preserves(root: &UpgradeStore, path: &StoreLocator) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(&root.root().read_to_string(path)?)
+    crate::codec::parse_text(&root.root().read_to_string(path)?)
 }
 
 pub(super) fn publish_plan(root: &UpgradeStore, plan_ref: &str, plan_value: &IoValue) -> Result<()> {
@@ -187,22 +188,22 @@ pub(super) fn publish_plan(root: &UpgradeStore, plan_ref: &str, plan_value: &IoV
 }
 
 pub(super) fn store_receipt(root: &UpgradeStore, receipt_value: &IoValue) -> Result<()> {
-    let receipt_ref = crate::preserves_rail::canonical_hash(receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(receipt_value)?;
     publish_immutable(root, &receipt_path(&receipt_ref)?, receipt_value)
 }
 
 pub(super) fn plan_path(plan_ref: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::upgrades::plan_member(plan_ref)?)
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::plan_member(plan_ref)?)
 }
 
 fn receipt_path(receipt_ref: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::upgrades::receipt_member(receipt_ref)?)
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::receipt_member(receipt_ref)?)
 }
 
 pub(super) fn name_pointer_path(name: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::upgrades::name_pointer_member(name)?)
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::name_pointer_member(name)?)
 }
 
 pub(super) fn status_path(session_id: &str, task_id: &str) -> Result<StoreLocator> {
-    StoreLocator::parse(&molten_catalog_upgrades_core::upgrades::status_member(session_id, task_id)?)
+    StoreLocator::parse(&molten_catalog_upgrades_core::migrations::status_member(session_id, task_id)?)
 }

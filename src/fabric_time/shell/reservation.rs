@@ -59,14 +59,14 @@ impl<P: EffectPort> Owner<P> {
     /// the decided allocation only when the command commits.
     // r[impl molten.reservation_command.atomic_eval]
     // r[impl molten.reservation_command.pure_core]
-    pub fn reserve(&mut self, request: &ReservationRequest) -> crate::error::Result<Decision> {
+    pub fn reserve(&mut self, request: &ReservationRequest) -> crate::failures::Result<Decision> {
         let transition = apply_reservation(&self.state, request).map_err(denial_error)?;
         match transition.outcome {
             ReservationOutcome::Committed => self.allocate_and_commit(transition),
             ReservationOutcome::Rejected => {
-                let issue = transition
-                    .issue
-                    .ok_or_else(|| crate::error::Failure::invalid_harness("rejected reservation carries no issue"))?;
+                let issue = transition.issue.ok_or_else(|| {
+                    crate::failures::Failure::invalid_harness("rejected reservation carries no issue")
+                })?;
                 Ok(Decision::rejected(issue))
             }
         }
@@ -81,7 +81,7 @@ impl<P: EffectPort> Owner<P> {
     /// class preserved; the items committed before it remain in `state()`.
     // r[impl molten.reservation_command.bounded_batches]
     // r[impl molten.fabric_time.batch_item_atomicity_and_fenced_renew]
-    pub fn reserve_batch(&mut self, request: &BatchRequest) -> crate::error::Result<Vec<ItemOutcome>> {
+    pub fn reserve_batch(&mut self, request: &BatchRequest) -> crate::failures::Result<Vec<ItemOutcome>> {
         let admitted = admit_batch(&self.state, request).map_err(batch_denial_error)?;
         let mut outcomes = Vec::with_capacity(admitted.items.len());
         for (item, decided) in request.items.iter().zip(admitted.items) {
@@ -91,7 +91,7 @@ impl<P: EffectPort> Owner<P> {
                     // pure batch evaluated this item against.
                     let transition = apply_reservation(&self.state, item).map_err(denial_error)?;
                     if transition.reservation.as_ref() != Some(&decided_reservation) {
-                        return Err(crate::error::Failure::invalid_harness(
+                        return Err(crate::failures::Failure::invalid_harness(
                             "batch item decision diverged from authoritative reservation state",
                         ));
                     }
@@ -99,7 +99,7 @@ impl<P: EffectPort> Owner<P> {
                 }
                 None => {
                     let issue = decided.issue.ok_or_else(|| {
-                        crate::error::Failure::invalid_harness("rejected batch item carries no issue")
+                        crate::failures::Failure::invalid_harness("rejected batch item carries no issue")
                     })?;
                     Decision::rejected(issue)
                 }
@@ -116,12 +116,12 @@ impl<P: EffectPort> Owner<P> {
     /// it. A definite adapter failure commits nothing. An uncertain outcome may
     /// already hold external capacity, so the reservation stays committed and
     /// only an admitted enforcement fact (`expire`) can release it.
-    fn allocate_and_commit(&mut self, transition: ReservationTransition) -> crate::error::Result<Decision> {
+    fn allocate_and_commit(&mut self, transition: ReservationTransition) -> crate::failures::Result<Decision> {
         let reservation = transition
             .reservation
-            .ok_or_else(|| crate::error::Failure::invalid_harness("committed reservation carries no record"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("committed reservation carries no record"))?;
         if let Err(error) = self.effects.allocate(&reservation) {
-            if error.class() == crate::error::FailureClass::UncertainExternalOutcome {
+            if error.class() == crate::failures::FailureClass::UncertainExternalOutcome {
                 self.state = transition.next;
             }
             return Err(allocation_failure(&reservation.job_id, &error));
@@ -137,7 +137,7 @@ impl<P: EffectPort> Owner<P> {
     /// Marks an expired lease stale and releases capacity only with an
     /// enforcement or termination fact.
     // r[impl molten.reservation_command.expiry_not_release]
-    pub fn expire(&mut self, expiry: &ReservationExpiry) -> crate::error::Result<ExpiryOutcome> {
+    pub fn expire(&mut self, expiry: &ReservationExpiry) -> crate::failures::Result<ExpiryOutcome> {
         let transition = expire_reservation(&self.state, expiry).map_err(expiry_denial_error)?;
         self.state = transition.next;
         Ok(transition.outcome)
@@ -151,21 +151,21 @@ impl<P: EffectPort> Owner<P> {
 
 /// Keeps the port's failure class, including uncertainty, instead of flattening it into harness
 /// text.
-fn allocation_failure(job_id: &str, error: &crate::fabric::FabricPortError) -> crate::error::Failure {
-    crate::error::Failure::classified(
+fn allocation_failure(job_id: &str, error: &crate::fabric::FabricPortError) -> crate::failures::Failure {
+    crate::failures::Failure::classified(
         error.class(),
         format!("reservation allocation failed for {job_id}: {}", error.message()),
     )
 }
 
-fn denial_error(issue: ReservationIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("reservation command denied: {issue:?}"))
+fn denial_error(issue: ReservationIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("reservation command denied: {issue:?}"))
 }
 
-fn batch_denial_error(issue: BatchIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("reservation batch denied: {issue:?}"))
+fn batch_denial_error(issue: BatchIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("reservation batch denied: {issue:?}"))
 }
 
-fn expiry_denial_error(issue: ExpiryIssue) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("reservation expiry denied: {issue:?}"))
+fn expiry_denial_error(issue: ExpiryIssue) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("reservation expiry denied: {issue:?}"))
 }

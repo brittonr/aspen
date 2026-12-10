@@ -3,7 +3,7 @@
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles.
 
-//! Pure job DAG kernel for Aspen (`molten::workload`, alias `molten::job_dag`).
+//! Pure job DAG kernel for Aspen (`molten::workload`, alias `molten::workload`).
 //!
 //! The crate owns the canonical job DAG model (nodes, edges, output requests) with its builders
 //! and parsers, acyclicity and checked port/output-reference routing, ambient-token scanning,

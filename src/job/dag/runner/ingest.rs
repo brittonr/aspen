@@ -22,7 +22,7 @@ fn parse_optional_ref_value(value: &super::Value<super::IoValue>) -> super::Resu
 /// The payload of a stage's `<source payload>` config.
 fn source_payload(node: &super::JobNode) -> super::Result<super::IoValue> {
     let source = super::fields::simple_record(&node.config, "source", 1)?;
-    Ok(crate::preserves_rail::value_to_iovalue(&source[0]))
+    Ok(crate::codec::value_to_iovalue(&source[0]))
 }
 
 /// The values of an inline `<values [...]>` or `<value v>` payload; `None` for any other payload.
@@ -31,7 +31,7 @@ fn inline_values(payload: &super::IoValue) -> Option<super::Result<Vec<super::Io
         return Some(super::fields::sequence_items(&values[0], "source values"));
     }
     let value = payload.collect_simple_record("value", Some(1))?;
-    Some(Ok(vec![crate::preserves_rail::value_to_iovalue(&value[0])]))
+    Some(Ok(vec![crate::codec::value_to_iovalue(&value[0])]))
 }
 
 /// The manifest ref of a `<chunk-manifest ref>` payload; `None` for any other payload.
@@ -42,11 +42,11 @@ fn chunk_manifest_ref(payload: &super::IoValue) -> Option<super::Result<String>>
 
 /// The values of a read chunk object: its items when it is a sequence, else the object itself.
 fn chunk_values(
-    read: &crate::chunk_store::ChunkRead,
+    read: &crate::blocks::ChunkRead,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::Result<Vec<super::IoValue>> {
-    effects.push_item(crate::preserves_rail::canonical_hash(&read.receipt_value)?);
-    let value = crate::preserves_rail::parse_canonical_bytes(&read.bytes)?;
+    effects.push_item(crate::codec::canonical_hash(&read.receipt_value)?);
+    let value = crate::codec::parse_canonical_bytes(&read.bytes)?;
     let Some(items) = value.collect_sequence() else {
         return Ok(vec![value]);
     };
@@ -55,7 +55,7 @@ fn chunk_values(
     for item in items.iter() {
         super::fields::push_bounded(
             &mut output,
-            crate::preserves_rail::value_to_iovalue(item),
+            crate::codec::value_to_iovalue(item),
             super::fields::MAX_JOB_STAGE_VALUES,
             "source chunk values",
         )?;
@@ -71,10 +71,9 @@ fn typed_storage_values(
     let namespace = super::fields::required_string(&typed[0], "source typed storage namespace")?;
     let key = super::fields::required_string(&typed[1], "source typed storage key")?;
     let schema_ref = parse_optional_ref_value(&typed[2])?;
-    let admission = crate::typed_storage::Admission::local_fixture(&format!("job:{namespace}:{key}"));
-    let get =
-        crate::typed_storage::get_value(options.storage_root, &namespace, &key, schema_ref.as_deref(), &admission)?;
-    effects.push_item(crate::preserves_rail::canonical_hash(&get.receipt_value)?);
+    let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
+    let get = crate::cells::get_value(options.storage_root, &namespace, &key, schema_ref.as_deref(), &admission)?;
+    effects.push_item(crate::codec::canonical_hash(&get.receipt_value)?);
     Ok(vec![get.value])
 }
 
@@ -91,7 +90,7 @@ pub(super) fn execute_source(
         return typed_storage_values(&typed, options, effects);
     }
     if let Some(manifest_ref) = chunk_manifest_ref(&payload) {
-        let read = crate::chunk_store::read_object(options.chunk_root, &manifest_ref?)?;
+        let read = crate::blocks::read_object(options.chunk_root, &manifest_ref?)?;
         return chunk_values(&read, effects);
     }
     Err(super::MoltenError::invalid_harness(
@@ -114,7 +113,7 @@ pub(super) fn execute_source_with_capabilities(
         ));
     }
     if let Some(manifest_ref) = chunk_manifest_ref(&payload) {
-        let read = crate::chunk_store::read_object_with_root(options.chunk_root, &manifest_ref?)?;
+        let read = crate::blocks::read_object_with_root(options.chunk_root, &manifest_ref?)?;
         return chunk_values(&read, effects);
     }
     Err(super::MoltenError::invalid_harness(

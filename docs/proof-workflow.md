@@ -135,7 +135,7 @@ boundary; a passing source identity check must never close an unfinished package
 
 ## Testing hardening receipts
 
-`molten::testing_hardening` provides pure in-memory builders for the current testing-harness hardening rails:
+`molten::hardening_core` provides pure in-memory builders for the current testing-harness hardening rails:
 
 - `boundary-coverage-gate-v1` records required and observed positive/negative runtime boundary classes, explicit exemptions, missing classes, and stale evidence refs.
 - `ci-test-run-receipt-v1` binds source marker, nextest profile, command surface, nextest config, Cargo metadata, binaries metadata, JUnit ref, counts, decision, diagnostics, and caveats; JUnit alone is only a rendered view.

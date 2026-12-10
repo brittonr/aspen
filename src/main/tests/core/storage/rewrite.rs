@@ -64,7 +64,7 @@ fn cli_rewrite_upgrade_plan_fails_closed_without_authenticated_source_or_refs() 
         }
         run_rewrite_command(command).expect_err(case);
         assert!(!upgrade_plan.exists(), "{case}: no unadmitted upgrade plan is written");
-        let docs = molten::artifacts::list_artifacts(&registry, Some("doc")).expect("list docs");
+        let docs = molten::objects::list_artifacts(&registry, Some("doc")).expect("list docs");
         assert_eq!(docs.len(), 1, "{case}: the rewrite is not applied when the upgrade plan is refused");
     }
 }
@@ -74,7 +74,7 @@ fn cli_rewrite_upgrade_plan_fails_closed_without_authenticated_source_or_refs() 
 fn forged_source_root(dir: &Path) -> PathBuf {
     let root = dir.join("forged-source-root");
     fs::create_dir_all(&root).expect("create forged source root");
-    let gate = molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("synthetic gate");
+    let gate = molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("synthetic gate");
     fs::write(root.join("gate-receipt.preserves"), to_text(&gate).expect("gate text")).expect("write gate");
     let zero = format!("blake3:{}", "0".repeat(64));
     let trust = format!(
@@ -170,10 +170,10 @@ fn apply_rewrite(dir: &Path, registry: &Path, _plan_out: PathBuf) {
 }
 
 fn assert_rewritten_doc(registry: PathBuf) {
-    let docs = molten::artifacts::list_artifacts(&registry, Some("doc")).expect("list rewritten docs");
+    let docs = molten::objects::list_artifacts(&registry, Some("doc")).expect("list rewritten docs");
     assert_eq!(docs.len(), 2);
     assert!(docs.iter().any(|artifact| {
-        molten::artifacts::read_payload(&registry, &artifact.artifact_ref)
+        molten::objects::read_payload(&registry, &artifact.artifact_ref)
             .and_then(|value| to_text(&value))
             .is_ok_and(|text| text.contains("new"))
     }));

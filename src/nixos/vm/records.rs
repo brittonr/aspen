@@ -1,12 +1,12 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const NIXOS_VM_NODE_EVIDENCE_SCHEMA: &str = crate::preserves_rail::NIXOS_VM_NODE_EVIDENCE_SCHEMA;
-pub(super) const NIXOS_VM_TEST_RUN_SCHEMA: &str = crate::preserves_rail::NIXOS_VM_TEST_RUN_SCHEMA;
-pub(super) const NIXOS_VM_TOPOLOGY_SCHEMA: &str = crate::preserves_rail::NIXOS_VM_TOPOLOGY_SCHEMA;
+pub(super) const NIXOS_VM_NODE_EVIDENCE_SCHEMA: &str = crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA;
+pub(super) const NIXOS_VM_TEST_RUN_SCHEMA: &str = crate::codec::NIXOS_VM_TEST_RUN_SCHEMA;
+pub(super) const NIXOS_VM_TOPOLOGY_SCHEMA: &str = crate::codec::NIXOS_VM_TOPOLOGY_SCHEMA;
 pub(super) const NIXOS_VM_FAULT_DESCRIPTOR_SCHEMA: &str = "molten.testing.nixos-vm.fault-descriptor.v1";
 pub(super) const NIXOS_VM_FAULT_RECEIPT_SCHEMA: &str = "molten.testing.nixos-vm.fault-receipt.v1";
 pub(super) const NIXOS_VM_NETWORK_CONTROL_PROBE_SCHEMA: &str = "molten.testing.nixos-vm.network-control-probe.v1";
@@ -20,19 +20,19 @@ pub const NIXOS_VM_SCOPE_AGGREGATE_INDEX: &str = "aggregate-index";
 pub const NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY: &str = "diagnostic-only";
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) const MAX_VM_NODES: usize = 16;
@@ -232,7 +232,7 @@ pub fn vm_fault_descriptor_value(input: &NixosVmFaultDescriptorInput<'_>) -> Res
         record("fault-kind", vec![string(input.fault_kind)]),
         record("command-profile", vec![string(input.command_profile)]),
         record("expected-outcome", vec![string(input.expected_outcome)]),
-        record("duration-millis", vec![crate::preserves_rail::u64_value(input.duration_millis)]),
+        record("duration-millis", vec![crate::codec::u64_value(input.duration_millis)]),
         record("trigger", vec![string(input.trigger)]),
         record("preflight", vec![sequence(ref_values(input.preflight_refs)?)]),
         record("caveats", vec![sequence(string_values(

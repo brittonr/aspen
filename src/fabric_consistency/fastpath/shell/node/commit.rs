@@ -10,7 +10,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// Observe the base replica: term and leadership first, then each newly committed entry in
     /// index order, then the leader's recovery and held work.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn observe_base(&mut self, base: &super::super::BaseView) -> crate::error::Result<()> {
+    pub fn observe_base(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
         if base.is_gap {
             self.set_fault(super::NodeFault::CompactedBeforeObserved);
         }
@@ -25,7 +25,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         Ok(())
     }
 
-    fn observe_commit(&mut self, entry: &super::Entry) -> crate::error::Result<()> {
+    fn observe_commit(&mut self, entry: &super::Entry) -> crate::failures::Result<()> {
         if entry.is_leader_noop() {
             return Ok(());
         }

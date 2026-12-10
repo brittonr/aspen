@@ -84,7 +84,7 @@ fn live_profiles_preflight_passes_and_receipt_binds_refs() {
         diagnostics: &[],
     })
     .expect("send receipt");
-    let text = crate::preserves_rail::to_text(&receipt).expect("receipt text");
+    let text = crate::codec::to_text(&receipt).expect("receipt text");
     assert!(text.contains("live-profiles"));
     assert!(text.contains(&topology_ref));
     assert!(text.contains(&transport_ref));
@@ -117,7 +117,7 @@ fn assert_transport_receipt_binds_profiles(
         },
     )
     .expect("transport receipt");
-    let transport_text = crate::preserves_rail::to_text(&transport_receipt).expect("transport text");
+    let transport_text = crate::codec::to_text(&transport_receipt).expect("transport text");
     assert!(transport_text.contains("live-profiles"));
     assert!(transport_text.contains(topology_ref));
     assert!(transport_text.contains(transport_ref));
@@ -141,7 +141,7 @@ fn live_profiles_no_profile_receipt_records_explicit_caveat() {
         diagnostics: &[],
     })
     .expect("send receipt");
-    let text = crate::preserves_rail::to_text(&receipt).expect("receipt text");
+    let text = crate::codec::to_text(&receipt).expect("receipt text");
     assert!(text.contains("explicit-flags-no-profile"));
     assert!(text.contains(&super::super::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS.to_string()));
     assert!(text.contains(&input.join_timeout_ms.to_string()));

@@ -2,7 +2,7 @@ use super::*;
 
 pub fn validate_nixos_vm_fault_evidence(input: &NixosVmFaultEvidenceInput<'_>) -> Result<NixosVmFaultEvidence> {
     let topology = parse_topology(input.topology_value)?;
-    let topology_ref = crate::preserves_rail::canonical_hash(input.topology_value)?;
+    let topology_ref = crate::codec::canonical_hash(input.topology_value)?;
     let descriptors = parse_fault_descriptors(input.descriptor_values)?;
     let receipts = parse_fault_receipts(input.receipt_values)?;
     let descriptor_refs = canonical_refs(input.descriptor_values)?;
@@ -19,7 +19,7 @@ pub fn validate_nixos_vm_fault_evidence(input: &NixosVmFaultEvidenceInput<'_>) -
     )?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = vm_fault_value(&decision, &topology_ref, &descriptor_refs, &receipt_refs, &diagnostics)?;
-    let validation_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let validation_ref = crate::codec::canonical_hash(&value)?;
     Ok(NixosVmFaultEvidence {
         decision,
         diagnostics,
@@ -41,7 +41,7 @@ pub fn build_vm_evidence_manifest(input: &VmEvidenceManifestInput<'_>) -> Result
         &diagnostics,
         input.caveats,
     )?;
-    let manifest_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let manifest_ref = crate::codec::canonical_hash(&value)?;
     Ok(VmEvidenceManifest {
         decision,
         diagnostics,
@@ -243,7 +243,7 @@ pub(super) fn validate_child_expectations(
 }
 
 pub(super) fn validate_expected_child_receipt(expectation: &NixosVmExpectedChildReceipt) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(&expectation.child_ref)?;
+    crate::codec::validate_content_ref(&expectation.child_ref)?;
     validate_text("expected child receipt class", &expectation.receipt_class)?;
     validate_text("expected child decision", &expectation.decision)?;
     if let Some(node_id) = &expectation.node_id {

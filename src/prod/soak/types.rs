@@ -1,34 +1,34 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const DURABILITY_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_DURABILITY_SCHEMA;
-pub(super) const EVIDENCE_EXPORT_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_EVIDENCE_EXPORT_SCHEMA;
-pub(super) const FAULT_CASE_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_FAULT_CASE_SCHEMA;
-pub(super) const FAULT_MATRIX_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_FAULT_MATRIX_SCHEMA;
-pub(super) const RESOURCE_ENVELOPE_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_RESOURCE_ENVELOPE_SCHEMA;
-pub(super) const RUN_SCHEMA: &str = crate::preserves_rail::PROD_SOAK_RUN_SCHEMA;
+pub(super) const DURABILITY_SCHEMA: &str = crate::codec::PROD_SOAK_DURABILITY_SCHEMA;
+pub(super) const EVIDENCE_EXPORT_SCHEMA: &str = crate::codec::PROD_SOAK_EVIDENCE_EXPORT_SCHEMA;
+pub(super) const FAULT_CASE_SCHEMA: &str = crate::codec::PROD_SOAK_FAULT_CASE_SCHEMA;
+pub(super) const FAULT_MATRIX_SCHEMA: &str = crate::codec::PROD_SOAK_FAULT_MATRIX_SCHEMA;
+pub(super) const RESOURCE_ENVELOPE_SCHEMA: &str = crate::codec::PROD_SOAK_RESOURCE_ENVELOPE_SCHEMA;
+pub(super) const RUN_SCHEMA: &str = crate::codec::PROD_SOAK_RUN_SCHEMA;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) const MAX_REFS: usize = 512;

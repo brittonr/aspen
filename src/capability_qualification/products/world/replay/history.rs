@@ -9,14 +9,14 @@ pub(super) struct Recording {
     pub(super) initial: super::super::runtime::CommittedState,
     pub(super) commits: Vec<crate::world_commit::CanonicalWorldCommit>,
     pub(super) trace: molten_core::world_replay::WorldTransitionTrace,
-    pub(super) inputs: std::collections::BTreeMap<String, crate::runtime::RuntimeStep>,
+    pub(super) inputs: std::collections::BTreeMap<String, crate::engine::RuntimeStep>,
 }
 
 pub(super) fn step_schema_ref() -> String {
     super::super::runtime::reference(STEP_SCHEMA_LABEL)
 }
 
-pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::error::Result<Recording> {
+pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Recording> {
     let mut store = super::super::runtime::commit_store(source)?;
     let initial = super::super::runtime::CommittedState::committed();
     let mut world = initial.clone();
@@ -80,7 +80,7 @@ pub(super) fn record(source: &crate::node_state::DirectoryRoot) -> crate::error:
 /// recorded observation slot exists.
 pub(super) fn boundary(
     trace: &molten_core::world_replay::WorldTransitionTrace,
-) -> crate::error::Result<molten_core::world_replay::WorldReplayObservationBoundary> {
+) -> crate::failures::Result<molten_core::world_replay::WorldReplayObservationBoundary> {
     let adapter_cohort_ref =
         super::super::runtime::reference("aspen qualification runtime-spine replay adapter cohort");
     let protection_profile_ref =
@@ -121,27 +121,25 @@ pub(super) fn boundary(
 
 pub(super) fn inventory_bytes(
     inventory: &molten_core::world_replay::ReplaySourceInventory,
-) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("aspen-replay-source-inventory-v1", vec![
-        crate::preserves_rail::string(&inventory.schema),
-        crate::preserves_rail::string(&inventory.inventory_ref),
-        crate::preserves_rail::string(&inventory.profile_ref),
-        crate::preserves_rail::string(&inventory.adapter_cohort_ref),
-        crate::preserves_rail::string(&inventory.protection_profile_ref),
-        crate::preserves_rail::sequence(
-            inventory.opaque_diagnostic_cohort_ref.iter().map(crate::preserves_rail::string).collect(),
-        ),
-        crate::preserves_rail::sequence(
+) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("aspen-replay-source-inventory-v1", vec![
+        crate::codec::string(&inventory.schema),
+        crate::codec::string(&inventory.inventory_ref),
+        crate::codec::string(&inventory.profile_ref),
+        crate::codec::string(&inventory.adapter_cohort_ref),
+        crate::codec::string(&inventory.protection_profile_ref),
+        crate::codec::sequence(inventory.opaque_diagnostic_cohort_ref.iter().map(crate::codec::string).collect()),
+        crate::codec::sequence(
             inventory
                 .sources
                 .iter()
                 .map(|source| {
-                    crate::preserves_rail::record("source", vec![
-                        crate::preserves_rail::string(&source.source_id),
-                        crate::preserves_rail::string(source.kind.as_str()),
-                        crate::preserves_rail::string(source.handling.as_str()),
-                        crate::preserves_rail::bool_value(source.is_external_mutation),
-                        crate::preserves_rail::bool_value(source.is_sensitive),
+                    crate::codec::record("source", vec![
+                        crate::codec::string(&source.source_id),
+                        crate::codec::string(source.kind.as_str()),
+                        crate::codec::string(source.handling.as_str()),
+                        crate::codec::bool_value(source.is_external_mutation),
+                        crate::codec::bool_value(source.is_sensitive),
                     ])
                 })
                 .collect(),
@@ -151,33 +149,33 @@ pub(super) fn inventory_bytes(
 
 pub(super) fn ledger_bytes(
     ledger: &molten_core::world_replay::ReplayObservationLedger,
-) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("aspen-replay-observation-ledger-v1", vec![
-        crate::preserves_rail::string(&ledger.schema),
-        crate::preserves_rail::string(&ledger.ledger_ref),
-        crate::preserves_rail::string(&ledger.inventory_ref),
-        crate::preserves_rail::string(&ledger.trace_ref),
-        crate::preserves_rail::sequence(ledger.reached_sources.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::sequence(
+) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("aspen-replay-observation-ledger-v1", vec![
+        crate::codec::string(&ledger.schema),
+        crate::codec::string(&ledger.ledger_ref),
+        crate::codec::string(&ledger.inventory_ref),
+        crate::codec::string(&ledger.trace_ref),
+        crate::codec::sequence(ledger.reached_sources.iter().map(crate::codec::string).collect()),
+        crate::codec::sequence(
             ledger
                 .slots
                 .iter()
                 .map(|slot| {
-                    crate::preserves_rail::record("slot", vec![
-                        crate::preserves_rail::u64_value(slot.step_position),
-                        crate::preserves_rail::u64_value(slot.logical_position),
-                        crate::preserves_rail::string(&slot.source_id),
-                        crate::preserves_rail::string(&slot.operation_id),
-                        crate::preserves_rail::string(&slot.request_ref),
+                    crate::codec::record("slot", vec![
+                        crate::codec::u64_value(slot.step_position),
+                        crate::codec::u64_value(slot.logical_position),
+                        crate::codec::string(&slot.source_id),
+                        crate::codec::string(&slot.operation_id),
+                        crate::codec::string(&slot.request_ref),
                     ])
                 })
                 .collect(),
         ),
-        crate::preserves_rail::sequence(
+        crate::codec::sequence(
             ledger
                 .observations
                 .iter()
-                .map(|observation| crate::preserves_rail::string(&observation.observation_ref))
+                .map(|observation| crate::codec::string(&observation.observation_ref))
                 .collect(),
         ),
     ]))

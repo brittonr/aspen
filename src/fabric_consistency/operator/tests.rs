@@ -9,7 +9,7 @@ struct RecordingEffects {
 }
 
 impl ConsistencyOperatorEffects for RecordingEffects {
-    fn apply(&mut self, action: Action, _plan: &PortPlan) -> crate::error::Result<String> {
+    fn apply(&mut self, action: Action, _plan: &PortPlan) -> crate::failures::Result<String> {
         self.calls += 1;
         Ok(test_ref(action.as_str()))
     }
@@ -41,7 +41,7 @@ fn dry_run_preflights_without_effects_and_applied_inspect_calls_once() {
     let applied = execute_action(&inspect, &mut effects).expect("inspect apply");
     assert_eq!(applied.status, ExecutionStatus::Applied);
     assert_eq!(effects.calls, 1);
-    crate::preserves_rail::validate_content_ref(&applied.execution_ref).expect("operator execution ref");
+    crate::codec::validate_content_ref(&applied.execution_ref).expect("operator execution ref");
 }
 
 // r[verify molten.fabric_consistency.operator_readback]
@@ -153,7 +153,7 @@ fn readback_is_bounded_and_rejects_substituted_group_identity() {
     assert_eq!(readback.selected_evidence_refs.len(), MAX_OPERATOR_EVIDENCE_REFS);
     assert!(readback.evidence_truncated);
     assert!(!readback.production_admitted);
-    crate::preserves_rail::validate_content_ref(&readback.readback_ref).expect("operator readback ref");
+    crate::codec::validate_content_ref(&readback.readback_ref).expect("operator readback ref");
 
     let mut substituted = replica;
     substituted.group_binding_ref = test_ref("substituted-group");
@@ -163,8 +163,8 @@ fn readback_is_bounded_and_rejects_substituted_group_identity() {
 }
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-consistency-operator-test-ref", vec![
-        crate::preserves_rail::string(label),
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-operator-test-ref", vec![
+        crate::codec::string(label),
     ]))
     .expect("operator test ref")
 }

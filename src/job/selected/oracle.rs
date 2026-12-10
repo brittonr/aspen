@@ -17,13 +17,9 @@ fn reference_interpreter_agrees_with_real_execution_and_rejections() {
         let result = run(&actual.dag.value, &workspace);
         let result_values = result.output_value.collect_sequence().expect("result");
         let observed =
-            selected_output_values(&crate::preserves_rail::value_to_iovalue(&result_values[0]), "join", "out")
-                .expect("routed");
-        let expected: Vec<_> = expected[&("join".into(), "out".into())]
-            .iter()
-            .copied()
-            .map(crate::preserves_rail::u64_value)
-            .collect();
+            selected_output_values(&crate::codec::value_to_iovalue(&result_values[0]), "join", "out").expect("routed");
+        let expected: Vec<_> =
+            expected[&("join".into(), "out".into())].iter().copied().map(crate::codec::u64_value).collect();
         assert_eq!(observed, expected);
     }
     for change in 0..6 {

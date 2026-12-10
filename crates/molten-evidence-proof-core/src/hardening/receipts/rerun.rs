@@ -1,7 +1,7 @@
 //! Replay smoke gates: a fresh run, its replay and a fresh rerun agree on report, final state,
 //! effect log and (unless declared variant) trace.
 
-use crate::error::*;
+use crate::denial::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
 #[cfg(not(test))]

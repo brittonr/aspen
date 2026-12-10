@@ -1,7 +1,7 @@
 //! Lifecycle inputs and the canonical records and receipts built from them.
 
 use molten_dataspace_core::dataspace::*;
-use molten_dataspace_core::turn::*;
+use molten_dataspace_core::journal::*;
 use molten_preserves_core::model::*;
 
 use super::vocabulary::*;

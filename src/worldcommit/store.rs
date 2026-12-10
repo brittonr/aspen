@@ -17,8 +17,8 @@ use molten_node_host::node_state::Scope;
 
 use super::CanonicalCaptureReceipt;
 use super::PublicationOutcome;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const WORLD_COMMIT_DIRECTORY: &str = "world-commits";
 const WORLD_COMMIT_OBJECT_DIRECTORY: &str = "objects";
@@ -150,9 +150,9 @@ impl WorldImmutableObjectPort for LocalWorldCommitStore {
         root: &WorldRootRef,
         canonical_bytes: &[u8],
     ) -> std::result::Result<(), WorldCommitPortError> {
-        crate::preserves_rail::strict_canonical_decode(canonical_bytes)
+        crate::codec::strict_canonical_decode(canonical_bytes)
             .map_err(|error| WorldCommitPortError::new("root-noncanonical", error.to_string()))?;
-        let observed = crate::preserves_rail::content_ref_from_bytes(canonical_bytes);
+        let observed = crate::codec::content_ref_from_bytes(canonical_bytes);
         if observed != root.as_str() {
             return Err(WorldCommitPortError::new(
                 "root-identity-mismatch",
@@ -169,14 +169,14 @@ impl WorldImmutableObjectPort for LocalWorldCommitStore {
             .objects
             .read(&path, MAX_NODE_STATE_FILE_BYTES)
             .map_err(|error| WorldCommitPortError::new("root-read", error.to_string()))?;
-        let observed = crate::preserves_rail::content_ref_from_bytes(&bytes);
+        let observed = crate::codec::content_ref_from_bytes(&bytes);
         if observed != root.as_str() {
             return Err(WorldCommitPortError::new(
                 "root-readback-mismatch",
                 format!("expected {}, got {observed}", root.as_str()),
             ));
         }
-        crate::preserves_rail::strict_canonical_decode(&bytes)
+        crate::codec::strict_canonical_decode(&bytes)
             .map_err(|error| WorldCommitPortError::new("root-readback-noncanonical", error.to_string()))?;
         Ok(bytes)
     }
@@ -223,14 +223,14 @@ impl WorldCommitPublicationPort for LocalWorldCommitStore {
 }
 
 fn root_path(root: &WorldRootRef) -> std::result::Result<RelativePath, WorldCommitPortError> {
-    let digest = crate::preserves_rail::content_ref_hex(root.as_str())
+    let digest = crate::codec::content_ref_hex(root.as_str())
         .map_err(|error| WorldCommitPortError::new("root-path", error.to_string()))?;
     RelativePath::parse(&format!("{}-{digest}{ROOT_FILE_SUFFIX}", root.kind().as_str()))
         .map_err(|error| WorldCommitPortError::new("root-path", error.to_string()))
 }
 
 fn digest_path(reference: &str, suffix: &str) -> Result<RelativePath> {
-    let digest = crate::preserves_rail::content_ref_hex(reference)?;
+    let digest = crate::codec::content_ref_hex(reference)?;
     RelativePath::parse(&format!("{digest}{suffix}"))
 }
 

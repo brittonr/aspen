@@ -27,7 +27,7 @@ pub fn inspect_node_lifecycle_state(state_root: &std::path::Path) -> NodeLifecyc
 
 pub fn inspect_node_lifecycle_state_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<NodeLifecycleState> {
+) -> crate::failures::Result<NodeLifecycleState> {
     Ok(node_lifecycle_state(&node_lifecycle_files_with_root(root)?))
 }
 
@@ -52,7 +52,7 @@ pub fn node_lifecycle_files(state_root: &std::path::Path) -> NodeLifecycleFiles 
 
 pub fn node_lifecycle_files_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<NodeLifecycleFiles> {
+) -> crate::failures::Result<NodeLifecycleFiles> {
     Ok(NodeLifecycleFiles {
         has_config: root.try_exists(&super::storage::fixed_node_path(super::settings::CONFIG_FILE)?)?,
         has_identity_receipt: root
@@ -105,7 +105,7 @@ pub(super) fn verify_restart_state(
     root: &crate::node_state::DirectoryRoot,
     unclean_restart: super::requests::UncleanRestart,
     classifier_binding_ref: &str,
-) -> crate::error::Result<Option<String>> {
+) -> crate::failures::Result<Option<String>> {
     let startup_path = super::storage::fixed_node_path(super::settings::STARTUP_FILE)?;
     if !root.try_exists(&startup_path)? {
         return Ok(None);
@@ -128,18 +128,18 @@ fn verify_clean_restart(
     root: &crate::node_state::DirectoryRoot,
     startup_path: &crate::node_state::RelativePath,
     shutdown_path: &crate::node_state::RelativePath,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let startup_value = super::storage::read_preserves(root, startup_path)?;
-    let startup = crate::node_runtime::parse_node_startup_receipt(&startup_value)?;
+    let startup = crate::kernel::parse_node_startup_receipt(&startup_value)?;
     if !super::tracking::completed_node_run_is_stopped(root, &startup.receipt_ref)? {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node restart has unresolved current-run shutdown observations",
         ));
     }
-    let shutdown_ref = crate::preserves_rail::canonical_hash(&super::storage::read_preserves(root, shutdown_path)?)?;
+    let shutdown_ref = crate::codec::canonical_hash(&super::storage::read_preserves(root, shutdown_path)?)?;
     let head_refs = vec![startup.receipt_ref.clone()];
     let health_value =
-        crate::node_runtime::node_restart_health_receipt_value(&crate::node_runtime::RestartHealthReceiptValueInput {
+        crate::kernel::node_restart_health_receipt_value(&crate::kernel::RestartHealthReceiptValueInput {
             startup_receipt: &startup,
             shutdown_receipt_ref: Some(&shutdown_ref),
             index_receipt_refs: &super::storage::index_receipt_refs(root)?,
@@ -147,14 +147,14 @@ fn verify_clean_restart(
             open_job_refs: &[],
             diagnostics: &[],
         })?;
-    let health = crate::node_runtime::parse_node_health_receipt(&health_value)?;
+    let health = crate::kernel::parse_node_health_receipt(&health_value)?;
     super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
         &health_value,
     )?;
     if health.decision != "pass" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "node daemon restart recovery denied receipt={}",
             health.receipt_ref
         )));

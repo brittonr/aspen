@@ -10,8 +10,8 @@ fn outputs_execute_and_cache_without_cross_port_leakage() {
     assert_eq!(first.output_value, second.output_value);
     let outputs = second.output_value.collect_sequence().expect("outputs");
     assert_eq!(
-        selected_output_values(&crate::preserves_rail::value_to_iovalue(&outputs[0]), "consumer", "out").expect("left"),
-        vec![crate::preserves_rail::u64_value(2), crate::preserves_rail::u64_value(4)]
+        selected_output_values(&crate::codec::value_to_iovalue(&outputs[0]), "consumer", "out").expect("left"),
+        vec![crate::codec::u64_value(2), crate::codec::u64_value(4)]
     );
     let right = partition_graph("right");
     let changed = run(&right, &workspace);
@@ -57,10 +57,10 @@ fn admission_denies_direction_required_multiplicity_schema_profile_and_signature
                 edges.push(additional);
             }
             _ => {
-                nodes[1].config = crate::preserves_rail::record("selected-stage-v2", vec![
-                    crate::preserves_rail::string("partition-even-u64"),
+                nodes[1].config = crate::codec::record("selected-stage-v2", vec![
+                    crate::codec::string("partition-even-u64"),
                     values(&[]),
-                    crate::preserves_rail::string("blake3:wrong"),
+                    crate::codec::string("blake3:wrong"),
                 ])
             }
         }
@@ -95,12 +95,12 @@ fn shared_diamond_has_one_producer_and_deterministic_fan_in() {
     assert_eq!(result.stage_receipt_refs.len(), 4);
     let outputs = result.output_value.collect_sequence().expect("outputs");
     assert_eq!(
-        selected_output_values(&crate::preserves_rail::value_to_iovalue(&outputs[0]), "join", "out").expect("values"),
+        selected_output_values(&crate::codec::value_to_iovalue(&outputs[0]), "join", "out").expect("values"),
         vec![
-            crate::preserves_rail::u64_value(9),
-            crate::preserves_rail::u64_value(2),
-            crate::preserves_rail::u64_value(9),
-            crate::preserves_rail::u64_value(2)
+            crate::codec::u64_value(9),
+            crate::codec::u64_value(2),
+            crate::codec::u64_value(9),
+            crate::codec::u64_value(2)
         ]
     );
     assert_eq!(outputs.len(), 2, "one data publication and Unit control for the requested root");

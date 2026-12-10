@@ -79,20 +79,20 @@ fn strict_projection_rejects_unknown_payload_and_raw_identity_fields() {
         .collect_simple_record("collaboration-state-v1", None)
         .expect("state record")
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect();
-    fields.push(crate::preserves_rail::string("raw-token-or-resource-bytes"));
-    value = crate::preserves_rail::record("collaboration-state-v1", fields);
+    fields.push(crate::codec::string("raw-token-or-resource-bytes"));
+    value = crate::codec::record("collaboration-state-v1", fields);
     assert!(parse_state(&value).is_err());
     let scope = state.scopes.values().next().expect("scope");
     let mut fields: Vec<_> = space_value(scope)
         .collect_simple_record("collaboration-scope-v1", None)
         .expect("scope record")
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect();
-    fields[2] = crate::preserves_rail::string("did:key:unadmitted-identity-document");
-    assert!(parse_space(&crate::preserves_rail::record("collaboration-scope-v1", fields)).is_err());
+    fields[2] = crate::codec::string("did:key:unadmitted-identity-document");
+    assert!(parse_space(&crate::codec::record("collaboration-scope-v1", fields)).is_err());
 }
 
 // r[verify molten.collaboration_scope.validation]
@@ -150,7 +150,7 @@ fn actual_allowed_audience_is_not_replayable_and_membership_commit_invalidates_i
     let snapshot = authority
         .snapshot(&application, declared_current(&application), &replay)
         .expect("actual read admission");
-    let bytes = crate::preserves_rail::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
+    let bytes = crate::codec::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
     assert_eq!(decode_snapshot(&bytes).expect("closed safe projection"), snapshot);
     assert!(authority.snapshot(&application, declared_current(&application), &replay).is_err());
     let current = declared_current(&application);
@@ -173,7 +173,7 @@ fn bridge_envelope(
     sequence: u64,
     state: Option<crate::system_extension::NativeCallbackValue>,
 ) -> crate::system_extension::DecodedCallbackEnvelope {
-    let reference = |label: &str| crate::preserves_rail::content_ref_from_bytes(label.as_bytes());
+    let reference = |label: &str| crate::codec::content_ref_from_bytes(label.as_bytes());
     let invocation = crate::system_extension::CallbackInvocation {
         callback,
         generation: molten_core::system_extension::Generation::new(1),
@@ -192,7 +192,7 @@ fn bridge_envelope(
 }
 
 fn bridge_context() -> crate::system_extension::CallbackContext {
-    let reference = |label: &str| crate::preserves_rail::content_ref_from_bytes(label.as_bytes());
+    let reference = |label: &str| crate::codec::content_ref_from_bytes(label.as_bytes());
     crate::system_extension::CallbackContext {
         manifest_ref: reference("bridge-manifest"),
         executable_ref: reference("bridge-executable"),
@@ -224,16 +224,16 @@ fn the_first_incarnation_is_zero_and_survives_the_start_callback() {
 #[test]
 fn an_absent_generation_is_still_stale() {
     let mut context = bridge_context();
-    let value = crate::preserves_rail::record("collaboration-native-bridge-v1", vec![
-        crate::preserves_rail::string(SCHEMA),
-        crate::preserves_rail::u64_value(0),
-        crate::preserves_rail::u64_value(0),
-        crate::preserves_rail::u64_value(1),
-        crate::preserves_rail::record("none", Vec::new()),
+    let value = crate::codec::record("collaboration-native-bridge-v1", vec![
+        crate::codec::string(SCHEMA),
+        crate::codec::u64_value(0),
+        crate::codec::u64_value(0),
+        crate::codec::u64_value(1),
+        crate::codec::record("none", Vec::new()),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value).expect("state bytes");
+    let bytes = crate::codec::canonical_bytes(&value).expect("state bytes");
     let state = crate::system_extension::NativeCallbackValue {
-        value_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: crate::codec::content_ref_from_bytes(&bytes),
         bytes,
     };
     context.state_ref = Some(state.value_ref.clone());

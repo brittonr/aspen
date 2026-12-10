@@ -5,7 +5,7 @@ use molten_preserves_core::model::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// The authority, resource, revocation, retention, lifecycle and effect-log evidence a suite
 /// carries.

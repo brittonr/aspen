@@ -18,11 +18,11 @@ pub struct TornMemberRepair {
 pub fn import_artifact_with_root(
     root: &CapabilityLedgerRoot,
     artifact: &preserves::IOValue,
-) -> crate::error::Result<Import> {
+) -> crate::failures::Result<Import> {
     ensure_dirs_with_root(root)?;
-    let artifact_ref = crate::preserves_rail::canonical_hash(artifact)?;
+    let artifact_ref = crate::codec::canonical_hash(artifact)?;
     let artifact_kind = artifact_kind(artifact).to_string();
-    let bytes = crate::preserves_rail::canonical_bytes(artifact)?;
+    let bytes = crate::codec::canonical_bytes(artifact)?;
     let torn_repair = store_content_member(root, &artifact_ref, &bytes)?;
     let receipt_value = import_receipt_value(&artifact_ref, &artifact_kind, torn_repair.as_ref());
     Ok(Import {
@@ -37,12 +37,12 @@ fn store_content_member(
     root: &CapabilityLedgerRoot,
     artifact_ref: &str,
     bytes: &[u8],
-) -> crate::error::Result<Option<TornMemberRepair>> {
+) -> crate::failures::Result<Option<TornMemberRepair>> {
     let path = content_store_path(artifact_ref)?;
     if let Some(kind) = root.root().entry_kind_optional(&path)?
         && kind != crate::local_store::MemberKind::File
     {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "ledger content path for {artifact_ref} must be a regular file, got {kind:?}"
         )));
     }
@@ -58,11 +58,11 @@ fn store_content_member(
     })
 }
 
-fn verify_existing_member(artifact_ref: &str, existing: &[u8]) -> crate::error::Result<()> {
-    let existing_value = crate::preserves_rail::parse_canonical_bytes(existing)?;
-    let existing_ref = crate::preserves_rail::canonical_hash(&existing_value)?;
+fn verify_existing_member(artifact_ref: &str, existing: &[u8]) -> crate::failures::Result<()> {
+    let existing_value = crate::codec::parse_canonical_bytes(existing)?;
+    let existing_ref = crate::codec::canonical_hash(&existing_value)?;
     if existing_ref != artifact_ref {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "ledger content path for {artifact_ref} contains corrupted bytes hashing to {existing_ref}"
         )));
     }
@@ -78,23 +78,19 @@ pub fn import_receipt_value(
     torn_repair: Option<&TornMemberRepair>,
 ) -> preserves::IOValue {
     let mut fields = vec![
-        crate::preserves_rail::string(crate::preserves_rail::EVIDENCE_LEDGER_IMPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("artifact-kind", vec![crate::preserves_rail::string(artifact_kind)]),
-        crate::preserves_rail::record("artifact", vec![crate::preserves_rail::string(artifact_ref)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(import_checks(
-            torn_repair.is_some(),
-        ))]),
+        crate::codec::string(crate::codec::EVIDENCE_LEDGER_IMPORT_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string("pass")]),
+        crate::codec::record("artifact-kind", vec![crate::codec::string(artifact_kind)]),
+        crate::codec::record("artifact", vec![crate::codec::string(artifact_ref)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(import_checks(torn_repair.is_some()))]),
     ];
     if let Some(repair) = torn_repair {
-        fields.push(crate::preserves_rail::record("torn-member-repair", vec![
-            crate::preserves_rail::record("torn-length", vec![crate::preserves_rail::u64_value(repair.torn_len)]),
-            crate::preserves_rail::record("expected-length", vec![crate::preserves_rail::u64_value(
-                repair.expected_len,
-            )]),
+        fields.push(crate::codec::record("torn-member-repair", vec![
+            crate::codec::record("torn-length", vec![crate::codec::u64_value(repair.torn_len)]),
+            crate::codec::record("expected-length", vec![crate::codec::u64_value(repair.expected_len)]),
         ]));
     }
-    crate::preserves_rail::record("ledger-import-receipt-v1", fields)
+    crate::codec::record("ledger-import-receipt-v1", fields)
 }
 
 fn import_checks(has_repaired_torn_member: bool) -> Vec<preserves::IOValue> {
@@ -104,11 +100,6 @@ fn import_checks(has_repaired_torn_member: bool) -> Vec<preserves::IOValue> {
     }
     names
         .into_iter()
-        .map(|name| {
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string(name),
-                crate::preserves_rail::string("pass"),
-            ])
-        })
+        .map(|name| crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string("pass")]))
         .collect()
 }

@@ -8,7 +8,7 @@ pub(super) const LIVE_PROFILE_RELAY_AUTO: &str = "auto";
 
 pub(super) fn validate_live_topology_profile(
     profile: &super::offers::LiveTopologyProfile<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::guards::validate_ingress_ref(profile.profile_ref, "live topology profile ref")?;
     super::storage::validate_node_id(profile.expected_node)?;
     super::storage::validate_node_id(profile.expected_peer)?;
@@ -17,11 +17,11 @@ pub(super) fn validate_live_topology_profile(
         super::storage::validate_node_id(endpoint)?;
     }
     if profile.allowed_alpns.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("live topology profile allowed ALPNs must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("live topology profile allowed ALPNs must not be empty"));
     }
     for alpn in profile.allowed_alpns {
         if alpn.trim().is_empty() {
-            return Err(crate::error::Failure::invalid_harness("live topology profile ALPN must not be empty"));
+            return Err(crate::failures::Failure::invalid_harness("live topology profile ALPN must not be empty"));
         }
     }
     super::guards::validate_ingress_refs(profile.ticket_refs, "live topology profile ticket ref")?;
@@ -29,20 +29,20 @@ pub(super) fn validate_live_topology_profile(
     if let Some(role) = profile.role
         && role.trim().is_empty()
     {
-        return Err(crate::error::Failure::invalid_harness("live topology profile role must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("live topology profile role must not be empty"));
     }
     Ok(())
 }
 
 pub(super) fn validate_live_transport_profile_shape(
     profile: &super::offers::LiveTransportProfile<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::guards::validate_ingress_ref(profile.profile_ref, "live transport profile ref")?;
     if !matches!(
         profile.relay_preference,
         LIVE_PROFILE_RELAY_DIRECT | LIVE_PROFILE_RELAY_RELAY | LIVE_PROFILE_RELAY_AUTO
     ) {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "live transport profile relay preference {} is not supported",
             profile.relay_preference
         )));
@@ -52,7 +52,7 @@ pub(super) fn validate_live_transport_profile_shape(
 
 pub fn preflight_live_profiles(
     input: &super::offers::ControlLiveSendInput<'_>,
-) -> crate::error::Result<super::offers::LiveProfilePreflight> {
+) -> crate::failures::Result<super::offers::LiveProfilePreflight> {
     let ticket = super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let envelope = super::vetting::send_envelope(input, &ticket)?;
     live_send_profile_preflight(super::offers::LiveProfilePreflightInput {
@@ -64,7 +64,7 @@ pub fn preflight_live_profiles(
 
 pub(super) fn live_send_profile_preflight(
     input: super::offers::LiveProfilePreflightInput<'_>,
-) -> crate::error::Result<super::offers::LiveProfilePreflight> {
+) -> crate::failures::Result<super::offers::LiveProfilePreflight> {
     let mut diagnostics = Vec::with_capacity(super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
     if let Some(profile) = input.send.topology_profile {
         validate_live_topology_profile(profile)?;

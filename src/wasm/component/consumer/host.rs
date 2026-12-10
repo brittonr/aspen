@@ -175,7 +175,7 @@ impl Replay {
         let request = super::super::decode_host_request(bytes)?;
         if effect.entry.sequence != request.sequence()
             || effect.entry.request_ref != request.request_ref()
-            || effect.entry.response_ref != crate::preserves_rail::content_ref_from_bytes(&effect.response_bytes)
+            || effect.entry.response_ref != crate::codec::content_ref_from_bytes(&effect.response_bytes)
             || effect.entry.effect_kind != "blob-get"
             || effect.entry.run_identity_ref != self.scope.run_ref
             || effect.entry.handler_profile_ref != self.scope.handler_profile_ref

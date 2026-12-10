@@ -2,13 +2,13 @@
 
 use super::*;
 
-type Failure = crate::error::Failure;
-type NamePointerInput<'a> = molten_catalog_upgrades_core::upgrades::NamePointerInput<'a>;
+type Failure = crate::failures::Failure;
+type NamePointerInput<'a> = molten_catalog_upgrades_core::migrations::NamePointerInput<'a>;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type Result<T, E = Failure> = std::result::Result<T, E>;
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
-const MAX_UPGRADE_TASKS: u64 = molten_catalog_upgrades_core::upgrades::MAX_UPGRADE_TASKS;
+const MAX_UPGRADE_TASKS: u64 = molten_catalog_upgrades_core::migrations::MAX_UPGRADE_TASKS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpgradeSessionCreated {
@@ -26,19 +26,19 @@ pub(super) fn issue_receipt(root: &UpgradeStore, receipt_value: &PackedValue) ->
 pub fn create_session(root: &UpgradeStore, plan_value: &IoValue) -> Result<UpgradeSessionCreated> {
     shelf::ensure_dirs(root)?;
     let plan = values::parse_upgrade_plan(plan_value)?;
-    molten_catalog_upgrades_core::upgrades::admit_session(&plan)?;
+    molten_catalog_upgrades_core::migrations::admit_session(&plan)?;
     shelf::publish_plan(root, &plan.plan_ref, plan_value)?;
-    let receipt = issue_receipt(root, &molten_catalog_upgrades_core::upgrades::session_receipt_value(&plan)?)?;
+    let receipt = issue_receipt(root, &molten_catalog_upgrades_core::migrations::session_receipt_value(&plan)?)?;
     Ok(UpgradeSessionCreated { plan, receipt })
 }
 
 pub fn set_name_pointer(root: &UpgradeStore, name: &str, artifact_ref: &str) -> Result<UpgradeReceipt> {
     shelf::ensure_dirs(root)?;
-    molten_catalog_upgrades_core::upgrades::validate_name_pointer_target(name, artifact_ref)?;
+    molten_catalog_upgrades_core::migrations::validate_name_pointer_target(name, artifact_ref)?;
     let previous = read_name_pointer(root, name)?.map(|pointer| pointer.artifact_ref);
-    let receipt_value = molten_catalog_upgrades_core::upgrades::name_pointer_receipt_value(artifact_ref)?;
+    let receipt_value = molten_catalog_upgrades_core::migrations::name_pointer_receipt_value(artifact_ref)?;
     let receipt = values::issued_receipt(&receipt_value)?;
-    let pointer = molten_catalog_upgrades_core::upgrades::name_pointer_value(&NamePointerInput {
+    let pointer = molten_catalog_upgrades_core::migrations::name_pointer_value(&NamePointerInput {
         name,
         pointer_kind: "name",
         artifact_ref,
@@ -61,7 +61,7 @@ pub fn read_name_pointer(root: &UpgradeStore, name: &str) -> Result<Option<NameP
 }
 
 pub(super) fn read_plan(root: &UpgradeStore, plan_ref: &str) -> Result<UpgradePlan> {
-    molten_catalog_upgrades_core::upgrades::validate_ref(plan_ref, "upgrade plan ref")?;
+    molten_catalog_upgrades_core::migrations::validate_ref(plan_ref, "upgrade plan ref")?;
     values::parse_upgrade_plan(&shelf::read_store_preserves(root, &shelf::plan_path(plan_ref)?)?)
 }
 
@@ -103,10 +103,11 @@ pub fn rollback_task(root: &UpgradeStore, plan_ref: &str, task_id: &str) -> Resu
     shelf::ensure_dirs(root)?;
     let plan = read_plan(root, plan_ref)?;
     let task = plan.task(task_id)?;
-    let reversal = molten_catalog_upgrades_core::upgrades::rollback_decision(&plan.plan_ref, task)?;
+    let reversal = molten_catalog_upgrades_core::migrations::rollback_decision(&plan.plan_ref, task)?;
     if let Some(pointer) = &reversal.pointer {
         shelf::publish_pointer(root, &task.subject, &values::io(pointer)?)?;
     }
-    let receipt_value = molten_catalog_upgrades_core::upgrades::rollback_receipt_value(&plan, task, &reversal.outcome)?;
+    let receipt_value =
+        molten_catalog_upgrades_core::migrations::rollback_receipt_value(&plan, task, &reversal.outcome)?;
     issue_receipt(root, &receipt_value)
 }

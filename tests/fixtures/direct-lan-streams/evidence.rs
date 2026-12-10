@@ -1,14 +1,14 @@
 fn reference(label: &str) -> molten::fabric::FabricPortResult<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("direct-stream-test-input-v1", vec![
-        molten::preserves_rail::string(label),
+    molten::codec::canonical_hash(&molten::codec::record("direct-stream-test-input-v1", vec![
+        molten::codec::string(label),
     ])).map_err(molten::fabric::FabricPortError::from)
 }
 
 fn canonical_output(path: &std::path::Path, evidence: &molten::fabric_transport::direct::Evidence) -> TestResult {
-    let bytes = molten::preserves_rail::canonical_bytes(&evidence.value)?;
-    let parsed = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
+    let bytes = molten::codec::canonical_bytes(&evidence.value)?;
+    let parsed = molten::codec::parse_canonical_bytes(&bytes)?;
     assert_eq!(parsed, evidence.value);
-    assert_eq!(molten::preserves_rail::canonical_hash(&parsed)?, evidence.evidence_ref);
+    assert_eq!(molten::codec::canonical_hash(&parsed)?, evidence.evidence_ref);
     std::fs::write(path, bytes)?;
     Ok(())
 }
@@ -42,19 +42,19 @@ fn retain_evidence(root: &std::path::Path, case: &str, output: Option<&std::path
         if bytes.len() as u64 > MAX_ARTIFACT_BYTES {
             return Err("native stream evidence exceeded retention bound".into());
         }
-        let value = molten::preserves_rail::parse_canonical_bytes(&bytes)?;
+        let value = molten::codec::parse_canonical_bytes(&bytes)?;
         std::fs::write(target.join(name), &bytes)?;
         std::fs::set_permissions(target.join(name), std::fs::Permissions::from_mode(0o600))?;
-        artifacts.push(molten::preserves_rail::record("artifact", vec![
-            molten::preserves_rail::string(name),
-            molten::preserves_rail::string(molten::preserves_rail::canonical_hash(&value)?),
+        artifacts.push(molten::codec::record("artifact", vec![
+            molten::codec::string(name),
+            molten::codec::string(molten::codec::canonical_hash(&value)?),
         ]));
     }
-    let index = molten::preserves_rail::record("fabric-direct-stream-retained-index-v1", vec![
-        molten::preserves_rail::string(case),
-        molten::preserves_rail::sequence(artifacts),
-        molten::preserves_rail::string(claim),
+    let index = molten::codec::record("fabric-direct-stream-retained-index-v1", vec![
+        molten::codec::string(case),
+        molten::codec::sequence(artifacts),
+        molten::codec::string(claim),
     ]);
-    std::fs::write(target.join("artifact-index.preserves"), molten::preserves_rail::canonical_bytes(&index)?)?;
+    std::fs::write(target.join("artifact-index.preserves"), molten::codec::canonical_bytes(&index)?)?;
     Ok(())
 }

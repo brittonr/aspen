@@ -10,7 +10,7 @@ pub(super) fn name_pointer_value(input: &NamePointerValueInput<'_>) -> Result<Io
     validate_refs(input.policy_refs, "artifact pointer policy ref")?;
     validate_ref(input.receipt_ref, "artifact pointer receipt ref")?;
     Ok(record("artifact-name-pointer-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_NAME_POINTER_SCHEMA),
+        string(crate::codec::ARTIFACT_NAME_POINTER_SCHEMA),
         record("kind", vec![string(input.pointer_kind)]),
         record("name", vec![string(input.name)]),
         record("artifact", vec![string(input.artifact_ref)]),
@@ -25,7 +25,7 @@ pub(super) fn parse_name_pointer_value(value: &IoValue) -> Result<ArtifactNamePo
     let fields = value
         .collect_simple_record("artifact-name-pointer-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-name-pointer-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::ARTIFACT_NAME_POINTER_SCHEMA, "artifact name pointer")?;
+    require_schema(&fields[0], crate::codec::ARTIFACT_NAME_POINTER_SCHEMA, "artifact name pointer")?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "names-are-metadata", "artifact name pointer")?;
     Ok(ArtifactNamePointer {
@@ -71,7 +71,7 @@ pub(super) fn closure_value(roots: &[String], closure_refs: &[String], missing_r
     validate_refs(closure_refs, "artifact closure ref")?;
     validate_refs(missing_refs, "artifact closure missing ref")?;
     Ok(record("artifact-closure-v1", vec![
-        string(crate::preserves_rail::ARTIFACT_CLOSURE_SCHEMA),
+        string(crate::codec::ARTIFACT_CLOSURE_SCHEMA),
         refs_record("roots", &sorted_unique(roots)),
         refs_record("closure", closure_refs),
         refs_record("missing", missing_refs),

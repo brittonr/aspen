@@ -9,7 +9,7 @@ pub(super) async fn leader(
     node: &mut super::Node,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::publish(run_directory, &node.node_id, "ready")?;
     complete_rebuild(node, run_directory, deadline).await?;
     super::election_timeout(node).await?;
@@ -72,7 +72,7 @@ pub(super) async fn follower(
     node: &mut super::Node,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::publish(run_directory, &node.node_id, "ready")?;
     complete_rebuild(node, run_directory, deadline).await?;
     let is_lagging = node.node_id == super::super::fixture::NODE_C;
@@ -100,7 +100,7 @@ fn advances_commit(event: &crate::fabric_consistency::raft::ReplicaEvent) -> boo
     } if !entries.is_empty() || *leader_commit > crate::fabric_consistency::raft::INITIAL_COMMIT_INDEX)
 }
 
-fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) -> crate::error::Result<()> {
+fn checkpoint_if_requested(node: &super::Node, run_directory: &std::path::Path) -> crate::failures::Result<()> {
     let output = super::super::receipt::node_file(run_directory, &node.node_id, "checkpoint");
     let state = node.service.state();
     if !run_directory.join(super::super::receipt::CHECKPOINT_FILE).is_file()
@@ -121,7 +121,7 @@ async fn complete_rebuild(
     node: &mut super::Node,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::await_value(&run_directory.join(super::super::receipt::START_FILE), deadline).await?;
     super::election_timeout(node).await?;
     for _turn in 0..super::PHASE_TURNS {

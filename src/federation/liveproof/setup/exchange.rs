@@ -10,13 +10,13 @@ pub fn publish(
     role: &str,
     listener: &crate::fabric_transport::cross_process::Listener,
     key: &crate::fabric_crypto_identity::ResolvedProductionKey,
-) -> crate::error::Result<()> {
-    let value = crate::preserves_rail::record("federation-live-handoff-v1", vec![
+) -> crate::failures::Result<()> {
+    let value = crate::codec::record("federation-live-handoff-v1", vec![
         listener.handoff().value.clone(),
-        crate::preserves_rail::string(&key.public_key),
-        crate::preserves_rail::string(&key.handle.handle.public_key_ref),
-        crate::preserves_rail::u64_value(key.handle.handle.generation),
-        crate::preserves_rail::u64_value(u64::from(std::process::id())),
+        crate::codec::string(&key.public_key),
+        crate::codec::string(&key.handle.handle.public_key_ref),
+        crate::codec::u64_value(key.handle.handle.generation),
+        crate::codec::u64_value(u64::from(std::process::id())),
     ]);
     publish_value(scope, &format!("{role}-handoff.preserves"), &value)
 }
@@ -24,17 +24,17 @@ pub fn publish_value(
     scope: &crate::node_state::Scope,
     leaf: &str,
     value: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::dagports::persist(scope, leaf, value)?;
     scope.write(&crate::node_state::RelativePath::parse(&format!("{leaf}.ready"))?, b"ready")
 }
-pub fn wait(scope: &crate::node_state::Scope, leaf: &str) -> crate::error::Result<preserves::IOValue> {
+pub fn wait(scope: &crate::node_state::Scope, leaf: &str) -> crate::failures::Result<preserves::IOValue> {
     let path = crate::node_state::RelativePath::parse(leaf)?;
     let ready = crate::node_state::RelativePath::parse(&format!("{leaf}.ready"))?;
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(super::transport::TIMEOUT)?;
     loop {
         if scope.try_exists(&ready)? {
-            return crate::preserves_rail::parse_canonical_bytes(&scope.read(&path, super::transport::LIMIT)?);
+            return crate::codec::parse_canonical_bytes(&scope.read(&path, super::transport::LIMIT)?);
         }
         if deadline.is_expired()? {
             return Err(super::super::invalid("fixture public handoff timed out"));
@@ -42,15 +42,13 @@ pub fn wait(scope: &crate::node_state::Scope, leaf: &str) -> crate::error::Resul
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
-pub fn handoff(scope: &crate::node_state::Scope, role: &str) -> crate::error::Result<Handoff> {
+pub fn handoff(scope: &crate::node_state::Scope, role: &str) -> crate::failures::Result<Handoff> {
     let value = wait(scope, &format!("{role}-handoff.preserves"))?;
     let fields = value
         .collect_simple_record("federation-live-handoff-v1", Some(5))
         .ok_or_else(|| super::super::invalid("invalid fixture public handoff"))?;
     Ok(Handoff {
-        endpoint: crate::fabric_transport::cross_process::parse_endpoint(&crate::preserves_rail::value_to_iovalue(
-            &fields[0],
-        ))?,
+        endpoint: crate::fabric_transport::cross_process::parse_endpoint(&crate::codec::value_to_iovalue(&fields[0]))?,
         public_key: fields[1].as_string().ok_or_else(|| super::super::invalid("missing public key"))?.into_owned(),
         signer_ref: fields[2].as_string().ok_or_else(|| super::super::invalid("missing signer ref"))?.into_owned(),
         generation: fields[3]

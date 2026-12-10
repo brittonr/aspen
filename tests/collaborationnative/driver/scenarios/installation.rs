@@ -28,9 +28,9 @@ fn installed_native_effect_rejects_a_mismatched_configuration() -> crate::produc
     let original = fixture.effects.clone();
     let original_ref = molten::node_service_host::effects::config::reference(&original)?;
     // A distinct installation identity: canonical content of a fresh record, not the admitted one.
-    let installation_ref = molten::preserves_rail::canonical_hash(&molten::preserves_rail::record(
+    let installation_ref = molten::codec::canonical_hash(&molten::codec::record(
         "collaboration-native-mismatched-installation-v1",
-        vec![molten::preserves_rail::string(&original_ref)],
+        vec![molten::codec::string(&original_ref)],
     ))?;
     let mut mismatched = original.clone();
     let binding = mismatched.bindings.first_mut().ok_or("admitted effect binding missing")?;
@@ -50,20 +50,19 @@ fn installed_native_effect_rejects_a_mismatched_configuration() -> crate::produc
         return Err("mismatched installation published hosting readiness".into());
     }
     let exit = refused_exit(&mut node)?;
-    let absence = molten::preserves_rail::sequence(vec![
+    let absence = molten::codec::sequence(vec![
         namespace_absent(fixture, "scope-application", &fixture.runtime.scope_store.storage_namespace)?,
         namespace_absent(fixture, "raft", &fixture.runtime.raft_store.storage_namespace)?,
     ]);
-    let observation =
-        molten::preserves_rail::record("collaboration-native-mismatched-installation-observation-v1", vec![
-            molten::preserves_rail::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
-            molten::preserves_rail::u64_value(0),
-            molten::preserves_rail::string(&original_ref),
-            molten::preserves_rail::string(&mismatched_ref),
-            molten::preserves_rail::u64_value(exit),
-            absence,
-            molten::preserves_rail::string("mismatched-config-refusal-is-not-a-callback-route-or-completion-proof"),
-        ]);
+    let observation = molten::codec::record("collaboration-native-mismatched-installation-observation-v1", vec![
+        molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
+        molten::codec::u64_value(0),
+        molten::codec::string(&original_ref),
+        molten::codec::string(&mismatched_ref),
+        molten::codec::u64_value(exit),
+        absence,
+        molten::codec::string("mismatched-config-refusal-is-not-a-callback-route-or-completion-proof"),
+    ]);
     eprintln!(
         "mismatched installation observations={}",
         crate::driver::scenarios::retain(&observation, evidence.as_ref())?
@@ -103,18 +102,17 @@ fn installed_native_effect_startup_failure_publishes_no_readiness() -> crate::pr
         return Err("denied worker startup published hosting readiness".into());
     }
     let exit = refused_exit(&mut node)?;
-    let absence = molten::preserves_rail::sequence(vec![
+    let absence = molten::codec::sequence(vec![
         namespace_absent(fixture, "scope-application", &fixture.runtime.scope_store.storage_namespace)?,
         native_journal(fixture)?,
     ]);
-    let observation =
-        molten::preserves_rail::record("collaboration-native-worker-startup-failure-observation-v1", vec![
-            molten::preserves_rail::u64_value(0),
-            molten::preserves_rail::string(SCOPE_TRUST),
-            molten::preserves_rail::u64_value(exit),
-            absence,
-            molten::preserves_rail::string("startup-denial-is-not-a-route-or-completion-observation"),
-        ]);
+    let observation = molten::codec::record("collaboration-native-worker-startup-failure-observation-v1", vec![
+        molten::codec::u64_value(0),
+        molten::codec::string(SCOPE_TRUST),
+        molten::codec::u64_value(exit),
+        absence,
+        molten::codec::string("startup-denial-is-not-a-route-or-completion-observation"),
+    ]);
     eprintln!(
         "worker startup failure observations={}",
         crate::driver::scenarios::retain(&observation, evidence.as_ref())?
@@ -154,10 +152,10 @@ fn namespace_absent(
     if ledger.root().entry_kind_optional(&molten::local_store::Locator::parse(namespace)?)?.is_some() {
         return Err(format!("refused native startup created its {role} namespace").into());
     }
-    Ok(molten::preserves_rail::record("capability-namespace-observation-v1", vec![
-        molten::preserves_rail::string(role),
-        molten::preserves_rail::string(namespace),
-        molten::preserves_rail::string("absent"),
+    Ok(molten::codec::record("capability-namespace-observation-v1", vec![
+        molten::codec::string(role),
+        molten::codec::string(namespace),
+        molten::codec::string("absent"),
     ]))
 }
 
@@ -198,10 +196,10 @@ fn native_journal(fixture: &crate::producer::Node) -> crate::producer::Result<pr
 }
 
 fn journal_record(namespace: &str, namespace_state: &str, journal_state: &str) -> preserves::IOValue {
-    molten::preserves_rail::record("collaboration-native-journal-observation-v1", vec![
-        molten::preserves_rail::string(namespace),
-        molten::preserves_rail::string(namespace_state),
-        molten::preserves_rail::string(journal_state),
-        molten::preserves_rail::string("completed-effects-absent"),
+    molten::codec::record("collaboration-native-journal-observation-v1", vec![
+        molten::codec::string(namespace),
+        molten::codec::string(namespace_state),
+        molten::codec::string(journal_state),
+        molten::codec::string("completed-effects-absent"),
     ])
 }

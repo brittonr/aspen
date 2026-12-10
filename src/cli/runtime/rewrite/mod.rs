@@ -15,6 +15,6 @@ mod ops;
 
 pub(crate) type RewriteCommand = command::Command;
 
-pub(crate) fn run_rewrite_command(command: RewriteCommand) -> molten::error::Result<()> {
+pub(crate) fn run_rewrite_command(command: RewriteCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

@@ -58,24 +58,24 @@ pub struct StatusReadback {
 
 // r[impl molten.crypto_identity.adapter_contract]
 // r[impl molten.crypto_identity.fixture_profile_boundary]
-pub fn profile(profile: &CryptoAdapterProfile) -> crate::error::Result<Profile> {
+pub fn profile(profile: &CryptoAdapterProfile) -> crate::failures::Result<Profile> {
     let issues = validate_crypto_profile(profile);
     if !issues.is_empty() {
         return Err(validation_error("crypto adapter profile", &issues));
     }
-    let value = crate::preserves_rail::record(CRYPTO_PROFILE_RECORD, vec![
-        crate::preserves_rail::string(CRYPTO_ADAPTER_PROFILE_SCHEMA),
-        field("profile-id", crate::preserves_rail::string(&profile.profile_id)),
-        field("declared-profile-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("class", crate::preserves_rail::string(profile.class.as_str())),
-        field("algorithm", crate::preserves_rail::string(profile.algorithm.as_str())),
+    let value = crate::codec::record(CRYPTO_PROFILE_RECORD, vec![
+        crate::codec::string(CRYPTO_ADAPTER_PROFILE_SCHEMA),
+        field("profile-id", crate::codec::string(&profile.profile_id)),
+        field("declared-profile-ref", crate::codec::string(&profile.profile_ref)),
+        field("class", crate::codec::string(profile.class.as_str())),
+        field("algorithm", crate::codec::string(profile.algorithm.as_str())),
         field("backend-classes", strings_value(profile.backend_classes.iter().map(|backend| backend.as_str()))),
         field("allowed-purposes", strings_value(profile.allowed_purposes.iter().map(|purpose| purpose.as_str()))),
         field("entropy-profile-ref", optional_string(profile.entropy_profile_ref.as_deref())),
-        field("domain-version", crate::preserves_rail::string(&profile.domain_version)),
-        field("allow-key-sharing", crate::preserves_rail::bool_value(profile.allow_key_sharing)),
+        field("domain-version", crate::codec::string(&profile.domain_version)),
+        field("allow-key-sharing", crate::codec::bool_value(profile.allow_key_sharing)),
         field("sharing-policy-ref", optional_string(profile.sharing_policy_ref.as_deref())),
-        field("max-signature-bytes", crate::preserves_rail::u64_value(profile.max_signature_bytes)),
+        field("max-signature-bytes", crate::codec::u64_value(profile.max_signature_bytes)),
         field("non-claims", strings_value(profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "opaque-key-handles-only",
@@ -84,7 +84,7 @@ pub fn profile(profile: &CryptoAdapterProfile) -> crate::error::Result<Profile> 
             "fixture-production-boundary-explicit",
         ]),
     ]);
-    let admission_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let admission_ref = crate::codec::canonical_hash(&value)?;
     Ok(Profile {
         profile: profile.clone(),
         admission_ref,
@@ -94,22 +94,22 @@ pub fn profile(profile: &CryptoAdapterProfile) -> crate::error::Result<Profile> 
 
 // r[impl molten.crypto_identity.canonical_signature_binding]
 // r[impl molten.crypto_identity.purpose_domain_separation]
-pub fn signature_domain(profile: &Profile, domain: &SignatureDomain) -> crate::error::Result<DomainEnvelope> {
+pub fn signature_domain(profile: &Profile, domain: &SignatureDomain) -> crate::failures::Result<DomainEnvelope> {
     let issues = validate_signature_domain(&profile.profile, domain);
     if !issues.is_empty() {
         return Err(validation_error("signature domain", &issues));
     }
-    let value = crate::preserves_rail::record(SIGNATURE_DOMAIN_RECORD, vec![
-        crate::preserves_rail::string(SIGNATURE_DOMAIN_SCHEMA),
-        field("profile-admission-ref", crate::preserves_rail::string(&profile.admission_ref)),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile.profile_ref)),
-        field("domain-id", crate::preserves_rail::string(&domain.domain_id)),
-        field("domain-version", crate::preserves_rail::string(&domain.domain_version)),
-        field("purpose", crate::preserves_rail::string(domain.purpose.as_str())),
-        field("payload-schema", crate::preserves_rail::string(&domain.payload_schema)),
-        field("canonical-payload-ref", crate::preserves_rail::string(&domain.payload_ref)),
-        field("signer-public-ref", crate::preserves_rail::string(&domain.signer_public_ref)),
-        field("verifier-context-ref", crate::preserves_rail::string(&domain.verifier_context_ref)),
+    let value = crate::codec::record(SIGNATURE_DOMAIN_RECORD, vec![
+        crate::codec::string(SIGNATURE_DOMAIN_SCHEMA),
+        field("profile-admission-ref", crate::codec::string(&profile.admission_ref)),
+        field("profile-ref", crate::codec::string(&profile.profile.profile_ref)),
+        field("domain-id", crate::codec::string(&domain.domain_id)),
+        field("domain-version", crate::codec::string(&domain.domain_version)),
+        field("purpose", crate::codec::string(domain.purpose.as_str())),
+        field("payload-schema", crate::codec::string(&domain.payload_schema)),
+        field("canonical-payload-ref", crate::codec::string(&domain.payload_ref)),
+        field("signer-public-ref", crate::codec::string(&domain.signer_public_ref)),
+        field("verifier-context-ref", crate::codec::string(&domain.verifier_context_ref)),
         checks(&[
             "canonical-preserves-ref-bound",
             "rust-layout-excluded",
@@ -117,8 +117,8 @@ pub fn signature_domain(profile: &Profile, domain: &SignatureDomain) -> crate::e
             "transport-frame-excluded",
         ]),
     ]);
-    let domain_ref = crate::preserves_rail::canonical_hash(&value)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let domain_ref = crate::codec::canonical_hash(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(DomainEnvelope {
         domain: domain.clone(),
         domain_ref,
@@ -139,7 +139,7 @@ pub struct KeyHandleInput<'a> {
 }
 
 // r[impl molten.crypto_identity.adapter_contract]
-pub fn key_handle(input: KeyHandleInput<'_>) -> crate::error::Result<KeyHandle> {
+pub fn key_handle(input: KeyHandleInput<'_>) -> crate::failures::Result<KeyHandle> {
     let KeyHandleInput {
         profile,
         purpose,
@@ -150,19 +150,19 @@ pub fn key_handle(input: KeyHandleInput<'_>) -> crate::error::Result<KeyHandle> 
         currentness,
         currentness_evidence_ref,
     } = input;
-    let value = crate::preserves_rail::record(CRYPTO_HANDLE_RECORD, vec![
-        crate::preserves_rail::string(OPAQUE_KEY_HANDLE_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&profile.profile.profile_ref)),
-        field("purpose", crate::preserves_rail::string(purpose.as_str())),
-        field("generation", crate::preserves_rail::u64_value(generation)),
-        field("public-key-ref", crate::preserves_rail::string(public_key_ref)),
-        field("backend-class", crate::preserves_rail::string(backend_class.as_str())),
-        field("backend-ref", crate::preserves_rail::string(backend_ref)),
-        field("currentness", crate::preserves_rail::string(currentness.as_str())),
-        field("currentness-evidence-ref", crate::preserves_rail::string(currentness_evidence_ref)),
+    let value = crate::codec::record(CRYPTO_HANDLE_RECORD, vec![
+        crate::codec::string(OPAQUE_KEY_HANDLE_SCHEMA),
+        field("profile-ref", crate::codec::string(&profile.profile.profile_ref)),
+        field("purpose", crate::codec::string(purpose.as_str())),
+        field("generation", crate::codec::u64_value(generation)),
+        field("public-key-ref", crate::codec::string(public_key_ref)),
+        field("backend-class", crate::codec::string(backend_class.as_str())),
+        field("backend-ref", crate::codec::string(backend_ref)),
+        field("currentness", crate::codec::string(currentness.as_str())),
+        field("currentness-evidence-ref", crate::codec::string(currentness_evidence_ref)),
         checks(&["opaque-handle", "private-material-excluded", "generation-fenced"]),
     ]);
-    let handle_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let handle_ref = crate::codec::canonical_hash(&value)?;
     let handle = OpaqueKeyHandle {
         schema: OPAQUE_KEY_HANDLE_SCHEMA.to_string(),
         handle_ref,
@@ -204,13 +204,13 @@ pub fn signature_outcome(
     plan: &SignPlan,
     domain: &DomainEnvelope,
     signature: Vec<u8>,
-) -> crate::error::Result<SignatureOutcome> {
+) -> crate::failures::Result<SignatureOutcome> {
     let signature_bytes = u64::try_from(signature.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("signature length does not fit u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("signature length does not fit u64"))?;
     if signature_bytes == 0 || signature_bytes > profile.profile.max_signature_bytes {
-        return Err(crate::error::Failure::invalid_harness("signature length exceeds admitted profile"));
+        return Err(crate::failures::Failure::invalid_harness("signature length exceeds admitted profile"));
     }
-    let signature_ref = crate::preserves_rail::content_ref_from_bytes(&signature);
+    let signature_ref = crate::codec::content_ref_from_bytes(&signature);
     let metadata = SignatureMetadata {
         profile_ref: profile.profile.profile_ref.clone(),
         algorithm: profile.profile.algorithm,
@@ -224,7 +224,7 @@ pub fn signature_outcome(
         signature_bytes,
     };
     let value = signature_value(&metadata, &signature);
-    let outcome_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let outcome_ref = crate::codec::canonical_hash(&value)?;
     Ok(SignatureOutcome {
         metadata,
         signature,
@@ -234,18 +234,18 @@ pub fn signature_outcome(
 }
 
 pub(crate) fn signature_value(metadata: &SignatureMetadata, signature: &[u8]) -> preserves::IOValue {
-    crate::preserves_rail::record(SIGNATURE_OUTCOME_RECORD, vec![
-        crate::preserves_rail::string(CRYPTO_OUTCOME_SCHEMA),
-        field("profile-ref", crate::preserves_rail::string(&metadata.profile_ref)),
-        field("algorithm", crate::preserves_rail::string(metadata.algorithm.as_str())),
-        field("purpose", crate::preserves_rail::string(metadata.purpose.as_str())),
-        field("generation", crate::preserves_rail::u64_value(metadata.generation)),
-        field("signer-public-ref", crate::preserves_rail::string(&metadata.signer_public_ref)),
-        field("domain-ref", crate::preserves_rail::string(&metadata.domain_ref)),
-        field("payload-ref", crate::preserves_rail::string(&metadata.payload_ref)),
-        field("verifier-context-ref", crate::preserves_rail::string(&metadata.verifier_context_ref)),
-        field("signature-ref", crate::preserves_rail::string(&metadata.signature_ref)),
-        field("signature-bytes", crate::preserves_rail::u64_value(metadata.signature_bytes)),
+    crate::codec::record(SIGNATURE_OUTCOME_RECORD, vec![
+        crate::codec::string(CRYPTO_OUTCOME_SCHEMA),
+        field("profile-ref", crate::codec::string(&metadata.profile_ref)),
+        field("algorithm", crate::codec::string(metadata.algorithm.as_str())),
+        field("purpose", crate::codec::string(metadata.purpose.as_str())),
+        field("generation", crate::codec::u64_value(metadata.generation)),
+        field("signer-public-ref", crate::codec::string(&metadata.signer_public_ref)),
+        field("domain-ref", crate::codec::string(&metadata.domain_ref)),
+        field("payload-ref", crate::codec::string(&metadata.payload_ref)),
+        field("verifier-context-ref", crate::codec::string(&metadata.verifier_context_ref)),
+        field("signature-ref", crate::codec::string(&metadata.signature_ref)),
+        field("signature-bytes", crate::codec::u64_value(metadata.signature_bytes)),
         field("signature", bytes_value(signature)),
         checks(&[
             "ed25519-signature-public",
@@ -256,14 +256,14 @@ pub(crate) fn signature_value(metadata: &SignatureMetadata, signature: &[u8]) ->
 }
 
 // r[impl molten.crypto_identity.canonical_signature_binding]
-pub fn verification_outcome(decision: VerificationDecision) -> crate::error::Result<VerificationOutcome> {
-    let value = crate::preserves_rail::record(VERIFICATION_OUTCOME_RECORD, vec![
-        crate::preserves_rail::string(CRYPTO_OUTCOME_SCHEMA),
-        field("decision", crate::preserves_rail::string(decision.kind.as_str())),
-        field("profile-ref", crate::preserves_rail::string(&decision.profile_ref)),
-        field("purpose", crate::preserves_rail::string(decision.purpose.as_str())),
-        field("payload-ref", crate::preserves_rail::string(&decision.payload_ref)),
-        field("signature-ref", crate::preserves_rail::string(&decision.signature_ref)),
+pub fn verification_outcome(decision: VerificationDecision) -> crate::failures::Result<VerificationOutcome> {
+    let value = crate::codec::record(VERIFICATION_OUTCOME_RECORD, vec![
+        crate::codec::string(CRYPTO_OUTCOME_SCHEMA),
+        field("decision", crate::codec::string(decision.kind.as_str())),
+        field("profile-ref", crate::codec::string(&decision.profile_ref)),
+        field("purpose", crate::codec::string(decision.purpose.as_str())),
+        field("payload-ref", crate::codec::string(&decision.payload_ref)),
+        field("signature-ref", crate::codec::string(&decision.signature_ref)),
         field("issues", strings_value(decision.issues.iter().map(|issue| issue_label(issue)))),
         checks(&[
             "cryptographic-outcome-supplied",
@@ -271,7 +271,7 @@ pub fn verification_outcome(decision: VerificationDecision) -> crate::error::Res
             "verification-grants-no-authority",
         ]),
     ]);
-    let outcome_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let outcome_ref = crate::codec::canonical_hash(&value)?;
     Ok(VerificationOutcome {
         decision,
         outcome_ref,

@@ -1,19 +1,19 @@
 use super::*;
 
 /// The harness trace values of runtime events, in order.
-pub(super) fn event_values(events: &[crate::runtime::RuntimeEvent]) -> Result<Vec<preserves::IOValue>> {
+pub(super) fn event_values(events: &[crate::engine::RuntimeEvent]) -> Result<Vec<preserves::IOValue>> {
     events.iter().map(super::super::schema::event_value).collect()
 }
 
 /// The trace value of a kernel predicate receipt.
 pub(super) fn predicate_receipt_value(value: &molten_preserves_core::model::PackedValue) -> Result<preserves::IOValue> {
-    crate::preserves_rail::iovalue_from_packed(value)
+    crate::codec::iovalue_from_packed(value)
 }
 
 pub(super) fn step_predicate_receipts(
     step: &super::super::core::CoreStep,
-    before: &crate::runtime::RuntimeSnapshot,
-    after: &crate::runtime::RuntimeSnapshot,
+    before: &crate::engine::RuntimeSnapshot,
+    after: &crate::engine::RuntimeSnapshot,
 ) -> Result<Vec<preserves::IOValue>> {
     match step {
         super::super::core::CoreStep::Observe { actor, pattern } => {
@@ -22,12 +22,12 @@ pub(super) fn step_predicate_receipts(
                 pattern: pattern.clone(),
                 facet: None,
             };
-            let receipt = crate::runtime::evaluate_observe_initial_delivery(before, &observer)?.receipt;
+            let receipt = crate::engine::evaluate_observe_initial_delivery(before, &observer)?.receipt;
             Ok(vec![predicate_receipt_value(&receipt.value)?])
         }
         super::super::core::CoreStep::Assert { value, .. } | super::super::core::CoreStep::Retract { value, .. } => {
             let live_owners = after.assertions.iter().map(|assertion| assertion.actor.clone()).collect();
-            let receipt = crate::runtime::evaluate_assertion_visibility(after, value, &live_owners).receipt;
+            let receipt = crate::engine::evaluate_assertion_visibility(after, value, &live_owners).receipt;
             Ok(vec![predicate_receipt_value(&receipt.value)?])
         }
         super::super::core::CoreStep::Send { .. }
@@ -67,8 +67,8 @@ pub(super) fn replay_effect_events(
         ));
     };
     let request_value = super::super::schema::event_value(&request)?;
-    let request_hash = crate::preserves_rail::canonical_hash(&request_value)?;
-    let recorded_request_hash = crate::preserves_rail::canonical_hash(&entry.request)?;
+    let request_hash = crate::codec::canonical_hash(&request_value)?;
+    let recorded_request_hash = crate::codec::canonical_hash(&entry.request)?;
     if request_hash != recorded_request_hash {
         return Err(divergence(
             "effect-request",
@@ -94,8 +94,8 @@ pub(super) fn replay_effect_events(
 
     let response = state.apply_recorded_effect_response(&request, response_value)?;
     let response_value = super::super::schema::event_value(&response)?;
-    let response_hash = crate::preserves_rail::canonical_hash(&response_value)?;
-    let recorded_response_hash = crate::preserves_rail::canonical_hash(&entry.response)?;
+    let response_hash = crate::codec::canonical_hash(&response_value)?;
+    let recorded_response_hash = crate::codec::canonical_hash(&entry.response)?;
     if response_hash != recorded_response_hash {
         return Err(divergence(
             "effect-response",
@@ -128,27 +128,27 @@ pub(super) fn with_time_random_handler_receipt(
             "deterministic {effect} handler expected request and response events at step {step_index}"
         )));
     }
-    let request_ref = crate::preserves_rail::canonical_hash(&events[0])?;
-    let response_ref = crate::preserves_rail::canonical_hash(&events[1])?;
-    let handler_binding = crate::preserves_rail::record("time-random-handler-binding-v1", vec![
-        crate::preserves_rail::string("local-deterministic"),
-        crate::preserves_rail::string(effect),
-        crate::preserves_rail::string(actor),
-        crate::preserves_rail::u64_value(step_index),
+    let request_ref = crate::codec::canonical_hash(&events[0])?;
+    let response_ref = crate::codec::canonical_hash(&events[1])?;
+    let handler_binding = crate::codec::record("time-random-handler-binding-v1", vec![
+        crate::codec::string("local-deterministic"),
+        crate::codec::string(effect),
+        crate::codec::string(actor),
+        crate::codec::u64_value(step_index),
     ]);
-    let handler_binding_ref = crate::preserves_rail::canonical_hash(&handler_binding)?;
-    let receipt = crate::preserves_rail::record("time-random-handler-receipt-v1", vec![
-        crate::preserves_rail::string("molten.effects.time-random-handler.v1"),
-        crate::preserves_rail::record("profile", vec![crate::preserves_rail::string("local-deterministic")]),
-        crate::preserves_rail::record("effect", vec![crate::preserves_rail::string(effect)]),
-        crate::preserves_rail::record("actor", vec![crate::preserves_rail::string(actor)]),
-        crate::preserves_rail::record("request-ref", vec![crate::preserves_rail::string(&request_ref)]),
-        crate::preserves_rail::record("handler-binding-ref", vec![crate::preserves_rail::string(&handler_binding_ref)]),
-        crate::preserves_rail::record("response-ref", vec![crate::preserves_rail::string(&response_ref)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::record("check", vec![
-            crate::preserves_rail::string("deny-by-default-bypassed-only-by-local-test-handler"),
-            crate::preserves_rail::string("pass"),
+    let handler_binding_ref = crate::codec::canonical_hash(&handler_binding)?;
+    let receipt = crate::codec::record("time-random-handler-receipt-v1", vec![
+        crate::codec::string("molten.effects.time-random-handler.v1"),
+        crate::codec::record("profile", vec![crate::codec::string("local-deterministic")]),
+        crate::codec::record("effect", vec![crate::codec::string(effect)]),
+        crate::codec::record("actor", vec![crate::codec::string(actor)]),
+        crate::codec::record("request-ref", vec![crate::codec::string(&request_ref)]),
+        crate::codec::record("handler-binding-ref", vec![crate::codec::string(&handler_binding_ref)]),
+        crate::codec::record("response-ref", vec![crate::codec::string(&response_ref)]),
+        crate::codec::record("decision", vec![crate::codec::string("pass")]),
+        crate::codec::record("checks", vec![crate::codec::record("check", vec![
+            crate::codec::string("deny-by-default-bypassed-only-by-local-test-handler"),
+            crate::codec::string("pass"),
         ])]),
     ]);
     Ok(vec![events[0].clone(), receipt, events[1].clone()])

@@ -36,10 +36,10 @@ pub struct VerificationInput<'a> {
 pub fn sign_record(
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     input: &SigningInput<'_>,
-) -> crate::error::Result<SignedRecord> {
+) -> crate::failures::Result<SignedRecord> {
     production(input.profile)?;
     if input.expires_at < input.issued_at {
-        return Err(crate::error::Failure::invalid_harness("federation signature freshness interval reversed"));
+        return Err(crate::failures::Failure::invalid_harness("federation signature freshness interval reversed"));
     }
     let value =
         signed_payload(input.purpose, input.handle.generation, input.issued_at, input.expires_at, input.payload);
@@ -61,7 +61,7 @@ pub fn verify_record(
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     record: &SignedRecord,
     input: &VerificationInput<'_>,
-) -> crate::error::Result<crate::fabric_crypto_identity::VerificationOutcome> {
+) -> crate::failures::Result<crate::fabric_crypto_identity::VerificationOutcome> {
     production(input.profile)?;
     if record.purpose != input.purpose
         || record.generation != input.generation
@@ -70,7 +70,7 @@ pub fn verify_record(
         || record.expires_at < record.issued_at
         || input.now - record.issued_at > input.max_age
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "federation record purpose, generation or freshness denied",
         ));
     }
@@ -87,11 +87,11 @@ pub fn verify_record(
     Ok(outcome)
 }
 
-fn production(profile: &crate::fabric_crypto_identity::Profile) -> crate::error::Result<()> {
+fn production(profile: &crate::fabric_crypto_identity::Profile) -> crate::failures::Result<()> {
     if profile.profile.class != crate::fabric_crypto_identity::CryptoProfileClass::Production
         || profile.profile.algorithm != crate::fabric_crypto_identity::CryptoAlgorithm::Ed25519Iroh
     {
-        return Err(crate::error::Failure::invalid_harness("live federation requires admitted production Ed25519"));
+        return Err(crate::failures::Failure::invalid_harness("live federation requires admitted production Ed25519"));
     }
     Ok(())
 }
@@ -103,11 +103,11 @@ pub(super) fn signed_payload(
     expires_at: u64,
     payload: &preserves::IOValue,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("federation-signed-record-v1", vec![
-        crate::preserves_rail::string(purpose.domain()),
-        crate::preserves_rail::u64_value(generation),
-        crate::preserves_rail::u64_value(issued_at),
-        crate::preserves_rail::u64_value(expires_at),
+    crate::codec::record("federation-signed-record-v1", vec![
+        crate::codec::string(purpose.domain()),
+        crate::codec::u64_value(generation),
+        crate::codec::u64_value(issued_at),
+        crate::codec::u64_value(expires_at),
         payload.clone(),
     ])
 }
@@ -118,14 +118,14 @@ pub(super) fn payload_domain(
     value: &preserves::IOValue,
     signer: &str,
     context: &str,
-) -> crate::error::Result<crate::fabric_crypto_identity::DomainEnvelope> {
+) -> crate::failures::Result<crate::fabric_crypto_identity::DomainEnvelope> {
     crate::fabric_crypto_identity::signature_domain(profile, &crate::fabric_crypto_identity::SignatureDomain {
         schema: crate::fabric_crypto_identity::SIGNATURE_DOMAIN_SCHEMA.to_string(),
         domain_id: purpose.domain().to_string(),
         domain_version: profile.profile.domain_version.clone(),
         purpose: crate::fabric_crypto_identity::KeyPurpose::FederationOrigin,
         payload_schema: purpose.domain().to_string(),
-        payload_ref: crate::preserves_rail::canonical_hash(value)?,
+        payload_ref: crate::codec::canonical_hash(value)?,
         signer_public_ref: signer.to_string(),
         verifier_context_ref: context.to_string(),
     })

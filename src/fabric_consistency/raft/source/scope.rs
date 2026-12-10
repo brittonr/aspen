@@ -57,12 +57,12 @@ pub struct CohortMembership<'a> {
 }
 
 /// Parse a declaration and compute its canonical ref.
-pub fn parse_declaration(document: &serde_json::Value) -> crate::error::Result<EnvironmentDeclaration> {
+pub fn parse_declaration(document: &serde_json::Value) -> crate::failures::Result<EnvironmentDeclaration> {
     let canonical = canonical_json(document)?;
     let bytes = serde_json::to_vec(&canonical).map_err(|error| denied(&error.to_string()))?;
     let mut declaration: EnvironmentDeclaration =
         serde_json::from_value(canonical).map_err(|error| denied(&error.to_string()))?;
-    declaration.declaration_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    declaration.declaration_ref = crate::codec::content_ref_from_bytes(&bytes);
     let is_live_engine = declaration.algorithm_profile == super::super::LIVE_RAFT_ALGORITHM_PROFILE
         && declaration.implementation_id == super::super::LIVE_RAFT_IMPLEMENTATION_PROFILE;
     let node_ids = declaration
@@ -108,7 +108,7 @@ enum Step<'a> {
 
 /// Sorted-key JSON with integer numbers only, so the shell and `jq -cS` agree byte for byte. An
 /// explicit work stack replaces recursion; the declaration's size bounds both stacks.
-fn canonical_json(value: &serde_json::Value) -> crate::error::Result<serde_json::Value> {
+fn canonical_json(value: &serde_json::Value) -> crate::failures::Result<serde_json::Value> {
     let mut steps = vec![Step::Visit(value)];
     let mut built: Vec<serde_json::Value> = Vec::new();
     while let Some(step) = steps.pop() {
@@ -148,7 +148,7 @@ const MAX_DECLARATION_VALUES: usize = 65_536;
 impl EnvironmentDeclaration {
     /// The node, its binds, and the whole cohort must be exactly the declared hosts.
     // r[impl molten.fabric_consistency.production_admission_consumers]
-    pub fn admit_membership(&self, cohort: &CohortMembership<'_>) -> crate::error::Result<()> {
+    pub fn admit_membership(&self, cohort: &CohortMembership<'_>) -> crate::failures::Result<()> {
         let declared = self.hosts.iter().map(|host| host.node_id.as_str()).collect::<std::collections::BTreeSet<_>>();
         let voters = cohort.voters.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
         let endpoints = cohort.public_endpoints.keys().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
@@ -176,6 +176,6 @@ impl EnvironmentDeclaration {
     }
 }
 
-fn denied(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("production environment declaration denied: {message}"))
+fn denied(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("production environment declaration denied: {message}"))
 }

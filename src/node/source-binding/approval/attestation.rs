@@ -37,7 +37,7 @@ pub struct AttestationVerification {
     pub verification_value: preserves::IOValue,
 }
 
-pub fn verify_source_attestation(input: &AttestationInput) -> crate::error::Result<AttestationVerification> {
+pub fn verify_source_attestation(input: &AttestationInput) -> crate::failures::Result<AttestationVerification> {
     if !input.nix.is_absolute() {
         return Err(super::invalid("the attestation verifier needs an absolute Nix executable"));
     }
@@ -54,7 +54,7 @@ pub(super) fn verify_with(
     runtime_path: &std::path::Path,
     attestation_path: &std::path::Path,
     rebuild: bool,
-) -> crate::error::Result<AttestationVerification> {
+) -> crate::failures::Result<AttestationVerification> {
     let runtime = store.open(runtime_path)?;
     let attestation = store.open(attestation_path)?;
     let (binding, binding_ref, profile) = super::admission::read_retained(&runtime)?;
@@ -84,32 +84,32 @@ pub(super) fn verify_with(
     } else {
         "not-rebuilt"
     };
-    let value = crate::preserves_rail::record("node-source-attestation-verification-v1", vec![
-        crate::preserves_rail::string(&binding.producer_profile),
-        crate::preserves_rail::string(&binding_ref),
-        crate::preserves_rail::string(&binding.provenance_ref),
-        crate::preserves_rail::string(&binding.executable_ref),
-        crate::preserves_rail::string(&manifest.derivation_ref),
-        crate::preserves_rail::string(rebuilt),
-        crate::preserves_rail::string("approval-evidence-only-no-startup-or-production-authority"),
+    let value = crate::codec::record("node-source-attestation-verification-v1", vec![
+        crate::codec::string(&binding.producer_profile),
+        crate::codec::string(&binding_ref),
+        crate::codec::string(&binding.provenance_ref),
+        crate::codec::string(&binding.executable_ref),
+        crate::codec::string(&manifest.derivation_ref),
+        crate::codec::string(rebuilt),
+        crate::codec::string("approval-evidence-only-no-startup-or-production-authority"),
     ]);
     Ok(AttestationVerification {
         binding_ref,
         provenance_ref: binding.provenance_ref,
-        verification_ref: crate::preserves_rail::canonical_hash(&value)?,
+        verification_ref: crate::codec::canonical_hash(&value)?,
         verification_value: value,
     })
 }
 
 fn read_manifest(
     attestation: &cap_std::fs::Dir,
-) -> crate::error::Result<molten_core::startup_binding::attestation::Manifest> {
+) -> crate::failures::Result<molten_core::startup_binding::attestation::Manifest> {
     let bytes = super::measure::read(attestation, MANIFEST_FILE, MANIFEST_MAX_BYTES)?;
     serde_json::from_slice(&bytes).map_err(|error| super::invalid(format!("attestation manifest: {error}")))
 }
 
-fn content_ref(root: &cap_std::fs::Dir, name: &str, maximum: u64) -> crate::error::Result<String> {
-    Ok(crate::preserves_rail::content_ref_from_bytes(&super::measure::read(root, name, maximum)?))
+fn content_ref(root: &cap_std::fs::Dir, name: &str, maximum: u64) -> crate::failures::Result<String> {
+    Ok(crate::codec::content_ref_from_bytes(&super::measure::read(root, name, maximum)?))
 }
 
 /// The runtime output's `bin/molten` and the attested candidate's `bin/molten` are the bytes the
@@ -118,7 +118,7 @@ fn require_executable(
     store: &dyn Store,
     runtime: &cap_std::fs::Dir,
     manifest: &molten_core::startup_binding::attestation::Manifest,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let candidate = store.open(std::path::Path::new(&manifest.candidate))?;
     for (label, output) in [("runtime", runtime), ("candidate", &candidate)] {
         if super::measure::selected_executable_ref(output)? != manifest.executable_ref {

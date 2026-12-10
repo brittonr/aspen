@@ -12,7 +12,7 @@ pub struct CandidateBundleExportInput<'a, Root: ?Sized = std::path::Path> {
 
 pub fn export_candidate_bundle(
     input: CandidateBundleExportInput<'_>,
-) -> crate::error::Result<molten_retention_core::review::manifest::CandidateBundle> {
+) -> crate::failures::Result<molten_retention_core::review::manifest::CandidateBundle> {
     let retention_root = super::super::stockroom::open_capability_retention_root(input.root)?;
     let bundle_root = crate::local_store::ArtifactStoreRoot::open(input.out)?;
     export_candidate_bundle_with_roots(&retention_root, &bundle_root, input.explain_value, input.profile)
@@ -23,7 +23,7 @@ pub fn export_candidate_bundle_with_roots(
     bundle_root: &crate::local_store::ArtifactStoreRoot,
     explain_value: &dyn super::super::bridge::ArtifactValue,
     profile: molten_retention_core::review::disclosure::CandidateBundleExportProfile,
-) -> crate::error::Result<molten_retention_core::review::manifest::CandidateBundle> {
+) -> crate::failures::Result<molten_retention_core::review::manifest::CandidateBundle> {
     let explain = molten_retention_core::review::survey::parse_candidate_explain(&explain_value.packed()?)?;
     bundle_root.root().create_dir_all(&super::layout::bundle_path("artifacts")?)?;
     super::layout::write_value(bundle_root, &super::layout::bundle_path("explain.preserves")?, &explain.value)?;
@@ -50,7 +50,7 @@ fn profile_disclosure(
     bundle_root: &crate::local_store::ArtifactStoreRoot,
     profile: molten_retention_core::review::disclosure::CandidateBundleExportProfile,
     bundle: &molten_retention_core::review::manifest::CandidateBundle,
-) -> crate::error::Result<molten_retention_core::review::disclosure::CandidateBundleProfile> {
+) -> crate::failures::Result<molten_retention_core::review::disclosure::CandidateBundleProfile> {
     let mut scan = molten_retention_core::review::disclosure::ExportScan::start(profile, bundle)?;
     if !scan.scans_members() {
         return Ok(scan.finish()?);
@@ -73,7 +73,7 @@ fn profile_disclosure(
 fn write_redacted_view(
     bundle_root: &crate::local_store::ArtifactStoreRoot,
     bundle: &molten_retention_core::review::manifest::CandidateBundle,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut markers = Vec::new();
     for (file, path) in [("bundle.preserves", "/bundle"), ("explain.preserves", "/explain")] {
         let value = super::layout::read_value(bundle_root, &super::layout::bundle_path(file)?)?;

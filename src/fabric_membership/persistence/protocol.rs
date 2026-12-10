@@ -3,10 +3,10 @@ use super::*;
 pub(super) fn role_key(
     assignment: &crate::fabric_membership::RoleAssignment,
 ) -> crate::fabric::FabricPortResult<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-assignment-role-slot-v1", vec![
-        crate::preserves_rail::string(&assignment.extension_id),
-        crate::preserves_rail::string(&assignment.service_id),
-        crate::preserves_rail::string(&assignment.role_id),
+    crate::codec::canonical_hash(&crate::codec::record("fabric-assignment-role-slot-v1", vec![
+        crate::codec::string(&assignment.extension_id),
+        crate::codec::string(&assignment.service_id),
+        crate::codec::string(&assignment.role_id),
     ]))
     .map_err(crate::fabric::FabricPortError::from)
 }

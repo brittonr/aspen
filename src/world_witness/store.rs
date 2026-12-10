@@ -19,7 +19,7 @@ pub struct Database<'a> {
 }
 
 impl<'a> Database<'a> {
-    pub fn new(heads: &'a mut crate::world_head::LocalWorldHeadStore) -> crate::error::Result<Self> {
+    pub fn new(heads: &'a mut crate::world_head::LocalWorldHeadStore) -> crate::failures::Result<Self> {
         let write = heads.database().begin_write().map_err(failure)?;
         for definition in [
             HIGHEST,
@@ -37,7 +37,10 @@ impl<'a> Database<'a> {
     }
 
     // r[impl molten.world_witness.finalization]
-    pub fn stage(&mut self, stage: &super::Stage) -> crate::error::Result<crate::world_head::WorldHeadMutationOutcome> {
+    pub fn stage(
+        &mut self,
+        stage: &super::Stage,
+    ) -> crate::failures::Result<crate::world_head::WorldHeadMutationOutcome> {
         stage.validate()?;
         let write = self.heads.database().begin_write().map_err(failure)?;
         if read::head(&write, stage.staged.transition.after.branch_id.as_str())? != stage.staged.transition.before {
@@ -80,6 +83,6 @@ pub struct FinalizeInput<'a> {
     pub claim: &'a crate::world_head::CanonicalWorldHeadClaim,
 }
 
-pub(crate) fn failure(error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("world witness store: {error}"))
+pub(crate) fn failure(error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("world witness store: {error}"))
 }

@@ -48,7 +48,7 @@ struct ProductionReport {
 fn production_report(
     root: &crate::node_state::DirectoryRoot,
     source_binding_ref: &str,
-) -> crate::error::Result<ProductionReport> {
+) -> crate::failures::Result<ProductionReport> {
     if let Some(pinned) =
         crate::fabric_consistency::raft::source::PinnedProductionAdmission::load_pinned(root, source_binding_ref)?
     {
@@ -64,7 +64,7 @@ fn production_report(
     })
 }
 
-pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
+pub fn verify(input: Input<'_>) -> crate::failures::Result<Verified> {
     let grant = super::authority::load(input.root)?;
     validate_descriptor(&grant, &input)?;
     let before = current::read(input.root, input.health_path)?;
@@ -116,7 +116,7 @@ pub fn verify(input: Input<'_>) -> crate::error::Result<Verified> {
     })
 }
 
-fn validate_descriptor(grant: &super::authority::VerifiedGrant, input: &Input<'_>) -> crate::error::Result<()> {
+fn validate_descriptor(grant: &super::authority::VerifiedGrant, input: &Input<'_>) -> crate::failures::Result<()> {
     let descriptor = input.descriptor;
     if descriptor.schema != "molten.coordination-endpoint.v1"
         || descriptor.node_id != input.node_id
@@ -140,7 +140,7 @@ fn validate_descriptor(grant: &super::authority::VerifiedGrant, input: &Input<'_
 fn probe(
     descriptor: &EndpointProof,
     challenge: &super::authority::Challenge,
-) -> crate::error::Result<super::authority::SignedProbe> {
+) -> crate::failures::Result<super::authority::SignedProbe> {
     let request = super::protocol::Request {
         schema: super::protocol::SCHEMA.into(),
         phase: super::protocol::Phase::Probe,
@@ -159,6 +159,6 @@ fn probe(
     serde_json::from_value(response.value).map_err(|error| denied(format!("invalid signed probe: {error}")))
 }
 
-fn denied(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn denied(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

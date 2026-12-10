@@ -218,12 +218,12 @@ impl DiagnosticLog {
         self.values
     }
 
-    fn push(&mut self, diagnostic: impl Into<String>) -> crate::error::Result<()> {
+    fn push(&mut self, diagnostic: impl Into<String>) -> crate::failures::Result<()> {
         let next = self
             .values
             .len()
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("diagnostic count overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("diagnostic count overflow"))?;
         validate_bounded_value_count(next, MAX_DIAGNOSTICS, "diagnostic")?;
         self.values.push(diagnostic.into());
         Ok(())
@@ -231,21 +231,21 @@ impl DiagnosticLog {
 }
 
 pub(super) trait DiagnosticSink {
-    fn push_bounded(&mut self, diagnostic: String) -> crate::error::Result<()>;
+    fn push_bounded(&mut self, diagnostic: String) -> crate::failures::Result<()>;
 }
 
 impl DiagnosticSink for DiagnosticLog {
-    fn push_bounded(&mut self, diagnostic: String) -> crate::error::Result<()> {
+    fn push_bounded(&mut self, diagnostic: String) -> crate::failures::Result<()> {
         self.push(diagnostic)
     }
 }
 
 impl DiagnosticSink for Vec<String> {
-    fn push_bounded(&mut self, diagnostic: String) -> crate::error::Result<()> {
+    fn push_bounded(&mut self, diagnostic: String) -> crate::failures::Result<()> {
         let next = self
             .len()
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("diagnostic count overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("diagnostic count overflow"))?;
         validate_bounded_value_count(next, MAX_DIAGNOSTICS, "diagnostic")?;
         self.push(diagnostic);
         Ok(())

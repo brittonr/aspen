@@ -2,33 +2,33 @@ use super::*;
 
 pub(super) type Map<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type Path = std::path::Path;
 pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) mod fs {

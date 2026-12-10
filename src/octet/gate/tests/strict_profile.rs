@@ -47,7 +47,7 @@ pub(super) fn octet_metadata_hash_changes_when_effective_input_changes() {
 }
 
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 #[test]
@@ -106,7 +106,7 @@ pub(super) fn source_gate_validation_accepts_clean_strict_receipt() {
 
     assert_eq!(validation.decision, "pass");
     assert!(to_text(&validation.value).expect("validation text").contains("octet-source-gate-validation-v1"));
-    assert_eq!(crate::ledger::artifact_kind(&validation.value), "octet-source-gate-validation");
+    assert_eq!(crate::journal::artifact_kind(&validation.value), "octet-source-gate-validation");
 }
 
 // r[verify molten.octet_source_gate_receipt_validation.spec.unqualified_fixture_denied]

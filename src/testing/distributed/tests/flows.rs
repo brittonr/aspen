@@ -196,7 +196,7 @@ pub(super) fn composite_suite_cases() -> Vec<CompositeFaultCase> {
 fn composite_fault_suite_accepts_named_positive_and_negative_regressions() {
     // r[verify molten.testing.distributed_simulation.composite_fault_regression_suite]
     let suite = evaluate_composite_fault_suite(&composite_suite_cases()).expect("composite suite");
-    let rendered = crate::preserves_rail::to_text(&suite.value).expect("render composite suite");
+    let rendered = crate::codec::to_text(&suite.value).expect("render composite suite");
 
     assert_eq!(suite.decision, PASS_DECISION);
     assert_eq!(suite.case_refs.len(), composite_suite_cases().len());

@@ -33,52 +33,45 @@ pub(super) struct LiveTransportReceiptValueInput<'a> {
 
 pub(super) fn live_listener_receipt_value(
     input: &ListenerReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
-    Ok(crate::preserves_rail::record("node-control-live-listener-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("startup", vec![crate::preserves_rail::string(input.startup_receipt_ref)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(input.node_id)]),
-        crate::preserves_rail::record("logical-endpoint", vec![crate::preserves_rail::string(
-            input.logical_endpoint_id,
+    Ok(crate::codec::record("node-control-live-listener-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("startup", vec![crate::codec::string(input.startup_receipt_ref)]),
+        crate::codec::record("node", vec![crate::codec::string(input.node_id)]),
+        crate::codec::record("logical-endpoint", vec![crate::codec::string(input.logical_endpoint_id)]),
+        crate::codec::record("bound-endpoint", vec![crate::codec::string(input.bound_endpoint_id)]),
+        crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
+        crate::codec::record("max-events", vec![crate::codec::string(input.max_events.to_string())]),
+        crate::codec::record("observed-events", vec![crate::codec::string(input.observed_events.to_string())]),
+        crate::codec::record("transport-receipts", vec![crate::codec::sequence(
+            input.transport_receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("bound-endpoint", vec![crate::preserves_rail::string(input.bound_endpoint_id)]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(input.topic)]),
-        crate::preserves_rail::record("max-events", vec![crate::preserves_rail::string(input.max_events.to_string())]),
-        crate::preserves_rail::record("observed-events", vec![crate::preserves_rail::string(
-            input.observed_events.to_string(),
+        crate::codec::record("neighbor-events", vec![crate::codec::sequence(
+            input.neighbor_events.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("transport-receipts", vec![crate::preserves_rail::sequence(
-            input.transport_receipt_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("service-run", vec![crate::codec::string(input.service_receipt_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("neighbor-events", vec![crate::preserves_rail::sequence(
-            input.neighbor_events.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("service-run", vec![crate::preserves_rail::string(input.service_receipt_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("live-iroh-listener"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("live-iroh-listener"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("receive-before-drain"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("receive-before-drain"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("session-evidence-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("session-evidence-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bounded-listener"),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("durable-inbox-boundary"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![crate::codec::string("bounded-listener"), crate::codec::string("pass")]),
+            crate::codec::record("check", vec![
+                crate::codec::string("durable-inbox-boundary"),
+                crate::codec::string("pass"),
             ]),
         ])]),
         super::tuning::live_profile_ref_records(None, None),
@@ -88,46 +81,39 @@ pub(super) fn live_listener_receipt_value(
 
 pub(super) fn live_transport_receipt_value(
     input: &LiveTransportReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
     let has_peer_bootstrap = !input.envelope.peer_bootstrap_refs.is_empty();
-    Ok(crate::preserves_rail::record("node-control-live-transport-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(input.operation)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("transport", vec![crate::preserves_rail::string(
-            super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+    Ok(crate::codec::record("node-control-live-transport-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
+        crate::codec::record("operation", vec![crate::codec::string(input.operation)]),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("transport", vec![crate::codec::string(super::settings::LIVE_CONTROL_INGRESS_TRANSPORT)]),
+        crate::codec::record("topic", vec![crate::codec::string(&input.envelope.topic)]),
+        crate::codec::record("node", vec![crate::codec::string(input.node_id)]),
+        crate::codec::record("delivered-from", vec![super::fields::optional_string(input.delivered_from)]),
+        crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
+        crate::codec::record("ingress-receipt", vec![super::fields::optional_string(input.ingress_receipt_ref)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(&input.envelope.topic)]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(input.node_id)]),
-        crate::preserves_rail::record("delivered-from", vec![super::fields::optional_string(input.delivered_from)]),
-        crate::preserves_rail::record("envelope", vec![crate::preserves_rail::string(&input.envelope.envelope_ref)]),
-        crate::preserves_rail::record("ingress-receipt", vec![super::fields::optional_string(
-            input.ingress_receipt_ref,
-        )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("canonical-envelope-ref"),
-                crate::preserves_rail::string("pass"),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("canonical-envelope-ref"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("live-iroh-gossip"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![crate::codec::string("live-iroh-gossip"), crate::codec::string("pass")]),
+            crate::codec::record("check", vec![
+                crate::codec::string("peer-bootstrap-before-enqueue"),
+                crate::codec::string(if has_peer_bootstrap { "pass" } else { "fail" }),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("peer-bootstrap-before-enqueue"),
-                crate::preserves_rail::string(if has_peer_bootstrap { "pass" } else { "fail" }),
+            crate::codec::record("check", vec![
+                crate::codec::string("transport-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("transport-is-not-authority"),
-                crate::preserves_rail::string("pass"),
-            ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("durable-inbox-boundary"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("durable-inbox-boundary"),
+                crate::codec::string("pass"),
             ]),
         ])]),
         super::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),

@@ -14,7 +14,7 @@ fn foreign_lock_root(label: &str, node_id: &str) -> std::path::PathBuf {
 }
 
 fn receipt_text(served: &super::super::outcomes::ControlServe) -> String {
-    crate::preserves_rail::to_text(&served.service_receipt_value).expect("service receipt text")
+    crate::codec::to_text(&served.service_receipt_value).expect("service receipt text")
 }
 
 fn assert_denied_after(served: &super::super::outcomes::ControlServe, ticks: u64) {

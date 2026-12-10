@@ -88,7 +88,7 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for MeshWire 
         Box::pin(async { Ok(()) })
     }
 
-    fn receive_frame(&mut self) -> crate::error::Result<Option<Frame>> {
+    fn receive_frame(&mut self) -> crate::failures::Result<Option<Frame>> {
         Ok(self.queues.borrow_mut().get_mut(&self.id).and_then(std::collections::VecDeque::pop_front))
     }
 }

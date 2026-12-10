@@ -27,11 +27,11 @@ pub(super) fn assert_ack_pass(
     assert_eq!(ack_import.decision, "pass");
     assert!(ack_import.imported_refs.iter().any(|reference| reference == &ack_export.ack.ack_ref));
     assert_eq!(
-        crate::ledger::artifact_kind(&ack_import.receipt_value),
+        crate::journal::artifact_kind(&ack_import.receipt_value),
         "node-control-live-workflow-bundle-ack-import-receipt"
     );
     assert!(
-        crate::preserves_rail::to_text(&ack_import.receipt_value)
+        crate::codec::to_text(&ack_import.receipt_value)
             .expect("ack import text")
             .contains("ack-import-is-not-authority")
     );
@@ -80,14 +80,14 @@ fn assert_ack_export_pass(
     .expect("ack export");
     assert_eq!(ack_export.decision, "pass");
     assert_eq!(ack_export.receiver_decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&ack_export.ack.ack_value), "node-control-live-workflow-bundle-ack");
+    assert_eq!(crate::journal::artifact_kind(&ack_export.ack.ack_value), "node-control-live-workflow-bundle-ack");
     assert_eq!(
-        crate::ledger::artifact_kind(&ack_export.receipt_value),
+        crate::journal::artifact_kind(&ack_export.receipt_value),
         "node-control-live-workflow-bundle-ack-export-receipt"
     );
     assert!(super::super::issuance::parse_control_authority_grant(&ack_export.ack.ack_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&ack_export.ack.ack_value)
+        crate::codec::to_text(&ack_export.ack.ack_value)
             .expect("ack text")
             .contains("ack-bundle-is-not-authority")
     );
@@ -116,7 +116,7 @@ fn assert_protocol_pass(
     assert_eq!(protocol_gate.decision, "pass");
     assert_eq!(protocol_gate.operation_count, 6);
     assert_eq!(protocol_gate.message_count, 3);
-    assert_eq!(crate::ledger::artifact_kind(&protocol_gate.receipt_value), "protocol-session-gate-receipt");
+    assert_eq!(crate::journal::artifact_kind(&protocol_gate.receipt_value), "protocol-session-gate-receipt");
     assert!(super::super::issuance::parse_control_authority_grant(&protocol_gate.receipt_value).is_err());
     protocol_gate
 }

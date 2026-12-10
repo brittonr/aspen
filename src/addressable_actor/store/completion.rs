@@ -18,10 +18,10 @@ pub(crate) struct Evidence {
 }
 
 impl Evidence {
-    pub(crate) fn validate(&self) -> crate::error::Result<()> {
-        let decoded = crate::preserves_rail::strict_canonical_decode(&self.receipt_bytes)?;
-        let fields = crate::preserves_rail::simple_record_fields(&decoded.value, ACTOR_COMMIT_RECEIPT_RECORD, 21)?;
-        let text = |index: usize, label: &str| crate::preserves_rail::record_string_field(&fields[index], label, label);
+    pub(crate) fn validate(&self) -> crate::failures::Result<()> {
+        let decoded = crate::codec::strict_canonical_decode(&self.receipt_bytes)?;
+        let fields = crate::codec::simple_record_fields(&decoded.value, ACTOR_COMMIT_RECEIPT_RECORD, 21)?;
+        let text = |index: usize, label: &str| crate::codec::record_string_field(&fields[index], label, label);
         let request_ref = text(2, "request-ref")?;
         let ActorOperation::CompleteDelivery {
             delivery_item_ref,
@@ -29,27 +29,27 @@ impl Evidence {
             ..
         } = &self.operation
         else {
-            return Err(crate::error::Failure::invalid_harness("retained actor evidence is not a completion"));
+            return Err(crate::failures::Failure::invalid_harness("retained actor evidence is not a completion"));
         };
         let molten_core::coordination_delivery::DeliveryOperation::Acknowledge { token } =
             &self.acknowledgement.operation
         else {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "retained actor completion has no exact acknowledgement",
             ));
         };
-        let effects_value = crate::preserves_rail::value_to_iovalue(&fields[12]);
-        let effects = crate::preserves_rail::simple_record_fields(&effects_value, "effect-observations", 1)?;
-        let observations = crate::preserves_rail::required_sequence_field(&effects[0], "completion effects")?;
+        let effects_value = crate::codec::value_to_iovalue(&fields[12]);
+        let effects = crate::codec::simple_record_fields(&effects_value, "effect-observations", 1)?;
+        let observations = crate::codec::required_sequence_field(&effects[0], "completion effects")?;
         if observations.len() != 1 {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "retained actor completion has no single acknowledgement effect",
             ));
         }
-        let effect_value = crate::preserves_rail::value_to_iovalue(&observations[0]);
-        let effect = crate::preserves_rail::simple_record_fields(&effect_value, "effect-observation", 4)?;
-        let disposition = crate::preserves_rail::required_string_field(&effect[2], "effect disposition")?;
-        let outcome = crate::preserves_rail::optional_content_ref_string(&effect[3], "acknowledgement outcome")?;
+        let effect_value = crate::codec::value_to_iovalue(&observations[0]);
+        let effect = crate::codec::simple_record_fields(&effect_value, "effect-observation", 4)?;
+        let disposition = crate::codec::required_string_field(&effect[2], "effect disposition")?;
+        let outcome = crate::codec::optional_content_ref_string(&effect[3], "acknowledgement outcome")?;
         if self.receipt_ref != crate::addressable_actor::records::commit_receipt_ref(&self.receipt_bytes)
             || text(0, "schema")? != ACTOR_COMMIT_RECEIPT_SCHEMA
             || text(1, "actor-key-ref")? != self.actor_key_ref
@@ -64,7 +64,9 @@ impl Evidence {
             || token.queue_id != self.acknowledgement.queue_id
             || token.token_ref != molten_core::coordination_delivery::identify_delivery_token(token)
         {
-            return Err(crate::error::Failure::invalid_harness("retained actor completion evidence is inconsistent"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "retained actor completion evidence is inconsistent",
+            ));
         }
         Ok(())
     }

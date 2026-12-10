@@ -13,10 +13,10 @@ use goldens::*;
 pub(crate) type RuntimeScopeCleanup = molten_dataspace_core::dataspace::RuntimeScopeCleanup;
 pub(crate) type RuntimeSnapshot = molten_dataspace_core::dataspace::RuntimeSnapshot;
 pub(crate) type RuntimeState = molten_dataspace_core::dataspace::RuntimeState;
-pub(crate) type PendingTurn = molten_dataspace_core::turn::PendingTurn;
-pub(crate) type RuntimeStep = molten_dataspace_core::turn::RuntimeStep;
-pub(crate) type RuntimeTurnCause = molten_dataspace_core::turn::RuntimeTurnCause;
-pub(crate) type RuntimeValue = molten_dataspace_core::value::RuntimeValue;
+pub(crate) type PendingTurn = molten_dataspace_core::journal::PendingTurn;
+pub(crate) type RuntimeStep = molten_dataspace_core::journal::RuntimeStep;
+pub(crate) type RuntimeTurnCause = molten_dataspace_core::journal::RuntimeTurnCause;
+pub(crate) type RuntimeValue = molten_dataspace_core::datum::RuntimeValue;
 
 use super::*;
 

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 pub(super) fn roundtrip_schema_tagged_preserves_value() {
     let root = temp_dir("typed-storage-roundtrip");
-    let value = crate::preserves_rail::parse_text("<profile \"alice\" 7>").expect("parse value");
+    let value = crate::codec::parse_text("<profile \"alice\" 7>").expect("parse value");
     let producer_ref = test_ref("producer");
     let put = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
@@ -40,7 +40,7 @@ pub(super) fn roundtrip_schema_tagged_preserves_value() {
 #[test]
 pub(super) fn schema_mismatch_is_denied_before_write_or_load() {
     let root = temp_dir("typed-storage-schema-mismatch");
-    let value = crate::preserves_rail::parse_text("\"alice\"").expect("parse value");
+    let value = crate::codec::parse_text("\"alice\"").expect("parse value");
     let wrong_schema_ref = test_ref("wrong-schema");
     let error = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
@@ -82,7 +82,7 @@ pub(super) fn schema_mismatch_is_denied_before_write_or_load() {
 #[test]
 pub(super) fn explicit_and_lazy_migrations_preserve_value_hash_and_trace_refs() {
     let root = temp_dir("typed-storage-migration");
-    let value = crate::preserves_rail::parse_text("<profile \"alice\" 7>").expect("parse value");
+    let value = crate::codec::parse_text("<profile \"alice\" 7>").expect("parse value");
     let admission = Admission::local_fixture("migration");
     let put = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
@@ -127,8 +127,7 @@ pub(super) fn explicit_and_lazy_migrations_preserve_value_hash_and_trace_refs() 
     assert!(parsed_receipt.checks.contains(&"migration-output-validation-receipt".to_string()));
     assert!(parsed_receipt.checks.contains(&"migration-lineage-receipt".to_string()));
     assert!(parsed_receipt.checks.contains(&"original-value-hash".to_string()));
-    let migration_receipt_text =
-        crate::preserves_rail::to_text(&migrated.receipt_value).expect("migration receipt text");
+    let migration_receipt_text = crate::codec::to_text(&migrated.receipt_value).expect("migration receipt text");
     assert!(migration_receipt_text.contains("migration-phase-receipts"));
     let loaded =
         get_value(&root, "profiles", "alice", Some(&target_schema_ref), &admission).expect("load migrated target");
@@ -139,7 +138,7 @@ pub(super) fn explicit_and_lazy_migrations_preserve_value_hash_and_trace_refs() 
 }
 
 pub(super) fn assert_lazy_load(root: &Path, admission: &Admission) {
-    let lazy_value = crate::preserves_rail::parse_text("<profile \"bob\" 9>").expect("parse lazy value");
+    let lazy_value = crate::codec::parse_text("<profile \"bob\" 9>").expect("parse lazy value");
     let lazy_put = put_value(root, &PutInput {
         namespace: "profiles".to_string(),
         key: "bob".to_string(),
@@ -178,7 +177,7 @@ pub(super) fn assert_lazy_load(root: &Path, admission: &Admission) {
 #[test]
 pub(super) fn migration_requires_matching_source_schema_and_admitted_recipe() {
     let root = temp_dir("typed-storage-migration-deny");
-    let value = crate::preserves_rail::parse_text("\"alice\"").expect("parse value");
+    let value = crate::codec::parse_text("\"alice\"").expect("parse value");
     let admission = Admission::local_fixture("migration-deny");
     let put = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
@@ -221,7 +220,7 @@ pub(super) fn migration_requires_matching_source_schema_and_admitted_recipe() {
 #[test]
 pub(super) fn schema_identity_structural_alias_and_migration_available_integrate_with_loads() {
     let root = temp_dir("typed-storage-schema-identity");
-    let value = crate::preserves_rail::parse_text("<profile \"alice\" 7>").expect("parse value");
+    let value = crate::codec::parse_text("<profile \"alice\" 7>").expect("parse value");
     let admission = Admission::local_fixture("schema-identity");
     let put = put_value(&root, &PutInput {
         namespace: "profiles".to_string(),
@@ -243,7 +242,7 @@ pub(super) fn schema_identity_structural_alias_and_migration_available_integrate
         ]),
     ]);
     let actual = parsed_id(
-        crate::schema_identity::MODE_STRUCTURAL,
+        crate::descriptor::MODE_STRUCTURAL,
         put.schema_ref.clone(),
         shape.clone(),
         "actual-metadata",
@@ -251,7 +250,7 @@ pub(super) fn schema_identity_structural_alias_and_migration_available_integrate
     );
     let expected_schema_ref = test_ref("expected-structural-schema");
     let expected = parsed_id(
-        crate::schema_identity::MODE_STRUCTURAL,
+        crate::descriptor::MODE_STRUCTURAL,
         expected_schema_ref.clone(),
         shape.clone(),
         "expected-metadata",
@@ -268,7 +267,7 @@ pub(super) fn schema_identity_structural_alias_and_migration_available_integrate
     })
     .expect("load through structural compatibility");
     assert_eq!(loaded.value, value);
-    let loaded_receipt_text = crate::preserves_rail::to_text(&loaded.receipt_value).expect("receipt text");
+    let loaded_receipt_text = crate::codec::to_text(&loaded.receipt_value).expect("receipt text");
     assert!(loaded_receipt_text.contains("schema-compatibility-value"));
     assert!(loaded_receipt_text.contains("schema-compatibility-receipt"));
 

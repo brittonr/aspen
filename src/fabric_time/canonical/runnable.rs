@@ -1,24 +1,24 @@
 use super::*;
 
 // r[impl molten.audit_f11.freshness]
-pub fn runnable_key_value(key: &super::RunnableKey) -> crate::error::Result<preserves::IOValue> {
+pub fn runnable_key_value(key: &super::RunnableKey) -> crate::failures::Result<preserves::IOValue> {
     super::validate_runnable_key(key).map_err(|error| validation_error("runnable occurrence", &[error]))?;
-    Ok(crate::preserves_rail::record(FABRIC_RUNNABLE_RECORD, vec![
-        field("service-id", crate::preserves_rail::string(&key.service_id)),
-        field("generation", crate::preserves_rail::u64_value(key.generation)),
-        field("runnable-id", crate::preserves_rail::string(&key.runnable_id)),
-        field("occurrence-sequence", crate::preserves_rail::u64_value(key.occurrence_sequence)),
+    Ok(crate::codec::record(FABRIC_RUNNABLE_RECORD, vec![
+        field("service-id", crate::codec::string(&key.service_id)),
+        field("generation", crate::codec::u64_value(key.generation)),
+        field("runnable-id", crate::codec::string(&key.runnable_id)),
+        field("occurrence-sequence", crate::codec::u64_value(key.occurrence_sequence)),
     ]))
 }
 
 /// Decode only the occurrence-fenced cohort. Legacy names never imply fresh issuance.
 // r[impl molten.audit_f11.freshness]
-pub fn parse_runnable_key(value: &preserves::IOValue) -> crate::error::Result<super::RunnableKey> {
+pub fn parse_runnable_key(value: &preserves::IOValue) -> crate::failures::Result<super::RunnableKey> {
     const FIELD_COUNT: usize = 4;
     const RUNNABLE_INDEX: usize = 2;
     const OCCURRENCE_INDEX: usize = 3;
     let fields = value.collect_simple_record(FABRIC_RUNNABLE_RECORD, Some(FIELD_COUNT)).ok_or_else(|| {
-        crate::error::Failure::invalid_harness("expected occurrence-fenced runnable v2 with four fields")
+        crate::failures::Failure::invalid_harness("expected occurrence-fenced runnable v2 with four fields")
     })?;
     let key = super::RunnableKey {
         service_id: record_string_field(&fields[0], "service-id")?,
@@ -30,13 +30,13 @@ pub fn parse_runnable_key(value: &preserves::IOValue) -> crate::error::Result<su
     Ok(key)
 }
 
-pub(super) fn scheduler_state_value(state: &super::SchedulerState) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn scheduler_state_value(state: &super::SchedulerState) -> crate::failures::Result<preserves::IOValue> {
     let slots = state
         .runnables
         .iter()
         .map(|slot| {
             let Some(runnable) = slot else {
-                return Ok(crate::preserves_rail::record("vacant-runnable-v2", Vec::new()));
+                return Ok(crate::codec::record("vacant-runnable-v2", Vec::new()));
             };
             let phase = match runnable.phase {
                 super::RunnablePhase::Ready => "ready",
@@ -45,24 +45,24 @@ pub(super) fn scheduler_state_value(state: &super::SchedulerState) -> crate::err
                 super::RunnablePhase::Completed => "completed",
                 super::RunnablePhase::Cancelled => "cancelled",
             };
-            Ok(crate::preserves_rail::record("occupied-runnable-v2", vec![
+            Ok(crate::codec::record("occupied-runnable-v2", vec![
                 field("occurrence", runnable_key_value(&runnable.key)?),
                 field("priority", preserves::IOValue::new(i64::from(runnable.priority))),
-                field("enqueue-sequence", crate::preserves_rail::u64_value(runnable.enqueue_sequence)),
-                field("wait-turns", crate::preserves_rail::u64_value(runnable.wait_turns)),
-                field("phase", crate::preserves_rail::string(phase)),
+                field("enqueue-sequence", crate::codec::u64_value(runnable.enqueue_sequence)),
+                field("wait-turns", crate::codec::u64_value(runnable.wait_turns)),
+                field("phase", crate::codec::string(phase)),
                 field("terminal-sequence", optional_u64(runnable.terminal_sequence)),
             ]))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
-    Ok(crate::preserves_rail::record("fabric-time-scheduler-state-v2", vec![
-        field("profile-contract-ref", crate::preserves_rail::string(&state.profile_ref)),
-        field("generation", crate::preserves_rail::u64_value(state.generation)),
-        field("terminal-retention-limit", crate::preserves_rail::u64_value(state.terminal_retention_limit)),
-        field("highest-occurrence-sequence", crate::preserves_rail::u64_value(state.highest_occurrence_sequence)),
-        field("next-enqueue-sequence", crate::preserves_rail::u64_value(state.next_enqueue_sequence)),
-        field("choice-sequence", crate::preserves_rail::u64_value(state.choice_sequence)),
-        field("next-terminal-sequence", crate::preserves_rail::u64_value(state.next_terminal_sequence)),
-        field("slots", crate::preserves_rail::sequence(slots)),
+        .collect::<crate::failures::Result<Vec<_>>>()?;
+    Ok(crate::codec::record("fabric-time-scheduler-state-v2", vec![
+        field("profile-contract-ref", crate::codec::string(&state.profile_ref)),
+        field("generation", crate::codec::u64_value(state.generation)),
+        field("terminal-retention-limit", crate::codec::u64_value(state.terminal_retention_limit)),
+        field("highest-occurrence-sequence", crate::codec::u64_value(state.highest_occurrence_sequence)),
+        field("next-enqueue-sequence", crate::codec::u64_value(state.next_enqueue_sequence)),
+        field("choice-sequence", crate::codec::u64_value(state.choice_sequence)),
+        field("next-terminal-sequence", crate::codec::u64_value(state.next_terminal_sequence)),
+        field("slots", crate::codec::sequence(slots)),
     ]))
 }

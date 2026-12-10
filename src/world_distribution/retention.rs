@@ -4,11 +4,11 @@ use molten_core::world_distribution::WorldRetentionReport;
 
 use super::CanonicalWorldDistributionRecord;
 use super::canonical_world_retention_report;
-use crate::error::Result;
-use crate::retention::DestructiveEvidence;
-use crate::retention::GcPlan;
-use crate::retention::GcPlanInput;
-use crate::retention::store_gc_plan;
+use crate::custody::DestructiveEvidence;
+use crate::custody::GcPlan;
+use crate::custody::GcPlanInput;
+use crate::custody::store_gc_plan;
+use crate::failures::Result;
 
 const WORLD_DISTRIBUTION_SUBSYSTEM: &str = "world-distribution";
 

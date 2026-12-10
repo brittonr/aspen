@@ -13,9 +13,9 @@ use molten_core::content_replication::*;
 
 use super::*;
 use crate::cluster_harness::DistinctProcessRunInput;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric_durability::*;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const DURABLE_PROFILE_REF: &str = "blake3:7171717171717171717171717171717171717171717171717171717171717171";
 const DURABLE_VALUE_SCHEMA_REF: &str = "blake3:7272727272727272727272727272727272727272727272727272727272727272";
@@ -54,7 +54,7 @@ impl DistinctProcessTransferAdapter {
             let payload = payloads
                 .get(&content.content_ref)
                 .ok_or_else(|| Failure::invalid_harness("multiprocess replication lacks a declared content payload"))?;
-            let actual_ref = crate::preserves_rail::content_ref_from_bytes(payload);
+            let actual_ref = crate::codec::content_ref_from_bytes(payload);
             if actual_ref != content.content_ref {
                 return Err(Failure::invalid_harness(
                     "multiprocess replication payload does not match its content identity",

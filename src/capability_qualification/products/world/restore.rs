@@ -15,7 +15,7 @@ struct Prepared {
 }
 
 impl Prepared {
-    fn new(path: &std::path::Path, label: &str) -> crate::error::Result<Self> {
+    fn new(path: &std::path::Path, label: &str) -> crate::failures::Result<Self> {
         let node = super::fixture::NodeRoot::open(path, label)?;
         let world = restorable_state()?;
         let image = world.image();
@@ -37,7 +37,7 @@ impl Prepared {
         &self,
         granted: &crate::world_snapshot::LocalCurrentAdmission,
         current: &crate::world_snapshot::LocalCurrentAdmission,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.node.admit(super::fixture::SnapshotGrant {
             signer: &self.node.signer,
             descriptor: &self.descriptor,
@@ -47,7 +47,7 @@ impl Prepared {
         })
     }
 
-    fn restore(&self) -> crate::error::Result<crate::world_snapshot::LocalLogicalRestoreOutcome> {
+    fn restore(&self) -> crate::failures::Result<crate::world_snapshot::LocalLogicalRestoreOutcome> {
         let adapter = self.node.adapter()?;
         let observed = adapter.observed_cohort().clone();
         crate::world_snapshot::restore_local_logical_snapshot(adapter, &self.descriptor, &observed)
@@ -56,16 +56,16 @@ impl Prepared {
 
 /// The committed world plus an open facet and one unresolved clock request that
 /// restore must retain and never dispatch.
-fn restorable_state() -> crate::error::Result<super::runtime::CommittedState> {
+fn restorable_state() -> crate::failures::Result<super::runtime::CommittedState> {
     let mut world = super::runtime::CommittedState::committed();
-    let ready = crate::runtime::RuntimeValue::string("ready");
+    let ready = crate::engine::RuntimeValue::string("ready");
     let (events, _) = world.runtime.apply_facet_create("producer", "facet:root", None, None)?;
-    world.history.extend(events.iter().map(crate::runtime::RuntimeEvent::to_value));
+    world.history.extend(events.iter().map(crate::engine::RuntimeEvent::to_value));
     let (events, _) = world.runtime.apply_facet_assert("producer", "facet:root", &ready)?;
-    world.history.extend(events.iter().map(crate::runtime::RuntimeEvent::to_value));
+    world.history.extend(events.iter().map(crate::engine::RuntimeEvent::to_value));
     let unresolved = world
         .runtime
-        .begin_effect_for_step(&crate::runtime::RuntimeStep::Clock {
+        .begin_effect_for_step(&crate::engine::RuntimeStep::Clock {
             actor: "producer".into(),
         })?
         .ok_or_else(|| super::invalid("clock step did not open an effect request"))?;
@@ -74,12 +74,12 @@ fn restorable_state() -> crate::error::Result<super::runtime::CommittedState> {
     Ok(world)
 }
 
-fn continuation() -> [crate::runtime::RuntimeStep; 2] {
+fn continuation() -> [crate::engine::RuntimeStep; 2] {
     [
-        crate::runtime::RuntimeStep::Clock {
+        crate::engine::RuntimeStep::Clock {
             actor: "producer".into(),
         },
-        crate::runtime::RuntimeStep::Random {
+        crate::engine::RuntimeStep::Random {
             actor: "producer".into(),
             upper: RANDOM_UPPER,
         },
@@ -94,7 +94,7 @@ fn step_position(
 }
 
 // r[impl molten.world_snapshot.restore]
-pub(super) fn current_admission() -> crate::error::Result<super::super::Evidence> {
+pub(super) fn current_admission() -> crate::failures::Result<super::super::Evidence> {
     let scratch = super::super::scratch("world-restore")?;
     let mut evidence = super::super::Evidence::default();
     let prepared = Prepared::new(scratch.path(), "restore-destination")?;
@@ -110,9 +110,9 @@ pub(super) fn current_admission() -> crate::error::Result<super::super::Evidence
     evidence.check("new-host-handles-before-activation", handles.zip(activation).is_some_and(|(h, a)| h < a));
     evidence
         .check("current-admission-rechecked-before-activation", recheck.zip(activation).is_some_and(|(r, a)| r < a));
-    evidence.runtime(crate::preserves_rail::record(
+    evidence.runtime(crate::codec::record(
         "world-restore-steps-v1",
-        steps.iter().map(|step| crate::preserves_rail::string(step.as_str())).collect(),
+        steps.iter().map(|step| crate::codec::string(step.as_str())).collect(),
     ));
 
     let mut readback = crate::world_snapshot::read_local_logical_runtime(&prepared.node.root)?;
@@ -131,31 +131,31 @@ pub(super) fn current_admission() -> crate::error::Result<super::super::Evidence
     let image = crate::world_snapshot::LogicalRuntimeImage::from_bytes(&readback.canonical_image)?;
     let restored_world = super::runtime::CommittedState::from_image(
         image,
-        crate::runtime::RuntimeState::from_snapshot(readback.runtime.snapshot())?,
+        crate::engine::RuntimeState::from_snapshot(readback.runtime.snapshot())?,
     )?;
     let mut store = super::runtime::commit_store(&prepared.node.root)?;
     let (recaptured, _) = super::runtime::capture(&mut store, &restored_world, Vec::new())?;
     evidence.check("restored-state-reproduces-world-commit", recaptured.commit_ref == prepared.commit_ref);
-    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&prepared.image.snapshot.to_value())?);
-    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&molten_preserves_core::build::sequence(
-        readback.unresolved_effects.iter().map(crate::runtime::RuntimeEvent::to_value).collect(),
+    evidence.runtime(crate::codec::iovalue_from_packed(&prepared.image.snapshot.to_value())?);
+    evidence.runtime(crate::codec::iovalue_from_packed(&molten_preserves_core::build::sequence(
+        readback.unresolved_effects.iter().map(crate::engine::RuntimeEvent::to_value).collect(),
     ))?);
 
-    let mut uninterrupted = crate::runtime::RuntimeState::from_snapshot(prepared.image.snapshot.clone())?;
+    let mut uninterrupted = crate::engine::RuntimeState::from_snapshot(prepared.image.snapshot.clone())?;
     let mut is_deterministic = true;
     let continued = continuation()
         .into_iter()
         .flat_map(|step| {
             let resumed = readback.runtime.apply_step(&step);
             is_deterministic &= resumed == uninterrupted.apply_step(&step);
-            resumed.iter().map(crate::runtime::RuntimeEvent::to_value).collect::<Vec<_>>()
+            resumed.iter().map(crate::engine::RuntimeEvent::to_value).collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
     evidence.check(
         "restored-owner-continues-deterministically",
         is_deterministic && readback.runtime.snapshot() == uninterrupted.snapshot(),
     );
-    evidence.runtime(crate::preserves_rail::iovalue_from_packed(&molten_preserves_core::build::sequence(continued))?);
+    evidence.runtime(crate::codec::iovalue_from_packed(&molten_preserves_core::build::sequence(continued))?);
 
     let repeated = prepared.restore()?;
     evidence.check(
@@ -200,7 +200,7 @@ impl Tamper {
     }
 
     /// Publish the tampered (or, for a control, the current) admission.
-    fn admit(self, prepared: &Prepared, tampered: bool) -> crate::error::Result<()> {
+    fn admit(self, prepared: &Prepared, tampered: bool) -> crate::failures::Result<()> {
         let current = super::fixture::admission_document(GENERATION, CURRENT_REVOCATION, true);
         if !tampered {
             return prepared.admit(&current, &current);
@@ -246,7 +246,7 @@ impl Tamper {
 /// Every stale, revoked, crossed or untrusted admission denies before
 /// activation; `tampered = false` is the control that must activate instead.
 // r[impl molten.world_snapshot.restore]
-pub(super) fn stale_admission_denied(tampered: bool) -> crate::error::Result<super::super::Evidence> {
+pub(super) fn stale_admission_denied(tampered: bool) -> crate::failures::Result<super::super::Evidence> {
     let scratch = super::super::scratch("world-restore-denied")?;
     let mut evidence = super::super::Evidence::default();
     for tamper in Tamper::ALL {
@@ -259,11 +259,11 @@ pub(super) fn stale_admission_denied(tampered: bool) -> crate::error::Result<sup
             && !prepared.node.runtime_store_exists()?;
         evidence.check(inactive, is_inactive);
         let class = match &outcome {
-            Ok(_) => crate::preserves_rail::string("activated"),
+            Ok(_) => crate::codec::string("activated"),
             Err(error) => super::super::error_class(error),
         };
-        evidence.runtime(crate::preserves_rail::record("world-restore-denial-v1", vec![
-            crate::preserves_rail::string(tamper.label()),
+        evidence.runtime(crate::codec::record("world-restore-denial-v1", vec![
+            crate::codec::string(tamper.label()),
             class,
         ]));
     }

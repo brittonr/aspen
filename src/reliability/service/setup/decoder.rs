@@ -40,11 +40,11 @@ pub struct Time {
 impl Configuration {
     pub fn load(
         authority: &super::access::Authorization,
-        source: &crate::node_runtime::ValidatedNodeSourceGate,
-    ) -> crate::error::Result<(Self, crate::fabric_consistency::Group)> {
+        source: &crate::kernel::ValidatedNodeSourceGate,
+    ) -> crate::failures::Result<(Self, crate::fabric_consistency::Group)> {
         authority.grant.verify_current(&authority.root)?;
         let configuration: Self = serde_json::from_value(authority.grant.configuration().clone())
-            .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
+            .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         if configuration.schema != "molten.live-registry-service.v1"
             || configuration.bindings.len() != 7
             || !(1..=256).contains(&configuration.ingress_capacity)
@@ -52,7 +52,9 @@ impl Configuration {
             || !(1..=60_000).contains(&configuration.ingress_delivery_window_ms)
             || !(1..=30_000).contains(&configuration.time.tick_ms)
         {
-            return Err(crate::error::Failure::invalid_harness("invalid bounded coordination service configuration"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "invalid bounded coordination service configuration",
+            ));
         }
         configuration.admission.validate()?;
         admit_failover(&configuration)?;
@@ -74,7 +76,7 @@ impl Configuration {
             || configuration.durability.namespace.generation != group.service_generation
             || configuration.transport.peers.keys().any(|peer| !configuration.membership.voters.contains(peer))
         {
-            return Err(crate::error::Failure::invalid_harness("service configuration differs from signed grant"));
+            return Err(crate::failures::Failure::invalid_harness("service configuration differs from signed grant"));
         }
         Ok((configuration, group))
     }
@@ -82,9 +84,9 @@ impl Configuration {
     pub async fn assemble(
         self,
         authority: super::access::Authorization,
-        source_gate: crate::node_runtime::ValidatedNodeSourceGate,
+        source_gate: crate::kernel::ValidatedNodeSourceGate,
         group: crate::fabric_consistency::Group,
-    ) -> crate::error::Result<super::runtime::Host> {
+    ) -> crate::failures::Result<super::runtime::Host> {
         authority.require("serve")?;
         super::snapshot::admit_configuration(&self)?;
         let production = self.pin_production(&authority.root, &source_gate)?;
@@ -160,8 +162,8 @@ impl Configuration {
     fn pin_production(
         &self,
         root: &crate::node_state::DirectoryRoot,
-        source_gate: &crate::node_runtime::ValidatedNodeSourceGate,
-    ) -> crate::error::Result<Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>> {
+        source_gate: &crate::kernel::ValidatedNodeSourceGate,
+    ) -> crate::failures::Result<Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>> {
         crate::fabric_consistency::raft::source::PinnedProductionAdmission::pin_at_start(
             root,
             &crate::fabric_consistency::raft::source::CohortMembership {
@@ -191,10 +193,10 @@ pub(super) const REDIAL_NOT_BELOW_ELECTION: &str = "redial-not-below-election-ti
 /// below the minimum election timeout too, or a briefly unreachable follower deposes its leader.
 // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
 // r[impl molten.consensus.raft_unreachable_peer_send_bound]
-pub(super) fn admit_failover(configuration: &Configuration) -> crate::error::Result<()> {
+pub(super) fn admit_failover(configuration: &Configuration) -> crate::failures::Result<()> {
     let election_ms = configuration.replica.election_min_ticks.saturating_mul(configuration.time.tick_ms);
     if configuration.transport.timeout_ms >= election_ms {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "{TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION}: transport timeout {} ms, minimum election timeout {election_ms} ms",
             configuration.transport.timeout_ms
         )));
@@ -208,7 +210,7 @@ pub(super) fn admit_failover(configuration: &Configuration) -> crate::error::Res
         .saturating_add(bounds.dial)
         .saturating_add(std::time::Duration::from_millis(heartbeat_ms));
     if silence >= std::time::Duration::from_millis(election_ms) {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "{REDIAL_NOT_BELOW_ELECTION}: redial, dial and heartbeat take {silence:?}, minimum election timeout \
              {election_ms} ms"
         )));

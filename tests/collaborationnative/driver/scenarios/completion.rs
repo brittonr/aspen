@@ -45,11 +45,11 @@ pub(super) fn post_effect_failure(cohort: &crate::producer::Cohort) -> crate::pr
         actor,
         work_ref: session.work.presentation.work_ref,
         next_tick: tick + 2,
-        value: molten::preserves_rail::record("collaboration-native-completion-failure-observation-v1", vec![
+        value: molten::codec::record("collaboration-native-completion-failure-observation-v1", vec![
             session.native_status,
             live,
             reopened,
-            molten::preserves_rail::string(future),
+            molten::codec::string(future),
             committed,
             molten::system_extension::canonical_instance_record(&before)?.value,
             molten::system_extension::canonical_instance_record(&after)?.value,
@@ -72,23 +72,20 @@ fn obstruct_state(
     let [reference] = references.as_slice() else {
         return Err("one actual native state required".into());
     };
-    let reference = molten::preserves_rail::required_string_field(reference, "native state")?;
+    let reference = molten::codec::required_string_field(reference, "native state")?;
     let current = crate::driver::scenarios::admission::readback::materialize(fixture, &reference)?;
-    let fields = molten::preserves_rail::simple_record_fields(&current, "collaboration-native-bridge-v1", 5)?;
+    let fields = molten::codec::simple_record_fields(&current, "collaboration-native-bridge-v1", 5)?;
     let sequence = member[7].as_u64().ok_or("actual callback sequence")??;
     if crate::driver::operations::wire::number(&fields[3])? != sequence {
         return Err("public native sequence differs from materialized bridge state".into());
     }
-    let command = molten::collaboration_scope::parse_staged_command(&molten::preserves_rail::parse_canonical_bytes(
+    let command = molten::collaboration_scope::parse_staged_command(&molten::codec::parse_canonical_bytes(
         &intent.prepared.staged_bytes,
     )?)?;
-    let mut future: Vec<_> = (0..5).map(|index| molten::preserves_rail::value_to_iovalue(&fields[index])).collect();
-    future[3] = molten::preserves_rail::u64_value(sequence.checked_add(2).ok_or("callback sequence overflow")?);
-    future[4] = molten::preserves_rail::record("optional", vec![molten::preserves_rail::string(command.request_ref)]);
-    let future = molten::preserves_rail::canonical_hash(&molten::preserves_rail::record(
-        "collaboration-native-bridge-v1",
-        future,
-    ))?;
+    let mut future: Vec<_> = (0..5).map(|index| molten::codec::value_to_iovalue(&fields[index])).collect();
+    future[3] = molten::codec::u64_value(sequence.checked_add(2).ok_or("callback sequence overflow")?);
+    future[4] = molten::codec::record("optional", vec![molten::codec::string(command.request_ref)]);
+    let future = molten::codec::canonical_hash(&molten::codec::record("collaboration-native-bridge-v1", future))?;
     let digest = future.strip_prefix("blake3:").ok_or("future state digest")?;
     let namespace = fixture
         .root
@@ -125,19 +122,16 @@ fn require_post_effect_failure(
     let completion =
         crate::driver::status::commit::find_completion(fixture, native, &intent.prepared.effect_ref, output_ref)?;
     let completion_fields =
-        molten::preserves_rail::simple_record_fields(&completion, "system-extension-effect-completion-v2", 11)?;
-    let committed = crate::driver::status::commit::inline(
-        &molten::preserves_rail::value_to_iovalue(&completion_fields[9]),
-        output_ref,
-    )?;
+        molten::codec::simple_record_fields(&completion, "system-extension-effect-completion-v2", 11)?;
+    let committed =
+        crate::driver::status::commit::inline(&molten::codec::value_to_iovalue(&completion_fields[9]), output_ref)?;
     let proposal = crate::driver::status::commit::require(fixture, intent, &committed, state)?;
-    let fields = molten::preserves_rail::simple_record_fields(&committed, "collaboration-committed-command-v1", 8)?;
+    let fields = molten::codec::simple_record_fields(&committed, "collaboration-committed-command-v1", 8)?;
     if molten::collaboration_scope::validated_state_ref(state)? == intent.observation.state {
         return Err("terminal provider result does not advance the observed application state".into());
     }
-    let position_value = molten::preserves_rail::value_to_iovalue(&fields[6]);
-    let position =
-        molten::preserves_rail::simple_record_fields(&position_value, "collaboration-live-commit-position-v1", 7)?;
+    let position_value = molten::codec::value_to_iovalue(&fields[6]);
+    let position = molten::codec::simple_record_fields(&position_value, "collaboration-live-commit-position-v1", 7)?;
     let index = crate::driver::operations::wire::number(&position[2])?;
     if index <= intent.observation.currentness.committed_index
         || crate::driver::operations::wire::number(&position[3])? < index

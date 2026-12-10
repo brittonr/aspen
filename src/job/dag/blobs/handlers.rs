@@ -11,7 +11,7 @@ const LOCAL_ECHO_PROFILE: &str = "local-echo-v1";
 const MAX_OUTPUT_BYTES: usize = super::fields::MAX_JOB_STAGE_VALUES * super::fields::MAX_JOB_STAGE_VALUES;
 const MAX_REFS: usize = super::fields::MAX_JOB_REFS;
 const RESULT_KIND: &str = "job-ref-result";
-const CHUNK_SIZE: u64 = crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE;
+const CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlobRefJobExecution {
@@ -158,21 +158,21 @@ fn fetch_verified(
     content: &super::JobContentRef,
     receipts: &mut ContentReceipts,
 ) -> super::Result<Vec<u8>> {
-    let manifest = crate::chunk_store::read_manifest(chunk_root, &content.content_ref)?;
+    let manifest = crate::blocks::read_manifest(chunk_root, &content.content_ref)?;
     if manifest.total_len != content.size {
         return Err(super::MoltenError::invalid_harness(format!(
             "job content {} size hint {} does not match manifest length {}",
             content.content_ref, content.size, manifest.total_len
         )));
     }
-    let verify = crate::chunk_store::verify_manifest(chunk_root, &content.content_ref)?;
-    let verify_ref = crate::preserves_rail::canonical_hash(&verify.receipt_value)?;
+    let verify = crate::blocks::verify_manifest(chunk_root, &content.content_ref)?;
+    let verify_ref = crate::codec::canonical_hash(&verify.receipt_value)?;
     push_ref(&mut receipts.verify_refs, verify_ref, "job ref verify refs")?;
-    let read = crate::chunk_store::read_object(chunk_root, &content.content_ref)?;
-    let fetch_ref = crate::preserves_rail::canonical_hash(&read.receipt_value)?;
+    let read = crate::blocks::read_object(chunk_root, &content.content_ref)?;
+    let fetch_ref = crate::codec::canonical_hash(&read.receipt_value)?;
     push_ref(&mut receipts.fetch_refs, fetch_ref, "job ref fetch refs")?;
-    let pin = crate::chunk_store::pin_manifest(chunk_root, &content.content_ref)?;
-    let pin_ref = crate::preserves_rail::canonical_hash(&pin.receipt_value)?;
+    let pin = crate::blocks::pin_manifest(chunk_root, &content.content_ref)?;
+    let pin_ref = crate::codec::canonical_hash(&pin.receipt_value)?;
     push_ref(&mut receipts.pin_refs, pin_ref, "job ref pin refs")?;
     Ok(read.bytes)
 }
@@ -185,12 +185,12 @@ fn run_output(
 ) -> super::Result<StoredOutput> {
     progress.record("running", &[], &[("content-verified-before-run", "pass")])?;
     let output_bytes = run_profile(&progress.submission, input_bytes)?;
-    let put = crate::chunk_store::put_bytes(chunk_root, RESULT_KIND, &output_bytes, CHUNK_SIZE)?;
-    let put_ref = crate::preserves_rail::canonical_hash(&put.receipt_value)?;
-    let output_verify = crate::chunk_store::verify_manifest(chunk_root, &put.manifest_ref)?;
-    let verify_ref = crate::preserves_rail::canonical_hash(&output_verify.receipt_value)?;
-    let output_pin = crate::chunk_store::pin_manifest(chunk_root, &put.manifest_ref)?;
-    let pin_ref = crate::preserves_rail::canonical_hash(&output_pin.receipt_value)?;
+    let put = crate::blocks::put_bytes(chunk_root, RESULT_KIND, &output_bytes, CHUNK_SIZE)?;
+    let put_ref = crate::codec::canonical_hash(&put.receipt_value)?;
+    let output_verify = crate::blocks::verify_manifest(chunk_root, &put.manifest_ref)?;
+    let verify_ref = crate::codec::canonical_hash(&output_verify.receipt_value)?;
+    let output_pin = crate::blocks::pin_manifest(chunk_root, &put.manifest_ref)?;
+    let pin_ref = crate::codec::canonical_hash(&output_pin.receipt_value)?;
     let manifest_ref = put.manifest_ref;
     progress.record("result-ready", std::slice::from_ref(&manifest_ref), &[("output-content-ref", "pass")])?;
     push_ref(&mut progress.receipts.verify_refs, verify_ref, "job ref verify refs")?;
@@ -217,14 +217,10 @@ fn run_profile(submission: &super::BlobRefJobSubmission, input_bytes: &[Vec<u8>]
 fn cleanup_content(chunk_root: &super::FilePath, content_refs: &[super::JobContentRef]) -> super::Result<Vec<String>> {
     let mut cleanup_refs = Vec::with_capacity(content_refs.len());
     for content in content_refs {
-        let Ok(unpin) = crate::chunk_store::unpin_manifest(chunk_root, &content.content_ref) else {
+        let Ok(unpin) = crate::blocks::unpin_manifest(chunk_root, &content.content_ref) else {
             continue;
         };
-        push_ref(
-            &mut cleanup_refs,
-            crate::preserves_rail::canonical_hash(&unpin.receipt_value)?,
-            "job ref cleanup refs",
-        )?;
+        push_ref(&mut cleanup_refs, crate::codec::canonical_hash(&unpin.receipt_value)?, "job ref cleanup refs")?;
     }
     Ok(cleanup_refs)
 }
@@ -240,11 +236,8 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<B
         None => &[],
     };
     progress.record(state, output_refs, &[("terminal-status", "pass")])?;
-    let status_refs = progress
-        .status_values
-        .iter()
-        .map(crate::preserves_rail::canonical_hash)
-        .collect::<super::Result<Vec<_>>>()?;
+    let status_refs =
+        progress.status_values.iter().map(crate::codec::canonical_hash).collect::<super::Result<Vec<_>>>()?;
     let checks = molten_job_dag_core::outcomes::blob_ref_job_final_checks(
         input.preflight,
         input.is_content_verified,
@@ -269,7 +262,7 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<B
     )
     .map_err(super::convert::denied)?;
     let receipt_value = super::convert::shell(receipt)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if let Some(ledger_root) = input.ledger_root {
         import_artifacts(ledger_root, &progress.status_values, &receipt_value)?;
     }
@@ -291,8 +284,8 @@ fn import_artifacts(
     receipt_value: &super::IoValue,
 ) -> super::Result<()> {
     for status_value in statuses {
-        crate::ledger::import_artifact(ledger_root, status_value)?;
+        crate::journal::import_artifact(ledger_root, status_value)?;
     }
-    crate::ledger::import_artifact(ledger_root, receipt_value)?;
+    crate::journal::import_artifact(ledger_root, receipt_value)?;
     Ok(())
 }

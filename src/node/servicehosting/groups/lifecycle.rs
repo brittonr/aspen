@@ -1,6 +1,6 @@
 impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super::Host<A, R> {
-    pub fn upgrade(&mut self, member: &str, admission_ref: &str, logical_tick: u64) -> crate::error::Result<()> {
-        crate::preserves_rail::ContentRef::parse(admission_ref)?;
+    pub fn upgrade(&mut self, member: &str, admission_ref: &str, logical_tick: u64) -> crate::failures::Result<()> {
+        crate::codec::ContentRef::parse(admission_ref)?;
         let group_id = self.member_group(member)?;
         self.available_group(&group_id, logical_tick)?;
         let receipt = self.admit("upgrade", member, admission_ref, logical_tick)?;
@@ -22,7 +22,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
     }
 
     /// Reconcile an interrupted intent against actual persisted native state; never rerun it.
-    pub fn reconcile(&mut self, group_id: &str, logical_tick: u64) -> crate::error::Result<()> {
+    pub fn reconcile(&mut self, group_id: &str, logical_tick: u64) -> crate::failures::Result<()> {
         let group = self.state.groups.get(group_id).ok_or_else(|| super::super::invalid("unknown recovery group"))?;
         if logical_tick < group.last_tick {
             return Err(super::super::invalid("hosting logical time regressed"));
@@ -36,7 +36,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
         &mut self,
         group_id: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         loop {
             let action = self.state.groups.get(group_id).and_then(|group| group.pending.first()).cloned();
             let Some(mut action) = action else {
@@ -86,7 +86,7 @@ impl<A: super::super::AuthorityPort, R: super::super::RuntimePort> super::super:
 fn require_postcondition(
     action: &super::super::Action,
     observed: &crate::system_extension::NativeInstanceRecord,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let before = &action.before;
     if observed.instance_id != before.instance_id
         || observed.service_id != before.service_id
@@ -145,8 +145,8 @@ fn require_postcondition(
     };
     if !is_completed {
         // The callback may already have taken effect; report uncertainty as a class, not harness text.
-        return Err(crate::error::Failure::classified(
-            crate::error::FailureClass::UncertainExternalOutcome,
+        return Err(crate::failures::Failure::classified(
+            crate::failures::FailureClass::UncertainExternalOutcome,
             "native lifecycle intent remains uncertain; callback is not repeated",
         ));
     }
@@ -157,13 +157,12 @@ fn is_upgrade_completed(
     before: &crate::system_extension::NativeInstanceRecord,
     observed: &crate::system_extension::NativeInstanceRecord,
     admission_ref: &str,
-) -> crate::error::Result<bool> {
-    let observed_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-native-replacement-v1", vec![
-            crate::preserves_rail::string(&observed.manifest_ref),
-            crate::preserves_rail::string(&observed.executable_ref),
-            crate::preserves_rail::string(&observed.profile_ref),
-        ]))?;
+) -> crate::failures::Result<bool> {
+    let observed_ref = crate::codec::canonical_hash(&crate::codec::record("host-native-replacement-v1", vec![
+        crate::codec::string(&observed.manifest_ref),
+        crate::codec::string(&observed.executable_ref),
+        crate::codec::string(&observed.profile_ref),
+    ]))?;
     Ok(before.lifecycle.generation.checked_add(1) == Some(observed.lifecycle.generation)
         && observed.lifecycle.incarnation == before.lifecycle.incarnation
         && observed.lifecycle.phase == crate::system_extension::LifecyclePhase::Running

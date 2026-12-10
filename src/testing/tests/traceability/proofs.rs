@@ -58,7 +58,7 @@ fn aggregate_proof_manifest_bytes_match_the_rail_encoding() {
         .expect("aggregate proof");
         let rail = rail_aggregate(&manifest, &required);
         assert_same_bytes(&manifest.value, &rail);
-        assert_eq!(manifest.manifest_ref, crate::preserves_rail::canonical_hash(&rail).expect("rail ref"));
+        assert_eq!(manifest.manifest_ref, crate::codec::canonical_hash(&rail).expect("rail ref"));
     }
 }
 
@@ -105,7 +105,7 @@ fn layered_proof_manifest_bytes_match_the_rail_encoding() {
         .expect("layered proof");
         let rail = rail_layered(&manifest);
         assert_same_bytes(&manifest.value, &rail);
-        assert_eq!(manifest.manifest_ref, crate::preserves_rail::canonical_hash(&rail).expect("rail ref"));
+        assert_eq!(manifest.manifest_ref, crate::codec::canonical_hash(&rail).expect("rail ref"));
     }
 }
 
@@ -149,6 +149,6 @@ fn deny_path_matrix_bytes_match_the_rail_encoding() {
         .expect("deny matrix");
         let rail = rail_deny_path(&matrix, &cases);
         assert_same_bytes(&matrix.value, &rail);
-        assert_eq!(matrix.matrix_ref, crate::preserves_rail::canonical_hash(&rail).expect("rail ref"));
+        assert_eq!(matrix.matrix_ref, crate::codec::canonical_hash(&rail).expect("rail ref"));
     }
 }

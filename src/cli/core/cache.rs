@@ -7,7 +7,7 @@ mod ops;
 
 pub(crate) type Command = command::Top;
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         Command::Put(args) => ops::put(args),
         Command::Get(args) => ops::get(args),

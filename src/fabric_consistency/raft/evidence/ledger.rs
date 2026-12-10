@@ -1,16 +1,16 @@
 use super::*;
 impl ReplicaLedger {
-    pub fn new(plan: &ReplicaStartPlan) -> crate::error::Result<Self> {
+    pub fn new(plan: &ReplicaStartPlan) -> crate::failures::Result<Self> {
         Self::with_capacity(plan, MAX_REPLICA_EVIDENCE_RECORDS)
     }
 
-    pub(in super::super) fn with_capacity(plan: &ReplicaStartPlan, capacity: usize) -> crate::error::Result<Self> {
+    pub(in super::super) fn with_capacity(plan: &ReplicaStartPlan, capacity: usize) -> crate::failures::Result<Self> {
         if capacity == 0 || capacity > MAX_REPLICA_EVIDENCE_RECORDS {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft evidence capacity is outside its static bound",
             ));
         }
-        crate::preserves_rail::validate_content_ref(&plan.state.profile.group_binding_ref)?;
+        crate::codec::validate_content_ref(&plan.state.profile.group_binding_ref)?;
         let mut ledger = Self {
             group_binding_ref: plan.state.profile.group_binding_ref.clone(),
             service_generation: plan.state.profile.service_generation,
@@ -69,7 +69,7 @@ impl ReplicaLedger {
         before: &ReplicaState,
         event: &ReplicaEvent,
         outcome: &ReplicaExecutionOutcome,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let records_before = self.records.len();
         match outcome {
             ReplicaExecutionOutcome::Applied(executed) => {
@@ -86,7 +86,7 @@ impl ReplicaLedger {
         }
         if matches!(event, ReplicaEvent::HeartbeatTimeout) && self.records.len() == records_before {
             self.suppressed_heartbeat_count = self.suppressed_heartbeat_count.checked_add(1).ok_or_else(|| {
-                crate::error::Failure::invalid_harness("live Raft suppressed heartbeat count overflow")
+                crate::failures::Failure::invalid_harness("live Raft suppressed heartbeat count overflow")
             })?;
         }
         Ok(())
@@ -100,7 +100,7 @@ impl ReplicaLedger {
         &self,
         state: &ReplicaState,
         production_admitted: bool,
-    ) -> crate::error::Result<ReplicaAggregateHealth> {
+    ) -> crate::failures::Result<ReplicaAggregateHealth> {
         health::aggregate(self, state, production_admitted)
     }
 
@@ -109,7 +109,7 @@ impl ReplicaLedger {
         state: &ReplicaState,
         completed: &[ReplicaEffectObservation],
         failures: &[ReplicaSendFailureObservation],
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if let Some(failure) = failures.first() {
             self.transport_diagnostic = Some(failure.diagnostic.clone());
         } else if completed.iter().any(|observation| observation.kind == ReplicaEffectKind::Send) {
@@ -127,7 +127,7 @@ impl ReplicaLedger {
         before: &ReplicaState,
         event: &ReplicaEvent,
         executed: &ExecutedReplicaTransition,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if executed.next.commit_index > before.commit_index && executed.next.role == ReplicaRole::Leader {
             let source_ref = required_observation_ref(&executed.observations, ReplicaEffectKind::PersistCommit)?;
             let quorum = commit_quorum(&executed.next, source_ref.clone())?;
@@ -145,7 +145,9 @@ impl ReplicaLedger {
                 .next
                 .snapshot
                 .as_ref()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft snapshot evidence lost its snapshot"))?
+                .ok_or_else(|| {
+                    crate::failures::Failure::invalid_harness("live Raft snapshot evidence lost its snapshot")
+                })?
                 .snapshot_ref
                 .clone();
             self.record(ReplicaKind::Snapshot, executed.next.current_term, executed.next.last_applied, source_ref)?;
@@ -158,7 +160,7 @@ impl ReplicaLedger {
         before: &ReplicaState,
         event: &ReplicaEvent,
         executed: &ExecutedReplicaTransition,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let Some(source_ref) = observation_ref(&executed.observations, ReplicaEffectKind::ReadOutcome) else {
             return Ok(());
         };
@@ -174,16 +176,15 @@ impl ReplicaLedger {
         )
     }
 
-    fn record_failure(&mut self, state: &ReplicaState, class: &str, diagnostic: &str) -> crate::error::Result<()> {
-        let source_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-failure-source-v1", vec![
-                crate::preserves_rail::string(class),
-                crate::preserves_rail::string(diagnostic),
-            ]))?;
+    fn record_failure(&mut self, state: &ReplicaState, class: &str, diagnostic: &str) -> crate::failures::Result<()> {
+        let source_ref = crate::codec::canonical_hash(&crate::codec::record("raft-failure-source-v1", vec![
+            crate::codec::string(class),
+            crate::codec::string(diagnostic),
+        ]))?;
         self.record(ReplicaKind::Failure, state.current_term, state.commit_index, source_ref)
     }
 
-    fn record(&mut self, kind: ReplicaKind, term: u64, index: u64, source_ref: String) -> crate::error::Result<()> {
+    fn record(&mut self, kind: ReplicaKind, term: u64, index: u64, source_ref: String) -> crate::failures::Result<()> {
         self.record_with_quorum(kind, term, index, source_ref, None)
     }
 
@@ -194,8 +195,8 @@ impl ReplicaLedger {
         index: u64,
         source_ref: String,
         quorum: Option<ValidatedReplicaQuorum>,
-    ) -> crate::error::Result<()> {
-        crate::preserves_rail::validate_content_ref(&source_ref)?;
+    ) -> crate::failures::Result<()> {
+        crate::codec::validate_content_ref(&source_ref)?;
         if self.records.len() == self.capacity {
             self.saturated = true;
             return Ok(());
@@ -204,22 +205,21 @@ impl ReplicaLedger {
         let quorum_evidence_ref = quorum.as_ref().map(|evidence| evidence.evidence_ref.clone());
         let quorum_members = quorum.map_or_else(Vec::new, |evidence| evidence.acknowledgement_members);
         let quorum_value = quorum_evidence_ref.as_deref().map_or_else(
-            || crate::preserves_rail::record("none", Vec::new()),
-            |reference| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(reference)]),
+            || crate::codec::record("none", Vec::new()),
+            |reference| crate::codec::record("some", vec![crate::codec::string(reference)]),
         );
-        let evidence_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-selected-evidence-v2", vec![
-                crate::preserves_rail::string(&self.group_binding_ref),
-                crate::preserves_rail::u64_value(self.service_generation),
-                crate::preserves_rail::string(&self.node_id),
-                crate::preserves_rail::u64_value(sequence),
-                crate::preserves_rail::string(kind.as_str()),
-                crate::preserves_rail::u64_value(term),
-                crate::preserves_rail::u64_value(index),
-                crate::preserves_rail::string(&source_ref),
-                quorum_value,
-                crate::preserves_rail::sequence(quorum_members.iter().map(crate::preserves_rail::string).collect()),
-            ]))?;
+        let evidence_ref = crate::codec::canonical_hash(&crate::codec::record("raft-selected-evidence-v2", vec![
+            crate::codec::string(&self.group_binding_ref),
+            crate::codec::u64_value(self.service_generation),
+            crate::codec::string(&self.node_id),
+            crate::codec::u64_value(sequence),
+            crate::codec::string(kind.as_str()),
+            crate::codec::u64_value(term),
+            crate::codec::u64_value(index),
+            crate::codec::string(&source_ref),
+            quorum_value,
+            crate::codec::sequence(quorum_members.iter().map(crate::codec::string).collect()),
+        ]))?;
         self.records.push(ReplicaRecord {
             sequence,
             kind,
@@ -233,7 +233,7 @@ impl ReplicaLedger {
         self.next_sequence = self
             .next_sequence
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft evidence sequence overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft evidence sequence overflow"))?;
         Ok(())
     }
 }
@@ -248,13 +248,16 @@ pub(super) fn observation_ref(observations: &[ReplicaEffectObservation], kind: R
 pub(super) fn required_observation_ref(
     observations: &[ReplicaEffectObservation],
     kind: ReplicaEffectKind,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     observation_ref(observations, kind).ok_or_else(|| {
-        crate::error::Failure::invalid_harness("live Raft selected evidence lacks its effect observation")
+        crate::failures::Failure::invalid_harness("live Raft selected evidence lacks its effect observation")
     })
 }
 
-pub(super) fn commit_quorum(state: &ReplicaState, source_ref: String) -> crate::error::Result<ValidatedReplicaQuorum> {
+pub(super) fn commit_quorum(
+    state: &ReplicaState,
+    source_ref: String,
+) -> crate::failures::Result<ValidatedReplicaQuorum> {
     let acknowledgement_members = state
         .membership
         .voters

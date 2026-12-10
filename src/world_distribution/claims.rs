@@ -12,8 +12,8 @@ use molten_core::world_head::WorldHeadState;
 use super::CanonicalWorldDistributionRecord;
 use super::WorldDistributionReceiptPort;
 use super::canonical_world_claim_admission;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 /// Peer, statement, authentication, authority, and authority-evidence refs recorded per admitted
 /// claim.
@@ -137,6 +137,6 @@ where
 }
 
 fn validate_evidence_ref(reference: &str, field: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference)
+    crate::codec::validate_content_ref(reference)
         .map_err(|_| Failure::invalid_harness(format!("{field} is not a canonical content reference")))
 }

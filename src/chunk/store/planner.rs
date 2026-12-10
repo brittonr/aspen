@@ -51,18 +51,20 @@ pub struct ChunkSyncResponseReceipt {
     pub receipt_value: preserves::IOValue,
 }
 
-pub fn plan_chunk_traversal_sync(input: &ChunkTraversalSyncInput<'_>) -> crate::error::Result<ChunkTraversalSyncPlan> {
+pub fn plan_chunk_traversal_sync(
+    input: &ChunkTraversalSyncInput<'_>,
+) -> crate::failures::Result<ChunkTraversalSyncPlan> {
     validate_chunk_manifest_identity(input.manifest)?;
     validate_chunk_sync_strategy(input.strategy)?;
     validate_chunk_refs(input.verified_present_refs, "verified present chunk ref")?;
     if input.candidate_peers.len() < MIN_CHUNK_SYNC_PEERS {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "chunk traversal sync requires at least one candidate peer",
         ));
     }
     for peer in input.candidate_peers {
         if peer.trim().is_empty() {
-            return Err(crate::error::Failure::invalid_harness("chunk traversal sync peer must not be empty"));
+            return Err(crate::failures::Failure::invalid_harness("chunk traversal sync peer must not be empty"));
         }
     }
     let present = input.verified_present_refs.iter().collect::<std::collections::BTreeSet<_>>();
@@ -101,8 +103,8 @@ pub fn plan_chunk_traversal_sync(input: &ChunkTraversalSyncInput<'_>) -> crate::
 
 pub fn validate_chunk_sync_response(
     input: &ChunkSyncResponseInput<'_>,
-) -> crate::error::Result<ChunkSyncResponseReceipt> {
-    crate::preserves_rail::validate_content_ref(input.manifest_ref)?;
+) -> crate::failures::Result<ChunkSyncResponseReceipt> {
+    crate::codec::validate_content_ref(input.manifest_ref)?;
     validate_chunk_refs(input.returned_refs, "returned chunk ref")?;
     let mut diagnostics = Vec::with_capacity(CHUNK_SYNC_DIAGNOSTIC_CAPACITY);
     if input.manifest_ref != input.plan.manifest_ref {
@@ -118,19 +120,15 @@ pub fn validate_chunk_sync_response(
         }
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = crate::preserves_rail::record("chunk-traversal-sync-receipt-v1", vec![
-        crate::preserves_rail::string(CHUNK_TRAVERSAL_SYNC_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("manifest", vec![crate::preserves_rail::string(&input.plan.manifest_ref)]),
-        crate::preserves_rail::record("returned-manifest", vec![crate::preserves_rail::string(input.manifest_ref)]),
-        crate::preserves_rail::record("requested", vec![crate::blocks::wire::encode::string_sequence(
-            &input.plan.missing_refs,
-        )]),
-        crate::preserves_rail::record("returned", vec![crate::blocks::wire::encode::string_sequence(
-            input.returned_refs,
-        )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(&diagnostics)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
+    let receipt_value = crate::codec::record("chunk-traversal-sync-receipt-v1", vec![
+        crate::codec::string(CHUNK_TRAVERSAL_SYNC_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("manifest", vec![crate::codec::string(&input.plan.manifest_ref)]),
+        crate::codec::record("returned-manifest", vec![crate::codec::string(input.manifest_ref)]),
+        crate::codec::record("requested", vec![crate::blocks::wire::encode::string_sequence(&input.plan.missing_refs)]),
+        crate::codec::record("returned", vec![crate::blocks::wire::encode::string_sequence(input.returned_refs)]),
+        crate::codec::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(&diagnostics)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
             crate::blocks::wire::encode::check_record(
                 "manifest-identity-preserved",
                 if diagnostics.is_empty() { "pass" } else { "fail" },
@@ -148,25 +146,25 @@ pub fn validate_chunk_sync_response(
     })
 }
 
-pub(super) fn validate_chunk_manifest_identity(manifest: &crate::blocks::ChunkManifest) -> crate::error::Result<()> {
+pub(super) fn validate_chunk_manifest_identity(manifest: &crate::blocks::ChunkManifest) -> crate::failures::Result<()> {
     crate::bounded::ensure_count_at_most(
         manifest.chunks.len(),
         crate::blocks::limits::MAX_CHUNK_STORE_CHUNKS,
         "chunk manifest chunks",
     )?;
-    crate::preserves_rail::validate_content_ref(&manifest.manifest_ref)?;
-    crate::preserves_rail::validate_content_ref(&manifest.metadata_ref)?;
-    crate::preserves_rail::validate_content_ref(&manifest.root_ref)?;
+    crate::codec::validate_content_ref(&manifest.manifest_ref)?;
+    crate::codec::validate_content_ref(&manifest.metadata_ref)?;
+    crate::codec::validate_content_ref(&manifest.root_ref)?;
     for chunk in &manifest.chunks {
-        crate::preserves_rail::validate_content_ref(&chunk.chunk_ref)?;
+        crate::codec::validate_content_ref(&chunk.chunk_ref)?;
     }
     Ok(())
 }
 
-pub(super) fn validate_chunk_refs(refs: &[String], label: &str) -> crate::error::Result<()> {
+pub(super) fn validate_chunk_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
     for reference in refs {
-        crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!(
+        crate::codec::validate_content_ref(reference).map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!(
                 "expected canonical content ref for {label}, got {reference}: {error}"
             ))
         })?;
@@ -174,12 +172,12 @@ pub(super) fn validate_chunk_refs(refs: &[String], label: &str) -> crate::error:
     Ok(())
 }
 
-fn validate_chunk_sync_strategy(strategy: &str) -> crate::error::Result<()> {
+fn validate_chunk_sync_strategy(strategy: &str) -> crate::failures::Result<()> {
     match strategy {
         CHUNK_SYNC_STEM_FIRST | CHUNK_SYNC_LEAF_ONLY | CHUNK_SYNC_PARTITIONED_LEAF | CHUNK_SYNC_RESUMABLE_MISSING => {
             Ok(())
         }
-        _ => Err(crate::error::Failure::invalid_harness(format!(
+        _ => Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk traversal sync strategy {strategy}"
         ))),
     }
@@ -249,22 +247,22 @@ fn chunk_sync_plan_receipt_value(input: SyncPlanReceiptInput<'_>) -> preserves::
         fetch_effects,
         diagnostics,
     } = input;
-    crate::preserves_rail::record("chunk-traversal-sync-plan-v1", vec![
-        crate::preserves_rail::string(CHUNK_TRAVERSAL_SYNC_PLAN_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("manifest", vec![crate::preserves_rail::string(manifest_ref)]),
-        crate::preserves_rail::record("strategy", vec![crate::preserves_rail::string(strategy)]),
-        crate::preserves_rail::record("stem", vec![crate::blocks::wire::encode::string_sequence(stem_refs)]),
-        crate::preserves_rail::record("leaves", vec![crate::blocks::wire::encode::string_sequence(leaf_refs)]),
-        crate::preserves_rail::record("already-present", vec![crate::blocks::wire::encode::string_sequence(
+    crate::codec::record("chunk-traversal-sync-plan-v1", vec![
+        crate::codec::string(CHUNK_TRAVERSAL_SYNC_PLAN_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("manifest", vec![crate::codec::string(manifest_ref)]),
+        crate::codec::record("strategy", vec![crate::codec::string(strategy)]),
+        crate::codec::record("stem", vec![crate::blocks::wire::encode::string_sequence(stem_refs)]),
+        crate::codec::record("leaves", vec![crate::blocks::wire::encode::string_sequence(leaf_refs)]),
+        crate::codec::record("already-present", vec![crate::blocks::wire::encode::string_sequence(
             already_present_refs,
         )]),
-        crate::preserves_rail::record("missing", vec![crate::blocks::wire::encode::string_sequence(missing_refs)]),
-        crate::preserves_rail::record("fetch-effects", vec![crate::preserves_rail::sequence(
+        crate::codec::record("missing", vec![crate::blocks::wire::encode::string_sequence(missing_refs)]),
+        crate::codec::record("fetch-effects", vec![crate::codec::sequence(
             fetch_effects.iter().map(chunk_fetch_effect_value).collect(),
         )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(diagnostics)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
+        crate::codec::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(diagnostics)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
             crate::blocks::wire::encode::check_record("manifest-identity-preserved", "pass"),
             crate::blocks::wire::encode::check_record("receiver-driven-missing-set", "pass"),
         ])]),
@@ -272,9 +270,9 @@ fn chunk_sync_plan_receipt_value(input: SyncPlanReceiptInput<'_>) -> preserves::
 }
 
 fn chunk_fetch_effect_value(effect: &ChunkFetchEffect) -> preserves::IOValue {
-    crate::preserves_rail::record("fetch", vec![
-        crate::preserves_rail::record("peer", vec![crate::preserves_rail::string(&effect.peer)]),
-        crate::preserves_rail::record("chunk", vec![crate::preserves_rail::string(&effect.chunk_ref)]),
-        crate::preserves_rail::record("phase", vec![crate::preserves_rail::string(&effect.phase)]),
+    crate::codec::record("fetch", vec![
+        crate::codec::record("peer", vec![crate::codec::string(&effect.peer)]),
+        crate::codec::record("chunk", vec![crate::codec::string(&effect.chunk_ref)]),
+        crate::codec::record("phase", vec![crate::codec::string(&effect.phase)]),
     ])
 }

@@ -8,8 +8,8 @@ mod quiescence;
 
 use std::sync::atomic::*;
 
+use crate::codec::*;
 use crate::migrations::*;
-use crate::preserves_rail::*;
 
 type IoValue = preserves::IOValue;
 type PathBuf = std::path::PathBuf;
@@ -19,7 +19,7 @@ fn test_ref(label: &str) -> String {
 }
 
 fn source_gate_values() -> Vec<IoValue> {
-    vec![crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture")]
+    vec![crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture")]
 }
 
 fn temp_dir(name: &str) -> PathBuf {
@@ -34,8 +34,8 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
-fn artifact_input(kind: &str, label: &str, dependency_refs: &[String]) -> crate::artifacts::ArtifactInstallInput {
-    crate::artifacts::ArtifactInstallInput {
+fn artifact_input(kind: &str, label: &str, dependency_refs: &[String]) -> crate::objects::ArtifactInstallInput {
+    crate::objects::ArtifactInstallInput {
         kind: kind.to_string(),
         payload: record("upgrade-artifact-payload", vec![string(label)]),
         schema_refs: vec![test_ref(&format!("schema-{label}"))],
@@ -113,5 +113,5 @@ fn cutover_plan_value(old: &str, new: &str, mut prior_tasks: Vec<UpgradeTaskInpu
 }
 
 fn text(value: &IoValue) -> String {
-    crate::preserves_rail::to_text(value).expect("value text")
+    crate::codec::to_text(value).expect("value text")
 }

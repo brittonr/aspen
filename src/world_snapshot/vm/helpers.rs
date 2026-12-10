@@ -17,8 +17,8 @@ use super::cohort::VM_COHORT_PUBLICATION_REVISION;
 use super::cohort::VmCohortCloneBinding;
 use super::cohort::VmCohortLimits;
 use super::cohort::VmCohortPlanProjection;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub(super) fn project_plan(
     descriptor: &SnapshotDescriptor,
@@ -83,7 +83,7 @@ pub(super) fn validate_mapped_descriptor(
 pub(super) fn validate_limits(limits: &VmCohortLimits) -> Result<()> {
     let adapter = adapter_ref();
     for value in [limits.policy_ref.as_str(), adapter.as_str()] {
-        crate::preserves_rail::validate_content_ref(value)
+        crate::codec::validate_content_ref(value)
             .map_err(|_| Failure::invalid_harness("VM Cohort policy reference is invalid"))?;
     }
     Ok(())
@@ -168,7 +168,7 @@ pub(super) fn adapter_ref() -> String {
 /// and never identity material.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 pub(super) fn canonical_ref(label: &str, value: &IOValue) -> Result<String> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)
+    let bytes = crate::codec::canonical_bytes(value)
         .map_err(|error| Failure::invalid_harness(format!("VM Cohort identity projection failed: {error}")))?;
     let mut hasher = blake3::Hasher::new_derive_key(VM_COHORT_PLAN_DOMAIN);
     update_text(&mut hasher, label)?;

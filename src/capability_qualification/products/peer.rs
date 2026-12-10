@@ -27,13 +27,13 @@ pub enum Launcher {
 }
 
 impl Launcher {
-    pub fn current() -> crate::error::Result<Self> {
+    pub fn current() -> crate::failures::Result<Self> {
         Ok(Self::Cli {
-            program: std::env::current_exe().map_err(crate::error::Failure::from)?,
+            program: std::env::current_exe().map_err(crate::failures::Failure::from)?,
         })
     }
 
-    pub(super) fn spawn(&self, role: &str, run_directory: &std::path::Path) -> crate::error::Result<Process> {
+    pub(super) fn spawn(&self, role: &str, run_directory: &std::path::Path) -> crate::failures::Result<Process> {
         let mut command = match self {
             Self::Cli { program } => {
                 let mut command = std::process::Command::new(program);
@@ -51,14 +51,14 @@ impl Launcher {
             }
         };
         let log =
-            std::fs::File::create(run_directory.join(format!("{role}.log"))).map_err(crate::error::Failure::from)?;
-        let error_log = log.try_clone().map_err(crate::error::Failure::from)?;
+            std::fs::File::create(run_directory.join(format!("{role}.log"))).map_err(crate::failures::Failure::from)?;
+        let error_log = log.try_clone().map_err(crate::failures::Failure::from)?;
         let child = command
             .stdin(std::process::Stdio::null())
             .stdout(log)
             .stderr(error_log)
             .spawn()
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Process { child: Some(child) })
     }
 }
@@ -74,20 +74,20 @@ impl Process {
     }
 
     /// Abrupt process loss (SIGKILL) and reap.
-    pub(super) fn kill(&mut self) -> crate::error::Result<()> {
+    pub(super) fn kill(&mut self) -> crate::failures::Result<()> {
         if let Some(mut child) = self.child.take() {
-            child.kill().map_err(crate::error::Failure::from)?;
-            child.wait().map_err(crate::error::Failure::from)?;
+            child.kill().map_err(crate::failures::Failure::from)?;
+            child.wait().map_err(crate::failures::Failure::from)?;
         }
         Ok(())
     }
 
     /// Wait for a clean exit within the bound; otherwise kill and deny.
-    pub(super) fn wait_success(&mut self, timeout: std::time::Duration) -> crate::error::Result<()> {
+    pub(super) fn wait_success(&mut self, timeout: std::time::Duration) -> crate::failures::Result<()> {
         let Some(child) = self.child.as_mut() else {
             return Err(super::super::invalid("peer was already reaped"));
         };
-        let Some(status) = poll(timeout, || child.try_wait().map_err(crate::error::Failure::from))? else {
+        let Some(status) = poll(timeout, || child.try_wait().map_err(crate::failures::Failure::from))? else {
             self.kill()?;
             return Err(super::super::invalid("qualification peer did not exit within its bound"));
         };
@@ -110,27 +110,27 @@ impl Drop for Process {
 }
 
 /// Atomically publish one canonical value in a run directory.
-pub(super) fn write_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::error::Result<()> {
+pub(super) fn write_value(path: &std::path::Path, value: &preserves::IOValue) -> crate::failures::Result<()> {
     let temporary = path.with_extension("tmp");
-    std::fs::write(&temporary, crate::preserves_rail::canonical_bytes(value)?).map_err(crate::error::Failure::from)?;
-    std::fs::rename(temporary, path).map_err(crate::error::Failure::from)
+    std::fs::write(&temporary, crate::codec::canonical_bytes(value)?).map_err(crate::failures::Failure::from)?;
+    std::fs::rename(temporary, path).map_err(crate::failures::Failure::from)
 }
 
 /// Wait (bounded) for a peer-published canonical value and strictly decode it.
 pub(super) fn wait_value(
     path: &std::path::Path,
     timeout: std::time::Duration,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let value = poll(timeout, || {
         if !path.is_file() {
             return Ok(None);
         }
-        let metadata = std::fs::metadata(path).map_err(crate::error::Failure::from)?;
+        let metadata = std::fs::metadata(path).map_err(crate::failures::Failure::from)?;
         if metadata.len() > PEER_FILE_MAX_BYTES {
             return Err(super::super::invalid("peer value exceeds its byte bound"));
         }
-        let bytes = std::fs::read(path).map_err(crate::error::Failure::from)?;
-        Ok(Some(crate::preserves_rail::strict_canonical_decode(&bytes)?.value))
+        let bytes = std::fs::read(path).map_err(crate::failures::Failure::from)?;
+        Ok(Some(crate::codec::strict_canonical_decode(&bytes)?.value))
     })?;
     value.ok_or_else(|| super::super::invalid("timed out waiting for a qualification peer value"))
 }
@@ -140,8 +140,8 @@ pub(super) fn wait_value(
 /// of intervals that fit in `timeout`), with one final probe at the bound.
 fn poll<T>(
     timeout: std::time::Duration,
-    mut probe: impl FnMut() -> crate::error::Result<Option<T>>,
-) -> crate::error::Result<Option<T>> {
+    mut probe: impl FnMut() -> crate::failures::Result<Option<T>>,
+) -> crate::failures::Result<Option<T>> {
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)?;
     let attempts = timeout.as_millis().div_ceil(u128::from(PEER_POLL_MILLISECONDS));
     for _ in 0..attempts {
@@ -160,7 +160,7 @@ fn poll<T>(
 pub(in crate::capability_qualification) fn run(
     role: &str,
     run_directory: &std::path::Path,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if !run_directory.is_dir() {
         return Err(super::super::invalid("qualification peer requires an existing run directory"));
     }

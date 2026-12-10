@@ -52,11 +52,9 @@ pub(super) fn fixture_store() -> (FixtureStore, CanonicalWorldCommit) {
         .iter()
         .map(|kind| {
             let value =
-                crate::preserves_rail::record("world-distribution-root-fixture", vec![crate::preserves_rail::string(
-                    kind.as_str(),
-                )]);
-            let bytes = crate::preserves_rail::canonical_bytes(&value).expect("root bytes");
-            let reference = crate::preserves_rail::content_ref_from_bytes(&bytes);
+                crate::codec::record("world-distribution-root-fixture", vec![crate::codec::string(kind.as_str())]);
+            let bytes = crate::codec::canonical_bytes(&value).expect("root bytes");
+            let reference = crate::codec::content_ref_from_bytes(&bytes);
             let root = WorldRootRef::parse(*kind, reference).expect("root ref");
             store.roots.insert(root.as_str().to_string(), bytes);
             root

@@ -28,7 +28,7 @@ struct AuthoredPolicy {
 pub fn production_policy_value(
     registration: &serde_json::Value,
     environment: &str,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     if super::is_reserved_environment(environment) {
         return Err(invalid("a policy may not be exported for a reserved scope"));
     }
@@ -44,8 +44,8 @@ pub fn production_policy_value(
     };
     let policy: AuthoredPolicy = serde_json::from_value(policy.clone()).map_err(|error| invalid(&error.to_string()))?;
     let value = policy_value(&policy);
-    molten_coordination_core::registry::parse_consensus_engine_production_policy(&value)
-        .map_err(crate::error::Failure::from_kernel)?;
+    molten_coordination_core::roster::parse_consensus_engine_production_policy(&value)
+        .map_err(crate::failures::Failure::from_kernel)?;
     Ok(value)
 }
 
@@ -82,6 +82,6 @@ fn text(label: &str, value: &str) -> molten_preserves_core::model::PackedValue {
     field(label, molten_preserves_core::build::string(value))
 }
 
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("production policy export denied: {message}"))
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("production policy export denied: {message}"))
 }

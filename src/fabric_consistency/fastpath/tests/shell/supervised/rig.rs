@@ -184,7 +184,7 @@ pub(super) fn supervise<'a>(
     descriptor: &'a Descriptor,
     cluster: &Cluster,
     bound: (&'a Storage, &'a Recording),
-) -> Supervisor<impl FnMut() -> crate::error::Result<Ports> + 'a> {
+) -> Supervisor<impl FnMut() -> crate::failures::Result<Ports> + 'a> {
     let factory =
         move || Ok(super::cluster::ports(descriptor.clone(), bound, super::FixedRoute::fast(), scripted_clock));
     crate::fabric_consistency::fastpath::shell::FastPathSupervisor::start(decision, &cluster.leader, policy(), factory)
@@ -193,7 +193,7 @@ pub(super) fn supervise<'a>(
 
 /// Submit `operation` through the supervisor and tick it beside the cluster until it resolves.
 pub(super) async fn submit<F>(supervisor: &mut Supervisor<F>, cluster: &mut Cluster, operation: Operation) -> Outcome
-where F: FnMut() -> crate::error::Result<Ports> {
+where F: FnMut() -> crate::failures::Result<Ports> {
     let pending = pend(supervisor, operation);
     for _ in 0..MAX_TICKS {
         tokio::task::yield_now().await;
@@ -209,7 +209,7 @@ where F: FnMut() -> crate::error::Result<Ports> {
 
 /// Hand `operation` to the supervisor's client without driving it.
 pub(super) fn pend<F>(supervisor: &Supervisor<F>, operation: Operation) -> tokio::task::JoinHandle<Outcome>
-where F: FnMut() -> crate::error::Result<Ports> {
+where F: FnMut() -> crate::failures::Result<Ports> {
     let client = supervisor.client();
     tokio::spawn(async move { client.submit(operation).await })
 }

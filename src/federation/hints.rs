@@ -12,15 +12,15 @@ pub struct HintEvidence {
 }
 
 // r[impl molten.federated_pull_runtime.discovery_hints]
-pub fn observe_locator(input: LocatorInput<'_>) -> crate::error::Result<HintEvidence> {
-    crate::preserves_rail::validate_content_ref(&input.peer.peer_ref)?;
-    crate::preserves_rail::validate_content_ref(&input.peer.signer_ref)?;
-    crate::preserves_rail::validate_content_ref(input.subject_ref)?;
+pub fn observe_locator(input: LocatorInput<'_>) -> crate::failures::Result<HintEvidence> {
+    crate::codec::validate_content_ref(&input.peer.peer_ref)?;
+    crate::codec::validate_content_ref(&input.peer.signer_ref)?;
+    crate::codec::validate_content_ref(input.subject_ref)?;
     if input.evidence_refs.len() > 64 {
-        return Err(crate::error::Failure::invalid_harness("locator evidence bound exceeded"));
+        return Err(crate::failures::Failure::invalid_harness("locator evidence bound exceeded"));
     }
     for reference in input.evidence_refs {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
     let source = match input.peer.source {
         molten_core::federation::LocatorSource::Static => "static",
@@ -37,37 +37,35 @@ pub fn observe_locator(input: LocatorInput<'_>) -> crate::error::Result<HintEvid
     } else {
         "stale"
     };
-    let value = crate::preserves_rail::record("federation-locator-hint-v1", vec![
-        crate::preserves_rail::string(&input.peer.peer_ref),
-        crate::preserves_rail::string(&input.peer.signer_ref),
-        crate::preserves_rail::string(input.subject_ref),
-        crate::preserves_rail::string(source),
-        crate::preserves_rail::string(freshness),
-        crate::preserves_rail::u64_value(input.peer.observed_at),
-        crate::preserves_rail::u64_value(input.peer.expires_at),
-        crate::preserves_rail::sequence(input.evidence_refs.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::string("hint-only; no import, pin, install, execute, merge, or local trust authority"),
+    let value = crate::codec::record("federation-locator-hint-v1", vec![
+        crate::codec::string(&input.peer.peer_ref),
+        crate::codec::string(&input.peer.signer_ref),
+        crate::codec::string(input.subject_ref),
+        crate::codec::string(source),
+        crate::codec::string(freshness),
+        crate::codec::u64_value(input.peer.observed_at),
+        crate::codec::u64_value(input.peer.expires_at),
+        crate::codec::sequence(input.evidence_refs.iter().map(crate::codec::string).collect()),
+        crate::codec::string("hint-only; no import, pin, install, execute, merge, or local trust authority"),
     ]);
     Ok(HintEvidence {
         decision: "hint-only",
-        evidence_ref: crate::preserves_rail::canonical_hash(&value)?,
+        evidence_ref: crate::codec::canonical_hash(&value)?,
         value,
     })
 }
 
 // r[impl molten.federated_pull_runtime.discovery_hints]
-pub fn reject_locator_import(hint: &HintEvidence) -> crate::error::Result<HintEvidence> {
-    crate::preserves_rail::validate_content_ref(&hint.evidence_ref)?;
-    let value = crate::preserves_rail::record("federation-locator-import-denial-v1", vec![
-        crate::preserves_rail::string("deny"),
-        crate::preserves_rail::string(&hint.evidence_ref),
-        crate::preserves_rail::string(
-            "locator evidence cannot replace receiver planning, verification or local admission",
-        ),
+pub fn reject_locator_import(hint: &HintEvidence) -> crate::failures::Result<HintEvidence> {
+    crate::codec::validate_content_ref(&hint.evidence_ref)?;
+    let value = crate::codec::record("federation-locator-import-denial-v1", vec![
+        crate::codec::string("deny"),
+        crate::codec::string(&hint.evidence_ref),
+        crate::codec::string("locator evidence cannot replace receiver planning, verification or local admission"),
     ]);
     Ok(HintEvidence {
         decision: "deny",
-        evidence_ref: crate::preserves_rail::canonical_hash(&value)?,
+        evidence_ref: crate::codec::canonical_hash(&value)?,
         value,
     })
 }

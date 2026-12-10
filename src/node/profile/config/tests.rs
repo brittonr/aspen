@@ -9,13 +9,13 @@ mod cases;
 mod goldens;
 
 // The kernel's `cases.rs` calls the kernel `node_adapter_binding` by its bare name.
-use molten_service_fsm_core::node_runtime::*;
+use molten_service_fsm_core::bindings::*;
 
 use self::cases::*;
 use self::goldens::*;
 use super::*;
 
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 
 const TIER_DEVELOPMENT: &str = "development";
 const TIER_PILOT: &str = "pilot";
@@ -31,15 +31,14 @@ const OVERRIDE_ADAPTER_REFS: &str = "adapter-profile-refs";
 const REQUIRED_CONFIG_REF: &str = "blake3:1693d59b6bc3e7d5fc525f0e0cd51bc3f17915fe47770a0ef065effb2a362c19";
 
 fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
-fn required_adapters() -> Vec<crate::node_runtime::NodeAdapterBinding> {
-    crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS
+fn required_adapters() -> Vec<crate::kernel::NodeAdapterBinding> {
+    crate::kernel::REQUIRED_RUNTIME_ADAPTERS
         .iter()
         .map(|adapter| {
-            crate::node_runtime::node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}")))
-                .expect("adapter")
+            crate::kernel::node_adapter_binding(adapter, &local_ref(&format!("adapter-{adapter}"))).expect("adapter")
         })
         .collect()
 }
@@ -96,11 +95,11 @@ fn backed_builds_canonical_and_metadata_refs() {
     assert_eq!(resolved.decision, "pass");
     assert_eq!(resolved.diagnostics, Vec::<String>::new());
     assert_eq!(resolved.profile_metadata_refs.len(), 2);
-    let config = crate::node_runtime::parse_node_config(&resolved.config_value).expect("config parse");
+    let config = crate::kernel::parse_node_config(&resolved.config_value).expect("config parse");
     assert_eq!(config.config_ref, resolved.config_ref);
     assert_eq!(config.policy_refs, refs("policy"));
     assert!(
-        crate::preserves_rail::to_text(&resolved.resolution_value)
+        crate::codec::to_text(&resolved.resolution_value)
             .expect("resolution text")
             .contains("node-profile-config-resolution-v1")
     );
@@ -117,7 +116,7 @@ fn development_records_allowed_override() {
     assert_eq!(resolved.decision, "pass");
     let accepted = format!("accepted-override:{OVERRIDE_STATE_ROOT_REF}={override_ref}");
     assert!(resolved.accepted_overrides.contains(&accepted));
-    let config = crate::node_runtime::parse_node_config(&resolved.config_value).expect("config parse");
+    let config = crate::kernel::parse_node_config(&resolved.config_value).expect("config parse");
     assert_eq!(config.state_root_ref, override_ref);
 }
 
@@ -128,7 +127,7 @@ fn local_default_is_fixture_scoped_and_not_release_evidence() {
     assert_eq!(local.decision, "pass");
     assert!(local.diagnostics.iter().any(|diagnostic| diagnostic == LOCAL_FIXTURE_CAVEAT));
     assert!(
-        crate::preserves_rail::to_text(&local.resolution_value)
+        crate::codec::to_text(&local.resolution_value)
             .expect("local resolution text")
             .contains(LOCAL_FIXTURE_CAVEAT)
     );
@@ -148,9 +147,9 @@ fn facade_resolutions_keep_their_pre_extraction_iovalue_refs() {
         assert_eq!(resolved.config_ref, *config_ref, "{label} config");
         assert_eq!(resolved.resolution_ref, *resolution_ref, "{label} resolution");
         assert_eq!(resolved.profile_metadata_refs, vec![profile_ref.to_string(), resolution_ref.to_string()]);
-        let config_bytes = crate::preserves_rail::canonical_hash(&resolved.config_value).expect("config ref");
+        let config_bytes = crate::codec::canonical_hash(&resolved.config_value).expect("config ref");
         assert_eq!(config_bytes, *config_ref, "{label} config IOValue bytes");
-        let resolution_bytes = crate::preserves_rail::canonical_hash(&resolved.resolution_value).expect("receipt ref");
+        let resolution_bytes = crate::codec::canonical_hash(&resolved.resolution_value).expect("receipt ref");
         assert_eq!(resolution_bytes, *resolution_ref, "{label} resolution IOValue bytes");
     }
 }
@@ -163,7 +162,7 @@ fn facade_rejections_render_the_pre_extraction_failures() {
     for ((label, result), (expected_label, message)) in cases.into_iter().zip(REJECTIONS) {
         assert_eq!(label, *expected_label);
         let error = result.expect_err(label);
-        assert!(matches!(error, crate::error::Failure::InvalidHarness(_)), "{label} class");
+        assert!(matches!(error, crate::failures::Failure::InvalidHarness(_)), "{label} class");
         // The shell rendered its `InvalidHarness` failure with this prefix before extraction.
         assert_eq!(error.to_string(), format!("invalid harness artifact: {message}"), "{label} message");
     }
@@ -173,7 +172,7 @@ fn facade_rejections_render_the_pre_extraction_failures() {
 #[test]
 fn facade_required_adapter_value_keeps_its_pre_extraction_iovalue_ref() {
     let adapters = required_adapters();
-    let input = crate::node_runtime::ConfigValueInput {
+    let input = crate::kernel::ConfigValueInput {
         identity_ref: &local_ref("identity"),
         state_root_ref: &local_ref("state-root"),
         adapters: &adapters,
@@ -182,9 +181,9 @@ fn facade_required_adapter_value_keeps_its_pre_extraction_iovalue_ref() {
         resource_refs: &refs("resource"),
         effect_profile_refs: &refs("effects"),
     };
-    let value = crate::node_runtime::node_config_value(&input).expect("config value");
-    assert_eq!(crate::preserves_rail::canonical_hash(&value).expect("config ref"), REQUIRED_CONFIG_REF);
-    let empty = crate::node_runtime::ConfigValueInput { adapters: &[], ..input };
-    let error = crate::node_runtime::node_config_value(&empty).expect_err("no adapters");
+    let value = crate::kernel::node_config_value(&input).expect("config value");
+    assert_eq!(crate::codec::canonical_hash(&value).expect("config ref"), REQUIRED_CONFIG_REF);
+    let empty = crate::kernel::ConfigValueInput { adapters: &[], ..input };
+    let error = crate::kernel::node_config_value(&empty).expect_err("no adapters");
     assert_eq!(error.to_string(), "invalid harness artifact: node config requires explicit adapter profiles");
 }

@@ -3,8 +3,8 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::path::PathBuf;
 
-pub(super) use molten::error::Failure;
-pub(super) use molten::error::Result;
+pub(super) use molten::failures::Failure;
+pub(super) use molten::failures::Result;
 use molten::world_commit::CanonicalWorldCommit;
 use molten::world_commit::LocalWorldCommitStore;
 use molten::world_commit::WorldCommitPublicationPort;
@@ -145,16 +145,16 @@ fn plan(input: PlanInput) -> Result<()> {
 
 fn inspect_conflict(path: &Path) -> Result<()> {
     let bytes = std::fs::read(path)?;
-    let decoded = molten::preserves_rail::strict_canonical_decode(&bytes)?;
+    let decoded = molten::codec::strict_canonical_decode(&bytes)?;
     println!("conflict_ref={}", decoded.value_ref);
-    println!("{}", molten::preserves_rail::to_text(&decoded.value)?);
+    println!("{}", molten::codec::to_text(&decoded.value)?);
     Ok(())
 }
 
 fn publish(state_root: &Path, plan: &Path) -> Result<()> {
     let _root = DirectoryRoot::open_existing(state_root)?;
     let bytes = std::fs::read(plan)?;
-    let decoded = molten::preserves_rail::strict_canonical_decode(&bytes)?;
+    let decoded = molten::codec::strict_canonical_decode(&bytes)?;
     println!("plan_artifact_ref={}", decoded.value_ref);
     println!("decision=denied");
     println!("issue=current-merge-authority-adapter-unavailable");

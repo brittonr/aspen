@@ -1,24 +1,24 @@
 pub fn manifest(
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capability_tokens::CapabilityProofset,
+    proofset: &crate::capabilities_core::CapabilityProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
     dag_conformance_ref: &str,
-) -> crate::error::Result<crate::mesh::admission::Manifest> {
+) -> crate::failures::Result<crate::mesh::admission::Manifest> {
     crate::mesh::admission::admit_manifest(manifest_input(policy, proofset, signer, crypto, dag_conformance_ref)?)
 }
 
 /// The live receiver's manifest input, binding the owner-admitted DAG descriptor it resolved.
 pub fn manifest_input(
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capability_tokens::CapabilityProofset,
+    proofset: &crate::capabilities_core::CapabilityProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
     dag_conformance_ref: &str,
-) -> crate::error::Result<crate::mesh::admission::ManifestInput> {
+) -> crate::failures::Result<crate::mesh::admission::ManifestInput> {
     let time = super::profiles::time()?;
     let descriptors = descriptors(crypto, &time, dag_conformance_ref)?;
-    let policy_ref = crate::preserves_rail::canonical_hash(&crate::mesh::admission::rules::policy_value(policy)?)?;
+    let policy_ref = crate::codec::canonical_hash(&crate::mesh::admission::rules::policy_value(policy)?)?;
     let peer_ref = super::transport::reference("federation-live-provider");
     let peers = vec![molten_core::federation::PeerHint {
         peer_ref,
@@ -65,7 +65,7 @@ fn descriptors(
     crypto: &crate::fabric_crypto_identity::Profile,
     time: &crate::fabric_time::Profile,
     dag_conformance_ref: &str,
-) -> crate::error::Result<Vec<crate::fabric::FabricPortDescriptor>> {
+) -> crate::failures::Result<Vec<crate::fabric::FabricPortDescriptor>> {
     let mut descriptors = crate::fabric_crypto_identity::fabric_crypto_port_descriptors(crypto);
     descriptors.push(crate::fabric_transport::fabric_transport_port_descriptor(&super::transport::profile()?));
     descriptors.extend(crate::content_store_adapter::port_descriptors(&super::profiles::content()?.profile_ref));
@@ -73,14 +73,11 @@ fn descriptors(
     descriptors.extend(crate::fabric_observability::port_descriptors(&super::transport::reference(
         "federation-live-observation",
     )));
-    let dag_profile =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-live-dag-profile-v1", vec![
-            crate::preserves_rail::u64_value(1),
-            crate::preserves_rail::u64_value(super::transport::LIMIT),
-            crate::preserves_rail::string(
-                "peer-partitioned; capability-authorized; durable-progress; verified-content",
-            ),
-        ]))?;
+    let dag_profile = crate::codec::canonical_hash(&crate::codec::record("federation-live-dag-profile-v1", vec![
+        crate::codec::u64_value(1),
+        crate::codec::u64_value(super::transport::LIMIT),
+        crate::codec::string("peer-partitioned; capability-authorized; durable-progress; verified-content"),
+    ]))?;
     descriptors.push(crate::dag_sync::dag_sync_port_descriptor(&dag_profile, &[dag_conformance_ref.to_string()])?);
     Ok(descriptors)
 }
@@ -101,10 +98,10 @@ fn bounds() -> molten_core::federation::PullBounds {
 }
 fn admit_extension(
     descriptors: &[crate::fabric::FabricPortDescriptor],
-    proofset: &crate::capability_tokens::CapabilityProofset,
+    proofset: &crate::capabilities_core::CapabilityProofset,
     policies: Vec<String>,
     evidence: &str,
-) -> crate::error::Result<crate::system_extension::AdmittedManifest> {
+) -> crate::failures::Result<crate::system_extension::AdmittedManifest> {
     let tier = crate::fabric::canonical_extension_tier_admission(&crate::fabric::ExtensionTierRequest {
         tier: crate::fabric::ExtensionTier::SystemExtension,
         requested_authorities: authorities(descriptors),
@@ -121,8 +118,8 @@ fn admit_extension(
         callback_groups: callback_groups(),
         required_ports: descriptors.iter().map(requirement).collect(),
         optional_ports: Vec::new(),
-        capability_refs: vec![crate::preserves_rail::canonical_hash(
-            &crate::capability_tokens::capability_proofset_value(proofset)?,
+        capability_refs: vec![crate::codec::canonical_hash(
+            &crate::capabilities_core::capability_proofset_value(proofset)?,
         )?],
         policy_refs: policies,
         provenance_refs: vec![super::transport::reference(include_str!("admission.rs"))],

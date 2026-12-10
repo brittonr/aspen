@@ -93,16 +93,16 @@ fn observe(
 ) -> crate::producer::Result<Result<molten::collaboration_scope::native_runtime::Observation, String>> {
     let read = crate::producer::reference(&format!("collaboration-native-read-{}-{tick}", node.index));
     let operation = super::operations::wire::operation("scope-observe", vec![
-        molten::preserves_rail::string(crate::producer::SERVICE),
-        molten::preserves_rail::string(&read),
+        molten::codec::string(crate::producer::SERVICE),
+        molten::codec::string(&read),
     ]);
     let request = super::flow::authorize(&super::process::host_of(node), fixture, &operation, tick)?;
     let (success, output) = super::process::invoke(&super::process::host_of(node), "scope-observe", tick, None)?;
     if !success {
         return Ok(Err(output));
     }
-    let receipt = molten::preserves_rail::parse_text(super::flow::value(&output, "node-service-host-receipt-v1")?)?;
-    let receipt = molten::preserves_rail::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
+    let receipt = molten::codec::parse_text(super::flow::value(&output, "node-service-host-receipt-v1")?)?;
+    let receipt = molten::codec::simple_record_fields(&receipt, "node-service-host-receipt-v1", 5)?;
     if super::operations::wire::text(&receipt[0])? != "scope-observe"
         || super::operations::wire::text(&receipt[1])? != fixture.bundle_ref
         || super::operations::wire::number(&receipt[2])? != tick
@@ -111,8 +111,8 @@ fn observe(
     {
         return Err("scope observation receipt request mismatch".into());
     }
-    let value = molten::preserves_rail::value_to_iovalue(&receipt[4]);
-    let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-scope-observed-v1", 5)?;
+    let value = molten::codec::value_to_iovalue(&receipt[4]);
+    let fields = molten::codec::simple_record_fields(&value, "node-service-host-scope-observed-v1", 5)?;
     if super::operations::wire::text(&fields[0])? != crate::producer::SERVICE
         || super::operations::wire::text(&fields[1])? != read
         || super::operations::wire::text(&fields[2])?
@@ -120,10 +120,9 @@ fn observe(
     {
         return Err("scope observation configuration or identity mismatch".into());
     }
-    molten::preserves_rail::validate_content_ref(&super::operations::wire::text(&fields[3])?)?;
-    let observation = molten::collaboration_scope::native_runtime::Observation::parse(
-        &molten::preserves_rail::value_to_iovalue(&fields[4]),
-    )?;
+    molten::codec::validate_content_ref(&super::operations::wire::text(&fields[3])?)?;
+    let observation =
+        molten::collaboration_scope::native_runtime::Observation::parse(&molten::codec::value_to_iovalue(&fields[4]))?;
     if observation.read.as_str() != read {
         return Err("scope observation read mismatch".into());
     }
@@ -135,10 +134,9 @@ pub(super) fn publish_command(
     fixture: &crate::producer::Node,
     intent: &super::operations::Intent,
 ) -> crate::producer::Result<()> {
-    let bytes =
-        molten::preserves_rail::canonical_bytes(&molten::collaboration_scope::intent_value(&intent.prepared.request))?;
+    let bytes = molten::codec::canonical_bytes(&molten::collaboration_scope::intent_value(&intent.prepared.request))?;
     let value = molten::system_extension::NativeCallbackValue {
-        value_ref: molten::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     };
     let namespace = fixture

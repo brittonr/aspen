@@ -9,13 +9,13 @@ const LOOPBACK_LISTENER_TIMEOUT_MS: u64 = 1_000;
 /// Bind the live listener, then serve it until its event bound or timeout.
 pub async fn serve_control_live_listener(
     input: &super::requests::ControlLiveServeInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveServe> {
+) -> crate::failures::Result<super::transits::ControlLiveServe> {
     super::attach::bind_control_live_listener(input).await?.serve().await
 }
 
 pub async fn control_live_serve_listener_loopback(
     input: &super::requests::ControlLiveServeLoopbackInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveServeLoopback> {
+) -> crate::failures::Result<super::transits::ControlLiveServeLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     super::storage::ensure_state_layout(&state_root)?;
@@ -64,10 +64,10 @@ pub async fn control_live_serve_listener_loopback(
     listener.live_ticket_ref = Some(ticket_ref);
     listener.live_ticket_value = Some(ticket_value);
     receiver_router.shutdown().await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh listener receiver shutdown failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh listener receiver shutdown failed: {error}"))
     })?;
     sender_router.shutdown().await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh listener sender shutdown failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh listener sender shutdown failed: {error}"))
     })?;
     Ok(super::transits::ControlLiveServeLoopback {
         envelope_ref: envelope.envelope_ref,
@@ -108,8 +108,8 @@ struct LoopbackPair {
 async fn loopback_pair(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
-) -> crate::error::Result<LoopbackPair> {
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+) -> crate::failures::Result<LoopbackPair> {
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;
@@ -138,10 +138,10 @@ async fn loopback_pair(
         .spawn();
     let topic_id = super::endpoints::control_live_topic_id(topic);
     let receiver_topic = receiver_gossip.subscribe(topic_id, vec![sender_id]).await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh listener receiver subscribe failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh listener receiver subscribe failed: {error}"))
     })?;
     let sender_topic = sender_gossip.subscribe_and_join(topic_id, vec![receiver_id]).await.map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("live Iroh listener sender join failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("live Iroh listener sender join failed: {error}"))
     })?;
     let (sender, _unused_receiver) = sender_topic.split();
     Ok(LoopbackPair {
@@ -169,9 +169,9 @@ pub(super) async fn scan_events(
     input: &super::requests::ControlLiveServeInput<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
     node_id: &str,
-) -> crate::error::Result<EventScan> {
+) -> crate::failures::Result<EventScan> {
     let event_capacity = usize::try_from(input.max_events).map_err(|_| {
-        crate::error::Failure::invalid_harness("node control live listener max events exceeds usize capacity")
+        crate::failures::Failure::invalid_harness("node control live listener max events exceeds usize capacity")
     })?;
     let mut diagnostics = Vec::with_capacity(event_capacity.saturating_add(2));
     let mut transport_receipt_refs = Vec::with_capacity(event_capacity);

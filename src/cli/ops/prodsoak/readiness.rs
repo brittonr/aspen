@@ -29,7 +29,7 @@ pub(super) fn run(command: super::Command) -> super::Outcome<()> {
         super::Command::SecurityReadinessReport(args) => security::report(*args),
         _ => return Err(super::wrong_handler("readiness")),
     }?;
-    let reference = molten::preserves_rail::canonical_hash(&emission.value)?;
+    let reference = molten::codec::canonical_hash(&emission.value)?;
     super::emit_value(
         emission.out.as_ref(),
         &emission.value,

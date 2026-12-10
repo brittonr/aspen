@@ -1,5 +1,5 @@
 // r[impl molten.federated_pull_runtime.status_evidence]
-pub fn session_value(session: &molten_core::federation::Session) -> crate::error::Result<preserves::IOValue> {
+pub fn session_value(session: &molten_core::federation::Session) -> crate::failures::Result<preserves::IOValue> {
     let lengths = [
         session.plan.missing.len(),
         session.plan.conflicts.len(),
@@ -9,7 +9,7 @@ pub fn session_value(session: &molten_core::federation::Session) -> crate::error
         session.evidence_refs.len(),
     ];
     if lengths.iter().any(|length| *length > molten_core::federation::MAX_FEDERATION_ENTRIES) {
-        return Err(crate::error::Failure::invalid_harness("federation status exceeds retained bounds"));
+        return Err(crate::failures::Failure::invalid_harness("federation status exceeds retained bounds"));
     }
     let phase = match session.phase {
         molten_core::federation::SessionPhase::Planned => "planned",
@@ -19,76 +19,79 @@ pub fn session_value(session: &molten_core::federation::Session) -> crate::error
         molten_core::federation::SessionPhase::Committed => "committed",
         molten_core::federation::SessionPhase::Denied => "denied",
     };
-    Ok(crate::preserves_rail::record("federation-status-v1", vec![
-        crate::preserves_rail::string(&session.session_ref),
-        crate::preserves_rail::u64_value(session.generation),
-        crate::preserves_rail::string(&session.plan.peer_ref),
-        crate::preserves_rail::string(phase),
-        crate::preserves_rail::u64_value(session.plan.deadline),
-        crate::preserves_rail::string(&session.plan.signer_ref),
-        crate::preserves_rail::u64_value(session.plan.inventory_issued_at),
-        crate::preserves_rail::u64_value(session.plan.inventory_expires_at),
-        crate::preserves_rail::sequence(
-            session.plan.missing.iter().map(|entry| crate::preserves_rail::string(&entry.head_ref)).collect(),
+    Ok(crate::codec::record("federation-status-v1", vec![
+        crate::codec::string(&session.session_ref),
+        crate::codec::u64_value(session.generation),
+        crate::codec::string(&session.plan.peer_ref),
+        crate::codec::string(phase),
+        crate::codec::u64_value(session.plan.deadline),
+        crate::codec::string(&session.plan.signer_ref),
+        crate::codec::u64_value(session.plan.inventory_issued_at),
+        crate::codec::u64_value(session.plan.inventory_expires_at),
+        crate::codec::sequence(
+            session.plan.missing.iter().map(|entry| crate::codec::string(&entry.head_ref)).collect(),
         ),
         refs(&session.verified),
         refs(&session.admitted),
         refs(&session.committed),
-        crate::preserves_rail::sequence(
+        crate::codec::sequence(
             session
                 .plan
                 .conflicts
                 .iter()
                 .map(|conflict| {
-                    crate::preserves_rail::record("federation-conflict-v1", vec![
-                        crate::preserves_rail::string(&conflict.local_ref),
-                        crate::preserves_rail::string(&conflict.remote.head_ref),
-                        crate::preserves_rail::string(&conflict.remote.ancestry_ref),
-                        crate::preserves_rail::string(&conflict.remote.policy_ref),
+                    crate::codec::record("federation-conflict-v1", vec![
+                        crate::codec::string(&conflict.local_ref),
+                        crate::codec::string(&conflict.remote.head_ref),
+                        crate::codec::string(&conflict.remote.ancestry_ref),
+                        crate::codec::string(&conflict.remote.policy_ref),
                     ])
                 })
                 .collect(),
         ),
-        crate::preserves_rail::u64_value(session.plan.bytes),
-        crate::preserves_rail::u64_value(session.plan.dag_nodes),
-        crate::preserves_rail::u64_value(session.plan.chunks),
+        crate::codec::u64_value(session.plan.bytes),
+        crate::codec::u64_value(session.plan.dag_nodes),
+        crate::codec::u64_value(session.plan.chunks),
         refs(&session.evidence_refs),
-        crate::preserves_rail::string("local bounded observation; no permanent convergence or remote correctness"),
+        crate::codec::string("local bounded observation; no permanent convergence or remote correctness"),
     ]))
 }
 
 // r[impl molten.federated_pull_runtime.status_evidence]
-pub fn peers_value(peers: &[molten_core::federation::PeerHint], now: u64) -> crate::error::Result<preserves::IOValue> {
+pub fn peers_value(
+    peers: &[molten_core::federation::PeerHint],
+    now: u64,
+) -> crate::failures::Result<preserves::IOValue> {
     if peers.len() > molten_core::federation::MAX_FEDERATION_PEERS {
-        return Err(crate::error::Failure::invalid_harness("federation peer status exceeds bound"));
+        return Err(crate::failures::Failure::invalid_harness("federation peer status exceeds bound"));
     }
-    Ok(crate::preserves_rail::record("federation-peers-v1", vec![crate::preserves_rail::sequence(
+    Ok(crate::codec::record("federation-peers-v1", vec![crate::codec::sequence(
         peers
             .iter()
             .map(|peer| {
-                crate::preserves_rail::record("candidate-peer", vec![
-                    crate::preserves_rail::string(&peer.peer_ref),
-                    crate::preserves_rail::string(&peer.signer_ref),
-                    crate::preserves_rail::string(if peer.observed_at <= now && now <= peer.expires_at {
+                crate::codec::record("candidate-peer", vec![
+                    crate::codec::string(&peer.peer_ref),
+                    crate::codec::string(&peer.signer_ref),
+                    crate::codec::string(if peer.observed_at <= now && now <= peer.expires_at {
                         "fresh"
                     } else {
                         "stale"
                     }),
-                    crate::preserves_rail::u64_value(peer.observed_at),
-                    crate::preserves_rail::u64_value(peer.expires_at),
-                    crate::preserves_rail::string(if peer.available {
+                    crate::codec::u64_value(peer.observed_at),
+                    crate::codec::u64_value(peer.expires_at),
+                    crate::codec::string(if peer.available {
                         "observed-available"
                     } else {
                         "unavailable"
                     }),
-                    crate::preserves_rail::string("hint-only; no import, merge, install, pin, or execution authority"),
+                    crate::codec::string("hint-only; no import, merge, install, pin, or execution authority"),
                 ])
             })
             .collect(),
     )]))
 }
 fn refs(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 /// Closed diagnostic vocabulary: never persist adapter errors, payload bytes, endpoints or secrets.
@@ -97,8 +100,8 @@ pub fn terminal_denial(
     generation: u64,
     reason: &str,
     now: u64,
-) -> crate::error::Result<preserves::IOValue> {
-    crate::preserves_rail::validate_content_ref(subject)?;
+) -> crate::failures::Result<preserves::IOValue> {
+    crate::codec::validate_content_ref(subject)?;
     if !matches!(
         reason,
         "deadline"
@@ -111,14 +114,14 @@ pub fn terminal_denial(
             | "conflict"
             | "partition"
     ) {
-        return Err(crate::error::Failure::invalid_harness("unknown federation denial class"));
+        return Err(crate::failures::Failure::invalid_harness("unknown federation denial class"));
     }
-    Ok(crate::preserves_rail::record("federation-terminal-denial-v1", vec![
-        crate::preserves_rail::string(subject),
-        crate::preserves_rail::u64_value(generation),
-        crate::preserves_rail::string(reason),
-        crate::preserves_rail::u64_value(now),
-        crate::preserves_rail::string("local terminal observation; no authority or remote correctness claim"),
+    Ok(crate::codec::record("federation-terminal-denial-v1", vec![
+        crate::codec::string(subject),
+        crate::codec::u64_value(generation),
+        crate::codec::string(reason),
+        crate::codec::u64_value(now),
+        crate::codec::string("local terminal observation; no authority or remote correctness claim"),
     ]))
 }
 
@@ -126,13 +129,13 @@ pub fn terminal_denial(
 pub fn session_assertion(
     manifest: &crate::mesh::admission::Manifest,
     session: &molten_core::federation::Session,
-) -> crate::error::Result<crate::runtime::RuntimeAssertion> {
+) -> crate::failures::Result<crate::engine::RuntimeAssertion> {
     if manifest.generation() != session.generation {
-        return Err(crate::error::Failure::invalid_harness("federation status assertion generation is fenced"));
+        return Err(crate::failures::Failure::invalid_harness("federation status assertion generation is fenced"));
     }
-    Ok(crate::runtime::RuntimeAssertion {
+    Ok(crate::engine::RuntimeAssertion {
         actor: manifest.extension().manifest().service_id.clone(),
-        value: crate::runtime::runtime_value(&session_value(session)?)?,
+        value: crate::engine::runtime_value(&session_value(session)?)?,
         facet: None,
     })
 }

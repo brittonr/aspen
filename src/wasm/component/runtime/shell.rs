@@ -48,7 +48,7 @@ pub(super) fn admit_request(request: &ExecutionRequest<'_>) -> super::super::mod
         request.import_grants,
     )?;
     plan.runtime_configuration_ref = super::provenance::bind_configuration_ref(&plan.runtime_configuration_ref)?;
-    let input_bytes = crate::preserves_rail::canonical_bytes(request.input).map_err(|error| {
+    let input_bytes = crate::codec::canonical_bytes(request.input).map_err(|error| {
         super::super::model::Denial::classified(
             super::super::model::DenialClass::InvalidPreservesPayload,
             format!("component input is not canonical Preserves: {error}"),
@@ -66,7 +66,7 @@ pub(super) fn admit_request(request: &ExecutionRequest<'_>) -> super::super::mod
             "component input exceeds the admitted canonical payload bound",
         ));
     }
-    let input_ref = crate::preserves_rail::canonical_hash(request.input)
+    let input_ref = crate::codec::canonical_hash(request.input)
         .map_err(|error| super::super::model::Denial::new(format!("component input identity failed: {error}")))?;
     Ok(AdmittedRequest {
         plan,
@@ -91,13 +91,13 @@ pub(super) fn decode_output(
             "component output exceeds the admitted canonical result bound",
         ));
     }
-    let output = crate::preserves_rail::parse_canonical_bytes(output_bytes).map_err(|error| {
+    let output = crate::codec::parse_canonical_bytes(output_bytes).map_err(|error| {
         super::super::model::Denial::classified(
             super::super::model::DenialClass::InvalidPreservesPayload,
             format!("component output is not canonical Preserves: {error}"),
         )
     })?;
-    let output_ref = crate::preserves_rail::canonical_hash(&output)
+    let output_ref = crate::codec::canonical_hash(&output)
         .map_err(|error| super::super::model::Denial::new(format!("component output identity failed: {error}")))?;
     Ok((output, output_ref))
 }

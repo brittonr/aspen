@@ -7,8 +7,8 @@ use molten_node_host::node_state::Scope;
 
 use super::CanonicalWorldPromotionRecord;
 use super::WorldPromotionReceiptPort;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const RECEIPT_DIRECTORY: &str = "world-promotion/receipts";
 const MAX_RECEIPT_BYTES: u64 = 1 << 20;

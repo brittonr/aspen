@@ -50,7 +50,7 @@ fn construction_negative_controls_reject_with_their_cause() -> super::TestResult
     let dangling =
         rejection(&super::inline(super::SEQUENCE, serde_json::json!({"values": [1]}), &[&["pipeline", "missing"]]))?;
     assert!(dangling.contains("does not name an operation"), "dangling output: {dangling}");
-    let reserved = [molten::job_dag::ConstructionModule {
+    let reserved = [molten::workload::ConstructionModule {
         logical_id: "choregraph/graph-construction-v1.ncl",
         source: "{}",
     }];

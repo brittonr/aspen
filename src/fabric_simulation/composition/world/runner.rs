@@ -2,7 +2,7 @@ use super::*;
 
 // r[impl molten.fabric_simulation.replay_shrink]
 // r[impl molten.fabric_simulation.causal_exploration]
-pub fn run_reference_shrink_fixture() -> crate::error::Result<ReferenceShrinkFixture> {
+pub fn run_reference_shrink_fixture() -> crate::failures::Result<ReferenceShrinkFixture> {
     let mut manifest = reference_world_manifest()?;
     manifest.invariants.push(SimulationInvariant::ExtensionSemantic {
         service: crate::fabric::ReferenceSystemKind::TransactionalKeyValue,
@@ -14,7 +14,9 @@ pub fn run_reference_shrink_fixture() -> crate::error::Result<ReferenceShrinkFix
             .ok()
             .and_then(|run| failure_fingerprint(&run.run.summary))
     })
-    .map_err(|error| crate::error::Failure::invalid_harness(format!("reference shrink fixture denied: {error:?}")))?;
+    .map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("reference shrink fixture denied: {error:?}"))
+    })?;
     let shrunk_world = admit_world(&result.world)?;
     let shrink = shrink(&original_world.world_ref, &shrunk_world, result)?;
     Ok(ReferenceShrinkFixture {
@@ -24,14 +26,14 @@ pub fn run_reference_shrink_fixture() -> crate::error::Result<ReferenceShrinkFix
     })
 }
 
-pub(super) fn prepare_reference_world() -> crate::error::Result<PreparedReferenceWorld> {
+pub(super) fn prepare_reference_world() -> crate::failures::Result<PreparedReferenceWorld> {
     prepare_world_for_manifest(&reference_world_manifest()?)
 }
 
 // r[impl molten.fabric_simulation.manifest_admission_before_host_creation]
 pub(super) fn prepare_world_for_manifest(
     manifest: &SimulatedWorldManifest,
-) -> crate::error::Result<PreparedReferenceWorld> {
+) -> crate::failures::Result<PreparedReferenceWorld> {
     let world = admit_world(manifest)?;
     let profiles = port_profiles();
     let descriptors = port_descriptors(&profiles);
@@ -54,10 +56,13 @@ pub(super) fn prepare_world_for_manifest(
         let mut host = crate::system_extension::Dispatcher::new(admitted.clone(), executor)?;
         host.activate(FIRST_VIRTUAL_TICK)?;
         if hosts.insert(node.node_id.clone(), host).is_some() {
-            return Err(crate::error::Failure::invalid_harness(format!("duplicate reference node {}", node.node_id)));
+            return Err(crate::failures::Failure::invalid_harness(format!(
+                "duplicate reference node {}",
+                node.node_id
+            )));
         }
         if admissions.len() >= manifest.nodes.len() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "reference world admits at most one extension admission per node",
             ));
         }
@@ -72,28 +77,30 @@ pub(super) fn prepare_world_for_manifest(
     })
 }
 
-pub(super) fn service_kind_for_node(node: &SimulatedNode) -> crate::error::Result<crate::fabric::ReferenceSystemKind> {
+pub(super) fn service_kind_for_node(
+    node: &SimulatedNode,
+) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
     service_kind_for_service_id(&node.service_id, &node.node_id)
 }
 
 pub(super) fn service_kind_for_service_id(
     service_id: &str,
     node_id: &str,
-) -> crate::error::Result<crate::fabric::ReferenceSystemKind> {
+) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
     let kinds = [
         crate::fabric::ReferenceSystemKind::TransactionalKeyValue,
         crate::fabric::ReferenceSystemKind::ReplicatedLog,
         crate::fabric::ReferenceSystemKind::DistributedScheduler,
     ];
     kinds.into_iter().find(|kind| service_id.contains(kind.as_str())).ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("reference node {node_id} does not name a reference service"))
+        crate::failures::Failure::invalid_harness(format!("reference node {node_id} does not name a reference service"))
     })
 }
 
 pub(super) fn run_prepared_reference_world(
     mut prepared: PreparedReferenceWorld,
     seed: u64,
-) -> crate::error::Result<ReferenceFixtureRun> {
+) -> crate::failures::Result<ReferenceFixtureRun> {
     let mut router = DeterministicPortRouter::new(&prepared.world);
     let mut trace = ProtocolTrace::begin(&prepared)?;
     let ReferenceChoiceTrace {
@@ -103,7 +110,7 @@ pub(super) fn run_prepared_reference_world(
         crash_recoveries,
     } = run_reference_choices(&mut prepared, &mut router, &mut trace, seed)?;
     let scheduler = finish_simulation_scheduler(&prepared.world.admitted, &scheduler).map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("reference scheduler finish denied: {error:?}"))
+        crate::failures::Failure::invalid_harness(format!("reference scheduler finish denied: {error:?}"))
     })?;
     let FinishedReferenceHosts {
         final_state_refs,
@@ -179,15 +186,16 @@ pub(super) fn run_reference_choices(
     router: &mut DeterministicPortRouter,
     trace: &mut ProtocolTrace,
     seed: u64,
-) -> crate::error::Result<ReferenceChoiceTrace> {
+) -> crate::failures::Result<ReferenceChoiceTrace> {
     let mut pending = prepared.world.admitted.manifest.workload.clone();
     let mut scheduler = SimulationSchedulerState::initial();
     let mut observations = Vec::new();
     let mut choice_records = Vec::new();
     // The admitted `max-choices` bound caps the recorded scheduler choices (the core scheduler enforces
     // it too).
-    let max_choice_records = usize::try_from(prepared.world.admitted.manifest.bounds.max_choices)
-        .map_err(|_| crate::error::Failure::invalid_harness("reference world max-choices bound does not fit usize"))?;
+    let max_choice_records = usize::try_from(prepared.world.admitted.manifest.bounds.max_choices).map_err(|_| {
+        crate::failures::Failure::invalid_harness("reference world max-choices bound does not fit usize")
+    })?;
     let mut recovery = RecoveryProgress {
         fired_recovery_faults: std::collections::BTreeSet::new(),
         crash_recoveries: Vec::with_capacity(prepared.world.admitted.manifest.faults.len()),
@@ -204,7 +212,7 @@ pub(super) fn run_reference_choices(
                 break;
             };
             scheduler = advance_simulation_time(&prepared.world.admitted, &scheduler, next_tick).map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("reference time advance denied: {error:?}"))
+                crate::failures::Failure::invalid_harness(format!("reference time advance denied: {error:?}"))
             })?;
             continue;
         }
@@ -216,7 +224,7 @@ pub(super) fn run_reference_choices(
         let mut transition =
             select_simulation_choice(&prepared.world.admitted, &scheduler, &eligible, Some(&recorded_choice_id))
                 .map_err(|error| {
-                    crate::error::Failure::invalid_harness(format!("reference scheduler denied: {error:?}"))
+                    crate::failures::Failure::invalid_harness(format!("reference scheduler denied: {error:?}"))
                 })?;
         router.begin_choice(transition.record.position, transition.next.virtual_tick);
         router.step_boundary_faults();
@@ -234,7 +242,7 @@ pub(super) fn run_reference_choices(
             execute_port_choice(router, &transition)?
         };
         if choice_records.len() >= max_choice_records {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "reference world records at most max-choices scheduler choices",
             ));
         }

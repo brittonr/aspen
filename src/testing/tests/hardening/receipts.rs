@@ -8,7 +8,7 @@ use super::gates::*;
 use super::*;
 
 fn schema(value: &str) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 #[test]

@@ -96,7 +96,7 @@ pub struct ReadinessAdmission {
 }
 
 /// Does not create roots, keys, signatures, admission policy, or source trust.
-pub fn materialize(input: Input) -> crate::error::Result<Output> {
+pub fn materialize(input: Input) -> crate::failures::Result<Output> {
     validation::input(&input)?;
     let group = input.group.open(&input.mechanisms.registration_authority_ref)?;
     let mechanisms = super::profiles::experimental(super::profiles::ExperimentalInput {
@@ -121,7 +121,7 @@ pub fn materialize(input: Input) -> crate::error::Result<Output> {
             let admission = (node.endpoint.to_string(), readiness(&grant)?);
             Ok((admission, (node.node_id.clone(), grant), (node.node_id.clone(), config)))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let (readiness_admission, nodes): (_, Vec<_>) =
         materialized.into_iter().map(|(readiness, grant, config)| (readiness, (grant, config))).unzip();
     let (unsigned_grants, configurations) = nodes.into_iter().unzip();
@@ -135,7 +135,7 @@ pub fn materialize(input: Input) -> crate::error::Result<Output> {
     })
 }
 
-fn readiness(grant: &super::super::authority::Grant) -> crate::error::Result<ReadinessAdmission> {
+fn readiness(grant: &super::super::authority::Grant) -> crate::failures::Result<ReadinessAdmission> {
     let grant_ref = super::super::authority::grant_identity(grant)?;
     let bootstrap_ref = super::control::bootstrap_reference(&grant_ref, grant)?;
     Ok(ReadinessAdmission {
@@ -172,7 +172,7 @@ fn grant(
     node: &NodeInput,
     group: &crate::fabric_consistency::Group,
     config: &super::decoder::Configuration,
-) -> crate::error::Result<super::super::authority::Grant> {
+) -> crate::failures::Result<super::super::authority::Grant> {
     Ok(super::super::authority::Grant {
         schema: "molten.coordination-grant.v1".into(),
         grant_id: node.grant_id.clone(),
@@ -194,11 +194,11 @@ fn grant(
     })
 }
 
-fn identity<T: serde::Serialize>(value: &T) -> crate::error::Result<String> {
+fn identity<T: serde::Serialize>(value: &T) -> crate::failures::Result<String> {
     let json = serde_json::to_value(value).map_err(|error| invalid(error.to_string()))?;
     super::super::checker::canonical_ref(&json).map_err(invalid)
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

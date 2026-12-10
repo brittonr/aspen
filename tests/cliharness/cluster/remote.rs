@@ -36,7 +36,7 @@ fn recorded_cli_build_denial(path: &std::path::Path, reference: &str) -> CliResu
 fn recorded_cli_snapshot_ref(fixture: &RecordedCliFixture, generation: u64) -> CliResult<String> {
     let sender = molten::node_state::DirectoryRoot::open_existing(&fixture.sender)?;
     let receiver = molten::node_state::DirectoryRoot::open_existing(&fixture.receiver)?;
-    let owner = molten::remote_dataspace::RecordedSessionStore::open(&receiver)?;
+    let owner = molten::meshspace::RecordedSessionStore::open(&receiver)?;
     let view = owner.sender_view(&sender, "recorded-cli", generation)?;
     let snapshot = view.snapshot()?;
     Ok(snapshot.snapshot_ref())
@@ -93,7 +93,7 @@ fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64)
     let envelope = fixture.receiver.with_extension("message-envelope.preserves");
     let build_receipt = fixture.receiver.with_extension("message-build.preserves");
     assert_success(&fixture.build(generation, &envelope, &build_receipt).output()?, "introduced message builds");
-    let parsed = molten::remote_dataspace::parse_envelope(&read_preserves(&envelope)?)?;
+    let parsed = molten::meshspace::parse_envelope(&read_preserves(&envelope)?)?;
     let published = fixture.receiver.with_extension("published.preserves");
     assert_success(&fixture.publish(generation, &envelope, &published).output()?, "introduced envelope publishes");
     let delivered = fixture.receiver.with_extension("delivered-envelope.preserves");
@@ -123,9 +123,9 @@ fn recorded_cli_positive_delivery(fixture: &RecordedCliFixture, generation: u64)
     assert_success(&output, "receiver commits delivered message through real runtime");
     let sender_root = molten::node_state::DirectoryRoot::open_existing(&fixture.sender)?;
     let receiver_root = molten::node_state::DirectoryRoot::open_existing(&fixture.receiver)?;
-    let source = molten::remote_dataspace::RecordedSessionStore::open(&receiver_root)?;
+    let source = molten::meshspace::RecordedSessionStore::open(&receiver_root)?;
     let snapshot = source.sender_view(&sender_root, "recorded-cli", generation)?.snapshot()?;
-    let expected_body = molten::runtime::runtime_value(&read_preserves(&fixture.message)?)?;
+    let expected_body = molten::engine::runtime_value(&read_preserves(&fixture.message)?)?;
     assert!(
         snapshot
             .messages

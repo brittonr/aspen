@@ -1,7 +1,7 @@
-pub(super) fn run_fixture(out: std::path::PathBuf) -> molten::error::Result<()> {
+pub(super) fn run_fixture(out: std::path::PathBuf) -> molten::failures::Result<()> {
     let scratch = tempfile::Builder::new().prefix("molten-secrets-retention-").tempdir()?;
-    let run = molten::secrets::run_secrets_fixture(scratch.path())?;
-    std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
+    let run = molten::vault::run_secrets_fixture(scratch.path())?;
+    std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
     let records = [
         ("report", &run.value),
         ("secret", &run.secret.value),
@@ -20,17 +20,17 @@ pub(super) fn run_fixture(out: std::path::PathBuf) -> molten::error::Result<()> 
         super::io::write_file(&out.join(format!("{name}.preserves")), &super::io::packed_text(value)?)?;
     }
     super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
-    let report = molten::preserves_rail::iovalue_from_packed(&run.value)?;
-    super::io::write_file(&out.join("summary.txt"), &molten::secrets::fixture_report_summary(&report)?)?;
+    let report = molten::codec::iovalue_from_packed(&run.value)?;
+    super::io::write_file(&out.join("summary.txt"), &molten::vault::fixture_report_summary(&report)?)?;
     println!("secrets fixture ok report={} out={}", run.report_ref, out.display());
     Ok(())
 }
 
-pub(super) fn show(artifact: std::path::PathBuf) -> molten::error::Result<()> {
+pub(super) fn show(artifact: std::path::PathBuf) -> molten::failures::Result<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    match molten::secrets::fixture_report_summary(&value) {
+    match molten::vault::fixture_report_summary(&value) {
         Ok(summary) => println!("{summary}"),
-        Err(_) => println!("{}", molten::secrets::secrets_summary(&value)?),
+        Err(_) => println!("{}", molten::vault::secrets_summary(&value)?),
     }
     Ok(())
 }

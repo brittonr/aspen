@@ -1,7 +1,7 @@
 pub(super) fn plan_operation(
     binding: &super::Group,
     input: super::PortCommandInput,
-) -> crate::error::Result<super::PortPlan> {
+) -> crate::failures::Result<super::PortPlan> {
     validate_command_input(&input)?;
     let mut diagnostics = std::collections::BTreeSet::new();
     collect_binding_diagnostics(binding, &input, &mut diagnostics);
@@ -10,7 +10,7 @@ pub(super) fn plan_operation(
         diagnostics.insert("in-flight-operation-bound-exhausted");
     }
     if diagnostics.len() > super::MAX_CONSISTENCY_DIAGNOSTICS {
-        return Err(crate::error::Failure::invalid_harness("consistency diagnostics exceeded the bounded maximum"));
+        return Err(crate::failures::Failure::invalid_harness("consistency diagnostics exceeded the bounded maximum"));
     }
     let decision = if diagnostics.is_empty() {
         super::PlanDecision::Admitted
@@ -27,7 +27,7 @@ pub(super) fn plan_operation(
         lifecycle_after,
         diagnostics: &diagnostics,
     });
-    let plan_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let plan_ref = crate::codec::canonical_hash(&value)?;
     Ok(super::PortPlan {
         plan_ref,
         request_ref: input.request_ref,
@@ -41,7 +41,7 @@ pub(super) fn plan_operation(
     })
 }
 
-fn validate_command_input(input: &super::PortCommandInput) -> crate::error::Result<()> {
+fn validate_command_input(input: &super::PortCommandInput) -> crate::failures::Result<()> {
     super::binding::validate_content_ref(&input.request_ref, "consistency request ref")?;
     super::binding::validate_content_ref(&input.binding_ref, "consistency binding ref")?;
     for (value, label) in [
@@ -77,7 +77,7 @@ fn validate_command_input(input: &super::PortCommandInput) -> crate::error::Resu
     validate_operation(&input.operation)
 }
 
-fn validate_operation(operation: &super::Request) -> crate::error::Result<()> {
+fn validate_operation(operation: &super::Request) -> crate::failures::Result<()> {
     match operation {
         super::Request::Open { .. }
         | super::Request::Health

@@ -8,7 +8,7 @@ struct HeadInput<'a> {
     chunk_refs: &'a [String],
 }
 
-fn write_head(input: HeadInput<'_>) -> crate::error::Result<String> {
+fn write_head(input: HeadInput<'_>) -> crate::failures::Result<String> {
     let manifest_bytes =
         input.store_root.root().read(&crate::blocks::layout::manifest_path(&input.manifest.manifest_ref)?)?;
     let manifest_blob_ref = crate::blocks::integrity::hash_blob_bytes(&manifest_bytes);
@@ -28,7 +28,7 @@ fn write_head(input: HeadInput<'_>) -> crate::error::Result<String> {
             ],
         );
         crate::blocks::registry::receipt(input.store_root, &receipt_value)?;
-        return Err(crate::error::Failure::invalid_harness(message));
+        return Err(crate::failures::Failure::invalid_harness(message));
     }
     crate::blocks::layout::write_immutable_blob(&crate::blocks::layout::ImmutableWrite {
         root: input.iroh_root,
@@ -48,7 +48,7 @@ struct PartsInput<'a> {
     chunk_size: usize,
 }
 
-fn write_parts(input: PartsInput<'_>) -> crate::error::Result<Vec<crate::blocks::exchange::token::IrohChunkBlob>> {
+fn write_parts(input: PartsInput<'_>) -> crate::failures::Result<Vec<crate::blocks::exchange::token::IrohChunkBlob>> {
     let mut chunk_blobs = Vec::new();
     for chunk in &input.manifest.chunks {
         let bytes = match crate::blocks::read_verified_chunk(input.store_root, chunk, input.chunk_size) {
@@ -100,22 +100,22 @@ struct FinishInput<'a> {
     chunk_refs: &'a [String],
 }
 
-fn finish_pass(input: FinishInput<'_>) -> crate::error::Result<crate::blocks::ChunkIrohPublish> {
+fn finish_pass(input: FinishInput<'_>) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     let ticket_value = crate::blocks::exchange::token::iroh_ticket_value(
         &input.manifest.manifest_ref,
         &input.manifest_blob_ref,
         &input.chunk_blobs,
     );
-    let ticket_ref = crate::preserves_rail::canonical_hash(&ticket_value)?;
+    let ticket_ref = crate::codec::canonical_hash(&ticket_value)?;
     crate::blocks::layout::write_immutable_bytes(
         &crate::blocks::layout::ImmutableWrite {
             root: input.iroh_root,
             receipt_root: input.store_root,
             path: &crate::blocks::layout::iroh_ticket_path(&input.manifest.manifest_ref)?,
-            bytes: &crate::preserves_rail::canonical_bytes(&ticket_value)?,
+            bytes: &crate::codec::canonical_bytes(&ticket_value)?,
             expected_ref: &ticket_ref,
         },
-        crate::preserves_rail::parse_canonical_bytes,
+        crate::codec::parse_canonical_bytes,
     )?;
     let ticket = format!("iroh-local-chunk:{}", input.manifest.manifest_ref);
     let chunk_blob_refs = input.chunk_blobs.iter().map(|chunk| chunk.blob_ref.clone()).collect::<Vec<_>>();
@@ -132,14 +132,12 @@ fn finish_pass(input: FinishInput<'_>) -> crate::error::Result<crate::blocks::Ch
                 ("transport-does-not-grant-trust", "pass"),
             ],
             details: vec![
-                crate::preserves_rail::record("node", vec![crate::preserves_rail::string(input.node)]),
-                crate::preserves_rail::record("ticket", vec![crate::preserves_rail::string(&ticket)]),
-                crate::preserves_rail::record("ticket-ref", vec![crate::preserves_rail::string(&ticket_ref)]),
-                crate::preserves_rail::record("manifest-blob-ref", vec![crate::preserves_rail::string(
-                    &input.manifest_blob_ref,
-                )]),
-                crate::preserves_rail::record("chunk-blob-refs", vec![crate::preserves_rail::sequence(
-                    chunk_blob_refs.iter().map(crate::preserves_rail::string).collect(),
+                crate::codec::record("node", vec![crate::codec::string(input.node)]),
+                crate::codec::record("ticket", vec![crate::codec::string(&ticket)]),
+                crate::codec::record("ticket-ref", vec![crate::codec::string(&ticket_ref)]),
+                crate::codec::record("manifest-blob-ref", vec![crate::codec::string(&input.manifest_blob_ref)]),
+                crate::codec::record("chunk-blob-refs", vec![crate::codec::sequence(
+                    chunk_blob_refs.iter().map(crate::codec::string).collect(),
                 )]),
             ],
         });
@@ -162,7 +160,7 @@ pub fn publish_iroh_blobs(
     iroh_root: &std::path::Path,
     manifest_ref: &str,
     node: &str,
-) -> crate::error::Result<crate::blocks::ChunkIrohPublish> {
+) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     let store_root = crate::blocks::open_capability_chunk_root(store_root)?;
     let iroh_root = crate::blocks::open_capability_chunk_root(iroh_root)?;
     publish_iroh_blobs_with_roots(&store_root, &iroh_root, manifest_ref, node)
@@ -173,7 +171,7 @@ pub fn publish_iroh_blobs_with_roots(
     iroh_root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
     node: &str,
-) -> crate::error::Result<crate::blocks::ChunkIrohPublish> {
+) -> crate::failures::Result<crate::blocks::ChunkIrohPublish> {
     crate::blocks::layout::ensure_dirs(store_root)?;
     crate::blocks::layout::ensure_iroh_dirs(iroh_root)?;
     let manifest = crate::blocks::local::readout::read_admitted_manifest(store_root, "iroh-publish", manifest_ref)?;

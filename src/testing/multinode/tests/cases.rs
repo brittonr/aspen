@@ -21,7 +21,7 @@ fn local_multiprocess_executable_runner_binds_shell_observations() {
     // r[verify molten.testing.multinode.local_multiprocess_executable_runner]
     // r[verify molten.testing.local_multiprocess_cluster_tier.middle_tier]
     let receipt = build_local_multiprocess_executable_run(&executable_run_input()).expect("executable local run");
-    let rendered = crate::preserves_rail::to_text(&receipt.value).expect("render executable run");
+    let rendered = crate::codec::to_text(&receipt.value).expect("render executable run");
 
     assert_eq!(receipt.decision, PASS_DECISION);
     assert!(receipt.diagnostics.is_empty());
@@ -77,7 +77,7 @@ fn three_node_quorum_gate_binds_membership_restart_and_reconciliation_refs() {
         .find(|profile| profile.id == PROFILE_THREE_NODE_QUORUM)
         .expect("three-node profile");
     let gate = evaluate_three_node_quorum_evidence(&three_node_input()).expect("three-node gate");
-    let rendered = crate::preserves_rail::to_text(&gate.value).expect("render three-node gate");
+    let rendered = crate::codec::to_text(&gate.value).expect("render three-node gate");
 
     assert_eq!(profile.roles.len(), THREE_NODE_PROFILE_ROLE_COUNT);
     assert_eq!(gate.decision, PASS_DECISION);
@@ -128,7 +128,7 @@ fn vm_scenario_gate_binds_metadata_membership_reconciliation_and_live_transport(
     // r[verify molten.testing.multinode.vm_reconciliation_gate]
     // r[verify molten.testing.fixture_driven_cluster_execution.fixture_source_of_truth]
     let gate = evaluate_vm_scenario_gate(&vm_scenario_gate_input()).expect("VM scenario gate");
-    let rendered = crate::preserves_rail::to_text(&gate.value).expect("render VM scenario gate");
+    let rendered = crate::codec::to_text(&gate.value).expect("render VM scenario gate");
 
     assert_eq!(gate.decision, PASS_DECISION);
     assert!(gate.diagnostics.is_empty());
@@ -181,7 +181,7 @@ fn vm_failure_repro_export_seals_non_replayable_diagnostic_bundle() {
     // r[verify molten.testing.multinode.vm_failure_repro_export]
     // r[verify molten.testing.cluster_failure_repro_bundles.bundle_schema]
     let export = export_vm_failure_repro(&vm_failure_export_input()).expect("VM failure repro export");
-    let rendered = crate::preserves_rail::to_text(&export.value).expect("render VM failure export");
+    let rendered = crate::codec::to_text(&export.value).expect("render VM failure export");
 
     assert_eq!(export.decision, PASS_DECISION);
     assert!(export.diagnostics.is_empty());

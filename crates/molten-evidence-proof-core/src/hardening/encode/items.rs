@@ -1,6 +1,6 @@
 //! Field and item values shared by the hardening receipts.
 
-use crate::error::*;
+use crate::denial::*;
 use crate::hardening::model::*;
 use crate::hardening::vocabulary::*;
 #[cfg(not(test))]

@@ -70,7 +70,7 @@ fn successful_receipts_cannot_drop_correctness_nonclaims() {
         let execution = records.last_mut().expect("actual execution receipt");
         execution.non_claims.retain(|claim| claim != "not-behavioral-correctness");
         execution.receipt_ref =
-            crate::preserves_rail::canonical_hash(&value(execution)).expect("self-consistent overclaim identity");
+            crate::codec::canonical_hash(&value(execution)).expect("self-consistent overclaim identity");
         assert!(validate(execution).is_err());
         assert!(validate_chain(&records).is_err());
         assert!(!replay_receipts_match(&outcome.receipts, &records));

@@ -7,15 +7,15 @@
 //!
 //! The crate owns the runtime spine the `molten` shell (`src/runtime/`) re-exports:
 //!
-//! - `value`: `RuntimeValue`, a canonical packed Preserves value with its bytes and identity;
-//! - `turn`: steps, staged turn actions, committed records, events and closed turn causes;
+//! - `datum`: `RuntimeValue`, a canonical packed Preserves value with its bytes and identity;
+//! - `journal`: steps, staged turn actions, committed records, events and closed turn causes;
 //! - `dataspace`: the dataspace state machine (turn commit and rollback, facets, recorded clock and
 //!   random effects, snapshot restore and strict decode, service demand, local routing);
 //! - `predicates`: bounded predicates with canonical receipts;
-//! - `envelope`: envelopes and their checked actor, capability and evidence wrappers;
+//! - `carrier`: envelopes and their checked actor, capability and evidence wrappers;
 //! - `spine`: contract selection, Basalt UCAN authority receipts and policy gates;
-//! - `admission`: capability admission bound to `RuntimeValue`;
-//! - `boundary` and `error`: typed denials the shell maps back to its `Failure`.
+//! - `ingress`: capability admission bound to `RuntimeValue`;
+//! - `fault` and `denial`: typed denials the shell maps back to its `Failure`.
 //!
 //! It links no Tokio, Redb, Iroh, Syndicate, clock, entropy, filesystem or network code. Canonical
 //! bytes and BLAKE3 identities are byte-identical to the shell's before extraction. Text
@@ -43,45 +43,22 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-/// Publishes `$target`, a module mounted under a name its items do not repeat, at the path callers
-/// use, as the root crate's `compat_module!` facade does.
-macro_rules! compat_module {
-    ($name:ident, $target:ident) => {
-        pub mod $name {
-            pub use super::$target::*;
-        }
-    };
-}
-
-#[doc(hidden)]
 #[path = "envelope/mod.rs"]
 pub mod carrier;
 pub mod dataspace;
-#[doc(hidden)]
 #[path = "value.rs"]
 pub mod datum;
-#[doc(hidden)]
 #[path = "error.rs"]
 pub mod denial;
-#[doc(hidden)]
 #[path = "boundary.rs"]
 pub mod fault;
-#[doc(hidden)]
 #[path = "admission.rs"]
 pub mod ingress;
-#[doc(hidden)]
 #[path = "turn/mod.rs"]
 pub mod journal;
 mod packed;
 pub mod predicates;
 pub mod spine;
-
-compat_module!(admission, ingress);
-compat_module!(boundary, fault);
-compat_module!(envelope, carrier);
-compat_module!(error, denial);
-compat_module!(turn, journal);
-compat_module!(value, datum);
 
 #[cfg(test)]
 mod tests;

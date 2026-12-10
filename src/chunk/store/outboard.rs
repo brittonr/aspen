@@ -37,24 +37,22 @@ pub struct RemoteRangeReadbackReceipt {
     pub receipt_value: preserves::IOValue,
 }
 
-pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::error::Result<RemoteByteSourceHint> {
-    crate::preserves_rail::validate_content_ref(input.manifest_ref)?;
-    crate::preserves_rail::validate_content_ref(input.outboard_ref)?;
+pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::failures::Result<RemoteByteSourceHint> {
+    crate::codec::validate_content_ref(input.manifest_ref)?;
+    crate::codec::validate_content_ref(input.outboard_ref)?;
     crate::blocks::planner::validate_chunk_refs(input.evidence_refs, "remote byte source evidence ref")?;
     validate_remote_location(input.location)?;
-    let value = crate::preserves_rail::record("remote-byte-source-hint-v1", vec![
-        crate::preserves_rail::string(REMOTE_BYTE_SOURCE_HINT_SCHEMA),
-        crate::preserves_rail::record("manifest", vec![crate::preserves_rail::string(input.manifest_ref)]),
-        crate::preserves_rail::record("location", vec![crate::preserves_rail::string(input.location)]),
-        crate::preserves_rail::record("outboard", vec![crate::preserves_rail::string(input.outboard_ref)]),
-        crate::preserves_rail::record("evidence", vec![crate::blocks::wire::encode::string_sequence(
-            input.evidence_refs,
-        )]),
-        crate::preserves_rail::record("caveat", vec![crate::preserves_rail::string(
+    let value = crate::codec::record("remote-byte-source-hint-v1", vec![
+        crate::codec::string(REMOTE_BYTE_SOURCE_HINT_SCHEMA),
+        crate::codec::record("manifest", vec![crate::codec::string(input.manifest_ref)]),
+        crate::codec::record("location", vec![crate::codec::string(input.location)]),
+        crate::codec::record("outboard", vec![crate::codec::string(input.outboard_ref)]),
+        crate::codec::record("evidence", vec![crate::blocks::wire::encode::string_sequence(input.evidence_refs)]),
+        crate::codec::record("caveat", vec![crate::codec::string(
             "remote byte-source hints are locations, not object identity or mutation authority",
         )]),
     ]);
-    let hint_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let hint_ref = crate::codec::canonical_hash(&value)?;
     Ok(RemoteByteSourceHint {
         hint_ref,
         manifest_ref: input.manifest_ref.to_string(),
@@ -66,7 +64,7 @@ pub fn remote_byte_source_hint(input: &RemoteByteSourceHintInput<'_>) -> crate::
 
 pub fn verify_remote_range_readback(
     input: &RemoteRangeReadbackInput<'_>,
-) -> crate::error::Result<RemoteRangeReadbackReceipt> {
+) -> crate::failures::Result<RemoteRangeReadbackReceipt> {
     crate::blocks::planner::validate_chunk_manifest_identity(input.manifest)?;
     crate::bounded::ensure_count_at_most(
         input.chunk_bytes.len(),
@@ -99,7 +97,7 @@ fn verified_range_bytes(
     input: &RemoteRangeReadbackInput<'_>,
     required_chunks: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let supplied = input
         .chunk_bytes
         .iter()
@@ -115,7 +113,7 @@ fn verified_range_bytes(
                     "remote byte-source chunk bytes",
                 )?;
                 let chunk_size = usize::try_from(input.manifest.chunk_size).map_err(|error| {
-                    crate::error::Failure::invalid_harness(format!(
+                    crate::failures::Failure::invalid_harness(format!(
                         "remote byte-source chunk size cannot fit usize: {error}"
                     ))
                 })?;
@@ -143,18 +141,16 @@ fn readback_receipt(
     required_chunks: &[String],
     diagnostics: &[String],
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("remote-byte-source-readback-receipt-v1", vec![
-        crate::preserves_rail::string(REMOTE_BYTE_SOURCE_READBACK_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("hint", vec![crate::preserves_rail::string(&input.hint.hint_ref)]),
-        crate::preserves_rail::record("manifest", vec![crate::preserves_rail::string(&input.manifest.manifest_ref)]),
-        crate::preserves_rail::record("offset", vec![crate::preserves_rail::string(input.offset.to_string())]),
-        crate::preserves_rail::record("length", vec![crate::preserves_rail::string(input.length.to_string())]),
-        crate::preserves_rail::record("required-chunks", vec![crate::blocks::wire::encode::string_sequence(
-            required_chunks,
-        )]),
-        crate::preserves_rail::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(diagnostics)]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
+    crate::codec::record("remote-byte-source-readback-receipt-v1", vec![
+        crate::codec::string(REMOTE_BYTE_SOURCE_READBACK_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("hint", vec![crate::codec::string(&input.hint.hint_ref)]),
+        crate::codec::record("manifest", vec![crate::codec::string(&input.manifest.manifest_ref)]),
+        crate::codec::record("offset", vec![crate::codec::string(input.offset.to_string())]),
+        crate::codec::record("length", vec![crate::codec::string(input.length.to_string())]),
+        crate::codec::record("required-chunks", vec![crate::blocks::wire::encode::string_sequence(required_chunks)]),
+        crate::codec::record("diagnostics", vec![crate::blocks::wire::encode::string_sequence(diagnostics)]),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
             crate::blocks::wire::encode::check_record("source-hint-not-identity", "pass"),
             crate::blocks::wire::encode::check_record(
                 "range-verified-before-exposure",
@@ -164,7 +160,7 @@ fn readback_receipt(
     ])
 }
 
-fn validate_remote_location(location: &str) -> crate::error::Result<()> {
+fn validate_remote_location(location: &str) -> crate::failures::Result<()> {
     if location.starts_with("s3://")
         || location.starts_with("http://")
         || location.starts_with("https://")
@@ -172,7 +168,7 @@ fn validate_remote_location(location: &str) -> crate::error::Result<()> {
     {
         Ok(())
     } else {
-        Err(crate::error::Failure::invalid_harness(format!(
+        Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported remote byte-source location {location}"
         )))
     }
@@ -183,10 +179,10 @@ fn required_chunks_for_remote_range(
     offset: u64,
     length: u64,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let end = offset
         .checked_add(length)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("remote byte-source range end overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("remote byte-source range end overflow"))?;
     if end > manifest.total_len {
         diagnostics.push_item("remote byte-source range exceeds manifest length".to_string());
     }
@@ -195,7 +191,7 @@ fn required_chunks_for_remote_range(
     for chunk in &manifest.chunks {
         let chunk_end = chunk_start
             .checked_add(chunk.length)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("remote byte-source chunk range overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("remote byte-source chunk range overflow"))?;
         if ranges_overlap(offset, end, chunk_start, chunk_end) {
             refs.push(chunk.chunk_ref.clone());
         }

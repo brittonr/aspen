@@ -15,13 +15,13 @@ impl std::fmt::Debug for SourceDirectoryRoot {
 }
 
 impl SourceDirectoryRoot {
-    pub fn open_existing(source: &std::path::Path) -> crate::error::Result<Self> {
-        let metadata = std::fs::symlink_metadata(source).map_err(crate::error::Failure::from)?;
+    pub fn open_existing(source: &std::path::Path) -> crate::failures::Result<Self> {
+        let metadata = std::fs::symlink_metadata(source).map_err(crate::failures::Failure::from)?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
             return Err(invalid("materialization source must be a real directory"));
         }
         let dir = cap_std::fs::Dir::open_ambient_dir(source, cap_std::ambient_authority())
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Self { dir })
     }
 
@@ -29,7 +29,7 @@ impl SourceDirectoryRoot {
         Self { dir }
     }
 
-    pub fn read_payloads(&self, policy: &Policy, plan: &Plan) -> crate::error::Result<Vec<Payload>> {
+    pub fn read_payloads(&self, policy: &Policy, plan: &Plan) -> crate::failures::Result<Vec<Payload>> {
         validate_plan(plan)?;
         let planned_inputs = plan
             .members
@@ -53,17 +53,17 @@ impl SourceDirectoryRoot {
         Ok(payloads)
     }
 
-    pub fn read_path(&self, path: &Path, max_bytes: u64) -> crate::error::Result<Vec<u8>> {
+    pub fn read_path(&self, path: &Path, max_bytes: u64) -> crate::failures::Result<Vec<u8>> {
         read_regular_file_bounded(&self.dir, path.as_path(), max_bytes)
     }
 
-    pub fn open_subdir(&self, path: &Path) -> crate::error::Result<Self> {
+    pub fn open_subdir(&self, path: &Path) -> crate::failures::Result<Self> {
         ensure_no_symlink_components(&self.dir, Some(path.as_path()))?;
-        let dir = self.dir.open_dir(path.as_path()).map_err(crate::error::Failure::from)?;
+        let dir = self.dir.open_dir(path.as_path()).map_err(crate::failures::Failure::from)?;
         Ok(Self { dir })
     }
 
-    pub fn list_regular_files_recursive(&self, policy: &Policy) -> crate::error::Result<Vec<Path>> {
+    pub fn list_regular_files_recursive(&self, policy: &Policy) -> crate::failures::Result<Vec<Path>> {
         validate_policy(policy)?;
         let mut directories = vec![std::path::PathBuf::new()];
         let mut files = Vec::new();
@@ -74,20 +74,20 @@ impl SourceDirectoryRoot {
             } else {
                 directory.as_path()
             };
-            for entry_result in self.dir.read_dir(read_path).map_err(crate::error::Failure::from)? {
+            for entry_result in self.dir.read_dir(read_path).map_err(crate::failures::Failure::from)? {
                 observed_entries = observed_entries
                     .checked_add(1)
                     .ok_or_else(|| invalid("materialization source entry count overflow"))?;
                 if observed_entries > policy.max_members {
                     return Err(invalid("materialization source traversal exceeds member bound"));
                 }
-                let entry = entry_result.map_err(crate::error::Failure::from)?;
+                let entry = entry_result.map_err(crate::failures::Failure::from)?;
                 let name = entry
                     .file_name()
                     .into_string()
                     .map_err(|_| invalid("materialization source name must be UTF-8"))?;
                 let relative = directory.join(name);
-                let file_type = entry.file_type().map_err(crate::error::Failure::from)?;
+                let file_type = entry.file_type().map_err(crate::failures::Failure::from)?;
                 if file_type.is_dir() {
                     directories.push(relative);
                 } else if file_type.is_file() {
@@ -114,7 +114,7 @@ pub struct VerifiedArchive {
     pub payloads: Vec<Payload>,
 }
 
-pub fn write_archive<W: Write>(writer: W, policy: &Policy, payloads: &[Payload]) -> crate::error::Result<W> {
+pub fn write_archive<W: Write>(writer: W, policy: &Policy, payloads: &[Payload]) -> crate::failures::Result<W> {
     // r[impl molten.filesystem_materialization.archive_members]
     let plan = plan_payloads(policy, payloads)?;
     let payload_map = validate_payloads(&plan, payloads)?;
@@ -132,24 +132,24 @@ pub fn write_archive<W: Write>(writer: W, policy: &Policy, payloads: &[Payload])
         header.set_cksum();
         builder
             .append_data(&mut header, member.logical_path.as_str(), std::io::Cursor::new(*bytes))
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
     }
-    builder.into_inner().map_err(crate::error::Failure::from)
+    builder.into_inner().map_err(crate::failures::Failure::from)
 }
 
-pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> crate::error::Result<VerifiedArchive> {
+pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> crate::failures::Result<VerifiedArchive> {
     // r[impl molten.filesystem_materialization.archive_members]
     validate_policy(policy)?;
     let mut archive = tar::Archive::new(reader);
     let mut payloads = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     let mut total_bytes = 0u64;
-    let entries = archive.entries().map_err(crate::error::Failure::from)?;
+    let entries = archive.entries().map_err(crate::failures::Failure::from)?;
     for entry_result in entries {
         if payloads.len() >= policy.max_members {
             return Err(invalid("archive member count exceeds materialization policy"));
         }
-        let mut entry = entry_result.map_err(crate::error::Failure::from)?;
+        let mut entry = entry_result.map_err(crate::failures::Failure::from)?;
         let entry_type = entry.header().entry_type();
         if !entry_type.is_file() {
             return Err(invalid("archive contains a link, directory, or unsupported special entry"));
@@ -163,7 +163,7 @@ pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> crate::error::Resu
         if !seen.insert(logical_path.clone()) {
             return Err(invalid(format!("duplicate normalized archive member: {}", logical_path.as_str())));
         }
-        let declared_size = entry.header().size().map_err(crate::error::Failure::from)?;
+        let declared_size = entry.header().size().map_err(crate::failures::Failure::from)?;
         if declared_size > policy.max_member_bytes {
             return Err(invalid("archive member exceeds materialization byte bound"));
         }
@@ -182,36 +182,36 @@ pub fn verify_archive<R: Read>(reader: R, policy: &Policy) -> crate::error::Resu
     Ok(VerifiedArchive { plan, payloads })
 }
 
-pub fn create_explicit_output_file(path: &std::path::Path) -> crate::error::Result<std::fs::File> {
+pub fn create_explicit_output_file(path: &std::path::Path) -> crate::failures::Result<std::fs::File> {
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     let leaf = path.file_name().ok_or_else(|| invalid("explicit output file path has no file name"))?;
-    std::fs::create_dir_all(parent).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(parent).map_err(crate::failures::Failure::from)?;
     let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority())
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     let mut options = cap_std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true).follow(cap_fs_ext::FollowSymlinks::No);
-    let file = parent_dir.open_with(std::path::Path::new(leaf), &options).map_err(crate::error::Failure::from)?;
-    if !file.metadata().map_err(crate::error::Failure::from)?.is_file() {
+    let file = parent_dir.open_with(std::path::Path::new(leaf), &options).map_err(crate::failures::Failure::from)?;
+    if !file.metadata().map_err(crate::failures::Failure::from)?.is_file() {
         return Err(invalid("explicit output leaf must be a regular file"));
     }
     Ok(file.into_std())
 }
 
-pub fn open_explicit_input_file(path: &std::path::Path) -> crate::error::Result<std::fs::File> {
+pub fn open_explicit_input_file(path: &std::path::Path) -> crate::failures::Result<std::fs::File> {
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     let leaf = path.file_name().ok_or_else(|| invalid("explicit input file path has no file name"))?;
     let parent_dir = cap_std::fs::Dir::open_ambient_dir(parent, cap_std::ambient_authority())
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     let mut options = cap_std::fs::OpenOptions::new();
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
-    let file = parent_dir.open_with(std::path::Path::new(leaf), &options).map_err(crate::error::Failure::from)?;
-    if !file.metadata().map_err(crate::error::Failure::from)?.is_file() {
+    let file = parent_dir.open_with(std::path::Path::new(leaf), &options).map_err(crate::failures::Failure::from)?;
+    if !file.metadata().map_err(crate::failures::Failure::from)?.is_file() {
         return Err(invalid("explicit input leaf must be a regular file"));
     }
     Ok(file.into_std())
@@ -231,23 +231,23 @@ impl Payload {
         }
     }
 
-    pub fn member_input(&self) -> crate::error::Result<MemberInput> {
+    pub fn member_input(&self) -> crate::failures::Result<MemberInput> {
         Ok(MemberInput {
             logical_path: self.logical_path.clone(),
             kind: MemberKind::RegularFile,
-            expected_content_ref: crate::preserves_rail::content_ref_from_bytes(&self.bytes),
+            expected_content_ref: crate::codec::content_ref_from_bytes(&self.bytes),
             expected_size: u64::try_from(self.bytes.len())
                 .map_err(|_| invalid("materialization payload size does not fit u64"))?,
         })
     }
 }
 
-pub fn plan_payloads(policy: &Policy, payloads: &[Payload]) -> crate::error::Result<Plan> {
-    let inputs = payloads.iter().map(Payload::member_input).collect::<crate::error::Result<Vec<_>>>()?;
+pub fn plan_payloads(policy: &Policy, payloads: &[Payload]) -> crate::failures::Result<Plan> {
+    let inputs = payloads.iter().map(Payload::member_input).collect::<crate::failures::Result<Vec<_>>>()?;
     plan(policy, &inputs)
 }
 
-fn logical_path_from_relative_path(path: &std::path::Path) -> crate::error::Result<String> {
+fn logical_path_from_relative_path(path: &std::path::Path) -> crate::failures::Result<String> {
     let components = path
         .components()
         .map(|component| {
@@ -256,7 +256,7 @@ fn logical_path_from_relative_path(path: &std::path::Path) -> crate::error::Resu
             };
             component.to_str().ok_or_else(|| invalid("materialization source path must be UTF-8"))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     if components.is_empty() {
         return Err(invalid("materialization source path cannot be empty"));
     }

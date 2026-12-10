@@ -33,9 +33,9 @@ pub fn verify_blob_reference(
     bytes: &[u8],
     declared_ref: &str,
 ) -> std::result::Result<BlobReferenceRecord, super::RuntimeBoundaryError> {
-    crate::preserves_rail::validate_content_ref(declared_ref)
+    crate::codec::validate_content_ref(declared_ref)
         .map_err(|error| super::RuntimeBoundaryError::invalid_input("iroh-blob", error.to_string()))?;
-    let actual_ref = crate::preserves_rail::content_ref_from_bytes(bytes);
+    let actual_ref = crate::codec::content_ref_from_bytes(bytes);
     if actual_ref != declared_ref {
         return Err(super::RuntimeBoundaryError::denied_operation(
             "iroh-blob",
@@ -55,7 +55,7 @@ pub fn docs_mutation_evidence(
 ) -> DocsMutationEvidence {
     DocsMutationEvidence {
         namespace: namespace.into(),
-        mutation_ref: crate::preserves_rail::content_ref_from_bytes(mutation_bytes),
+        mutation_ref: crate::codec::content_ref_from_bytes(mutation_bytes),
         envelope_ref: envelope.canonical_hash(),
     }
 }
@@ -64,7 +64,7 @@ pub fn admit_remote_envelope(
     envelope: &super::Envelope,
     declared_envelope_ref: &str,
 ) -> std::result::Result<RemoteEnvelopeAdmission, super::RuntimeBoundaryError> {
-    crate::preserves_rail::validate_content_ref(declared_envelope_ref)
+    crate::codec::validate_content_ref(declared_envelope_ref)
         .map_err(|error| super::RuntimeBoundaryError::invalid_input("remote-envelope", error.to_string()))?;
     let actual_ref = envelope.canonical_hash();
     if actual_ref != declared_envelope_ref {
@@ -99,18 +99,18 @@ fn bridge_record_from_boundary(topic: String, boundary: &super::EnvelopeBoundary
 #[cfg(test)]
 mod tests {
     fn content_ref(bytes: &[u8]) -> String {
-        crate::preserves_rail::content_ref_from_bytes(bytes)
+        crate::codec::content_ref_from_bytes(bytes)
     }
 
-    fn envelope() -> crate::runtime::Envelope {
-        crate::runtime::Envelope::new(crate::runtime::EnvelopeInput {
-            sender: crate::runtime::ActorId::parse("actor:remote").expect("sender"),
-            subject: crate::runtime::RuntimeValue::string("protocol.ready"),
-            body: crate::runtime::RuntimeValue::string("payload metadata"),
-            blob_refs: vec![crate::runtime::ContentRef::parse(&content_ref(b"blob payload")).expect("blob")],
-            capabilities: vec![crate::runtime::Capability::parse("send:protocol.ready").expect("capability")],
+    fn envelope() -> crate::engine::Envelope {
+        crate::engine::Envelope::new(crate::engine::EnvelopeInput {
+            sender: crate::engine::ActorId::parse("actor:remote").expect("sender"),
+            subject: crate::engine::RuntimeValue::string("protocol.ready"),
+            body: crate::engine::RuntimeValue::string("payload metadata"),
+            blob_refs: vec![crate::engine::ContentRef::parse(&content_ref(b"blob payload")).expect("blob")],
+            capabilities: vec![crate::engine::Capability::parse("send:protocol.ready").expect("capability")],
             evidence_refs: vec![
-                crate::runtime::EvidenceRef::parse(content_ref(b"transport evidence")).expect("evidence"),
+                crate::engine::EvidenceRef::parse(content_ref(b"transport evidence")).expect("evidence"),
             ],
         })
         .expect("envelope")
@@ -132,7 +132,7 @@ mod tests {
         assert_eq!(verified.blob_ref, declared);
 
         let error = super::verify_blob_reference(b"tampered", &declared).expect_err("tampered blob denied");
-        assert_eq!(error.category(), crate::runtime::RuntimeErrorCategory::DeniedOperation);
+        assert_eq!(error.category(), crate::engine::RuntimeErrorCategory::DeniedOperation);
     }
 
     #[test]
@@ -153,6 +153,6 @@ mod tests {
 
         let wrong = content_ref(b"wrong envelope");
         let error = super::admit_remote_envelope(&envelope, &wrong).expect_err("stale ref denied");
-        assert_eq!(error.category(), crate::runtime::RuntimeErrorCategory::DeniedOperation);
+        assert_eq!(error.category(), crate::engine::RuntimeErrorCategory::DeniedOperation);
     }
 }

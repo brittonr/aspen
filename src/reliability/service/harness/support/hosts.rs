@@ -28,7 +28,7 @@ pub(super) struct Cluster {
 
 impl Cluster {
     /// Provision three node roots from one signed recipe cohort and start every host.
-    pub(super) fn start(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::error::Result<Self> {
+    pub(super) fn start(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::failures::Result<Self> {
         let mut cluster = Self::provisioned(label, tunings)?;
         for node_id in super::cohort::NODES {
             cluster.launch(node_id)?;
@@ -37,10 +37,10 @@ impl Cluster {
     }
 
     /// Provision three node roots from one signed recipe cohort; no host runs yet.
-    pub(super) fn provisioned(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::error::Result<Self> {
+    pub(super) fn provisioned(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::failures::Result<Self> {
         let material = super::cohort::materialize(tunings)?;
         let run = crate::test_support::process_workspace(&format!("reliability-harness-{label}"))
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         let nodes = material
             .nodes
             .iter()
@@ -53,7 +53,7 @@ impl Cluster {
                     starts: 0,
                 }))
             })
-            .collect::<crate::error::Result<std::collections::BTreeMap<_, _>>>()?;
+            .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
         let first = nodes.values().next().ok_or_else(|| super::cohort::invalid("empty cohort"))?;
         let client = super::client::Session::new(
             &crate::node_state::DirectoryRoot::open_existing(&first.root)?,
@@ -72,7 +72,7 @@ impl Cluster {
     }
 
     /// Start (or, after it exited, restart) the host of `node_id` over its existing node root.
-    pub(super) fn launch(&mut self, node_id: &str) -> crate::error::Result<()> {
+    pub(super) fn launch(&mut self, node_id: &str) -> crate::failures::Result<()> {
         let node = self.nodes.get_mut(node_id).ok_or_else(|| super::cohort::invalid("unknown node"))?;
         node.starts += 1;
         let label = format!("{node_id}-start-{}", node.starts);
@@ -98,7 +98,7 @@ impl Cluster {
         self.expect(exit, "host exit")
     }
 
-    pub(super) fn root(&self, node_id: &str) -> crate::error::Result<crate::node_state::DirectoryRoot> {
+    pub(super) fn root(&self, node_id: &str) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open_existing(&self.nodes[node_id].root)
     }
 
@@ -110,7 +110,7 @@ impl Cluster {
     /// Commit a fresh write of `value` through `via` and name the term leader that executed it.
     /// Every admitting host records the invocation's nonce durably before any effect, so its marker
     /// sits on `via` and, when `via` forwarded it, on the leader alone among `others`.
-    pub(super) fn leader_via(&self, via: &str, value: i64, others: &[&str]) -> crate::error::Result<Leadership> {
+    pub(super) fn leader_via(&self, via: &str, value: i64, others: &[&str]) -> crate::failures::Result<Leadership> {
         let (write, term) = self.client.committed_write(self.endpoint(via), value, CONVERGENCE)?;
         let invocation = write.authorization.clone().ok_or_else(|| super::cohort::invalid("unsigned write"))?;
         let mut holders = Vec::with_capacity(others.len());
@@ -129,7 +129,7 @@ impl Cluster {
 
     /// A fresh write fenced to the current term, sent to that term's leader itself and committed
     /// by it; the leader is rediscovered when leadership moves between discovery and the write.
-    pub(super) fn leader_write(&self, value: i64) -> crate::error::Result<Leadership> {
+    pub(super) fn leader_write(&self, value: i64) -> crate::failures::Result<Leadership> {
         let [via, others @ ..] = super::cohort::NODES;
         super::client::eventually(CONVERGENCE, "the term leader commits a write sent to it", || {
             let found = self.leader_via(via, value, &others).ok()?;
@@ -151,8 +151,8 @@ impl Cluster {
     /// so after the returned commit no member's rebuild changes the term again.
     pub(super) fn settled(
         &self,
-        mut commit: impl FnMut(&Self) -> crate::error::Result<Leadership>,
-    ) -> crate::error::Result<Leadership> {
+        mut commit: impl FnMut(&Self) -> crate::failures::Result<Leadership>,
+    ) -> crate::failures::Result<Leadership> {
         super::client::eventually(FRESH_COHORT, "every member follows the leader of a committed write", || {
             let found = commit(self).ok()?;
             let is_followed = super::client::eventually(FRESH_COHORT, "the cohort follows or moves on", || {
@@ -173,7 +173,7 @@ impl Cluster {
         &self,
         node_id: &str,
         invocation: &crate::live_reliability::authority::SignedInvocation,
-    ) -> crate::error::Result<bool> {
+    ) -> crate::failures::Result<bool> {
         Ok(crate::live_reliability::authority::consume_nonce(&self.root(node_id)?, invocation).is_err())
     }
 
@@ -194,7 +194,7 @@ impl Cluster {
     }
 
     /// Unwrap a harness step, reporting every host log when it failed.
-    pub(super) fn expect<T>(&self, result: crate::error::Result<T>, step: &str) -> T {
+    pub(super) fn expect<T>(&self, result: crate::failures::Result<T>, step: &str) -> T {
         result.unwrap_or_else(|error| panic!("{step}: {error}\n{}", self.logs()))
     }
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn parse_mutation(value: &preserves::IOValue) -> crate::error::Result<Mutation> {
+pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mutation> {
     if value.collect_simple_record("scope-create-v1", Some(1)).is_some() {
         return Ok(Mutation::Create(parse_space(&decode::fields(value, "scope-create-v1", 1)?[0])?));
     }
@@ -33,14 +33,13 @@ pub fn parse_mutation(value: &preserves::IOValue) -> crate::error::Result<Mutati
         replacement: BindingRef::new(decode::string(&f[2])?).map_err(|_| denied(Denial::Domain))?,
     })
 }
-fn parse_ref(value: &preserves::IOValue) -> crate::error::Result<ScopeRef> {
+fn parse_ref(value: &preserves::IOValue) -> crate::failures::Result<ScopeRef> {
     ScopeRef::new(decode::string(value)?).map_err(|_| denied(Denial::Domain))
 }
 
-pub fn parse_mutation_request(value: &preserves::IOValue) -> crate::error::Result<MutationRequest> {
+pub fn parse_mutation_request(value: &preserves::IOValue) -> crate::failures::Result<MutationRequest> {
     let f = decode::fields(value, "scope-mutation-request-v1", 5)?;
-    let reference =
-        RequestRef::new(crate::preserves_rail::canonical_hash(value)?).map_err(|_| denied(Denial::Domain))?;
+    let reference = RequestRef::new(crate::codec::canonical_hash(value)?).map_err(|_| denied(Denial::Domain))?;
     Ok(MutationRequest {
         reference,
         operation: molten_core::nominal::OperationRef::new(decode::string(&f[0])?)
@@ -52,7 +51,7 @@ pub fn parse_mutation_request(value: &preserves::IOValue) -> crate::error::Resul
     })
 }
 
-pub fn parse_decision(value: &preserves::IOValue) -> crate::error::Result<AuthorityDecision> {
+pub fn parse_decision(value: &preserves::IOValue) -> crate::failures::Result<AuthorityDecision> {
     let f = decode::fields(value, "scope-authority-decision-v1", 9)?;
     let is_allowed = match decode::string(&f[8])?.as_str() {
         "allowed" => true,
@@ -73,9 +72,9 @@ pub fn parse_decision(value: &preserves::IOValue) -> crate::error::Result<Author
 }
 
 pub(crate) fn proposal_value(request: &MutationRequest, decisions: &[AuthorityDecision]) -> preserves::IOValue {
-    crate::preserves_rail::record("collaboration-command-v1", vec![
+    crate::codec::record("collaboration-command-v1", vec![
         mutation_request_value(request),
-        crate::preserves_rail::sequence(decisions.iter().map(decision_value).collect()),
+        crate::codec::sequence(decisions.iter().map(decision_value).collect()),
     ])
 }
 
@@ -86,8 +85,8 @@ pub fn intent_value(request: &MutationRequest) -> preserves::IOValue {
 }
 pub(crate) fn parse_proposal(
     value: &preserves::IOValue,
-) -> crate::error::Result<(MutationRequest, Vec<AuthorityDecision>)> {
+) -> crate::failures::Result<(MutationRequest, Vec<AuthorityDecision>)> {
     let f = decode::fields(value, "collaboration-command-v1", 2)?;
-    let decisions = decode::items(&f[1], 6)?.iter().map(parse_decision).collect::<crate::error::Result<Vec<_>>>()?;
+    let decisions = decode::items(&f[1], 6)?.iter().map(parse_decision).collect::<crate::failures::Result<Vec<_>>>()?;
     Ok((parse_mutation_request(&f[0])?, decisions))
 }

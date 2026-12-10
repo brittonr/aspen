@@ -36,53 +36,49 @@ pub(super) struct LiveWorkflowBundleApplyReceiptValueInput<'a> {
 
 pub(super) fn live_workflow_bundle_gate_receipt_value(
     input: &LiveWorkflowBundleGateReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
     let gate_status = if input.decision == "pass" { "pass" } else { "fail" };
-    Ok(crate::preserves_rail::record("node-control-live-workflow-bundle-gate-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("bundle", vec![crate::preserves_rail::string(input.bundle_ref)]),
-        crate::preserves_rail::record("verify-receipt", vec![super::fields::optional_string(input.verify_receipt_ref)]),
-        crate::preserves_rail::record("recomputed-verify", vec![crate::preserves_rail::string(
-            input.recomputed_verify_receipt_ref,
+    Ok(crate::codec::record("node-control-live-workflow-bundle-gate-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
+        crate::codec::record("verify-receipt", vec![super::fields::optional_string(input.verify_receipt_ref)]),
+        crate::codec::record("recomputed-verify", vec![crate::codec::string(input.recomputed_verify_receipt_ref)]),
+        crate::codec::record("ticket", vec![super::fields::optional_string(input.ticket_ref)]),
+        crate::codec::record("peer-admission", vec![super::fields::optional_string(input.peer_admission_ref)]),
+        crate::codec::record("authority-grant", vec![super::fields::optional_string(input.authority_grant_ref)]),
+        crate::codec::record("receipts", vec![crate::codec::sequence(
+            input.receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("ticket", vec![super::fields::optional_string(input.ticket_ref)]),
-        crate::preserves_rail::record("peer-admission", vec![super::fields::optional_string(input.peer_admission_ref)]),
-        crate::preserves_rail::record("authority-grant", vec![super::fields::optional_string(
-            input.authority_grant_ref,
+        crate::codec::record("expected", vec![live_workflow_bundle_expected_value(input.expected)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("receipts", vec![crate::preserves_rail::sequence(
-            input.receipt_refs.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("expected", vec![live_workflow_bundle_expected_value(input.expected)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-verification"),
-                crate::preserves_rail::string(gate_status),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-verification"),
+                crate::codec::string(gate_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("verify-receipt-current"),
-                crate::preserves_rail::string(gate_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("verify-receipt-current"),
+                crate::codec::string(gate_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("expected-bindings"),
-                crate::preserves_rail::string(gate_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("expected-bindings"),
+                crate::codec::string(gate_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("gate-receipt-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("gate-receipt-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-import-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-import-still-required"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("provenance-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("provenance-still-required"),
+                crate::codec::string("pass"),
             ]),
         ])]),
     ]))
@@ -90,56 +86,52 @@ pub(super) fn live_workflow_bundle_gate_receipt_value(
 
 pub(super) fn live_workflow_bundle_apply_receipt_value(
     input: &LiveWorkflowBundleApplyReceiptValueInput<'_>,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::guards::validate_decision(input.decision)?;
     let apply_status = if input.decision == "pass" { "pass" } else { "fail" };
-    Ok(crate::preserves_rail::record("node-control-live-workflow-bundle-apply-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("state-root", vec![crate::preserves_rail::string(
-            &super::storage::state_root_profile_ref(&())?,
+    Ok(crate::codec::record("node-control-live-workflow-bundle-apply-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("state-root", vec![crate::codec::string(&super::storage::state_root_profile_ref(&())?)]),
+        crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
+        crate::codec::record("gate-receipt", vec![super::fields::optional_string(input.gate_receipt_ref)]),
+        crate::codec::record("recomputed-verify", vec![crate::codec::string(input.recomputed_verify_receipt_ref)]),
+        crate::codec::record("import-receipt", vec![super::fields::optional_string(input.import_receipt_ref)]),
+        crate::codec::record("imported", vec![crate::codec::sequence(
+            input.imported_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("bundle", vec![crate::preserves_rail::string(input.bundle_ref)]),
-        crate::preserves_rail::record("gate-receipt", vec![super::fields::optional_string(input.gate_receipt_ref)]),
-        crate::preserves_rail::record("recomputed-verify", vec![crate::preserves_rail::string(
-            input.recomputed_verify_receipt_ref,
+        crate::codec::record("mode", vec![crate::codec::string(input.mode)]),
+        crate::codec::record("envelope", vec![super::fields::optional_string(input.envelope_ref)]),
+        crate::codec::record("operation", vec![super::fields::optional_string(input.operation_ref)]),
+        crate::codec::record("send-receipt", vec![super::fields::optional_string(input.send_receipt_ref)]),
+        crate::codec::record("expected", vec![live_workflow_bundle_expected_value(input.expected)]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(
+            input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("import-receipt", vec![super::fields::optional_string(input.import_receipt_ref)]),
-        crate::preserves_rail::record("imported", vec![crate::preserves_rail::sequence(
-            input.imported_refs.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(input.mode)]),
-        crate::preserves_rail::record("envelope", vec![super::fields::optional_string(input.envelope_ref)]),
-        crate::preserves_rail::record("operation", vec![super::fields::optional_string(input.operation_ref)]),
-        crate::preserves_rail::record("send-receipt", vec![super::fields::optional_string(input.send_receipt_ref)]),
-        crate::preserves_rail::record("expected", vec![live_workflow_bundle_expected_value(input.expected)]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(
-            input.diagnostics.iter().map(crate::preserves_rail::string).collect(),
-        )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-verification"),
-                crate::preserves_rail::string(apply_status),
+        crate::codec::record("checks", vec![crate::codec::sequence(vec![
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-verification"),
+                crate::codec::string(apply_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("gate-receipt-current"),
-                crate::preserves_rail::string(apply_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("gate-receipt-current"),
+                crate::codec::string(apply_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("bundle-imported"),
-                crate::preserves_rail::string(apply_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("bundle-imported"),
+                crate::codec::string(apply_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("send-preflight-or-dispatch"),
-                crate::preserves_rail::string(apply_status),
+            crate::codec::record("check", vec![
+                crate::codec::string("send-preflight-or-dispatch"),
+                crate::codec::string(apply_status),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("apply-receipt-is-not-authority"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("apply-receipt-is-not-authority"),
+                crate::codec::string("pass"),
             ]),
-            crate::preserves_rail::record("check", vec![
-                crate::preserves_rail::string("provenance-still-required"),
-                crate::preserves_rail::string("pass"),
+            crate::codec::record("check", vec![
+                crate::codec::string("provenance-still-required"),
+                crate::codec::string("pass"),
             ]),
         ])]),
         super::tuning::live_profile_ref_records(input.topology_profile_ref, input.transport_profile_ref),
@@ -150,25 +142,17 @@ pub(super) fn live_workflow_bundle_apply_receipt_value(
 pub(super) fn live_workflow_bundle_expected_value(
     input: &super::intake::LiveWorkflowBundleExpectedInput<'_>,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("expected", vec![crate::preserves_rail::sequence(vec![
-        crate::preserves_rail::record("node", vec![super::fields::optional_string(input.expected_node)]),
-        crate::preserves_rail::record("topic", vec![super::fields::optional_string(input.expected_topic)]),
-        crate::preserves_rail::record("endpoint", vec![super::fields::optional_string(input.expected_endpoint)]),
-        crate::preserves_rail::record("peer", vec![super::fields::optional_string(input.expected_peer)]),
-        crate::preserves_rail::record("operations", vec![crate::preserves_rail::sequence(
-            input.expected_operations.iter().map(crate::preserves_rail::string).collect(),
+    crate::codec::record("expected", vec![crate::codec::sequence(vec![
+        crate::codec::record("node", vec![super::fields::optional_string(input.expected_node)]),
+        crate::codec::record("topic", vec![super::fields::optional_string(input.expected_topic)]),
+        crate::codec::record("endpoint", vec![super::fields::optional_string(input.expected_endpoint)]),
+        crate::codec::record("peer", vec![super::fields::optional_string(input.expected_peer)]),
+        crate::codec::record("operations", vec![crate::codec::sequence(
+            input.expected_operations.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("target-scope", vec![super::fields::optional_string(
-            input.expected_target_scope,
-        )]),
-        crate::preserves_rail::record("resource-scope", vec![super::fields::optional_string(
-            input.expected_resource_scope,
-        )]),
-        crate::preserves_rail::record("as-of-sequence", vec![crate::preserves_rail::string(
-            input.as_of_sequence.to_string(),
-        )]),
-        crate::preserves_rail::record("as-of-epoch", vec![crate::preserves_rail::string(
-            input.as_of_epoch.to_string(),
-        )]),
+        crate::codec::record("target-scope", vec![super::fields::optional_string(input.expected_target_scope)]),
+        crate::codec::record("resource-scope", vec![super::fields::optional_string(input.expected_resource_scope)]),
+        crate::codec::record("as-of-sequence", vec![crate::codec::string(input.as_of_sequence.to_string())]),
+        crate::codec::record("as-of-epoch", vec![crate::codec::string(input.as_of_epoch.to_string())]),
     ])])
 }

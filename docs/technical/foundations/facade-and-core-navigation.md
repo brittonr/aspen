@@ -10,13 +10,11 @@ For example, a module named `runtime` does not by its name prove the absence of 
 
 The root [module declarations](../../../src/lib.rs) explicitly map many internal names to files with `#[path]`. `playback` maps to `deterministic/replay.rs`, `codec` to `preserves/rail.rs`, `engine` to `runtime/mod.rs`, and `blocks` to `chunk/store.rs`. Opening a guessed `src/playback.rs` would miss this structure. The reliable starting point is the declaration, followed by its explicit path.
 
-## The compatibility façade
+## Direct canonical root modules and core façade
 
-The root library includes a [façade body](../../../src/compat.rs) containing `compat_module!`. The macro creates a public module and re-exports the target's public items. Its invocations map `deterministic_replay` to `playback`, `preserves_rail` to `codec`, `runtime` to `engine`, and `chunk_store` to `blocks`, among others.
+The root [module declarations](../../../src/lib.rs) publish each canonical module directly (`playback`, `codec`, `engine`, `blocks`, `failures`, `journal`, etc.) without a `compat_module!` re-export layer. Callers import the canonical root module path directly (for example `molten::playback`, `molten::codec`, `molten::engine`, `molten::blocks`).
 
-Thus `molten::deterministic_replay` and the internal root module `playback` lead to the same implementation surface, not competing replay engines. The old-looking domain alias is often exactly what existing source uses. A navigation search that insists API names must equal filenames can accidentally invent a second convention or overlook existing functionality.
-
-The same façade exposes `core_api` by re-exporting `molten_core::*`. Its root `prelude` adds `Failure` and `Result` alongside `core_api::prelude::*`. The pure crate's own [entrypoint](../../../crates/molten-core/src/lib.rs) explicitly exports selected codec, durability, release-dependency, and other types and functions through its prelude. This is a preferred import surface, not evidence that every historical root module has been physically extracted into that crate.
+The same root module exposes `core_api` by re-exporting `molten_core::*`. Its root `prelude` adds `Failure` and `Result` alongside `core_api::prelude::*`. The pure crate's own [entrypoint](../../../crates/molten-core/src/lib.rs) explicitly exports selected codec, durability, release-dependency, and other types and functions through its prelude. This is a preferred import surface, not evidence that every historical root module has been physically extracted into that crate.
 
 ## Following included source without losing context
 
@@ -28,7 +26,7 @@ The chunk store is now a tree of real modules. Four of the largest include trees
 
 ## Worked navigation example: chunk garbage collection
 
-Suppose an illustrative review asks where `molten::chunk_store::gc` decides which manifests and chunks to delete. Begin at the façade: `compat_module!(chunk_store, blocks)` re-exports the public items of the hidden `blocks` module, and `src/lib.rs` maps `blocks` to `chunk/store.rs`.
+Suppose an illustrative review asks where `molten::blocks::gc` decides which manifests and chunks to delete. Begin at [src/lib.rs](../../../src/lib.rs), which maps `blocks` directly to `chunk/store.rs`.
 
 That [entrypoint](../../../src/chunk/store.rs) mounts its submodules with `#[path]` and re-exports each public item by name. `gc_with_root` lives in [`retire/sweep.rs`](../../../src/chunk/store/retire/sweep.rs): it collects unpinned targets with `gc_targets` in the same file, `GcNotes::consider` in [`retire/admission.rs`](../../../src/chunk/store/retire/admission.rs) checks each target's retention evidence and apply refs, and `finish_gc` removes files only when no denial was recorded. Navigation must finish at the specific branch, not merely at a suggestive module name or test title.
 
@@ -46,8 +44,7 @@ This guide describes inspected mappings, not a guarantee that all public aliases
 
 - [Architecture and layer map](../../architecture.md)
 - [Modularity API inventory and ownership](../../modularity-boundaries.md)
-- [Root module-to-file mappings](../../../src/lib.rs)
-- [Compatibility aliases and core façade](../../../src/compat.rs)
+- [Root module-to-file mappings and core façade](../../../src/lib.rs)
 - [Core modules and prelude exports](../../../crates/molten-core/src/lib.rs)
 - [Chunk-store module entrypoint](../../../src/chunk/store.rs)
 - [Replay include entrypoint](../../../src/deterministic/replay.rs)

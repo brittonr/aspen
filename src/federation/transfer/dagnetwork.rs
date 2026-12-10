@@ -30,7 +30,7 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
     fn request(
         &mut self,
         request: &molten_core::dag_sync::DagFetchRequest,
-    ) -> crate::error::Result<crate::dag_sync::DagTransferOutcome> {
+    ) -> crate::failures::Result<crate::dag_sync::DagTransferOutcome> {
         if self.staged.borrow().is_some() || request.assigned_peer.as_ref() != Some(&self.peer) {
             return Err(invalid("federation transfer has pending bytes or unassigned peer"));
         }
@@ -48,11 +48,11 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
         {
             return Err(invalid("federation DAG transfer requires request/response signature domains"));
         }
-        let payload = crate::preserves_rail::record("federation-fetch-v1", vec![
-            crate::preserves_rail::string(self.session_ref),
-            crate::preserves_rail::string(request.object_ref.as_str()),
-            crate::preserves_rail::string(request.object_ref.kind()),
-            crate::preserves_rail::string(request.sequence.to_string()),
+        let payload = crate::codec::record("federation-fetch-v1", vec![
+            crate::codec::string(self.session_ref),
+            crate::codec::string(request.object_ref.as_str()),
+            crate::codec::string(request.object_ref.kind()),
+            crate::codec::string(request.sequence.to_string()),
         ]);
         let record = crate::mesh::envelope::signatures::sign_record(
             self.adapter,
@@ -140,7 +140,7 @@ impl crate::dag_sync::DagTransportPort for NetworkDagPort<'_> {
 fn bounded_timeout(
     deadline: &mut crate::fabric_time::SupervisionDeadline,
     maximum: std::time::Duration,
-) -> crate::error::Result<std::time::Duration> {
+) -> crate::failures::Result<std::time::Duration> {
     if deadline.is_expired()? {
         return Err(invalid("federation live session deadline exhausted"));
     }
@@ -150,6 +150,6 @@ fn bounded_timeout(
     }
     Ok(timeout)
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

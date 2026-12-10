@@ -14,7 +14,7 @@ impl std::fmt::Debug for Root {
 }
 
 impl Root {
-    pub fn open(destination: &std::path::Path) -> crate::error::Result<Self> {
+    pub fn open(destination: &std::path::Path) -> crate::failures::Result<Self> {
         // r[impl molten.filesystem_materialization.root]
         match std::fs::symlink_metadata(destination) {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
@@ -22,12 +22,12 @@ impl Root {
             }
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::create_dir_all(destination).map_err(crate::error::Failure::from)?;
+                std::fs::create_dir_all(destination).map_err(crate::failures::Failure::from)?;
             }
-            Err(error) => return Err(crate::error::Failure::from(error)),
+            Err(error) => return Err(crate::failures::Failure::from(error)),
         }
         let dir = cap_std::fs::Dir::open_ambient_dir(destination, cap_std::ambient_authority())
-            .map_err(crate::error::Failure::from)?;
+            .map_err(crate::failures::Failure::from)?;
         Ok(Self::from_dir(dir))
     }
 
@@ -37,7 +37,7 @@ impl Root {
         }
     }
 
-    pub fn stage(&self, plan: &Plan, payloads: &[Payload]) -> crate::error::Result<Staged> {
+    pub fn stage(&self, plan: &Plan, payloads: &[Payload]) -> crate::failures::Result<Staged> {
         validate_plan(plan)?;
         let payload_map = validate_payloads(plan, payloads)?;
         let stage_path = stage_path(plan)?;
@@ -58,7 +58,7 @@ impl Root {
         })
     }
 
-    pub fn commit(&self, plan: &Plan, staged: &Staged) -> crate::error::Result<Receipt> {
+    pub fn commit(&self, plan: &Plan, staged: &Staged) -> crate::failures::Result<Receipt> {
         self.commit_inner(plan, staged, None)
     }
 
@@ -67,7 +67,7 @@ impl Root {
         plan: &Plan,
         staged: &Staged,
         fail_after_publications: Option<usize>,
-    ) -> crate::error::Result<Receipt> {
+    ) -> crate::failures::Result<Receipt> {
         // r[impl molten.filesystem_materialization.commit]
         validate_plan(plan)?;
         if !std::sync::Arc::ptr_eq(&self.inner, &staged.root) {
@@ -130,7 +130,7 @@ impl Root {
                             &state,
                             &states,
                             &created_final_directories,
-                            crate::error::Failure::from(error),
+                            crate::failures::Failure::from(error),
                         ));
                     }
                     state.backup_path = Some(backup_path);
@@ -152,7 +152,7 @@ impl Root {
                     &state,
                     &states,
                     &created_final_directories,
-                    crate::error::Failure::from(error),
+                    crate::failures::Failure::from(error),
                 ));
             }
             state.published = true;
@@ -162,7 +162,7 @@ impl Root {
                     &self.inner.dir,
                     &states,
                     &created_final_directories,
-                    crate::error::Failure::from(error),
+                    crate::failures::Failure::from(error),
                 ));
             }
             if fail_after_publications.is_some_and(|limit| states.len() == limit) {
@@ -181,14 +181,14 @@ impl Root {
         build_receipt(plan)
     }
 
-    pub fn abort(&self, staged: &Staged) -> crate::error::Result<()> {
+    pub fn abort(&self, staged: &Staged) -> crate::failures::Result<()> {
         if !std::sync::Arc::ptr_eq(&self.inner, &staged.root) {
             return Err(invalid("cannot abort a stage owned by another materialization root"));
         }
         remove_tree_if_present(&self.inner.dir, &staged.stage_path)
     }
 
-    pub fn materialize(&self, plan: &Plan, payloads: &[Payload]) -> crate::error::Result<Receipt> {
+    pub fn materialize(&self, plan: &Plan, payloads: &[Payload]) -> crate::failures::Result<Receipt> {
         let staged = self.stage(plan, payloads)?;
         match self.commit(plan, &staged) {
             Ok(receipt) => Ok(receipt),
@@ -204,7 +204,7 @@ impl Root {
         }
     }
 
-    pub fn read(&self, path: &Path) -> crate::error::Result<Vec<u8>> {
+    pub fn read(&self, path: &Path) -> crate::failures::Result<Vec<u8>> {
         read_regular_file_bounded(&self.inner.dir, path.as_path(), DEFAULT_MAX_MATERIALIZATION_MEMBER_BYTES)
     }
 
@@ -213,7 +213,7 @@ impl Root {
         plan: &Plan,
         payloads: &std::collections::BTreeMap<Path, &[u8]>,
         stage_path: &std::path::Path,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         create_staging_root(&self.inner.dir, stage_path)?;
         for member in &plan.members {
             let bytes = payloads
@@ -227,7 +227,7 @@ impl Root {
         Ok(())
     }
 
-    fn preflight_publication(&self, plan: &Plan) -> crate::error::Result<()> {
+    fn preflight_publication(&self, plan: &Plan) -> crate::failures::Result<()> {
         for member in &plan.members {
             let final_path = member.logical_path.as_path();
             ensure_no_symlink_components(&self.inner.dir, final_path.parent())?;
@@ -272,13 +272,13 @@ pub fn materialize_path(
     destination: &std::path::Path,
     policy: &Policy,
     payloads: &[Payload],
-) -> crate::error::Result<Receipt> {
+) -> crate::failures::Result<Receipt> {
     let plan = plan_payloads(policy, payloads)?;
     let root = Root::open(destination)?;
     root.materialize(&plan, payloads)
 }
 
-pub(in crate::materialization) fn stage_path(plan: &Plan) -> crate::error::Result<std::path::PathBuf> {
+pub(in crate::materialization) fn stage_path(plan: &Plan) -> crate::failures::Result<std::path::PathBuf> {
     let token = plan
         .plan_ref
         .strip_prefix("blake3:")
@@ -286,10 +286,10 @@ pub(in crate::materialization) fn stage_path(plan: &Plan) -> crate::error::Resul
     Ok(std::path::Path::new(STAGING_DIRECTORY).join(token))
 }
 
-fn remove_tree_if_present(dir: &cap_std::fs::Dir, path: &std::path::Path) -> crate::error::Result<()> {
+fn remove_tree_if_present(dir: &cap_std::fs::Dir, path: &std::path::Path) -> crate::failures::Result<()> {
     match entry_kind(dir, path)? {
         None => Ok(()),
-        Some(MemberKind::Directory) => dir.remove_dir_all(path).map_err(crate::error::Failure::from),
+        Some(MemberKind::Directory) => dir.remove_dir_all(path).map_err(crate::failures::Failure::from),
         Some(_) => Err(invalid("materialization stage path is not a real directory")),
     }
 }

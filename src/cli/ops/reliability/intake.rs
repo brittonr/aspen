@@ -14,9 +14,9 @@ pub(super) struct Paths {
 const MAX_FILE_BYTES: u64 = super::MAX_INPUT_BYTES;
 const MAX_LISTED_FILES: usize = 128;
 
-pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
+pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     let root = cap_std::fs::Dir::open_ambient_dir(&paths.campaign, cap_std::ambient_authority())
-        .map_err(molten::error::Failure::from)?;
+        .map_err(molten::failures::Failure::from)?;
     let campaign = load(&root)?;
     let operator = molten::live_reliability::intake::Operator {
         fault: super::read(&paths.fault)?,
@@ -25,7 +25,7 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
         identities: super::read(&paths.identities)?,
     };
     let intake = molten::live_reliability::intake::convert(&campaign, &operator)
-        .map_err(|issue| molten::error::Failure::invalid_harness(format!("intake-denied:{issue:?}")))?;
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("intake-denied:{issue:?}")))?;
     super::write(&paths.expected_out, &intake.expected)?;
     super::write(&paths.evidence_out, &intake.observed)?;
     let effect_ref = intake.expected.fault.effect_ref.as_deref().unwrap_or("none");
@@ -37,7 +37,7 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn load(root: &cap_std::fs::Dir) -> molten::error::Result<molten::live_reliability::intake::Campaign> {
+pub(super) fn load(root: &cap_std::fs::Dir) -> molten::failures::Result<molten::live_reliability::intake::Campaign> {
     let product_profile = member(root, "product-profile.json", MAX_FILE_BYTES)?;
     let document_bytes = document_limit(&product_profile)?;
     Ok(molten::live_reliability::intake::Campaign {
@@ -58,11 +58,11 @@ pub(super) fn load(root: &cap_std::fs::Dir) -> molten::error::Result<molten::liv
 
 /// The single-document bound of the campaign's own admitted register profile.
 // r[impl molten.testing.live_reliability_import_bounds]
-fn document_limit(product_profile: &[u8]) -> molten::error::Result<u64> {
+fn document_limit(product_profile: &[u8]) -> molten::failures::Result<u64> {
     let register: molten::live_reliability::profile::Register = serde_json::from_slice(product_profile)
-        .map_err(|error| molten::error::Failure::invalid_harness(error.to_string()))?;
+        .map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?;
     let admitted = molten::live_reliability::profile::admit(&register)
-        .map_err(|issue| molten::error::Failure::invalid_harness(format!("intake-denied:profile:{issue:?}")))?;
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("intake-denied:profile:{issue:?}")))?;
     Ok(molten::live_reliability::evidence::max_document_bytes(admitted.profile().evidence.max_bytes))
 }
 
@@ -70,17 +70,17 @@ fn document_limit(product_profile: &[u8]) -> molten::error::Result<u64> {
 fn subdirectory(
     root: &cap_std::fs::Dir,
     name: &str,
-) -> molten::error::Result<std::collections::BTreeMap<String, Vec<u8>>> {
+) -> molten::failures::Result<std::collections::BTreeMap<String, Vec<u8>>> {
     use cap_fs_ext::DirExt;
 
     let metadata = root.symlink_metadata(name);
     if metadata.as_ref().is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
         return Ok(std::collections::BTreeMap::new());
     }
-    if !metadata.map_err(molten::error::Failure::from)?.is_dir() {
-        return Err(molten::error::Failure::invalid_harness(format!("campaign {name} is not a directory")));
+    if !metadata.map_err(molten::failures::Failure::from)?.is_dir() {
+        return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} is not a directory")));
     }
-    let directory = root.open_dir_nofollow(name).map_err(molten::error::Failure::from)?;
+    let directory = root.open_dir_nofollow(name).map_err(molten::failures::Failure::from)?;
     // `MAX_LISTED_FILES` regular files of `MAX_FILE_BYTES` each bound the total.
     listed(&directory, "", MAX_FILE_BYTES, u64::MAX)
 }
@@ -92,19 +92,19 @@ fn listed(
     prefix: &str,
     limit: u64,
     total: u64,
-) -> molten::error::Result<std::collections::BTreeMap<String, Vec<u8>>> {
+) -> molten::failures::Result<std::collections::BTreeMap<String, Vec<u8>>> {
     let mut files = std::collections::BTreeMap::new();
     let mut kept = 0_u64;
-    for entry in directory.entries().map_err(molten::error::Failure::from)? {
-        let name = entry.map_err(molten::error::Failure::from)?.file_name();
+    for entry in directory.entries().map_err(molten::failures::Failure::from)? {
+        let name = entry.map_err(molten::failures::Failure::from)?.file_name();
         let name = name
             .to_str()
-            .ok_or_else(|| molten::error::Failure::invalid_harness("campaign file name is not UTF-8"))?;
+            .ok_or_else(|| molten::failures::Failure::invalid_harness("campaign file name is not UTF-8"))?;
         let Some(key) = name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".json")) else {
             continue;
         };
         if files.len() >= MAX_LISTED_FILES {
-            return Err(molten::error::Failure::invalid_harness("campaign directory exceeds its file bound"));
+            return Err(molten::failures::Failure::invalid_harness("campaign directory exceeds its file bound"));
         }
         let bytes = member(directory, name, limit.min(total - kept))?;
         kept += bytes.len() as u64;
@@ -114,7 +114,7 @@ fn listed(
 }
 
 /// One regular file of at most `limit` bytes, opened without following a symlink or blocking on a FIFO.
-fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::error::Result<Vec<u8>> {
+fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failures::Result<Vec<u8>> {
     use std::io::Read;
 
     use cap_fs_ext::OpenOptionsFollowExt;
@@ -125,15 +125,15 @@ fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::error
     options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
     #[cfg(unix)]
     options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    let file = directory.open_with(name, &options).map_err(molten::error::Failure::from)?;
-    let metadata = file.metadata().map_err(molten::error::Failure::from)?;
+    let file = directory.open_with(name, &options).map_err(molten::failures::Failure::from)?;
+    let metadata = file.metadata().map_err(molten::failures::Failure::from)?;
     if !metadata.is_file() || metadata.len() > limit {
-        return Err(molten::error::Failure::invalid_harness(format!("campaign {name} is not a bounded regular file")));
+        return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} is not a bounded regular file")));
     }
     let mut bytes = Vec::new();
-    file.take(limit + 1).read_to_end(&mut bytes).map_err(molten::error::Failure::from)?;
+    file.take(limit + 1).read_to_end(&mut bytes).map_err(molten::failures::Failure::from)?;
     if bytes.len() as u64 > limit {
-        return Err(molten::error::Failure::invalid_harness(format!("campaign {name} grew past its bound")));
+        return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} grew past its bound")));
     }
     Ok(bytes)
 }

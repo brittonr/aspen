@@ -17,7 +17,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
     /// the replica keeps its term and role and its timer has not fired, otherwise a new draw.
     /// Elections still draw anew, so randomization separates the candidates of every election.
     // r[impl molten.consensus.raft_timer_lifecycle_safety]
-    pub(super) fn election_delay_for(&mut self, arm: ElectionArm) -> crate::error::Result<(u64, String)> {
+    pub(super) fn election_delay_for(&mut self, arm: ElectionArm) -> crate::failures::Result<(u64, String)> {
         let is_kept = |drawn: &&DrawnDelay| !arm.is_after_timeout && drawn.term == arm.term && drawn.role == arm.role;
         if let Some(drawn) = self.drawn_delay.as_ref().filter(is_kept) {
             return Ok((drawn.ticks, drawn.entropy_evidence_ref.clone()));
@@ -32,12 +32,12 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         Ok((ticks, entropy_evidence_ref))
     }
 
-    fn draw_election_delay(&mut self) -> crate::error::Result<(u64, String)> {
+    fn draw_election_delay(&mut self) -> crate::failures::Result<(u64, String)> {
         let span = self
             .election_max_ticks
             .checked_sub(self.election_min_ticks)
             .and_then(|difference| difference.checked_add(1))
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft election span overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft election span overflow"))?;
         let (transition, metadata) = self.entropy.draw(
             &self.profile,
             self.generation,
@@ -45,7 +45,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             crate::fabric_time::EntropyRequest::BoundedChoice { upper_exclusive: span },
         )?;
         let crate::fabric_time::EntropyValue::Choice(choice) = transition.value else {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft election entropy did not produce a bounded choice",
             ));
         };
@@ -53,7 +53,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         let delay = self
             .election_min_ticks
             .checked_add(choice)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft election delay overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft election delay overflow"))?;
         Ok((delay, crate::fabric_time::entropy_event(&metadata)?.evidence_ref))
     }
 }

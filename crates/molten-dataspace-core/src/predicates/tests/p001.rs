@@ -28,7 +28,7 @@ fn service_dependencies_predicate_enforces_readiness_restart_and_shutdown_order(
     let pass = evaluate_service_dependencies(&pass_state);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let stale_restart =
         molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::string("stale-restart"));
@@ -84,7 +84,7 @@ fn snapshot_authority_predicate_requires_admitted_claims_and_redaction_coverage(
     let pass = evaluate_snapshot_authority(&pass_state);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let unadmitted =
         molten_preserves_core::build::canonical_hash(&molten_preserves_core::build::string("unadmitted-authority"));
@@ -147,7 +147,7 @@ fn near_far_refs_predicate_denies_dead_far_sync_and_cross_vat_near_refs() {
     let pass = evaluate_near_far_refs(&sync_near);
     assert!(pass.is_allowed);
     assert_eq!(pass.receipt.decision, PredicateDecision::Pass);
-    crate::error::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
+    crate::denial::validate_content_ref(&pass.receipt.receipt_ref).expect("receipt ref");
 
     let far_sync = RuntimeNearFarRefState {
         reference_ref: reference_ref.clone(),

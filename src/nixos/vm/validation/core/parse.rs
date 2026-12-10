@@ -37,7 +37,7 @@ pub(super) fn fault_diagnostics(
 
 pub(super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology> {
     let topology = simple_record(value, "nixos-vm-topology-v1", TOPOLOGY_ARITY)?;
-    require_schema(&topology[TOPOLOGY_SCHEMA_INDEX], crate::preserves_rail::NIXOS_VM_TOPOLOGY_SCHEMA, "topology")?;
+    require_schema(&topology[TOPOLOGY_SCHEMA_INDEX], crate::codec::NIXOS_VM_TOPOLOGY_SCHEMA, "topology")?;
     let nodes = node_names(&topology[TOPOLOGY_NODES_INDEX])?;
     let package = simple_field_record(&topology[TOPOLOGY_PACKAGE_INDEX], "package", "topology package")?;
     let package_record = value_to_iovalue(&package[0]);
@@ -71,7 +71,7 @@ pub(super) fn parse_node_evidence_values(values: &[IoValue]) -> Result<Vec<Parse
 
 pub(super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
     let node = simple_record(value, "nixos-vm-node-evidence-v1", NODE_EVIDENCE_ARITY)?;
-    require_schema(&node[NODE_SCHEMA_INDEX], crate::preserves_rail::NIXOS_VM_NODE_EVIDENCE_SCHEMA, "node evidence")?;
+    require_schema(&node[NODE_SCHEMA_INDEX], crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA, "node evidence")?;
     Ok(ParsedNodeEvidence {
         node: required_record_string(&node[NODE_NAME_INDEX], "node", "node evidence node")?,
         state_root: required_record_string(&node[NODE_STATE_ROOT_INDEX], "state-root", "node evidence state root")?,
@@ -96,13 +96,13 @@ pub(super) fn optional_record_ref(value: &Value<IoValue>, label: &str, context: 
         return Ok(None);
     }
     let reference = required_record_string(&record[0], "some", context)?;
-    crate::preserves_rail::validate_content_ref(&reference)?;
+    crate::codec::validate_content_ref(&reference)?;
     Ok(Some(reference))
 }
 
 pub(super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     let run = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY)?;
-    require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::preserves_rail::NIXOS_VM_TEST_RUN_SCHEMA, "test run")?;
+    require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::codec::NIXOS_VM_TEST_RUN_SCHEMA, "test run")?;
     Ok(ParsedTestRun {
         decision: required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", "test run decision")?,
         topology_ref: required_record_ref(&run[TEST_RUN_TOPOLOGY_INDEX], "topology", "test run topology")?,
@@ -142,7 +142,7 @@ pub(super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<ParsedChild
 }
 
 pub(super) fn parse_child_receipt(value: &IoValue) -> Result<ParsedChildReceipt> {
-    let child_ref = crate::preserves_rail::canonical_hash(value)?;
+    let child_ref = crate::codec::canonical_hash(value)?;
     let receipt_class = child_receipt_class(value).to_string();
     let decision = child_receipt_decision(value).unwrap_or_else(|| UNKNOWN_CHILD_DECISION.to_string());
     Ok(ParsedChildReceipt {
@@ -161,7 +161,7 @@ pub(super) fn child_receipt_class(value: &IoValue) -> &'static str {
             return record_label;
         }
     }
-    crate::ledger::artifact_kind(value)
+    crate::journal::artifact_kind(value)
 }
 
 pub(super) fn child_receipt_decision(value: &IoValue) -> Option<String> {

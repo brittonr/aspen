@@ -60,13 +60,13 @@ fn ucm_compatibility_claim_is_denied() {
 #[test]
 fn ledger_classifies_transcript_artifacts_and_receipts() {
     let transcript = parse_markdown("```preserves\n<value 1>\n```", &TranscriptParseInput::default()).expect("parse");
-    assert_eq!(crate::ledger::artifact_kind(&transcript.value), "transcript-artifact");
+    assert_eq!(crate::journal::artifact_kind(&transcript.value), "transcript-artifact");
     let run = {
         let state = crate::test_support::process_workspace("transcript-state").expect("state workspace");
         run_transcript(&transcript, &TranscriptRunInput::default(), |_| Ok(state.to_path_buf()))
     }
     .expect("run");
-    assert_eq!(crate::ledger::artifact_kind(&run.receipt_value), "transcript-run-receipt");
+    assert_eq!(crate::journal::artifact_kind(&run.receipt_value), "transcript-run-receipt");
 }
 
 #[test]

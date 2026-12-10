@@ -13,7 +13,7 @@ pub struct StaleDeliveryProbe {
 /// denied it.
 pub fn probe_stale_delivery_after_restart(
     profile: super::ExecutionProfile,
-) -> crate::error::Result<StaleDeliveryProbe> {
+) -> crate::failures::Result<StaleDeliveryProbe> {
     let [admitted, ..] = fixture_manifests(profile)?;
     let mut host = super::Dispatcher::new(admitted, EchoExecutor::new(profile)?)?;
     host.activate(START_TICK)?;

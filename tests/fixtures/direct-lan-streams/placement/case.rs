@@ -71,7 +71,7 @@ fn saturate(
         !site.exists(workspace, "producer-finished")?,
         "control rejection did not precede bulk producer completion"
     );
-    atomic_value(&workspace.join("release-receiver"), &molten::preserves_rail::string("release"))
+    atomic_value(&workspace.join("release-receiver"), &molten::codec::string("release"))
 }
 
 fn finish_case(

@@ -1,6 +1,6 @@
 type ParsedReport = super::super::schema::Report;
 type Observation = super::super::schema::Observation;
-type Result<T> = crate::error::Result<T>;
+type Result<T> = crate::failures::Result<T>;
 type IoValue = preserves::IOValue;
 
 pub(super) fn report_start(expected: &ParsedReport, actual: &ParsedReport) -> Result<()> {
@@ -73,8 +73,8 @@ fn observation_events(index: u64, expected: &[IoValue], actual: &[IoValue]) -> R
 }
 
 fn event(index: u64, expected_event: &IoValue, actual_event: &IoValue) -> Result<()> {
-    let expected_hash = crate::preserves_rail::canonical_hash(expected_event)?;
-    let actual_hash = crate::preserves_rail::canonical_hash(actual_event)?;
+    let expected_hash = crate::codec::canonical_hash(expected_event)?;
+    let actual_hash = crate::codec::canonical_hash(actual_event)?;
     if expected_hash != actual_hash {
         return Err(super::divergence(
             super::event_divergence_kind(expected_event, actual_event),
@@ -97,8 +97,8 @@ fn observation_tail(expected: &Observation, actual: &Observation) -> Result<()> 
             "after state hash differs",
         ));
     }
-    let expected_hash = crate::preserves_rail::canonical_hash(&expected.value)?;
-    let actual_hash = crate::preserves_rail::canonical_hash(&actual.value)?;
+    let expected_hash = crate::codec::canonical_hash(&expected.value)?;
+    let actual_hash = crate::codec::canonical_hash(&actual.value)?;
     if expected_hash != actual_hash {
         return Err(super::divergence(
             "trace",

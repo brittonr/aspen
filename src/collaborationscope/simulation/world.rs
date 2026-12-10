@@ -1,23 +1,18 @@
 use super::*;
 
 fn artifact(label: &str) -> molten_core::nominal::ArtifactRef {
-    let value =
-        crate::preserves_rail::record("collaboration-simulation-invariant-id-v1", vec![crate::preserves_rail::string(
-            label,
-        )]);
-    molten_core::nominal::ArtifactRef::new(crate::preserves_rail::canonical_hash(&value).expect("canonical artifact"))
+    let value = crate::codec::record("collaboration-simulation-invariant-id-v1", vec![crate::codec::string(label)]);
+    molten_core::nominal::ArtifactRef::new(crate::codec::canonical_hash(&value).expect("canonical artifact"))
         .expect("bounded artifact")
 }
-fn source_ref(label: &'static str, source: &str) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![crate::preserves_rail::string(
-        source,
-    )]))
+fn source_ref(label: &'static str, source: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(source)]))
 }
 pub(super) fn inputs(
     initial: &StateRef,
     seed: u64,
     commands: &[crate::fabric_consistency::raft::Command],
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     crate::fabric_simulation::InstalledWorldInput,
     Vec<crate::fabric_simulation::InstalledExtensionProfile>,
 )> {
@@ -49,7 +44,7 @@ pub(super) fn inputs(
                     .map_err(|_| denied(Denial::Domain))?,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let invariants = profile
         .required_invariants
         .iter()
@@ -70,7 +65,7 @@ pub(super) fn inputs(
     ))
 }
 fn core_identity()
--> crate::error::Result<(crate::fabric_simulation::ExtensionCoreIdentity, molten_core::nominal::ArtifactRef)> {
+-> crate::failures::Result<(crate::fabric_simulation::ExtensionCoreIdentity, molten_core::nominal::ArtifactRef)> {
     let implementation = source_ref(
         "collaboration-implementation-source-v1",
         concat!(include_str!("../application/runtime.rs"), include_str!("../application/commit.rs")),
@@ -110,7 +105,7 @@ fn core_identity()
 fn extension_profile(
     identity: &crate::fabric_simulation::ExtensionCoreIdentity,
     handler: &molten_core::nominal::ArtifactRef,
-) -> crate::error::Result<crate::fabric_simulation::InstalledExtensionProfile> {
+) -> crate::failures::Result<crate::fabric_simulation::InstalledExtensionProfile> {
     let mut profile = crate::fabric_simulation::InstalledExtensionProfile {
         profile_ref: artifact("collaboration-installed-simulation-profile-v1"),
         service_generation: 1,
@@ -135,7 +130,7 @@ fn bind_mechanisms(
     seed: u64,
     identity: &crate::fabric_simulation::ExtensionCoreIdentity,
     handler: &molten_core::nominal::ArtifactRef,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     mechanisms.runtime_ref = identity.implementation_ref.clone();
     mechanisms.initial_durable_state_ref = initial.as_str().to_string();
     mechanisms.entropy_input_ref = source_ref("collaboration-simulation-seed-v1", &seed.to_string())?;
@@ -167,7 +162,9 @@ fn bind_mechanisms(
     }
     Ok(())
 }
-fn declare_faults(mechanisms: &mut molten_core::fabric_simulation::SimulatedWorldManifest) -> crate::error::Result<()> {
+fn declare_faults(
+    mechanisms: &mut molten_core::fabric_simulation::SimulatedWorldManifest,
+) -> crate::failures::Result<()> {
     for (class, fault) in [
         (crate::fabric::FabricPortClass::Transport, crate::fabric_simulation::SimulationFaultKind::Partition),
         (crate::fabric::FabricPortClass::DurableState, crate::fabric_simulation::SimulationFaultKind::Crash),
@@ -211,7 +208,7 @@ pub(super) fn manifest(
     initial: &StateRef,
     seed: u64,
     commands: &[crate::fabric_consistency::raft::Command],
-) -> crate::error::Result<crate::fabric_simulation::AdmittedSimulatedWorld> {
+) -> crate::failures::Result<crate::fabric_simulation::AdmittedSimulatedWorld> {
     let (input, profiles) = inputs(initial, seed, commands)?;
     crate::fabric_simulation::admit_extension_world(&input, &profiles).map(|world| world.admitted)
 }

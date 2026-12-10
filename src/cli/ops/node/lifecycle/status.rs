@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn serve_live(
     input: super::command::base::Serve,
     supervisor_policy_value: Option<&preserves::IOValue>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let super::command::base::Serve {
         state_root,
         linux_observation_selection,
@@ -22,8 +22,8 @@ pub(super) fn serve_live(
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)?;
-    let input = molten::node_daemon::ControlLiveServeInput {
+        .map_err(molten::failures::Failure::from)?;
+    let input = molten::daemon_core::ControlLiveServeInput {
         state_root: &state_root,
         topic: &topic,
         max_events: live_max_events,
@@ -33,11 +33,11 @@ pub(super) fn serve_live(
         bind_addr: live_bind,
     };
     let served = runtime.block_on(async {
-        let bound = molten::node_daemon::bind_control_live_listener(&input).await?;
+        let bound = molten::daemon_core::bind_control_live_listener(&input).await?;
         // The ticket is published once the endpoint is bound, so a peer can
         // send while the listener waits. The rename makes it appear whole.
         if let Some(path) = live_ticket_out.as_ref() {
-            super::core::write_file_replace(path, &molten::preserves_rail::to_text(bound.live_ticket_value())?)?;
+            super::core::write_file_replace(path, &molten::codec::to_text(bound.live_ticket_value())?)?;
         }
         println!("node serve live-iroh bound endpoint={}", bound.bound_endpoint_id());
         hosted.publish_ready()?;
@@ -53,7 +53,7 @@ pub(super) fn serve_live(
         return Ok(());
     };
     if let Some(path) = service_receipt_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&served.service.service_receipt_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&served.service.service_receipt_value)?)?;
     }
     super::core::emit_named_receipt(
         receipt_out.as_ref(),
@@ -73,21 +73,21 @@ pub(super) fn serve_live(
     Ok(())
 }
 
-pub(crate) fn status(input: super::command::base::Status) -> molten::error::Result<()> {
+pub(crate) fn status(input: super::command::base::Status) -> molten::failures::Result<()> {
     let super::command::base::Status {
         state_root,
         health_out,
         receipt_out,
         failure_receipt_out,
     } = input;
-    let status = match molten::node_daemon::status_local(&molten::node_daemon::StatusInput {
+    let status = match molten::daemon_core::status_local(&molten::daemon_core::StatusInput {
         state_root: &state_root,
     }) {
         Ok(status) => status,
         Err(error) => {
             if let (
                 Some(out),
-                molten::error::Failure::NodeStatusHealthOpenDenied {
+                molten::failures::Failure::NodeStatusHealthOpenDenied {
                     path,
                     errno: 13,
                     startup_ref,
@@ -109,7 +109,7 @@ pub(crate) fn status(input: super::command::base::Status) -> molten::error::Resu
         }
     };
     if let Some(path) = health_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&status.health_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&status.health_value)?)?;
     }
     super::core::emit_named_receipt(receipt_out.as_ref(), "node control receipt", &status.control_receipt_value)?;
     println!(
@@ -119,7 +119,7 @@ pub(crate) fn status(input: super::command::base::Status) -> molten::error::Resu
     Ok(())
 }
 
-fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::error::Result<()> {
+fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::failures::Result<()> {
     let StatusOpenDenialInput {
         out,
         state_root,
@@ -130,22 +130,22 @@ fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::erro
     } = *input;
     let parent = out
         .parent()
-        .ok_or_else(|| molten::error::Failure::invalid_harness("attempt output needs a parent"))?;
-    let parent = std::fs::canonicalize(parent).map_err(molten::error::Failure::from)?;
-    let root = std::fs::canonicalize(state_root).map_err(molten::error::Failure::from)?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("attempt output needs a parent"))?;
+    let parent = std::fs::canonicalize(parent).map_err(molten::failures::Failure::from)?;
+    let root = std::fs::canonicalize(state_root).map_err(molten::failures::Failure::from)?;
     if !out.is_absolute() || parent.starts_with(&root) {
-        return Err(molten::error::Failure::invalid_harness("attempt output must be outside the protected root"));
+        return Err(molten::failures::Failure::invalid_harness("attempt output must be outside the protected root"));
     }
     let identity = capture_process_identity()?;
-    let executable = std::env::current_exe().map_err(molten::error::Failure::from)?;
+    let executable = std::env::current_exe().map_err(molten::failures::Failure::from)?;
     let executable_path = executable
         .to_str()
-        .ok_or_else(|| molten::error::Failure::invalid_harness("executing binary path is not UTF-8"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("executing binary path is not UTF-8"))?;
     let executable_ref = capture_process_executable_ref()?;
     let root_path = root
         .to_str()
-        .ok_or_else(|| molten::error::Failure::invalid_harness("state root path is not UTF-8"))?;
-    let value = molten::nixos_vm::node_state_permission_attempt_value(&molten::nixos_vm::NodeStateAttemptInput {
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("state root path is not UTF-8"))?;
+    let value = molten::machine::node_state_permission_attempt_value(&molten::machine::NodeStateAttemptInput {
         state_root: root_path,
         target,
         startup_ref,
@@ -162,14 +162,13 @@ fn publish_status_open_denial(input: &StatusOpenDenialInput<'_>) -> molten::erro
     let name = out
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
-        .ok_or_else(|| molten::error::Failure::invalid_harness("attempt output needs a UTF-8 leaf"))?;
+        .ok_or_else(|| molten::failures::Failure::invalid_harness("attempt output needs a UTF-8 leaf"))?;
     let output = molten::node_state::DirectoryRoot::open_existing(&parent)?;
-    output
-        .write_new(&molten::node_state::RelativePath::parse(name)?, molten::preserves_rail::to_text(&value)?.as_bytes())
+    output.write_new(&molten::node_state::RelativePath::parse(name)?, molten::codec::to_text(&value)?.as_bytes())
 }
 
-pub(crate) fn control_history(input: super::command::base::History) -> molten::error::Result<()> {
-    let history = molten::node_daemon::control_history_local(&molten::node_daemon::ControlHistoryInput {
+pub(crate) fn control_history(input: super::command::base::History) -> molten::failures::Result<()> {
+    let history = molten::daemon_core::control_history_local(&molten::daemon_core::ControlHistoryInput {
         state_root: &input.state_root,
     })?;
     println!(
@@ -201,25 +200,25 @@ pub(crate) fn control_history(input: super::command::base::History) -> molten::e
     Ok(())
 }
 
-pub(crate) fn stop(input: super::command::base::Stop) -> molten::error::Result<()> {
+pub(crate) fn stop(input: super::command::base::Stop) -> molten::failures::Result<()> {
     let super::command::base::Stop {
         state_root,
         shutdown_out,
         receipt_out,
     } = input;
-    let stop = molten::node_daemon::stop_local(&molten::node_daemon::StopInput {
+    let stop = molten::daemon_core::stop_local(&molten::daemon_core::StopInput {
         state_root: &state_root,
     })?;
     if let Some(path) = shutdown_out.as_ref() {
-        super::core::write_file(path, &molten::preserves_rail::to_text(&stop.shutdown_value)?)?;
+        super::core::write_file(path, &molten::codec::to_text(&stop.shutdown_value)?)?;
     }
     super::core::emit_named_receipt(receipt_out.as_ref(), "node control receipt", &stop.control_receipt_value)?;
     println!("node stop shutdown={} control_receipt={}", stop.shutdown_ref, stop.control_receipt_ref);
     Ok(())
 }
 
-pub(crate) fn show(input: super::command::base::Show) -> molten::error::Result<()> {
+pub(crate) fn show(input: super::command::base::Show) -> molten::failures::Result<()> {
     let value = super::core::read_preserves_file(&input.artifact)?;
-    println!("{}", molten::node_daemon::summary(&value)?);
+    println!("{}", molten::daemon_core::summary(&value)?);
     Ok(())
 }

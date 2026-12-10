@@ -177,7 +177,7 @@ pub(super) fn expect_missing_imports(case: &LiveImportCase<'_>, refs: &LiveImpor
         .arg(case.missing_import_send_receipt)
         .output()?;
     assert_success(&output, "live send missing imports deny receipt");
-    let text = molten::preserves_rail::to_text(&read_preserves(case.missing_import_send_receipt)?)?;
+    let text = molten::codec::to_text(&read_preserves(case.missing_import_send_receipt)?)?;
     assert!(text.contains("live-ticket-import"));
     assert!(text.contains("authority-grant-import"));
     assert!(text.contains("ticket topic node-control does not match expected wrong-topic"));

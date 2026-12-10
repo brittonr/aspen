@@ -2,11 +2,11 @@ use super::*;
 
 impl<E: SystemExtensionExecutor> Dispatcher<E> {
     // r[impl molten.system_extension.execution_profiles]
-    pub fn new(admitted: super::AdmittedManifest, executor: E) -> crate::error::Result<Self> {
+    pub fn new(admitted: super::AdmittedManifest, executor: E) -> crate::failures::Result<Self> {
         let actual = executor.execution_profile();
         let expected = admitted.manifest().execution_profile;
         if actual != expected {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "system-extension execution profile mismatch: executor={} manifest={}",
                 actual.as_str(),
                 expected.as_str()
@@ -36,7 +36,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         admitted: super::AdmittedManifest,
         executor: E,
         input: RecoveredState,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let RecoveredState {
             state,
             usage,
@@ -48,15 +48,17 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         let actual = executor.execution_profile();
         let expected = admitted.manifest().execution_profile;
         if actual != expected {
-            return Err(crate::error::Failure::invalid_harness("recovered system-extension executor profile mismatch"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "recovered system-extension executor profile mismatch",
+            ));
         }
         if state.generation < admitted.manifest().initial_generation || state.phase == super::LifecyclePhase::Absent {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered system-extension state is not compatible with the admitted manifest",
             ));
         }
         if !usage.is_idle() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered system-extension state contains live resource usage",
             ));
         }
@@ -109,7 +111,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
 
     // r[impl molten.system_extension.lifecycle]
     // r[impl molten.system_extension.callbacks]
-    pub fn activate(&mut self, logical_tick: u64) -> crate::error::Result<ActivationArtifacts> {
+    pub fn activate(&mut self, logical_tick: u64) -> crate::failures::Result<ActivationArtifacts> {
         let evidence_start = self.evidence.len();
         // A host recovered from a journal that already records installation resumes at admission;
         // every other phase still takes the install transition and is refused if it is illegal.
@@ -139,7 +141,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         payload_ref: &str,
         accounted_bytes: u64,
         logical_tick: u64,
-    ) -> crate::error::Result<DispatchResult> {
+    ) -> crate::failures::Result<DispatchResult> {
         let event = self.build_event(super::CallbackKind::Request, Some(payload_ref), accounted_bytes, logical_tick)?;
         self.dispatch(event)
     }
@@ -149,7 +151,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
         payload_ref: &str,
         accounted_bytes: u64,
         logical_tick: u64,
-    ) -> crate::error::Result<DispatchResult> {
+    ) -> crate::failures::Result<DispatchResult> {
         let event = self.build_event(super::CallbackKind::Message, Some(payload_ref), accounted_bytes, logical_tick)?;
         self.dispatch(event)
     }
@@ -157,7 +159,7 @@ impl<E: SystemExtensionExecutor> Dispatcher<E> {
     // r[impl molten.system_extension.callbacks]
     // r[impl molten.system_extension.typed_effects]
     // r[impl molten.system_extension.backpressure]
-    pub fn dispatch(&mut self, event: super::CallbackEvent) -> crate::error::Result<DispatchResult> {
+    pub fn dispatch(&mut self, event: super::CallbackEvent) -> crate::failures::Result<DispatchResult> {
         self.ensure_evidence_capacity(CALLBACK_FAILURE_EVIDENCE_ITEMS)?;
         let plan = super::plan_callback_dispatch(
             self.admitted.manifest(),

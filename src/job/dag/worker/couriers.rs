@@ -26,8 +26,8 @@ pub struct JobWorkerExecuteInput<'a> {
     pub storage_root: &'a super::FilePath,
     pub cache_root: &'a super::FilePath,
     pub chunk_root: &'a super::FilePath,
-    pub delivery: &'a crate::remote_dataspace::Delivery,
-    pub delivery_log: Option<&'a crate::remote_dataspace::DeliveryLog>,
+    pub delivery: &'a crate::meshspace::Delivery,
+    pub delivery_log: Option<&'a crate::meshspace::DeliveryLog>,
     pub admission_receipt_value: &'a super::IoValue,
     pub execution_request_value: &'a super::IoValue,
     pub ledger_root: Option<&'a super::FilePath>,
@@ -61,7 +61,7 @@ pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::Resul
         &request,
         binding(input.delivery),
     ))?;
-    let assignment_ref = crate::preserves_rail::canonical_hash(&assignment_value)?;
+    let assignment_ref = crate::codec::canonical_hash(&assignment_value)?;
     let delivery = super::inspection::collect_delivery_checks(&input, &request)?;
     let run = run_delivery(&input, &request, &delivery)?;
     finish_delivery(FinishDeliveryInput {
@@ -82,7 +82,7 @@ pub fn live_unrecorded_worker_result(input: JobWorkerExecuteInput<'_>) -> super:
     execute_worker_delivery(without_log)
 }
 
-fn binding(delivery: &crate::remote_dataspace::Delivery) -> DeliveryBinding<'_> {
+fn binding(delivery: &crate::meshspace::Delivery) -> DeliveryBinding<'_> {
     DeliveryBinding {
         from_peer: &delivery.envelope.from_peer,
         envelope_ref: &delivery.envelope.envelope_ref,
@@ -166,7 +166,7 @@ fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::Result<JobWorke
     };
     let result = worker_result(&input, &verdict)?;
     let receipt_value = worker_receipt(&input, &verdict, &result)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     let execution = JobWorkerExecution {
         request: Some(input.request),
         assignment_value: input.assignment_value,
@@ -233,7 +233,7 @@ fn worker_receipt(
         .run
         .status_values
         .iter()
-        .map(crate::preserves_rail::canonical_hash)
+        .map(crate::codec::canonical_hash)
         .collect::<super::Result<Vec<_>>>()?;
     let receipt_checks = super::fields::checks_with_extra(verdict.checks, &[
         ("assignment-bound", "pass"),
@@ -260,11 +260,11 @@ fn worker_receipt(
 
 /// Imports the assignment, every status, the result and the receipt, in that order.
 fn import_worker_artifacts(ledger_root: &super::FilePath, execution: &JobWorkerExecution) -> super::Result<()> {
-    crate::ledger::import_artifact(ledger_root, &execution.assignment_value)?;
+    crate::journal::import_artifact(ledger_root, &execution.assignment_value)?;
     for status_value in &execution.status_values {
-        crate::ledger::import_artifact(ledger_root, status_value)?;
+        crate::journal::import_artifact(ledger_root, status_value)?;
     }
-    crate::ledger::import_artifact(ledger_root, &execution.result.value)?;
-    crate::ledger::import_artifact(ledger_root, &execution.receipt_value)?;
+    crate::journal::import_artifact(ledger_root, &execution.result.value)?;
+    crate::journal::import_artifact(ledger_root, &execution.receipt_value)?;
     Ok(())
 }

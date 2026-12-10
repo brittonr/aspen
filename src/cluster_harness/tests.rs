@@ -1,7 +1,7 @@
 use super::*;
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn parent_input() -> ParentInput {
@@ -28,7 +28,7 @@ fn canonical_parent_binds_children_and_required_artifact_kinds() {
     // r[verify molten.testing.receipt_first_cluster_harness.cli_receipt_surface]
     // r[verify molten.testing.fixture_driven_cluster_execution.observation_gate]
     let receipt = build_parent(&parent_input()).expect("parent receipt");
-    let rendered = crate::preserves_rail::to_text(&receipt.value).expect("parent text");
+    let rendered = crate::codec::to_text(&receipt.value).expect("parent text");
 
     assert_eq!(receipt.decision, RUN_DIRECTORY_PASS);
     assert!(receipt.diagnostics.is_empty());
@@ -70,7 +70,7 @@ fn child_timeout_or_orphan_and_stale_ticket_cleanup_are_denied() {
     })
     .expect("denied child process receipt");
     let cleanup = cleanup_value(&CleanupInput {
-        child_process_refs: vec![crate::preserves_rail::canonical_hash(&child).expect("child ref")],
+        child_process_refs: vec![crate::codec::canonical_hash(&child).expect("child ref")],
         stopped_node_ids: Vec::new(),
         orphaned_processes: vec!["start:node:fixture-a".to_string()],
         removed_ticket_refs: Vec::new(),
@@ -96,19 +96,19 @@ fn failure_bundle_is_canonical_diagnostic_evidence_not_pass_evidence() {
     // r[verify molten.testing.cluster_failure_repro_bundles.privacy_and_nonpass]
     let parent = build_parent(&parent_input()).expect("parent receipt");
     let failure =
-        crate::harness::failure_value("execute", &crate::error::Failure::invalid_harness("fixture failure"), vec![
-            crate::preserves_rail::record("cluster-run-ref", vec![crate::preserves_rail::string(&parent.receipt_ref)]),
+        crate::testbed::failure_value("execute", &crate::failures::Failure::invalid_harness("fixture failure"), vec![
+            crate::codec::record("cluster-run-ref", vec![crate::codec::string(&parent.receipt_ref)]),
         ]);
-    let bundle = crate::harness::failure_repro_bundle_value_with_command(&failure, &[
+    let bundle = crate::testbed::failure_repro_bundle_value_with_command(&failure, &[
         "molten".to_string(),
         "cluster".to_string(),
         "harness-verify".to_string(),
     ])
     .expect("failure repro bundle");
-    let bundle_ref = crate::preserves_rail::canonical_hash(&bundle).expect("bundle ref");
+    let bundle_ref = crate::codec::canonical_hash(&bundle).expect("bundle ref");
 
-    crate::preserves_rail::validate_content_ref(&bundle_ref).expect("valid bundle ref");
-    assert!(crate::harness::repro_bundle_report_value(&bundle).is_err());
+    crate::codec::validate_content_ref(&bundle_ref).expect("valid bundle ref");
+    assert!(crate::testbed::repro_bundle_report_value(&bundle).is_err());
 }
 
 #[test]

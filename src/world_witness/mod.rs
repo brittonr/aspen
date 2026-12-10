@@ -21,12 +21,12 @@ pub use store::*;
 /// The fresh callback authenticates the actual claim and observes Basalt/UCAN
 /// branch authority. A provider response is never supplied as branch authority.
 pub trait FreshAdmission {
-    fn witness_policy_ref(&mut self) -> crate::error::Result<String>;
+    fn witness_policy_ref(&mut self) -> crate::failures::Result<String>;
     fn recheck(
         &mut self,
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
-    ) -> crate::error::Result<crate::world_head::WorldHeadFreshAdmission>;
+    ) -> crate::failures::Result<crate::world_head::WorldHeadFreshAdmission>;
 }
 
 pub trait WitnessRecheck {
@@ -35,12 +35,15 @@ pub trait WitnessRecheck {
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
         retained: molten_core::world_witness::RetainedWitnessState,
-    ) -> crate::error::Result<(crate::world_head::WorldHeadFreshAdmission, molten_core::world_witness::CurrentnessInput)>;
+    ) -> crate::failures::Result<(
+        crate::world_head::WorldHeadFreshAdmission,
+        molten_core::world_witness::CurrentnessInput,
+    )>;
 }
 
 /// Shell-selected wall clock. Witness cores observe Unix time only through this port.
 pub trait WallClock {
-    fn unix_seconds(&mut self) -> crate::error::Result<u64>;
+    fn unix_seconds(&mut self) -> crate::failures::Result<u64>;
 }
 
 pub struct Transition<'a> {

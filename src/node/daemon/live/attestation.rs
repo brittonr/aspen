@@ -46,7 +46,7 @@ impl FlowChecks<'_> {
         &self,
         input: &super::bundling::ControlLiveWorkflowInput<'_>,
         diagnostics: &mut impl crate::bounded::VecSink<String>,
-    ) -> crate::error::Result<FlowRefs> {
+    ) -> crate::failures::Result<FlowRefs> {
         let mut receive_receipt_refs = Vec::with_capacity(input.receive_receipt_values.len());
         for receive_value in input.receive_receipt_values {
             let (receipt_ref, operation, envelope_ref) = live_transport_receipt_ref(receive_value)?;
@@ -94,7 +94,7 @@ fn import_flow_values(
     input: &super::bundling::ControlLiveWorkflowInput<'_>,
     receipt_ref: &str,
     receipt_value: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::storage::import_artifact(state_root, input.receiver_ticket_value)?;
     super::storage::import_artifact(state_root, input.peer_admission_value)?;
     super::storage::import_artifact(state_root, input.authority_grant_value)?;
@@ -117,7 +117,7 @@ fn import_flow_values(
 
 pub fn control_live_workflow_receipt(
     input: &super::bundling::ControlLiveWorkflowInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveWorkflowReceipt> {
+) -> crate::failures::Result<super::transits::ControlLiveWorkflowReceipt> {
     let state_root = input.state_root.map(crate::node_state::DirectoryRoot::open).transpose()?;
     if let Some(path) = input.state_root {
         super::storage::validate_state_root(path)?;
@@ -152,7 +152,7 @@ pub fn control_live_workflow_receipt(
         service_receipt_ref: &service_receipt_ref,
         diagnostics: &diagnostics,
     })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if let Some(state_root) = state_root.as_ref() {
         import_flow_values(state_root, input, &receipt_ref, &receipt_value)?;
     }
@@ -164,53 +164,55 @@ pub fn control_live_workflow_receipt(
     })
 }
 
-fn service_run_receipt_ref(value: &preserves::IOValue) -> crate::error::Result<String> {
+fn service_run_receipt_ref(value: &preserves::IOValue) -> crate::failures::Result<String> {
     let fields = value
         .collect_simple_record("node-control-service-run-receipt-v1", Some(18))
         .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)))
         .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(15)))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-service-run-receipt-v1 ...>"))?;
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("expected <node-control-service-run-receipt-v1 ...>")
+        })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA,
         "node control service run receipt",
     )?;
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
-fn live_transport_receipt_ref(value: &preserves::IOValue) -> crate::error::Result<(String, String, String)> {
+fn live_transport_receipt_ref(value: &preserves::IOValue) -> crate::failures::Result<(String, String, String)> {
     let fields = value
         .collect_simple_record("node-control-live-transport-receipt-v1", Some(13))
         .or_else(|| value.collect_simple_record("node-control-live-transport-receipt-v1", Some(11)))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-transport-receipt-v1 ...>")
+            crate::failures::Failure::invalid_harness("expected <node-control-live-transport-receipt-v1 ...>")
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
         "node control live transport receipt",
     )?;
     Ok((
-        crate::preserves_rail::canonical_hash(value)?,
+        crate::codec::canonical_hash(value)?,
         super::fields::record_string(&fields[1], "operation")?,
         super::fields::record_ref_string(&fields[7], "envelope")?,
     ))
 }
 
-fn live_listener_receipt_refs(value: &preserves::IOValue) -> crate::error::Result<(String, Vec<String>, String)> {
+fn live_listener_receipt_refs(value: &preserves::IOValue) -> crate::failures::Result<(String, Vec<String>, String)> {
     let fields = value
         .collect_simple_record("node-control-live-listener-receipt-v1", Some(16))
         .or_else(|| value.collect_simple_record("node-control-live-listener-receipt-v1", Some(14)))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-listener-receipt-v1 ...>")
+            crate::failures::Failure::invalid_harness("expected <node-control-live-listener-receipt-v1 ...>")
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
         "node control live listener receipt",
     )?;
     Ok((
-        crate::preserves_rail::canonical_hash(value)?,
+        crate::codec::canonical_hash(value)?,
         super::fields::record_ref_strings(&fields[9], "transport-receipts")?,
         super::fields::record_ref_string(&fields[11], "service-run")?,
     ))

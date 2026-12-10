@@ -16,8 +16,8 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_snapshot::canonical_snapshot_clone_plan;
 use molten::world_snapshot::canonical_snapshot_compatibility;
 use molten::world_snapshot::parse_canonical_snapshot_descriptor;

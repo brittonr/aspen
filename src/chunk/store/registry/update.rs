@@ -4,15 +4,13 @@ const CHUNK_INDEX_SCHEMA: &str = "molten.chunk-store.index.chunk.v1";
 const PARTIAL_FETCH_SCHEMA: &str = "molten.chunk-store.index.partial-fetch.v1";
 
 pub(super) fn chunk_index_value(chunk: &crate::blocks::ChunkRef) -> preserves::IOValue {
-    crate::preserves_rail::record("chunk-index-v1", vec![
-        crate::preserves_rail::string(CHUNK_INDEX_SCHEMA),
-        crate::preserves_rail::record("chunk-ref", vec![crate::preserves_rail::string(&chunk.chunk_ref)]),
-        crate::preserves_rail::record("length", vec![crate::preserves_rail::u64_value(chunk.length)]),
-        crate::preserves_rail::record("domain", vec![crate::preserves_rail::string(&chunk.domain)]),
-        crate::preserves_rail::record("chunker", vec![crate::preserves_rail::string(&chunk.chunker)]),
-        crate::preserves_rail::record("transforms", vec![crate::blocks::wire::encode::transforms_value(
-            &chunk.transforms,
-        )]),
+    crate::codec::record("chunk-index-v1", vec![
+        crate::codec::string(CHUNK_INDEX_SCHEMA),
+        crate::codec::record("chunk-ref", vec![crate::codec::string(&chunk.chunk_ref)]),
+        crate::codec::record("length", vec![crate::codec::u64_value(chunk.length)]),
+        crate::codec::record("domain", vec![crate::codec::string(&chunk.domain)]),
+        crate::codec::record("chunker", vec![crate::codec::string(&chunk.chunker)]),
+        crate::codec::record("transforms", vec![crate::blocks::wire::encode::transforms_value(&chunk.transforms)]),
     ])
 }
 
@@ -22,15 +20,15 @@ fn partial_fetch_value(
     missing_before: &[String],
     fetched: &[String],
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("partial-fetch-v1", vec![
-        crate::preserves_rail::string(PARTIAL_FETCH_SCHEMA),
-        crate::preserves_rail::record("manifest", vec![crate::preserves_rail::string(manifest_ref)]),
-        crate::preserves_rail::record("status", vec![crate::preserves_rail::string(status)]),
-        crate::preserves_rail::record("missing-before", vec![crate::preserves_rail::sequence(
-            missing_before.iter().map(crate::preserves_rail::string).collect(),
+    crate::codec::record("partial-fetch-v1", vec![
+        crate::codec::string(PARTIAL_FETCH_SCHEMA),
+        crate::codec::record("manifest", vec![crate::codec::string(manifest_ref)]),
+        crate::codec::record("status", vec![crate::codec::string(status)]),
+        crate::codec::record("missing-before", vec![crate::codec::sequence(
+            missing_before.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("fetched", vec![crate::preserves_rail::sequence(
-            fetched.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("fetched", vec![crate::codec::sequence(
+            fetched.iter().map(crate::codec::string).collect(),
         )]),
     ])
 }
@@ -40,7 +38,7 @@ pub(in crate::blocks) fn index_put(
     manifest_value: &preserves::IOValue,
     chunks: &[crate::blocks::ChunkRef],
     receipt_value: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let manifest = crate::blocks::parse_manifest_value(manifest_value, None)?;
     let chunk_refs = chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     index_set_manifest_chunk_availability(root, &manifest, &chunk_refs, &[], Some(receipt_value))
@@ -50,7 +48,7 @@ pub(in crate::blocks) fn index_manifest_available(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
     receipt_value: &preserves::IOValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let chunk_refs = manifest.chunks.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     index_set_manifest_chunk_availability(root, manifest, &chunk_refs, &[], Some(receipt_value))
 }
@@ -61,10 +59,10 @@ pub(in crate::blocks) fn index_set_manifest_chunk_availability(
     available: &[String],
     missing: &[String],
     receipt_value: Option<&preserves::IOValue>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let available = available.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let missing = missing.iter().cloned().collect::<std::collections::BTreeSet<_>>();
-    let manifest_bytes = crate::preserves_rail::canonical_bytes(&manifest.value)?;
+    let manifest_bytes = crate::codec::canonical_bytes(&manifest.value)?;
     let db = crate::blocks::registry::ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
     {
@@ -83,7 +81,7 @@ pub(in crate::blocks) fn index_set_manifest_chunk_availability(
             .open_table(crate::blocks::registry::INDEX_AVAILABILITY)
             .map_err(crate::blocks::registry::index_error)?;
         for chunk in &manifest.chunks {
-            let chunk_value = crate::preserves_rail::canonical_bytes(&chunk_index_value(chunk))?;
+            let chunk_value = crate::codec::canonical_bytes(&chunk_index_value(chunk))?;
             chunks
                 .insert(chunk.chunk_ref.as_str(), chunk_value.as_slice())
                 .map_err(crate::blocks::registry::index_error)?;
@@ -113,9 +111,8 @@ pub(in crate::blocks) fn index_set_partial_fetch(
     status: &str,
     missing_before: &[String],
     fetched: &[String],
-) -> crate::error::Result<()> {
-    let value =
-        crate::preserves_rail::canonical_bytes(&partial_fetch_value(manifest_ref, status, missing_before, fetched))?;
+) -> crate::failures::Result<()> {
+    let value = crate::codec::canonical_bytes(&partial_fetch_value(manifest_ref, status, missing_before, fetched))?;
     let db = crate::blocks::registry::ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
     {
@@ -135,7 +132,7 @@ pub(in crate::blocks) fn index_set_pin(
     reference: &str,
     pinned: bool,
     receipt_value: Option<&preserves::IOValue>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let db = crate::blocks::registry::ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
     {
@@ -164,7 +161,7 @@ pub(in crate::blocks) struct IndexApplyGcInput<'a> {
     pub(in crate::blocks) tombstone_receipt: Option<&'a preserves::IOValue>,
 }
 
-pub(in crate::blocks) fn index_apply_gc(input: &IndexApplyGcInput<'_>) -> crate::error::Result<()> {
+pub(in crate::blocks) fn index_apply_gc(input: &IndexApplyGcInput<'_>) -> crate::failures::Result<()> {
     let db = crate::blocks::registry::ensure_index_tables(input.root)?;
     let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
     if !input.dry_run {

@@ -2,7 +2,10 @@
 //! through the shell.
 
 use super::support::*;
-use crate::catalog::*;
+use crate::inventory::*;
+
+type IoValue = preserves::IOValue;
+type Path = std::path::Path;
 
 struct Values {
     verify: IoValue,
@@ -13,7 +16,7 @@ struct Values {
 
 fn verify_value(expected_report_ref: &str, actual_report_ref: &str, final_state_ref: &str) -> IoValue {
     record("deterministic-replay-verify-v1", vec![
-        string(crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
+        string(crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA),
         string("pass"),
         record("expected-report-ref", vec![string(expected_report_ref)]),
         record("actual-report-ref", vec![string(actual_report_ref)]),
@@ -25,7 +28,7 @@ fn verify_value(expected_report_ref: &str, actual_report_ref: &str, final_state_
 
 fn divergence_value() -> IoValue {
     record("deterministic-first-divergence-v1", vec![
-        string(crate::preserves_rail::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
+        string(crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA),
         record("kind", vec![string("effect-response")]),
         record("turn-id", vec![string("turn:1")]),
         record("actor-id", vec![string("actor:helper")]),
@@ -40,18 +43,17 @@ fn divergence_value() -> IoValue {
 fn seed_values(expected_report_ref: &str, actual_report_ref: &str, final_state_ref: &str) -> Values {
     let verify = verify_value(expected_report_ref, actual_report_ref, final_state_ref);
     let verify_ref = canonical_hash(&verify);
-    let rollup =
-        crate::deterministic_replay::rollup_replay_receipts(&[crate::deterministic_replay::ReplayRollupInput {
-            expected_ref: Some(verify_ref.clone()),
-            value: verify.clone(),
-        }])
-        .expect("replay rollup");
-    let index = crate::deterministic_replay::index_replay_evidence(&[
-        crate::deterministic_replay::ReplayIndexInput {
+    let rollup = crate::playback::rollup_replay_receipts(&[crate::playback::ReplayRollupInput {
+        expected_ref: Some(verify_ref.clone()),
+        value: verify.clone(),
+    }])
+    .expect("replay rollup");
+    let index = crate::playback::index_replay_evidence(&[
+        crate::playback::ReplayIndexInput {
             expected_ref: Some(verify_ref),
             value: verify.clone(),
         },
-        crate::deterministic_replay::ReplayIndexInput {
+        crate::playback::ReplayIndexInput {
             expected_ref: Some(rollup.rollup_ref.clone()),
             value: rollup.value.clone(),
         },
@@ -66,17 +68,17 @@ fn seed_values(expected_report_ref: &str, actual_report_ref: &str, final_state_r
 }
 
 fn import_values(ledger_root: &Path, values: &Values) {
-    let verify_import = crate::ledger::import_artifact(ledger_root, &values.verify).expect("import replay verify");
-    crate::ledger::import_artifact(ledger_root, &values.divergence).expect("import first divergence");
-    let rollup_import = crate::ledger::import_artifact(ledger_root, &values.rollup).expect("import replay rollup");
-    let index_import = crate::ledger::import_artifact(ledger_root, &values.index).expect("import replay index");
+    let verify_import = crate::journal::import_artifact(ledger_root, &values.verify).expect("import replay verify");
+    crate::journal::import_artifact(ledger_root, &values.divergence).expect("import first divergence");
+    let rollup_import = crate::journal::import_artifact(ledger_root, &values.rollup).expect("import replay rollup");
+    let index_import = crate::journal::import_artifact(ledger_root, &values.index).expect("import replay index");
     let kinds = (verify_import.artifact_kind, rollup_import.artifact_kind, index_import.artifact_kind);
     let expected = ("deterministic-replay-verify-receipt", "deterministic-replay-rollup", "deterministic-replay-index");
     assert_eq!((kinds.0.as_str(), kinds.1.as_str(), kinds.2.as_str()), expected);
 }
 
-fn search(registry: &Path, ledger_root: &Path, filters: Vec<Filter>) -> crate::catalog::QueryResult {
-    crate::catalog::search(registry, Some(ledger_root), &SearchInput {
+fn search(registry: &Path, ledger_root: &Path, filters: Vec<Filter>) -> crate::inventory::QueryResult {
+    crate::inventory::search(registry, Some(ledger_root), &SearchInput {
         root_refs: Vec::new(),
         include_dependencies: true,
         include_dependents: true,
@@ -136,8 +138,8 @@ fn classifies_provenance_records_receipts_and_build_evidence() {
     let dir = temp_dir("catalog-provenance");
     let (registry, ledger_root) = (dir.join("registry"), dir.join("ledger"));
     let artifact_ref = test_ref("provenance-artifact");
-    let provenance = crate::provenance::synthetic_reviewed_record(&artifact_ref).expect("record");
-    let evaluation = crate::provenance::evaluate(&crate::provenance::EvaluationInput {
+    let provenance = crate::lineage_meta::synthetic_reviewed_record(&artifact_ref).expect("record");
+    let evaluation = crate::lineage_meta::evaluate(&crate::lineage_meta::EvaluationInput {
         operation: "install",
         profile: "node-control",
         artifact_ref: &artifact_ref,
@@ -146,8 +148,8 @@ fn classifies_provenance_records_receipts_and_build_evidence() {
         prior_diagnostics: &[],
     })
     .expect("evaluate provenance");
-    crate::ledger::import_artifact(&ledger_root, &provenance).expect("import record");
-    crate::ledger::import_artifact(&ledger_root, &evaluation.receipt_value).expect("import receipt");
+    crate::journal::import_artifact(&ledger_root, &provenance).expect("import record");
+    crate::journal::import_artifact(&ledger_root, &evaluation.receipt_value).expect("import receipt");
     let found = search(&registry, &ledger_root, vec![Filter::Text("provenance-trust-state:reviewed".to_string())]);
     assert!(!found.items.is_empty());
     let text = to_text(&found.value);
@@ -166,7 +168,7 @@ fn gc_chain_artifacts_are_catalog_searchable() {
         &fixture.execution.value,
         &fixture.audit.value,
     ] {
-        crate::ledger::import_artifact(&ledger_root, &io(value)).expect("import GC chain artifact");
+        crate::journal::import_artifact(&ledger_root, &io(value)).expect("import GC chain artifact");
     }
     let found = search(&registry, &ledger_root, vec![
         Filter::Text(format!("retention-gc-object:{}", fixture.object_ref)),

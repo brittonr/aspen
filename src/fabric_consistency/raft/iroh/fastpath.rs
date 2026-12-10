@@ -15,7 +15,7 @@ pub const FAST_PATH_ALPN: &str = "molten/consensus-fastpath/1";
 const FAST_PATH_PROTOCOL_ID: &str = "consensus-fastpath";
 
 /// Names the sender and content ref of fast-path frame bytes, or refuses them.
-pub type FastPathSenderOf = fn(&[u8]) -> crate::error::Result<(String, String)>;
+pub type FastPathSenderOf = fn(&[u8]) -> crate::failures::Result<(String, String)>;
 
 /// The fast-path protocol: the Raft descriptor's framing, limits, and registration under the fast
 /// path's own protocol id and ALPN.
@@ -29,9 +29,9 @@ pub fn fast_path_protocol(
     protocol
 }
 
-fn require_fast_path_alpn(alpn: &str) -> crate::error::Result<()> {
+fn require_fast_path_alpn(alpn: &str) -> crate::failures::Result<()> {
     if alpn != FAST_PATH_ALPN {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "fast-path transport requires the fast-path ALPN, not the Raft protocol",
         ));
     }
@@ -50,9 +50,9 @@ impl FastPathTransportPort {
     pub fn new(
         peers: std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>,
         timeout: std::time::Duration,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if peers.is_empty() || timeout.is_zero() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "fast-path transport requires an admitted peer and a positive timeout",
             ));
         }
@@ -66,14 +66,14 @@ impl FastPathTransportPort {
     }
 
     /// Exchange one frame with its admitted peer and return the acknowledgement ref.
-    pub async fn send(&self, to: &str, payload: &[u8]) -> crate::error::Result<String> {
+    pub async fn send(&self, to: &str, payload: &[u8]) -> crate::failures::Result<String> {
         let mut input = self.peers.get(to).cloned().ok_or_else(|| {
-            crate::error::Failure::invalid_harness("fast-path transport has no admitted endpoint for peer")
+            crate::failures::Failure::invalid_harness("fast-path transport has no admitted endpoint for peer")
         })?;
-        input.request_ref = crate::preserves_rail::content_ref_from_bytes(payload);
+        input.request_ref = crate::codec::content_ref_from_bytes(payload);
         let evidence = self.client.exchange_frame(input, payload, self.timeout).await?;
         if evidence.delivery != crate::fabric_transport::DeliveryOutcome::Delivered {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "fast-path transport completed without delivered frame evidence",
             ));
         }
@@ -97,7 +97,10 @@ pub struct FastPathFrameSource {
 
 impl FastPathFrameSource {
     /// Wrap a listener bound with [`fast_path_protocol`]; a Raft listener is refused.
-    pub fn new(listener: crate::fabric_transport::Listener, sender_of: FastPathSenderOf) -> crate::error::Result<Self> {
+    pub fn new(
+        listener: crate::fabric_transport::Listener,
+        sender_of: FastPathSenderOf,
+    ) -> crate::failures::Result<Self> {
         require_fast_path_alpn(&listener.handoff().descriptor.alpn)?;
         Ok(Self { listener, sender_of })
     }
@@ -118,7 +121,7 @@ impl ReplicaFrameSource for FastPathFrameSource {
         Box::pin(poll_fast_path_frame(&mut self.listener, self.sender_of, session_ref, timeout))
     }
 
-    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
         self.listener.retire_abandoned_sessions()
     }
 }
@@ -131,13 +134,13 @@ async fn poll_fast_path_frame(
     sender_of: FastPathSenderOf,
     session_ref: &str,
     timeout: std::time::Duration,
-) -> crate::error::Result<PolledReplicaFrame<ReceivedFastPathFrame>> {
+) -> crate::failures::Result<PolledReplicaFrame<ReceivedFastPathFrame>> {
     let mut is_spoofed_sender = false;
     let derive = |peer_id: &str, payload: &[u8]| {
         let (sender, frame_ref) = sender_of(payload)?;
         if sender != peer_id {
             is_spoofed_sender = true;
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "fast-path frame sender differs from the authenticated remote endpoint's admitted peer",
             ));
         }

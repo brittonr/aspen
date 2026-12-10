@@ -63,13 +63,13 @@ impl SupervisionPolicy {
         .collect()
     }
 
-    pub fn validate(&self) -> crate::error::Result<()> {
+    pub fn validate(&self) -> crate::failures::Result<()> {
         let issues = self.issues();
         if issues.is_empty() {
             return Ok(());
         }
         let issues: Vec<String> = issues.iter().map(ToString::to_string).collect();
-        Err(crate::error::Failure::invalid_harness(format!(
+        Err(crate::failures::Failure::invalid_harness(format!(
             "fast-path supervision policy is invalid: {}",
             issues.join(", ")
         )))

@@ -26,27 +26,27 @@ pub fn verify_release_evidence_bundle(
         )?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = crate::preserves_rail::record("release-evidence-bundle-verify-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("bundle", vec![crate::preserves_rail::string(&bundle.bundle_ref)]),
-        crate::preserves_rail::record("output-path", vec![
-            crate::preserves_rail::string(observed.output_path.as_str()),
-            crate::preserves_rail::string(&observed.output_path_ref),
+    let value = crate::codec::record("release-evidence-bundle-verify-receipt-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("bundle", vec![crate::codec::string(&bundle.bundle_ref)]),
+        crate::codec::record("output-path", vec![
+            crate::codec::string(observed.output_path.as_str()),
+            crate::codec::string(&observed.output_path_ref),
         ]),
-        crate::preserves_rail::record("dogfood", vec![
-            crate::preserves_rail::string(&observed.report_ref),
-            crate::preserves_rail::string(&observed.release_gate_ref),
+        crate::codec::record("dogfood", vec![
+            crate::codec::string(&observed.report_ref),
+            crate::codec::string(&observed.release_gate_ref),
         ]),
-        crate::preserves_rail::record("replay", vec![
-            crate::preserves_rail::string(&observed.replay_verify_ref),
-            crate::preserves_rail::string(&observed.replay_index_ref),
+        crate::codec::record("replay", vec![
+            crate::codec::string(&observed.replay_verify_ref),
+            crate::codec::string(&observed.replay_index_ref),
         ]),
-        crate::preserves_rail::record("nix", vec![
-            crate::preserves_rail::string(&observed.nix_evidence_ref),
-            crate::preserves_rail::string(&observed.nix_verify_ref),
+        crate::codec::record("nix", vec![
+            crate::codec::string(&observed.nix_evidence_ref),
+            crate::codec::string(&observed.nix_verify_ref),
         ]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(&diagnostics)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(&diagnostics)]),
         checks_value_from_pairs(&[
             ("dogfood-report-pass", status(is_output_observed)),
             ("release-gate-pass", status(is_output_observed)),
@@ -70,16 +70,16 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-evidence-bundle-verify-receipt-v1 ...>"))?;
     require_schema(
         &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA,
+        crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_VERIFY_RECEIPT_SCHEMA,
         "release evidence bundle verify receipt",
     )?;
-    let output_path = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    let output_path = crate::codec::value_to_iovalue(&fields[3]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
-    let dogfood = crate::preserves_rail::value_to_iovalue(&fields[4]);
+    let dogfood = crate::codec::value_to_iovalue(&fields[4]);
     let dogfood_fields = simple_record(&dogfood, "dogfood", 2)?;
-    let replay = crate::preserves_rail::value_to_iovalue(&fields[5]);
+    let replay = crate::codec::value_to_iovalue(&fields[5]);
     let replay_fields = simple_record(&replay, "replay", 2)?;
-    let nix = crate::preserves_rail::value_to_iovalue(&fields[6]);
+    let nix = crate::codec::value_to_iovalue(&fields[6]);
     let nix_fields = simple_record(&nix, "nix", 2)?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "bundle-members-bound", "release evidence bundle verify receipt")?;
@@ -91,7 +91,7 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     require_check(&checks, "release-evidence-only", "release evidence bundle verify receipt")?;
     require_check(&checks, "no-text-oracle", "release evidence bundle verify receipt")?;
     Ok(ReleaseEvidenceBundleVerifyReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         bundle_ref: record_ref(&fields[2], "bundle")?,
         output_path_ref: required_ref(&output_fields[1], "release evidence verify output path ref")?,
@@ -133,43 +133,43 @@ pub fn release_promotion_gate_receipt_value(
     let bundle_verify = parse_release_evidence_bundle_verify_receipt(input.bundle_verify_value)?;
     let facts = promotion_facts(input, &bundle_verify)?;
     let decision = if facts.diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = crate::preserves_rail::record("release-promotion-gate-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("bundle-verify", vec![
-            crate::preserves_rail::string(&bundle_verify.receipt_ref),
-            crate::preserves_rail::string(&bundle_verify.bundle_ref),
-            crate::preserves_rail::string(&bundle_verify.output_path_ref),
-            crate::preserves_rail::string(&bundle_verify.report_ref),
-            crate::preserves_rail::string(&bundle_verify.release_gate_ref),
-            crate::preserves_rail::string(&bundle_verify.nix_evidence_ref),
-            crate::preserves_rail::string(&bundle_verify.nix_verify_ref),
+    let value = crate::codec::record("release-promotion-gate-receipt-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_PROMOTION_GATE_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("bundle-verify", vec![
+            crate::codec::string(&bundle_verify.receipt_ref),
+            crate::codec::string(&bundle_verify.bundle_ref),
+            crate::codec::string(&bundle_verify.output_path_ref),
+            crate::codec::string(&bundle_verify.report_ref),
+            crate::codec::string(&bundle_verify.release_gate_ref),
+            crate::codec::string(&bundle_verify.nix_evidence_ref),
+            crate::codec::string(&bundle_verify.nix_verify_ref),
         ]),
-        crate::preserves_rail::record("signed-keyring", vec![
-            crate::preserves_rail::record("selected-key", vec![
-                crate::preserves_rail::string(&facts.key.selected_key_ref),
-                crate::preserves_rail::string(&facts.key.selected_key_id),
-                crate::preserves_rail::string(&facts.key.selected_signer),
-                crate::preserves_rail::string(&facts.key.selected_trust_root),
-                crate::preserves_rail::u64_value(facts.key.selected_generation),
+        crate::codec::record("signed-keyring", vec![
+            crate::codec::record("selected-key", vec![
+                crate::codec::string(&facts.key.selected_key_ref),
+                crate::codec::string(&facts.key.selected_key_id),
+                crate::codec::string(&facts.key.selected_signer),
+                crate::codec::string(&facts.key.selected_trust_root),
+                crate::codec::u64_value(facts.key.selected_generation),
             ]),
             refs_sequence(&facts.key_revocation_refs),
         ]),
-        crate::preserves_rail::record("evidence", vec![
-            crate::preserves_rail::record("source", vec![
-                crate::preserves_rail::string(input.source_evidence),
-                crate::preserves_rail::string(&facts.source_ref),
+        crate::codec::record("evidence", vec![
+            crate::codec::record("source", vec![
+                crate::codec::string(input.source_evidence),
+                crate::codec::string(&facts.source_ref),
             ]),
-            crate::preserves_rail::record("octet", vec![
-                crate::preserves_rail::string(&facts.octet.validation_ref),
-                crate::preserves_rail::string(&facts.octet.receipt_ref),
+            crate::codec::record("octet", vec![
+                crate::codec::string(&facts.octet.validation_ref),
+                crate::codec::string(&facts.octet.receipt_ref),
             ]),
-            crate::preserves_rail::record("cairn", vec![
-                crate::preserves_rail::string(facts.cairn.declared_receipt_hash.as_deref().unwrap_or("absent")),
-                crate::preserves_rail::string(&facts.cairn.receipt_ref),
+            crate::codec::record("cairn", vec![
+                crate::codec::string(facts.cairn.declared_receipt_hash.as_deref().unwrap_or("absent")),
+                crate::codec::string(&facts.cairn.receipt_ref),
             ]),
         ]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(&facts.diagnostics)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(&facts.diagnostics)]),
         checks_value_from_pairs(&[
             ("release-bundle-verify-pass", status(bundle_verify.decision == "pass")),
             ("promotion-output-path-bound", status(facts.output_path_ref == bundle_verify.output_path_ref)),

@@ -3,11 +3,11 @@ use super::enums::*;
 use super::*;
 
 fn compatibility_value(value: &molten_core::compute_capacity::Compatibility) -> preserves::IOValue {
-    crate::preserves_rail::record("compute-compatibility-v1", vec![
-        optional_value(value.backend.as_deref(), crate::preserves_rail::string),
-        optional_value(value.runtime.as_deref(), crate::preserves_rail::string),
-        optional_value(value.architecture.as_deref(), crate::preserves_rail::string),
-        optional_value(value.topology.as_deref(), crate::preserves_rail::string),
+    crate::codec::record("compute-compatibility-v1", vec![
+        optional_value(value.backend.as_deref(), crate::codec::string),
+        optional_value(value.runtime.as_deref(), crate::codec::string),
+        optional_value(value.architecture.as_deref(), crate::codec::string),
+        optional_value(value.topology.as_deref(), crate::codec::string),
         strings(&value.qualification_refs),
     ])
 }
@@ -24,15 +24,15 @@ fn parse_compatibility(value: &Field) -> Result<molten_core::compute_capacity::C
 }
 
 fn pool_value(pool: &molten_core::compute_capacity::Pool) -> preserves::IOValue {
-    crate::preserves_rail::record("compute-pool-v1", vec![
-        crate::preserves_rail::string(&pool.id),
-        crate::preserves_rail::string(pool_kind_name(pool.kind)),
-        crate::preserves_rail::string(&pool.authority_id),
-        crate::preserves_rail::u64_value(pool.total),
-        crate::preserves_rail::u64_value(pool.allocatable),
-        optional_value(pool.observed_used, crate::preserves_rail::u64_value),
-        optional_value(pool.observed_free, crate::preserves_rail::u64_value),
-        crate::preserves_rail::bool_value(pool.is_observation_debited),
+    crate::codec::record("compute-pool-v1", vec![
+        crate::codec::string(&pool.id),
+        crate::codec::string(pool_kind_name(pool.kind)),
+        crate::codec::string(&pool.authority_id),
+        crate::codec::u64_value(pool.total),
+        crate::codec::u64_value(pool.allocatable),
+        optional_value(pool.observed_used, crate::codec::u64_value),
+        optional_value(pool.observed_free, crate::codec::u64_value),
+        crate::codec::bool_value(pool.is_observation_debited),
     ])
 }
 
@@ -51,13 +51,13 @@ fn parse_pool(value: &Field) -> Result<molten_core::compute_capacity::Pool> {
 }
 
 fn view_value(view: &molten_core::compute_capacity::View) -> preserves::IOValue {
-    crate::preserves_rail::record("compute-view-v1", vec![
-        crate::preserves_rail::string(&view.id),
-        crate::preserves_rail::string(&view.device_id),
-        optional_value(view.partition_id.as_deref(), crate::preserves_rail::string),
-        crate::preserves_rail::string(granularity_name(view.granularity)),
+    crate::codec::record("compute-view-v1", vec![
+        crate::codec::string(&view.id),
+        crate::codec::string(&view.device_id),
+        optional_value(view.partition_id.as_deref(), crate::codec::string),
+        crate::codec::string(granularity_name(view.granularity)),
         strings(&view.backing_pools),
-        crate::preserves_rail::bool_value(view.is_grouping_enforced),
+        crate::codec::bool_value(view.is_grouping_enforced),
     ])
 }
 
@@ -86,23 +86,23 @@ fn validate_offer(offer: &molten_core::compute_capacity::Offer) -> Result<()> {
 // r[impl molten.compute_capacity.backing_pools]
 pub fn offer(offer: &molten_core::compute_capacity::Offer) -> Result<Record> {
     validate_offer(offer)?;
-    materialize(crate::preserves_rail::record(OFFER_RECORD, vec![
-        crate::preserves_rail::string(&offer.schema),
-        crate::preserves_rail::string(&offer.host_id),
-        crate::preserves_rail::string(&offer.host_incarnation),
-        crate::preserves_rail::string(&offer.device_incarnation),
-        crate::preserves_rail::string(&offer.provider_profile_ref),
-        crate::preserves_rail::string(&offer.source_profile_ref),
-        crate::preserves_rail::u64_value(offer.revision),
-        crate::preserves_rail::u64_value(offer.topology_generation),
-        crate::preserves_rail::u64_value(offer.observed_at),
-        optional_value(offer.observation_charge_cursor, crate::preserves_rail::u64_value),
-        crate::preserves_rail::u64_value(offer.expires_at),
-        crate::preserves_rail::string(health_name(offer.health)),
-        crate::preserves_rail::string(offer.label_authority.as_str()),
+    materialize(crate::codec::record(OFFER_RECORD, vec![
+        crate::codec::string(&offer.schema),
+        crate::codec::string(&offer.host_id),
+        crate::codec::string(&offer.host_incarnation),
+        crate::codec::string(&offer.device_incarnation),
+        crate::codec::string(&offer.provider_profile_ref),
+        crate::codec::string(&offer.source_profile_ref),
+        crate::codec::u64_value(offer.revision),
+        crate::codec::u64_value(offer.topology_generation),
+        crate::codec::u64_value(offer.observed_at),
+        optional_value(offer.observation_charge_cursor, crate::codec::u64_value),
+        crate::codec::u64_value(offer.expires_at),
+        crate::codec::string(health_name(offer.health)),
+        crate::codec::string(offer.label_authority.as_str()),
         compatibility_value(&offer.compatibility),
-        crate::preserves_rail::sequence(offer.pools.iter().map(pool_value).collect()),
-        crate::preserves_rail::sequence(offer.views.iter().map(view_value).collect()),
+        crate::codec::sequence(offer.pools.iter().map(pool_value).collect()),
+        crate::codec::sequence(offer.views.iter().map(view_value).collect()),
     ]))
 }
 

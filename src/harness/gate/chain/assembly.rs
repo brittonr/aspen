@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn validate_gate_chain_verify_receipt(
     value: &IoValue,
-    link: &crate::evidence_chain::ChainLink,
+    link: &crate::lineage::ChainLink,
     range_predicate_ref: &str,
     predicate_receipt_refs: &[String],
 ) -> Result<()> {
@@ -54,10 +54,10 @@ pub(super) fn validate_gate_chain_verify_receipt(
 }
 
 pub(super) fn require_chain_predicate<'a>(
-    predicates: &'a [crate::evidence_chain::ChainPredicateReceipt],
+    predicates: &'a [crate::lineage::ChainPredicateReceipt],
     expected_ref: &str,
     expected_kind: &str,
-) -> Result<&'a crate::evidence_chain::ChainPredicateReceipt> {
+) -> Result<&'a crate::lineage::ChainPredicateReceipt> {
     let predicate = predicates
         .iter()
         .find(|predicate| predicate.receipt_ref == expected_ref)
@@ -71,7 +71,7 @@ pub(super) fn require_chain_predicate<'a>(
 }
 
 pub(super) fn require_chain_predicate_kind(
-    predicates: &[crate::evidence_chain::ChainPredicateReceipt],
+    predicates: &[crate::lineage::ChainPredicateReceipt],
     expected_kind: &str,
 ) -> Result<()> {
     if predicates
@@ -89,8 +89,8 @@ pub(super) fn require_chain_predicate_kind(
 #[derive(Debug, Clone)]
 pub(super) struct TurnJournalBuilder {
     pub(super) actor_id: String,
-    pub(super) chain: crate::evidence_chain::ChainScope,
-    pub(super) links: Vec<crate::evidence_chain::ChainLink>,
+    pub(super) chain: crate::lineage::ChainScope,
+    pub(super) links: Vec<crate::lineage::ChainLink>,
     pub(super) link_values: Vec<IoValue>,
     pub(super) payload_refs: Vec<String>,
 }
@@ -138,28 +138,21 @@ pub(super) fn append_turn_journal_observation(
     }
     let builder = builders.entry(actor_id.clone()).or_insert_with(|| TurnJournalBuilder {
         actor_id: actor_id.clone(),
-        chain: crate::evidence_chain::ChainScope::new(
-            "harness-turn-journal",
-            actor_id.clone(),
-            report.report_ref.clone(),
-        ),
+        chain: crate::lineage::ChainScope::new("harness-turn-journal", actor_id.clone(), report.report_ref.clone()),
         links: Vec::new(),
         link_values: Vec::new(),
         payload_refs: Vec::new(),
     });
     let observation_ref = observation.observation_ref.clone();
-    let payload = crate::evidence_chain::ChainPayload::new(
-        "turn-observation",
-        observation_ref.clone(),
-        HARNESS_OBSERVATION_SCHEMA,
-    );
+    let payload =
+        crate::lineage::ChainPayload::new("turn-observation", observation_ref.clone(), HARNESS_OBSERVATION_SCHEMA);
     let context_refs = turn_journal_context_refs(report, observation, &actor_id)?;
     let trellis_input_ref = turn_journal_trellis_input_ref(observation, &actor_id)?;
     let producer = turn_journal_producer()?;
     let input = if let Some(previous) = builder.links.last() {
-        crate::evidence_chain::ChainLinkInput::append(previous, payload, context_refs, producer, trellis_input_ref)
+        crate::lineage::ChainLinkInput::append(previous, payload, context_refs, producer, trellis_input_ref)
     } else {
-        crate::evidence_chain::ChainLinkInput::genesis(
+        crate::lineage::ChainLinkInput::genesis(
             builder.chain.clone(),
             payload,
             context_refs,
@@ -167,8 +160,8 @@ pub(super) fn append_turn_journal_observation(
             trellis_input_ref,
         )
     };
-    let link_value = crate::evidence_chain::chain_link_value(&input)?;
-    let link = crate::evidence_chain::parse_chain_link(&link_value)?;
+    let link_value = crate::lineage::chain_link_value(&input)?;
+    let link = crate::lineage::parse_chain_link(&link_value)?;
     builder.payload_refs.push(observation_ref);
     builder.link_values.push(link_value);
     builder.links.push(link);
@@ -239,56 +232,50 @@ pub(super) fn predicate_values(
     ends: &LinkEnds<'_>,
 ) -> Result<Vec<IoValue>> {
     let segment_checks = vec![
-        crate::evidence_chain::ChainCheck::pass("segment-contiguity"),
-        crate::evidence_chain::ChainCheck::pass("canonical-link-order"),
+        crate::lineage::ChainCheck::pass("segment-contiguity"),
+        crate::lineage::ChainCheck::pass("canonical-link-order"),
     ];
     let fork_checks = vec![
-        crate::evidence_chain::ChainCheck::pass("fork-policy-profile"),
-        crate::evidence_chain::ChainCheck::pass("fork-evidence-binding"),
+        crate::lineage::ChainCheck::pass("fork-policy-profile"),
+        crate::lineage::ChainCheck::pass("fork-evidence-binding"),
     ];
     let anchor_subject_refs = vec![ends.anchor_ref.clone(), ends.head_ref.clone()];
     let anchor_checks = vec![
-        crate::evidence_chain::ChainCheck::pass("anchor-descent"),
-        crate::evidence_chain::ChainCheck::pass("head-binding"),
+        crate::lineage::ChainCheck::pass("anchor-descent"),
+        crate::lineage::ChainCheck::pass("head-binding"),
     ];
     Ok(vec![
-        crate::evidence_chain::chain_predicate_receipt_value(
-            &crate::evidence_chain::ChainPredicateReceiptValueInput {
-                predicate: crate::evidence_chain::SEGMENT_NO_GAP_PREDICATE,
-                decision: "pass",
-                subject_refs: link_refs,
-                input_refs: payload_refs,
-                context_refs,
-                checks: &segment_checks,
-            },
-        )?,
-        crate::evidence_chain::chain_predicate_receipt_value(
-            &crate::evidence_chain::ChainPredicateReceiptValueInput {
-                predicate: crate::evidence_chain::SEGMENT_NO_FORK_PREDICATE,
-                decision: "pass",
-                subject_refs: std::slice::from_ref(ends.head_ref),
-                input_refs: link_refs,
-                context_refs,
-                checks: &fork_checks,
-            },
-        )?,
-        crate::evidence_chain::chain_predicate_receipt_value(
-            &crate::evidence_chain::ChainPredicateReceiptValueInput {
-                predicate: crate::evidence_chain::DESCENDS_FROM_ANCHOR_PREDICATE,
-                decision: "pass",
-                subject_refs: &anchor_subject_refs,
-                input_refs: link_refs,
-                context_refs,
-                checks: &anchor_checks,
-            },
-        )?,
+        crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
+            predicate: crate::lineage::SEGMENT_NO_GAP_PREDICATE,
+            decision: "pass",
+            subject_refs: link_refs,
+            input_refs: payload_refs,
+            context_refs,
+            checks: &segment_checks,
+        })?,
+        crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
+            predicate: crate::lineage::SEGMENT_NO_FORK_PREDICATE,
+            decision: "pass",
+            subject_refs: std::slice::from_ref(ends.head_ref),
+            input_refs: link_refs,
+            context_refs,
+            checks: &fork_checks,
+        })?,
+        crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
+            predicate: crate::lineage::DESCENDS_FROM_ANCHOR_PREDICATE,
+            decision: "pass",
+            subject_refs: &anchor_subject_refs,
+            input_refs: link_refs,
+            context_refs,
+            checks: &anchor_checks,
+        })?,
     ])
 }
 
 pub(super) fn predicate_refs(values: &[IoValue]) -> Result<Vec<String>> {
     Ok(values
         .iter()
-        .map(crate::evidence_chain::parse_chain_predicate_receipt)
+        .map(crate::lineage::parse_chain_predicate_receipt)
         .collect::<Result<Vec<_>>>()?
         .into_iter()
         .map(|receipt| receipt.receipt_ref)

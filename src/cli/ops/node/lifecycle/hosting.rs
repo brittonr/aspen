@@ -14,9 +14,9 @@ impl Session {
     pub(super) fn open(
         state_root: &std::path::Path,
         linux_observation_selection: Option<&str>,
-    ) -> molten::error::Result<Self> {
+    ) -> molten::failures::Result<Self> {
         let root = molten::node_state::DirectoryRoot::open_existing(state_root)?;
-        let gate = molten::node_daemon::admit_startup_source_gate_with_root(&root)?;
+        let gate = molten::daemon_core::admit_startup_source_gate_with_root(&root)?;
         let observer = linux_observation_selection
             .map(|selection| linuxobservation::at_start(&root, &gate, selection))
             .transpose()?
@@ -27,13 +27,13 @@ impl Session {
 
     /// Publish only the current process's successfully authorized hosting owner.
     /// No persistent marker can be confused with a predecessor killed by a fault.
-    pub(super) fn publish_ready(&mut self) -> molten::error::Result<()> {
+    pub(super) fn publish_ready(&mut self) -> molten::failures::Result<()> {
         if let Some(observer) = &mut self.observer {
             observer.validate()?;
         }
         if let Some(host) = &self.host {
-            println!("{}", molten::preserves_rail::to_text(host.ready())?);
-            std::io::Write::flush(&mut std::io::stdout()).map_err(molten::error::Failure::from)?;
+            println!("{}", molten::codec::to_text(host.ready())?);
+            std::io::Write::flush(&mut std::io::stdout()).map_err(molten::failures::Failure::from)?;
         }
         Ok(())
     }
@@ -57,10 +57,10 @@ impl Session {
             (_, control::Action::ScopeObserve { service, read }) => host.observe_scope(&service, &read, request.tick),
         };
         match value {
-            Ok(value) => molten::preserves_rail::record("node-service-host-control-result-v1", vec![
-                molten::preserves_rail::string(request.mode),
-                molten::preserves_rail::string(request.command),
-                molten::preserves_rail::u64_value(request.tick),
+            Ok(value) => molten::codec::record("node-service-host-control-result-v1", vec![
+                molten::codec::string(request.mode),
+                molten::codec::string(request.command),
+                molten::codec::u64_value(request.tick),
                 value,
             ]),
             Err(error) => control::error(request.command, request.tick, control::failure_detail(&error)),

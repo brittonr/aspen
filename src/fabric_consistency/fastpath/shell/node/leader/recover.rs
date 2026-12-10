@@ -56,7 +56,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Plan once a quorum reported and the leader's own term entry committed every earlier entry;
     /// after the view resumes, release held work.
-    pub(super) fn advance_leader(&mut self, base: &super::super::BaseView) -> crate::error::Result<()> {
+    pub(super) fn advance_leader(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
         let Some(lead) = self.lead.as_ref() else {
             return Ok(());
         };
@@ -108,7 +108,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     }
 
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    fn plan_recovery(&mut self) -> crate::error::Result<()> {
+    fn plan_recovery(&mut self) -> crate::failures::Result<()> {
         let reports: Vec<Report> =
             self.lead.as_ref().map(|lead| lead.reports.values().cloned().collect()).unwrap_or_default();
         let base_log = self.base_log(&reports);
@@ -192,7 +192,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// The leader's own marker committed at `entry`: seal the recovery, resume the view, install it
     /// here and on every replica, and record the recovery evidence.
-    pub(super) fn resume(&mut self, entry: &super::Entry) -> crate::error::Result<()> {
+    pub(super) fn resume(&mut self, entry: &super::Entry) -> crate::failures::Result<()> {
         let Some(planned) = self.lead.as_mut().and_then(|lead| lead.recovery.take()) else {
             return Ok(());
         };

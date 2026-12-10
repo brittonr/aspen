@@ -30,7 +30,7 @@ pub(super) fn redacted_report_for_profile(
     report: &super::model::Report,
     profile: super::model::ReproExportProfile,
     policy_ref: &str,
-) -> crate::error::Result<ProfiledTransformOutput> {
+) -> crate::failures::Result<ProfiledTransformOutput> {
     let mut state = RedactionTransformState {
         profile,
         policy_ref: policy_ref.to_string(),
@@ -52,7 +52,7 @@ pub(super) fn redacted_report_for_profile(
         &state.marker_entries,
         &state.encrypted_refs,
     );
-    let manifest_ref = crate::preserves_rail::canonical_hash(&manifest_value)?;
+    let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
     let receipt_value =
         super::ledgering::redaction_transform_receipt_value(&super::ledgering::RedactionTransformReceiptInput {
             source_report_ref: &report.report_ref,
@@ -64,7 +64,7 @@ pub(super) fn redacted_report_for_profile(
             marker_refs: &state.marker_refs,
             encrypted_refs: &state.encrypted_refs,
         })?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(ProfiledTransformOutput {
         report_value: redacted_report_value,
         manifest_ref,
@@ -75,31 +75,31 @@ pub(super) fn redacted_report_for_profile(
     })
 }
 
-fn rebind_report_suite_ref(report_value: &preserves::IOValue) -> crate::error::Result<preserves::IOValue> {
+fn rebind_report_suite_ref(report_value: &preserves::IOValue) -> crate::failures::Result<preserves::IOValue> {
     let report = super::fields::simple_record(report_value, "harness-report-v1", 17)
         .or_else(|_| super::fields::simple_record(report_value, "harness-report-v1", 16))
         .or_else(|_| super::fields::simple_record(report_value, "harness-report-v1", 15))
         .or_else(|_| super::fields::simple_record(report_value, "harness-report-v1", 14))
         .or_else(|_| super::fields::simple_record(report_value, "harness-report-v1", 13))?;
-    let suite_value = crate::preserves_rail::value_to_iovalue(&report[8]);
-    let suite_ref = crate::preserves_rail::canonical_hash(&suite_value)?;
+    let suite_value = crate::codec::value_to_iovalue(&report[8]);
+    let suite_ref = crate::codec::canonical_hash(&suite_value)?;
     let field_count = report.fields_iter().count();
     let mut fields = Vec::with_capacity(field_count);
     for (index, field) in report.fields_iter().enumerate() {
         if index == 5 {
-            fields.push(crate::preserves_rail::string(&suite_ref));
+            fields.push(crate::codec::string(&suite_ref));
         } else {
-            fields.push(crate::preserves_rail::value_to_iovalue(field));
+            fields.push(crate::codec::value_to_iovalue(field));
         }
     }
-    Ok(crate::preserves_rail::record("harness-report-v1", fields))
+    Ok(crate::codec::record("harness-report-v1", fields))
 }
 
 fn transform_sensitive_value(
     value: &preserves::IOValue,
     path: &str,
     state: &mut RedactionTransformState,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     super::scrub::RedactionTraversal::new(state).run(value, path)
 }
 
@@ -108,14 +108,14 @@ pub(super) fn transform_sensitive_record(
     label: &str,
     path: &str,
     state: &mut RedactionTransformState,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     if label == "encrypted-ref" {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "malformed encrypted-ref marker cannot be accepted into a repro export profile",
         ));
     }
     if label == "encrypted-ref-v1" {
-        let encrypted = crate::secrets::parse_encrypted_ref(value)?;
+        let encrypted = crate::vault::parse_encrypted_ref(value)?;
         if state.profile != super::model::ReproExportProfile::EncryptedPrivate {
             return redaction_marker_for_value(value, label, path, state);
         }
@@ -123,7 +123,7 @@ pub(super) fn transform_sensitive_record(
         return Ok(value.clone());
     }
     match state.profile {
-        super::model::ReproExportProfile::DenySensitive => Err(crate::error::Failure::invalid_harness(format!(
+        super::model::ReproExportProfile::DenySensitive => Err(crate::failures::Failure::invalid_harness(format!(
             "redaction preflight found sensitive marker {label}; sealed pass repro bundles require explicit redaction before export"
         ))),
         super::model::ReproExportProfile::RedactedDiagnostic => redaction_marker_for_value(value, label, path, state),
@@ -136,24 +136,23 @@ fn redaction_marker_for_value(
     label: &str,
     path: &str,
     state: &mut RedactionTransformState,
-) -> crate::error::Result<preserves::IOValue> {
-    let commitment_ref = crate::preserves_rail::canonical_hash(value)?;
-    let path_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(path))?;
-    let receipt_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("redaction-marker-seed", vec![
-            crate::preserves_rail::string(&commitment_ref),
-            crate::preserves_rail::string(&path_ref),
-            crate::preserves_rail::string(&state.policy_ref),
-        ]))?;
-    let marker_value = crate::secrets::redaction_marker_value(&crate::secrets::RedactionMarkerInput {
+) -> crate::failures::Result<preserves::IOValue> {
+    let commitment_ref = crate::codec::canonical_hash(value)?;
+    let path_ref = crate::codec::canonical_hash(&crate::codec::string(path))?;
+    let receipt_ref = crate::codec::canonical_hash(&crate::codec::record("redaction-marker-seed", vec![
+        crate::codec::string(&commitment_ref),
+        crate::codec::string(&path_ref),
+        crate::codec::string(&state.policy_ref),
+    ]))?;
+    let marker_value = crate::vault::redaction_marker_value(&crate::vault::RedactionMarkerInput {
         reason: label.to_string(),
         commitment_ref: commitment_ref.clone(),
-        schema_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(label))?,
+        schema_ref: crate::codec::canonical_hash(&crate::codec::string(label))?,
         path_ref,
         policy_refs: vec![state.policy_ref.clone()],
         receipt_ref,
     })?;
-    let marker = crate::secrets::parse_redaction_marker(&marker_value)?;
+    let marker = crate::vault::parse_redaction_marker(&marker_value)?;
     state.marker_refs.push(marker.marker_ref.clone());
     state.marker_entries.push(RedactionManifestEntry {
         path: path.to_string(),
@@ -170,26 +169,21 @@ fn encrypted_ref_for_value(
     label: &str,
     path: &str,
     state: &mut RedactionTransformState,
-) -> crate::error::Result<preserves::IOValue> {
-    let commitment_ref = crate::preserves_rail::canonical_hash(value)?;
-    let ciphertext_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("encrypted-redaction-ciphertext", vec![
-            crate::preserves_rail::string(&commitment_ref),
-            crate::preserves_rail::string(path),
-        ]))?;
-    let encrypted_value = crate::secrets::encrypted_ref_value(&crate::secrets::EncryptedRefInput {
+) -> crate::failures::Result<preserves::IOValue> {
+    let commitment_ref = crate::codec::canonical_hash(value)?;
+    let ciphertext_ref = crate::codec::canonical_hash(&crate::codec::record("encrypted-redaction-ciphertext", vec![
+        crate::codec::string(&commitment_ref),
+        crate::codec::string(path),
+    ]))?;
+    let encrypted_value = crate::vault::encrypted_ref_value(&crate::vault::EncryptedRefInput {
         ciphertext_ref,
         commitment_ref: commitment_ref.clone(),
-        encryption_ref: crate::preserves_rail::canonical_hash(&super::audience::repro_export_profile_value(
-            state.profile,
-        ))?,
-        schema_ref: crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(label))?,
+        encryption_ref: crate::codec::canonical_hash(&super::audience::repro_export_profile_value(state.profile))?,
+        schema_ref: crate::codec::canonical_hash(&crate::codec::string(label))?,
         policy_refs: vec![state.policy_ref.clone()],
-        evidence_refs: vec![crate::preserves_rail::canonical_hash(&crate::preserves_rail::string(
-            path,
-        ))?],
+        evidence_refs: vec![crate::codec::canonical_hash(&crate::codec::string(path))?],
     })?;
-    let encrypted = crate::secrets::parse_encrypted_ref(&encrypted_value)?;
+    let encrypted = crate::vault::parse_encrypted_ref(&encrypted_value)?;
     state.encrypted_refs.push(encrypted.encrypted_ref.clone());
     state.marker_entries.push(RedactionManifestEntry {
         path: path.to_string(),

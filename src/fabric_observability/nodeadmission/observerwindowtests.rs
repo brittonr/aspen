@@ -1,5 +1,5 @@
 fn bytes(required: bool) -> (Vec<u8>, Vec<u8>) {
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"fixture binding");
+    let reference = crate::codec::content_ref_from_bytes(b"fixture binding");
     let binding = serde_json::json!({
         "machine": "fixture-machine", "generation": "fixture-generation",
         "pack": format!("onix:blake3:bpf-pack:{:064x}", 1),
@@ -30,14 +30,14 @@ fn bytes(required: bool) -> (Vec<u8>, Vec<u8>) {
 
 fn setup(required: bool) -> super::Fixture {
     let (profile, window) = bytes(required);
-    let reference = crate::preserves_rail::content_ref_from_bytes(b"fixture source");
+    let reference = crate::codec::content_ref_from_bytes(b"fixture source");
     let f = super::fixture_for(super::super::NodeObservationSelection {
         source_validation_ref: reference.clone(),
         checked_profile_path: "checked/profile.json".into(),
-        checked_profile_ref: crate::preserves_rail::content_ref_from_bytes(&profile),
+        checked_profile_ref: crate::codec::content_ref_from_bytes(&profile),
         endpoint_directory: "receipts/provider".into(),
         endpoint_leaf: "snapshot".into(),
-        endpoint_content_ref: crate::preserves_rail::content_ref_from_bytes(&window),
+        endpoint_content_ref: crate::codec::content_ref_from_bytes(&window),
         epoch: 7,
         authorization_tick: 1,
         boot_id: "12345678-1234-1234-1234-123456789abc".into(),

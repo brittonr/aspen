@@ -7,11 +7,11 @@ pub(super) fn store_payload(root: &Path, value_bytes: &[u8]) -> Result<(IoValue,
             u64_value(value_bytes.len() as u64),
         ])]))
     } else {
-        let put = crate::chunk_store::put_bytes(
+        let put = crate::blocks::put_bytes(
             &chunk_root(root),
             "typed-storage-value",
             value_bytes,
-            crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE,
+            crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
         )?;
         Ok((record("content-ref", vec![string(&put.manifest_ref), u64_value(value_bytes.len() as u64)]), vec![
             record("payload", vec![string("content-ref"), string(&put.manifest_ref)]),
@@ -51,7 +51,7 @@ pub(super) fn read_payload_bytes(root: &Path, typed_ref: &EntryRef) -> Result<Ve
             Ok(bytes)
         }
         Payload::ContentRef { manifest_ref, length } => {
-            let read = crate::chunk_store::read_object(&chunk_root(root), manifest_ref)?;
+            let read = crate::blocks::read_object(&chunk_root(root), manifest_ref)?;
             if read.bytes.len() as u64 != *length {
                 return Err(MoltenError::invalid_harness(format!(
                     "chunk-backed typed storage length mismatch: got {}, expected {length}",
@@ -86,7 +86,7 @@ pub(super) fn next_revision(root: &Path, storage_key: &str) -> Result<u64> {
 
 pub(super) fn receipt_value(input: ReceiptValueInput<'_>) -> IoValue {
     record("typed-storage-receipt-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_RECEIPT_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
         record("decision", vec![string(input.decision)]),
         record("storage-ref", vec![optional_ref_value(input.storage_ref)]),

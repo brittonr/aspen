@@ -1,6 +1,6 @@
 type Command = super::CoordinationCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 const COORDINATION_CLI_BATCH_REF_LIMIT: usize = 4096;
 const COORDINATION_CLI_BATCH_EVIDENCE_LIMIT: usize = 16384;
@@ -39,17 +39,17 @@ fn manifest(command: Command) -> Outcome<()> {
     };
     let control_group_ref = match control_group_ref {
         Some(reference) => reference,
-        None => molten_preserves_core::build::canonical_hash(
-            &molten::raft_control_plane::control_registry_fixture_manifest_value()?,
-        ),
+        None => {
+            molten_preserves_core::build::canonical_hash(&molten::quorum::control_registry_fixture_manifest_value()?)
+        }
     };
     let services = if services.is_empty() {
-        molten::coordination::coordination_supported_services()
+        molten::orchestration::coordination_supported_services()
     } else {
         services
     };
-    let value = molten::coordination::coordination_service_manifest_value(
-        &molten::coordination::CoordinationServiceManifestInput {
+    let value = molten::orchestration::coordination_service_manifest_value(
+        &molten::orchestration::CoordinationServiceManifestInput {
             service_id,
             services,
             control_group_ref,
@@ -85,7 +85,7 @@ fn request(command: Command) -> Outcome<()> {
         return Err(wrong_handler("request"));
     };
     let payload = payload.as_ref().map(|path| super::io::read_preserves_file(path)).transpose()?;
-    let value = molten::coordination::coordination_request_value(&molten::coordination::CoordinationRequestInput {
+    let value = molten::orchestration::coordination_request_value(&molten::orchestration::CoordinationRequestInput {
         service,
         operation,
         key,
@@ -104,8 +104,8 @@ fn request(command: Command) -> Outcome<()> {
 }
 
 fn run_fixture(out: FilePath) -> Outcome<()> {
-    let run = molten::coordination::run_coordination_fixture()?;
-    std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
+    let run = molten::orchestration::run_coordination_fixture()?;
+    std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
     super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&run.report_value)?)?;
     super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
     println!(
@@ -122,18 +122,20 @@ fn run_fixture(out: FilePath) -> Outcome<()> {
 
 fn show(artifact: FilePath) -> Outcome<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::coordination::coordination_summary(&value)?);
+    println!("{}", molten::orchestration::coordination_summary(&value)?);
     Ok(())
 }
 
 fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outcome<()> {
     if requests.is_empty() {
-        return Err(molten::error::Failure::invalid_harness("coordination apply requires at least one --request file"));
+        return Err(molten::failures::Failure::invalid_harness(
+            "coordination apply requires at least one --request file",
+        ));
     }
     let manifest_value = super::io::read_preserves_file(&manifest)?;
-    let mut runtime = molten::coordination::new_coordination_runtime(
+    let mut runtime = molten::orchestration::new_coordination_runtime(
         &manifest_value,
-        molten::coordination::CoordinationClock::live()?,
+        molten::orchestration::CoordinationClock::live()?,
     )?;
     let manifest_ref = runtime.manifest.manifest_ref.clone();
     let mut decision = "pass";
@@ -146,7 +148,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
         super::bounded::BoundedItems::new(COORDINATION_CLI_BATCH_REF_LIMIT, "coordination apply assertions");
     for request in requests {
         let request_value = super::io::read_preserves_file(&request)?;
-        let result = molten::coordination::apply_coordination_request(&mut runtime, &request_value)?;
+        let result = molten::orchestration::apply_coordination_request(&mut runtime, &request_value)?;
         if result.receipt.decision != "pass" {
             decision = "deny";
         }
@@ -158,7 +160,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             evidence_values.push(value.clone())?;
         }
     }
-    let final_state_value = molten::coordination::coordination_state_snapshot_value(&runtime.state)?;
+    let final_state_value = molten::orchestration::coordination_state_snapshot_value(&runtime.state)?;
     let final_state_ref = molten_preserves_core::build::canonical_hash(&final_state_value);
     evidence_values.push(final_state_value)?;
     let evidence_values = evidence_values.into_vec();
@@ -166,7 +168,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
     let assertion_refs = assertion_refs.into_vec();
     let evidence_refs = evidence_values.iter().map(molten_preserves_core::build::canonical_hash).collect::<Vec<_>>();
     let report_value =
-        molten::coordination::coordination_apply_report_value(molten::coordination::ApplyReportValueInput {
+        molten::orchestration::coordination_apply_report_value(molten::orchestration::ApplyReportValueInput {
             decision,
             manifest_ref: &manifest_ref,
             final_state_ref: &final_state_ref,
@@ -174,7 +176,7 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             assertion_refs: &assertion_refs,
             evidence_refs: &evidence_refs,
         })?;
-    std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
+    std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
     super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&report_value)?)?;
     super::io::write_indexed_values(&out, "evidence", &evidence_values)?;
     println!(
@@ -190,6 +192,6 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
     Ok(())
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("coordination {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("coordination {name} handler called with another command"))
 }

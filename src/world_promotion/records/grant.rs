@@ -11,8 +11,8 @@ const CLOSURE_RECORD: &str = "world-promotion-intent-closure";
 /// action, so distinct grants never share signing bytes.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn canonical_promotion_grant(grant: &WorldPromotionGrant) -> Result<CanonicalWorldPromotionRecord> {
-    canonical(crate::preserves_rail::record(GRANT_RECORD, vec![
-        crate::preserves_rail::string(WORLD_PROMOTION_GRANT_SCHEMA),
+    canonical(crate::codec::record(GRANT_RECORD, vec![
+        crate::codec::string(WORLD_PROMOTION_GRANT_SCHEMA),
         named("branch-id", string(grant.branch_id.as_str())),
         named("authority-ref", string(grant.authority_ref.as_str())),
         named("policy-ref", string(grant.policy_ref.as_str())),
@@ -27,8 +27,8 @@ pub fn canonical_promotion_grant(grant: &WorldPromotionGrant) -> Result<Canonica
 /// The canonical packed Preserves record an intent closure is signed over.
 // r[impl molten.world_commit.promotion_authority_action_and_canonical_binding]
 pub fn canonical_intent_closure(closure: &SignedIntentClosure) -> Result<CanonicalWorldPromotionRecord> {
-    canonical(crate::preserves_rail::record(CLOSURE_RECORD, vec![
-        crate::preserves_rail::string(WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA),
+    canonical(crate::codec::record(CLOSURE_RECORD, vec![
+        crate::codec::string(WORLD_PROMOTION_INTENT_CLOSURE_SCHEMA),
         named("operation-ref", string(&closure.operation_ref)),
         named("branch-id", string(&closure.branch_id)),
         named("candidate-head", string(&closure.candidate_head)),
@@ -58,5 +58,5 @@ fn grant_target(target: &WorldPromotionGrantTarget) -> IOValue {
             named("attempt-ref", string(attempt_ref.as_str())),
         ],
     };
-    crate::preserves_rail::record(target.action().as_str(), fields)
+    crate::codec::record(target.action().as_str(), fields)
 }

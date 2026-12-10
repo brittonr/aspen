@@ -37,7 +37,10 @@ const REOPEN_TICK: u64 = 6;
 
 /// Run one effect-uncertainty scenario through `shell`, the caller-supplied
 /// effect executable whose measurement the live request admits.
-pub(super) fn run(scenario: super::super::Scenario, shell: &std::path::Path) -> crate::error::Result<super::Evidence> {
+pub(super) fn run(
+    scenario: super::super::Scenario,
+    shell: &std::path::Path,
+) -> crate::failures::Result<super::Evidence> {
     match scenario {
         super::super::Scenario::ExecutionUnknownAfterStart => execution_unknown_after_start(shell),
         super::super::Scenario::ExecutionPreStartDefinite => execution_prestart_definite(shell),
@@ -67,7 +70,7 @@ pub(super) fn run(scenario: super::super::Scenario, shell: &std::path::Path) -> 
 }
 
 // r[impl molten.fabric_execution.uncertainty]
-fn execution_unknown_after_start(shell: &std::path::Path) -> crate::error::Result<super::Evidence> {
+fn execution_unknown_after_start(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut effect = bounded::LiveEffect::new(shell)?;
     evidence.runtime(effect.profile_value());
@@ -89,7 +92,7 @@ fn execution_unknown_after_start(shell: &std::path::Path) -> crate::error::Resul
 }
 
 // r[impl molten.fabric_execution.uncertainty]
-fn execution_prestart_definite(shell: &std::path::Path) -> crate::error::Result<super::Evidence> {
+fn execution_prestart_definite(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut effect = bounded::LiveEffect::new(shell)?;
 
@@ -124,7 +127,7 @@ fn execution_prestart_definite(shell: &std::path::Path) -> crate::error::Result<
 }
 
 // r[impl molten.system_extension.native_effect_uncertainty]
-fn native_work_unknown_after_start(shell: &std::path::Path) -> crate::error::Result<super::Evidence> {
+fn native_work_unknown_after_start(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let scratch = super::scratch("native-effect")?;
     let root = crate::node_state::DirectoryRoot::open_existing(scratch.path())?;
@@ -151,7 +154,7 @@ fn native_work_unknown_after_start(shell: &std::path::Path) -> crate::error::Res
 }
 
 // r[impl molten.system_extension.native_effect_uncertainty]
-fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::error::Result<super::Evidence> {
+fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let scratch = super::scratch("native-effect-readmit")?;
     let root = crate::node_state::DirectoryRoot::open_existing(scratch.path())?;
@@ -182,5 +185,5 @@ fn native_uncertain_work_not_readmitted(shell: &std::path::Path) -> crate::error
 }
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }

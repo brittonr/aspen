@@ -11,17 +11,17 @@ pub(super) struct Gate {
     pub(super) requests: std::rc::Rc<std::cell::RefCell<Vec<molten::node_service_hosting::OperationRequest>>>,
 }
 impl molten::node_service_hosting::AuthorityPort for Gate {
-    fn admit(&mut self, request: &molten::node_service_hosting::OperationRequest) -> molten::error::Result<String> {
+    fn admit(&mut self, request: &molten::node_service_hosting::OperationRequest) -> molten::failures::Result<String> {
         self.requests.borrow_mut().push(request.clone());
         if self.denied.get() {
-            return Err(molten::error::Failure::invalid_harness("test current authority denied"));
+            return Err(molten::failures::Failure::invalid_harness("test current authority denied"));
         }
-        molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("test-actor-authority-v1", vec![
-            molten::preserves_rail::string(&request.operation),
-            molten::preserves_rail::string(&request.subject),
-            molten::preserves_rail::u64_value(request.logical_tick),
-            molten::preserves_rail::string(&request.state_ref),
-            molten::preserves_rail::string(&request.input_ref),
+        molten::codec::canonical_hash(&molten::codec::record("test-actor-authority-v1", vec![
+            molten::codec::string(&request.operation),
+            molten::codec::string(&request.subject),
+            molten::codec::u64_value(request.logical_tick),
+            molten::codec::string(&request.state_ref),
+            molten::codec::string(&request.input_ref),
         ]))
     }
 }

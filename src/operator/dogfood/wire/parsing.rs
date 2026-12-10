@@ -131,7 +131,7 @@ pub(super) fn push_step_checkpoint(buffers: &mut StepCheckpointBuffers, input: S
         artifact_refs: input.artifact_refs,
         diagnostics: input.diagnostics,
     })?;
-    let step_ref = crate::preserves_rail::canonical_hash(&step)?;
+    let step_ref = crate::codec::canonical_hash(&step)?;
     let sequence = usize_to_u64(buffers.checkpoints.len(), "operator checkpoint sequence")?;
     let checkpoint = operator_checkpoint_value(&OperatorCheckpointInput {
         workflow_id: LOCAL_NODE_WORKFLOW_ID,
@@ -184,7 +184,7 @@ pub(super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Re
     let StepCheckpointBuffers { steps, checkpoints } = step_checkpoints;
     Ok(LocalNodeDogfoodRun {
         decision: report.decision,
-        workflow_ref: crate::preserves_rail::canonical_hash(&workflow_value)?,
+        workflow_ref: crate::codec::canonical_hash(&workflow_value)?,
         workflow_value,
         step_values: steps,
         checkpoint_values: checkpoints,
@@ -200,26 +200,26 @@ pub(super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Re
     })
 }
 
-pub(super) fn resolve_identity(state_root: &Path, policy_refs: &[String]) -> Result<crate::node_identity::Resolution> {
-    let mut config = crate::node_identity::Config::new("node:dogfood-local", state_root.join("identity"));
+pub(super) fn resolve_identity(state_root: &Path, policy_refs: &[String]) -> Result<crate::credential::Resolution> {
+    let mut config = crate::credential::Config::new("node:dogfood-local", state_root.join("identity"));
     config.policy_refs = policy_refs.to_vec();
-    crate::node_identity::resolve(&config)
+    crate::credential::resolve(&config)
 }
 
 pub(super) fn start_node(
-    identity: &crate::node_identity::Identity,
+    identity: &crate::credential::Identity,
     identity_receipt_ref: &str,
     policy_refs: &[String],
     capability_refs: &[String],
     resource_refs: &[String],
-) -> Result<crate::node_runtime::NodeRuntimeStart> {
-    let adapter_bindings = crate::node_runtime::REQUIRED_RUNTIME_ADAPTERS
+) -> Result<crate::kernel::NodeRuntimeStart> {
+    let adapter_bindings = crate::kernel::REQUIRED_RUNTIME_ADAPTERS
         .iter()
-        .map(|adapter| crate::node_runtime::node_adapter_binding(adapter, &dogfood_ref(&format!("adapter:{adapter}"))?))
+        .map(|adapter| crate::kernel::node_adapter_binding(adapter, &dogfood_ref(&format!("adapter:{adapter}"))?))
         .collect::<Result<Vec<_>>>()?;
     let state_root_ref = dogfood_ref("node-state-root")?;
     let effects_ref = dogfood_ref("effect-profile")?;
-    let config_value = crate::node_runtime::node_config_value(&crate::node_runtime::ConfigValueInput {
+    let config_value = crate::kernel::node_config_value(&crate::kernel::ConfigValueInput {
         identity_ref: &identity.identity_ref,
         state_root_ref: &state_root_ref,
         adapters: &adapter_bindings,
@@ -229,8 +229,8 @@ pub(super) fn start_node(
         effect_profile_refs: &[effects_ref],
     })?;
     let fixture_gate = dogfood_fixture_gate()?;
-    crate::node_runtime::start_node_runtime_with_unqualified_fixture_gate(
-        &crate::node_runtime::NodeRuntimeStartInput {
+    crate::kernel::start_node_runtime_with_unqualified_fixture_gate(
+        &crate::kernel::NodeRuntimeStartInput {
             config_value,
             identity_receipt_ref: identity_receipt_ref.to_string(),
             index_receipt_refs: vec![dogfood_ref("adapter-index")?],

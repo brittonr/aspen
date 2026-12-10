@@ -3,18 +3,18 @@ use super::*;
 #[test]
 fn operation_profile_thresholds_are_profile_specific() {
     // r[verify molten.provenance_state_proof.profile_thresholds]
-    let low_risk = operation_profile_threshold("install", molten_evidence_proof_core::provenance::PROFILE_NODE_CONTROL);
+    let low_risk = operation_profile_threshold("install", molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL);
     assert_eq!(low_risk.minimum_trust_state, TRUST_STATE_REVIEWED);
     assert!(!low_risk.reproducible_build_verification_required);
 
     let sensitive = operation_profile_threshold(
-        molten_evidence_proof_core::provenance::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
-        molten_evidence_proof_core::provenance::PROFILE_NODE_CONTROL,
+        molten_evidence_proof_core::origin::OPERATION_INSTALL_PRODUCTION_EXECUTABLE,
+        molten_evidence_proof_core::origin::PROFILE_NODE_CONTROL,
     );
     assert_eq!(sensitive.minimum_trust_state, TRUST_STATE_REPRODUCIBLE_VERIFIED);
     assert!(sensitive.reproducible_build_verification_required);
 
-    let local = operation_profile_threshold("run-fixture", molten_evidence_proof_core::provenance::PROFILE_LOCAL_TEST);
+    let local = operation_profile_threshold("run-fixture", molten_evidence_proof_core::origin::PROFILE_LOCAL_TEST);
     assert_eq!(local.minimum_trust_state, TRUST_STATE_SANDBOX_ONLY);
 }
 
@@ -109,7 +109,7 @@ fn provenance_receipts_do_not_replace_node_job_or_remote_gates() {
     assert!(job.diagnostics.iter().any(|diagnostic| diagnostic.contains("execution trust")));
 
     let remote = evaluate_evidence_only_boundary(&EvidenceOnlyBoundaryInput {
-        operation: molten_evidence_proof_core::provenance::OPERATION_REMOTE_SYNC_EXECUTE,
+        operation: molten_evidence_proof_core::origin::OPERATION_REMOTE_SYNC_EXECUTE,
         provenance_receipt_refs: std::slice::from_ref(&provenance_ref),
         authority_refs: &[],
         policy_refs: std::slice::from_ref(&policy_ref),

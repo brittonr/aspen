@@ -10,26 +10,26 @@ use goldens::*;
 
 use super::*;
 
-type ServiceLifecycleReceipt = crate::service_records::ServiceLifecycleReceipt;
+type ServiceLifecycleReceipt = crate::registry::ServiceLifecycleReceipt;
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn refs(values: &[String]) -> IoValue {
-    crate::preserves_rail::refs_sequence(values)
+    crate::codec::refs_sequence(values)
 }
 
 fn hash(value: &IoValue) -> String {
-    crate::preserves_rail::canonical_hash(value).expect("canonical hash")
+    crate::codec::canonical_hash(value).expect("canonical hash")
 }
 
 fn labelled_ref(label: &'static str, text: &str) -> String {
-    hash(&crate::preserves_rail::record(label, vec![crate::preserves_rail::string(text)]))
+    hash(&crate::codec::record(label, vec![crate::codec::string(text)]))
 }
 
 fn test_ref(text: &str) -> String {
@@ -50,7 +50,7 @@ fn evidence() -> EvidenceInput {
 
 fn manifest(service_id: &str, dependencies: Vec<String>) -> IoValue {
     let evidence = evidence();
-    crate::service_records::service_manifest_value(&crate::service_records::ServiceManifestInput {
+    crate::registry::service_manifest_value(&crate::registry::ServiceManifestInput {
         service_id: service_id.to_string(),
         owner_authority_ref: evidence.authority_refs[0].clone(),
         target_ref: test_ref(&format!("target-{service_id}")),
@@ -65,7 +65,7 @@ fn manifest(service_id: &str, dependencies: Vec<String>) -> IoValue {
 }
 
 fn demand(service_id: &str, manifest_value: &IoValue) -> IoValue {
-    crate::service_records::service_demand_value(&crate::service_records::ServiceDemandInput {
+    crate::registry::service_demand_value(&crate::registry::ServiceDemandInput {
         demand_id: format!("demand:{service_id}"),
         service_id: service_id.to_string(),
         requester_ref: test_ref("requester"),
@@ -101,7 +101,7 @@ fn cycle_suite() -> IoValue {
 
 /// The shell rendering of the kernel's suite evidence record.
 fn evidence_value(evidence: &EvidenceInput) -> IoValue {
-    let scheduler = crate::preserves_rail::optional_ref_value(evidence.scheduler_ref.as_deref());
+    let scheduler = crate::codec::optional_ref_value(evidence.scheduler_ref.as_deref());
     record("evidence", vec![
         record("authority", vec![refs(&evidence.authority_refs)]),
         record("policy", vec![refs(&evidence.policy_refs)]),
@@ -120,12 +120,12 @@ fn run_with_missing_evidence(update: impl FnOnce(&mut EvidenceInput)) -> Run {
     let mut evidence = evidence();
     update(&mut evidence);
     let suite = record("service-runtime-suite-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::SERVICE_RUNTIME_SUITE_SCHEMA),
+        crate::codec::string(crate::codec::SERVICE_RUNTIME_SUITE_SCHEMA),
         record("manifests", vec![sequence(vec![backend])]),
         record("demands", vec![sequence(vec![backend_demand])]),
         record("statuses", vec![sequence(Vec::new())]),
         evidence_value(&evidence),
-        crate::preserves_rail::checks_value(&[
+        crate::codec::checks_value(&[
             ("canonical-service-runtime-suite", "pass"),
             ("explicit-startup-evidence", "pass"),
         ]),
@@ -134,7 +134,7 @@ fn run_with_missing_evidence(update: impl FnOnce(&mut EvidenceInput)) -> Run {
 }
 
 fn receipt(value: &IoValue) -> ServiceLifecycleReceipt {
-    crate::service_records::parse_service_lifecycle_receipt(value).expect("lifecycle receipt")
+    crate::registry::parse_service_lifecycle_receipt(value).expect("lifecycle receipt")
 }
 
 #[derive(Default)]
@@ -203,10 +203,9 @@ fn capture_admission_denials(capture: &mut Capture) {
 }
 
 fn capture_denials(capture: &mut Capture, two: &IoValue, run: &Run) {
-    let malformed = crate::preserves_rail::parse_text(
-        "<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:x\">>",
-    )
-    .expect("malformed manifest shape parses");
+    let malformed =
+        crate::codec::parse_text("<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:x\">>")
+            .expect("malformed manifest shape parses");
     let malformed_suite = SuiteInput {
         manifests: vec![malformed],
         demands: Vec::new(),
@@ -233,14 +232,14 @@ fn tampered_report(two: &IoValue, run: &Run) -> IoValue {
     let mut statuses = run.statuses.clone();
     statuses.pop();
     record("service-runtime-report-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::SERVICE_RUNTIME_REPORT_SCHEMA),
+        crate::codec::string(crate::codec::SERVICE_RUNTIME_REPORT_SCHEMA),
         record("suite", vec![two.clone()]),
         record("lifecycle", vec![sequence(run.lifecycle_receipts.clone())]),
         record("statuses", vec![sequence(statuses)]),
         record("readiness", vec![sequence(run.readiness_assertions.clone())]),
         record("replay-identities", vec![sequence(run.replay_identities.clone())]),
         record("turn-contexts", vec![sequence(run.turn_contexts.clone())]),
-        crate::preserves_rail::checks_value(&[
+        crate::codec::checks_value(&[
             ("canonical-service-runtime-report", "pass"),
             ("replayable-suite-embedded", "pass"),
             ("no-text-evidence", "pass"),

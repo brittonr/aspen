@@ -1,6 +1,6 @@
 type Command = super::UpgradeCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -55,7 +55,7 @@ fn plan_name_move(command: Command) -> Outcome<()> {
         return Err(wrong_handler("plan-name-move"));
     };
     if source_gate_receipts.is_empty() {
-        return Err(molten::error::Failure::invalid_harness(
+        return Err(molten::failures::Failure::invalid_harness(
             "upgrade plan-name-move requires --source-gate-receipt for strict Octet source-gate validation",
         ));
     }
@@ -63,10 +63,10 @@ fn plan_name_move(command: Command) -> Outcome<()> {
         .iter()
         .map(|path| super::io::read_preserves_file(path))
         .collect::<Outcome<Vec<_>>>()?;
-    let plan = molten::upgrades::name_move_plan_value_with_registry(
+    let plan = molten::migrations::name_move_plan_value_with_registry(
         registry.as_deref(),
         &ledger,
-        &molten::upgrades::NameMovePlanInput {
+        &molten::migrations::NameMovePlanInput {
             session_id,
             name: name.clone(),
             from_ref,
@@ -78,15 +78,16 @@ fn plan_name_move(command: Command) -> Outcome<()> {
             source_gate_receipt_values,
         },
     )?;
-    let plan_ref = molten::preserves_rail::canonical_hash(&plan)?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&plan)?)?;
+    let plan_ref = molten::codec::canonical_hash(&plan)?;
+    super::io::write_file(&out, &molten::codec::to_text(&plan)?)?;
     println!("upgrade plan-name-move ok plan={} out={}", plan_ref, out.display());
     Ok(())
 }
 
 fn create(plan: FilePath, store: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
     let plan_value = super::io::read_preserves_file(&plan)?;
-    let created = molten::upgrades::create_session(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_value)?;
+    let created =
+        molten::migrations::create_session(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_value)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &created.receipt.value)?;
     println!(
         "upgrade create ok session={} plan={} tasks={} store={}",
@@ -99,7 +100,7 @@ fn create(plan: FilePath, store: FilePath, receipt_out: Option<FilePath>) -> Out
 }
 
 fn set_name(store: FilePath, name: String, artifact_ref: String, receipt_out: Option<FilePath>) -> Outcome<()> {
-    let receipt = molten::upgrades::set_name_pointer(
+    let receipt = molten::migrations::set_name_pointer(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
         &name,
         &artifact_ref,
@@ -116,7 +117,7 @@ fn run_task(
     task_id: String,
     receipt_out: Option<FilePath>,
 ) -> Outcome<()> {
-    let executed = molten::upgrades::execute_task(
+    let executed = molten::migrations::execute_task(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
         &ledger,
         &plan_ref,
@@ -132,7 +133,7 @@ fn run_task(
 
 fn rollback(store: FilePath, plan_ref: String, task_id: String, receipt_out: Option<FilePath>) -> Outcome<()> {
     let receipt =
-        molten::upgrades::rollback_task(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_ref, &task_id)?;
+        molten::migrations::rollback_task(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_ref, &task_id)?;
     super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade rollback {} plan={} task={} receipt={}",
@@ -142,7 +143,7 @@ fn rollback(store: FilePath, plan_ref: String, task_id: String, receipt_out: Opt
 }
 
 fn status(store: FilePath, plan_ref: String) -> Outcome<()> {
-    let status = molten::upgrades::status(&molten::local_store::UpgradeStoreRoot::open_existing(&store)?, &plan_ref)?;
+    let status = molten::migrations::status(&molten::local_store::UpgradeStoreRoot::open_existing(&store)?, &plan_ref)?;
     println!(
         "upgrade status session={} plan={} remaining={}",
         status.session_id,
@@ -168,7 +169,7 @@ fn cleanup_check(
     artifact_ref: String,
     receipt_out: Option<FilePath>,
 ) -> Outcome<()> {
-    let receipt = molten::upgrades::cleanup_admission_with_registry(
+    let receipt = molten::migrations::cleanup_admission_with_registry(
         &molten::local_store::UpgradeStoreRoot::open(&store)?,
         &ledger,
         registry.as_deref(),
@@ -183,12 +184,12 @@ fn cleanup_check(
 }
 
 fn cli_upgrade_ref(kind: &str, label: &str) -> Outcome<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("upgrade-cli-ref", vec![
-        molten::preserves_rail::string(kind),
-        molten::preserves_rail::string(label),
+    molten::codec::canonical_hash(&molten::codec::record("upgrade-cli-ref", vec![
+        molten::codec::string(kind),
+        molten::codec::string(label),
     ]))
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("upgrade {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("upgrade {name} handler called with another command"))
 }

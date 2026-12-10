@@ -3,17 +3,17 @@ use super::*;
 // These reference records are assembled field-by-field from raw-u64 fixture inputs,
 // independently of the values emitted by the migrated canonical adapters.
 fn raw_field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
-    crate::preserves_rail::record(label, vec![value])
+    crate::codec::record(label, vec![value])
 }
 
 fn raw_strings<'a>(values: impl IntoIterator<Item = &'a str>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.into_iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.into_iter().map(crate::codec::string).collect())
 }
 
 fn raw_optional(value: Option<&str>) -> preserves::IOValue {
     match value {
-        Some(value) => crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
-        None => crate::preserves_rail::record("none", vec![]),
+        Some(value) => crate::codec::record("some", vec![crate::codec::string(value)]),
+        None => crate::codec::record("none", vec![]),
     }
 }
 
@@ -22,8 +22,8 @@ fn raw_checks(values: &[&str]) -> preserves::IOValue {
 }
 
 fn raw_resources(resources: &ResourceEnvelope) -> preserves::IOValue {
-    let number = crate::preserves_rail::u64_value;
-    crate::preserves_rail::record("resource-envelope-v1", vec![
+    let number = crate::codec::u64_value;
+    crate::codec::record("resource-envelope-v1", vec![
         raw_field("max-concurrent-callbacks", number(resources.max_concurrent_callbacks)),
         raw_field("max-queued-events", number(resources.max_queued_events)),
         raw_field("max-inflight-bytes", number(resources.max_inflight_bytes)),
@@ -33,13 +33,13 @@ fn raw_resources(resources: &ResourceEnvelope) -> preserves::IOValue {
         raw_field("callback-deadline-ticks", number(resources.callback_deadline_ticks)),
         raw_field("shutdown-grace-ticks", number(resources.shutdown_grace_ticks)),
         raw_field("max-restart-attempts", number(resources.max_restart_attempts)),
-        raw_field("overload-policy", crate::preserves_rail::string(resources.overload_policy.as_str())),
+        raw_field("overload-policy", crate::codec::string(resources.overload_policy.as_str())),
     ])
 }
 
 fn raw_usage(usage: ResourceUsage) -> preserves::IOValue {
-    let number = crate::preserves_rail::u64_value;
-    crate::preserves_rail::record("resource-usage-v1", vec![
+    let number = crate::codec::u64_value;
+    crate::codec::record("resource-usage-v1", vec![
         raw_field("concurrent-callbacks", number(usage.concurrent_callbacks)),
         raw_field("queued-events", number(usage.queued_events)),
         raw_field("inflight-bytes", number(usage.inflight_bytes)),
@@ -50,11 +50,8 @@ fn raw_usage(usage: ResourceUsage) -> preserves::IOValue {
 }
 
 fn assert_raw_identity(actual: &preserves::IOValue, reference: &str, expected: &preserves::IOValue) {
-    assert_eq!(
-        crate::preserves_rail::canonical_bytes(actual).unwrap(),
-        crate::preserves_rail::canonical_bytes(expected).unwrap()
-    );
-    assert_eq!(reference, crate::preserves_rail::canonical_hash(expected).unwrap());
+    assert_eq!(crate::codec::canonical_bytes(actual).unwrap(), crate::codec::canonical_bytes(expected).unwrap());
+    assert_eq!(reference, crate::codec::canonical_hash(expected).unwrap());
 }
 
 // r[verify molten.system_extension.lifecycle]
@@ -72,9 +69,9 @@ fn raw_u64_manifest_lifecycle_callback_and_effect_canonical_identities_match() {
 
 fn assert_raw_manifest(run: &super::fixture::ExecutableRun, admitted: &AdmittedManifest) {
     let manifest = admitted.manifest();
-    let string = |value: &str| crate::preserves_rail::string(value);
-    let number = crate::preserves_rail::u64_value;
-    let raw_manifest = crate::preserves_rail::record("system-extension-manifest-v1", vec![
+    let string = |value: &str| crate::codec::string(value);
+    let number = crate::codec::u64_value;
+    let raw_manifest = crate::codec::record("system-extension-manifest-v1", vec![
         string(SYSTEM_EXTENSION_MANIFEST_SCHEMA),
         raw_field("extension-id", string(&manifest.extension_id)),
         raw_field("service-id", string(&manifest.service_id)),
@@ -116,8 +113,8 @@ fn assert_raw_manifest(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
 
 fn assert_raw_lifecycle(run: &super::fixture::ExecutableRun, admitted: &AdmittedManifest) {
     let manifest = admitted.manifest();
-    let string = |value: &str| crate::preserves_rail::string(value);
-    let number = crate::preserves_rail::u64_value;
+    let string = |value: &str| crate::codec::string(value);
+    let number = crate::codec::u64_value;
 
     let lifecycle = run
         .evidence
@@ -128,7 +125,7 @@ fn assert_raw_lifecycle(run: &super::fixture::ExecutableRun, admitted: &Admitted
         })
         .expect("lifecycle receipt");
     assert_eq!(lifecycle.event.kind, LifecycleEventKind::Install);
-    let raw_lifecycle = crate::preserves_rail::record("system-extension-lifecycle-v2", vec![
+    let raw_lifecycle = crate::codec::record("system-extension-lifecycle-v2", vec![
         string(SYSTEM_EXTENSION_LIFECYCLE_SCHEMA),
         raw_field("manifest-ref", string(&run.manifest_ref)),
         raw_field("extension-id", string(&manifest.extension_id)),
@@ -160,8 +157,8 @@ fn assert_raw_lifecycle(run: &super::fixture::ExecutableRun, admitted: &Admitted
 
 fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedManifest) {
     let manifest = admitted.manifest();
-    let string = |value: &str| crate::preserves_rail::string(value);
-    let number = crate::preserves_rail::u64_value;
+    let string = |value: &str| crate::codec::string(value);
+    let number = crate::codec::u64_value;
 
     let source = run
         .evidence
@@ -183,7 +180,7 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
         diagnostic: Some("fixture-failure"),
     })
     .unwrap();
-    let raw_binding = crate::preserves_rail::record("system-extension-execution-binding-v1", vec![
+    let raw_binding = crate::codec::record("system-extension-execution-binding-v1", vec![
         string(SYSTEM_EXTENSION_EXECUTION_BINDING_SCHEMA),
         raw_field("manifest-ref", string(&run.manifest_ref)),
         raw_field("execution-profile", string("in-process-native")),
@@ -201,9 +198,9 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
             "outcome-validated-before-effect-release",
         ]),
     ]);
-    let binding_ref = crate::preserves_rail::canonical_hash(&raw_binding).unwrap();
+    let binding_ref = crate::codec::canonical_hash(&raw_binding).unwrap();
     assert_eq!(callback.execution_binding_ref, binding_ref);
-    let raw_callback = crate::preserves_rail::record("system-extension-callback-receipt-v1", vec![
+    let raw_callback = crate::codec::record("system-extension-callback-receipt-v1", vec![
         string(SYSTEM_EXTENSION_CALLBACK_SCHEMA),
         raw_field("manifest-ref", string(&run.manifest_ref)),
         raw_field("extension-id", string(&manifest.extension_id)),
@@ -230,14 +227,14 @@ fn assert_raw_callback(run: &super::fixture::ExecutableRun, admitted: &AdmittedM
 }
 
 fn assert_raw_effect(run: &super::fixture::ExecutableRun, admitted: &AdmittedManifest) {
-    let string = |value: &str| crate::preserves_rail::string(value);
-    let number = crate::preserves_rail::u64_value;
+    let string = |value: &str| crate::codec::string(value);
+    let number = crate::codec::u64_value;
 
     let completion = run.first_effect_completions.first().expect("effect completion");
     let binding = admitted.required_port_bindings().first().expect("transport port binding");
     let effect = run.first_request_effects.first().expect("approved effect");
     assert_eq!(completion.binding_ref, binding.binding_ref);
-    let raw_effect = crate::preserves_rail::record("system-extension-effect-completion-v2", vec![
+    let raw_effect = crate::codec::record("system-extension-effect-completion-v2", vec![
         string(SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA),
         raw_field("callback-receipt-ref", string(&completion.callback_receipt_ref)),
         raw_field("binding-ref", string(&binding.binding_ref)),

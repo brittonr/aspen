@@ -26,7 +26,7 @@ const DIAGNOSTICS: &str = "job sync diagnostics";
 
 struct SyncInstallCandidate {
     artifact_ref: String,
-    source: crate::artifacts::ArtifactRecord,
+    source: crate::objects::ArtifactRecord,
     payload: super::IoValue,
 }
 
@@ -45,9 +45,9 @@ fn vet_missing(
     artifact_ref: String,
     selection: &mut CandidateSelection,
 ) -> super::Result<()> {
-    let source = crate::artifacts::read_artifact(input.source_registry, &artifact_ref)?;
-    let payload = crate::artifacts::read_payload(input.source_registry, &artifact_ref)?;
-    let provenance = crate::provenance::evaluate(&crate::provenance::EvaluationInput {
+    let source = crate::objects::read_artifact(input.source_registry, &artifact_ref)?;
+    let payload = crate::objects::read_payload(input.source_registry, &artifact_ref)?;
+    let provenance = crate::lineage_meta::evaluate(&crate::lineage_meta::EvaluationInput {
         operation: "remote-sync-install",
         profile: "node-control",
         artifact_ref: &artifact_ref,
@@ -124,7 +124,7 @@ fn install_candidate(
     } else {
         request.capability_refs.clone()
     };
-    let installed = crate::artifacts::install_artifact(target_registry, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(target_registry, &crate::objects::ArtifactInstallInput {
         kind: source.kind,
         payload,
         schema_refs: source.schema_refs,
@@ -141,7 +141,7 @@ fn install_candidate(
             artifact_ref, installed.decision, installed.artifact_ref
         )));
     }
-    let target = crate::artifacts::read_artifact(target_registry, &artifact_ref)?;
+    let target = crate::objects::read_artifact(target_registry, &artifact_ref)?;
     if target.value != source.value {
         return Err(super::MoltenError::invalid_harness(format!(
             "job sync target artifact {artifact_ref} differs from source"
@@ -197,7 +197,7 @@ pub fn sync_loopback(input: SyncLoopbackInput<'_>) -> super::Result<JobSyncLoopb
         })
         .map_err(super::convert::denied)?;
     let receipt_value = super::convert::shell(receipt)?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     Ok(JobSyncLoopback {
         receipt_ref,
         plan,

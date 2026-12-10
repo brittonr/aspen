@@ -7,7 +7,7 @@ pub(crate) struct Verification<'a> {
     pub operation: basalt::ucan::OperationBinding,
 }
 
-pub(crate) fn validate_keys(trust: &super::wire::Trust) -> crate::error::Result<()> {
+pub(crate) fn validate_keys(trust: &super::wire::Trust) -> crate::failures::Result<()> {
     let issuer = basalt::ucan::Ed25519PublicKey::from_bytes(trust.issuer_key).issuer().map_err(|_| super::denied())?;
     let holder = basalt::ucan::Ed25519PublicKey::from_bytes(trust.holder_key).issuer().map_err(|_| super::denied())?;
     if issuer.as_str() != trust.issuer || holder.as_str() != trust.holder {
@@ -20,7 +20,7 @@ pub(crate) fn verify(
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
     input: Verification<'_>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     verify_grant(trust, credential, &input)?;
     verify_holder(trust, credential, input)
 }
@@ -31,13 +31,13 @@ pub(crate) fn verify_grant(
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
     input: &Verification<'_>,
-) -> crate::error::Result<u64> {
+) -> crate::failures::Result<u64> {
     let resolver = Keys(trust);
     let proofs = credential
         .proofs
         .iter()
         .map(|token| basalt::ucan::CompactToken::new(token).map_err(|_| super::denied()))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let proofs = basalt::ucan::ProofCollection::from_tokens(proofs);
     let revocations = basalt::ucan::RevocationList::from_references(
         trust.revoked.iter().map(|bytes| basalt::ucan::ProofReference::new(bytes.to_vec())).collect(),
@@ -74,13 +74,13 @@ fn verify_holder(
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
     input: Verification<'_>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let resolver = Keys(trust);
     let proofs = credential
         .proofs
         .iter()
         .map(|token| basalt::ucan::CompactToken::new(token).map_err(|_| super::denied()))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let proofs = basalt::ucan::ProofCollection::from_tokens(proofs);
     let revocations = basalt::ucan::RevocationList::from_references(
         trust.revoked.iter().map(|bytes| basalt::ucan::ProofReference::new(bytes.to_vec())).collect(),
@@ -150,20 +150,19 @@ impl basalt::ucan::HolderInvocationReplayAdmission for Replay<'_> {
         &self,
         candidate: &basalt::ucan::HolderInvocationReplayCandidate<'_>,
     ) -> Result<(), basalt::ucan::HolderInvocationReplayError> {
-        let key = crate::preserves_rail::record("node-service-host-replay-key-v1", vec![
-            crate::preserves_rail::string(candidate.audience().as_str()),
+        let key = crate::codec::record("node-service-host-replay-key-v1", vec![
+            crate::codec::string(candidate.audience().as_str()),
             preserves::IOValue::bytes(*candidate.nonce().as_bytes()),
         ]);
-        let key = crate::preserves_rail::canonical_hash(&key)
-            .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
+        let key = crate::codec::canonical_hash(&key).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
         let path = crate::node_state::RelativePath::parse(&format!("service-host-replay-{}.preserves", &key[7..]))
             .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
-        let value = crate::preserves_rail::record("node-service-host-replay-admission-v1", vec![
-            crate::preserves_rail::string(key),
+        let value = crate::codec::record("node-service-host-replay-admission-v1", vec![
+            crate::codec::string(key),
             preserves::IOValue::bytes(*candidate.request_digest().as_bytes()),
         ]);
-        let bytes = crate::preserves_rail::canonical_bytes(&value)
-            .map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
+        let bytes =
+            crate::codec::canonical_bytes(&value).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)?;
         // Atomic no-replace publication with file and parent sync; concurrent processes cannot both win.
         self.0.write_new(&path, &bytes).map_err(|_| basalt::ucan::HolderInvocationReplayError::Backend)
     }

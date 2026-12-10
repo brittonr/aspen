@@ -11,7 +11,7 @@ pub fn reconcile_and_resume<T: crate::world_witness::provider::Transport, P: cra
     provider: &mut crate::world_witness::provider::Index<T, P>,
     request: super::Request<'_>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<ReconciledOutcome> {
+) -> crate::failures::Result<ReconciledOutcome> {
     request.stage.validate()?;
     ensure_policy(&request, &mut *authority)?;
     let decision = super::recover(
@@ -84,7 +84,7 @@ pub fn reconcile_and_resume<T: crate::world_witness::provider::Transport, P: cra
 fn ensure_policy(
     request: &super::Request<'_>,
     authority: &mut impl crate::world_witness::FreshAdmission,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if authority.witness_policy_ref()?
         != crate::world_witness::lifecycle::durable::policy_identity(&request.stage.witness_policy)?
     {

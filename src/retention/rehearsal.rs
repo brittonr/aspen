@@ -22,7 +22,7 @@ fn seed_refs() -> SeedRefs {
 }
 
 /// Runs the fixture into `out` and returns each member's file name and value.
-pub fn run_fixture(out: &std::path::Path) -> crate::error::Result<Vec<(String, preserves::IOValue)>> {
+pub fn run_fixture(out: &std::path::Path) -> crate::failures::Result<Vec<(String, preserves::IOValue)>> {
     let output_root = crate::local_store::ArtifactStoreRoot::open(out)?;
     let root = super::CapabilityRetentionRoot::open_bundle_state(&output_root)?;
     super::stockroom::ensure_store(&root)?;
@@ -61,12 +61,12 @@ pub fn run_fixture(out: &std::path::Path) -> crate::error::Result<Vec<(String, p
         )?;
     }
     for (name, value) in &artifacts {
-        super::parcel::write_member(&output_root, name, crate::preserves_rail::to_text(value)?)?;
+        super::parcel::write_member(&output_root, name, crate::codec::to_text(value)?)?;
     }
     Ok(artifacts)
 }
 
-fn class_value(seed: &SeedRefs) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+fn class_value(seed: &SeedRefs) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     Ok(molten_retention_core::holds::standing::class_profile_value(
         &molten_retention_core::holds::standing::ClassProfileInput {
             class_name: molten_retention_core::vocab::CLASS_PRIVATE_SECRET_REF.to_string(),
@@ -100,7 +100,7 @@ fn evaluation(
     root: &super::CapabilityRetentionRoot,
     seed: &SeedRefs,
     action: &str,
-) -> crate::error::Result<molten_retention_core::holds::judge::Evaluation> {
+) -> crate::failures::Result<molten_retention_core::holds::judge::Evaluation> {
     super::entry::holding::evaluate_with_root(super::entry::holding::EvaluationInput {
         root,
         object_ref: &seed.object_ref,

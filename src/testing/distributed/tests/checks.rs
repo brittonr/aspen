@@ -4,7 +4,7 @@ use super::*;
 fn generated_case_promotion_requires_budget_traceability_and_zero_retry() {
     // r[verify molten.testing.distributed_simulation.generated_case_promotion_budget]
     let promotion = evaluate_generated_case_promotion(&promotion_input()).expect("promotion");
-    let rendered = crate::preserves_rail::to_text(&promotion.value).expect("render promotion");
+    let rendered = crate::codec::to_text(&promotion.value).expect("render promotion");
 
     assert_eq!(promotion.decision, PASS_DECISION);
     assert!(promotion.diagnostics.is_empty());
@@ -198,8 +198,8 @@ fn ci_matrix_declares_profiles_and_metadata() {
     let matrix = build_ci_matrix(default_ci_profiles()).expect("matrix");
     let configured_protocol = configured_profile(PROFILE_PROTOCOL);
     let protocol_metadata = metadata_from_profile(&configured_protocol);
-    let rendered = crate::preserves_rail::to_text(&matrix.value).expect("render matrix");
-    let rendered_metadata = crate::preserves_rail::to_text(&protocol_metadata.value).expect("render metadata");
+    let rendered = crate::codec::to_text(&matrix.value).expect("render matrix");
+    let rendered_metadata = crate::codec::to_text(&protocol_metadata.value).expect("render metadata");
 
     assert_eq!(matrix.decision, PASS_DECISION);
     assert_eq!(matrix.profiles.len(), REQUIRED_DISTRIBUTED_PROFILE_COUNT);

@@ -2,7 +2,7 @@ pub(super) fn authenticate(
     claim: &crate::world_head::CanonicalWorldHeadClaim,
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
-) -> crate::error::Result<crate::world_head::WorldHeadAuthenticationResult> {
+) -> crate::failures::Result<crate::world_head::WorldHeadAuthenticationResult> {
     let role = match trust.role.as_str() {
         "maintainer" => molten_core::world_head::WorldHeadSignerRole::Maintainer,
         "recovery" => molten_core::world_head::WorldHeadSignerRole::Recovery,
@@ -11,7 +11,7 @@ pub(super) fn authenticate(
     let currentness_ref = artifact_auth_core::ArtifactRef {
         profile: "molten-world-head-operator-trust-v1".into(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.into(),
-        digest_hex: crate::preserves_rail::content_ref_hex(&trust.identity()?)?.to_owned(),
+        digest_hex: crate::codec::content_ref_hex(&trust.identity()?)?.to_owned(),
     };
     let policy = artifact_auth_core::AuthenticationPolicy {
         schema: artifact_auth_core::POLICY_SCHEMA_V1.into(),

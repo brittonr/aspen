@@ -80,7 +80,7 @@ pub(super) fn assert_transition_denies(from_state: State, to_state: State) {
     assert!(contains_diagnostic(&receipt, &expected));
 }
 
-pub(super) fn assert_error_contains(error: crate::error::ServiceFsmError, expected: &str) {
+pub(super) fn assert_error_contains(error: crate::denial::ServiceFsmError, expected: &str) {
     assert!(error.to_string().contains(expected), "expected error to contain {expected:?}, got {error}");
 }
 

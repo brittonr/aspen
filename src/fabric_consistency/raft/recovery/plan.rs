@@ -20,16 +20,16 @@ pub(in super::super) fn compaction_base_value(
     commit_index: u64,
 ) -> preserves::IOValue {
     let vote = voted_for.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |voter| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(voter)]),
+        || crate::codec::record("none", Vec::new()),
+        |voter| crate::codec::record("some", vec![crate::codec::string(voter)]),
     );
-    crate::preserves_rail::record(COMPACTION_BASE_RECORD, vec![
-        crate::preserves_rail::string(&snapshot.snapshot_ref),
-        crate::preserves_rail::u64_value(snapshot.last_included_index),
-        crate::preserves_rail::u64_value(term),
+    crate::codec::record(COMPACTION_BASE_RECORD, vec![
+        crate::codec::string(&snapshot.snapshot_ref),
+        crate::codec::u64_value(snapshot.last_included_index),
+        crate::codec::u64_value(term),
         vote,
-        crate::preserves_rail::u64_value(entries.len() as u64),
-        crate::preserves_rail::u64_value(commit_index),
+        crate::codec::u64_value(entries.len() as u64),
+        crate::codec::u64_value(commit_index),
     ])
 }
 
@@ -46,16 +46,18 @@ pub fn plan_replica(
     durable_records: &[crate::fabric_durability::LogRecord],
     snapshot_bytes: Option<&[u8]>,
     snapshot_covered_sequence: Option<u64>,
-) -> crate::error::Result<ReplicaPlan> {
+) -> crate::failures::Result<ReplicaPlan> {
     let mut state = reset_state(&start_plan.state)?;
     let snapshot = snapshot_bytes.map(parse_snapshot).transpose()?;
     if snapshot.is_none() && snapshot_covered_sequence.is_some() {
-        return Err(crate::error::Failure::invalid_harness("snapshot coverage requires a snapshot"));
+        return Err(crate::failures::Failure::invalid_harness("snapshot coverage requires a snapshot"));
     }
     let (durable_commit_index, durable_record_refs) =
         replay_durable_records(&mut state, durable_records, snapshot, snapshot_covered_sequence)?;
     if durable_commit_index > support_last_log_index(&state) {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery commit boundary exceeds durable log"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft recovery commit boundary exceeds durable log",
+        ));
     }
     state.commit_index = durable_commit_index;
     let replay_start = state.snapshot.as_ref().map_or(INITIAL_COMMIT_INDEX, |snapshot| snapshot.last_included_index);
@@ -90,14 +92,14 @@ pub(super) fn replay_durable_records(
     durable_records: &[crate::fabric_durability::LogRecord],
     snapshot: Option<ReplicaSnapshot>,
     snapshot_covered_sequence: Option<u64>,
-) -> crate::error::Result<(u64, Vec<String>)> {
+) -> crate::failures::Result<(u64, Vec<String>)> {
     // r[impl molten.consensus.durable_log_compaction]
     // Records before the first retained one exist only if compaction removed them after a durable
     // snapshot covered them; that snapshot's compaction base must then open the retained records.
     let first_sequence = durable_records.first().map_or(0, |record| record.sequence);
     let is_compacted = first_sequence > 0;
     if is_compacted && !snapshot_covered_sequence.is_some_and(|covered| covered.saturating_add(1) >= first_sequence) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft recovery durable records begin after records no snapshot covers",
         ));
     }
@@ -117,13 +119,13 @@ pub(super) fn replay_durable_records(
     };
     for record in durable_records {
         validate_record_sequence(record, &mut expected_sequence)?;
-        let decoded = crate::preserves_rail::strict_canonical_decode(&record.value)?;
+        let decoded = crate::codec::strict_canonical_decode(&record.value)?;
         let value = &decoded.value;
         if is_base_required
             && record.sequence == first_sequence
             && value.collect_simple_record(COMPACTION_BASE_RECORD, Some(COMPACTION_BASE_ARITY)).is_none()
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft recovery compacted records do not begin with their compaction base",
             ));
         }
@@ -152,16 +154,18 @@ pub(super) fn replay_durable_records(
         durable_record_refs.push(record.value_ref.clone());
     }
     if !is_coverage_seen {
-        return Err(crate::error::Failure::invalid_harness("snapshot coverage exceeds durable records"));
+        return Err(crate::failures::Failure::invalid_harness("snapshot coverage exceeds durable records"));
     }
     if !base_replay.is_required_complete {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery requires a complete compaction base"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft recovery requires a complete compaction base",
+        ));
     }
     Ok((durable_commit_index, durable_record_refs))
 }
 
-pub(super) fn reset_state(initial: &ReplicaState) -> crate::error::Result<ReplicaState> {
-    crate::preserves_rail::validate_content_ref(&initial.profile.group_binding_ref)?;
+pub(super) fn reset_state(initial: &ReplicaState) -> crate::failures::Result<ReplicaState> {
+    crate::codec::validate_content_ref(&initial.profile.group_binding_ref)?;
     let mut state = initial.clone();
     state.role = ReplicaRole::Follower;
     state.lifecycle = ReplicaLifecycle::Running;
@@ -190,10 +194,10 @@ pub(super) fn apply_log_mutation(
     durable_commit_index: u64,
     truncate_from: Option<u64>,
     entries: Vec<ReplicatedEntry>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(truncate_from) = truncate_from {
         if truncate_from <= durable_commit_index {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft recovery attempted to truncate committed state",
             ));
         }
@@ -201,35 +205,35 @@ pub(super) fn apply_log_mutation(
     }
     let mut expected_index = support_last_log_index(state)
         .checked_add(NEXT_LOG_INDEX_STEP)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft recovery log index overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft recovery log index overflow"))?;
     for entry in entries {
         if entry.index != expected_index || entry.term == INITIAL_TERM {
-            return Err(crate::error::Failure::invalid_harness("live Raft recovery log entries are noncontiguous"));
+            return Err(crate::failures::Failure::invalid_harness("live Raft recovery log entries are noncontiguous"));
         }
         for reference in [&entry.request_ref, &entry.command_ref, &entry.command_schema_ref] {
-            crate::preserves_rail::validate_content_ref(reference)?;
+            crate::codec::validate_content_ref(reference)?;
         }
         expected_index = expected_index
             .checked_add(NEXT_LOG_INDEX_STEP)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft recovery log index overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft recovery log index overflow"))?;
         state.log.push(entry);
     }
     if state.log.len() > state.profile.max_log_entries {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery exceeds the admitted log bound"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft recovery exceeds the admitted log bound"));
     }
     Ok(())
 }
 
 pub(super) fn parse_entries(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<Vec<ReplicatedEntry>> {
+) -> crate::failures::Result<Vec<ReplicatedEntry>> {
     let sequence = value
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("recovered Raft entries must be a sequence"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("recovered Raft entries must be a sequence"))?;
     sequence.as_ref().as_slice().iter().map(canonical::parse_entry).collect()
 }
 
-pub(super) fn optional_u64(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Option<u64>> {
+pub(super) fn optional_u64(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Option<u64>> {
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -237,7 +241,7 @@ pub(super) fn optional_u64(value: &preserves::Value<preserves::IOValue>) -> crat
     Ok(Some(canonical::required_u64(&fields[0], "optional recovered index")?))
 }
 
-pub(super) fn optional_string(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Option<String>> {
+pub(super) fn optional_string(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Option<String>> {
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -245,8 +249,8 @@ pub(super) fn optional_string(value: &preserves::Value<preserves::IOValue>) -> c
     Ok(Some(canonical::required_string(&fields[0], "optional recovered voter")?))
 }
 
-pub(in super::super) fn parse_snapshot(bytes: &[u8]) -> crate::error::Result<ReplicaSnapshot> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
+pub(in super::super) fn parse_snapshot(bytes: &[u8]) -> crate::failures::Result<ReplicaSnapshot> {
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = canonical::required_record(&decoded.value, "raft-replica-snapshot-v1", SNAPSHOT_ARITY)?;
     let snapshot = ReplicaSnapshot {
         snapshot_ref: canonical::required_string(&fields[0], "recovered snapshot ref")?,
@@ -260,25 +264,25 @@ pub(in super::super) fn parse_snapshot(bytes: &[u8]) -> crate::error::Result<Rep
         completed_requests: parse_completed_requests(&fields[8])?,
     };
     if snapshot.snapshot_ref != snapshot_ref(&snapshot)? {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovered snapshot identity mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft recovered snapshot identity mismatch"));
     }
     Ok(snapshot)
 }
 
 pub(super) fn parse_completed_requests(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<std::collections::BTreeMap<String, u64>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, u64>> {
     let sequence = value
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("recovered completed requests must be a sequence"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("recovered completed requests must be a sequence"))?;
     let mut completed = std::collections::BTreeMap::new();
     for value in sequence.as_ref().as_slice() {
         let fields = canonical::required_record(value, "completed-request", COMPLETED_REQUEST_ARITY)?;
         let request_ref = canonical::required_string(&fields[0], "recovered completed request ref")?;
         let index = canonical::required_u64(&fields[1], "recovered completed request index")?;
-        crate::preserves_rail::validate_content_ref(&request_ref)?;
+        crate::codec::validate_content_ref(&request_ref)?;
         if completed.insert(request_ref, index).is_some() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered snapshot contains duplicate completed request",
             ));
         }

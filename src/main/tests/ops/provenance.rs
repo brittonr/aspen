@@ -79,9 +79,9 @@ fn build_remote_envelope(dir: &Path) -> PathBuf {
     envelope_out
 }
 
-fn read_remote_envelope(path: &Path) -> molten::remote_dataspace::Envelope {
+fn read_remote_envelope(path: &Path) -> molten::meshspace::Envelope {
     let value = read_preserves_file(path).expect("read remote envelope");
-    molten::remote_dataspace::parse_envelope(&value).expect("parse remote envelope")
+    molten::meshspace::parse_envelope(&value).expect("parse remote envelope")
 }
 
 fn publish_and_deliver_remote_envelope(dir: &Path, envelope_out: &Path, envelope_ref: String) {
@@ -124,7 +124,7 @@ fn gate_remote_two_peer(dir: &Path) {
     })
     .expect("remote gate");
     let gate = read_preserves_file(&gate_out).expect("read remote gate");
-    assert_eq!(molten::ledger::artifact_kind(&gate), "remote-dataspace-gate-receipt");
+    assert_eq!(molten::journal::artifact_kind(&gate), "remote-dataspace-gate-receipt");
     let missing = run_remote_command(RemoteCommand::Gate {
         delivery_log: out.join("delivery-log.preserves"),
         admission_receipts: Vec::new(),

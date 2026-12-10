@@ -188,7 +188,7 @@ pub fn validate_external_digest_mapping(
     input: &ExternalDigestMappingInput<'_>,
 ) -> Result<ExternalDigestMappingReceipt> {
     validate_external_digest_algorithm(input.algorithm)?;
-    crate::preserves_rail::validate_content_ref(input.expected_content_ref)?;
+    crate::codec::validate_content_ref(input.expected_content_ref)?;
     validate_traversal_refs(input.evidence_refs, "external digest mapping evidence ref")?;
     let actual_content_ref = content_ref_from_bytes(input.bytes);
     let actual_external_digest = external_digest_for(input.algorithm, input.bytes);

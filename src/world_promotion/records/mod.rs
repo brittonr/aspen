@@ -11,8 +11,8 @@ use molten_core::world_promotion::*;
 pub use persistence::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const WORLD_PROMOTION_PLAN_SCHEMA: &str = "molten.world-promotion-plan.v2";
 pub const WORLD_PROMOTION_PLAN_SCHEMA_V1: &str = "molten.world-promotion-plan.v1";
@@ -36,8 +36,8 @@ pub struct CanonicalWorldPromotionRecord {
 
 pub fn canonical_promotion_plan(plan: &WorldPromotionPlan) -> Result<CanonicalWorldPromotionRecord> {
     require_non_claims(&plan.non_claims)?;
-    canonical(crate::preserves_rail::record(PROMOTION_PLAN_RECORD, vec![
-        crate::preserves_rail::string(WORLD_PROMOTION_PLAN_SCHEMA),
+    canonical(crate::codec::record(PROMOTION_PLAN_RECORD, vec![
+        crate::codec::string(WORLD_PROMOTION_PLAN_SCHEMA),
         named("plan-ref", string(plan.plan_ref.as_str())),
         named("operation-ref", string(plan.operation_ref.as_str())),
         named("request-ref", string(plan.identity.canonical_request_ref.as_str())),
@@ -60,8 +60,8 @@ pub fn canonical_promotion_plan(plan: &WorldPromotionPlan) -> Result<CanonicalWo
 }
 
 pub fn canonical_reservation(reservation: &WorldReleaseReservation) -> Result<CanonicalWorldPromotionRecord> {
-    canonical(crate::preserves_rail::record(RESERVATION_RECORD, vec![
-        crate::preserves_rail::string(WORLD_RELEASE_RESERVATION_SCHEMA),
+    canonical(crate::codec::record(RESERVATION_RECORD, vec![
+        crate::codec::string(WORLD_RELEASE_RESERVATION_SCHEMA),
         named("reservation-ref", string(reservation.reservation_ref.as_str())),
         named("promotion-ref", string(reservation.promotion_ref.as_str())),
         named("operation-ref", string(reservation.operation_ref.as_str())),
@@ -76,9 +76,8 @@ pub fn canonical_reservation(reservation: &WorldReleaseReservation) -> Result<Ca
 }
 
 pub fn parse_reservation(bytes: &[u8]) -> Result<WorldReleaseReservation> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields =
-        crate::preserves_rail::simple_record_fields(&decoded.value, RESERVATION_RECORD, RESERVATION_FIELD_COUNT)?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, RESERVATION_RECORD, RESERVATION_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_RELEASE_RESERVATION_SCHEMA)?;
     let reservation = WorldReleaseReservation {
         reservation_ref: WorldReleaseReservationRef::new(content_ref(&fields[1], "reservation-ref")?)
@@ -116,8 +115,8 @@ fn canonical_attempt_record(
     schema: &'static str,
     record: &WorldAttemptRecord,
 ) -> Result<CanonicalWorldPromotionRecord> {
-    canonical(crate::preserves_rail::record(label, vec![
-        crate::preserves_rail::string(schema),
+    canonical(crate::codec::record(label, vec![
+        crate::codec::string(schema),
         named("reservation-ref", string(record.reservation_ref.as_str())),
         named("attempt-ref", string(record.attempt_ref.as_str())),
         named("state", string(record.state.as_str())),
@@ -129,15 +128,14 @@ fn canonical_attempt_record(
 }
 
 pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(&decoded.value, ATTEMPT_RECORD, ATTEMPT_FIELD_COUNT)?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields = crate::codec::simple_record_fields(&decoded.value, ATTEMPT_RECORD, ATTEMPT_FIELD_COUNT)?;
     require_schema(&fields[0], WORLD_RELEASE_ATTEMPT_SCHEMA)?;
     let non_claim_field = named_value(&fields[7], "non-claims")?;
-    let non_claim_values =
-        crate::preserves_rail::required_sequence_field(&non_claim_field, "world promotion non-claims")?;
+    let non_claim_values = crate::codec::required_sequence_field(&non_claim_field, "world promotion non-claims")?;
     let parsed_non_claims = non_claim_values
         .iter()
-        .map(|value| crate::preserves_rail::required_string_field(value, "world promotion non-claim"))
+        .map(|value| crate::codec::required_string_field(value, "world promotion non-claim"))
         .collect::<Result<Vec<_>>>()?;
     require_non_claims(&parsed_non_claims)?;
     let record = WorldAttemptRecord {
@@ -146,7 +144,7 @@ pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
         attempt_ref: WorldReleaseAttemptRef::new(content_ref(&fields[2], "attempt-ref")?).map_err(reference_error)?,
         state: WorldReleaseState::parse(&string_field(&fields[3], "state")?)
             .ok_or_else(|| Failure::invalid_harness("unsupported world attempt state"))?,
-        observation_ref: crate::preserves_rail::optional_content_ref_string(
+        observation_ref: crate::codec::optional_content_ref_string(
             &named_value(&fields[4], "observation-ref")?,
             "world attempt observation ref",
         )?
@@ -165,9 +163,9 @@ pub fn parse_attempt(bytes: &[u8]) -> Result<WorldAttemptRecord> {
 }
 
 fn canonical(value: IOValue) -> Result<CanonicalWorldPromotionRecord> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalWorldPromotionRecord {
-        record_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        record_ref: crate::codec::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
@@ -182,7 +180,7 @@ fn require_non_claims(non_claims: &[String]) -> Result<()> {
 }
 
 fn require_schema(value: &preserves::Value<IOValue>, expected: &str) -> Result<()> {
-    let actual = crate::preserves_rail::required_string_field(value, "world promotion schema")?;
+    let actual = crate::codec::required_string_field(value, "world promotion schema")?;
     if actual == expected {
         Ok(())
     } else {
@@ -191,11 +189,11 @@ fn require_schema(value: &preserves::Value<IOValue>, expected: &str) -> Result<(
 }
 
 fn content_ref(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
-    crate::preserves_rail::required_content_ref_string(&named_value(value, label)?, label)
+    crate::codec::required_content_ref_string(&named_value(value, label)?, label)
 }
 
 fn string_field(value: &preserves::Value<IOValue>, label: &str) -> Result<String> {
-    crate::preserves_rail::required_string_field(&named_value(value, label)?, label)
+    crate::codec::required_string_field(&named_value(value, label)?, label)
 }
 
 fn u64_field(value: &preserves::Value<IOValue>, label: &str) -> Result<u64> {
@@ -224,29 +222,29 @@ fn named_value(value: &preserves::Value<IOValue>, label: &str) -> Result<preserv
 }
 
 fn named(label: &'static str, value: IOValue) -> IOValue {
-    crate::preserves_rail::record(label, vec![value])
+    crate::codec::record(label, vec![value])
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn boolean(value: bool) -> IOValue {
-    crate::preserves_rail::record(if value { "true" } else { "false" }, Vec::new())
+    crate::codec::record(if value { "true" } else { "false" }, Vec::new())
 }
 
 fn optional(value: Option<&str>) -> IOValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![string(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![string(value)]),
     )
 }
 

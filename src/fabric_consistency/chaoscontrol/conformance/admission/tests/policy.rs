@@ -60,15 +60,13 @@ pub(super) fn operations() -> Vec<super::ExpectedOperation> {
     (1..=2)
         .map(|index| {
             let command =
-                crate::preserves_rail::record("consumer-control-command", vec![crate::preserves_rail::string(
-                    index.to_string(),
-                )]);
+                crate::codec::record("consumer-control-command", vec![crate::codec::string(index.to_string())]);
             super::ExpectedOperation {
                 client_session: "control-client".into(),
                 sequence: index,
                 operation_ref: super::operation_ref("control-client", index).unwrap(),
                 command_index: index,
-                command_ref: crate::preserves_rail::canonical_hash(&command).unwrap(),
+                command_ref: crate::codec::canonical_hash(&command).unwrap(),
                 command_bytes: crate::codec::canonical_bytes(&command).unwrap(),
                 application_state_ref: id(&format!("state-{index}")),
                 boundary_ref: id(&format!("boundary-{index}")),

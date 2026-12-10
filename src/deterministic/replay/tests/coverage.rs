@@ -82,7 +82,7 @@ fn hegel_replay_identity_scheduler_trace_and_snapshot_properties(tc: TestCase) {
         readable_assertion_refs: vec![admitted_ref],
         redacted_assertion_refs: vec![redacted_ref],
     };
-    let snapshot = crate::runtime::evaluate_snapshot_authority(&snapshot_state);
+    let snapshot = crate::engine::evaluate_snapshot_authority(&snapshot_state);
     assert!(snapshot.is_allowed);
     assert_eq!(snapshot.receipt.decision, PredicateDecision::Pass);
 }

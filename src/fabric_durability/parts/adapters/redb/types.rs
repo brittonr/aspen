@@ -59,7 +59,7 @@ impl RedbDurableStateAdapter {
         root: crate::local_store::DurableStoreRoot,
         profile: DurableProfile,
         descriptor: DurableNamespaceDescriptor,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_live_descriptor(&profile, &descriptor)?;
         Self::open_root_with(root, profile, descriptor, DatabaseSource::File, PublicationSource::Linux)
     }
@@ -68,9 +68,9 @@ impl RedbDurableStateAdapter {
 pub(super) fn validate_live_descriptor(
     profile: &DurableProfile,
     descriptor: &DurableNamespaceDescriptor,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if profile.profile.adapter_kind != DurableAdapterKind::LiveRedb {
-        return Err(crate::error::Failure::invalid_harness("Redb durability adapter requires a live Redb profile"));
+        return Err(crate::failures::Failure::invalid_harness("Redb durability adapter requires a live Redb profile"));
     }
     validate_namespace_descriptor(&profile.profile, descriptor)
         .map_err(|issues| adapter_validation_error("namespace", &issues))

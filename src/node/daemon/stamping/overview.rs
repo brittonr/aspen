@@ -1,6 +1,6 @@
 //! Receipt summaries: dispatch by schema, runtime, import, access, and flow.
 
-pub fn summary(value: &preserves::IOValue) -> crate::error::Result<String> {
+pub fn summary(value: &preserves::IOValue) -> crate::failures::Result<String> {
     if let Some(summary) = runtime_summary(value)? {
         return Ok(summary);
     }
@@ -34,19 +34,19 @@ pub fn summary(value: &preserves::IOValue) -> crate::error::Result<String> {
     if let Some(summary) = super::phrasing::control_summary(value)? {
         return Ok(summary);
     }
-    let protocol_summary = crate::preserves_rail::packed_from_iovalue(value)
-        .and_then(|packed| crate::protocol_session::protocol_summary(&packed));
+    let protocol_summary =
+        crate::codec::packed_from_iovalue(value).and_then(|packed| crate::conversation::protocol_summary(&packed));
     if let Ok(summary) = protocol_summary {
         return Ok(summary);
     }
-    if let Ok(summary) = crate::provenance::summary(value) {
+    if let Ok(summary) = crate::lineage_meta::summary(value) {
         return Ok(summary);
     }
-    Err(crate::error::Failure::invalid_harness("unsupported node daemon artifact for show"))
+    Err(crate::failures::Failure::invalid_harness("unsupported node daemon artifact for show"))
 }
 
-fn runtime_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
-    if let Ok(config) = crate::node_runtime::parse_node_config(value) {
+fn runtime_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
+    if let Ok(config) = crate::kernel::parse_node_config(value) {
         return Ok(Some(format!(
             "node config ref={} identity={} adapters={}",
             config.config_ref,
@@ -54,7 +54,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::error::Result<Option<St
             config.adapters.len()
         )));
     }
-    if let Ok(startup) = crate::node_runtime::parse_node_startup_receipt(value) {
+    if let Ok(startup) = crate::kernel::parse_node_startup_receipt(value) {
         return Ok(Some(format!(
             "node startup decision={} receipt={} adapters={}",
             startup.decision,
@@ -62,7 +62,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::error::Result<Option<St
             startup.adapters.len()
         )));
     }
-    if let Ok(control) = crate::node_runtime::parse_control_receipt(value) {
+    if let Ok(control) = crate::kernel::parse_control_receipt(value) {
         return Ok(Some(format!(
             "node control decision={} receipt={} request={}",
             control.decision, control.receipt_ref, control.request_ref
@@ -77,7 +77,7 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::error::Result<Option<St
     if let Some(fields) = value.collect_simple_record("node-control-ingress-receipt-v1", Some(15)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
             "node control ingress receipt",
         )?;
         return Ok(Some(format!(
@@ -91,14 +91,14 @@ fn runtime_summary(value: &preserves::IOValue) -> crate::error::Result<Option<St
     Ok(None)
 }
 
-fn import_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+fn import_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value
         .collect_simple_record("node-control-live-ticket-import-receipt-v1", Some(15))
         .or_else(|| value.collect_simple_record("node-control-live-ticket-import-receipt-v1", Some(13)))
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_TICKET_IMPORT_RECEIPT_SCHEMA,
             "node control live ticket import receipt",
         )?;
         return Ok(Some(format!(
@@ -111,7 +111,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::error::Result<Option<Str
     if let Some(fields) = value.collect_simple_record("node-control-authority-grant-import-receipt-v1", Some(13)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_AUTHORITY_GRANT_IMPORT_RECEIPT_SCHEMA,
             "node control authority grant import receipt",
         )?;
         return Ok(Some(format!(
@@ -124,7 +124,7 @@ fn import_summary(value: &preserves::IOValue) -> crate::error::Result<Option<Str
     Ok(None)
 }
 
-fn access_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+fn access_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Ok(ticket) = super::issuance::parse_control_live_ticket(value) {
         return Ok(Some(format!(
             "node control live ticket ref={} node={} topic={} endpoint={}",
@@ -149,7 +149,7 @@ fn access_summary(value: &preserves::IOValue) -> crate::error::Result<Option<Str
     if let Some(fields) = value.collect_simple_record("node-control-authority-receipt-v1", Some(10)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_AUTHORITY_RECEIPT_SCHEMA,
             "node control authority receipt",
         )?;
         return Ok(Some(format!(
@@ -163,14 +163,14 @@ fn access_summary(value: &preserves::IOValue) -> crate::error::Result<Option<Str
     Ok(None)
 }
 
-fn flow_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+fn flow_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value
         .collect_simple_record("node-control-live-listener-receipt-v1", Some(16))
         .or_else(|| value.collect_simple_record("node-control-live-listener-receipt-v1", Some(14)))
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_LISTENER_RECEIPT_SCHEMA,
             "node control live listener receipt",
         )?;
         return Ok(Some(format!(
@@ -184,7 +184,7 @@ fn flow_summary(value: &preserves::IOValue) -> crate::error::Result<Option<Strin
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-receipt-v1", Some(14)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_RECEIPT_SCHEMA,
             "node control live workflow receipt",
         )?;
         return Ok(Some(format!(

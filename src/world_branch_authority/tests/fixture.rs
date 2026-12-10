@@ -10,7 +10,7 @@ use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_promotion::*;
 
 use super::*;
-use crate::error::Result;
+use crate::failures::Result;
 
 pub(super) const POLICY_GENERATION: u64 = 1;
 pub(super) const SOURCE_GENERATION: u64 = 9;

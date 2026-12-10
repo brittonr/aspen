@@ -10,11 +10,11 @@ use super::fixtures::*;
 type IoValue = preserves::IOValue;
 
 fn io(value: &molten_preserves_core::model::PackedValue) -> IoValue {
-    crate::preserves_rail::iovalue_from_packed(value).expect("IOValue")
+    crate::codec::iovalue_from_packed(value).expect("IOValue")
 }
 
 fn hash(value: &IoValue) -> String {
-    crate::preserves_rail::canonical_hash(value).expect("hash")
+    crate::codec::canonical_hash(value).expect("hash")
 }
 
 const FIXTURE_REFS: [&str; 10] = [
@@ -40,7 +40,7 @@ const EVIDENCE_REFS: [&str; 3] = [
 fn fixture_trace_matches_the_pre_extraction_refs() {
     let run = super::super::minimal_plugin_fixture(&temp_dir("plugin-fixture")).expect("fixture");
     assert_eq!(run, super::super::minimal_plugin_fixture(&temp_dir("plugin-fixture")).expect("fixture"));
-    assert_eq!(run.decision, plugin::PLUGIN_DECISION_PASS);
+    assert_eq!(run.decision, extension::PLUGIN_DECISION_PASS);
     let refs = [
         run.manifest_ref.clone(),
         run.install_receipt_ref.clone(),
@@ -66,13 +66,13 @@ fn fixture_trace_matches_the_pre_extraction_refs() {
 
 fn parity_manifest(artifact_ref: &str) -> IoValue {
     let callbacks = ["init", "start", "health", "stop", "remove"].map(str::to_owned);
-    io(&plugin::plugin_manifest_value(&plugin::PluginManifestInput {
+    io(&extension::plugin_manifest_value(&extension::PluginManifestInput {
         plugin_id: "plugin:parity",
         artifact_ref,
-        abi: plugin::PLUGIN_HOST_ABI_VERSION,
+        abi: extension::PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &callbacks,
         effect_manifest_refs: &[test_ref("effect")],
-        hostcall_refs: &[plugin::storage_read_hostcall_ref()],
+        hostcall_refs: &[extension::storage_read_hostcall_ref()],
         schema_refs: &[test_ref("schema")],
         policy_refs: &[test_ref("policy")],
         resource_refs: &[test_ref("resource")],
@@ -85,11 +85,9 @@ fn parity_manifest(artifact_ref: &str) -> IoValue {
 #[test]
 fn install_checks_the_registry_and_matches_the_pre_extraction_refs() {
     let registry = temp_dir("plugin-install").join("registry");
-    let installed = crate::artifacts::install_artifact(&registry, &crate::artifacts::ArtifactInstallInput {
+    let installed = crate::objects::install_artifact(&registry, &crate::objects::ArtifactInstallInput {
         kind: "plugin-executor".to_string(),
-        payload: crate::preserves_rail::record("reviewed-plugin-executor", vec![crate::preserves_rail::string(
-            "parity",
-        )]),
+        payload: crate::codec::record("reviewed-plugin-executor", vec![crate::codec::string("parity")]),
         schema_refs: vec![test_ref("schema")],
         dependency_refs: Vec::new(),
         effect_manifest_ref: Some(test_ref("effect")),
@@ -102,12 +100,12 @@ fn install_checks_the_registry_and_matches_the_pre_extraction_refs() {
     assert_eq!(installed.artifact_ref, "blake3:0bc9d578a930301ad7e4b83ab565e480e07cf3eeb28da569a96f34033df4a125");
     let pass = super::super::install_plugin(&registry, &parity_manifest(&installed.artifact_ref)).expect("install");
     assert_eq!(pass.receipt_ref, "blake3:7f47f67ddf48f9272198965e78cdde7d514804ecd937bc763f7f3972d4da7483");
-    assert_eq!(pass.decision, plugin::PLUGIN_DECISION_PASS);
+    assert_eq!(pass.decision, extension::PLUGIN_DECISION_PASS);
     let missing = super::super::install_plugin(&registry, &parity_manifest(&test_ref("artifact"))).expect("install");
     assert_eq!(missing.receipt_ref, "blake3:2cd773c21e22eea1a5066525ecfea53c11e43d405ab5c27222ff0d0095034b92");
-    assert_eq!(missing.decision, plugin::PLUGIN_DECISION_DENY);
+    assert_eq!(missing.decision, extension::PLUGIN_DECISION_DENY);
     assert!(missing.diagnostics.iter().any(|diagnostic| diagnostic.contains("is not present in registry")));
-    let raw_path = crate::preserves_rail::parse_text(
+    let raw_path = crate::codec::parse_text(
         "<plugin-manifest-v1 \"molten.plugin.manifest.v1\" <plugin-id \"plugin:path\"> <artifact \"/usr/bin/plugin\"> \
          <abi \"molten.plugin.host-abi.v1\"> <lifecycle [\"start\"]> <effects []> <hostcalls []> <schemas []> \
          <policy []> <resource []> <supply-chain []> <checks [<check \"artifact-backed\" \"fail\">]>>",
@@ -122,7 +120,7 @@ fn checked_in_contract_and_grant_exports_validate() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("config/plugin-extension-contracts")
             .join(name);
-        crate::preserves_rail::parse_text(&std::fs::read_to_string(path).expect("read export")).expect("parse export")
+        crate::codec::parse_text(&std::fs::read_to_string(path).expect("read export")).expect("parse export")
     };
     let contract =
         super::super::parse_plugin_extension_contract(&read("storage.contract.preserves")).expect("contract");
@@ -138,31 +136,34 @@ fn ledger_catalog_and_mcp_classify_plugin_artifacts() {
     let dir = temp_dir("plugin-catalog");
     let (registry, ledger_root) = (dir.join("registry"), dir.join("ledger"));
     let manifest = parity_manifest(&test_ref("artifact"));
-    let imported = crate::ledger::import_artifact(&ledger_root, &manifest).expect("ledger import");
+    let imported = crate::journal::import_artifact(&ledger_root, &manifest).expect("ledger import");
     assert_eq!(imported.artifact_kind, "plugin-manifest");
-    let listed = crate::catalog::list(&registry, Some(&ledger_root), &crate::catalog::ListInput {
+    let listed = crate::inventory::list(&registry, Some(&ledger_root), &crate::inventory::ListInput {
         kind: Some("plugin-manifest".to_string()),
-        visibility: crate::catalog::VisibilityInput::default(),
+        visibility: crate::inventory::VisibilityInput::default(),
     })
     .expect("catalog list plugin manifest");
     assert_eq!(listed.items.len(), 1);
-    let rendered = crate::preserves_rail::to_text(&listed.value).expect("render catalog result");
+    let rendered = crate::codec::to_text(&listed.value).expect("render catalog result");
     assert!(rendered.contains("ledger-kind:plugin-manifest"));
-    let kind = crate::preserves_rail::record("kind", vec![crate::preserves_rail::string("plugin-manifest")]);
-    let request = crate::catalog_mcp::mcp_request_value("catalog.list", vec![kind]).expect("MCP request");
-    let mcp = crate::catalog_mcp::call(&registry, Some(&ledger_root), &request).expect("MCP list plugin manifest");
-    assert_eq!(mcp.decision, plugin::PLUGIN_DECISION_PASS);
-    assert!(crate::preserves_rail::to_text(&mcp.response_value).expect("render MCP").contains("plugin-manifest"));
-    let contract = storage_contract(plugin::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
-    assert_eq!(crate::ledger::artifact_kind(&io(&contract.value)), "plugin-extension-contract");
+    let kind = crate::codec::record("kind", vec![crate::codec::string("plugin-manifest")]);
+    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![kind]).expect("MCP request");
+    let mcp = crate::inventory_api::call(&registry, Some(&ledger_root), &request).expect("MCP list plugin manifest");
+    assert_eq!(mcp.decision, extension::PLUGIN_DECISION_PASS);
+    assert!(crate::codec::to_text(&mcp.response_value).expect("render MCP").contains("plugin-manifest"));
+    let contract = storage_contract(extension::PLUGIN_PROFILE_PRODUCTION, "1.0.0");
+    assert_eq!(crate::journal::artifact_kind(&io(&contract.value)), "plugin-extension-contract");
     let receipt = io(&grant_hostcall_value(
         &manifest_value_with_refs(core::slice::from_ref(&contract.contract_ref)),
         &contract,
     ));
     let parsed = super::super::parse_plugin_hostcall_receipt(&receipt).expect("hostcall receipt");
-    assert_eq!(parsed.decision, plugin::PLUGIN_DECISION_PASS);
+    assert_eq!(parsed.decision, extension::PLUGIN_DECISION_PASS);
     assert!(super::super::plugin_summary(&receipt).expect("summary").contains("plugin hostcall receipt"));
-    assert_eq!(super::super::classify_plugin_reference_value(&receipt), plugin::PluginReferenceRole::OtherArtifact);
+    assert_eq!(
+        super::super::classify_plugin_reference_value(&receipt),
+        extension::PluginReferenceRole::OtherArtifact
+    );
 }
 
 #[hegel::test(test_cases = 16)]
@@ -173,13 +174,13 @@ fn manifest_refs_survive_text_and_permission_needs_authority(tc: hegel::TestCase
         .take(usize::try_from(callback_count).expect("bounded callback count"))
         .map(|value| (*value).to_string())
         .collect::<Vec<_>>();
-    let value = plugin::plugin_manifest_value(&plugin::PluginManifestInput {
+    let value = extension::plugin_manifest_value(&extension::PluginManifestInput {
         plugin_id: "plugin:property",
         artifact_ref: &test_ref("artifact-property"),
-        abi: plugin::PLUGIN_HOST_ABI_VERSION,
+        abi: extension::PLUGIN_HOST_ABI_VERSION,
         lifecycle_callbacks: &callbacks,
         effect_manifest_refs: &[test_ref("effect")],
-        hostcall_refs: &[plugin::storage_read_hostcall_ref()],
+        hostcall_refs: &[extension::storage_read_hostcall_ref()],
         schema_refs: &[test_ref("schema")],
         policy_refs: &[test_ref("policy")],
         resource_refs: &[test_ref("resource")],
@@ -187,10 +188,10 @@ fn manifest_refs_survive_text_and_permission_needs_authority(tc: hegel::TestCase
         extension_contract_refs: &[],
     })
     .expect("manifest");
-    let rendered = crate::preserves_rail::to_text(&io(&value)).expect("render manifest");
-    let reparsed = crate::preserves_rail::parse_text(&rendered).expect("parse rendered manifest");
+    let rendered = crate::codec::to_text(&io(&value)).expect("render manifest");
+    let reparsed = crate::codec::parse_text(&rendered).expect("parse rendered manifest");
     assert_eq!(molten_preserves_core::build::canonical_hash(&value), hash(&reparsed));
-    let permission = plugin::plugin_permission_receipt_value(&plugin::PermissionReviewInput {
+    let permission = extension::plugin_permission_receipt_value(&extension::PermissionReviewInput {
         manifest_value: &value,
         authority_refs: &[],
         policy_refs: &[test_ref("policy")],
@@ -200,5 +201,5 @@ fn manifest_refs_survive_text_and_permission_needs_authority(tc: hegel::TestCase
     })
     .expect("permission receipt");
     let parsed = super::super::parse_plugin_permission_receipt(&io(&permission)).expect("parse permission");
-    assert_eq!(parsed.decision, plugin::PLUGIN_DECISION_DENY);
+    assert_eq!(parsed.decision, extension::PLUGIN_DECISION_DENY);
 }

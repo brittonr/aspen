@@ -46,8 +46,8 @@ pub(super) struct AppliedCommands {
 }
 
 impl AppliedCommands {
-    fn state_ref(&self) -> crate::error::Result<String> {
-        crate::preserves_rail::canonical_hash(&application_state_value(&self.request_refs))
+    fn state_ref(&self) -> crate::failures::Result<String> {
+        crate::codec::canonical_hash(&application_state_value(&self.request_refs))
     }
 }
 
@@ -55,14 +55,17 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for AppliedCommands 
     fn restore_snapshot(
         &mut self,
         _snapshot: &crate::fabric_consistency::raft::SnapshotRestore,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         // The qualification run never snapshots; a restore is outside its admitted history.
         Err(crate::capability_qualification::invalid(
             "qualification live Raft application admits no snapshot restore",
         ))
     }
 
-    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(
+        &mut self,
+        batch: &crate::fabric_consistency::raft::CommittedBatch,
+    ) -> crate::failures::Result<String> {
         self.request_refs
             .extend(batch.commands.iter().map(|committed| committed.command.request_ref.clone()));
         self.state_ref()
@@ -70,22 +73,22 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for AppliedCommands 
 }
 
 pub(super) fn application_state_value(request_refs: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::record("qualification-live-raft-application-state-v1", vec![
-        crate::preserves_rail::sequence(request_refs.iter().map(crate::preserves_rail::string).collect()),
-    ])
+    crate::codec::record("qualification-live-raft-application-state-v1", vec![crate::codec::sequence(
+        request_refs.iter().map(crate::codec::string).collect(),
+    )])
 }
 
 pub(super) fn committed_log_value(entries: &[crate::fabric_consistency::raft::ReplicatedEntry]) -> preserves::IOValue {
-    crate::preserves_rail::record("qualification-live-raft-committed-log-v1", vec![crate::preserves_rail::sequence(
+    crate::codec::record("qualification-live-raft-committed-log-v1", vec![crate::codec::sequence(
         entries
             .iter()
             .map(|entry| {
-                crate::preserves_rail::record("entry", vec![
-                    crate::preserves_rail::u64_value(entry.index),
-                    crate::preserves_rail::u64_value(entry.term),
-                    crate::preserves_rail::string(&entry.request_ref),
-                    crate::preserves_rail::string(&entry.command_ref),
-                    crate::preserves_rail::string(&entry.command_schema_ref),
+                crate::codec::record("entry", vec![
+                    crate::codec::u64_value(entry.index),
+                    crate::codec::u64_value(entry.term),
+                    crate::codec::string(&entry.request_ref),
+                    crate::codec::string(&entry.command_ref),
+                    crate::codec::string(&entry.command_schema_ref),
                 ])
             })
             .collect(),
@@ -117,14 +120,14 @@ struct Deadline {
 }
 
 impl Deadline {
-    fn start() -> crate::error::Result<Self> {
+    fn start() -> crate::failures::Result<Self> {
         let time = super::fixture::time_profile()?;
         Ok(Self {
             clock: crate::fabric_time::LiveClockAdapter::new(&time.profile, 0)?,
         })
     }
 
-    fn require_before(&mut self) -> crate::error::Result<()> {
+    fn require_before(&mut self) -> crate::failures::Result<()> {
         if self.clock.observe_monotonic()?.ticks >= PHASE_BOUND_NANOS {
             return Err(exceeded_bound());
         }
@@ -133,8 +136,8 @@ impl Deadline {
 }
 
 /// Peer entry: one replica process in one mode, bounded by its phase deadline.
-pub(super) fn run(node_id: &str, mode: Mode, run_directory: &std::path::Path) -> crate::error::Result<()> {
-    let runtime = tokio::runtime::Runtime::new().map_err(crate::error::Failure::from)?;
+pub(super) fn run(node_id: &str, mode: Mode, run_directory: &std::path::Path) -> crate::failures::Result<()> {
+    let runtime = tokio::runtime::Runtime::new().map_err(crate::failures::Failure::from)?;
     runtime.block_on(async {
         let mut deadline = Deadline::start()?;
         let mut node = assembly::open(node_id, mode, run_directory, &mut deadline).await?;
@@ -146,11 +149,11 @@ pub(super) fn run(node_id: &str, mode: Mode, run_directory: &std::path::Path) ->
     })
 }
 
-fn exceeded_bound() -> crate::error::Failure {
+fn exceeded_bound() -> crate::failures::Failure {
     crate::capability_qualification::invalid("live Raft replica exceeded its bounded phase")
 }
 
-fn node_receipt(node: &Node) -> crate::error::Result<super::receipt::Replica> {
+fn node_receipt(node: &Node) -> crate::failures::Result<super::receipt::Replica> {
     let state = node.service.state();
     // The committed commands, without leader no-ops: every replica commits the same commands, while
     // whether a re-elected leader's no-op has committed yet depends on when the receipt is taken.
@@ -186,7 +189,7 @@ fn node_receipt(node: &Node) -> crate::error::Result<super::receipt::Replica> {
         term: state.current_term,
         commit_index: state.commit_index,
         last_applied: state.last_applied,
-        committed_log_ref: crate::preserves_rail::canonical_hash(&committed_log_value(&committed))?,
+        committed_log_ref: crate::codec::canonical_hash(&committed_log_value(&committed))?,
         applied_request_refs: handler.request_refs.clone(),
         application_state_ref: handler.state_ref()?,
         group_binding_ref: state.profile.group_binding_ref.clone(),
@@ -204,7 +207,7 @@ fn is_recovering(node: &Node) -> bool {
     matches!(node.service.state().rejoin, crate::fabric_consistency::raft::ReplicaRejoin::Recovering(_))
 }
 
-async fn election_timeout(node: &mut Node) -> crate::error::Result<()> {
+async fn election_timeout(node: &mut Node) -> crate::failures::Result<()> {
     let timer_ref = node.service.state().active_election_timer_ref.clone();
     require_applied(
         node.service
@@ -213,7 +216,7 @@ async fn election_timeout(node: &mut Node) -> crate::error::Result<()> {
     )
 }
 
-async fn poll_event(node: &mut Node) -> crate::error::Result<Option<crate::fabric_consistency::raft::ReplicaEvent>> {
+async fn poll_event(node: &mut Node) -> crate::failures::Result<Option<crate::fabric_consistency::raft::ReplicaEvent>> {
     let ingress = node
         .ingress
         .as_mut()
@@ -224,7 +227,7 @@ async fn poll_event(node: &mut Node) -> crate::error::Result<Option<crate::fabri
     }
 }
 
-fn require_applied(outcome: crate::fabric_consistency::raft::ReplicaExecutionOutcome) -> crate::error::Result<()> {
+fn require_applied(outcome: crate::fabric_consistency::raft::ReplicaExecutionOutcome) -> crate::failures::Result<()> {
     match outcome {
         crate::fabric_consistency::raft::ReplicaExecutionOutcome::Applied(_) => Ok(()),
         crate::fabric_consistency::raft::ReplicaExecutionOutcome::Denied { diagnostic, .. } => {
@@ -240,11 +243,11 @@ fn require_applied(outcome: crate::fabric_consistency::raft::ReplicaExecutionOut
     }
 }
 
-fn publish(run_directory: &std::path::Path, node_id: &str, phase: &'static str) -> crate::error::Result<()> {
+fn publish(run_directory: &std::path::Path, node_id: &str, phase: &'static str) -> crate::failures::Result<()> {
     publish_file(&super::receipt::node_file(run_directory, node_id, phase), phase)
 }
 
-fn publish_file(path: &std::path::Path, label: &str) -> crate::error::Result<()> {
+fn publish_file(path: &std::path::Path, label: &str) -> crate::failures::Result<()> {
     if path.is_file() {
         return Ok(());
     }
@@ -252,7 +255,7 @@ fn publish_file(path: &std::path::Path, label: &str) -> crate::error::Result<()>
 }
 
 /// Bounded asynchronous wait for a producer or peer signal, then a strict read.
-async fn await_value(path: &std::path::Path, deadline: &mut Deadline) -> crate::error::Result<preserves::IOValue> {
+async fn await_value(path: &std::path::Path, deadline: &mut Deadline) -> crate::failures::Result<preserves::IOValue> {
     while !path.is_file() {
         deadline.require_before()?;
         tokio::time::sleep(SIGNAL_POLL).await;

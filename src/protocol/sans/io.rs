@@ -9,20 +9,20 @@ pub use molten_protocol_session_core::sansio::model::ShellDrainInput;
 pub use molten_protocol_session_core::sansio::model::State;
 pub use molten_protocol_session_core::sansio::model::Transition;
 
-pub fn evaluate_transition(input: &Input) -> crate::error::Result<Transition> {
-    molten_protocol_session_core::sansio::evaluate_transition(input).map_err(crate::error::Failure::from_kernel)
+pub fn evaluate_transition(input: &Input) -> crate::failures::Result<Transition> {
+    molten_protocol_session_core::sansio::evaluate_transition(input).map_err(crate::failures::Failure::from_kernel)
 }
 
-pub fn drain_shell_outputs_after_gates(input: &ShellDrainInput) -> crate::error::Result<ShellDrainDecision> {
+pub fn drain_shell_outputs_after_gates(input: &ShellDrainInput) -> crate::failures::Result<ShellDrainDecision> {
     molten_protocol_session_core::sansio::drain_shell_outputs_after_gates(input)
-        .map_err(crate::error::Failure::from_kernel)
+        .map_err(crate::failures::Failure::from_kernel)
 }
 
 pub fn replay_fixture_value(
     input: &Input,
     transition: &Transition,
     shell_decision: &ShellDrainDecision,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
+) -> crate::failures::Result<molten_preserves_core::model::PackedValue> {
     molten_protocol_session_core::sansio::replay_fixture_value(input, transition, shell_decision)
-        .map_err(crate::error::Failure::from_kernel)
+        .map_err(crate::failures::Failure::from_kernel)
 }

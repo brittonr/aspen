@@ -26,9 +26,9 @@ impl ServiceExecutor {
         kind: crate::fabric::ReferenceSystemKind,
         operations: std::collections::BTreeMap<String, ReferenceServiceOperation>,
         port_profiles: &[SimulatedPortProfile],
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if operations.values().any(|operation| operation.kind() != kind) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "reference executor operation kind does not match its extension service",
             ));
         }
@@ -47,14 +47,14 @@ impl ServiceExecutor {
         operations: std::collections::BTreeMap<String, ReferenceServiceOperation>,
         port_profiles: &[SimulatedPortProfile],
         state: ReferenceServiceState,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if state.kind() != kind {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered reference executor state kind does not match its extension service",
             ));
         }
         if operations.values().any(|operation| operation.kind() != kind) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered reference executor operation kind does not match its extension service",
             ));
         }
@@ -220,12 +220,12 @@ pub fn reference_manifest_input(
     kind: crate::fabric::ReferenceSystemKind,
     implementation_ref: String,
     profiles: &[SimulatedPortProfile],
-) -> crate::error::Result<crate::system_extension::SystemExtensionManifestInput> {
+) -> crate::failures::Result<crate::system_extension::SystemExtensionManifestInput> {
     let required_classes = required_ports(kind);
     let mut required_ports = Vec::with_capacity(required_classes.len());
     for class in required_classes {
         let profile = profiles.iter().find(|profile| profile.class == class).ok_or_else(|| {
-            crate::error::Failure::invalid_harness(format!("missing {} reference port profile", class.as_str()))
+            crate::failures::Failure::invalid_harness(format!("missing {} reference port profile", class.as_str()))
         })?;
         required_ports.push(crate::fabric::FabricPortRequirement {
             port_id: profile.port_id.clone(),

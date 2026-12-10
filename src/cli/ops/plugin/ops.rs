@@ -2,11 +2,11 @@ pub(super) fn install(
     manifest: std::path::PathBuf,
     registry: std::path::PathBuf,
     out: std::path::PathBuf,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     let manifest_value = super::io::read_preserves_file(&manifest)?;
-    let receipt = molten::plugin_host::install_plugin(&registry, &manifest_value)?;
-    let receipt_value = molten::preserves_rail::iovalue_from_packed(&receipt.value)?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&receipt_value)?)?;
+    let receipt = molten::extension::install_plugin(&registry, &manifest_value)?;
+    let receipt_value = molten::codec::iovalue_from_packed(&receipt.value)?;
+    super::io::write_file(&out, &molten::codec::to_text(&receipt_value)?)?;
     println!(
         "plugin install decision={} receipt={} manifest={} out={}",
         receipt.decision,
@@ -17,10 +17,10 @@ pub(super) fn install(
     Ok(())
 }
 
-pub(super) fn run_fixture(state_root: std::path::PathBuf, out: std::path::PathBuf) -> molten::error::Result<()> {
-    let run = molten::plugin_host::minimal_plugin_fixture(&state_root)?;
-    std::fs::create_dir_all(&out).map_err(molten::error::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &molten::preserves_rail::to_text(&run.report_value)?)?;
+pub(super) fn run_fixture(state_root: std::path::PathBuf, out: std::path::PathBuf) -> molten::failures::Result<()> {
+    let run = molten::extension::minimal_plugin_fixture(&state_root)?;
+    std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
+    super::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.report_value)?)?;
     super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
     println!(
         "plugin fixture decision={} manifest={} install={} health={} removal={} out={}",
@@ -34,8 +34,8 @@ pub(super) fn run_fixture(state_root: std::path::PathBuf, out: std::path::PathBu
     Ok(())
 }
 
-pub(super) fn show(artifact: std::path::PathBuf) -> molten::error::Result<()> {
+pub(super) fn show(artifact: std::path::PathBuf) -> molten::failures::Result<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::plugin_host::plugin_summary(&value)?);
+    println!("{}", molten::extension::plugin_summary(&value)?);
     Ok(())
 }

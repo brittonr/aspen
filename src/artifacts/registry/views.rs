@@ -4,7 +4,7 @@ pub fn parse_name_view_value(value: &IoValue) -> Result<ArtifactNameView> {
     let fields = value
         .collect_simple_record("artifact-name-view-v1", Some(11))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-name-view-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::ARTIFACT_NAME_VIEW_SCHEMA, "artifact name view")?;
+    require_schema(&fields[0], crate::codec::ARTIFACT_NAME_VIEW_SCHEMA, "artifact name view")?;
     let checks = parse_checks(&fields[10])?;
     require_check(&checks, "name-view-is-not-authority", "artifact name view")?;
     let target_value = value_to_iovalue(&fields[4]);

@@ -29,7 +29,7 @@ pub(super) fn check_ref(label: &str, value: &PackedValue) {
 }
 
 /// Asserts the denial renders the shell's `Failure` text.
-pub(super) fn check_error<T: core::fmt::Debug>(label: &str, result: crate::error::Result<T>) {
+pub(super) fn check_error<T: core::fmt::Debug>(label: &str, result: crate::denial::Result<T>) {
     check(label, &result.expect_err("expected denial").shell_display());
 }
 

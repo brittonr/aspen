@@ -66,31 +66,29 @@ pub struct Arguments {
     pub name: String,
 }
 
-pub fn run(cli: Cli) -> molten::error::Result<()> {
+pub fn run(cli: Cli) -> molten::failures::Result<()> {
     match cli.command {
         Command::Create(args) => create(args),
         Command::Authorize(args) => credentials::authorize(args),
     }
 }
 
-fn create(args: Arguments) -> molten::error::Result<()> {
+fn create(args: Arguments) -> molten::failures::Result<()> {
     let actor_key = counter::selected_key(&args)?;
     let source = source::prepare(&args)?;
     let mut operator = operator::Authority::open(&args.issuer_key, &args.holder_key, &args.policy, &source.root)?;
     let policy_ref =
-        source::record(&source.root, "node-service-host-policy-v1", vec![molten::preserves_rail::string(
-            &operator.policy,
-        )])?;
+        source::record(&source.root, "node-service-host-policy-v1", vec![molten::codec::string(&operator.policy)])?;
     let elapsed_ref = source::record(&source.root, "experimental-admitted-logical-time-source-v1", vec![
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-        molten::preserves_rail::string(&policy_ref),
-        molten::preserves_rail::string(operator.issuer_did()?),
-        molten::preserves_rail::string("explicit-signed-operation-ticks-not-wall-clock"),
+        molten::codec::string(&source.validation.selected_output_validation_ref),
+        molten::codec::string(&policy_ref),
+        molten::codec::string(operator.issuer_did()?),
+        molten::codec::string("explicit-signed-operation-ticks-not-wall-clock"),
     ])?;
     if let Some(key) = actor_key {
         return counter::create(&source, &mut operator, &policy_ref, &elapsed_ref, key);
     }
-    let mut definitions = molten::harness::composition::group_definitions()?;
+    let mut definitions = molten::testbed::composition::group_definitions()?;
     definitions.group.elapsed_source_ref = elapsed_ref.clone();
     let sibling_group = molten::system_extension::RecoveryGroupDeclaration {
         group_id: "molten.composition.sibling-group".to_string(),
@@ -122,24 +120,24 @@ fn create(args: Arguments) -> molten::error::Result<()> {
     };
     let bytes = molten::node_service_host::codec::encode(&bundle)?;
     operations::publish(&source.root, &bundle)?;
-    let bundle_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
     source.root.write_new(&molten::node_state::RelativePath::parse("admission.preserves")?, &bytes)?;
     operator.publish(&source.root, &bundle_ref, &source.validation)?;
-    let receipt = molten::preserves_rail::record("experimental-service-host-cohort-authored-v1", vec![
-        molten::preserves_rail::string(&bundle_ref),
-        molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-        molten::preserves_rail::string(&source.validation.expected_startup_validation_ref),
-        molten::preserves_rail::string(&source.callback_ref),
-        molten::preserves_rail::string("not-a-runtime-test-or-production-admission"),
+    let receipt = molten::codec::record("experimental-service-host-cohort-authored-v1", vec![
+        molten::codec::string(&bundle_ref),
+        molten::codec::string(&source.validation.selected_output_validation_ref),
+        molten::codec::string(&source.validation.expected_startup_validation_ref),
+        molten::codec::string(&source.callback_ref),
+        molten::codec::string("not-a-runtime-test-or-production-admission"),
     ]);
     source.root.write_new(
         &molten::node_state::RelativePath::parse("authoring-receipt.preserves")?,
-        &molten::preserves_rail::canonical_bytes(&receipt)?,
+        &molten::codec::canonical_bytes(&receipt)?,
     )?;
-    println!("{}", molten::preserves_rail::to_text(&receipt)?);
+    println!("{}", molten::codec::to_text(&receipt)?);
     Ok(())
 }
 
-fn invalid(message: impl Into<String>) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(message)
 }

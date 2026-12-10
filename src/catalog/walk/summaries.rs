@@ -10,10 +10,10 @@ pub(super) fn collect(
     ledger_root: Option<&Path>,
     visibility: &VisibilityInput,
 ) -> Result<Vec<Summary>> {
-    let hidden = molten_catalog_upgrades_core::catalog::hidden_set(visibility);
+    let hidden = molten_catalog_upgrades_core::inventory::hidden_set(visibility);
     let mut summaries = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    for artifact in crate::artifacts::list_artifacts(registry_root, None)? {
+    for artifact in crate::objects::list_artifacts(registry_root, None)? {
         if hidden.contains(&artifact.artifact_ref) {
             continue;
         }
@@ -38,18 +38,18 @@ fn push_ledger_entries(
     visibility: &VisibilityInput,
     summaries: &mut impl crate::bounded::VecSink<Summary>,
 ) -> Result<()> {
-    for entry in crate::ledger::list_artifacts(ledger_root)? {
+    for entry in crate::journal::list_artifacts(ledger_root)? {
         if skipped.contains(&entry.artifact_ref) {
             continue;
         }
-        let value = crate::ledger::read_artifact(ledger_root, &entry.artifact_ref)?;
+        let value = crate::journal::read_artifact(ledger_root, &entry.artifact_ref)?;
         let summary = ledger_entry(registry_root, &entry.artifact_ref, value, visibility)?;
         crate::bounded::push(summaries, summary, MAX_CATALOG_ITEMS, "catalog summaries")?;
     }
     Ok(())
 }
 
-fn name_refs(artifact_ref: &str, pointers: Vec<crate::artifacts::ArtifactNamePointer>) -> Result<Vec<String>> {
+fn name_refs(artifact_ref: &str, pointers: Vec<crate::objects::ArtifactNamePointer>) -> Result<Vec<String>> {
     let mut name_refs = Vec::new();
     for pointer in pointers.into_iter().filter(|pointer| pointer.artifact_ref == artifact_ref) {
         crate::bounded::push(&mut name_refs, pointer.pointer_ref, MAX_CATALOG_REFS, "catalog name refs")?;
@@ -61,17 +61,17 @@ fn name_refs(artifact_ref: &str, pointers: Vec<crate::artifacts::ArtifactNamePoi
 pub(super) fn registry_entry(
     registry_root: &Path,
     ledger_root: Option<&Path>,
-    artifact: crate::artifacts::ArtifactRecord,
+    artifact: crate::objects::ArtifactRecord,
     visibility: &VisibilityInput,
 ) -> Result<Summary> {
     let payload_ref = match &artifact.payload {
-        crate::artifacts::ArtifactPayloadRef::Inline { value_ref, .. } => value_ref.clone(),
-        crate::artifacts::ArtifactPayloadRef::ContentRef { manifest_ref, .. } => manifest_ref.clone(),
+        crate::objects::ArtifactPayloadRef::Inline { value_ref, .. } => value_ref.clone(),
+        crate::objects::ArtifactPayloadRef::ContentRef { manifest_ref, .. } => manifest_ref.clone(),
     };
-    let name_refs = name_refs(&artifact.artifact_ref, crate::artifacts::list_name_pointers(registry_root)?)?;
+    let name_refs = name_refs(&artifact.artifact_ref, crate::objects::list_name_pointers(registry_root)?)?;
     let dependent_refs = super::reach::direct_dependents(registry_root, &artifact.artifact_ref)?;
     let classifications = registry_classifications(registry_root, ledger_root, &artifact)?;
-    let value = molten_catalog_upgrades_core::catalog::summary_value(&SummaryValueInput {
+    let value = molten_catalog_upgrades_core::inventory::summary_value(&SummaryValueInput {
         artifact_ref: &artifact.artifact_ref,
         artifact_kind: &artifact.kind,
         payload_ref: &payload_ref,
@@ -106,21 +106,21 @@ pub(super) fn registry_entry(
 fn registry_classifications(
     registry_root: &Path,
     ledger_root: Option<&Path>,
-    artifact: &crate::artifacts::ArtifactRecord,
+    artifact: &crate::objects::ArtifactRecord,
 ) -> Result<Vec<String>> {
     let mut classifications = Vec::new();
     crate::bounded::push(&mut classifications, "registry-artifact".to_string(), MAX_CATALOG_REFS, CLASSIFICATIONS)?;
     let kind = format!("artifact-kind:{}", artifact.kind);
     crate::bounded::push(&mut classifications, kind, MAX_CATALOG_REFS, CLASSIFICATIONS)?;
-    if let Ok(payload) = crate::artifacts::read_payload(registry_root, &artifact.artifact_ref) {
+    if let Ok(payload) = crate::objects::read_payload(registry_root, &artifact.artifact_ref) {
         for classification in super::probes::known_classifications(&payload) {
             crate::bounded::push(&mut classifications, classification, MAX_CATALOG_REFS, CLASSIFICATIONS)?;
         }
     }
     if let Some(ledger_root) = ledger_root
-        && let Ok(value) = crate::ledger::read_artifact(ledger_root, &artifact.artifact_ref)
+        && let Ok(value) = crate::journal::read_artifact(ledger_root, &artifact.artifact_ref)
     {
-        let kind = format!("ledger-kind:{}", crate::ledger::artifact_kind(&value));
+        let kind = format!("ledger-kind:{}", crate::journal::artifact_kind(&value));
         crate::bounded::push(&mut classifications, kind, MAX_CATALOG_REFS, CLASSIFICATIONS)?;
     }
     Ok(classifications)
@@ -133,17 +133,17 @@ pub(super) fn ledger_entry(
     value: IoValue,
     visibility: &VisibilityInput,
 ) -> Result<Summary> {
-    let kind = crate::ledger::artifact_kind(&value).to_string();
+    let kind = crate::journal::artifact_kind(&value).to_string();
     let mut classifications = Vec::new();
     crate::bounded::push(&mut classifications, "ledger-artifact".to_string(), MAX_CATALOG_REFS, CLASSIFICATIONS)?;
     crate::bounded::push(&mut classifications, format!("ledger-kind:{kind}"), MAX_CATALOG_REFS, CLASSIFICATIONS)?;
     for classification in super::probes::known_classifications(&value) {
         crate::bounded::push(&mut classifications, classification, MAX_CATALOG_REFS, CLASSIFICATIONS)?;
     }
-    let dependent_refs = crate::artifacts::impact_refs(registry_root, &[artifact_ref.to_string()]).unwrap_or_default();
-    let pointers = crate::artifacts::list_name_pointers(registry_root).unwrap_or_default();
+    let dependent_refs = crate::objects::impact_refs(registry_root, &[artifact_ref.to_string()]).unwrap_or_default();
+    let pointers = crate::objects::list_name_pointers(registry_root).unwrap_or_default();
     let name_refs = name_refs(artifact_ref, pointers)?;
-    let summary_value = molten_catalog_upgrades_core::catalog::summary_value(&SummaryValueInput {
+    let summary_value = molten_catalog_upgrades_core::inventory::summary_value(&SummaryValueInput {
         artifact_ref,
         artifact_kind: &kind,
         payload_ref: artifact_ref,

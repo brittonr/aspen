@@ -40,7 +40,7 @@ impl Capture {
         self.run(name, &run_suite_value(suite).expect("run"));
     }
 
-    fn denial(&mut self, label: &str, error: crate::error::ServiceFsmError) {
+    fn denial(&mut self, label: &str, error: crate::denial::ServiceFsmError) {
         self.row(label, error.shell_display());
     }
 }

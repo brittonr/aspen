@@ -44,7 +44,7 @@ fn control_ingress_denies_missing_authority_before_enqueue() {
         })
         .expect("deliver denied ingress");
     assert!(!delivered.has_enqueued);
-    let receipt_text = crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("receipt text");
+    let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains("authority refs missing"));
     assert!(super::super::leases::next_pending_control_request(&root).expect("pending request scan").is_none());
 }
@@ -91,7 +91,7 @@ fn assert_peer_delivery(input: PeerDelivery<'_>) {
         .expect("deliver envelope");
     assert_eq!(delivered.has_enqueued, input.is_expected_enqueued);
     if let Some(expected_note) = input.expected_note {
-        let receipt_text = crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("receipt text");
+        let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
         assert!(receipt_text.contains(expected_note));
     }
 }
@@ -119,7 +119,7 @@ fn control_live_peer_ticket_admission_gates_bootstrap() {
     let authority_refs =
         super::test_live_authority_refs(&root, "peer:ticket", "node:live-ticket", "status", &policy_refs)
             .expect("authority grant ref");
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,

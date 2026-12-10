@@ -102,7 +102,7 @@ fn port(
     root: &std::path::Path,
     durability: &super::super::Durability,
     levels: &[&str],
-) -> crate::error::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
     let mut definition =
         serde_json::to_value(&durability.profile).map_err(|error| super::cohort::invalid(error.to_string()))?;
     definition["supported_levels"] = serde_json::json!(levels);

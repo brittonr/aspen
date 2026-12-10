@@ -18,10 +18,10 @@ impl BoundClient {
         input: ClientInput,
         payload: &[u8],
         timeout: std::time::Duration,
-    ) -> crate::error::Result<DialedExchange> {
+    ) -> crate::failures::Result<DialedExchange> {
         validate_client_input(&input, payload)?;
         if !self.client.is_bound_input(&input) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process client input is not bound to this client endpoint's address and capability",
             ));
         }
@@ -77,7 +77,11 @@ impl DialedExchange {
     /// The last step of [`ClientEndpoint::exchange_frame`]: carry `payload`, the payload the dial
     /// admitted, and await its acknowledgement, each step within `timeout`.
     // r[impl molten.fabric_transport.cross_process_session]
-    pub async fn exchange(self, payload: &[u8], timeout: std::time::Duration) -> crate::error::Result<FrameEvidence> {
+    pub async fn exchange(
+        self,
+        payload: &[u8],
+        timeout: std::time::Duration,
+    ) -> crate::failures::Result<FrameEvidence> {
         let Self {
             bound,
             payload_bytes,
@@ -87,7 +91,7 @@ impl DialedExchange {
         } = self;
         if payload.len() != payload_bytes {
             let _failed = finalize_failed_session(session, SessionTerminalClass::AdapterFailure)?;
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process exchange payload differs from the payload its dial admitted",
             ));
         }

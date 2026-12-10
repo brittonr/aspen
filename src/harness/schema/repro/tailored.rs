@@ -25,7 +25,7 @@ struct ProfiledPrivate {
 pub(super) fn parse_profiled_report_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::error::Result<super::model::ReproBundle> {
+) -> crate::failures::Result<super::model::ReproBundle> {
     let arity = bundle.fields_iter().count();
     let body = parse_profiled_body(bundle)?;
     super::sealing::require_report_artifact_refs(&body.artifact_refs, &body.report)?;
@@ -38,10 +38,12 @@ pub(super) fn parse_profiled_report_repro_bundle(
 
 fn parse_profiled_body(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::error::Result<ProfiledBody> {
+) -> crate::failures::Result<ProfiledBody> {
     let kind = super::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
     if kind != "report" {
-        return Err(crate::error::Failure::invalid_harness(format!("expected report repro bundle kind, got {kind}")));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "expected report repro bundle kind, got {kind}"
+        )));
     }
     super::manifest::validate_tool_record(&bundle[2])?;
     super::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
@@ -59,13 +61,13 @@ fn parse_profiled_body(
     let final_state_hash = super::fields::required_hash(&bundle[11], "profiled repro final state hash")?;
     let replay_status = super::fields::required_string(&bundle[12], "profiled repro replay status")?;
     let run_profile = super::fields::required_string(&bundle[13], "profiled repro harness profile")?;
-    let export_profile_value = crate::preserves_rail::value_to_iovalue(&bundle[14]);
+    let export_profile_value = crate::codec::value_to_iovalue(&bundle[14]);
     let export_profile = super::audience::parse_repro_export_profile(&export_profile_value)?;
     super::manifest::require_artifact_ref(&artifact_refs, "export-profile", &export_profile.profile_ref)?;
-    let actors = super::roster::parse_actor_registry(&crate::preserves_rail::value_to_iovalue(&bundle[15]))?;
-    let effect_log = super::tape::parse_effect_log(&crate::preserves_rail::value_to_iovalue(&bundle[16]))?;
-    let suite_value = crate::preserves_rail::value_to_iovalue(&bundle[17]);
-    let report_value = crate::preserves_rail::value_to_iovalue(&bundle[18]);
+    let actors = super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[15]))?;
+    let effect_log = super::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[16]))?;
+    let suite_value = crate::codec::value_to_iovalue(&bundle[17]);
+    let report_value = crate::codec::value_to_iovalue(&bundle[18]);
     let report = super::reading::parse_report(&report_value)?;
     super::sealing::require_repro_report_matches(&super::sealing::ReproReportMatchInput {
         report: &report,
@@ -94,15 +96,15 @@ fn parse_profiled_body(
 fn parse_profiled_evidence(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
     body: &ProfiledBody,
-) -> crate::error::Result<ProfiledEvidence> {
-    let policy_value = crate::preserves_rail::value_to_iovalue(&bundle[19]);
+) -> crate::failures::Result<ProfiledEvidence> {
+    let policy_value = crate::codec::value_to_iovalue(&bundle[19]);
     super::disclosure::parse_redaction_policy(&policy_value)?;
-    let policy_ref = crate::preserves_rail::canonical_hash(&policy_value)?;
+    let policy_ref = crate::codec::canonical_hash(&policy_value)?;
     super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-policy", &policy_ref)?;
-    let manifest_value = crate::preserves_rail::value_to_iovalue(&bundle[20]);
-    let manifest_ref = crate::preserves_rail::canonical_hash(&manifest_value)?;
+    let manifest_value = crate::codec::value_to_iovalue(&bundle[20]);
+    let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
     super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-transform-manifest", &manifest_ref)?;
-    let transform_receipt_value = crate::preserves_rail::value_to_iovalue(&bundle[21]);
+    let transform_receipt_value = crate::codec::value_to_iovalue(&bundle[21]);
     let transform_receipt = super::ledgering::parse_redaction_transform_receipt(&transform_receipt_value)?;
     super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-transform", &transform_receipt.receipt_ref)?;
     require_transform_receipt_binding(body, &policy_ref, &manifest_ref, &transform_receipt)?;
@@ -127,7 +129,7 @@ fn require_transform_receipt_binding(
     policy_ref: &str,
     manifest_ref: &str,
     transform_receipt: &super::ledgering::RedactionTransformReceiptEvidence,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if transform_receipt.source_report_ref != body.source_report_ref
         || transform_receipt.source_suite_ref != body.source_suite_ref
         || transform_receipt.policy_ref != policy_ref
@@ -138,7 +140,7 @@ fn require_transform_receipt_binding(
         || body.export_profile.is_gate_preserving
         || body.export_profile.requires_reveal != body.export_profile.profile.requires_reveal()
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "redaction transform receipt binding does not match profiled repro bundle",
         ));
     }
@@ -148,17 +150,17 @@ fn require_transform_receipt_binding(
 fn require_profiled_output_inventory(
     body: &ProfiledBody,
     transform_receipt: &super::ledgering::RedactionTransformReceiptEvidence,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let output_encrypted_refs =
         super::audience::validate_profiled_output(&body.report_value, body.export_profile.profile)?;
     if output_encrypted_refs != transform_receipt.encrypted_refs {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "redaction transform encrypted-ref inventory does not match output bundle",
         ));
     }
     let output_marker_refs = super::audience::collect_redaction_marker_refs(&body.report_value)?;
     if output_marker_refs != transform_receipt.marker_refs {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "redaction transform marker manifest does not cover output bundle markers",
         ));
     }
@@ -170,10 +172,10 @@ fn parse_profiled_private(
     body: &ProfiledBody,
     evidence: &ProfiledEvidence,
     arity: usize,
-) -> crate::error::Result<ProfiledPrivate> {
+) -> crate::failures::Result<ProfiledPrivate> {
     if arity != 24 {
         if body.export_profile.profile == super::model::ReproExportProfile::EncryptedPrivate {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "encrypted-private repro bundle missing private bundle profile evidence",
             ));
         }
@@ -183,15 +185,15 @@ fn parse_profiled_private(
             checks_index: 22,
         });
     }
-    let private_value = crate::preserves_rail::value_to_iovalue(&bundle[22]);
-    let private = crate::secrets::parse_private_bundle_profile(&private_value)?;
+    let private_value = crate::codec::value_to_iovalue(&bundle[22]);
+    let private = crate::vault::parse_private_bundle_profile(&private_value)?;
     super::manifest::require_artifact_ref(
         &body.artifact_refs,
         "private-bundle-profile",
-        &crate::preserves_rail::canonical_hash(&private_value)?,
+        &crate::codec::canonical_hash(&private_value)?,
     )?;
     if body.export_profile.profile != super::model::ReproExportProfile::EncryptedPrivate {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "private bundle profile is only valid for encrypted-private repro exports",
         ));
     }
@@ -199,18 +201,21 @@ fn parse_profiled_private(
         || private.encrypted_refs != evidence.transform_receipt.encrypted_refs
         || private.is_gate_preserving
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "private bundle profile does not bind encrypted refs and diagnostic-only transform receipt",
         ));
     }
     Ok(ProfiledPrivate {
-        private_bundle_profile_ref: Some(crate::preserves_rail::canonical_hash(&private_value)?),
+        private_bundle_profile_ref: Some(crate::codec::canonical_hash(&private_value)?),
         private_bundle_profile_value: Some(private_value),
         checks_index: 23,
     })
 }
 
-fn require_profiled_checks(checks: &[String], profile: super::model::ReproExportProfile) -> crate::error::Result<()> {
+fn require_profiled_checks(
+    checks: &[String],
+    profile: super::model::ReproExportProfile,
+) -> crate::failures::Result<()> {
     for expected in [
         "profile-schema",
         "redaction-transform-receipt",
@@ -241,10 +246,10 @@ fn profiled_report_bundle(
     body: ProfiledBody,
     evidence: ProfiledEvidence,
     private: ProfiledPrivate,
-) -> crate::error::Result<super::model::ReproBundle> {
+) -> crate::failures::Result<super::model::ReproBundle> {
     let transform_receipt = evidence.transform_receipt;
     Ok(super::model::ReproBundle {
-        bundle_ref: crate::preserves_rail::canonical_hash(bundle_value)?,
+        bundle_ref: crate::codec::canonical_hash(bundle_value)?,
         kind: super::model::ReproBundleKind::Report,
         artifact_ref: body.output_report_ref,
         report_value: Some(body.report_value),

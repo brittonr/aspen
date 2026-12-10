@@ -11,8 +11,8 @@ use molten_node_host::node_state::Scope;
 use super::WorldEffectIntentMaterial;
 use super::canonical_intent_material;
 use super::parse_intent_material;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const MATERIAL_DIRECTORY: &str = "world-promotion/intent-material";
 const MAX_INTENT_MATERIAL_BYTES: u64 = 1 << 16;

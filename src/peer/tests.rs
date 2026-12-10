@@ -10,10 +10,8 @@ const PINNED_SESSION_DENIAL_REF: &str = "blake3:0b81643512b340d7397dee91a5dc44a6
 const PINNED_BUNDLE_DENIAL_REF: &str = "blake3:79489d40e19ce35365a54e91b62bb7de786874f13a0b237823c20464c83df0d3";
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("peer-parity-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("test ref")
+    crate::codec::canonical_hash(&crate::codec::record("peer-parity-ref", vec![crate::codec::string(label)]))
+        .expect("test ref")
 }
 
 fn features() -> FeatureVector {
@@ -50,7 +48,7 @@ fn handshake(name: &str, features: &FeatureVector, joins: &[JoinRequest]) -> IoV
 }
 
 fn text(value: &IoValue) -> String {
-    crate::preserves_rail::to_text(value).expect("receipt text")
+    crate::codec::to_text(value).expect("receipt text")
 }
 
 #[test]
@@ -69,11 +67,8 @@ fn downgrade_receipt_text_names_the_downgrade_and_offer_boundary() {
     let receipt = text(&agreement.receipt_value);
     assert!(receipt.contains("unsafe-downgrade"));
     assert!(receipt.contains("capability-offers-not-authority"));
-    assert_eq!(
-        agreement.receipt_ref,
-        crate::preserves_rail::canonical_hash(&agreement.receipt_value).expect("hash")
-    );
-    assert_eq!(agreement.agreement_ref, crate::preserves_rail::canonical_hash(&agreement.value).expect("hash"));
+    assert_eq!(agreement.receipt_ref, crate::codec::canonical_hash(&agreement.receipt_value).expect("hash"));
+    assert_eq!(agreement.agreement_ref, crate::codec::canonical_hash(&agreement.value).expect("hash"));
 }
 
 #[test]
@@ -81,13 +76,13 @@ fn parsed_handshake_keeps_the_callers_value() {
     let local = handshake("local", &features(), &[]);
     let parsed = parse_handshake(&local).expect("parse");
     assert_eq!(parsed.value, local);
-    assert_eq!(parsed.handshake_ref, crate::preserves_rail::canonical_hash(&local).expect("hash"));
+    assert_eq!(parsed.handshake_ref, crate::codec::canonical_hash(&local).expect("hash"));
 }
 
 #[test]
 fn facade_denials_keep_the_invalid_harness_class_and_message() {
-    let error = parse_handshake(&crate::preserves_rail::record("peer-handshake-v0", Vec::new())).expect_err("label");
-    assert!(matches!(error, crate::error::Failure::InvalidHarness(_)));
+    let error = parse_handshake(&crate::codec::record("peer-handshake-v0", Vec::new())).expect_err("label");
+    assert!(matches!(error, crate::failures::Failure::InvalidHarness(_)));
     assert_eq!(error.to_string(), "invalid harness artifact: expected <peer-handshake-v1 ...>");
     let error = record_as_authority_denial("blake3:00", "publish").expect_err("ref");
     assert_eq!(
@@ -134,8 +129,8 @@ fn transition_receipt_text_binds_state_event_and_guards() {
 fn facade_values_hash_to_the_pinned_kernel_refs() {
     let denial = record_as_authority_denial(&test_ref("session"), "publish").expect("denial");
     assert_eq!(denial.receipt_ref, PINNED_SESSION_DENIAL_REF);
-    assert_eq!(crate::preserves_rail::canonical_hash(&denial.value).expect("hash"), PINNED_SESSION_DENIAL_REF);
+    assert_eq!(crate::codec::canonical_hash(&denial.value).expect("hash"), PINNED_SESSION_DENIAL_REF);
     let bundle = handoff::as_authority_denial(&test_ref("bundle"), "retention-delete").expect("bundle denial");
     assert_eq!(bundle.receipt_ref, PINNED_BUNDLE_DENIAL_REF);
-    assert_eq!(crate::preserves_rail::canonical_hash(&bundle.value).expect("hash"), PINNED_BUNDLE_DENIAL_REF);
+    assert_eq!(crate::codec::canonical_hash(&bundle.value).expect("hash"), PINNED_BUNDLE_DENIAL_REF);
 }

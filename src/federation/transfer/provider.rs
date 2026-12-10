@@ -3,7 +3,7 @@ pub struct FetchInput<'a> {
     pub response_client: crate::fabric_transport::cross_process::ClientInput,
     pub signing: crate::mesh::envelope::signatures::SigningInput<'a>,
     pub service_generation: u64,
-    pub root: &'a crate::chunk_store::CapabilityChunkRoot,
+    pub root: &'a crate::blocks::CapabilityChunkRoot,
     pub content_profile: &'a molten_core::content_store_adapter::ContentAdapterProfile,
     pub available: &'a std::collections::BTreeMap<String, String>,
     pub maximum_objects: usize,
@@ -21,7 +21,7 @@ pub async fn serve_fetch(
     listener: &mut crate::fabric_transport::cross_process::Listener,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     input: FetchInput<'_>,
-) -> crate::error::Result<crate::fabric_transport::cross_process::FrameEvidence> {
+) -> crate::failures::Result<crate::fabric_transport::cross_process::FrameEvidence> {
     let response = prepare_fetch(listener, adapter, input).await?;
     crate::mesh::envelope::network::send_record(
         response.client,
@@ -37,19 +37,19 @@ pub async fn prepare_fetch(
     listener: &mut crate::fabric_transport::cross_process::Listener,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     input: FetchInput<'_>,
-) -> crate::error::Result<PreparedResponse> {
+) -> crate::failures::Result<PreparedResponse> {
     validate_limits(&input)?;
     let maximum = input.receive.maximum_bytes;
     let timeout = input.receive.timeout;
     let session_ref = input.receive.session_ref;
     let request = crate::mesh::envelope::network::receive_record(listener, adapter, input.receive).await?;
     let object_ref = requested_object(&request, session_ref)?;
-    crate::preserves_rail::validate_content_ref(&object_ref)?;
+    crate::codec::validate_content_ref(&object_ref)?;
     let manifest_ref = input
         .available
         .get(object_ref.as_str())
         .ok_or_else(|| invalid("requested object not admitted for export"))?;
-    let manifest = crate::chunk_store::read_manifest_with_root(input.root, manifest_ref)?;
+    let manifest = crate::blocks::read_manifest_with_root(input.root, manifest_ref)?;
     if manifest.total_len > input.maximum_bytes {
         return Err(invalid("provider byte budget exceeded"));
     }
@@ -78,16 +78,14 @@ pub async fn prepare_fetch(
         &exported.state.artifact,
         &exported.verified_chunks,
     )?;
-    if crate::preserves_rail::content_ref_from_bytes(&bytes) != object_ref.as_str() {
+    if crate::codec::content_ref_from_bytes(&bytes) != object_ref.as_str() {
         return Err(invalid("provider exported object identity mismatch"));
     }
-    let payload = crate::preserves_rail::record("federation-object-v1", vec![
-        crate::preserves_rail::string(&request.transport().request_ref),
-        crate::preserves_rail::string(object_ref.as_str()),
+    let payload = crate::codec::record("federation-object-v1", vec![
+        crate::codec::string(&request.transport().request_ref),
+        crate::codec::string(object_ref.as_str()),
         manifest.value,
-        crate::preserves_rail::sequence(
-            bytes.iter().map(|byte| crate::preserves_rail::u64_value(u64::from(*byte))).collect(),
-        ),
+        crate::codec::sequence(bytes.iter().map(|byte| crate::codec::u64_value(u64::from(*byte))).collect()),
     ]);
     let signed =
         crate::mesh::envelope::signatures::sign_record(adapter, &crate::mesh::envelope::signatures::SigningInput {
@@ -102,7 +100,7 @@ pub async fn prepare_fetch(
     })
 }
 
-fn validate_limits(input: &FetchInput<'_>) -> crate::error::Result<()> {
+fn validate_limits(input: &FetchInput<'_>) -> crate::failures::Result<()> {
     if input.available.len() > input.maximum_objects
         || input.maximum_objects > molten_core::federation::MAX_FEDERATION_ENTRIES
         || input.receive.verification.purpose != molten_core::federation::RecordPurpose::Request
@@ -117,7 +115,7 @@ fn validate_limits(input: &FetchInput<'_>) -> crate::error::Result<()> {
 fn requested_object(
     request: &crate::mesh::envelope::network::VerifiedRecord,
     session_ref: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let fields = request
         .record()
         .payload
@@ -137,6 +135,6 @@ fn requested_object(
     let object_ref = fields[1].as_string().ok_or_else(|| invalid("missing fetch object ref"))?;
     Ok(object_ref.to_string())
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

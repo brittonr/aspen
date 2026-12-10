@@ -1,4 +1,4 @@
-//! Job DAGs (`molten::workload`, alias `molten::job_dag`): the `molten` shell over the `no_std`
+//! Job DAGs (`molten::workload`, alias `molten::workload`): the `molten` shell over the `no_std`
 //! `molten-job-dag-core` kernel.
 //!
 //! The kernel owns the canonical job records, graph validation, topological planning, routing,
@@ -16,7 +16,7 @@
 
 type FilePath = std::path::Path;
 type IoValue = preserves::IOValue;
-type MoltenError = crate::error::Failure;
+type MoltenError = crate::failures::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 type Record<T> = preserves::Record<T>;

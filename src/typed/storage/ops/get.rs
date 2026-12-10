@@ -108,7 +108,7 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     let Some(schema_compatibility_value) = input.schema_compatibility_value else {
         return Ok(false);
     };
-    let is_admits = crate::schema_identity::compatibility_admits_storage(
+    let is_admits = crate::descriptor::compatibility_admits_storage(
         schema_compatibility_value,
         expected_schema_ref,
         &typed_ref.schema_ref,
@@ -116,11 +116,11 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     if !is_admits {
         return Ok(false);
     }
-    let receipt_value = crate::schema_identity::compatibility_receipt_value(
+    let receipt_value = crate::descriptor::compatibility_receipt_value(
         STORAGE_READ_COMPATIBILITY_OPERATION,
         schema_compatibility_value,
     )?;
-    let receipt = crate::schema_identity::parse_compatibility_receipt(&receipt_value)?;
+    let receipt = crate::descriptor::parse_compatibility_receipt(&receipt_value)?;
     Ok(receipt.decision == "pass")
 }
 
@@ -153,7 +153,7 @@ pub(super) fn get_details(input: &GetValueInnerInput<'_>, revision: u64) -> Resu
         details.push(record("migration-mode", vec![string("lazy-on-read")]));
     }
     if let Some(schema_compatibility_value) = input.schema_compatibility_value {
-        let receipt_value = crate::schema_identity::compatibility_receipt_value(
+        let receipt_value = crate::descriptor::compatibility_receipt_value(
             STORAGE_READ_COMPATIBILITY_OPERATION,
             schema_compatibility_value,
         )?;

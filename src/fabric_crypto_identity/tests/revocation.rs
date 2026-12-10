@@ -23,7 +23,7 @@ fn file_key_revocation_does_not_deny_rotated_tpm2_handle() {
     assert!(file_denied.to_string().contains("key is revoked"));
 
     let successor = iroh::SecretKey::generate();
-    let successor_public_ref = crate::preserves_rail::content_ref_from_bytes(successor.public().as_bytes());
+    let successor_public_ref = crate::codec::content_ref_from_bytes(successor.public().as_bytes());
     let sealed_backend_ref = test_ref("tpm2-sealed-backend");
     let sealed_handle = |public_key_ref: &str| {
         key_handle(KeyHandleInput {

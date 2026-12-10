@@ -27,69 +27,69 @@ const PAIR_ARITY: usize = 2;
 const SINGLE_ARITY: usize = 1;
 
 fn text(value: &str) -> preserves::IOValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
-pub(super) fn fields(value: &Value, label: &str, arity: usize) -> crate::error::Result<Vec<Value>> {
+pub(super) fn fields(value: &Value, label: &str, arity: usize) -> crate::failures::Result<Vec<Value>> {
     let fields = value.collect_simple_record(label, Some(arity)).ok_or_else(|| {
-        crate::error::Failure::invalid_harness(format!("expected canonical fast-path {label} record"))
+        crate::failures::Failure::invalid_harness(format!("expected canonical fast-path {label} record"))
     })?;
     Ok(fields.iter().collect())
 }
 
-pub(super) fn string_of(value: &Value, what: &str) -> crate::error::Result<String> {
+pub(super) fn string_of(value: &Value, what: &str) -> crate::failures::Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected string for fast-path {what}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for fast-path {what}")))
 }
 
-pub(super) fn count_of(value: &Value, what: &str) -> crate::error::Result<u64> {
+pub(super) fn count_of(value: &Value, what: &str) -> crate::failures::Result<u64> {
     value
         .as_u64()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected u64 for fast-path {what}")))?
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("fast-path {what} out of range: {error}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for fast-path {what}")))?
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("fast-path {what} out of range: {error}")))
 }
 
-pub(super) fn position_of(value: &Value, what: &str) -> crate::error::Result<usize> {
+pub(super) fn position_of(value: &Value, what: &str) -> crate::failures::Result<usize> {
     usize::try_from(count_of(value, what)?)
-        .map_err(|_| crate::error::Failure::invalid_harness(format!("fast-path {what} exceeds the index range")))
+        .map_err(|_| crate::failures::Failure::invalid_harness(format!("fast-path {what} exceeds the index range")))
 }
 
-pub(super) fn position_value(position: usize) -> crate::error::Result<preserves::IOValue> {
+pub(super) fn position_value(position: usize) -> crate::failures::Result<preserves::IOValue> {
     u64::try_from(position)
-        .map(crate::preserves_rail::u64_value)
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path position exceeds u64"))
+        .map(crate::codec::u64_value)
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path position exceeds u64"))
 }
 
 /// The bounded items of a canonical sequence.
-pub(super) fn items_of(value: &Value, what: &str) -> crate::error::Result<Vec<Value>> {
+pub(super) fn items_of(value: &Value, what: &str) -> crate::failures::Result<Vec<Value>> {
     let sequence = value
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("expected sequence for fast-path {what}")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for fast-path {what}")))?;
     let items: Vec<Value> = sequence.as_ref().as_slice().to_vec();
     if items.len() > MAX_FAST_PATH_VIEW_OPERATIONS {
-        return Err(crate::error::Failure::invalid_harness(format!("fast-path {what} exceeds its bound")));
+        return Err(crate::failures::Failure::invalid_harness(format!("fast-path {what} exceeds its bound")));
     }
     Ok(items)
 }
 
 pub(super) fn operation_value(operation: &Operation) -> preserves::IOValue {
-    crate::preserves_rail::record("fastpath-operation-v1", vec![
+    crate::codec::record("fastpath-operation-v1", vec![
         text(&operation.command_ref),
         text(&operation.session_ref),
-        crate::preserves_rail::u64_value(operation.session_sequence),
+        crate::codec::u64_value(operation.session_sequence),
         text(&operation.group_ref),
-        crate::preserves_rail::u64_value(operation.extension_generation),
+        crate::codec::u64_value(operation.extension_generation),
         text(&operation.application_schema_ref),
         text(&operation.policy_ref),
         text(&operation.authority_ref),
         text(&operation.resource_ref),
-        crate::preserves_rail::u64_value(operation.engine_epoch),
+        crate::codec::u64_value(operation.engine_epoch),
     ])
 }
 
-pub(super) fn operation_of(value: &Value) -> crate::error::Result<Operation> {
+pub(super) fn operation_of(value: &Value) -> crate::failures::Result<Operation> {
     let fields = fields(value, "fastpath-operation-v1", OPERATION_ARITY)?;
     Ok(Operation {
         command_ref: string_of(&fields[0], "command ref")?,
@@ -106,19 +106,19 @@ pub(super) fn operation_of(value: &Value) -> crate::error::Result<Operation> {
 }
 
 pub(super) fn operations_value(operations: &[Operation]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(operations.iter().map(operation_value).collect())
+    crate::codec::sequence(operations.iter().map(operation_value).collect())
 }
 
-pub(super) fn operations_of(value: &Value, what: &str) -> crate::error::Result<Vec<Operation>> {
+pub(super) fn operations_of(value: &Value, what: &str) -> crate::failures::Result<Vec<Operation>> {
     items_of(value, what)?.as_slice().iter().map(operation_of).collect()
 }
 
 /// The base-engine request ref of an operation: one canonical identity on both paths.
 // r[impl molten.consensus.fast_path_acceleration.dual_path]
-pub fn request_ref(operation: &Operation) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-operation-request-v1", vec![
-        operation_value(operation),
-    ]))
+pub fn request_ref(operation: &Operation) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("fastpath-operation-request-v1", vec![operation_value(
+        operation,
+    )]))
 }
 
 fn shape_value(shape: &Shape) -> preserves::IOValue {
@@ -134,22 +134,22 @@ fn shape_value(shape: &Shape) -> preserves::IOValue {
         }
         Shape::Unknown { schema_ref } => ("unknown", vec![schema_ref.as_str()]),
     };
-    crate::preserves_rail::record(label, values.into_iter().map(text).collect())
+    crate::codec::record(label, values.into_iter().map(text).collect())
 }
 
-fn single(value: &Value, label: &str) -> Option<crate::error::Result<String>> {
+fn single(value: &Value, label: &str) -> Option<crate::failures::Result<String>> {
     let fields = value.collect_simple_record(label, Some(SINGLE_ARITY))?;
     let fields: Vec<Value> = fields.iter().collect();
     Some(string_of(&fields[0], label))
 }
 
-fn pair(value: &Value, label: &str) -> Option<crate::error::Result<(String, String)>> {
+fn pair(value: &Value, label: &str) -> Option<crate::failures::Result<(String, String)>> {
     let fields = value.collect_simple_record(label, Some(PAIR_ARITY))?;
     let fields: Vec<Value> = fields.iter().collect();
     Some(string_of(&fields[0], label).and_then(|first| Ok((first, string_of(&fields[1], label)?))))
 }
 
-fn shape_of(value: &Value) -> crate::error::Result<Shape> {
+fn shape_of(value: &Value) -> crate::failures::Result<Shape> {
     let singles: [SingleShape; 4] = [
         ("get", |key| Shape::Get { key }),
         ("delete", |key| Shape::Delete { key }),
@@ -172,11 +172,11 @@ fn shape_of(value: &Value) -> crate::error::Result<Shape> {
             return decoded.map(build);
         }
     }
-    Err(crate::error::Failure::invalid_harness("unsupported canonical fast-path command shape"))
+    Err(crate::failures::Failure::invalid_harness("unsupported canonical fast-path command shape"))
 }
 
 pub(super) fn command_value(command: &Command) -> preserves::IOValue {
-    crate::preserves_rail::record("fastpath-command-v1", vec![
+    crate::codec::record("fastpath-command-v1", vec![
         text(&command.command_ref),
         text(&command.application_schema_ref),
         text(&command.command_schema_ref),
@@ -184,7 +184,7 @@ pub(super) fn command_value(command: &Command) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn command_of(value: &Value) -> crate::error::Result<Command> {
+pub(super) fn command_of(value: &Value) -> crate::failures::Result<Command> {
     let fields = fields(value, "fastpath-command-v1", COMMAND_ARITY)?;
     Ok(Command {
         command_ref: string_of(&fields[0], "command ref")?,
@@ -205,23 +205,23 @@ const DECISIONS: [(&str, Decision); 6] = [
 
 fn decision_value(decision: Decision) -> preserves::IOValue {
     let label = DECISIONS.iter().find(|(_, known)| *known == decision).map_or("acknowledge", |(label, _)| label);
-    crate::preserves_rail::record(label, Vec::new())
+    crate::codec::record(label, Vec::new())
 }
 
-fn decision_of(value: &Value) -> crate::error::Result<Decision> {
+fn decision_of(value: &Value) -> crate::failures::Result<Decision> {
     DECISIONS
         .iter()
         .find(|(label, _)| value.collect_simple_record(label, Some(0)).is_some())
         .map(|(_, decision)| *decision)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("unsupported canonical fast-path decision"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("unsupported canonical fast-path decision"))
 }
 
 /// The canonical bytes of an acceptance record, as the durable table stores them.
-pub fn record_bytes(record: &Record) -> crate::error::Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("fastpath-acceptance-record-v1", vec![
+pub fn record_bytes(record: &Record) -> crate::failures::Result<Vec<u8>> {
+    crate::codec::canonical_bytes(&crate::codec::record("fastpath-acceptance-record-v1", vec![
         text(&record.replica_id),
-        crate::preserves_rail::u64_value(record.acceleration_view),
-        crate::preserves_rail::u64_value(record.base_view),
+        crate::codec::u64_value(record.acceleration_view),
+        crate::codec::u64_value(record.base_view),
         position_value(record.position)?,
         operation_value(&record.operation),
         command_value(&record.command),
@@ -230,8 +230,8 @@ pub fn record_bytes(record: &Record) -> crate::error::Result<Vec<u8>> {
 }
 
 /// Decode durable acceptance record bytes strictly.
-pub fn record_of(bytes: &[u8]) -> crate::error::Result<Record> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
+pub fn record_of(bytes: &[u8]) -> crate::failures::Result<Record> {
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
     let fields = fields(&decoded.value, "fastpath-acceptance-record-v1", RECORD_ARITY)?;
     Ok(Record {
         replica_id: string_of(&fields[0], "record replica")?,

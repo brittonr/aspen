@@ -101,14 +101,14 @@ pub(super) fn assert_flow_apply_pass(
     });
     assert_eq!(applied.decision, "pass");
     assert_eq!(
-        crate::ledger::artifact_kind(&applied.receipt_value),
+        crate::journal::artifact_kind(&applied.receipt_value),
         "node-control-live-workflow-bundle-apply-receipt"
     );
     assert!(applied.import_receipt_ref.is_some());
     assert!(applied.imported_refs.iter().any(|reference| reference == &case.exported.bundle.bundle_ref));
     assert!(super::super::issuance::parse_control_authority_grant(&applied.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&applied.receipt_value)
+        crate::codec::to_text(&applied.receipt_value)
             .expect("apply receipt text")
             .contains("apply-receipt-is-not-authority")
     );
@@ -140,7 +140,7 @@ pub(super) fn assert_flow_send_denial(case: &super::seeding::FlowCase, runtime: 
     let root =
         super::seeding::init_flow_root("node-control-live-workflow-bundle-apply-send", "node:live-bundle-apply-send");
     let authority_refs = vec![case.exported.bundle.authority_grant_ref.clone()];
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,

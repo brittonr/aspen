@@ -58,7 +58,7 @@ impl Fixture {
         self.root.write(&super::path(super::STOP).expect("stop path"), bytes).expect("stop request bytes");
     }
 
-    fn poll(&self, stop: &mut super::StopPoll) -> crate::error::Result<bool> {
+    fn poll(&self, stop: &mut super::StopPoll) -> crate::failures::Result<bool> {
         stop.requested(&self.authorization, &self.instance_ref)
     }
 

@@ -50,12 +50,12 @@ fn captured_nickel_live_examples_execute_like_direct_graphs() {
     let result = run(&parameterized.dag.value, &workspace);
     let values = result.output_value.collect_sequence().expect("output");
     assert_eq!(
-        selected_output_values(&crate::preserves_rail::value_to_iovalue(&values[0]), "join", "out").expect("values"),
+        selected_output_values(&crate::codec::value_to_iovalue(&values[0]), "join", "out").expect("values"),
         vec![
-            crate::preserves_rail::u64_value(1),
-            crate::preserves_rail::u64_value(2),
-            crate::preserves_rail::u64_value(3),
-            crate::preserves_rail::u64_value(4)
+            crate::codec::u64_value(1),
+            crate::codec::u64_value(2),
+            crate::codec::u64_value(3),
+            crate::codec::u64_value(4)
         ]
     );
     let unit = live_lower(
@@ -99,9 +99,9 @@ fn captured_graph_matches_independently_authored_preserves_fixture() {
         lower_job_graph_export(&dto.to_string(), "source", "evaluator", "limiter", &OrderedMap::new()).expect("lower");
     let fixture = include_str!("../../../../config/job-graphs/source.preserves.in")
         .replace("@SOURCE_SIGNATURE@", &selected_stage_signature("source-u64").expect("selected implementation"));
-    let expected = crate::preserves_rail::parse_text(&fixture).expect("independent Preserves fixture");
+    let expected = crate::codec::parse_text(&fixture).expect("independent Preserves fixture");
     assert_eq!(lowered.dag.value, expected);
-    assert_eq!(lowered.dag.job_ref, crate::preserves_rail::canonical_hash(&expected).expect("canonical identity"));
+    assert_eq!(lowered.dag.job_ref, crate::codec::canonical_hash(&expected).expect("canonical identity"));
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn captured_nickel_live_inline_and_explicit_module_match_canonical_fixture() {
     let second = live_lower(modular, &modules, &parameters, &workspace).expect("module template");
     let expected = include_str!("../../../../config/job-graphs/source.preserves.in")
         .replace("@SOURCE_SIGNATURE@", &selected_stage_signature("source-u64").expect("selected implementation"));
-    assert_eq!(first.dag.value, crate::preserves_rail::parse_text(&expected).expect("Preserves fixture"));
+    assert_eq!(first.dag.value, crate::codec::parse_text(&expected).expect("Preserves fixture"));
     assert_eq!(first.dag.value, second.dag.value);
     assert_ne!(first.provenance, second.provenance);
 }

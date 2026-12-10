@@ -83,7 +83,7 @@ impl ChaosControlSnapshotDescriptorPort for CrossedChaosObserver {
     fn observe_descriptor(
         &mut self,
         descriptor: &molten_core::world_snapshot::SnapshotDescriptor,
-    ) -> crate::error::Result<ChaosControlDescriptorObservation> {
+    ) -> crate::failures::Result<ChaosControlDescriptorObservation> {
         Ok(ChaosControlDescriptorObservation {
             descriptor_ref: super::support::digest('b'),
             cohort_ref: descriptor.cohort.cohort_ref.as_str().to_string(),
@@ -115,20 +115,17 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
             .map(|fact| fact.identity.clone())
             .expect("fact")
     };
-    let canonical = |value: &preserves::IOValue| crate::preserves_rail::canonical_bytes(value).expect("canonical");
+    let canonical = |value: &preserves::IOValue| crate::codec::canonical_bytes(value).expect("canonical");
     let topology = &envelope.descriptor.topology;
 
-    let architecture = canonical(&crate::preserves_rail::string(&envelope.descriptor.architecture));
+    let architecture = canonical(&crate::codec::string(&envelope.descriptor.architecture));
     assert_eq!(
         fact(molten_core::world_snapshot::CohortFactKind::Architecture),
         framed_identity("onixresearch.molten.world-snapshot.chaoscontrol-fact.v2", "architecture", &architecture)
     );
     let vcpu_topology = canonical(
-        &crate::preserves_rail::parse_text(&format!(
-            "<vcpu-topology {} {}>",
-            topology.vcpu_count, topology.memory_bytes
-        ))
-        .expect("vcpu topology projection"),
+        &crate::codec::parse_text(&format!("<vcpu-topology {} {}>", topology.vcpu_count, topology.memory_bytes))
+            .expect("vcpu topology projection"),
     );
     assert_eq!(
         fact(molten_core::world_snapshot::CohortFactKind::VcpuTopology),
@@ -157,7 +154,7 @@ fn chaoscontrol_fact_and_component_identities_hash_the_explicit_preserves_projec
         })
         .collect::<Vec<_>>()
         .join(" ");
-    let devices = canonical(&crate::preserves_rail::parse_text(&format!("[{devices}]")).expect("device projection"));
+    let devices = canonical(&crate::codec::parse_text(&format!("[{devices}]")).expect("device projection"));
     let device_state = descriptor
         .components
         .iter()

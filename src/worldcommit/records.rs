@@ -16,8 +16,8 @@ use valence::preserves_evidence::PreservesEvidenceReport;
 use super::CanonicalWorldCommit;
 use super::WORLD_COMMIT_CLOSURE_REPORT_RECORD;
 use super::WORLD_COMMIT_RESTORE_PLAN_RECORD;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const VALENCE_MOLTEN_ENVELOPE_SCHEMA: &str = "molten.preserves-envelope.v1";
 const VALENCE_ARTIFACT_ROLE: &str = "artifact_identity";
@@ -63,26 +63,26 @@ pub fn canonical_closure_report(commit_ref: &WorldCommitRef, report: &ClosureRep
     if report.commit_ref != *commit_ref {
         return Err(Failure::invalid_harness("world commit closure report is bound to a different commit"));
     }
-    let value = crate::preserves_rail::record(WORLD_COMMIT_CLOSURE_REPORT_RECORD, vec![
-        crate::preserves_rail::string(molten_core::world_commit::WORLD_COMMIT_CLOSURE_REPORT_SCHEMA),
-        crate::preserves_rail::record("commit-ref", vec![crate::preserves_rail::string(commit_ref.as_str())]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(if report.complete {
+    let value = crate::codec::record(WORLD_COMMIT_CLOSURE_REPORT_RECORD, vec![
+        crate::codec::string(molten_core::world_commit::WORLD_COMMIT_CLOSURE_REPORT_SCHEMA),
+        crate::codec::record("commit-ref", vec![crate::codec::string(commit_ref.as_str())]),
+        crate::codec::record("decision", vec![crate::codec::string(if report.complete {
             "complete"
         } else {
             "incomplete"
         })]),
-        crate::preserves_rail::record("first-missing-root", vec![optional_string_value(
+        crate::codec::record("first-missing-root", vec![optional_string_value(
             report.first_missing_root.map(|kind| kind.as_str()),
         )]),
         // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-        crate::preserves_rail::record("issues", vec![strings(report.issues.iter().map(ClosureIssue::code))]),
+        crate::codec::record("issues", vec![strings(report.issues.iter().map(ClosureIssue::code))]),
         super::non_claims_value(),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalClosureReport {
         commit_ref: commit_ref.clone(),
         report: report.clone(),
-        report_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        report_ref: crate::codec::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
@@ -90,40 +90,40 @@ pub fn canonical_closure_report(commit_ref: &WorldCommitRef, report: &ClosureRep
 
 // r[impl molten.world_commit.restore]
 pub fn canonical_restore_plan(plan: &RestorePlan) -> Result<CanonicalRestorePlan> {
-    let value = crate::preserves_rail::record(WORLD_COMMIT_RESTORE_PLAN_RECORD, vec![
-        crate::preserves_rail::string(molten_core::world_commit::WORLD_COMMIT_RESTORE_PLAN_SCHEMA),
-        crate::preserves_rail::record("commit-ref", vec![crate::preserves_rail::string(plan.commit_ref.as_str())]),
-        crate::preserves_rail::record("steps", vec![crate::preserves_rail::sequence(
+    let value = crate::codec::record(WORLD_COMMIT_RESTORE_PLAN_RECORD, vec![
+        crate::codec::string(molten_core::world_commit::WORLD_COMMIT_RESTORE_PLAN_SCHEMA),
+        crate::codec::record("commit-ref", vec![crate::codec::string(plan.commit_ref.as_str())]),
+        crate::codec::record("steps", vec![crate::codec::sequence(
             plan.steps
                 .iter()
                 .map(|step| {
-                    crate::preserves_rail::record("restore-step", vec![
-                        crate::preserves_rail::string(step.kind.as_str()),
-                        crate::preserves_rail::optional_ref_value(step.root.as_ref().map(WorldRootRef::as_str)),
+                    crate::codec::record("restore-step", vec![
+                        crate::codec::string(step.kind.as_str()),
+                        crate::codec::optional_ref_value(step.root.as_ref().map(WorldRootRef::as_str)),
                     ])
                 })
                 .collect(),
         )]),
-        crate::preserves_rail::record("replay", vec![crate::preserves_rail::sequence(
+        crate::codec::record("replay", vec![crate::codec::sequence(
             plan.replay
                 .iter()
                 .map(|item| {
-                    crate::preserves_rail::record("root-replay", vec![
-                        crate::preserves_rail::string(item.root_kind.as_str()),
-                        crate::preserves_rail::string(item.class.as_str()),
+                    crate::codec::record("root-replay", vec![
+                        crate::codec::string(item.root_kind.as_str()),
+                        crate::codec::string(item.class.as_str()),
                     ])
                 })
                 .collect(),
         )]),
-        crate::preserves_rail::record("current-admission-required", vec![crate::preserves_rail::bool_value(
+        crate::codec::record("current-admission-required", vec![crate::codec::bool_value(
             plan.current_admission_required,
         )]),
         super::non_claims_value(),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     Ok(CanonicalRestorePlan {
         plan: plan.clone(),
-        plan_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+        plan_ref: crate::codec::content_ref_from_bytes(&bytes),
         value,
         bytes,
     })
@@ -184,7 +184,7 @@ fn artifact_ref(profile: &str, reference: &str) -> Result<ArtifactRef> {
     Ok(ArtifactRef {
         profile: profile.to_string(),
         algorithm: artifact_auth_core::ALGORITHM_BLAKE3.to_string(),
-        digest_hex: crate::preserves_rail::content_ref_hex(reference)?.to_string(),
+        digest_hex: crate::codec::content_ref_hex(reference)?.to_string(),
     })
 }
 
@@ -242,11 +242,11 @@ pub(crate) fn preflight_shell(input: &super::CaptureShellInput) -> Vec<String> {
 
 fn optional_string_value(value: Option<&str>) -> IOValue {
     value.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::string(value)]),
     )
 }
 
 fn strings(values: impl IntoIterator<Item = String>) -> IOValue {
-    crate::preserves_rail::sequence(values.into_iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.into_iter().map(crate::codec::string).collect())
 }

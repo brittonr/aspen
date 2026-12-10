@@ -5,7 +5,7 @@ use molten_core::world_branch_authority::WorldBranchAuthorityPlan;
 use molten_core::world_branch_authority::WorldBranchPromotionReservationAdmission;
 use molten_core::world_branch_authority::WorldBranchRealizationObservation;
 
-use crate::error::Result;
+use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CurrentPolicyObservation {

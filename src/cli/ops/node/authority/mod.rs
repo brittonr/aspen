@@ -1,4 +1,4 @@
-pub(crate) fn control_request(input: super::command::authority::Request) -> molten::error::Result<()> {
+pub(crate) fn control_request(input: super::command::authority::Request) -> molten::failures::Result<()> {
     let super::command::authority::Request {
         operation,
         out,
@@ -9,7 +9,7 @@ pub(crate) fn control_request(input: super::command::authority::Request) -> molt
         resource_refs,
         evidence_refs,
     } = input;
-    let value = molten::node_runtime::control_request_value(&molten::node_runtime::ControlRequestValueInput {
+    let value = molten::kernel::control_request_value(&molten::kernel::ControlRequestValueInput {
         operation: &operation,
         target_ref: target.as_deref(),
         payload_ref: payload.as_deref(),
@@ -18,27 +18,23 @@ pub(crate) fn control_request(input: super::command::authority::Request) -> molt
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::core::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
-    println!(
-        "node control request {} written to {}",
-        molten::preserves_rail::canonical_hash(&value)?,
-        out.display()
-    );
+    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
+    println!("node control request {} written to {}", molten::codec::canonical_hash(&value)?, out.display());
     Ok(())
 }
 
-pub(crate) fn provenance_fixture(input: super::command::authority::Provenance) -> molten::error::Result<()> {
-    let value = molten::provenance::synthetic_reviewed_record(&input.artifact_ref)?;
-    super::core::write_file(&input.out, &molten::preserves_rail::to_text(&value)?)?;
+pub(crate) fn provenance_fixture(input: super::command::authority::Provenance) -> molten::failures::Result<()> {
+    let value = molten::lineage_meta::synthetic_reviewed_record(&input.artifact_ref)?;
+    super::core::write_file(&input.out, &molten::codec::to_text(&value)?)?;
     println!(
         "node provenance fixture {} written to {}",
-        molten::preserves_rail::canonical_hash(&value)?,
+        molten::codec::canonical_hash(&value)?,
         input.out.display()
     );
     Ok(())
 }
 
-pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> molten::error::Result<()> {
+pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> molten::failures::Result<()> {
     let super::command::authority::GrantFixture {
         state_root,
         peer,
@@ -58,7 +54,7 @@ pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> m
     } else {
         operations
     };
-    let value = molten::node_daemon::control_authority_grant_value(&molten::node_daemon::ControlAuthorityGrantInput {
+    let value = molten::daemon_core::control_authority_grant_value(&molten::daemon_core::ControlAuthorityGrantInput {
         peer_id: &peer,
         node_id: &node,
         operations: &operations,
@@ -70,16 +66,16 @@ pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> m
         revocation_refs: &revocation_refs,
         evidence_refs: &evidence_refs,
     })?;
-    let grant_ref = molten::preserves_rail::canonical_hash(&value)?;
-    super::core::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    let grant_ref = molten::codec::canonical_hash(&value)?;
+    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
     if let Some(state_root) = state_root.as_ref() {
-        molten::node_daemon::import_control_authority_grant(state_root, &value)?;
+        molten::daemon_core::import_control_authority_grant(state_root, &value)?;
     }
     println!("node authority grant {} written to {}", grant_ref, out.display());
     Ok(())
 }
 
-pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> molten::error::Result<()> {
+pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> molten::failures::Result<()> {
     let super::command::authority::GrantImport {
         state_root,
         grant,
@@ -92,8 +88,8 @@ pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> mol
         receipt_out,
     } = input;
     let grant_value = super::core::read_preserves_file(&grant)?;
-    let imported = molten::node_daemon::import_control_authority_grant_checked(
-        &molten::node_daemon::ControlAuthorityGrantImportInput {
+    let imported = molten::daemon_core::import_control_authority_grant_checked(
+        &molten::daemon_core::ControlAuthorityGrantImportInput {
             state_root: &state_root,
             grant_value: &grant_value,
             expected_peer: peer.as_deref(),
@@ -119,7 +115,7 @@ pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> mol
     Ok(())
 }
 
-pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) -> molten::error::Result<()> {
+pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) -> molten::failures::Result<()> {
     let super::command::authority::PolicyFixture {
         state_root,
         max_restarts,
@@ -132,7 +128,7 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
         out,
     } = input;
     let value =
-        molten::node_daemon::control_supervisor_policy_value(&molten::node_daemon::ControlSupervisorPolicyInput {
+        molten::daemon_core::control_supervisor_policy_value(&molten::daemon_core::ControlSupervisorPolicyInput {
             max_restarts,
             restart_window_ticks,
             heartbeat_timeout_ticks,
@@ -141,16 +137,16 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
             policy_refs: &policy_refs,
             evidence_refs: &evidence_refs,
         })?;
-    let policy_ref = molten::preserves_rail::canonical_hash(&value)?;
-    super::core::write_file(&out, &molten::preserves_rail::to_text(&value)?)?;
+    let policy_ref = molten::codec::canonical_hash(&value)?;
+    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
     if let Some(state_root) = state_root.as_ref() {
-        molten::node_daemon::import_control_supervisor_policy(state_root, &value)?;
+        molten::daemon_core::import_control_supervisor_policy(state_root, &value)?;
     }
     println!("node supervisor policy {} written to {}", policy_ref, out.display());
     Ok(())
 }
 
-pub(crate) fn ticket_export(input: super::command::authority::TicketExport) -> molten::error::Result<()> {
+pub(crate) fn ticket_export(input: super::command::authority::TicketExport) -> molten::failures::Result<()> {
     let super::command::authority::TicketExport {
         state_root,
         topic,
@@ -158,18 +154,18 @@ pub(crate) fn ticket_export(input: super::command::authority::TicketExport) -> m
         evidence_refs,
         out,
     } = input;
-    let ticket = molten::node_daemon::export_control_live_ticket(&molten::node_daemon::ControlLiveTicketExportInput {
+    let ticket = molten::daemon_core::export_control_live_ticket(&molten::daemon_core::ControlLiveTicketExportInput {
         state_root: &state_root,
         topic: &topic,
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::core::write_file(&out, &molten::preserves_rail::to_text(&ticket.value)?)?;
+    super::core::write_file(&out, &molten::codec::to_text(&ticket.value)?)?;
     println!("node live ticket {} written to {}", ticket.ticket_ref, out.display());
     Ok(())
 }
 
-pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> molten::error::Result<()> {
+pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> molten::failures::Result<()> {
     let super::command::authority::TicketImport {
         state_root,
         ticket,
@@ -185,7 +181,7 @@ pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> m
     let peer_admission_value =
         peer_admission.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
     let imported =
-        molten::node_daemon::import_control_live_ticket(&molten::node_daemon::ControlLiveTicketImportInput {
+        molten::daemon_core::import_control_live_ticket(&molten::daemon_core::ControlLiveTicketImportInput {
             state_root: &state_root,
             ticket_value: &ticket_value,
             peer_admission_value: peer_admission_value.as_ref(),
@@ -207,7 +203,7 @@ pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> m
     Ok(())
 }
 
-pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten::error::Result<()> {
+pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten::failures::Result<()> {
     let super::command::authority::PeerAdmit {
         state_root,
         peer,
@@ -219,7 +215,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
         ticket,
     } = input;
     let ticket_value = super::core::read_preserves_file(&ticket)?;
-    let admission = molten::node_daemon::admit_control_live_peer(&molten::node_daemon::ControlLivePeerAdmitInput {
+    let admission = molten::daemon_core::admit_control_live_peer(&molten::daemon_core::ControlLivePeerAdmitInput {
         state_root: &state_root,
         ticket_value: &ticket_value,
         peer_id: &peer,

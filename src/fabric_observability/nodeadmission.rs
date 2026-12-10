@@ -36,7 +36,7 @@ pub struct NodeObservationSelection {
     pub onix_receipt_ref: String,
 }
 
-pub fn decode_node_observation_selection(bytes: &[u8]) -> crate::error::Result<NodeObservationSelection> {
+pub fn decode_node_observation_selection(bytes: &[u8]) -> crate::failures::Result<NodeObservationSelection> {
     if bytes.len() > 16384 {
         return Err(denied());
     }
@@ -45,13 +45,13 @@ pub fn decode_node_observation_selection(bytes: &[u8]) -> crate::error::Result<N
     Ok(selection)
 }
 
-pub fn node_observation_selection_ref(selection: &NodeObservationSelection) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&selection_value(selection)?)
+pub fn node_observation_selection_ref(selection: &NodeObservationSelection) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&selection_value(selection)?)
 }
 
 pub fn node_observation_request(
     selection: &NodeObservationSelection,
-) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "read".into(),
         subject: node_observation_resource(selection)?,
@@ -61,31 +61,30 @@ pub fn node_observation_request(
     })
 }
 
-pub fn node_observation_resource(selection: &NodeObservationSelection) -> crate::error::Result<String> {
+pub fn node_observation_resource(selection: &NodeObservationSelection) -> crate::failures::Result<String> {
     Ok(format!("molten://linux-observation/{}", node_observation_selection_ref(selection)?))
 }
 
 pub fn node_observation_binding(
     selection: &NodeObservationSelection,
-) -> crate::error::Result<basalt::ucan::OperationBinding> {
-    let profile =
-        crate::preserves_rail::record("linux-observation-reader-profile-v1", vec![crate::preserves_rail::string(
-            "89675cd4f585f837323c049e4a25f7b94c903038",
-        )]);
+) -> crate::failures::Result<basalt::ucan::OperationBinding> {
+    let profile = crate::codec::record("linux-observation-reader-profile-v1", vec![crate::codec::string(
+        "89675cd4f585f837323c049e4a25f7b94c903038",
+    )]);
     let request = node_observation_request(selection)?;
-    let value = crate::preserves_rail::record("linux-observation-request-v1", vec![
-        crate::preserves_rail::string(request.operation),
-        crate::preserves_rail::string(request.subject),
-        crate::preserves_rail::u64_value(request.logical_tick),
-        crate::preserves_rail::string(request.state_ref),
-        crate::preserves_rail::string(request.input_ref),
+    let value = crate::codec::record("linux-observation-request-v1", vec![
+        crate::codec::string(request.operation),
+        crate::codec::string(request.subject),
+        crate::codec::u64_value(request.logical_tick),
+        crate::codec::string(request.state_ref),
+        crate::codec::string(request.input_ref),
     ]);
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(
-            *blake3::hash(&crate::preserves_rail::canonical_bytes(&profile)?).as_bytes(),
+            *blake3::hash(&crate::codec::canonical_bytes(&profile)?).as_bytes(),
         ),
         basalt::ucan::RequestBindingDigest::from_bytes(
-            *blake3::hash(&crate::preserves_rail::canonical_bytes(&value)?).as_bytes(),
+            *blake3::hash(&crate::codec::canonical_bytes(&value)?).as_bytes(),
         ),
     ))
 }
@@ -100,7 +99,7 @@ pub struct ObserverSigningInput<'a> {
 pub fn sign_node_observation_credential<S: basalt::ucan::TokenSigner>(
     input: ObserverSigningInput<'_>,
     signer: &S,
-) -> crate::error::Result<crate::node_service_host::authority::wire::Credential> {
+) -> crate::failures::Result<crate::node_service_host::authority::wire::Credential> {
     let resource = node_observation_resource(input.selection)?;
     let signing = basalt::ucan::HolderInvocationSigningRequest::new(
         input.token,
@@ -124,26 +123,26 @@ fn verification_limits() -> basalt::ucan::VerificationLimits {
     basalt::ucan::VerificationLimits::new(MAX_PROOF_DEPTH, MAX_PROOF_COUNT, MAX_COMPACT_TOKEN_BYTES)
 }
 
-fn holder_limits() -> crate::error::Result<basalt::ucan::HolderInvocationLimits> {
+fn holder_limits() -> crate::failures::Result<basalt::ucan::HolderInvocationLimits> {
     basalt::ucan::HolderInvocationLimits::try_new(MAX_AUDIENCE_BYTES, MAX_RESOURCE_BYTES, MAX_ABILITY_BYTES)
         .map_err(|_| denied())
 }
 
 pub fn node_observer_credential_path(
     selection: &NodeObservationSelection,
-) -> crate::error::Result<crate::node_state::RelativePath> {
+) -> crate::failures::Result<crate::node_state::RelativePath> {
     let reference = node_observation_selection_ref(selection)?;
     crate::node_state::RelativePath::parse(&format!("linux-observation-credential-{}.preserves", &reference[7..]))
 }
 
-fn selection_value(s: &NodeObservationSelection) -> crate::error::Result<preserves::IOValue> {
+fn selection_value(s: &NodeObservationSelection) -> crate::failures::Result<preserves::IOValue> {
     for reference in [
         &s.source_validation_ref,
         &s.checked_profile_ref,
         &s.endpoint_content_ref,
         &s.onix_receipt_ref,
     ] {
-        crate::preserves_rail::ContentRef::parse(reference)?;
+        crate::codec::ContentRef::parse(reference)?;
     }
     for path in [&s.checked_profile_path, &s.endpoint_directory, &s.endpoint_leaf] {
         if path.len() > 1024 || path.is_empty() || path.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
@@ -163,20 +162,20 @@ fn selection_value(s: &NodeObservationSelection) -> crate::error::Result<preserv
     {
         return Err(denied());
     }
-    Ok(crate::preserves_rail::record("linux-observation-selection-v1", vec![
-        crate::preserves_rail::string(&s.source_validation_ref),
-        crate::preserves_rail::string(&s.checked_profile_path),
-        crate::preserves_rail::string(&s.checked_profile_ref),
-        crate::preserves_rail::string(&s.endpoint_directory),
-        crate::preserves_rail::string(&s.endpoint_leaf),
-        crate::preserves_rail::string(&s.endpoint_content_ref),
-        crate::preserves_rail::u64_value(s.epoch),
-        crate::preserves_rail::u64_value(s.authorization_tick),
-        crate::preserves_rail::string(&s.boot_id),
-        crate::preserves_rail::string(&s.onix_receipt_ref),
+    Ok(crate::codec::record("linux-observation-selection-v1", vec![
+        crate::codec::string(&s.source_validation_ref),
+        crate::codec::string(&s.checked_profile_path),
+        crate::codec::string(&s.checked_profile_ref),
+        crate::codec::string(&s.endpoint_directory),
+        crate::codec::string(&s.endpoint_leaf),
+        crate::codec::string(&s.endpoint_content_ref),
+        crate::codec::u64_value(s.epoch),
+        crate::codec::u64_value(s.authorization_tick),
+        crate::codec::string(&s.boot_id),
+        crate::codec::string(&s.onix_receipt_ref),
     ]))
 }
 
-fn denied() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("Linux observer authority denied")
+fn denied() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("Linux observer authority denied")
 }

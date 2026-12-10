@@ -71,7 +71,7 @@ pub struct ExecutableRun {
 
 // r[impl molten.fabric_time.live_sim_parity]
 // r[impl molten.fabric_time.final_validation]
-pub fn run_executable(selection: Selection) -> crate::error::Result<ExecutableRun> {
+pub fn run_executable(selection: Selection) -> crate::failures::Result<ExecutableRun> {
     let [live_profile, simulation_profile] = admitted_profiles()?;
     let port_descriptor_refs = validate_ports(&live_profile, &simulation_profile)?;
 
@@ -142,7 +142,7 @@ pub(super) fn conformance_event(
     subject: &str,
     action: &str,
     ticks: u64,
-) -> crate::error::Result<Event> {
+) -> crate::failures::Result<Event> {
     named_event(EventHeader {
         profile_ref,
         kind: EventKind::Conformance,
@@ -154,7 +154,7 @@ pub(super) fn conformance_event(
 }
 
 /// The admitted live profile and the admitted deterministic simulation profile, in that order.
-pub(super) fn admitted_profiles() -> crate::error::Result<[Profile; 2]> {
+pub(super) fn admitted_profiles() -> crate::failures::Result<[Profile; 2]> {
     let live_profile = admit_profile(&profile("molten.fabric-time.live", HASH_A, TimeProfileKind::Live, None))?;
     let simulation_profile = admit_profile(&profile(
         "molten.fabric-time.simulation",
@@ -168,7 +168,7 @@ pub(super) fn admitted_profiles() -> crate::error::Result<[Profile; 2]> {
 pub(super) fn classify_live_wall(
     first: &WallClockObservation,
     second: &WallClockObservation,
-) -> crate::error::Result<WallClockAnomalyDecision> {
+) -> crate::failures::Result<WallClockAnomalyDecision> {
     classify_wall_clock_observation(first, second, WallClockAnomalyPolicy {
         max_forward_jump_nanos: u64::MAX,
         max_uncertainty_nanos: PROFILE_MAX_TICKS,
@@ -185,7 +185,7 @@ pub(super) fn run_report(
     [live_profile_ref, simulation_profile_ref]: [&str; 2],
     final_time_ticks: u64,
     [live_initial, simulation_initial, live_terminal, simulation_terminal]: [&Event; 4],
-) -> crate::error::Result<Run> {
+) -> crate::failures::Result<Run> {
     let selected_events = events
         .iter()
         .filter(|event| match selection {
@@ -232,7 +232,7 @@ pub(super) fn run_report(
     })
 }
 
-pub(super) fn run_live_scheduler_scenario(profile: &Profile) -> crate::error::Result<Event> {
+pub(super) fn run_live_scheduler_scenario(profile: &Profile) -> crate::failures::Result<Event> {
     let context =
         ExtensionTimeContext::for_application(FIXTURE_SERVICE_ID.to_string(), FIXTURE_GENERATION, &profile.profile);
     let mut owner =
@@ -251,10 +251,10 @@ pub(super) fn run_live_scheduler_scenario(profile: &Profile) -> crate::error::Re
     }
     parked
         .join()
-        .map_err(|_| crate::error::Failure::invalid_harness("live scheduler wake target panicked"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("live scheduler wake target panicked"))?;
     result?;
     if !owner.effects_mut().unregister(&key) {
-        return Err(crate::error::Failure::invalid_harness("live scheduler wake target cleanup failed"));
+        return Err(crate::failures::Failure::invalid_harness("live scheduler wake target cleanup failed"));
     }
     let choice = owner.choose(Some(&key))?;
     scheduler_selection(&profile.profile_ref, &SchedulerSelection {

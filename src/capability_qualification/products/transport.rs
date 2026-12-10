@@ -42,7 +42,7 @@ const RETRY_WINDOW: std::time::Duration = std::time::Duration::from_secs(3);
 pub(super) fn run(
     scenario: super::super::Scenario,
     launcher: &super::Launcher,
-) -> crate::error::Result<super::Evidence> {
+) -> crate::failures::Result<super::Evidence> {
     match scenario {
         super::super::Scenario::TransportEndpointImport => endpoint_import(launcher),
         super::super::Scenario::TransportEndpointTamperDenied => endpoint_tamper_denied(launcher),
@@ -71,7 +71,7 @@ pub(super) fn run(
     }
 }
 
-pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate::error::Result<()>> {
+pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate::failures::Result<()>> {
     let should_withhold = match role {
         LISTENER_ROLE => false,
         WITHHOLDING_LISTENER_ROLE => true,
@@ -81,7 +81,7 @@ pub(super) fn peer(role: &str, run_directory: &std::path::Path) -> Option<crate:
 }
 
 // r[impl molten.fabric_transport.cross_process_endpoint]
-fn endpoint_import(launcher: &super::Launcher) -> crate::error::Result<super::Evidence> {
+fn endpoint_import(launcher: &super::Launcher) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut peer = PeerListener::start(launcher, LISTENER_ROLE)?;
     let endpoint = crate::fabric_transport::parse_endpoint(&peer.handoff)?;
@@ -91,14 +91,14 @@ fn endpoint_import(launcher: &super::Launcher) -> crate::error::Result<super::Ev
         endpoint.descriptor.public_endpoint_identity == fixture::public_identity(LISTENER_SECRET),
     );
     let status = crate::fabric_transport::endpoint_status(&endpoint.descriptor)?;
-    let status_text = crate::preserves_rail::to_text(&status.value)?;
+    let status_text = crate::codec::to_text(&status.value)?;
     evidence.check(
         "default-status-redacts-raw-locators",
         endpoint.descriptor.locators.iter().all(|locator| !status_text.contains(&locator.value)),
     );
     evidence.check(
         "handoff-excludes-private-key",
-        !crate::preserves_rail::to_text(&endpoint.value)?.contains(&hex::encode(LISTENER_SECRET)),
+        !crate::codec::to_text(&endpoint.value)?.contains(&hex::encode(LISTENER_SECRET)),
     );
     evidence.runtime(fixture::endpoint_projection(&endpoint));
     let client = fixture::exchange(fixture::client_input(
@@ -109,7 +109,7 @@ fn endpoint_import(launcher: &super::Launcher) -> crate::error::Result<super::Ev
     evidence.check(
         "remote-identity-is-imported-listener",
         client.remote_transport_identity_ref
-            == crate::preserves_rail::content_ref_from_bytes(fixture::listener_id(LISTENER_SECRET).as_bytes()),
+            == crate::codec::content_ref_from_bytes(fixture::listener_id(LISTENER_SECRET).as_bytes()),
     );
     evidence.runtime(fixture::frame_projection(&client));
     let report = peer.finish()?;
@@ -119,18 +119,18 @@ fn endpoint_import(launcher: &super::Launcher) -> crate::error::Result<super::Ev
 }
 
 // r[impl molten.fabric_transport.cross_process_endpoint]
-fn endpoint_tamper_denied(launcher: &super::Launcher) -> crate::error::Result<super::Evidence> {
+fn endpoint_tamper_denied(launcher: &super::Launcher) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut peer = PeerListener::start(launcher, LISTENER_ROLE)?;
     let fields = peer
         .handoff
         .collect_simple_record("fabric-transport-endpoint-descriptor-v1", Some(4))
         .ok_or_else(|| super::super::invalid("listener handoff is not an endpoint descriptor"))?;
-    let tampered = crate::preserves_rail::record("fabric-transport-endpoint-descriptor-v1", vec![
-        crate::preserves_rail::string(crate::fabric_transport::CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
-        crate::preserves_rail::string(fixture::reference("qualification substituted descriptor")),
-        crate::preserves_rail::value_to_iovalue(&fields[2]),
-        crate::preserves_rail::value_to_iovalue(&fields[3]),
+    let tampered = crate::codec::record("fabric-transport-endpoint-descriptor-v1", vec![
+        crate::codec::string(crate::fabric_transport::CROSS_PROCESS_ENDPOINT_HANDOFF_SCHEMA),
+        crate::codec::string(fixture::reference("qualification substituted descriptor")),
+        crate::codec::value_to_iovalue(&fields[2]),
+        crate::codec::value_to_iovalue(&fields[3]),
     ]);
     let rejected = crate::fabric_transport::parse_endpoint(&tampered);
     evidence.check("tampered-descriptor-ref-denied", rejected.is_err());
@@ -167,7 +167,7 @@ fn endpoint_tamper_denied(launcher: &super::Launcher) -> crate::error::Result<su
 }
 
 // r[impl molten.fabric_transport.cross_process_session]
-fn session_acknowledged(launcher: &super::Launcher) -> crate::error::Result<super::Evidence> {
+fn session_acknowledged(launcher: &super::Launcher) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut peer = PeerListener::start(launcher, LISTENER_ROLE)?;
     let endpoint = crate::fabric_transport::parse_endpoint(&peer.handoff)?;
@@ -195,7 +195,7 @@ fn session_acknowledged(launcher: &super::Launcher) -> crate::error::Result<supe
 }
 
 // r[impl molten.fabric_transport.cross_process_session]
-fn session_lost_acknowledgement(launcher: &super::Launcher) -> crate::error::Result<super::Evidence> {
+fn session_lost_acknowledgement(launcher: &super::Launcher) -> crate::failures::Result<super::Evidence> {
     let mut evidence = super::Evidence::default();
     let mut peer = PeerListener::start(launcher, WITHHOLDING_LISTENER_ROLE)?;
     let endpoint = crate::fabric_transport::parse_endpoint(&peer.handoff)?;
@@ -238,7 +238,7 @@ struct ListenerReport {
 }
 
 impl PeerListener {
-    fn start(launcher: &super::Launcher, role: &str) -> crate::error::Result<Self> {
+    fn start(launcher: &super::Launcher, role: &str) -> crate::failures::Result<Self> {
         let directory = super::scratch("transport")?;
         let peer = launcher.spawn(role, directory.path())?;
         let handoff = super::peer::wait_value(&directory.path().join(ENDPOINT_FILE), PEER_TIMEOUT)?;
@@ -249,7 +249,7 @@ impl PeerListener {
         })
     }
 
-    fn finish(&mut self) -> crate::error::Result<ListenerReport> {
+    fn finish(&mut self) -> crate::failures::Result<ListenerReport> {
         let value = super::peer::wait_value(&self.directory.path().join(LISTENER_REPORT_FILE), PEER_TIMEOUT)?;
         self.peer.wait_success(PEER_TIMEOUT)?;
         let fields = value

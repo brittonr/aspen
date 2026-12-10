@@ -13,8 +13,8 @@ pub enum Failure {
     MissingCheckpoint,
 }
 
-impl From<crate::error::Failure> for Failure {
-    fn from(error: crate::error::Failure) -> Self {
+impl From<crate::failures::Failure> for Failure {
+    fn from(error: crate::failures::Failure) -> Self {
         Self::Host(error.to_string())
     }
 }

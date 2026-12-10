@@ -248,7 +248,7 @@ fn port(
     heartbeat_ticks: u64,
     election_min_ticks: u64,
     election_max_ticks: u64,
-) -> crate::error::Result<(TokioReplicaPort<FixedEntropySource>, tokio::sync::mpsc::Receiver<ReplicaEvent>)> {
+) -> crate::failures::Result<(TokioReplicaPort<FixedEntropySource>, tokio::sync::mpsc::Receiver<ReplicaEvent>)> {
     let (sender, receiver) = tokio::sync::mpsc::channel(TIME_TEST_EVENT_CAPACITY);
     let profile = crate::fabric_time::tests::live_profile().profile;
     let config = TokioReplicaConfig {

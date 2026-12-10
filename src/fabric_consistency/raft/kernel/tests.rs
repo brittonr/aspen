@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn refusals_keep_their_failure_class_and_text_at_the_shell_boundary() {
     let denied = replica_failure(ReplicaError::Denied("Raft event requires a running replica"));
-    assert_eq!(denied, crate::error::Failure::invalid_harness("Raft event requires a running replica"));
+    assert_eq!(denied, crate::failures::Failure::invalid_harness("Raft event requires a running replica"));
     assert_eq!(denied.class(), None);
 
     let divergence = replica_failure(ReplicaError::RecoveryEvidence {
@@ -15,11 +15,11 @@ fn refusals_keep_their_failure_class_and_text_at_the_shell_boundary() {
         index: 1,
         term: 2,
     });
-    assert_eq!(divergence.class(), Some(crate::error::FailureClass::MalformedObservation));
+    assert_eq!(divergence.class(), Some(crate::failures::FailureClass::MalformedObservation));
     assert!(divergence.to_string().contains("Raft recovery evidence diverges from snapshot"), "{divergence}");
 
     let encoding = replica_failure(ReplicaError::Identity(molten_raft_core::denial::IdentityError::new("bad record")));
-    assert_eq!(encoding, crate::error::Failure::Preserves("bad record".to_owned()));
+    assert_eq!(encoding, crate::failures::Failure::Preserves("bad record".to_owned()));
 
     let labelled = replica_failure(ReplicaError::ContentRef {
         label: Some("Raft election timer ref"),
@@ -62,5 +62,5 @@ fn live_transitions_name_timers_and_snapshots_by_canonical_preserves_identity() 
     state.snapshot = Some(tampered);
     let error =
         apply_replica_event(&state, ReplicaEvent::HeartbeatTimeout).expect_err("a non-canonical ref is refused");
-    assert_eq!(error, crate::error::Failure::invalid_harness("Raft snapshot binding or identity mismatch"));
+    assert_eq!(error, crate::failures::Failure::invalid_harness("Raft snapshot binding or identity mismatch"));
 }

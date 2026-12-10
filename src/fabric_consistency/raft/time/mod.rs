@@ -45,7 +45,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         config: TokioReplicaConfig,
         source: S,
         sender: tokio::sync::mpsc::Sender<ReplicaEvent>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_configuration(&config)?;
         let entropy_stream = crate::fabric_time::open_entropy_stream(
             &config.profile,
@@ -62,7 +62,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
             },
         )
         .map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Raft entropy stream denied: {error:?}"))
+            crate::failures::Failure::invalid_harness(format!("live Raft entropy stream denied: {error:?}"))
         })?;
         Ok(Self {
             profile: config.profile,
@@ -100,7 +100,7 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
         abort(&mut self.heartbeat_handle);
     }
 
-    fn timer_evidence(&mut self, delay_ticks: u64, ordering_key: u64) -> crate::error::Result<String> {
+    fn timer_evidence(&mut self, delay_ticks: u64, ordering_key: u64) -> crate::failures::Result<String> {
         let timer = crate::fabric_time::schedule_timer(
             &self.profile,
             self.generation,
@@ -122,27 +122,29 @@ impl<S: CryptographicEntropySource> TokioReplicaPort<S> {
                 resource_charge: crate::fabric_time::TimerResourceCharge::single_slot(),
             },
         )
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("live Raft timer plan denied: {error:?}")))?;
+        .map_err(|error| {
+            crate::failures::Failure::invalid_harness(format!("live Raft timer plan denied: {error:?}"))
+        })?;
         self.next_timer_sequence = self
             .next_timer_sequence
             .checked_add(NEXT_TIMER_SEQUENCE)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft timer sequence overflow"))?;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-timer-plan-v1", vec![
-            crate::preserves_rail::string(&self.profile.profile_ref),
-            crate::preserves_rail::string(&timer.key.service_id),
-            crate::preserves_rail::u64_value(timer.key.generation),
-            crate::preserves_rail::u64_value(timer.key.sequence),
-            crate::preserves_rail::u64_value(timer.next_deadline_ticks),
-            crate::preserves_rail::u64_value(timer.ordering_key),
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft timer sequence overflow"))?;
+        crate::codec::canonical_hash(&crate::codec::record("raft-timer-plan-v1", vec![
+            crate::codec::string(&self.profile.profile_ref),
+            crate::codec::string(&timer.key.service_id),
+            crate::codec::u64_value(timer.key.generation),
+            crate::codec::u64_value(timer.key.sequence),
+            crate::codec::u64_value(timer.next_deadline_ticks),
+            crate::codec::u64_value(timer.ordering_key),
         ]))
     }
 
-    fn duration(&self, ticks: u64) -> crate::error::Result<std::time::Duration> {
+    fn duration(&self, ticks: u64) -> crate::failures::Result<std::time::Duration> {
         let multiplier = u32::try_from(ticks)
-            .map_err(|_| crate::error::Failure::invalid_harness("live Raft timer ticks exceed u32"))?;
+            .map_err(|_| crate::failures::Failure::invalid_harness("live Raft timer ticks exceed u32"))?;
         self.tick_duration
             .checked_mul(multiplier)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft timer duration overflow"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft timer duration overflow"))
     }
 }
 
@@ -150,7 +152,7 @@ impl TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource> {
     pub fn new_operating_system(
         config: TokioReplicaConfig,
         sender: tokio::sync::mpsc::Sender<ReplicaEvent>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::new(config, crate::fabric_time::OperatingSystemEntropySource, sender)
     }
 }
@@ -159,8 +161,8 @@ impl TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource> {
 // it leads, so arming one kind cancels the other: a superseded role's timer must not fire.
 // r[impl molten.consensus.raft_timer_lifecycle_safety]
 impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
-    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::error::Result<String> {
-        crate::preserves_rail::validate_content_ref(timer_ref)?;
+    fn arm_election_timer(&mut self, timer_ref: &str, arm: ElectionArm) -> crate::failures::Result<String> {
+        crate::codec::validate_content_ref(timer_ref)?;
         let (delay_ticks, entropy_evidence_ref) = self.election_delay_for(arm)?;
         let timer_evidence_ref = self.timer_evidence(delay_ticks, self.next_timer_sequence)?;
         let duration = self.duration(delay_ticks)?;
@@ -186,7 +188,7 @@ impl<S: CryptographicEntropySource> ReplicaTimeEffects for TokioReplicaPort<S> {
         )
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         let timer_evidence_ref = self.timer_evidence(self.heartbeat_ticks, self.next_timer_sequence)?;
         let duration = self.duration(self.heartbeat_ticks)?;
         abort(&mut self.election_handle);
@@ -206,13 +208,13 @@ impl<S: CryptographicEntropySource> Drop for TokioReplicaPort<S> {
     }
 }
 
-fn validate_configuration(config: &TokioReplicaConfig) -> crate::error::Result<()> {
+fn validate_configuration(config: &TokioReplicaConfig) -> crate::failures::Result<()> {
     if config.profile.kind != crate::fabric_time::TimeProfileKind::Live {
-        return Err(crate::error::Failure::invalid_harness("Tokio Raft time port requires a live time profile"));
+        return Err(crate::failures::Failure::invalid_harness("Tokio Raft time port requires a live time profile"));
     }
-    crate::preserves_rail::validate_content_ref(&config.entropy_binding_ref)?;
+    crate::codec::validate_content_ref(&config.entropy_binding_ref)?;
     if config.generation == 0 || config.service_id.is_empty() || config.tick_duration.is_zero() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Tokio Raft time port requires generation, service id, and positive tick duration",
         ));
     }
@@ -220,12 +222,12 @@ fn validate_configuration(config: &TokioReplicaConfig) -> crate::error::Result<(
         || config.election_min_ticks <= config.heartbeat_ticks
         || config.election_max_ticks < config.election_min_ticks
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Tokio Raft time bounds require heartbeat < election minimum <= election maximum",
         ));
     }
     if config.election_max_ticks > config.profile.max_duration_ticks {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "Tokio Raft election bound exceeds the admitted time profile",
         ));
     }
@@ -244,21 +246,21 @@ fn combined_timer_ref(
     protocol_timer_ref: Option<&str>,
     entropy_binding_ref: &str,
     entropy_evidence_ref: Option<&str>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let protocol_timer = optional_ref(protocol_timer_ref);
     let entropy_evidence = optional_ref(entropy_evidence_ref);
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-timer-arm-v1", vec![
-        crate::preserves_rail::string(kind),
-        crate::preserves_rail::string(time_plan_ref),
+    crate::codec::canonical_hash(&crate::codec::record("raft-timer-arm-v1", vec![
+        crate::codec::string(kind),
+        crate::codec::string(time_plan_ref),
         protocol_timer,
-        crate::preserves_rail::string(entropy_binding_ref),
+        crate::codec::string(entropy_binding_ref),
         entropy_evidence,
     ]))
 }
 
 fn optional_ref(reference: Option<&str>) -> preserves::IOValue {
     reference.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |value| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(value)]),
+        || crate::codec::record("none", Vec::new()),
+        |value| crate::codec::record("some", vec![crate::codec::string(value)]),
     )
 }

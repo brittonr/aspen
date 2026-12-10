@@ -9,13 +9,13 @@ pub(super) struct StartupFence {
 
 impl StartupFence {
     #[cfg(target_os = "linux")]
-    pub(super) fn validate(&mut self) -> molten::error::Result<()> {
+    pub(super) fn validate(&mut self) -> molten::failures::Result<()> {
         self.readiness
             .validate(molten::world_witness::WallClock::unix_seconds(&mut self.clock)?, monotonic_ns()?)
     }
 
     #[cfg(not(target_os = "linux"))]
-    pub(super) fn validate(&mut self) -> molten::error::Result<()> {
+    pub(super) fn validate(&mut self) -> molten::failures::Result<()> {
         Err(unsupported())
     }
 }
@@ -23,9 +23,9 @@ impl StartupFence {
 #[cfg(target_os = "linux")]
 pub(super) fn at_start(
     root: &molten::node_state::DirectoryRoot,
-    gate: &molten::node_runtime::ValidatedNodeSourceGate,
+    gate: &molten::kernel::ValidatedNodeSourceGate,
     path: &str,
-) -> molten::error::Result<Option<StartupFence>> {
+) -> molten::failures::Result<Option<StartupFence>> {
     use std::io::Read;
     use std::io::Write;
 
@@ -57,20 +57,18 @@ pub(super) fn at_start(
         cancelled: false,
     })?;
     let observed = readback.observation;
-    let value = molten::preserves_rail::record("node-linux-observation-start-v1", vec![
-        observed.status.value,
-        observed.health.value,
-    ]);
-    writeln!(std::io::stdout().lock(), "{}", molten::preserves_rail::to_text(&value)?)
-        .map_err(molten::error::Failure::from)?;
+    let value =
+        molten::codec::record("node-linux-observation-start-v1", vec![observed.status.value, observed.health.value]);
+    writeln!(std::io::stdout().lock(), "{}", molten::codec::to_text(&value)?)
+        .map_err(molten::failures::Failure::from)?;
     if observed.deny_required_readiness {
-        return Err(molten::error::Failure::invalid_harness("required Linux observation unavailable at startup"));
+        return Err(molten::failures::Failure::invalid_harness("required Linux observation unavailable at startup"));
     }
     Ok(readback.readiness.map(|readiness| StartupFence { readiness, clock }))
 }
 
 #[cfg(target_os = "linux")]
-fn monotonic_ns() -> molten::error::Result<u64> {
+fn monotonic_ns() -> molten::failures::Result<u64> {
     let clock = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
     let seconds = u64::try_from(clock.tv_sec).map_err(|_| denied())?;
     let nanos = u32::try_from(clock.tv_nsec).map_err(|_| denied())?;
@@ -78,20 +76,20 @@ fn monotonic_ns() -> molten::error::Result<u64> {
 }
 
 #[cfg(target_os = "linux")]
-fn denied() -> molten::error::Failure {
-    molten::error::Failure::invalid_harness("Linux observation startup selection denied")
+fn denied() -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness("Linux observation startup selection denied")
 }
 
 #[cfg(not(target_os = "linux"))]
 pub(super) fn at_start(
     _: &molten::node_state::DirectoryRoot,
-    _: &molten::node_runtime::ValidatedNodeSourceGate,
+    _: &molten::kernel::ValidatedNodeSourceGate,
     _: &str,
-) -> molten::error::Result<Option<StartupFence>> {
+) -> molten::failures::Result<Option<StartupFence>> {
     Err(unsupported())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn unsupported() -> molten::error::Failure {
-    molten::error::Failure::invalid_harness("Linux observation unsupported on this platform")
+fn unsupported() -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness("Linux observation unsupported on this platform")
 }

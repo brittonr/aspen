@@ -1,8 +1,8 @@
 use molten_core::prolly_map::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const PROLLY_PUBLICATION_RECEIPT_SCHEMA: &str = "molten.prolly-map-publication-receipt.v1";
 pub const PROLLY_PUBLICATION_RECEIPT_RECORD: &str = "molten-prolly-map-publication-receipt-v1";
@@ -91,7 +91,7 @@ pub fn canonical_prolly_publication_receipt(
         field("deletion-authorized", boolean(receipt.deletion_authorized)),
         field("non-claims", sequence(receipt.non_claims.iter().map(string).collect())),
     ]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_PROLLY_RECEIPT_BYTES {
         return Err(Failure::invalid_harness("Prolly publication receipt exceeds its byte bound"));
     }
@@ -114,15 +114,15 @@ fn boolean(value: bool) -> IOValue {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn field(label: &'static str, value: IOValue) -> IOValue {
@@ -130,5 +130,5 @@ fn field(label: &'static str, value: IOValue) -> IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

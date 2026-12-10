@@ -5,53 +5,53 @@ pub(super) use redb::ReadableTableMetadata;
 pub(super) type BtreeSet<T> = std::collections::BTreeSet<T>;
 pub(super) type Database = redb::Database;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type Path = std::path::Path;
 pub(super) type PathBuf = std::path::PathBuf;
 pub(super) type Record<T> = preserves::Record<T>;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type TableDefinition<K, V> = redb::TableDefinition<'static, K, V>;
 pub(super) type PreservesValue<T> = preserves::Value<T>;
 
-pub(super) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE;
-pub(super) const EVAL_CACHE_KEY_SCHEMA: &str = crate::preserves_rail::EVAL_CACHE_KEY_SCHEMA;
-pub(super) const EVAL_CACHE_RECEIPT_SCHEMA: &str = crate::preserves_rail::EVAL_CACHE_RECEIPT_SCHEMA;
-pub(super) const EVAL_CACHE_VALUE_SCHEMA: &str = crate::preserves_rail::EVAL_CACHE_VALUE_SCHEMA;
+pub(super) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
+pub(super) const EVAL_CACHE_KEY_SCHEMA: &str = crate::codec::EVAL_CACHE_KEY_SCHEMA;
+pub(super) const EVAL_CACHE_RECEIPT_SCHEMA: &str = crate::codec::EVAL_CACHE_RECEIPT_SCHEMA;
+pub(super) const EVAL_CACHE_VALUE_SCHEMA: &str = crate::codec::EVAL_CACHE_VALUE_SCHEMA;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub const INLINE_OUTPUT_LIMIT: usize = 4096;

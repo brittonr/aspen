@@ -17,15 +17,15 @@ const ROUND_NONCE_BYTES: usize = 32;
 
 fn marker_value(rebuild: Option<RebuildCause>) -> preserves::IOValue {
     let cause = rebuild.map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |cause| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(cause.as_str())]),
+        || crate::codec::record("none", Vec::new()),
+        |cause| crate::codec::record("some", vec![crate::codec::string(cause.as_str())]),
     );
-    crate::preserves_rail::record(REBUILD_MARKER_RECORD, vec![cause])
+    crate::codec::record(REBUILD_MARKER_RECORD, vec![cause])
 }
 
 /// The marker a durable record holds: `Some(Some(cause))` set, `Some(None)` cleared, `None` when
 /// the record is not a rebuild marker.
-fn parse_marker(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Option<Option<RebuildCause>>> {
+fn parse_marker(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Option<Option<RebuildCause>>> {
     let Some(fields) = value.collect_simple_record(REBUILD_MARKER_RECORD, Some(REBUILD_MARKER_ARITY)) else {
         return Ok(None);
     };
@@ -34,11 +34,11 @@ fn parse_marker(value: &preserves::Value<preserves::IOValue>) -> crate::error::R
     }
     let cause = fields[0]
         .collect_simple_record("some", Some(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft rebuild marker is malformed"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft rebuild marker is malformed"))?;
     let name = canonical::required_string(&cause[0], "live Raft rebuild cause")?;
     RebuildCause::from_name(&name)
         .map(|cause| Some(Some(cause)))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft rebuild marker names an unknown cause"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft rebuild marker names an unknown cause"))
 }
 
 /// Replay one durable record into `state` if it is a rebuild marker; returns whether it was. A set
@@ -48,7 +48,7 @@ fn parse_marker(value: &preserves::Value<preserves::IOValue>) -> crate::error::R
 pub(in crate::fabric_consistency::raft) fn replay_marker(
     state: &mut ReplicaState,
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let Some(rebuild) = parse_marker(value)? else {
         return Ok(false);
     };
@@ -60,7 +60,7 @@ pub(in crate::fabric_consistency::raft) fn replay_marker(
 }
 
 impl RedbReplicaPort {
-    pub(super) fn append_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::error::Result<String> {
+    pub(super) fn append_rebuild_marker(&mut self, rebuild: Option<RebuildCause>) -> crate::failures::Result<String> {
         self.append_value(marker_value(rebuild), crate::fabric_durability::DurabilityLevel::MachineLoss)
     }
 
@@ -68,7 +68,7 @@ impl RedbReplicaPort {
     /// or, over an empty namespace, the empty start. Every live start that persists Raft state
     /// plans through here, so no service starts an empty namespace as a voter.
     // r[impl molten.consensus.disk_loss_rebuild_entry]
-    pub fn plan_start(&mut self, start_plan: ReplicaStartPlan) -> crate::error::Result<PlannedStart> {
+    pub fn plan_start(&mut self, start_plan: ReplicaStartPlan) -> crate::failures::Result<PlannedStart> {
         let state = self.adapter.state();
         if !state.durable_log.is_empty() || !state.buffered_log.is_empty() || !state.snapshots.is_empty() {
             return Ok(PlannedStart::Recovered(Box::new(self.plan_recovery(start_plan)?)));
@@ -81,7 +81,7 @@ impl RedbReplicaPort {
     /// made durable here, before any start effect (the executor's intent fence included), and the
     /// member starts its rebuild under a fresh round. A crash before the marker leaves the
     /// namespace empty; one after it resumes the rebuild.
-    fn plan_empty_start(&mut self, mut start_plan: ReplicaStartPlan) -> crate::error::Result<ReplicaStartPlan> {
+    fn plan_empty_start(&mut self, mut start_plan: ReplicaStartPlan) -> crate::failures::Result<ReplicaStartPlan> {
         let cause = RebuildCause::EmptyStart;
         let rebuilding = begin_fresh_round(&start_plan.state, cause)?;
         self.append_rebuild_marker(Some(cause))?;
@@ -126,7 +126,7 @@ impl PlannedStart {
 
 /// Give a recovered rebuild a round ref unique to this process start, so no report from an earlier
 /// rebuild of this member is ever taken as a report made after its loss.
-pub(super) fn renew_round(state: &mut ReplicaState) -> crate::error::Result<()> {
+pub(super) fn renew_round(state: &mut ReplicaState) -> crate::failures::Result<()> {
     let ReplicaRejoin::Rebuilding(rebuild) = &state.rejoin else {
         return Ok(());
     };
@@ -136,18 +136,17 @@ pub(super) fn renew_round(state: &mut ReplicaState) -> crate::error::Result<()> 
 
 /// `state` in the floor phase of a rebuild for `cause`, under a round ref drawn from operating
 /// system entropy.
-fn begin_fresh_round(state: &ReplicaState, cause: RebuildCause) -> crate::error::Result<ReplicaState> {
+fn begin_fresh_round(state: &ReplicaState, cause: RebuildCause) -> crate::failures::Result<ReplicaState> {
     let mut nonce = [0_u8; ROUND_NONCE_BYTES];
     crate::fabric_time::CryptographicEntropySource::fill_secret(
         &mut crate::fabric_time::OperatingSystemEntropySource,
         &mut nonce,
     )?;
-    let round_ref =
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-rebuild-round-v1", vec![
-            crate::preserves_rail::string(&state.node_id),
-            crate::preserves_rail::string(&state.profile.group_binding_ref),
-            preserves::IOValue::bytes(nonce),
-        ]))?;
+    let round_ref = crate::codec::canonical_hash(&crate::codec::record("raft-rebuild-round-v1", vec![
+        crate::codec::string(&state.node_id),
+        crate::codec::string(&state.profile.group_binding_ref),
+        preserves::IOValue::bytes(nonce),
+    ]))?;
     molten_raft_core::transition::begin_rebuild(state, cause, round_ref, &CanonicalReplicaIdentity)
         .map_err(replica_failure)
 }

@@ -18,14 +18,14 @@ impl<'a> Context<'a> {
         source: &'a super::source::Prepared,
         operator: &super::operator::Authority,
         policy_ref: &'a str,
-    ) -> molten::error::Result<Self> {
+    ) -> molten::failures::Result<Self> {
         let profiles = profiles::build(source)?;
         let scope_ref = super::source::record(&source.root, "experimental-native-execution-scope-v1", vec![
-            molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-            molten::preserves_rail::string(&source.callback_ref),
-            molten::preserves_rail::string(policy_ref),
-            molten::preserves_rail::string(&profiles.native.profile_ref),
-            molten::preserves_rail::string(&profiles.resource_ref),
+            molten::codec::string(&source.validation.selected_output_validation_ref),
+            molten::codec::string(&source.callback_ref),
+            molten::codec::string(policy_ref),
+            molten::codec::string(&profiles.native.profile_ref),
+            molten::codec::string(&profiles.resource_ref),
         ])?;
         let grant_ref = operator.grant(
             &source.root,
@@ -34,16 +34,16 @@ impl<'a> Context<'a> {
             &scope_ref,
         )?;
         let evidence_ref = super::source::record(&source.root, "experimental-native-evidence-profile-v1", vec![
-            molten::preserves_rail::string(&source.validation.selected_output_validation_ref),
-            molten::preserves_rail::string(&grant_ref),
-            molten::preserves_rail::string("source-selection-and-authorship-only-runtime-tests-still-required"),
+            molten::codec::string(&source.validation.selected_output_validation_ref),
+            molten::codec::string(&grant_ref),
+            molten::codec::string("source-selection-and-authorship-only-runtime-tests-still-required"),
         ])?;
         let (state_v1_ref, state_v2_ref) = if source.profile == super::Profile::Counter {
             let reference = super::source::record(&source.root, "declared-counter-state-schema-v1", vec![
-                molten::preserves_rail::string(super::counter::STATE_SCHEMA),
-                molten::preserves_rail::string(&source.callback_ref),
-                molten::preserves_rail::string("canonical-keyed-counter-value-and-completed-logical-requests"),
-                molten::preserves_rail::string("declaration-not-runtime-checkpoint-evidence"),
+                molten::codec::string(super::counter::STATE_SCHEMA),
+                molten::codec::string(&source.callback_ref),
+                molten::codec::string("canonical-keyed-counter-value-and-completed-logical-requests"),
+                molten::codec::string("declaration-not-runtime-checkpoint-evidence"),
             ])?;
             (reference.clone(), reference)
         } else {
@@ -69,7 +69,7 @@ pub(super) fn build(
     member: &str,
     group: &molten::system_extension::RecoveryGroupDeclaration,
     successor: bool,
-) -> molten::error::Result<molten::node_service_host::codec::ExtensionInput> {
+) -> molten::failures::Result<molten::node_service_host::codec::ExtensionInput> {
     let manifest = manifest::build(context, member, group, successor);
     let descriptors = vec![manifest::descriptor(
         &context.source.validation.selected_output_validation_ref,
@@ -83,7 +83,7 @@ pub(super) fn build_counter(
     group: &molten::system_extension::RecoveryGroupDeclaration,
     descriptors: Vec<molten::fabric::FabricPortDescriptor>,
     delivery_policy_ref: &str,
-) -> molten::error::Result<molten::node_service_host::codec::ExtensionInput> {
+) -> molten::failures::Result<molten::node_service_host::codec::ExtensionInput> {
     let mut manifest = manifest::build(context, member, group, false);
     manifest.extension_id = super::counter::EXTENSION_ID.to_string();
     manifest.state_schema = super::counter::STATE_SCHEMA.to_string();
@@ -108,7 +108,7 @@ fn build_selected(
     tier: molten::fabric::ExtensionTierRequest,
     descriptors: Vec<molten::fabric::FabricPortDescriptor>,
     successor: bool,
-) -> molten::error::Result<molten::node_service_host::codec::ExtensionInput> {
+) -> molten::failures::Result<molten::node_service_host::codec::ExtensionInput> {
     let member = manifest.service_id.clone();
     let admitted_tier = molten::fabric::canonical_extension_tier_admission(&tier)?;
     let admitted = molten::system_extension::admit_manifest(&manifest, &descriptors, &admitted_tier, &[
@@ -164,11 +164,11 @@ fn build_selected(
     })
 }
 
-fn state_schema(source: &super::source::Prepared, schema: &str) -> molten::error::Result<String> {
+fn state_schema(source: &super::source::Prepared, schema: &str) -> molten::failures::Result<String> {
     super::source::record(&source.root, "declared-materialized-native-state-schema-v1", vec![
-        molten::preserves_rail::string(schema),
-        molten::preserves_rail::string(&source.callback_ref),
-        molten::preserves_rail::sequence(
+        molten::codec::string(schema),
+        molten::codec::string(&source.callback_ref),
+        molten::codec::sequence(
             [
                 "instance-id:utf8-blake3-reference",
                 "generation:u64-little-endian",
@@ -176,9 +176,9 @@ fn state_schema(source: &super::source::Prepared, schema: &str) -> molten::error
                 "prior-state:remaining-bytes",
             ]
             .iter()
-            .map(molten::preserves_rail::string)
+            .map(molten::codec::string)
             .collect(),
         ),
-        molten::preserves_rail::string("declared-callback-schema-not-an-execution-receipt"),
+        molten::codec::string("declared-callback-schema-not-an-execution-receipt"),
     ])
 }

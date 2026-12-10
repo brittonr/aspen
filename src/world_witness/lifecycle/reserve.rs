@@ -2,7 +2,7 @@ pub(crate) fn acquire<T: crate::world_witness::provider::Transport, P: crate::wo
     store: &mut crate::world_witness::store::Database<'_>,
     provider: &mut crate::world_witness::provider::Index<T, P>,
     stage: &super::durable::Stage,
-) -> crate::error::Result<Option<crate::world_witness::provider::Reservation>> {
+) -> crate::failures::Result<Option<crate::world_witness::provider::Reservation>> {
     if let Some(bytes) = store.reservation(&stage.operation_ref)? {
         return serde_json::from_slice(&bytes).map(Some).map_err(crate::world_witness::store::failure);
     }
@@ -41,7 +41,7 @@ pub(crate) fn acquire<T: crate::world_witness::provider::Transport, P: crate::wo
 
 pub(crate) fn candidate(
     stage: &super::durable::Stage,
-) -> crate::error::Result<crate::world_witness::provider::ordinal::Candidate> {
+) -> crate::failures::Result<crate::world_witness::provider::ordinal::Candidate> {
     let predecessor = match &stage.staged.retained {
         molten_core::world_witness::RetainedWitnessState::Present(highest) => Some(
             crate::world_witness::provider::normalize::claim_digest(&highest.subject.claim_ref)

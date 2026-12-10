@@ -1,6 +1,6 @@
 type Command = super::ReceiptsCommand;
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 struct ExportInput {
     receipt_ref: String,
@@ -68,7 +68,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn list(ledger: FilePath) -> Outcome<()> {
-    for entry in molten::ledger::list_artifacts(&ledger)? {
+    for entry in molten::journal::list_artifacts(&ledger)? {
         if matches_kind(&entry.artifact_kind) {
             println!("{} {}", entry.artifact_ref, entry.artifact_kind);
         }
@@ -77,28 +77,28 @@ fn list(ledger: FilePath) -> Outcome<()> {
 }
 
 fn show(receipt_ref: String, ledger: FilePath) -> Outcome<()> {
-    let value = molten::ledger::read_artifact(&ledger, &receipt_ref)?;
+    let value = molten::journal::read_artifact(&ledger, &receipt_ref)?;
     let summary = validate_value(&value)?;
     println!("{summary}");
     Ok(())
 }
 
 fn validate_receipt(receipt_ref: String, ledger: FilePath) -> Outcome<()> {
-    let value = molten::ledger::read_artifact(&ledger, &receipt_ref)?;
+    let value = molten::journal::read_artifact(&ledger, &receipt_ref)?;
     let summary = validate_value(&value)?;
     println!(
         "receipts validate ok artifact={} kind={} summary={}",
         receipt_ref,
-        molten::ledger::artifact_kind(&value),
+        molten::journal::artifact_kind(&value),
         summary
     );
     Ok(())
 }
 
 fn export(input: ExportInput) -> Outcome<()> {
-    let value = molten::ledger::read_artifact(&input.ledger, &input.receipt_ref)?;
+    let value = molten::journal::read_artifact(&input.ledger, &input.receipt_ref)?;
     validate_value(&value)?;
-    let exported = molten::ledger::export_artifact(&input.ledger, &input.receipt_ref, &input.out)?;
+    let exported = molten::journal::export_artifact(&input.ledger, &input.receipt_ref, &input.out)?;
     super::io::emit_named_receipt(input.receipt_out.as_ref(), "receipts export receipt", &exported.receipt_value)?;
     println!(
         "receipts export ok artifact={} kind={} out={} redaction=pass logs=auxiliary",
@@ -109,8 +109,8 @@ fn export(input: ExportInput) -> Outcome<()> {
     Ok(())
 }
 
-fn validate_value(value: &preserves::IOValue) -> molten::error::Result<String> {
-    match molten::ledger::artifact_kind(value) {
+fn validate_value(value: &preserves::IOValue) -> molten::failures::Result<String> {
+    match molten::journal::artifact_kind(value) {
         "dogfood-report"
         | "operator-workflow"
         | "operator-checkpoint"
@@ -119,10 +119,10 @@ fn validate_value(value: &preserves::IOValue) -> molten::error::Result<String> {
         | "nix-dogfood-release-verify-receipt"
         | "release-evidence-bundle"
         | "release-evidence-bundle-verify-receipt"
-        | "release-promotion-gate-receipt" => molten::operator_dogfood::operator_dogfood_summary(value),
-        "signed-receipt" => molten::evidence::signed_receipt_summary(value),
+        | "release-promotion-gate-receipt" => molten::pilot::operator_dogfood_summary(value),
+        "signed-receipt" => molten::proofs::signed_receipt_summary(value),
         "operator-step" => {
-            let step = molten::operator_dogfood::parse_operator_step(value)?;
+            let step = molten::pilot::parse_operator_step(value)?;
             Ok(format!(
                 "operator step ref={} name={} decision={} receipt={} (summary is non-normative)",
                 step.step_ref,
@@ -131,7 +131,7 @@ fn validate_value(value: &preserves::IOValue) -> molten::error::Result<String> {
                 step.receipt_ref.as_deref().unwrap_or("none")
             ))
         }
-        kind => Err(molten::error::Failure::invalid_harness(format!(
+        kind => Err(molten::failures::Failure::invalid_harness(format!(
             "unsupported operator receipt kind {kind}; expected dogfood/operator receipt artifact"
         ))),
     }

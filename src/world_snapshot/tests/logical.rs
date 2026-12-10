@@ -7,8 +7,8 @@ use molten_core::world_commit::WorldRootRef;
 use molten_core::world_snapshot::*;
 
 use super::super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const DIGEST_HEX_LENGTH: usize = 64;
 

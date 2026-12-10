@@ -95,8 +95,8 @@ fn effect_request(
                 version: EFFECT_PORT_VERSION.to_string(),
             }),
             operation: EFFECT_OPERATION.to_string(),
-            input_schema_ref: molten::preserves_rail::content_ref_from_bytes(EFFECT_INPUT_SCHEMA_LABEL),
-            output_schema_ref: molten::preserves_rail::content_ref_from_bytes(EFFECT_OUTPUT_SCHEMA_LABEL),
+            input_schema_ref: molten::codec::content_ref_from_bytes(EFFECT_INPUT_SCHEMA_LABEL),
+            output_schema_ref: molten::codec::content_ref_from_bytes(EFFECT_OUTPUT_SCHEMA_LABEL),
             request_ref: request.value_ref.clone(),
             generation: envelope.invocation.generation,
             incarnation: envelope.invocation.incarnation,
@@ -108,7 +108,7 @@ fn effect_request(
 
 fn value(bytes: Vec<u8>) -> molten::system_extension::NativeCallbackValue {
     molten::system_extension::NativeCallbackValue {
-        value_ref: molten::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     }
 }

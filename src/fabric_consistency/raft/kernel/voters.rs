@@ -5,7 +5,7 @@
 //! receipt unchanged. `live-raft-static-5-v1` binds five; its descriptor is its own, outside the
 //! default engine registry, and its decision receives no policy or approval, so it denies.
 
-use molten_coordination_core::registry as kernel;
+use molten_coordination_core::roster as kernel;
 
 /// The implementation profile of the five-voter live Raft engine.
 pub const LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_PROFILE: &str = kernel::LIVE_RAFT_FIVE_VOTER_IMPLEMENTATION_ID;
@@ -34,27 +34,27 @@ pub const fn voter_count_implementation_profile(voters: super::StaticVoterCount)
 // r[impl molten.fabric_consistency.production_admission_consumers]
 pub fn production_admission_decision_for(
     voters: super::StaticVoterCount,
-) -> crate::error::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
+) -> crate::failures::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
     match voters {
         super::StaticVoterCount::Three => super::production_admission_decision(),
         super::StaticVoterCount::Five => {
             let descriptor =
-                kernel::live_raft_five_voter_engine_descriptor().map_err(crate::error::Failure::from_kernel)?;
+                kernel::live_raft_five_voter_engine_descriptor().map_err(crate::failures::Failure::from_kernel)?;
             kernel::decide_consensus_engine_production_admission(&kernel::ConsensusEngineProductionAdmissionInput {
                 descriptor: &descriptor,
                 environment: kernel::CONSENSUS_ENVIRONMENT_PRODUCTION,
                 policy: None,
                 source_binding_ref: None,
             })
-            .map_err(crate::error::Failure::from_kernel)
+            .map_err(crate::failures::Failure::from_kernel)
         }
     }
 }
 
 /// The static voter count of an admitted start plan's membership.
-pub fn plan_voter_count(plan: &super::ReplicaStartPlan) -> crate::error::Result<super::StaticVoterCount> {
+pub fn plan_voter_count(plan: &super::ReplicaStartPlan) -> crate::failures::Result<super::StaticVoterCount> {
     plan.state.membership.voter_count().ok_or_else(|| {
-        crate::error::Failure::invalid_harness("live Raft plan membership holds no admitted static voter count")
+        crate::failures::Failure::invalid_harness("live Raft plan membership holds no admitted static voter count")
     })
 }
 

@@ -6,7 +6,7 @@ type ResponseSendInput<'a> = super::inputs::RemoteGcClearanceLiveResponseSendInp
 
 pub async fn send_remote_gc_clearance_live_request(
     input: RequestSendInput<'_>,
-) -> crate::error::Result<super::inputs::RemoteGcClearanceLiveRequestSend> {
+) -> crate::failures::Result<super::inputs::RemoteGcClearanceLiveRequestSend> {
     let retention_root = super::super::stockroom::open_capability_retention_root(input.root)?;
     super::super::stockroom::ensure_store(&retention_root)?;
     super::admit::validate_request_send(&input)?;
@@ -38,7 +38,7 @@ pub async fn send_remote_gc_clearance_live_request(
         resource_refs: input.resource_refs,
         evidence_refs: &control_evidence,
     })?;
-    let send = crate::node_daemon::send_control_live_ingress(&crate::node_daemon::ControlLiveSendInput {
+    let send = crate::daemon_core::send_control_live_ingress(&crate::daemon_core::ControlLiveSendInput {
         state_root: input.requester_node_root,
         request_value: &control_value,
         receiver_ticket_value: input.peer_ticket_value,
@@ -70,7 +70,7 @@ pub async fn send_remote_gc_clearance_live_request(
 
 pub async fn send_remote_gc_clearance_live_response(
     input: ResponseSendInput<'_>,
-) -> crate::error::Result<super::inputs::RemoteGcClearanceLiveResponseSend> {
+) -> crate::failures::Result<super::inputs::RemoteGcClearanceLiveResponseSend> {
     let retention_root = super::super::stockroom::open_capability_retention_root(input.root)?;
     super::super::stockroom::ensure_store(&retention_root)?;
     let request_value = input.request_value.packed()?;
@@ -100,7 +100,7 @@ pub async fn send_remote_gc_clearance_live_response(
         resource_refs: input.resource_refs,
         evidence_refs: &control_evidence,
     })?;
-    let send = crate::node_daemon::send_control_live_ingress(&crate::node_daemon::ControlLiveSendInput {
+    let send = crate::daemon_core::send_control_live_ingress(&crate::daemon_core::ControlLiveSendInput {
         state_root: input.peer_node_root,
         request_value: &control_value,
         receiver_ticket_value: input.requester_ticket_value,

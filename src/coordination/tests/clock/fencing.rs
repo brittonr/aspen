@@ -61,7 +61,7 @@ pub(super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
 
 pub(super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
     let (auth, resources, _policies) = refs();
-    crate::raft_control_plane::read_control_registry(&crate::raft_control_plane::ControlRegistryReadInput {
+    crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
         runtime: &runtime.raft,
         read_consistency_mode: READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
         namespace: coordination_namespace(service),

@@ -33,7 +33,7 @@ fn op_case() -> OpCase {
     }
 }
 
-fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::node_runtime::ControlReceipt {
+fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::ControlReceipt {
     let submitted = super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {
         state_root: &case.root,
         request_value: value,
@@ -46,18 +46,17 @@ fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::node_runt
             request_path: Some(&request_path),
         })
         .expect("dispatch request");
-    crate::node_runtime::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt")
+    crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt")
 }
 
 fn assert_install(case: &OpCase) {
-    let payload_value =
-        crate::preserves_rail::record("node-control-install-payload", vec![crate::preserves_rail::string("payload")]);
+    let payload_value = crate::codec::record("node-control-install-payload", vec![crate::codec::string("payload")]);
     let payload_ref = super::super::storage::import_artifact(&case.root, &payload_value).expect("import payload");
-    let payload_provenance = crate::provenance::synthetic_reviewed_record(&payload_ref).expect("payload provenance");
+    let payload_provenance = crate::lineage_meta::synthetic_reviewed_record(&payload_ref).expect("payload provenance");
     let payload_provenance_ref =
         super::super::storage::import_artifact(&case.root, &payload_provenance).expect("import payload provenance");
     let install_evidence_refs = vec![payload_provenance_ref];
-    let install_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: None,
         payload_ref: Some(&payload_ref),
@@ -69,16 +68,16 @@ fn assert_install(case: &OpCase) {
     .expect("install request");
     let install_receipt = dispatch_value(case, &install_value);
     assert_eq!(install_receipt.decision, "pass");
-    let installed = crate::artifacts::list_artifacts(&case.root.join("registry"), Some("node-control-artifact"))
+    let installed = crate::objects::list_artifacts(&case.root.join("registry"), Some("node-control-artifact"))
         .expect("list installed artifacts");
     assert_eq!(installed.len(), 1);
 }
 
 fn assert_gate(case: &OpCase) {
-    let gate_value = crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("gate receipt");
+    let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("gate receipt");
     let gate_ref = super::super::storage::import_artifact(&case.root, &gate_value).expect("import gate");
     let gate_target = super::super::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
-    let gate_request = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let gate_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(&gate_target),
         payload_ref: Some(&gate_ref),
@@ -94,7 +93,7 @@ fn assert_gate(case: &OpCase) {
         gate_receipt
             .subreceipt_refs
             .iter()
-            .any(|reference| crate::preserves_rail::validate_content_ref(reference).is_ok())
+            .any(|reference| crate::codec::validate_content_ref(reference).is_ok())
     );
 }
 
@@ -104,11 +103,11 @@ fn assert_run(case: &OpCase) {
         .expect("import execution request");
     let admission_ref = super::super::storage::import_artifact(&case.root, &job_fixture.admission_receipt)
         .expect("import admission receipt");
-    let job_provenance = crate::provenance::synthetic_reviewed_record(&job_fixture.job_ref).expect("job provenance");
+    let job_provenance = crate::lineage_meta::synthetic_reviewed_record(&job_fixture.job_ref).expect("job provenance");
     let job_provenance_ref =
         super::super::storage::import_artifact(&case.root, &job_provenance).expect("import job provenance");
     let run_evidence_refs = vec![job_provenance_ref];
-    let run_request = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let run_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "run",
         target_ref: Some(&admission_ref),
         payload_ref: Some(&execution_request_ref),
@@ -123,7 +122,7 @@ fn assert_run(case: &OpCase) {
 }
 
 fn assert_ledger(root: &std::path::Path) {
-    let kinds = crate::ledger::list_artifacts(&root.join("ledger"))
+    let kinds = crate::journal::list_artifacts(&root.join("ledger"))
         .expect("list operation ledger")
         .into_iter()
         .map(|entry| entry.artifact_kind)

@@ -1,5 +1,5 @@
 type FilePath = std::path::PathBuf;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn preserves_file_refs(paths: &[FilePath]) -> Outcome<Vec<String>> {
     let mut refs = Vec::with_capacity(paths.len());
@@ -11,7 +11,7 @@ pub(super) fn preserves_file_refs(paths: &[FilePath]) -> Outcome<Vec<String>> {
 
 pub(super) fn preserves_file_ref(path: &std::path::Path) -> Outcome<String> {
     let value = read_preserves_file(path)?;
-    molten::preserves_rail::canonical_hash(&value)
+    molten::codec::canonical_hash(&value)
 }
 
 pub(super) fn optional_preserves_ref(path: Option<&FilePath>) -> Outcome<Option<String>> {
@@ -30,17 +30,17 @@ pub(super) fn raw_file_refs(paths: &[FilePath]) -> Outcome<Vec<String>> {
 }
 
 pub(super) fn raw_file_ref(path: &std::path::Path) -> Outcome<String> {
-    let bytes = std::fs::read(path).map_err(molten::error::Failure::from)?;
-    Ok(molten::preserves_rail::content_ref_from_bytes(&bytes))
+    let bytes = std::fs::read(path).map_err(molten::failures::Failure::from)?;
+    Ok(molten::codec::content_ref_from_bytes(&bytes))
 }
 
 pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::error::Failure::from)?;
-    molten::preserves_rail::parse_text(&text)
+    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
+    molten::codec::parse_text(&text)
 }
 
 pub(super) fn write_optional_preserves(path: Option<&FilePath>, value: &preserves::IOValue) -> Outcome<bool> {
-    let text = molten::preserves_rail::to_text(value)?;
+    let text = molten::codec::to_text(value)?;
     if let Some(path) = path {
         write_file(path, &text)?;
         Ok(true)
@@ -52,9 +52,9 @@ pub(super) fn write_optional_preserves(path: Option<&FilePath>, value: &preserve
 
 fn write_file(path: &std::path::Path, contents: &str) -> Outcome<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
     }
-    std::fs::write(path, contents).map_err(molten::error::Failure::from)
+    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
 }
 
 pub(super) fn print_or_log_summary(is_written_to_file: bool, summary: &str) {

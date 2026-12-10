@@ -51,42 +51,42 @@ pub(super) fn unchecked_recovery_report_bytes(envelope: &ReplicaMessageEnvelope)
     else {
         panic!("report fixture")
     };
-    let message = crate::preserves_rail::record("recovery-report", vec![
-        crate::preserves_rail::u64_value(*term),
-        crate::preserves_rail::string(peer_id),
-        crate::preserves_rail::string(round_ref),
-        crate::preserves_rail::string(observation_ref),
-        crate::preserves_rail::u64_value(*from_index),
-        crate::preserves_rail::u64_value(*last_log_index),
-        crate::preserves_rail::u64_value(*commit_index),
-        crate::preserves_rail::sequence(
+    let message = crate::codec::record("recovery-report", vec![
+        crate::codec::u64_value(*term),
+        crate::codec::string(peer_id),
+        crate::codec::string(round_ref),
+        crate::codec::string(observation_ref),
+        crate::codec::u64_value(*from_index),
+        crate::codec::u64_value(*last_log_index),
+        crate::codec::u64_value(*commit_index),
+        crate::codec::sequence(
             entries
                 .iter()
                 .map(|entry| {
-                    crate::preserves_rail::record("raft-replicated-entry-v1", vec![
-                        crate::preserves_rail::string(RAFT_REPLICATED_ENTRY_SCHEMA),
-                        crate::preserves_rail::u64_value(entry.index),
-                        crate::preserves_rail::u64_value(entry.term),
-                        crate::preserves_rail::string(&entry.request_ref),
-                        crate::preserves_rail::string(&entry.command_ref),
-                        crate::preserves_rail::string(&entry.command_schema_ref),
+                    crate::codec::record("raft-replicated-entry-v1", vec![
+                        crate::codec::string(RAFT_REPLICATED_ENTRY_SCHEMA),
+                        crate::codec::u64_value(entry.index),
+                        crate::codec::u64_value(entry.term),
+                        crate::codec::string(&entry.request_ref),
+                        crate::codec::string(&entry.command_ref),
+                        crate::codec::string(&entry.command_schema_ref),
                     ])
                 })
                 .collect(),
         ),
         snapshot.as_deref().map_or_else(
-            || crate::preserves_rail::record("none", Vec::new()),
-            |snapshot| crate::preserves_rail::record("some", vec![durability::snapshot_value(snapshot)]),
+            || crate::codec::record("none", Vec::new()),
+            |snapshot| crate::codec::record("some", vec![durability::snapshot_value(snapshot)]),
         ),
-        crate::preserves_rail::u64_value(*config_epoch),
-        crate::preserves_rail::u64_value(*fencing_epoch),
+        crate::codec::u64_value(*config_epoch),
+        crate::codec::u64_value(*fencing_epoch),
     ]);
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-message-envelope-v1", vec![
-        crate::preserves_rail::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
-        crate::preserves_rail::string(&envelope.group_binding_ref),
-        crate::preserves_rail::u64_value(envelope.service_generation),
-        crate::preserves_rail::string(&envelope.from),
-        crate::preserves_rail::string(&envelope.to),
+    crate::codec::canonical_bytes(&crate::codec::record("raft-message-envelope-v1", vec![
+        crate::codec::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
+        crate::codec::string(&envelope.group_binding_ref),
+        crate::codec::u64_value(envelope.service_generation),
+        crate::codec::string(&envelope.from),
+        crate::codec::string(&envelope.to),
         message,
     ]))
     .expect("unchecked canonical bytes")
@@ -96,30 +96,29 @@ pub(super) fn unchecked_recovery_report_bytes(envelope: &ReplicaMessageEnvelope)
 pub(super) fn recovery_query_decoder_requires_boolean_barrier_flag_and_exact_arity() {
     let envelope = recovery_report(0, 0);
     for malformed_flag in [
-        Some(crate::preserves_rail::u64_value(1)),
-        Some(crate::preserves_rail::string("true")),
+        Some(crate::codec::u64_value(1)),
+        Some(crate::codec::string("true")),
         None,
     ] {
         let mut fields = vec![
-            crate::preserves_rail::u64_value(0),
-            crate::preserves_rail::string(&envelope.from),
-            crate::preserves_rail::string(super::tests::test_ref("recovery-round")),
-            crate::preserves_rail::u64_value(1),
+            crate::codec::u64_value(0),
+            crate::codec::string(&envelope.from),
+            crate::codec::string(super::tests::test_ref("recovery-round")),
+            crate::codec::u64_value(1),
         ];
         if let Some(flag) = malformed_flag {
             fields.push(flag);
         }
-        fields.extend([crate::preserves_rail::u64_value(1), crate::preserves_rail::u64_value(1)]);
-        let bytes =
-            crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-message-envelope-v1", vec![
-                crate::preserves_rail::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
-                crate::preserves_rail::string(&envelope.group_binding_ref),
-                crate::preserves_rail::u64_value(envelope.service_generation),
-                crate::preserves_rail::string(&envelope.from),
-                crate::preserves_rail::string(&envelope.to),
-                crate::preserves_rail::record("recovery-query", fields),
-            ]))
-            .expect("malformed query canonical bytes");
+        fields.extend([crate::codec::u64_value(1), crate::codec::u64_value(1)]);
+        let bytes = crate::codec::canonical_bytes(&crate::codec::record("raft-message-envelope-v1", vec![
+            crate::codec::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
+            crate::codec::string(&envelope.group_binding_ref),
+            crate::codec::u64_value(envelope.service_generation),
+            crate::codec::string(&envelope.from),
+            crate::codec::string(&envelope.to),
+            crate::codec::record("recovery-query", fields),
+        ]))
+        .expect("malformed query canonical bytes");
         assert!(parse_replica_message(&bytes).is_err(), "barrier flag must be present and boolean");
     }
 }
@@ -138,24 +137,23 @@ pub(super) fn recovery_barrier_rejects_zero_term_on_encode_and_decode() {
         fencing_epoch: 1,
     };
     assert!(replica_message(&envelope).is_err());
-    let bytes =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("raft-message-envelope-v1", vec![
-            crate::preserves_rail::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
-            crate::preserves_rail::string(&envelope.group_binding_ref),
-            crate::preserves_rail::u64_value(envelope.service_generation),
-            crate::preserves_rail::string(&envelope.from),
-            crate::preserves_rail::string(&envelope.to),
-            crate::preserves_rail::record("recovery-query", vec![
-                crate::preserves_rail::u64_value(0),
-                crate::preserves_rail::string(&envelope.from),
-                crate::preserves_rail::string(&round_ref),
-                crate::preserves_rail::u64_value(1),
-                crate::preserves_rail::bool_value(true),
-                crate::preserves_rail::u64_value(1),
-                crate::preserves_rail::u64_value(1),
-            ]),
-        ]))
-        .expect("unchecked zero-term barrier bytes");
+    let bytes = crate::codec::canonical_bytes(&crate::codec::record("raft-message-envelope-v1", vec![
+        crate::codec::string(RAFT_MESSAGE_ENVELOPE_SCHEMA),
+        crate::codec::string(&envelope.group_binding_ref),
+        crate::codec::u64_value(envelope.service_generation),
+        crate::codec::string(&envelope.from),
+        crate::codec::string(&envelope.to),
+        crate::codec::record("recovery-query", vec![
+            crate::codec::u64_value(0),
+            crate::codec::string(&envelope.from),
+            crate::codec::string(&round_ref),
+            crate::codec::u64_value(1),
+            crate::codec::bool_value(true),
+            crate::codec::u64_value(1),
+            crate::codec::u64_value(1),
+        ]),
+    ]))
+    .expect("unchecked zero-term barrier bytes");
     assert!(parse_replica_message(&bytes).is_err());
 }
 

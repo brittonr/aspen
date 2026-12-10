@@ -1,4 +1,4 @@
-use crate::harness::composition::*;
+use crate::testbed::composition::*;
 
 const SCENARIOS: [FailureScenario; 8] = [
     FailureScenario::MemberFailureWithDependentRestart,

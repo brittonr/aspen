@@ -3,13 +3,13 @@
 
 pub(super) fn parse_transforms_field(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<crate::blocks::ChunkTransforms> {
+) -> crate::failures::Result<crate::blocks::ChunkTransforms> {
     let fields = value
         .collect_simple_record("transforms", Some(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <transforms ...> field"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <transforms ...> field"))?;
     let transform_record = fields[0]
         .collect_simple_record("transforms-v1", Some(6))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <transforms-v1 ...> value"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <transforms-v1 ...> value"))?;
     crate::blocks::wire::fields::require_schema(
         &transform_record[0],
         crate::blocks::wire::CHUNK_TRANSFORMS_SCHEMA,
@@ -30,21 +30,21 @@ pub(super) fn parse_transforms_field(
     })
 }
 
-pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransforms) -> crate::error::Result<()> {
+pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransforms) -> crate::failures::Result<()> {
     if transforms.compression != "none" && transforms.compression != "zstd-placeholder" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk compression mode {}",
             transforms.compression
         )));
     }
     if transforms.encryption != "none" && transforms.encryption != "protected-commitment" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk encryption mode {}",
             transforms.encryption
         )));
     }
     if transforms.confidentiality != "public" && transforms.confidentiality != "confidential" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk confidentiality mode {}",
             transforms.confidentiality
         )));
@@ -55,21 +55,21 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
         ("none", "protected-commitment") => "encrypt",
         ("zstd-placeholder", "protected-commitment") => "compress-then-encrypt",
         _ => {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "unsupported chunk transform pair compression={} encryption={}",
                 transforms.compression, transforms.encryption
             )));
         }
     };
     if transforms.ordering != expected_ordering {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk transform ordering {} does not match expected {expected_ordering}",
             transforms.ordering
         )));
     }
     if transforms.confidentiality == "confidential" {
         let Some(commitment_ref) = &transforms.protected_commitment_ref else {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "confidential chunk transforms require a protected commitment ref",
             ));
         };
@@ -78,7 +78,7 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
             "confidential chunk protected commitment ref",
         )?;
         if transforms.encryption != "protected-commitment" {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "confidential chunk transforms require protected-commitment encryption",
             ));
         }
@@ -88,15 +88,15 @@ pub(super) fn validate_transform_shape(transforms: &crate::blocks::ChunkTransfor
 
 pub(in crate::blocks) fn validate_put_transforms(
     transforms: &crate::blocks::ChunkTransforms,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     validate_transform_shape(transforms)?;
     if transforms.confidentiality == "confidential" {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "confidential chunk-store writes require a protected encryption implementation before chunk refs may be emitted",
         ));
     }
     if transforms != &crate::blocks::ChunkTransforms::public_plaintext() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported chunk-store transform for writes: compression={} encryption={} ordering={}",
             transforms.compression, transforms.encryption, transforms.ordering
         )));
@@ -135,29 +135,29 @@ pub(super) fn validate_fixed_chunk_lengths(
     total_len: u64,
     chunk_size: u64,
     chunks: &[crate::blocks::ChunkRef],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let reconstructed = chunks.iter().map(|chunk| chunk.length).sum::<u64>();
     if reconstructed != total_len {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk manifest total length mismatch: refs sum to {reconstructed}, expected {total_len}"
         )));
     }
     if total_len == 0 {
         if !chunks.is_empty() {
-            return Err(crate::error::Failure::invalid_harness("empty object manifest must not contain chunks"));
+            return Err(crate::failures::Failure::invalid_harness("empty object manifest must not contain chunks"));
         }
         return Ok(());
     }
     for (index, chunk) in chunks.iter().enumerate() {
         let is_last = index + 1 == chunks.len();
         if !is_last && chunk.length != chunk_size {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "non-final fixed_v1 chunk {index} has length {}, expected {chunk_size}",
                 chunk.length
             )));
         }
         if is_last && (chunk.length == 0 || chunk.length > chunk_size) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "final fixed_v1 chunk {index} has invalid length {} for chunk size {chunk_size}",
                 chunk.length
             )));

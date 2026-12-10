@@ -79,10 +79,10 @@ fn protocol(group: &crate::fabric_consistency::Group) -> chaoscontrol_smr::obser
 }
 
 fn command_bytes(request_ref: &str, command_ref: &str) -> Vec<u8> {
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("live-cluster-conformance-command-v1", vec![
-        crate::preserves_rail::string(request_ref),
-        crate::preserves_rail::string(command_ref),
-        crate::preserves_rail::string(super::super::tests::test_ref(COMMAND_SCHEMA)),
+    crate::codec::canonical_bytes(&crate::codec::record("live-cluster-conformance-command-v1", vec![
+        crate::codec::string(request_ref),
+        crate::codec::string(command_ref),
+        crate::codec::string(super::super::tests::test_ref(COMMAND_SCHEMA)),
     ]))
     .expect("canonical command bytes")
 }

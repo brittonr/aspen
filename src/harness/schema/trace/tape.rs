@@ -5,14 +5,14 @@ const MAX_HARNESS_EFFECT_LOG_ENTRIES: usize = 100_000;
 const _: () = assert!(MAX_HARNESS_EFFECT_LOG_ENTRIES <= 1_000_000);
 
 pub fn effect_log_value(entries: &[super::observed::EffectLogEntry]) -> preserves::IOValue {
-    crate::preserves_rail::record("effect-log-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::HARNESS_EFFECT_LOG_SCHEMA),
-        crate::preserves_rail::sequence(
+    crate::codec::record("effect-log-v1", vec![
+        crate::codec::string(crate::codec::HARNESS_EFFECT_LOG_SCHEMA),
+        crate::codec::sequence(
             entries
                 .iter()
                 .map(|entry| {
-                    crate::preserves_rail::record("effect-entry", vec![
-                        crate::preserves_rail::u64_value(entry.sequence),
+                    crate::codec::record("effect-entry", vec![
+                        crate::codec::u64_value(entry.sequence),
                         entry.request.clone(),
                         entry.response.clone(),
                     ])
@@ -24,32 +24,32 @@ pub fn effect_log_value(entries: &[super::observed::EffectLogEntry]) -> preserve
 
 pub(super) fn parse_effect_log(
     value: &preserves::IOValue,
-) -> crate::error::Result<Vec<super::observed::EffectLogEntry>> {
+) -> crate::failures::Result<Vec<super::observed::EffectLogEntry>> {
     let effect_log = super::fields::simple_record(value, "effect-log-v1", 2)?;
     let schema = super::fields::required_string(&effect_log[0], "effect log schema")?;
-    if schema != crate::preserves_rail::HARNESS_EFFECT_LOG_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::HARNESS_EFFECT_LOG_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported effect log schema {schema}; expected {}",
-            crate::preserves_rail::HARNESS_EFFECT_LOG_SCHEMA
+            crate::codec::HARNESS_EFFECT_LOG_SCHEMA
         )));
     }
     let entry_values = super::fields::required_sequence(&effect_log[1], "effect log entries")?;
     let mut entries = Vec::with_capacity(entry_values.len());
     for (position, entry) in entry_values.iter().enumerate() {
-        let entry_value = crate::preserves_rail::value_to_iovalue(&entry);
+        let entry_value = crate::codec::value_to_iovalue(&entry);
         let entry_record = super::fields::simple_record(&entry_value, "effect-entry", 3)?;
         let sequence = super::fields::required_u64(&entry_record[0], "effect entry sequence")?;
         if sequence != position as u64 {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "effect log sequence mismatch at position {position}: got {sequence}"
             )));
         }
-        let request = crate::preserves_rail::value_to_iovalue(&entry_record[1]);
-        let response = crate::preserves_rail::value_to_iovalue(&entry_record[2]);
+        let request = crate::codec::value_to_iovalue(&entry_record[1]);
+        let response = crate::codec::value_to_iovalue(&entry_record[2]);
         let request_sequence = effect_request_sequence(&request)?;
         let response_sequence = effect_response_sequence_and_value(&response)?.0;
         if sequence != request_sequence || sequence != response_sequence {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "effect entry {sequence} request/response sequence mismatch"
             )));
         }
@@ -64,7 +64,7 @@ pub(super) fn parse_effect_log(
 
 pub fn effect_log_from_observations(
     observations: &[super::observed::Observation],
-) -> crate::error::Result<Vec<super::observed::EffectLogEntry>> {
+) -> crate::failures::Result<Vec<super::observed::EffectLogEntry>> {
     let mut entries = Vec::new();
     let mut pending_request: Option<(u64, preserves::IOValue)> = None;
     for observation in observations {
@@ -73,17 +73,19 @@ pub fn effect_log_from_observations(
                 super::observed::EventBoundary::EffectRequest => {
                     let sequence = effect_request_sequence(event)?;
                     if pending_request.is_some() {
-                        return Err(crate::error::Failure::invalid_harness("nested effect request without response"));
+                        return Err(crate::failures::Failure::invalid_harness(
+                            "nested effect request without response",
+                        ));
                     }
                     pending_request = Some((sequence, event.clone()));
                 }
                 super::observed::EventBoundary::EffectResponse => {
                     let (sequence, _value) = effect_response_sequence_and_value(event)?;
                     let Some((request_sequence, request)) = pending_request.take() else {
-                        return Err(crate::error::Failure::invalid_harness("effect response without request"));
+                        return Err(crate::failures::Failure::invalid_harness("effect response without request"));
                     };
                     if sequence != request_sequence {
-                        return Err(crate::error::Failure::invalid_harness(format!(
+                        return Err(crate::failures::Failure::invalid_harness(format!(
                             "effect response sequence {sequence} does not match request sequence {request_sequence}"
                         )));
                     }
@@ -111,7 +113,7 @@ pub fn effect_log_from_observations(
         }
     }
     if pending_request.is_some() {
-        return Err(crate::error::Failure::invalid_harness("effect request without response"));
+        return Err(crate::failures::Failure::invalid_harness("effect request without response"));
     }
     Ok(entries)
 }
@@ -119,24 +121,24 @@ pub fn effect_log_from_observations(
 pub fn append_effect_entries_from_events(
     events: &[preserves::IOValue],
     entries: &mut impl crate::bounded::VecSink<super::observed::EffectLogEntry>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut pending_request: Option<(u64, preserves::IOValue)> = None;
     for event in events {
         match event_boundary(event) {
             super::observed::EventBoundary::EffectRequest => {
                 let sequence = effect_request_sequence(event)?;
                 if pending_request.is_some() {
-                    return Err(crate::error::Failure::invalid_harness("nested effect request without response"));
+                    return Err(crate::failures::Failure::invalid_harness("nested effect request without response"));
                 }
                 pending_request = Some((sequence, event.clone()));
             }
             super::observed::EventBoundary::EffectResponse => {
                 let (sequence, _value) = effect_response_sequence_and_value(event)?;
                 let Some((request_sequence, request)) = pending_request.take() else {
-                    return Err(crate::error::Failure::invalid_harness("effect response without request"));
+                    return Err(crate::failures::Failure::invalid_harness("effect response without request"));
                 };
                 if sequence != request_sequence {
-                    return Err(crate::error::Failure::invalid_harness(format!(
+                    return Err(crate::failures::Failure::invalid_harness(format!(
                         "effect response sequence {sequence} does not match request sequence {request_sequence}"
                     )));
                 }
@@ -163,14 +165,16 @@ pub fn append_effect_entries_from_events(
         }
     }
     if pending_request.is_some() {
-        return Err(crate::error::Failure::invalid_harness("effect request without response"));
+        return Err(crate::failures::Failure::invalid_harness("effect request without response"));
     }
     Ok(())
 }
 
-fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::error::Result<()> {
+fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::failures::Result<()> {
     if count > maximum {
-        Err(crate::error::Failure::invalid_harness(format!("{label} count {count} exceeds maximum {maximum}")))
+        Err(crate::failures::Failure::invalid_harness(format!(
+            "{label} count {count} exceeds maximum {maximum}"
+        )))
     } else {
         Ok(())
     }
@@ -181,23 +185,23 @@ pub(super) fn push_bounded<T>(
     value: T,
     maximum: usize,
     label: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let count = values
         .item_count()
         .checked_add(1)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("{label} count overflow")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{label} count overflow")))?;
     ensure_count_at_most(count, maximum, label)?;
     values.push_item(value);
     Ok(())
 }
 
-pub fn effect_response_sequence_and_value(value: &preserves::IOValue) -> crate::error::Result<(u64, u64)> {
+pub fn effect_response_sequence_and_value(value: &preserves::IOValue) -> crate::failures::Result<(u64, u64)> {
     let response = value
         .collect_simple_record("effect-response", None)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected effect-response record"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected effect-response record"))?;
     let arity = response.fields_iter().count();
     if arity != 4 && arity != 5 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "effect-response arity must be 4 or 5, got {arity}"
         )));
     }
@@ -207,13 +211,13 @@ pub fn effect_response_sequence_and_value(value: &preserves::IOValue) -> crate::
     Ok((sequence, value))
 }
 
-pub fn effect_request_sequence(value: &preserves::IOValue) -> crate::error::Result<u64> {
+pub fn effect_request_sequence(value: &preserves::IOValue) -> crate::failures::Result<u64> {
     let request = value
         .collect_simple_record("effect-request", None)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected effect-request record"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected effect-request record"))?;
     let arity = request.fields_iter().count();
     if arity != 3 && arity != 4 {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "effect-request arity must be 3 or 4, got {arity}"
         )));
     }

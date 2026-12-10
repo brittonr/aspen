@@ -82,7 +82,7 @@ impl<T: Transport, P: Ports> Index<T, P> {
     }
 
     /// Observation time comes from the shell-selected clock port, never the host clock.
-    pub fn observed_at(&mut self) -> crate::error::Result<u64> {
+    pub fn observed_at(&mut self) -> crate::failures::Result<u64> {
         super::WallClock::unix_seconds(&mut self.ports)
     }
 

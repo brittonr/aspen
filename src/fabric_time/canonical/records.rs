@@ -103,11 +103,11 @@ pub struct Run {
 
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_time.evidence]
-pub fn admit_profile(descriptor: &super::TimeProfileDescriptor) -> crate::error::Result<Profile> {
+pub fn admit_profile(descriptor: &super::TimeProfileDescriptor) -> crate::failures::Result<Profile> {
     let profile =
         super::admit_time_profile(descriptor).map_err(|issues| validation_error("fabric time profile", &issues))?;
     let value = profile_value(&profile);
-    let profile_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let profile_ref = crate::codec::canonical_hash(&value)?;
     Ok(Profile {
         profile,
         profile_ref,
@@ -116,22 +116,22 @@ pub fn admit_profile(descriptor: &super::TimeProfileDescriptor) -> crate::error:
 }
 
 // r[impl molten.fabric_time.time_domains]
-pub fn value(profile: &Profile, time: &super::TimeValue) -> crate::error::Result<Value> {
+pub fn value(profile: &Profile, time: &super::TimeValue) -> crate::failures::Result<Value> {
     super::validate_time_value(&profile.profile, time)
         .map_err(|error| validation_error("canonical time value", &[error]))?;
     let mut details = vec![
-        field("profile-admission-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("profile-contract-ref", crate::preserves_rail::string(time.profile_ref())),
-        field("domain", crate::preserves_rail::string(time.domain().as_str())),
-        field("ticks", crate::preserves_rail::u64_value(time.ticks())),
+        field("profile-admission-ref", crate::codec::string(&profile.profile_ref)),
+        field("profile-contract-ref", crate::codec::string(time.profile_ref())),
+        field("domain", crate::codec::string(time.domain().as_str())),
+        field("ticks", crate::codec::u64_value(time.ticks())),
     ];
     if let super::TimeValue::Wall(wall) = time {
-        details.push(field("uncertainty-nanos", crate::preserves_rail::u64_value(wall.uncertainty_nanos)));
-        details.push(field("observation-sequence", crate::preserves_rail::u64_value(wall.observation_sequence)));
+        details.push(field("uncertainty-nanos", crate::codec::u64_value(wall.uncertainty_nanos)));
+        details.push(field("observation-sequence", crate::codec::u64_value(wall.observation_sequence)));
     }
     details.push(checks(&["domain-explicit", "profile-bound", "checked-range"]));
-    let value = crate::preserves_rail::record("fabric-time-value-v1", details);
-    let value_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let value = crate::codec::record("fabric-time-value-v1", details);
+    let value_ref = crate::codec::canonical_hash(&value)?;
     Ok(Value {
         time: time.clone(),
         value_ref,
@@ -139,17 +139,17 @@ pub fn value(profile: &Profile, time: &super::TimeValue) -> crate::error::Result
     })
 }
 
-pub fn duration(profile: &Profile, duration: &super::CheckedDuration) -> crate::error::Result<Duration> {
+pub fn duration(profile: &Profile, duration: &super::CheckedDuration) -> crate::failures::Result<Duration> {
     super::validate_duration(&profile.profile, duration)
         .map_err(|error| validation_error("canonical duration", &[error]))?;
-    let value = crate::preserves_rail::record("fabric-time-duration-v1", vec![
-        field("profile-admission-ref", crate::preserves_rail::string(&profile.profile_ref)),
-        field("profile-contract-ref", crate::preserves_rail::string(&duration.profile_ref)),
-        field("domain", crate::preserves_rail::string(duration.domain.as_str())),
-        field("ticks", crate::preserves_rail::u64_value(duration.ticks)),
+    let value = crate::codec::record("fabric-time-duration-v1", vec![
+        field("profile-admission-ref", crate::codec::string(&profile.profile_ref)),
+        field("profile-contract-ref", crate::codec::string(&duration.profile_ref)),
+        field("domain", crate::codec::string(duration.domain.as_str())),
+        field("ticks", crate::codec::u64_value(duration.ticks)),
         checks(&["domain-explicit", "profile-bound", "checked-range"]),
     ]);
-    let value_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let value_ref = crate::codec::canonical_hash(&value)?;
     Ok(Duration {
         duration: duration.clone(),
         value_ref,
@@ -239,7 +239,7 @@ pub(super) fn replay_classes(
 }
 
 // r[impl molten.fabric_time.timers]
-pub fn timer_event(profile_ref: &str, transition: &super::TimerTransition) -> crate::error::Result<Event> {
+pub fn timer_event(profile_ref: &str, transition: &super::TimerTransition) -> crate::failures::Result<Event> {
     event(
         EventHeader {
             profile_ref,
@@ -250,15 +250,15 @@ pub fn timer_event(profile_ref: &str, transition: &super::TimerTransition) -> cr
             ticks: transition.next.next_deadline_ticks,
         },
         vec![
-            field("timer-sequence", crate::preserves_rail::u64_value(transition.next.key.sequence)),
-            field("delivery-count", crate::preserves_rail::u64_value(transition.delivery_count)),
-            field("skipped-count", crate::preserves_rail::u64_value(transition.skipped_count)),
-            field("lateness-ticks", crate::preserves_rail::u64_value(transition.lateness_ticks)),
-            field("fire-count", crate::preserves_rail::u64_value(transition.next.fire_count)),
-            field("timer-slot-charge", crate::preserves_rail::u64_value(transition.next.resource_charge.timer_slots)),
+            field("timer-sequence", crate::codec::u64_value(transition.next.key.sequence)),
+            field("delivery-count", crate::codec::u64_value(transition.delivery_count)),
+            field("skipped-count", crate::codec::u64_value(transition.skipped_count)),
+            field("lateness-ticks", crate::codec::u64_value(transition.lateness_ticks)),
+            field("fire-count", crate::codec::u64_value(transition.next.fire_count)),
+            field("timer-slot-charge", crate::codec::u64_value(transition.next.resource_charge.timer_slots)),
             field(
                 "delivery-queue-unit-charge",
-                crate::preserves_rail::u64_value(transition.next.resource_charge.delivery_queue_units),
+                crate::codec::u64_value(transition.next.resource_charge.delivery_queue_units),
             ),
         ],
         &["generation-fenced", "duplicate-fire-checked", "resource-accounted"],

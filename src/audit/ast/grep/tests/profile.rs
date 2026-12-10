@@ -156,7 +156,7 @@ fn rule_bundle_hash_rejects_missing_undeclared_duplicate_or_mismatched_rule_sour
     missing.retain(|source| !source.path.ends_with("node-state-root-reacquisition.yml"));
     let error = rule_bundle_hash(&profile, &missing).unwrap_err();
     assert!(error.to_string().contains("node-state-root-reacquisition"), "{error}");
-    assert_eq!(error.class(), Some(crate::error::FailureClass::MalformedObservation));
+    assert_eq!(error.class(), Some(crate::failures::FailureClass::MalformedObservation));
 
     let mut undeclared = rule_sources(DEFAULT_PROFILE_RULE_FILES);
     undeclared.push(ContentSource {

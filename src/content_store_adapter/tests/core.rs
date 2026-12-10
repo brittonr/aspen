@@ -20,7 +20,7 @@ const CONTENT_PORT_COUNT: usize = 2;
 pub(super) const SIMULATION_TIMEOUT_LATENCY: u64 = DEADLINE_TICK - SUBMITTED_TICK + 1;
 
 pub(super) fn test_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn bounds() -> ContentResourceBounds {
@@ -72,13 +72,13 @@ pub(super) fn command(
 
 pub(super) fn fixture(
     name: &str,
-) -> (std::path::PathBuf, crate::chunk_store::CapabilityChunkRoot, ContentManifestDescriptor) {
+) -> (std::path::PathBuf, crate::blocks::CapabilityChunkRoot, ContentManifestDescriptor) {
     let workspace = temp_dir(name);
-    let put = crate::chunk_store::put_bytes(&workspace, "artifact", b"aaaabbbbcccc", FIXTURE_CHUNK_BYTES)
+    let put = crate::blocks::put_bytes(&workspace, "artifact", b"aaaabbbbcccc", FIXTURE_CHUNK_BYTES)
         .expect("put fixture content");
-    let root = crate::chunk_store::open_capability_chunk_root(&workspace).expect("open fixture root");
+    let root = crate::blocks::open_capability_chunk_root(&workspace).expect("open fixture root");
     let source_manifest =
-        crate::chunk_store::read_manifest_with_root(&root, &put.manifest_ref).expect("read fixture manifest");
+        crate::blocks::read_manifest_with_root(&root, &put.manifest_ref).expect("read fixture manifest");
     let manifest = manifest_descriptor(&source_manifest);
     (workspace, root, manifest)
 }
@@ -128,12 +128,11 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
     assert_eq!(execute_verified_range(&profile, &root, &range_command).expect("range"), b"bbbb");
 
     let repeated_workspace = temp_dir("content-adapter-repeated-chunk");
-    let repeated_put = crate::chunk_store::put_bytes(&repeated_workspace, "artifact", b"aaaaaaaa", FIXTURE_CHUNK_BYTES)
+    let repeated_put = crate::blocks::put_bytes(&repeated_workspace, "artifact", b"aaaaaaaa", FIXTURE_CHUNK_BYTES)
         .expect("put repeated chunks");
-    let repeated_root = crate::chunk_store::open_capability_chunk_root(&repeated_workspace).expect("repeated root");
+    let repeated_root = crate::blocks::open_capability_chunk_root(&repeated_workspace).expect("repeated root");
     let repeated_manifest = manifest_descriptor(
-        &crate::chunk_store::read_manifest_with_root(&repeated_root, &repeated_put.manifest_ref)
-            .expect("repeated manifest"),
+        &crate::blocks::read_manifest_with_root(&repeated_root, &repeated_put.manifest_ref).expect("repeated manifest"),
     );
     assert_eq!(repeated_manifest.chunks[0].chunk_ref, repeated_manifest.chunks[1].chunk_ref);
     let repeated_command = command(&profile, &repeated_manifest, ContentOperation::Get, None);
@@ -146,7 +145,7 @@ fn capability_local_stream_and_range_expose_only_verified_bounded_bytes() {
     );
 
     let destination = temp_dir("content-adapter-local-put");
-    let destination_root = crate::chunk_store::open_capability_chunk_root(&destination).expect("destination root");
+    let destination_root = crate::blocks::open_capability_chunk_root(&destination).expect("destination root");
     let put_command = command(&profile, &manifest, ContentOperation::Put, None);
     let put = execute_stream_put(StreamPutInput {
         profile: &profile,

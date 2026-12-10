@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn gc_apply_from_plan_writes_apply_receipt_and_tombstone() {

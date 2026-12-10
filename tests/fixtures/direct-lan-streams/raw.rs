@@ -11,32 +11,32 @@ pub(crate) fn operation_digest_for_bounds(
 ) -> TestResult<[u8; 32]> {
     let profile = config::profile(case)?;
     let protocol = config::protocol(generation, case)?;
-    let contract = molten::preserves_rail::record("fabric-direct-stream-contract-v1", vec![
-        molten::preserves_rail::string(&profile.profile_ref),
-        molten::preserves_rail::string(&protocol.protocol_id),
-        molten::preserves_rail::string(&protocol.version),
-        molten::preserves_rail::string(&protocol.alpn),
-        molten::preserves_rail::string(&protocol.service_id),
-        molten::preserves_rail::u64_value(protocol.generation),
-        molten::preserves_rail::u64_value(bounds.max_connections),
-        molten::preserves_rail::u64_value(bounds.max_frame_bytes),
-        molten::preserves_rail::u64_value(bounds.max_total_bytes),
-        molten::preserves_rail::u64_value(bounds.max_frames),
-        molten::preserves_rail::u64_value(bounds.max_buffered_bytes),
-        molten::preserves_rail::u64_value(bounds.idle_timeout_ms),
-        molten::preserves_rail::u64_value(bounds.total_timeout_ms),
-        molten::preserves_rail::u64_value(bounds.cleanup_timeout_ms),
+    let contract = molten::codec::record("fabric-direct-stream-contract-v1", vec![
+        molten::codec::string(&profile.profile_ref),
+        molten::codec::string(&protocol.protocol_id),
+        molten::codec::string(&protocol.version),
+        molten::codec::string(&protocol.alpn),
+        molten::codec::string(&protocol.service_id),
+        molten::codec::u64_value(protocol.generation),
+        molten::codec::u64_value(bounds.max_connections),
+        molten::codec::u64_value(bounds.max_frame_bytes),
+        molten::codec::u64_value(bounds.max_total_bytes),
+        molten::codec::u64_value(bounds.max_frames),
+        molten::codec::u64_value(bounds.max_buffered_bytes),
+        molten::codec::u64_value(bounds.idle_timeout_ms),
+        molten::codec::u64_value(bounds.total_timeout_ms),
+        molten::codec::u64_value(bounds.cleanup_timeout_ms),
     ]);
-    let contract_ref = molten::preserves_rail::canonical_hash(&contract)?;
+    let contract_ref = molten::codec::canonical_hash(&contract)?;
     let request = config::request(generation)?;
-    let operation = molten::preserves_rail::record("fabric-direct-stream-operation-v1", vec![
-        molten::preserves_rail::string(&request.request_ref),
-        molten::preserves_rail::string(&request.operation_ref),
-        molten::preserves_rail::string(&request.resource_ref),
-        molten::preserves_rail::u64_value(request.generation),
-        molten::preserves_rail::string(contract_ref),
+    let operation = molten::codec::record("fabric-direct-stream-operation-v1", vec![
+        molten::codec::string(&request.request_ref),
+        molten::codec::string(&request.operation_ref),
+        molten::codec::string(&request.resource_ref),
+        molten::codec::u64_value(request.generation),
+        molten::codec::string(contract_ref),
     ]);
-    Ok(*blake3::hash(&molten::preserves_rail::canonical_bytes(&operation)?).as_bytes())
+    Ok(*blake3::hash(&molten::codec::canonical_bytes(&operation)?).as_bytes())
 }
 
 pub(crate) fn endpoint_addr(handoff: &molten::fabric_transport::Endpoint) -> TestResult<iroh::EndpointAddr> {

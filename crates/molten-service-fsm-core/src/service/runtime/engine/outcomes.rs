@@ -5,11 +5,11 @@ use molten_preserves_core::build::*;
 use super::super::codec::values::*;
 use super::super::model::*;
 use super::outputs::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 /// The demand a start acts on, with its resolved manifest and ready dependency statuses.
 pub(crate) struct StartInput<'a> {
@@ -35,9 +35,9 @@ pub(crate) fn start_outcome(
     let replay_identity_ref = canonical_hash(&replay_identity);
     let readiness = readiness_assertion_value(demand, manifest, &dependency_status_refs);
     let readiness_ref = canonical_hash(&readiness);
-    let step = molten_dataspace_core::turn::RuntimeStep::Assert {
+    let step = molten_dataspace_core::journal::RuntimeStep::Assert {
         actor: manifest.service_id.clone(),
-        value: molten_dataspace_core::value::RuntimeValue::new(readiness.clone()),
+        value: molten_dataspace_core::datum::RuntimeValue::new(readiness.clone()),
     };
     let events = runtime.apply_step(&step);
     let turn_context = turn_context_value(demand, manifest, &readiness_ref, &events);

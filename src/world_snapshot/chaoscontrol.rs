@@ -33,12 +33,12 @@ use self::projection::payload_closure_value;
 use self::projection::state_owner_value;
 use self::projection::strings_value;
 use self::projection::tagged_digest_value;
-use crate::error::Failure;
-use crate::error::Result;
-use crate::preserves_rail::record;
-use crate::preserves_rail::sequence;
-use crate::preserves_rail::string;
-use crate::preserves_rail::u64_value;
+use crate::codec::record;
+use crate::codec::sequence;
+use crate::codec::string;
+use crate::codec::u64_value;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 mod projection;
 
@@ -244,7 +244,7 @@ fn fact_ref(label: &str, value: &IOValue) -> Result<String> {
 /// projection of a ChaosControl DTO. JSON or serde bytes are not an identity encoding.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
 fn canonical_identity(domain: &'static str, label: &str, value: &IOValue) -> Result<String> {
-    let bytes = crate::preserves_rail::canonical_bytes(value)
+    let bytes = crate::codec::canonical_bytes(value)
         .map_err(|error| Failure::invalid_harness(format!("ChaosControl identity projection failed: {error}")))?;
     let mut hasher = blake3::Hasher::new_derive_key(domain);
     update_text(&mut hasher, label)?;
@@ -269,7 +269,7 @@ fn validate_binding(binding: &ChaosControlSnapshotBinding) -> Result<()> {
         ("disk format", binding.disk_format_ref.as_str()),
         ("backend profile", binding.backend_profile_ref.as_str()),
     ] {
-        crate::preserves_rail::validate_content_ref(value)
+        crate::codec::validate_content_ref(value)
             .map_err(|_| Failure::invalid_harness(format!("ChaosControl {field} binding is invalid")))?;
     }
     Ok(())

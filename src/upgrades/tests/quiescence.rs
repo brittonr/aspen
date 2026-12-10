@@ -4,16 +4,16 @@
 use super::*;
 
 type Path = std::path::Path;
-type ProtocolSessionGate = crate::protocol_session::ProtocolSessionGate;
+type ProtocolSessionGate = crate::conversation::ProtocolSessionGate;
 type UpgradeStore = crate::local_store::UpgradeStoreRoot;
 
 const UPGRADE_TEST_COMPATIBILITY_EXPIRY: u64 = 32;
 
 fn protocol_drain_gate(extra_diagnostics: Vec<String>) -> ProtocolSessionGate {
-    let lifecycle = crate::protocol_session::request_response_lifecycle().expect("protocol lifecycle");
+    let lifecycle = crate::conversation::request_response_lifecycle().expect("protocol lifecycle");
     let operations = &lifecycle.operations;
-    crate::protocol_session::gate_protocol_session_lifecycle_with_diagnostics(
-        crate::protocol_session::ProtocolSessionGateInput {
+    crate::conversation::gate_protocol_session_lifecycle_with_diagnostics(
+        crate::conversation::ProtocolSessionGateInput {
             install_receipt: lifecycle.install.value.clone(),
             initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
             operation_receipts: operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
@@ -40,12 +40,11 @@ fn protocol_drain_gate_with_terminal_state_refs(
     gate: &ProtocolSessionGate,
     terminal_state_refs: Vec<String>,
 ) -> IoValue {
-    let receipt =
-        crate::protocol_session::parse_protocol_session_gate_receipt(&gate.value).expect("parse gate receipt");
+    let receipt = crate::conversation::parse_protocol_session_gate_receipt(&gate.value).expect("parse gate receipt");
     let gate_status = if receipt.decision == "pass" { "pass" } else { "fail" };
     let check = |name: &str, status: &str| record("check", vec![string(name), string(status)]);
     record("protocol-session-gate-receipt-v1", vec![
-        string(crate::preserves_rail::PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA),
+        string(crate::codec::PROTOCOL_SESSION_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string(&receipt.decision)]),
         record("install", vec![string(&receipt.install_ref)]),
         record("protocol", vec![string(&receipt.protocol_ref)]),
@@ -110,7 +109,7 @@ fn protocol_drain_plan_input(gate_ref: &str, old_protocol_ref: &str, new_protoco
 }
 
 /// Runs the drain of a fresh session over the plan built from `input` in its own store.
-fn run_drain(root: &Path, store_name: &str, input: &UpgradePlanInput) -> crate::upgrades::UpgradeReceipt {
+fn run_drain(root: &Path, store_name: &str, input: &UpgradePlanInput) -> crate::migrations::UpgradeReceipt {
     let store = UpgradeStore::open(&root.join(store_name)).expect("upgrade store");
     let created = create_session(&store, &upgrade_plan_value(input).expect("drain plan")).expect("create session");
     let executed = execute_task(&store, &root.join("ledger"), &created.plan.plan_ref, "drain-sessions").expect("drain");
@@ -118,7 +117,7 @@ fn run_drain(root: &Path, store_name: &str, input: &UpgradePlanInput) -> crate::
 }
 
 fn import_gate(root: &Path, gate: &IoValue) -> String {
-    crate::ledger::import_artifact(&root.join("ledger"), gate).expect("import gate").artifact_ref
+    crate::journal::import_artifact(&root.join("ledger"), gate).expect("import gate").artifact_ref
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn protocol_drain_task_requires_passing_protocol_gate_evidence() {
     let root = temp_dir("upgrade-protocol-drain");
     let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
     let gate = protocol_drain_gate(Vec::new());
-    let gate_ref = import_gate(&root, &crate::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue"));
+    let gate_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&gate.value).expect("gate iovalue"));
     assert_eq!(gate_ref, gate.receipt_ref);
     let input = protocol_drain_plan_input(&gate_ref, &gate.protocol_ref, &test_ref("protocol-v2"));
     let created = create_session(&store, &upgrade_plan_value(&input).expect("plan")).expect("create session");
@@ -151,15 +150,14 @@ fn protocol_drain_task_denies_missing_stale_or_mismatched_gate_evidence() {
     denied_for("missing-upgrades", &missing, "not readable from ledger");
 
     let denied_gate = protocol_drain_gate(vec!["stale protocol lifecycle evidence".to_string()]);
-    let denied_ref =
-        import_gate(&root, &crate::preserves_rail::iovalue_from_packed(&denied_gate.value).expect("iovalue"));
+    let denied_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&denied_gate.value).expect("iovalue"));
     denied_for(
         "denied-upgrades",
         &protocol_drain_plan_input(&denied_ref, &gate.protocol_ref, &new_protocol_ref),
         "denied with decision",
     );
 
-    let gate_ref = import_gate(&root, &crate::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue"));
+    let gate_ref = import_gate(&root, &crate::codec::iovalue_from_packed(&gate.value).expect("gate iovalue"));
     let mismatch = protocol_drain_plan_input(&gate_ref, &test_ref("wrong-protocol"), &new_protocol_ref);
     denied_for("mismatch-upgrades", &mismatch, "expected one of");
 

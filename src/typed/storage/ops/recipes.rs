@@ -15,7 +15,7 @@ pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
     let rollback_ref = local_ref("migration-rollback", &input.source_schema_ref);
     let lineage_refs = default_recipe_refs("migration-lineage", &input.target_schema_ref);
     Ok(record("storage-migration-recipe-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA),
         record("source-schema-ref", vec![string(&input.source_schema_ref)]),
         record("target-schema-ref", vec![string(&input.target_schema_ref)]),
         record("transformer", vec![string(&input.transformer_ref), string(&input.transformer_kind)]),
@@ -51,11 +51,7 @@ pub fn migration_recipe_value(input: &MigrationRecipeInput) -> Result<IoValue> {
 pub fn parse_migration_recipe_value(value: &IoValue) -> Result<MigrationRecipe> {
     validate_no_executable_authority(value, "storage migration recipe")?;
     let recipe = simple_record(value, "storage-migration-recipe-v1", MIGRATION_RECIPE_FIELD_COUNT)?;
-    require_schema(
-        &recipe[0],
-        crate::preserves_rail::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA,
-        "storage migration recipe",
-    )?;
+    require_schema(&recipe[0], crate::codec::TYPED_STORAGE_MIGRATION_RECIPE_SCHEMA, "storage migration recipe")?;
     let transformer = value_to_iovalue(&recipe[3]);
     let transformer = simple_record(&transformer, "transformer", 2)?;
     let transformer_kind = required_string(&transformer[1], "migration transformer kind")?;
@@ -120,7 +116,7 @@ pub(super) const ENTRY_REF_REQUIRED_CHECKS: [&str; 7] = [
 pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
     validate_no_executable_authority(value, "typed storage ref")?;
     let fields = simple_record(value, "typed-storage-ref-v1", TYPED_STORAGE_REF_FIELD_COUNT)?;
-    require_schema(&fields[0], crate::preserves_rail::TYPED_STORAGE_REF_SCHEMA, "typed storage ref")?;
+    require_schema(&fields[0], crate::codec::TYPED_STORAGE_REF_SCHEMA, "typed storage ref")?;
     let namespace = record_string(&fields[1], "namespace")?;
     let key = record_string(&fields[2], "key")?;
     let schema_ref = record_ref(&fields[3], "schema-ref")?;
@@ -183,7 +179,7 @@ pub fn parse_entry_ref_value(value: &IoValue) -> Result<EntryRef> {
 
 pub fn parse_receipt_value(value: &IoValue, expected_receipt_ref: Option<&str>) -> Result<Receipt> {
     let fields = simple_record(value, "typed-storage-receipt-v1", TYPED_STORAGE_RECEIPT_FIELD_COUNT)?;
-    require_schema(&fields[0], crate::preserves_rail::TYPED_STORAGE_RECEIPT_SCHEMA, "typed storage receipt")?;
+    require_schema(&fields[0], crate::codec::TYPED_STORAGE_RECEIPT_SCHEMA, "typed storage receipt")?;
     let operation = record_string(&fields[1], "operation")?;
     let decision = record_string(&fields[2], "decision")?;
     if decision != "pass" && decision != "deny" {
@@ -240,7 +236,7 @@ pub(super) struct RefValueInput<'a> {
 
 pub(super) fn ref_value(input: RefValueInput<'_>) -> IoValue {
     record("typed-storage-ref-v1", vec![
-        string(crate::preserves_rail::TYPED_STORAGE_REF_SCHEMA),
+        string(crate::codec::TYPED_STORAGE_REF_SCHEMA),
         record("namespace", vec![string(input.namespace)]),
         record("key", vec![string(input.key)]),
         record("schema-ref", vec![string(input.schema_ref)]),

@@ -8,7 +8,7 @@ pub(crate) async fn listener_bound(
     capability: EndpointCapability,
     bind_addr: std::net::SocketAddr,
     admitted_peers: std::collections::BTreeMap<String, AdmittedPeer>,
-) -> crate::error::Result<Listener> {
+) -> crate::failures::Result<Listener> {
     Listener::bind(ListenerInput {
         profile: test_profile(),
         protocol: protocol(),
@@ -32,7 +32,7 @@ pub(crate) async fn listener_bound(
 pub(crate) fn derived_endpoint(
     public_endpoint_identity: &str,
     address: std::net::SocketAddr,
-) -> crate::error::Result<Endpoint> {
+) -> crate::failures::Result<Endpoint> {
     let profile = test_profile();
     let protocol = protocol();
     let locator = iroh::TransportAddr::Ip(address);
@@ -200,7 +200,7 @@ pub(super) fn admitted(
     byte: u8,
     capability_ref: &str,
     address: std::net::SocketAddr,
-) -> crate::error::Result<EndpointCapability> {
+) -> crate::failures::Result<EndpointCapability> {
     capability(byte, capability_ref).with_admitted_unicast_bind(&admission_at(address))
 }
 

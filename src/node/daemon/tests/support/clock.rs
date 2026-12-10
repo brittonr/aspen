@@ -75,7 +75,7 @@ impl super::super::pacing::ServiceWaitPort for ManualWait {
 pub(super) fn serve_paced(
     input: &super::super::requests::ControlServeInput<'_>,
     clock: &ManualWait,
-) -> crate::error::Result<super::super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::super::outcomes::ControlServe> {
     super::super::serving::serve_control_with_wait(input, clock)
 }
 

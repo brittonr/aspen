@@ -2,7 +2,7 @@ use crate::support::*;
 
 pub(super) fn crash_readmission(
     twin: &mut super::twin::Live,
-) -> TestResult<molten::harness::composition::ScenarioFacts> {
+) -> TestResult<molten::testbed::composition::ScenarioFacts> {
     twin.install_groups()?;
     let member = twin.definitions.group.members[0].member_id.clone();
     let (local, local_payload) =
@@ -13,8 +13,8 @@ pub(super) fn crash_readmission(
     let before = twin.status(6)?;
     let has_sibling_progressed_before = twin.progress_sibling(7)?;
     let ready = twin.crash_serving_node(8)?;
-    let ready_fields = molten::preserves_rail::simple_record_fields(&ready, "node-service-host-ready-v1", 4)?;
-    let hosted = super::wire::Snapshot::parse(&molten::preserves_rail::value_to_iovalue(&ready_fields[3]))?;
+    let ready_fields = molten::codec::simple_record_fields(&ready, "node-service-host-ready-v1", 4)?;
+    let hosted = super::wire::Snapshot::parse(&molten::codec::value_to_iovalue(&ready_fields[3]))?;
     assert_eq!(
         hosted.members.get(&member).or_fail("actual retained supervisor")?.incarnation,
         before.members.get(&member).or_fail("source supervisor")?.incarnation
@@ -39,7 +39,7 @@ pub(super) fn crash_readmission(
     let has_acted = twin.deliver_work(&durable, &payload, Some(&fresh_claim), 14)?;
     let after = twin.status(15)?;
     let retained = after.work.get(&durable.work_ref).or_fail("durable work retained after delivery")?;
-    let mut facts = molten::harness::composition::ScenarioFacts::empty();
+    let mut facts = molten::testbed::composition::ScenarioFacts::empty();
     facts.stale_delivery_acted = has_stale_acted || has_old_claim_acted;
     facts.durable_work_readmitted = fresh_claim != old_claim
         && has_acted
@@ -57,7 +57,7 @@ pub(super) fn crash_readmission(
     Ok(facts)
 }
 
-pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::harness::composition::ScenarioFacts> {
+pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::testbed::composition::ScenarioFacts> {
     twin.install_groups()?;
     let group_id = twin.definitions.group.group_id.clone();
     let mut previous = Vec::new();
@@ -87,13 +87,13 @@ pub(super) fn storm(twin: &mut super::twin::Live) -> TestResult<molten::harness:
         }
         previous = group.history.clone();
     }
-    let mut facts = molten::harness::composition::ScenarioFacts::empty();
+    let mut facts = molten::testbed::composition::ScenarioFacts::empty();
     facts.storm_terminated = is_terminated;
     facts.sibling_progressed = has_sibling_progressed;
     Ok(facts)
 }
 
-pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::harness::composition::ScenarioFacts> {
+pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::testbed::composition::ScenarioFacts> {
     twin.install_groups()?;
     let member = twin.definitions.group.members[0].member_id.clone();
     let (old_local, local_payload) =
@@ -125,15 +125,15 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::harnes
     ]
     .concat();
     let ready = twin.crash_serving_node(11)?;
-    let ready_fields = molten::preserves_rail::simple_record_fields(&ready, "node-service-host-ready-v1", 4)?;
-    let reopened = super::wire::Snapshot::parse(&molten::preserves_rail::value_to_iovalue(&ready_fields[3]))?;
+    let ready_fields = molten::codec::simple_record_fields(&ready, "node-service-host-ready-v1", 4)?;
+    let reopened = super::wire::Snapshot::parse(&molten::codec::value_to_iovalue(&ready_fields[3]))?;
     let persisted = reopened.members.get(&member).or_fail("replacement retained across actual serving-node loss")?;
     let has_stale_acted = twin.deliver_work(&old_local, &local_payload, None, 11)?;
     let (ordinary_admitted, _) = twin.execute(
         "readmit",
         super::wire::operation("readmit", vec![
-            molten::preserves_rail::string(&member),
-            molten::preserves_rail::string(&durable.work_ref),
+            molten::codec::string(&member),
+            molten::codec::string(&durable.work_ref),
         ]),
         12,
     )?;
@@ -142,7 +142,7 @@ pub(super) fn upgrade(twin: &mut super::twin::Live) -> TestResult<molten::harnes
     let was_readmitted = migrate_and_deliver(twin, &member, &durable, &source_payload, &migration_ref)?;
     let final_status = twin.status(15)?;
     let retained = final_status.work.get(&durable.work_ref).or_fail("migrated logical work")?;
-    let mut facts = molten::harness::composition::ScenarioFacts::empty();
+    let mut facts = molten::testbed::composition::ScenarioFacts::empty();
     facts.upgrade_completed = active.phase == "running"
         && active.accepting
         && active.generation == prior.generation + 1
@@ -165,20 +165,16 @@ fn crash_and_upgrade(
     member: &str,
     replacement: &molten::node_service_host::codec::ExtensionInput,
 ) -> TestResult<bool> {
-    let reference =
-        molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("host-native-replacement-v1", vec![
-            molten::preserves_rail::string(&replacement.executable.manifest_ref),
-            molten::preserves_rail::string(&replacement.executable.executable_ref),
-            molten::preserves_rail::string(&replacement.host_profile.profile_ref),
-        ]))?;
+    let reference = molten::codec::canonical_hash(&molten::codec::record("host-native-replacement-v1", vec![
+        molten::codec::string(&replacement.executable.manifest_ref),
+        molten::codec::string(&replacement.executable.executable_ref),
+        molten::codec::string(&replacement.host_profile.profile_ref),
+    ]))?;
     let has_sibling_progressed_before = twin.progress_sibling(6)?;
     twin.crash_serving_node(7)?;
     twin.require(
         "upgrade",
-        super::wire::operation("upgrade", vec![
-            molten::preserves_rail::string(member),
-            molten::preserves_rail::string(reference),
-        ]),
+        super::wire::operation("upgrade", vec![molten::codec::string(member), molten::codec::string(reference)]),
         10,
     )?;
     Ok(has_sibling_progressed_before)
@@ -191,28 +187,24 @@ fn migrate_and_deliver(
     source_payload: &molten::system_extension::NativeCallbackValue,
     migration_ref: &str,
 ) -> TestResult<bool> {
-    let bytes =
-        molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record("explicit-migrated-work-v1", vec![
-            molten::preserves_rail::string(&source.work_ref),
-            molten::preserves_rail::string(&source_payload.value_ref),
-            molten::preserves_rail::string(migration_ref),
-        ]))?;
+    let bytes = molten::codec::canonical_bytes(&molten::codec::record("explicit-migrated-work-v1", vec![
+        molten::codec::string(&source.work_ref),
+        molten::codec::string(&source_payload.value_ref),
+        molten::codec::string(migration_ref),
+    ]))?;
     let payload = molten::system_extension::NativeCallbackValue {
-        value_ref: molten::preserves_rail::content_ref_from_bytes(&bytes),
+        value_ref: molten::codec::content_ref_from_bytes(&bytes),
         bytes,
     };
-    let input = molten::preserves_rail::record("node-service-host-migrated-work-v1", vec![
-        molten::preserves_rail::string(&source.work_ref),
-        molten::preserves_rail::string(migration_ref),
+    let input = molten::codec::record("node-service-host-migrated-work-v1", vec![
+        molten::codec::string(&source.work_ref),
+        molten::codec::string(migration_ref),
         super::wire::payload(&payload),
     ]);
-    let receipt = twin.require(
-        "readmit",
-        super::wire::operation("readmit", vec![molten::preserves_rail::string(member), input]),
-        13,
-    )?;
+    let receipt =
+        twin.require("readmit", super::wire::operation("readmit", vec![molten::codec::string(member), input]), 13)?;
     let value = super::wire::outcome(&receipt)?;
-    let fields = molten::preserves_rail::simple_record_fields(&value, "node-service-host-claim-v1", 4)?;
+    let fields = molten::codec::simple_record_fields(&value, "node-service-host-claim-v1", 4)?;
     let claim = super::wire::text(&fields[0])?;
     let current = twin.status(13)?;
     let active = current.members.get(member).or_fail("current work generation")?;

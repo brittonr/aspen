@@ -48,7 +48,7 @@ pub struct MemberKeys {
 // r[impl molten.testing.live_reliability_authority]
 /// Admits the manifest: exact schema and algorithm, both spellings of every key equal, and the
 /// operator, client, probe and transport slots present.
-pub fn admit(manifest: &Manifest) -> crate::error::Result<PublicKeys> {
+pub fn admit(manifest: &Manifest) -> crate::failures::Result<PublicKeys> {
     if manifest.schema != MANIFEST_SCHEMA || manifest.algorithm != ALGORITHM {
         return Err(invalid("public-key manifest schema or algorithm is not admitted"));
     }
@@ -62,7 +62,7 @@ pub fn admit(manifest: &Manifest) -> crate::error::Result<PublicKeys> {
             };
             Ok((name.clone(), keys))
         })
-        .collect::<crate::error::Result<_>>()?;
+        .collect::<crate::failures::Result<_>>()?;
     Ok(PublicKeys {
         operator: slot(&manifest.shared, OPERATOR_SLOT)?,
         client: slot(&manifest.shared, CLIENT_SLOT)?,
@@ -71,14 +71,14 @@ pub fn admit(manifest: &Manifest) -> crate::error::Result<PublicKeys> {
 }
 
 /// Admits a held secret only when its public half is the key published for its slot.
-pub fn require_held(published: &str, secret: &[u8; 32]) -> crate::error::Result<()> {
+pub fn require_held(published: &str, secret: &[u8; 32]) -> crate::failures::Result<()> {
     if iroh::SecretKey::from_bytes(secret).public().to_string() != published {
         return Err(invalid("held secret differs from its published public key"));
     }
     Ok(())
 }
 
-fn slot(slots: &std::collections::BTreeMap<String, Entry>, name: &str) -> crate::error::Result<String> {
+fn slot(slots: &std::collections::BTreeMap<String, Entry>, name: &str) -> crate::failures::Result<String> {
     let key = slots.get(name).ok_or_else(|| invalid("public-key manifest omits a required slot"))?;
     if key.hex != hex::encode(key.bytes) {
         return Err(invalid("public-key manifest spellings disagree"));
@@ -88,6 +88,6 @@ fn slot(slots: &std::collections::BTreeMap<String, Entry>, name: &str) -> crate:
         .map_err(|_| invalid("public-key manifest names a malformed key"))
 }
 
-fn invalid(message: &str) -> crate::error::Failure {
+fn invalid(message: &str) -> crate::failures::Failure {
     super::super::invalid(message)
 }

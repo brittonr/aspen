@@ -8,13 +8,15 @@ pub(super) struct HostState {
     last_intent: Option<RequestRef>,
 }
 impl HostState {
-    pub(super) fn observe(envelope: &crate::system_extension::DecodedCallbackEnvelope) -> crate::error::Result<Self> {
+    pub(super) fn observe(
+        envelope: &crate::system_extension::DecodedCallbackEnvelope,
+    ) -> crate::failures::Result<Self> {
         let invocation = &envelope.invocation;
         let prior = envelope
             .inputs
             .state
             .as_ref()
-            .map(|value| parse(&crate::preserves_rail::parse_canonical_bytes(&value.bytes)?))
+            .map(|value| parse(&crate::codec::parse_canonical_bytes(&value.bytes)?))
             .transpose()?;
         match prior {
             None if invocation.callback != crate::system_extension::CallbackKind::Initialize => {
@@ -44,31 +46,31 @@ impl HostState {
             }
         }
     }
-    pub(super) fn intent(&mut self, command: &crate::fabric_consistency::raft::Command) -> crate::error::Result<()> {
+    pub(super) fn intent(&mut self, command: &crate::fabric_consistency::raft::Command) -> crate::failures::Result<()> {
         let request = RequestRef::new(command.request_ref.clone()).map_err(|_| denied(Denial::Domain))?;
         self.last_intent = Some(request);
         Ok(())
     }
     pub(super) fn value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("collaboration-native-bridge-v1", vec![
-            crate::preserves_rail::string(SCHEMA),
-            crate::preserves_rail::u64_value(self.generation),
-            crate::preserves_rail::u64_value(self.incarnation),
-            crate::preserves_rail::u64_value(self.sequence),
-            crate::preserves_rail::record(
+        crate::codec::record("collaboration-native-bridge-v1", vec![
+            crate::codec::string(SCHEMA),
+            crate::codec::u64_value(self.generation),
+            crate::codec::u64_value(self.incarnation),
+            crate::codec::u64_value(self.sequence),
+            crate::codec::record(
                 "optional",
-                self.last_intent.iter().map(|request| crate::preserves_rail::string(request.as_str())).collect(),
+                self.last_intent.iter().map(|request| crate::codec::string(request.as_str())).collect(),
             ),
         ])
     }
     pub(super) fn status(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("collaboration-native-status-v1", vec![
+        crate::codec::record("collaboration-native-status-v1", vec![
             self.value(),
-            crate::preserves_rail::string("proposal-intent-not-commit-or-authority"),
+            crate::codec::string("proposal-intent-not-commit-or-authority"),
         ])
     }
 }
-fn parse(value: &preserves::IOValue) -> crate::error::Result<HostState> {
+fn parse(value: &preserves::IOValue) -> crate::failures::Result<HostState> {
     let fields = decode::fields(value, "collaboration-native-bridge-v1", 5)?;
     if decode::string(&fields[0])? != SCHEMA {
         return Err(denied(Denial::Domain));

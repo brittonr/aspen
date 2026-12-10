@@ -7,7 +7,7 @@
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -194,7 +194,7 @@ fn required_ref(value: &PackedValue, label: &str) -> Result<String> {
 
 /// Denies a non-canonical reference, nesting the rendered content-ref failure as the shell did.
 pub(super) fn require_ref(reference: &str, label: &str) -> Result<()> {
-    crate::error::validate_content_ref(reference).map_err(|error| {
+    crate::denial::validate_content_ref(reference).map_err(|error| {
         denied(format!("expected canonical content ref for {label}, got {reference}: {}", error.shell_display()))
     })
 }

@@ -83,8 +83,8 @@ async fn a_counted_session_that_is_not_the_cancelled_poll_still_makes_drain_refu
         let poll = std::pin::pin!(listener.poll_one_derived_frame(
             &session_ref,
             test_timeout(),
-            |_peer_id: &str, _payload: &[u8]| -> crate::error::Result<String> {
-                Err(crate::error::Failure::invalid_harness("a stalled peer sends no frame"))
+            |_peer_id: &str, _payload: &[u8]| -> crate::failures::Result<String> {
+                Err(crate::failures::Failure::invalid_harness("a stalled peer sends no frame"))
             },
         ));
         let counted = async {

@@ -24,7 +24,7 @@ impl StatusFixture {
         }
     }
 
-    fn run(&mut self) -> crate::error::Result<ReconcileOutcome> {
+    fn run(&mut self) -> crate::failures::Result<ReconcileOutcome> {
         reconcile(self.instance.clone(), ports(&mut self.facts, &mut self.effects))
     }
 }

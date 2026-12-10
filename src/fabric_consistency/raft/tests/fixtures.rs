@@ -18,9 +18,9 @@ pub(in super::super) const NODE_D: &str = "node-d";
 pub(in super::super) const NODE_E: &str = "node-e";
 
 pub(in super::super) fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fabric-consistency-live-test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-live-test-ref", vec![crate::codec::string(
+        label,
+    )]))
     .expect("test ref")
 }
 

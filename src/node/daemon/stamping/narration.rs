@@ -1,10 +1,10 @@
 //! Receipt summaries for bundles, gates, applies, sends, and state.
 
-pub(super) fn bundle_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn bundle_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-bundle-v1", Some(10)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
             "node control live workflow bundle",
         )?;
         return Ok(Some(format!(
@@ -18,7 +18,7 @@ pub(super) fn bundle_summary(value: &preserves::IOValue) -> crate::error::Result
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-bundle-export-receipt-v1", Some(9)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_EXPORT_RECEIPT_SCHEMA,
             "node control live workflow bundle export receipt",
         )?;
         return Ok(Some(format!(
@@ -31,7 +31,7 @@ pub(super) fn bundle_summary(value: &preserves::IOValue) -> crate::error::Result
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-bundle-import-receipt-v1", Some(12)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_IMPORT_RECEIPT_SCHEMA,
             "node control live workflow bundle import receipt",
         )?;
         return Ok(Some(format!(
@@ -44,11 +44,11 @@ pub(super) fn bundle_summary(value: &preserves::IOValue) -> crate::error::Result
     Ok(None)
 }
 
-pub(super) fn gate_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn gate_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-bundle-verify-receipt-v1", Some(10)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
             "node control live workflow bundle verify receipt",
         )?;
         return Ok(Some(format!(
@@ -61,7 +61,7 @@ pub(super) fn gate_summary(value: &preserves::IOValue) -> crate::error::Result<O
     if let Some(fields) = value.collect_simple_record("node-control-live-workflow-bundle-gate-receipt-v1", Some(12)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
             "node control live workflow bundle gate receipt",
         )?;
         return Ok(Some(format!(
@@ -74,14 +74,14 @@ pub(super) fn gate_summary(value: &preserves::IOValue) -> crate::error::Result<O
     Ok(None)
 }
 
-pub(super) fn apply_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn apply_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value
         .collect_simple_record("node-control-live-workflow-bundle-apply-receipt-v1", Some(17))
         .or_else(|| value.collect_simple_record("node-control-live-workflow-bundle-apply-receipt-v1", Some(15)))
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_APPLY_RECEIPT_SCHEMA,
             "node control live workflow bundle apply receipt",
         )?;
         return Ok(Some(format!(
@@ -97,7 +97,7 @@ pub(super) fn apply_summary(value: &preserves::IOValue) -> crate::error::Result<
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA,
             "node control live workflow bundle reconcile receipt",
         )?;
         return Ok(Some(format!(
@@ -111,11 +111,11 @@ pub(super) fn apply_summary(value: &preserves::IOValue) -> crate::error::Result<
     Ok(None)
 }
 
-pub(super) fn send_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn send_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-live-send-retry-receipt-v1", Some(14)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_SEND_RETRY_RECEIPT_SCHEMA,
             "node control live send retry receipt",
         )?;
         return Ok(Some(format!(
@@ -129,7 +129,7 @@ pub(super) fn send_summary(value: &preserves::IOValue) -> crate::error::Result<O
     if let Some(fields) = value.collect_simple_record("node-control-live-send-duplicate-receipt-v1", Some(13)) {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_SEND_DUPLICATE_RECEIPT_SCHEMA,
             "node control live send duplicate receipt",
         )?;
         return Ok(Some(format!(
@@ -144,7 +144,7 @@ pub(super) fn send_summary(value: &preserves::IOValue) -> crate::error::Result<O
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA,
             "node control live send receipt",
         )?;
         return Ok(Some(format!(
@@ -162,7 +162,7 @@ pub(super) fn send_summary(value: &preserves::IOValue) -> crate::error::Result<O
     {
         super::guards::require_schema(
             &fields[0],
-            crate::preserves_rail::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
+            crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA,
             "node control live transport receipt",
         )?;
         return Ok(Some(format!(
@@ -176,17 +176,17 @@ pub(super) fn send_summary(value: &preserves::IOValue) -> crate::error::Result<O
     Ok(None)
 }
 
-pub(super) fn state_summary(value: &preserves::IOValue) -> crate::error::Result<Option<String>> {
+pub(super) fn state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(summary) = super::phrasing::run_state_summary(value)? {
         return Ok(Some(summary));
     }
-    if let Ok(health) = crate::node_runtime::parse_node_health_receipt(value) {
+    if let Ok(health) = crate::kernel::parse_node_health_receipt(value) {
         return Ok(Some(format!(
             "node health decision={} receipt={} replay={}",
             health.decision, health.receipt_ref, health.replay_status
         )));
     }
-    if let Ok(shutdown) = crate::node_runtime::parse_node_shutdown_receipt(value) {
+    if let Ok(shutdown) = crate::kernel::parse_node_shutdown_receipt(value) {
         return Ok(Some(format!(
             "node shutdown decision={} receipt={} adapters={}",
             shutdown.decision,

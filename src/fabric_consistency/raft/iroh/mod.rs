@@ -48,21 +48,21 @@ pub struct ReplicaIngressConfig {
 pub type PolledReplicaFrame<T = ReceivedReplicaEvent> = std::result::Result<Option<T>, RejectedReplicaFrame>;
 
 pub type ReplicaFrameFuture<'a, T = ReceivedReplicaEvent> =
-    std::pin::Pin<Box<dyn Future<Output = crate::error::Result<PolledReplicaFrame<T>>> + Send + 'a>>;
+    std::pin::Pin<Box<dyn Future<Output = crate::failures::Result<PolledReplicaFrame<T>>> + Send + 'a>>;
 
 /// Why ingress dropped one connection without delivering an event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectedReplicaFrame {
     /// The connection failed or stalled (handshake, stream, frame bound, peer close) or its payload
     /// is not a canonical Raft envelope.
-    Connection(crate::error::Failure),
+    Connection(crate::failures::Failure),
     /// The authenticated remote endpoint is not admitted, or it is not the admitted endpoint of the
     /// envelope's `from` voter.
-    Unauthenticated(crate::error::Failure),
+    Unauthenticated(crate::failures::Failure),
 }
 
 impl RejectedReplicaFrame {
-    pub fn failure(&self) -> &crate::error::Failure {
+    pub fn failure(&self) -> &crate::failures::Failure {
         match self {
             Self::Connection(failure) | Self::Unauthenticated(failure) => failure,
         }
@@ -84,7 +84,7 @@ pub trait ReplicaFrameSource: Send + 'static {
 
     /// Retire the one session a poll cancelled mid-session left counted (0 or 1), before the
     /// source is returned for drain. Any other counted session must stay counted.
-    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
         Ok(0)
     }
 }
@@ -96,32 +96,32 @@ impl ReplicaFrameSource for crate::fabric_transport::Listener {
         Box::pin(poll_listener_frame(self, session_ref, timeout))
     }
 
-    fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+    fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
         crate::fabric_transport::Listener::retire_abandoned_sessions(self)
     }
 }
 
 pub trait ReplicaListenerSource {
-    fn admitted_listener(&mut self) -> crate::error::Result<&mut crate::fabric_transport::Listener>;
+    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener>;
 }
 
 impl ReplicaListenerSource for crate::fabric_transport::Listener {
-    fn admitted_listener(&mut self) -> crate::error::Result<&mut crate::fabric_transport::Listener> {
+    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
         Ok(self)
     }
 }
 
 impl ReplicaListenerSource for Option<crate::fabric_transport::Listener> {
-    fn admitted_listener(&mut self) -> crate::error::Result<&mut crate::fabric_transport::Listener> {
+    fn admitted_listener(&mut self) -> crate::failures::Result<&mut crate::fabric_transport::Listener> {
         self.as_mut()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft listener is detached from its owner"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft listener is detached from its owner"))
     }
 }
 
 pub struct ReplicaIngressPump<S: ReplicaFrameSource = crate::fabric_transport::Listener> {
     events: tokio::sync::mpsc::Receiver<S::Frame>,
     cancel: Option<tokio::sync::oneshot::Sender<()>>,
-    task: Option<tokio::task::JoinHandle<crate::error::Result<S>>>,
+    task: Option<tokio::task::JoinHandle<crate::failures::Result<S>>>,
     dropped_frames: std::sync::Arc<std::sync::atomic::AtomicU64>,
     authentication_failures: std::sync::Arc<std::sync::atomic::AtomicU64>,
     abandoned_sessions: std::sync::Arc<std::sync::atomic::AtomicU64>,
@@ -132,10 +132,10 @@ impl ReplicaTransportPort {
         protocol_ref: String,
         peers: std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>,
         timeout: std::time::Duration,
-    ) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(&protocol_ref)?;
+    ) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(&protocol_ref)?;
         if peers.is_empty() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft Iroh transport requires at least one admitted peer",
             ));
         }
@@ -156,10 +156,10 @@ impl ReplicaTransportPort {
 
     /// Send one envelope to its admitted peer, as a round of one, and return the acknowledgement
     /// ref.
-    pub async fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<String> {
+    pub async fn send(&mut self, envelope: &ReplicaMessageEnvelope) -> crate::failures::Result<String> {
         let mut results = self.fanout.send(&[envelope]).await;
         results.pop().unwrap_or_else(|| {
-            Err(crate::error::Failure::invalid_harness("live Raft send round returned no result for an envelope"))
+            Err(crate::failures::Failure::invalid_harness("live Raft send round returned no result for an envelope"))
         })
     }
 }
@@ -168,7 +168,7 @@ impl ReplicaIngressPump {
     pub fn spawn(
         listener: crate::fabric_transport::Listener,
         config: ReplicaIngressConfig,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::spawn_source(listener, config)
     }
 }
@@ -184,17 +184,17 @@ pub async fn receive_replica_event<L: ReplicaListenerSource>(
     listener: &mut L,
     session_ref: &str,
     timeout: std::time::Duration,
-) -> crate::error::Result<ReceivedReplicaEvent> {
+) -> crate::failures::Result<ReceivedReplicaEvent> {
     poll_replica_event(listener, session_ref, timeout)
         .await?
-        .ok_or_else(|| crate::error::Failure::invalid_harness("cross-process listener accept timed out"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("cross-process listener accept timed out"))
 }
 
 async fn poll_replica_event<L: ReplicaListenerSource>(
     listener: &mut L,
     session_ref: &str,
     timeout: std::time::Duration,
-) -> crate::error::Result<Option<ReceivedReplicaEvent>> {
+) -> crate::failures::Result<Option<ReceivedReplicaEvent>> {
     let listener = listener.admitted_listener()?;
     poll_listener_frame(listener, session_ref, timeout)
         .await?
@@ -209,13 +209,13 @@ async fn poll_listener_frame(
     listener: &mut crate::fabric_transport::Listener,
     session_ref: &str,
     timeout: std::time::Duration,
-) -> crate::error::Result<PolledReplicaFrame> {
+) -> crate::failures::Result<PolledReplicaFrame> {
     let mut is_spoofed_sender = false;
     let derive = |peer_id: &str, payload: &[u8]| {
         let envelope = parse_replica_message(payload)?;
         if envelope.from != peer_id {
             is_spoofed_sender = true;
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft envelope sender differs from the authenticated remote endpoint's admitted voter",
             ));
         }
@@ -235,7 +235,7 @@ async fn poll_listener_frame(
 /// failure; any other rejected connection is a connection failure.
 fn rejected_frame(
     kind: crate::fabric_transport::ConnectionRejectionKind,
-    failure: crate::error::Failure,
+    failure: crate::failures::Failure,
     is_spoofed_sender: bool,
 ) -> RejectedReplicaFrame {
     match kind {
@@ -256,12 +256,12 @@ fn received_event(
     let envelope = parse_replica_message(&received.payload).map_err(RejectedReplicaFrame::Connection)?;
     let refs = replica_transport_refs(&envelope).map_err(RejectedReplicaFrame::Connection)?;
     let payload_bytes = u64::try_from(received.payload.len()).map_err(|_| {
-        RejectedReplicaFrame::Connection(crate::error::Failure::invalid_harness(
+        RejectedReplicaFrame::Connection(crate::failures::Failure::invalid_harness(
             "live Raft received payload length exceeds u64",
         ))
     })?;
     if received.evidence.request_ref != refs.request_ref || received.evidence.payload_bytes != payload_bytes {
-        return Err(RejectedReplicaFrame::Connection(crate::error::Failure::invalid_harness(
+        return Err(RejectedReplicaFrame::Connection(crate::failures::Failure::invalid_harness(
             "live Raft received payload shape does not match transport evidence",
         )));
     }
@@ -271,27 +271,29 @@ fn received_event(
     })
 }
 
-pub fn replica_transport_refs(envelope: &ReplicaMessageEnvelope) -> crate::error::Result<ReplicaTransportRefs> {
+pub fn replica_transport_refs(envelope: &ReplicaMessageEnvelope) -> crate::failures::Result<ReplicaTransportRefs> {
     Ok(ReplicaTransportRefs {
         request_ref: replica_message(envelope)?.envelope_ref,
     })
 }
 
-pub(super) fn validate_ingress_config(config: &ReplicaIngressConfig) -> crate::error::Result<()> {
-    crate::preserves_rail::validate_content_ref(&config.session_ref)?;
+pub(super) fn validate_ingress_config(config: &ReplicaIngressConfig) -> crate::failures::Result<()> {
+    crate::codec::validate_content_ref(&config.session_ref)?;
     if config.accept_timeout.is_zero() {
-        return Err(crate::error::Failure::invalid_harness("live Raft ingress timeout must be positive"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft ingress timeout must be positive"));
     }
     if config.event_capacity == 0 || config.event_capacity > MAX_REPLICA_INGRESS_EVENTS {
-        return Err(crate::error::Failure::invalid_harness("live Raft ingress capacity is outside its static bound"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft ingress capacity is outside its static bound",
+        ));
     }
     if config.delivery_limit == 0 || config.delivery_limit > MAX_REPLICA_INGRESS_DELIVERIES {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft ingress delivery limit is outside its static bound",
         ));
     }
     if config.delivery_window.is_zero() || config.delivery_window > MAX_REPLICA_INGRESS_DELIVERY_WINDOW {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft ingress delivery window is outside its static bound",
         ));
     }

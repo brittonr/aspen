@@ -15,9 +15,12 @@ pub(super) struct Workload {
 }
 
 impl Workload {
-    pub(super) fn new(input: &GuestInput, node_id: &str) -> crate::error::Result<Self> {
-        let requests =
-            input.requests.iter().map(|label| request_refs(label)).collect::<crate::error::Result<Vec<_>>>()?;
+    pub(super) fn new(input: &GuestInput, node_id: &str) -> crate::failures::Result<Self> {
+        let requests = input
+            .requests
+            .iter()
+            .map(|label| request_refs(label))
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         Ok(Self {
             requests,
             command_schema_ref: crate::fabric_consistency::raft::tests::test_ref("live-cluster-command-schema"),
@@ -33,12 +36,12 @@ impl Workload {
     }
 
     /// The command ref the workload proposed for `request_ref`.
-    pub(super) fn command_ref(&self, request_ref: &str) -> crate::error::Result<&str> {
+    pub(super) fn command_ref(&self, request_ref: &str) -> crate::failures::Result<&str> {
         self.requests
             .iter()
             .find(|(request, _command)| request == request_ref)
             .map(|(_request, command)| command.as_str())
-            .ok_or_else(|| crate::error::Failure::invalid_harness("applied request is outside the guest workload"))
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("applied request is outside the guest workload"))
     }
 
     pub(super) const fn is_client(&self) -> bool {

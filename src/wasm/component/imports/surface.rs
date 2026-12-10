@@ -101,13 +101,13 @@ pub fn build_manifest(input: ManifestInput) -> super::super::model::Result<Decla
 
 /// Canonical Preserves value of one declared import manifest.
 pub fn manifest_value(manifest: &DeclaredManifest) -> preserves::IOValue {
-    crate::preserves_rail::record("wasm-import-manifest-v1", vec![
-        crate::preserves_rail::record("schema", vec![crate::preserves_rail::string(&manifest.schema_id)]),
-        crate::preserves_rail::record("profile", vec![crate::preserves_rail::string(&manifest.profile_id)]),
-        crate::preserves_rail::record("wit-package", vec![crate::preserves_rail::string(&manifest.wit_package)]),
-        crate::preserves_rail::record("world", vec![crate::preserves_rail::string(&manifest.world)]),
-        crate::preserves_rail::record("imports", vec![strings(&manifest.imports)]),
-        crate::preserves_rail::record("exports", vec![strings(&manifest.exports)]),
+    crate::codec::record("wasm-import-manifest-v1", vec![
+        crate::codec::record("schema", vec![crate::codec::string(&manifest.schema_id)]),
+        crate::codec::record("profile", vec![crate::codec::string(&manifest.profile_id)]),
+        crate::codec::record("wit-package", vec![crate::codec::string(&manifest.wit_package)]),
+        crate::codec::record("world", vec![crate::codec::string(&manifest.world)]),
+        crate::codec::record("imports", vec![strings(&manifest.imports)]),
+        crate::codec::record("exports", vec![strings(&manifest.exports)]),
     ])
 }
 
@@ -235,10 +235,10 @@ fn observation_drift_blockers(manifest: &DeclaredManifest, observation: &Declare
 }
 
 fn manifest_identity(manifest: &DeclaredManifest) -> super::super::model::Result<String> {
-    crate::preserves_rail::canonical_hash(&manifest_value(manifest))
+    crate::codec::canonical_hash(&manifest_value(manifest))
         .map_err(|error| super::super::model::Denial::new(format!("component import manifest hashing failed: {error}")))
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }

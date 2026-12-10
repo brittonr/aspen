@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use molten_core::world_faults::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Clone)]
 pub struct WorldFaultHarnessOutcome {

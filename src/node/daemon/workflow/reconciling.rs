@@ -6,7 +6,7 @@ pub(super) struct ReconcileArtifacts<'a> {
     pub(super) send: Option<&'a super::transits::ControlLiveSendReceipt>,
     pub(super) ingress: Option<&'a super::transits::ControlIngressReceipt>,
     pub(super) queue: Option<&'a super::transits::ControlQueueReceipt>,
-    pub(super) control: Option<&'a crate::node_runtime::ControlReceipt>,
+    pub(super) control: Option<&'a crate::kernel::ControlReceipt>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -22,13 +22,13 @@ struct LiveWorkflowBundleReconcileBindings<'a> {
 
 pub fn reconcile_control_live_workflow_bundle(
     input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleReconcile> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleReconcile> {
     validate_live_workflow_bundle_reconcile_input(input)?;
     let apply = super::receipts::parse_control_live_workflow_bundle_apply_receipt(input.apply_receipt_value)?;
     let send = input.send_receipt_value.map(super::receipts::parse_control_live_send_receipt).transpose()?;
     let ingress = input.ingress_receipt_value.map(super::receipts::parse_control_ingress_receipt).transpose()?;
     let queue = input.queue_receipt_value.map(super::receipts::parse_control_queue_receipt).transpose()?;
-    let control = input.control_receipt_value.map(crate::node_runtime::parse_control_receipt).transpose()?;
+    let control = input.control_receipt_value.map(crate::kernel::parse_control_receipt).transpose()?;
     let artifacts = ReconcileArtifacts {
         apply: &apply,
         send: send.as_ref(),
@@ -54,7 +54,7 @@ pub fn reconcile_control_live_workflow_bundle(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
     Ok(super::artifacts::ControlLiveWorkflowBundleReconcile {
         bundle_ref: apply.bundle_ref.clone(),
@@ -75,7 +75,7 @@ pub fn reconcile_control_live_workflow_bundle(
 
 fn validate_live_workflow_bundle_reconcile_input(
     input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(reference) = input.expected_envelope_ref {
         super::guards::validate_ingress_ref(
             reference,
@@ -100,7 +100,7 @@ fn validate_live_workflow_bundle_reconcile_input(
 fn live_workflow_bundle_reconcile_diagnostics(
     input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
     artifacts: &ReconcileArtifacts<'_>,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(16);
     if artifacts.apply.decision != "pass" {
         diagnostics.push(format!(

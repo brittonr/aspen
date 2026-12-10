@@ -25,7 +25,7 @@ pub struct Session {
 pub struct Outcome {
     pub response_bytes: Vec<u8>,
     pub record: crate::system_extension::NativeCallbackValue,
-    pub entry: crate::deterministic_replay::EffectLogEntry,
+    pub entry: crate::playback::EffectLogEntry,
 }
 
 impl Session {
@@ -93,19 +93,19 @@ impl Session {
         let is_admitted = admission.is_ok();
         let diagnostic = admission.as_ref().err().map(|denial| denial.canonical_class());
         let admission = admission.unwrap_or_else(|denial| {
-            crate::preserves_rail::record("component-host-denied-v1", vec![
+            crate::codec::record("component-host-denied-v1", vec![
                 context::scope_value(&self.scope),
-                crate::preserves_rail::string(request.request_ref()),
-                crate::preserves_rail::string(denial.canonical_class()),
+                crate::codec::string(request.request_ref()),
+                crate::codec::string(denial.canonical_class()),
             ])
         });
         let admission = publish_value(values, &admission)?;
         publish_bytes(values, request.request_ref(), request_bytes)?;
-        let intent = crate::preserves_rail::record("component-host-intent-v1", vec![
+        let intent = crate::codec::record("component-host-intent-v1", vec![
             context::scope_value(&self.scope),
-            crate::preserves_rail::string(request.request_ref()),
-            crate::preserves_rail::string(&admission.value_ref),
-            crate::preserves_rail::string(&request.grant().recorded_effect_ref),
+            crate::codec::string(request.request_ref()),
+            crate::codec::string(&admission.value_ref),
+            crate::codec::string(&request.grant().recorded_effect_ref),
         ]);
         let intent = publish_value(values, &intent)?;
         let output = if is_admitted {
@@ -113,14 +113,10 @@ impl Session {
         } else {
             None
         };
-        let response = crate::effects::effect_response_value(&crate::effects::EffectResponseInput {
+        let response = crate::actions::effect_response_value(&crate::actions::EffectResponseInput {
             request_ref: request.effect().request_ref.clone(),
             decision: if is_admitted { "pass" } else { "deny" }.to_string(),
-            output_ref: output
-                .as_ref()
-                .map(crate::preserves_rail::canonical_hash)
-                .transpose()
-                .map_err(super::convert)?,
+            output_ref: output.as_ref().map(crate::codec::canonical_hash).transpose().map_err(super::convert)?,
             diagnostics: diagnostic.into_iter().map(str::to_string).collect(),
             evidence_refs: vec![admission.value_ref, intent.value_ref.clone()],
         })
@@ -130,7 +126,7 @@ impl Session {
             response: &response,
             output: output.as_ref(),
         })?;
-        let response_ref = crate::preserves_rail::content_ref_from_bytes(&response_bytes);
+        let response_ref = crate::codec::content_ref_from_bytes(&response_bytes);
         let response = crate::system_extension::NativeCallbackValue {
             value_ref: response_ref.clone(),
             bytes: response_bytes,
@@ -165,15 +161,15 @@ fn materialize_blob(
         return Err(super::invalid("component host blob port returned another object"));
     }
     super::bounded(&value.bytes)?;
-    crate::preserves_rail::parse_canonical_bytes(&value.bytes).map_err(super::convert)
+    crate::codec::parse_canonical_bytes(&value.bytes).map_err(super::convert)
 }
 
 fn publish_value(
     values: &mut dyn crate::system_extension::NativeCallbackValuePort,
     value: &preserves::IOValue,
 ) -> Result<crate::system_extension::NativeCallbackValue> {
-    let bytes = crate::preserves_rail::canonical_bytes(value).map_err(super::convert)?;
-    let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = crate::codec::canonical_bytes(value).map_err(super::convert)?;
+    let value_ref = crate::codec::content_ref_from_bytes(&bytes);
     let value = crate::system_extension::NativeCallbackValue { value_ref, bytes };
     publish(values, &value)?;
     Ok(value)
@@ -201,7 +197,7 @@ fn publish(
     if published.value_ref != value.value_ref || published.byte_count != value.bytes.len() as u64 {
         return Err(super::invalid("component host recording port returned a different publication"));
     }
-    crate::preserves_rail::validate_content_ref(&published.publication_ref).map_err(super::convert)
+    crate::codec::validate_content_ref(&published.publication_ref).map_err(super::convert)
 }
 
 #[cfg(test)]

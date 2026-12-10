@@ -1,11 +1,11 @@
 use super::*;
 
 fn artifact_kind(value: &IoValue) -> &'static str {
-    crate::ledger::artifact_kind(value)
+    crate::journal::artifact_kind(value)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn remediation_plan_captures_workspace_and_lib_metrics() {
     .expect("build remediation plan");
 
     let text = to_text(&plan.value).expect("render plan");
-    crate::preserves_rail::validate_content_ref(&plan.plan_ref).expect("plan ref is canonical");
+    crate::codec::validate_content_ref(&plan.plan_ref).expect("plan ref is canonical");
     assert!(text.contains("octet-remediation-plan-v1"));
     assert!(text.contains("source-gate-and-admission"));
     assert!(text.contains("critical-deny-classes"));

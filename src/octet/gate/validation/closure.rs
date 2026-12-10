@@ -41,7 +41,7 @@ pub(super) fn octet_source_closure_ref(root: &cap_std::fs::Dir, coverage_paths: 
             }
         }
     }
-    Ok(crate::preserves_rail::content_ref_from_blake3_hash(hasher.finalize()))
+    Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
 pub(super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {

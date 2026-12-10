@@ -34,7 +34,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         original_ingress_ref: &str,
         logical_tick: u64,
         original_acknowledgement: Option<&molten_core::coordination_delivery::DeliveryRequest>,
-    ) -> crate::error::Result<Option<CounterResult>> {
+    ) -> crate::failures::Result<Option<CounterResult>> {
         let key = molten_core::addressable_actor::identify_actor_key(&self.configuration.actor_key);
         if input.actor_key_ref != key {
             return Err(super::invalid("counter result targets another actor key"));
@@ -136,7 +136,7 @@ pub(crate) fn completed_evidence<C: crate::fabric_time::TimerClockAdapter>(
     store: &crate::addressable_actor::Local,
     delivery: &crate::addressable_actor::delivery::Bridge<C>,
     original: OriginalCompletion<'_>,
-) -> crate::error::Result<Option<crate::addressable_actor::store::completion::Evidence>> {
+) -> crate::failures::Result<Option<crate::addressable_actor::store::completion::Evidence>> {
     let Some(completion) = store.completion(original.actor_key_ref, original.ingress_ref).map_err(problem)? else {
         return Ok(None);
     };
@@ -154,7 +154,7 @@ pub(crate) fn completed_evidence<C: crate::fabric_time::TimerClockAdapter>(
     Ok(Some(completion))
 }
 
-fn problem(error: impl std::fmt::Debug) -> crate::error::Failure {
+fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
     super::invalid(format!("native counter result: {error:?}"))
 }
 
@@ -171,20 +171,20 @@ impl CounterResult {
         input: &crate::addressable_actor::counter::Add,
         result: u64,
         evidence: Evidence<'_>,
-    ) -> crate::error::Result<Option<Self>> {
-        let value = crate::preserves_rail::record("addressable-counter-result-observation-v2", vec![
-            crate::preserves_rail::string(&key),
-            crate::preserves_rail::string(&input.request_id),
-            crate::preserves_rail::u64_value(result),
-            crate::preserves_rail::string(evidence.proof.event_ref()),
-            crate::preserves_rail::string(evidence.proof.commit_ref()),
-            crate::preserves_rail::string(&evidence.proof.state().value_ref),
-            crate::preserves_rail::string(&evidence.actor.state_ref),
-            crate::preserves_rail::string(&evidence.delivery_state_ref),
-            crate::preserves_rail::string(molten_core::coordination_delivery::identify_delivery_request(
+    ) -> crate::failures::Result<Option<Self>> {
+        let value = crate::codec::record("addressable-counter-result-observation-v2", vec![
+            crate::codec::string(&key),
+            crate::codec::string(&input.request_id),
+            crate::codec::u64_value(result),
+            crate::codec::string(evidence.proof.event_ref()),
+            crate::codec::string(evidence.proof.commit_ref()),
+            crate::codec::string(&evidence.proof.state().value_ref),
+            crate::codec::string(&evidence.actor.state_ref),
+            crate::codec::string(&evidence.delivery_state_ref),
+            crate::codec::string(molten_core::coordination_delivery::identify_delivery_request(
                 &evidence.completion.acknowledgement,
             )),
-            crate::preserves_rail::string(&evidence.completion.receipt_ref),
+            crate::codec::string(&evidence.completion.receipt_ref),
         ]);
         Ok(Some(CounterResult {
             actor_key_ref: key,
@@ -199,7 +199,7 @@ impl CounterResult {
                 &evidence.completion.acknowledgement,
             ),
             actor_completion_receipt_ref: evidence.completion.receipt_ref.clone(),
-            receipt_ref: crate::preserves_rail::canonical_hash(&value)?,
+            receipt_ref: crate::codec::canonical_hash(&value)?,
             canonical_value: value,
         }))
     }
@@ -209,11 +209,10 @@ impl CounterResult {
 mod tests {
     #[test]
     fn reordered_and_additional_refs_preserve_completion_binding() {
-        let expected =
-            ["event", "commit", "state"].map(|label| crate::preserves_rail::content_ref_from_bytes(label.as_bytes()));
+        let expected = ["event", "commit", "state"].map(|label| crate::codec::content_ref_from_bytes(label.as_bytes()));
         let evidence = [
             expected[2].clone(),
-            crate::preserves_rail::content_ref_from_bytes(b"additional-authorized-evidence"),
+            crate::codec::content_ref_from_bytes(b"additional-authorized-evidence"),
             expected[0].clone(),
             expected[1].clone(),
         ];
@@ -222,11 +221,10 @@ mod tests {
 
     #[test]
     fn every_exact_proof_ref_is_required_for_completion() {
-        let expected =
-            ["event", "commit", "state"].map(|label| crate::preserves_rail::content_ref_from_bytes(label.as_bytes()));
+        let expected = ["event", "commit", "state"].map(|label| crate::codec::content_ref_from_bytes(label.as_bytes()));
         for missing in 0..expected.len() {
             let mut evidence = expected.clone();
-            evidence[missing] = crate::preserves_rail::content_ref_from_bytes(b"unrelated-evidence");
+            evidence[missing] = crate::codec::content_ref_from_bytes(b"unrelated-evidence");
             assert!(!super::has_proof_references(&evidence, expected.each_ref().map(String::as_str)));
         }
     }

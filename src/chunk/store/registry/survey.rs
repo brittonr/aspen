@@ -4,14 +4,14 @@ use redb::ReadableDatabase;
 use redb::ReadableTable;
 use redb::ReadableTableMetadata;
 
-pub fn index_status(root: &std::path::Path) -> crate::error::Result<crate::blocks::ChunkIndexStatus> {
+pub fn index_status(root: &std::path::Path) -> crate::failures::Result<crate::blocks::ChunkIndexStatus> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     index_status_with_root(&root)
 }
 
 pub fn index_status_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
-) -> crate::error::Result<crate::blocks::ChunkIndexStatus> {
+) -> crate::failures::Result<crate::blocks::ChunkIndexStatus> {
     crate::blocks::layout::ensure_dirs(root)?;
     let db = crate::blocks::registry::ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(crate::blocks::registry::index_error)?;
@@ -73,14 +73,14 @@ pub fn index_status_with_root(
     })
 }
 
-pub fn rebuild_index(root: &std::path::Path) -> crate::error::Result<crate::blocks::ChunkIndexRebuild> {
+pub fn rebuild_index(root: &std::path::Path) -> crate::failures::Result<crate::blocks::ChunkIndexRebuild> {
     let root = crate::blocks::open_capability_chunk_root(root)?;
     rebuild_index_with_root(&root)
 }
 
 pub fn rebuild_index_with_root(
     root: &crate::blocks::CapabilityChunkRoot,
-) -> crate::error::Result<crate::blocks::ChunkIndexRebuild> {
+) -> crate::failures::Result<crate::blocks::ChunkIndexRebuild> {
     crate::blocks::layout::ensure_dirs(root)?;
     let inputs = scan_inputs(root)?;
     let receipt_value = write_inputs(root, &inputs)?;
@@ -97,13 +97,13 @@ struct IndexInputs {
     pinned_chunks: Vec<String>,
 }
 
-fn scan_inputs(root: &crate::blocks::CapabilityChunkRoot) -> crate::error::Result<IndexInputs> {
+fn scan_inputs(root: &crate::blocks::CapabilityChunkRoot) -> crate::failures::Result<IndexInputs> {
     let mut manifest_entries = Vec::new();
     let mut chunk_entries: std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)> =
         std::collections::BTreeMap::new();
     for manifest_ref in crate::blocks::list_manifest_refs_with_root(root)? {
         let bytes = root.root().read(&crate::blocks::layout::manifest_path(&manifest_ref)?)?;
-        let value = crate::preserves_rail::parse_canonical_bytes(&bytes)?;
+        let value = crate::codec::parse_canonical_bytes(&bytes)?;
         let manifest = crate::blocks::parse_manifest_value(&value, Some(&manifest_ref))?;
         scan_manifest_chunks(root, &manifest, &mut chunk_entries)?;
         crate::bounded::push(
@@ -125,7 +125,7 @@ fn scan_manifest_chunks(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest: &crate::blocks::ChunkManifest,
     chunk_entries: &mut std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let chunk_size = crate::blocks::limits::chunk_size_to_usize(manifest.chunk_size, "manifest chunk size")?;
     for chunk in &manifest.chunks {
         let available = if root.root().try_exists(&crate::blocks::layout::chunk_path(&chunk.chunk_ref)?)? {
@@ -149,7 +149,7 @@ fn scan_manifest_chunks(
 fn write_inputs(
     root: &crate::blocks::CapabilityChunkRoot,
     inputs: &IndexInputs,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let db = crate::blocks::registry::ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(crate::blocks::registry::index_error)?;
     crate::blocks::registry::clear_index_tables_in_tx(&write_txn)?;
@@ -166,7 +166,7 @@ fn write_inputs(
 fn write_manifest_entries(
     write_txn: &redb::WriteTransaction,
     manifest_entries: &[(String, Vec<u8>, crate::blocks::ChunkManifest)],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut manifests = write_txn
         .open_table(crate::blocks::registry::INDEX_MANIFESTS)
         .map_err(crate::blocks::registry::index_error)?;
@@ -181,7 +181,7 @@ fn write_manifest_entries(
 fn write_entries(
     write_txn: &redb::WriteTransaction,
     entries: &std::collections::BTreeMap<String, (crate::blocks::ChunkRef, String)>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut chunks = write_txn
         .open_table(crate::blocks::registry::INDEX_CHUNKS)
         .map_err(crate::blocks::registry::index_error)?;
@@ -189,7 +189,7 @@ fn write_entries(
         .open_table(crate::blocks::registry::INDEX_AVAILABILITY)
         .map_err(crate::blocks::registry::index_error)?;
     for (chunk_ref, (chunk, status)) in entries {
-        let value = crate::preserves_rail::canonical_bytes(&crate::blocks::registry::update::chunk_index_value(chunk))?;
+        let value = crate::codec::canonical_bytes(&crate::blocks::registry::update::chunk_index_value(chunk))?;
         chunks.insert(chunk_ref.as_str(), value.as_slice()).map_err(crate::blocks::registry::index_error)?;
         availability
             .insert(chunk_ref.as_str(), status.as_str())
@@ -202,7 +202,7 @@ fn write_pin_entries(
     write_txn: &redb::WriteTransaction,
     pinned_manifests: &[String],
     pinned_chunks: &[String],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut pins = write_txn
         .open_table(crate::blocks::registry::INDEX_PINS)
         .map_err(crate::blocks::registry::index_error)?;
@@ -231,18 +231,10 @@ fn rebuild_receipt(inputs: &IndexInputs) -> preserves::IOValue {
             ("redb-index-pins", "pass"),
         ],
         details: vec![
-            crate::preserves_rail::record("manifests", vec![crate::preserves_rail::u64_value(
-                inputs.manifest_entries.len() as u64,
-            )]),
-            crate::preserves_rail::record("chunks", vec![crate::preserves_rail::u64_value(
-                inputs.chunk_entries.len() as u64
-            )]),
-            crate::preserves_rail::record("manifest-pins", vec![crate::preserves_rail::u64_value(
-                inputs.pinned_manifests.len() as u64,
-            )]),
-            crate::preserves_rail::record("chunk-pins", vec![crate::preserves_rail::u64_value(
-                inputs.pinned_chunks.len() as u64,
-            )]),
+            crate::codec::record("manifests", vec![crate::codec::u64_value(inputs.manifest_entries.len() as u64)]),
+            crate::codec::record("chunks", vec![crate::codec::u64_value(inputs.chunk_entries.len() as u64)]),
+            crate::codec::record("manifest-pins", vec![crate::codec::u64_value(inputs.pinned_manifests.len() as u64)]),
+            crate::codec::record("chunk-pins", vec![crate::codec::u64_value(inputs.pinned_chunks.len() as u64)]),
         ],
     })
 }

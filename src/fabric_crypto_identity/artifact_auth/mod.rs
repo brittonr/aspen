@@ -37,13 +37,13 @@ pub struct SignedStatement {
 #[cfg(test)]
 impl SignedStatement {
     pub(crate) fn replace_signature_bytes_for_test(&mut self, signature_bytes: Vec<u8>) {
-        self.signature_ref = crate::preserves_rail::content_ref_from_bytes(&signature_bytes);
+        self.signature_ref = crate::codec::content_ref_from_bytes(&signature_bytes);
         self.signature_hex = bytes_to_lower_hex(&signature_bytes);
         self.signature_bytes = signature_bytes;
     }
 
     pub(crate) fn replace_public_key_for_test(&mut self, public_key: iroh::PublicKey) {
-        self.public_key_ref = crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes());
+        self.public_key_ref = crate::codec::content_ref_from_bytes(public_key.as_bytes());
         self.public_key = public_key.to_string();
     }
 }
@@ -63,19 +63,20 @@ pub struct ShellReport {
 pub fn sign_for_dual_run(
     adapter: &super::IrohEd25519<'_>,
     input: &ShellInput<'_>,
-) -> crate::error::Result<SignedStatement> {
+) -> crate::failures::Result<SignedStatement> {
     admit_signing_input(input)?;
     let statement = map_statement(&input.statement)?;
     let signed = adapter.sign_artifact_auth_statement(input.handle, &statement, input.signing_policy_ref)?;
-    let public_key = iroh::PublicKey::from_str(&signed.public_key)
-        .map_err(|_| crate::error::Failure::invalid_harness("artifact-auth signer returned a malformed public key"))?;
+    let public_key = iroh::PublicKey::from_str(&signed.public_key).map_err(|_| {
+        crate::failures::Failure::invalid_harness("artifact-auth signer returned a malformed public key")
+    })?;
     let statement_bytes = artifact_auth_core::canonical_statement_bytes(&statement)
-        .map_err(|_| crate::error::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
     let result = SignedStatement {
-        statement_ref: crate::preserves_rail::content_ref_from_bytes(&statement_bytes),
+        statement_ref: crate::codec::content_ref_from_bytes(&statement_bytes),
         public_key: signed.public_key,
-        public_key_ref: crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes()),
-        signature_ref: crate::preserves_rail::content_ref_from_bytes(&signed.signature_bytes),
+        public_key_ref: crate::codec::content_ref_from_bytes(public_key.as_bytes()),
+        signature_ref: crate::codec::content_ref_from_bytes(&signed.signature_bytes),
         signature_hex: bytes_to_lower_hex(&signed.signature_bytes),
         signature_bytes: signed.signature_bytes,
     };
@@ -90,26 +91,22 @@ pub fn sign_for_dual_run(
 pub fn evaluate_artifact_auth_shell_dual_run(
     input: &molten_core::fabric_crypto_identity::MoltenArtifactAuthStatementInput<'_>,
     signed: &SignedStatement,
-) -> crate::error::Result<ShellReport> {
+) -> crate::failures::Result<ShellReport> {
     let statement = map_statement(input)?;
     let statement_bytes = artifact_auth_core::canonical_statement_bytes(&statement)
-        .map_err(|_| crate::error::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
-    require_carrier(
-        "statement",
-        &signed.statement_ref,
-        &crate::preserves_rail::content_ref_from_bytes(&statement_bytes),
-    )?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("artifact-auth statement is not canonicalizable"))?;
+    require_carrier("statement", &signed.statement_ref, &crate::codec::content_ref_from_bytes(&statement_bytes))?;
     let public_key = iroh::PublicKey::from_str(&signed.public_key)
-        .map_err(|_| crate::error::Failure::invalid_harness("artifact-auth carrier public key is malformed"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("artifact-auth carrier public key is malformed"))?;
     require_carrier(
         "public key",
         &signed.public_key_ref,
-        &crate::preserves_rail::content_ref_from_bytes(public_key.as_bytes()),
+        &crate::codec::content_ref_from_bytes(public_key.as_bytes()),
     )?;
     require_carrier(
         "signature",
         &signed.signature_ref,
-        &crate::preserves_rail::content_ref_from_bytes(&signed.signature_bytes),
+        &crate::codec::content_ref_from_bytes(&signed.signature_bytes),
     )?;
     require_carrier("signature hex", &signed.signature_hex, &bytes_to_lower_hex(&signed.signature_bytes))?;
     let cryptographic =
@@ -138,26 +135,26 @@ pub fn evaluate_artifact_auth_shell_dual_run(
     Ok(result)
 }
 
-fn admit_signing_input(input: &ShellInput<'_>) -> crate::error::Result<()> {
+fn admit_signing_input(input: &ShellInput<'_>) -> crate::failures::Result<()> {
     let request = input.statement.request;
     let legacy = molten_core::fabric_crypto_identity::evaluate_verification(input.statement.profile, request);
     if legacy.kind != molten_core::fabric_crypto_identity::VerificationDecisionKind::Accept {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "artifact-auth signing requires an accepted legacy observation",
         ));
     }
     if request.signer_generation != input.handle.generation || request.observed.generation != input.handle.generation {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "artifact-auth signing generation does not match the current handle",
         ));
     }
     if request.signer_currentness != input.handle.currentness || !input.handle.currentness.permits_signing() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "artifact-auth signing currentness does not permit the current handle",
         ));
     }
     if input.statement.currentness_ref != input.handle.currentness_evidence_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "artifact-auth signing currentness evidence does not match the current handle",
         ));
     }
@@ -168,15 +165,20 @@ fn admit_signing_input(input: &ShellInput<'_>) -> crate::error::Result<()> {
 
 fn map_statement(
     input: &molten_core::fabric_crypto_identity::MoltenArtifactAuthStatementInput<'_>,
-) -> crate::error::Result<artifact_auth_core::ArtifactStatement> {
+) -> crate::failures::Result<artifact_auth_core::ArtifactStatement> {
     molten_core::fabric_crypto_identity::map_artifact_auth_statement(input).map_err(|issues| {
-        crate::error::Failure::invalid_harness(format!("artifact-auth statement mapping failed: {}", issues.join(",")))
+        crate::failures::Failure::invalid_harness(format!(
+            "artifact-auth statement mapping failed: {}",
+            issues.join(",")
+        ))
     })
 }
 
-fn require_carrier(label: &str, observed: &str, expected: &str) -> crate::error::Result<()> {
+fn require_carrier(label: &str, observed: &str, expected: &str) -> crate::failures::Result<()> {
     if observed != expected {
-        return Err(crate::error::Failure::invalid_harness(format!("artifact-auth carrier {label} identity mismatch")));
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "artifact-auth carrier {label} identity mismatch"
+        )));
     }
     Ok(())
 }

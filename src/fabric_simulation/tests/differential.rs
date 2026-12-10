@@ -1,7 +1,7 @@
 use super::*;
 
 fn canonical_execution_workload() -> LiveWorkload {
-    let request = crate::preserves_rail::content_ref_from_bytes(b"execution-request-a");
+    let request = crate::codec::content_ref_from_bytes(b"execution-request-a");
     LiveWorkload::new(vec![LiveWorkloadStep {
         sequence: 1,
         class: crate::fabric::FabricPortClass::DurableState,
@@ -17,8 +17,8 @@ fn canonical_execution_workload() -> LiveWorkload {
 #[test]
 fn execution_differential_records_agreement_divergence_and_failure() {
     let workload = canonical_execution_workload();
-    let simulation_side = crate::preserves_rail::content_ref_from_bytes(b"simulation-side");
-    let live_side = crate::preserves_rail::content_ref_from_bytes(b"live-side");
+    let simulation_side = crate::codec::content_ref_from_bytes(b"simulation-side");
+    let live_side = crate::codec::content_ref_from_bytes(b"live-side");
     let build = |simulated: &[Option<OutcomeClass>], live: Option<&[Option<OutcomeClass>]>| {
         execution_differential(ExecutionDifferentialInput {
             workload: &workload,
@@ -64,7 +64,7 @@ fn differential_evidence_rejects_one_shared_identity() {
     })
     .expect("separate differential evidence");
     assert_ne!(evidence.structural_ref, evidence.execution_ref);
-    let text = crate::preserves_rail::to_text(&evidence.value).expect("evidence text");
+    let text = crate::codec::to_text(&evidence.value).expect("evidence text");
     assert!(text.contains("agreement-does-not-prove-live-equivalence"));
     assert!(text.contains("incomplete-count"));
 }

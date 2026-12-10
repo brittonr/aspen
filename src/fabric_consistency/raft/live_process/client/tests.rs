@@ -64,10 +64,10 @@ fn retained_native_mutant_repeats_reduces_and_requires_its_property() {
     assert!(matches!(suppressed.verdict, crate::fabric_simulation::bounded_client::Verdict::Invalid { .. }));
     write_value(
         &original.join("client-property-suppressed.preserves"),
-        &crate::preserves_rail::record("molten-client-property-suppressed-v1", vec![
-            crate::preserves_rail::string(&history.input_ref),
-            crate::preserves_rail::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
-            crate::preserves_rail::string("invalid-required-property-suppressed"),
+        &crate::codec::record("molten-client-property-suppressed-v1", vec![
+            crate::codec::string(&history.input_ref),
+            crate::codec::string(crate::fabric_simulation::bounded_client::APPLY_ONCE_PROPERTY),
+            crate::codec::string("invalid-required-property-suppressed"),
         ]),
     )
     .expect("suppression evidence");
@@ -232,14 +232,14 @@ fn write_horizon_fixture(
     is_fault_off: bool,
 ) {
     let mut fields = vec![
-        crate::preserves_rail::string(crate::fabric_simulation::bounded_client::input_ref(input).expect("input ref")),
-        crate::preserves_rail::string("node-a"),
+        crate::codec::string(crate::fabric_simulation::bounded_client::input_ref(input).expect("input ref")),
+        crate::codec::string("node-a"),
     ];
-    fields.extend(interval.into_iter().map(crate::preserves_rail::u64_value));
-    fields.push(crate::preserves_rail::bool_value(is_fault_off));
+    fields.extend(interval.into_iter().map(crate::codec::u64_value));
+    fields.push(crate::codec::bool_value(is_fault_off));
     write_value(
         &directory.join("node-a-client-horizon.preserves"),
-        &crate::preserves_rail::record("molten-client-native-horizon-v2", fields),
+        &crate::codec::record("molten-client-native-horizon-v2", fields),
     )
     .expect("write horizon fixture");
 }
@@ -249,21 +249,21 @@ fn forge_owner_receipt(directory: &std::path::Path) {
     let mut receipt = parse(&read_value(&owner_path).expect("actual owner receipt")).expect("owner projection");
     receipt.commit_quorum_members = vec!["node-a".to_string(), "node-a".to_string()];
     let forged = value(&receipt);
-    let reference = crate::preserves_rail::canonical_hash(&forged).expect("forged receipt identity");
+    let reference = crate::codec::canonical_hash(&forged).expect("forged receipt identity");
     write_value(&owner_path, &forged).expect("write tampered canonical receipt");
     let sample_path = directory.join("node-a-client-checkpoint.preserves");
     let sample = read_value(&sample_path).expect("actual sample");
-    let fields = crate::preserves_rail::simple_record_fields(&sample, "molten-client-native-sample-v1", 10)
-        .expect("sample shape");
+    let fields =
+        crate::codec::simple_record_fields(&sample, "molten-client-native-sample-v1", 10).expect("sample shape");
     let values = (0..10)
         .map(|index| {
             if index == 4 {
-                crate::preserves_rail::string(&reference)
+                crate::codec::string(&reference)
             } else {
-                crate::preserves_rail::value_to_iovalue(&fields[index])
+                crate::codec::value_to_iovalue(&fields[index])
             }
         })
         .collect();
-    write_value(&sample_path, &crate::preserves_rail::record("molten-client-native-sample-v1", values))
+    write_value(&sample_path, &crate::codec::record("molten-client-native-sample-v1", values))
         .expect("bind forged receipt");
 }

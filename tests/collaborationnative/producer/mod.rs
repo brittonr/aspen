@@ -70,7 +70,7 @@ pub fn prepare(
             replacements: Vec::new(),
         };
         let bytes = molten::node_service_host::codec::encode(&bundle)?;
-        let bundle_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+        let bundle_ref = molten::codec::content_ref_from_bytes(&bytes);
         source.root.write_new(&molten::node_state::RelativePath::parse(ADMISSION)?, &bytes)?;
         let (runtime, effects) = runtime::build(&source, &bundle.services[0], &cohort, index)?;
         nodes.push(Node {
@@ -90,7 +90,7 @@ pub fn prepare(
 }
 
 pub(super) fn reference(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 use std::io::Read;
@@ -109,7 +109,7 @@ pub(super) struct Input<'a> {
 pub(super) struct Source {
     pub path: std::path::PathBuf,
     pub root: molten::node_state::DirectoryRoot,
-    pub validation: molten::node_daemon::SelectedNodeOutputValidation,
+    pub validation: molten::daemon_core::SelectedNodeOutputValidation,
     pub bytes_ref: String,
     pub artifact_ref: String,
     pub provenance_ref: String,
@@ -153,7 +153,7 @@ pub(super) fn admit(input: Input<'_>) -> Result<Source> {
     {
         return Err("both actual executables must belong to the independently signed selected output".into());
     }
-    let validation = molten::node_daemon::verify_selected_node_output_with_root(&root)?;
+    let validation = molten::daemon_core::verify_selected_node_output_with_root(&root)?;
     let (binding, bytes_ref, closure_ref) = artifact(&root, &output, &validation, input.signed_scope)?;
     let provenance_ref = record(&root, "signed-collaboration-native-provenance-v1", &[
         &output,
@@ -237,11 +237,11 @@ fn selection(trust_path: &std::path::Path) -> Result<(String, Vec<u8>)> {
 fn artifact(
     root: &molten::node_state::DirectoryRoot,
     output: &str,
-    validation: &molten::node_daemon::SelectedNodeOutputValidation,
+    validation: &molten::daemon_core::SelectedNodeOutputValidation,
     signed_scope: &std::path::Path,
 ) -> Result<(String, String, String)> {
     let binding_bytes = read(&std::path::Path::new(output).join("binding.json"), 65_536)?;
-    if molten::preserves_rail::content_ref_from_bytes(&binding_bytes) != validation.binding_ref {
+    if molten::codec::content_ref_from_bytes(&binding_bytes) != validation.binding_ref {
         return Err("independently validated source binding changed".into());
     }
     let binding: molten::core_api::startup_binding::Binding = serde_json::from_slice(&binding_bytes)?;
@@ -254,7 +254,7 @@ fn artifact(
     {
         return Err("actual scope executable must be an ELF64 little-endian x86-64 artifact".into());
     }
-    let bytes_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes_ref = molten::codec::content_ref_from_bytes(&bytes);
     let mut target =
         root.open_database_file(&molten::node_state::RelativePath::parse("artifacts/collaboration-scope")?)?;
     target.write_all(&bytes)?;
@@ -264,15 +264,12 @@ fn artifact(
 }
 
 pub(super) fn record(root: &molten::node_state::DirectoryRoot, tag: &'static str, fields: &[&str]) -> Result<String> {
-    retain(
-        root,
-        &molten::preserves_rail::record(tag, fields.iter().map(molten::preserves_rail::string).collect()),
-    )
+    retain(root, &molten::codec::record(tag, fields.iter().map(molten::codec::string).collect()))
 }
 
 pub(super) fn retain(root: &molten::node_state::DirectoryRoot, value: &preserves::IOValue) -> Result<String> {
-    let bytes = molten::preserves_rail::canonical_bytes(value)?;
-    let reference = molten::preserves_rail::content_ref_from_bytes(&bytes);
+    let bytes = molten::codec::canonical_bytes(value)?;
+    let reference = molten::codec::content_ref_from_bytes(&bytes);
     let path = molten::node_state::RelativePath::parse(&format!("evidence/{}.preserves", &reference[7..]))?;
     if root.entry_kind(&path)?.is_none() {
         root.write_new(&path, &bytes)?;

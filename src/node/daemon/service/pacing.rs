@@ -26,11 +26,11 @@ pub(super) struct LiveServiceWait {
 }
 
 impl LiveServiceWait {
-    pub(super) fn open() -> crate::error::Result<Self> {
+    pub(super) fn open() -> crate::failures::Result<Self> {
         let profile = crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
             schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
             profile_id: WAIT_CLOCK_PROFILE_ID.to_string(),
-            profile_ref: crate::preserves_rail::content_ref_from_bytes(WAIT_CLOCK_PROFILE_ID.as_bytes()),
+            profile_ref: crate::codec::content_ref_from_bytes(WAIT_CLOCK_PROFILE_ID.as_bytes()),
             kind: crate::fabric_time::TimeProfileKind::Live,
             supported_domains: crate::fabric_time::REQUIRED_TIME_DOMAINS.to_vec(),
             max_duration_ticks: WAIT_CLOCK_MAX_TICKS,
@@ -86,7 +86,7 @@ pub(super) fn wait_for_work(
     input: &super::serving::ServiceTickInput<'_>,
     deadline_ms: u64,
     undelivered: &[String],
-) -> crate::error::Result<WaitEnd> {
+) -> crate::failures::Result<WaitEnd> {
     for _ in 0..MAX_WAIT_POLLS {
         if stop_marker_present(input)? {
             return Ok(WaitEnd::Stop);
@@ -103,14 +103,14 @@ pub(super) fn wait_for_work(
     Ok(WaitEnd::Deadline)
 }
 
-pub(super) fn stop_marker_present(input: &super::serving::ServiceTickInput<'_>) -> crate::error::Result<bool> {
+pub(super) fn stop_marker_present(input: &super::serving::ServiceTickInput<'_>) -> crate::failures::Result<bool> {
     marker_present(input.state_root, input.stop_marker)
 }
 
 fn marker_present(
     state_root: &crate::node_state::DirectoryRoot,
     stop_marker: Option<&crate::node_state::RelativePath>,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     match stop_marker {
         Some(marker) => state_root.try_exists(marker),
         None => Ok(false),

@@ -34,8 +34,8 @@ type Suite = super::schema::Suite;
 type RunReceipt<'a> = super::schema::SteelExecutionReceiptInput<'a>;
 type ResourceReceipt = super::schema::SteelResourceReceiptInput;
 type SourceConfig = super::schema::SteelExecutorConfig;
-type MoltenError = crate::error::Failure;
-type Result<T> = crate::error::Result<T>;
+type MoltenError = crate::failures::Failure;
+type Result<T> = crate::failures::Result<T>;
 
 fn validate_bound_request(hostcall_request: &PreservesValue, operation: &str) -> Result<()> {
     super::schema::validate_hostcall_effect_binding_request(hostcall_request, operation)
@@ -50,15 +50,15 @@ fn source_ref(config: &SourceConfig) -> Result<String> {
 }
 
 fn canonical_hash(value: &PreservesValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 fn string(value: &str) -> PreservesValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn to_text(value: &PreservesValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 /// Fuel available to one actor step: one unit per lambda entry, closure creation, and primitive

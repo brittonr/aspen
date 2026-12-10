@@ -33,7 +33,7 @@ async fn close(node_a: Node, node_b: Node, node_c: Node) {
 }
 
 /// Handle `event` at `node`, which sends nothing.
-async fn quiet(node: &mut Node, event: ReplicaEvent) -> crate::error::Result<ExecutedReplicaTransition> {
+async fn quiet(node: &mut Node, event: ReplicaEvent) -> crate::failures::Result<ExecutedReplicaTransition> {
     workflow::require_applied_transition(node.service.handle_event(event).await)
 }
 
@@ -42,7 +42,7 @@ async fn turn_to_one(
     node: &mut Node,
     event: ReplicaEvent,
     to: &mut Node,
-) -> crate::error::Result<(ExecutedReplicaTransition, ReplicaEvent)> {
+) -> crate::failures::Result<(ExecutedReplicaTransition, ReplicaEvent)> {
     let session = to.session_ref.clone();
     let (outcome, received) =
         tokio::join!(node.service.handle_event(event), receive_replica_event(&mut to.listener, &session, timeout()),);
@@ -56,7 +56,7 @@ async fn turn_to_two(
     event: ReplicaEvent,
     first: &mut Node,
     second: &mut Node,
-) -> crate::error::Result<(ExecutedReplicaTransition, ReplicaEvent, ReplicaEvent)> {
+) -> crate::failures::Result<(ExecutedReplicaTransition, ReplicaEvent, ReplicaEvent)> {
     let first_session = first.session_ref.clone();
     let second_session = second.session_ref.clone();
     let (outcome, first_received, second_received) = tokio::join!(
@@ -85,7 +85,7 @@ fn campaign(node: &Node) -> ReplicaEvent {
 /// Fire `candidate`'s election timer, which opens a pre-vote round without raising its term, and
 /// deliver its pre-vote to `granter` alone; `other` receives and drops its own. Return the grant,
 /// whose handling at `candidate` starts the real election.
-async fn pre_vote(candidate: &mut Node, granter: &mut Node, other: &mut Node) -> crate::error::Result<ReplicaEvent> {
+async fn pre_vote(candidate: &mut Node, granter: &mut Node, other: &mut Node) -> crate::failures::Result<ReplicaEvent> {
     let term = candidate.service.state().current_term;
     let timeout = campaign(candidate);
     let (round, pre_vote, _) = turn_to_two(candidate, timeout, granter, other).await?;

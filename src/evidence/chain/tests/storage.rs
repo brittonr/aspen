@@ -22,7 +22,7 @@ fn append_genesis(root: &Path) -> ChainLink {
 
 /// The failure the ledger itself raises reading the absent `artifact_ref`.
 fn ledger_failure(root: &Path, artifact_ref: &str) -> Failure {
-    crate::ledger::read_artifact(root, artifact_ref).expect_err("artifact is absent")
+    crate::journal::read_artifact(root, artifact_ref).expect_err("artifact is absent")
 }
 
 #[test]

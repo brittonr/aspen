@@ -22,7 +22,7 @@ impl super::Driver {
     pub(super) async fn apply(
         &mut self,
         event: crate::fabric_consistency::raft::ReplicaEvent,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if matches!(
             self.service.handle_event(event).await,
             crate::fabric_consistency::raft::ReplicaExecutionOutcome::Failed(_)
@@ -35,7 +35,7 @@ impl super::Driver {
     /// Snapshot with the application's state ref once the retained applied entries reach the
     /// profile's threshold. A denied or failed snapshot makes the runtime uncertain.
     // r[impl molten.consensus.snapshot_threshold]
-    async fn snapshot_if_due(&mut self) -> crate::error::Result<()> {
+    async fn snapshot_if_due(&mut self) -> crate::failures::Result<()> {
         if !crate::fabric_consistency::raft::is_snapshot_due(self.service.state()) {
             return Ok(());
         }
@@ -53,7 +53,7 @@ impl super::Driver {
     pub(super) async fn step(
         &mut self,
         deadline: std::pin::Pin<&mut tokio::time::Sleep>,
-    ) -> crate::error::Result<bool> {
+    ) -> crate::failures::Result<bool> {
         if self.is_uncertain {
             return Err(super::super::denied(super::super::Denial::Uncertain));
         }
@@ -69,7 +69,7 @@ impl super::Driver {
         &mut self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::error::Result<crate::system_extension::PortEffectOutput> {
+    ) -> crate::failures::Result<crate::system_extension::PortEffectOutput> {
         if self.is_uncertain {
             return Err(super::super::denied(super::super::Denial::Uncertain));
         }
@@ -87,7 +87,7 @@ impl super::Driver {
         &mut self,
         command: &crate::fabric_consistency::raft::Command,
         effect: &crate::system_extension::TypedEffectRequest,
-    ) -> crate::error::Result<crate::system_extension::PortEffectOutput> {
+    ) -> crate::failures::Result<crate::system_extension::PortEffectOutput> {
         let deadline = tokio::time::sleep(self.timeout);
         tokio::pin!(deadline);
         loop {

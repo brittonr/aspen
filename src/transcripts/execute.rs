@@ -226,27 +226,26 @@ fn execute_artifact_cli(
             let payload = state.last_output.clone().ok_or_else(|| {
                 MoltenError::invalid_harness("artifact install requires prior preserves/artifact stanza output")
             })?;
-            let install =
-                crate::artifacts::install_artifact(&state.registry, &crate::artifacts::ArtifactInstallInput {
-                    kind: kind.to_string(),
-                    payload,
-                    schema_refs: ref_binding_or_default(&admission.schema_refs, "transcript-artifact-schema", kind)?,
-                    dependency_refs: Vec::new(),
-                    effect_manifest_ref: optional_first_ref(&admission.effect_manifest_refs),
-                    policy_refs: ref_binding_or_default(&admission.policy_refs, "transcript-artifact-policy", kind)?,
-                    evidence_refs: install_evidence_refs(admission, kind)?,
-                    installer_ref: local_ref("transcript-runner", kind)?,
-                    capability_refs: ref_binding_or_default(
-                        &admission.capability_refs,
-                        "transcript-artifact-capability",
-                        kind,
-                    )?,
-                })?;
+            let install = crate::objects::install_artifact(&state.registry, &crate::objects::ArtifactInstallInput {
+                kind: kind.to_string(),
+                payload,
+                schema_refs: ref_binding_or_default(&admission.schema_refs, "transcript-artifact-schema", kind)?,
+                dependency_refs: Vec::new(),
+                effect_manifest_ref: optional_first_ref(&admission.effect_manifest_refs),
+                policy_refs: ref_binding_or_default(&admission.policy_refs, "transcript-artifact-policy", kind)?,
+                evidence_refs: install_evidence_refs(admission, kind)?,
+                installer_ref: local_ref("transcript-runner", kind)?,
+                capability_refs: ref_binding_or_default(
+                    &admission.capability_refs,
+                    "transcript-artifact-capability",
+                    kind,
+                )?,
+            })?;
             state.last_artifact_ref = Some(install.artifact_ref.clone());
             Ok(Some(install.artifact.value))
         }
         Some("list") => {
-            let refs = crate::artifacts::list_artifacts(&state.registry, None)?
+            let refs = crate::objects::list_artifacts(&state.registry, None)?
                 .iter()
                 .map(|artifact| string(&artifact.artifact_ref))
                 .collect();
@@ -258,7 +257,7 @@ fn execute_artifact_cli(
                 .map(|value| (*value).to_string())
                 .or_else(|| state.last_artifact_ref.clone())
                 .ok_or_else(|| MoltenError::invalid_harness("artifact closure requires an artifact ref"))?;
-            let closure = crate::artifacts::dependency_closure(&state.registry, &[artifact_ref])?;
+            let closure = crate::objects::dependency_closure(&state.registry, &[artifact_ref])?;
             Ok(Some(closure.receipt_value))
         }
         Some(other) => Err(MoltenError::invalid_harness(format!("unsupported transcript artifact command {other}"))),
@@ -272,12 +271,12 @@ fn execute_schema_cli(state: &mut RunnerState, args: &[&str]) -> Result<Option<I
             let schema_ref = option_value(args, "--schema-ref")
                 .map(str::to_string)
                 .unwrap_or(local_ref("transcript-schema", "identity")?);
-            let mode = option_value(args, "--mode").unwrap_or(crate::schema_identity::MODE_STRUCTURAL).to_string();
+            let mode = option_value(args, "--mode").unwrap_or(crate::descriptor::MODE_STRUCTURAL).to_string();
             let shape = state
                 .last_output
                 .clone()
                 .ok_or_else(|| MoltenError::invalid_harness("schema identity requires prior preserves shape output"))?;
-            let value = crate::schema_identity::identity_value(&crate::schema_identity::IdentityInput {
+            let value = crate::descriptor::identity_value(&crate::descriptor::IdentityInput {
                 mode,
                 schema_ref,
                 shape,

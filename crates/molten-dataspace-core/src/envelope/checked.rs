@@ -76,7 +76,7 @@ checked_string_deserialize!(EvidenceRef);
 impl EvidenceRef {
     pub fn parse(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
-        crate::error::validate_content_ref(&value)?;
+        crate::denial::validate_content_ref(&value)?;
         Ok(Self(value))
     }
 

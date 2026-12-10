@@ -63,7 +63,7 @@ fn malformed_replay_fixture_ref_mismatch_fails_closed() {
     let text = to_text(&fixture.value)
         .expect("render fixture")
         .replacen(&fixture.identity_ref, STALE_IDENTITY_REF, 1);
-    let malformed = crate::preserves_rail::parse_text(&text).expect("parse malformed fixture");
+    let malformed = crate::codec::parse_text(&text).expect("parse malformed fixture");
     let error = verify_fixture_record_value(&malformed).expect_err("malformed fixture denied");
     assert!(error.to_string().contains("identity ref mismatch"));
 }

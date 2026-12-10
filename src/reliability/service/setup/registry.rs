@@ -15,31 +15,31 @@ pub struct Registry {
 }
 
 impl Registry {
-    pub fn new(admission: RegistryAdmission) -> crate::error::Result<Self> {
+    pub fn new(admission: RegistryAdmission) -> crate::failures::Result<Self> {
         if admission.object_key.is_empty()
             || admission.object_key.len() > 256
             || admission.endpoints.is_empty()
             || admission.endpoints.len() > 256
         {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "registry requires one bounded key and endpoint corpus",
             ));
         }
-        crate::preserves_rail::validate_content_ref(&admission.command_schema_ref)?;
+        crate::codec::validate_content_ref(&admission.command_schema_ref)?;
         if admission.endpoints.values().collect::<std::collections::BTreeSet<_>>().len() != admission.endpoints.len() {
-            return Err(crate::error::Failure::invalid_harness("registry endpoint corpus must be injective"));
+            return Err(crate::failures::Failure::invalid_harness("registry endpoint corpus must be injective"));
         }
         let entries = admission
             .endpoints
             .iter()
             .map(|(integer, endpoint)| {
-                crate::preserves_rail::validate_content_ref(endpoint)?;
+                crate::codec::validate_content_ref(endpoint)?;
                 Ok((
                     (command_ref(&admission, *integer)?, *integer),
                     (state_ref(&admission.object_key, Some(endpoint))?, Some(*integer)),
                 ))
             })
-            .collect::<crate::error::Result<Vec<_>>>()?;
+            .collect::<crate::failures::Result<Vec<_>>>()?;
         let (commands, states): (std::collections::BTreeMap<_, _>, Vec<_>) = entries.into_iter().unzip();
         let snapshots = std::iter::once((state_ref(&admission.object_key, None)?, None)).chain(states).collect();
         Ok(Self {
@@ -65,13 +65,13 @@ impl Registry {
             |value| serde_json::json!({"type":"integer", "value":value}),
         )
     }
-    pub fn command(&self, value: i64) -> crate::error::Result<String> {
+    pub fn command(&self, value: i64) -> crate::failures::Result<String> {
         if !self.admission.endpoints.contains_key(&value) {
-            return Err(crate::error::Failure::invalid_harness("registry value is outside admitted corpus"));
+            return Err(crate::failures::Failure::invalid_harness("registry value is outside admitted corpus"));
         }
         command_ref(&self.admission, value)
     }
-    pub fn state_ref(&self) -> crate::error::Result<String> {
+    pub fn state_ref(&self) -> crate::failures::Result<String> {
         state_ref(
             &self.admission.object_key,
             self.current.and_then(|value| self.admission.endpoints.get(&value).map(String::as_str)),
@@ -83,26 +83,29 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Registry {
     fn restore_snapshot(
         &mut self,
         snapshot: &crate::fabric_consistency::raft::SnapshotRestore,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let value = self.snapshots.get(&snapshot.application_state_ref).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("registry snapshot is outside admitted state corpus")
+            crate::failures::Failure::invalid_harness("registry snapshot is outside admitted state corpus")
         })?;
         self.current = *value;
         self.state_ref()
     }
 
     /// A batch of leader no-ops alone carries no command and leaves the register unchanged.
-    fn apply_batch(&mut self, batch: &crate::fabric_consistency::raft::CommittedBatch) -> crate::error::Result<String> {
+    fn apply_batch(
+        &mut self,
+        batch: &crate::fabric_consistency::raft::CommittedBatch,
+    ) -> crate::failures::Result<String> {
         let mut next = self.current;
         for crate::fabric_consistency::raft::CommittedCommand { command, .. } in &batch.commands {
             if command.command_schema_ref != self.admission.command_schema_ref {
-                return Err(crate::error::Failure::invalid_harness("registry command schema mismatch"));
+                return Err(crate::failures::Failure::invalid_harness("registry command schema mismatch"));
             }
             next = Some(
                 *self
                     .commands
                     .get(&command.command_ref)
-                    .ok_or_else(|| crate::error::Failure::invalid_harness("unadmitted registry command"))?,
+                    .ok_or_else(|| crate::failures::Failure::invalid_harness("unadmitted registry command"))?,
             );
         }
         self.current = next;
@@ -110,21 +113,21 @@ impl crate::fabric_consistency::raft::CommittedBatchHandler for Registry {
     }
 }
 
-fn command_ref(admission: &RegistryAdmission, integer: i64) -> crate::error::Result<String> {
+fn command_ref(admission: &RegistryAdmission, integer: i64) -> crate::failures::Result<String> {
     let endpoint = admission
         .endpoints
         .get(&integer)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("unadmitted registry value"))?;
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-registry-write-v1", vec![
-        crate::preserves_rail::string(&admission.object_key),
-        crate::preserves_rail::string(endpoint),
-        crate::preserves_rail::string(&admission.command_schema_ref),
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("unadmitted registry value"))?;
+    crate::codec::canonical_hash(&crate::codec::record("live-registry-write-v1", vec![
+        crate::codec::string(&admission.object_key),
+        crate::codec::string(endpoint),
+        crate::codec::string(&admission.command_schema_ref),
     ]))
 }
 
-fn state_ref(key: &str, endpoint: Option<&str>) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("live-registry-state-v1", vec![
-        crate::preserves_rail::string(key),
-        endpoint.map_or_else(|| crate::preserves_rail::record("empty", Vec::new()), crate::preserves_rail::string),
+fn state_ref(key: &str, endpoint: Option<&str>) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("live-registry-state-v1", vec![
+        crate::codec::string(key),
+        endpoint.map_or_else(|| crate::codec::record("empty", Vec::new()), crate::codec::string),
     ]))
 }

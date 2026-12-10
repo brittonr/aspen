@@ -2,7 +2,7 @@
 //! session and report what it observed.
 
 /// Listener peer: bind, hand off the endpoint, serve one session, report.
-pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool) -> crate::error::Result<()> {
+pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool) -> crate::failures::Result<()> {
     let mut listener = crate::fabric_transport::Listener::bind(crate::fabric_transport::ListenerInput {
         profile: super::fixture::profile()?,
         protocol: super::fixture::protocol(),
@@ -40,14 +40,12 @@ pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool
     let cleanup = listener.drain_and_close(crate::fabric_transport::ListenerDrainReason::OperatorRequest).await?;
     super::super::peer::write_value(
         &run_directory.join(super::LISTENER_REPORT_FILE),
-        &crate::preserves_rail::record("qualification-transport-listener-v1", vec![
-            crate::preserves_rail::string(outcome),
-            crate::preserves_rail::string(&payload_ref),
-            frame
-                .as_ref()
-                .map_or_else(|| crate::preserves_rail::sequence(Vec::new()), super::fixture::frame_projection),
-            crate::preserves_rail::bool_value(!matches!(second, crate::fabric_transport::ListenerPoll::Idle)),
-            crate::preserves_rail::string(format!("{:?}", cleanup.terminal_class)),
+        &crate::codec::record("qualification-transport-listener-v1", vec![
+            crate::codec::string(outcome),
+            crate::codec::string(&payload_ref),
+            frame.as_ref().map_or_else(|| crate::codec::sequence(Vec::new()), super::fixture::frame_projection),
+            crate::codec::bool_value(!matches!(second, crate::fabric_transport::ListenerPoll::Idle)),
+            crate::codec::string(format!("{:?}", cleanup.terminal_class)),
         ]),
     )
 }
@@ -57,7 +55,7 @@ pub(super) async fn serve(run_directory: &std::path::Path, should_withhold: bool
 async fn accept(
     listener: &mut crate::fabric_transport::Listener,
     should_withhold: bool,
-) -> crate::error::Result<(&'static str, Option<crate::fabric_transport::FrameEvidence>, String)> {
+) -> crate::failures::Result<(&'static str, Option<crate::fabric_transport::FrameEvidence>, String)> {
     if !should_withhold {
         let received = listener
             .accept_one_frame(&super::fixture::session_ref(), &super::fixture::request_ref(), super::EXCHANGE_TIMEOUT)

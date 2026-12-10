@@ -1,4 +1,4 @@
-pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molten::error::Result<()> {
+pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molten::failures::Result<()> {
     let super::super::command::control::IngressBuild {
         request,
         out,
@@ -13,7 +13,7 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
         evidence_refs,
     } = input;
     let request_value = super::super::core::read_preserves_file(&request)?;
-    let envelope = molten::node_daemon::control_ingress_envelope(&molten::node_daemon::ControlIngressEnvelopeInput {
+    let envelope = molten::daemon_core::control_ingress_envelope(&molten::daemon_core::ControlIngressEnvelopeInput {
         request_value: &request_value,
         from_peer: &from_peer,
         to_node: &to_node,
@@ -25,7 +25,7 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::super::core::write_file(&out, &molten::preserves_rail::to_text(&envelope.value)?)?;
+    super::super::core::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
     println!(
         "node control ingress envelope={} request={} written to {}",
         envelope.envelope_ref,
@@ -35,7 +35,7 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
     Ok(())
 }
 
-pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild) -> molten::error::Result<()> {
+pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild) -> molten::failures::Result<()> {
     let super::super::command::control::IngressLiveBuild {
         request,
         out,
@@ -51,7 +51,7 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
     } = input;
     let request_value = super::super::core::read_preserves_file(&request)?;
     let envelope =
-        molten::node_daemon::control_live_ingress_envelope(&molten::node_daemon::ControlIngressEnvelopeInput {
+        molten::daemon_core::control_live_ingress_envelope(&molten::daemon_core::ControlIngressEnvelopeInput {
             request_value: &request_value,
             from_peer: &from_peer,
             to_node: &to_node,
@@ -63,7 +63,7 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
             resource_refs: &resource_refs,
             evidence_refs: &evidence_refs,
         })?;
-    super::super::core::write_file(&out, &molten::preserves_rail::to_text(&envelope.value)?)?;
+    super::super::core::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
     println!(
         "node control live ingress envelope={} request={} written to {}",
         envelope.envelope_ref,
@@ -73,7 +73,9 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
     Ok(())
 }
 
-pub(crate) fn live_loopback(input: super::super::command::control::IngressLiveLoopback) -> molten::error::Result<()> {
+pub(crate) fn live_loopback(
+    input: super::super::command::control::IngressLiveLoopback,
+) -> molten::failures::Result<()> {
     let super::super::command::control::IngressLiveLoopback {
         state_root,
         request,
@@ -93,9 +95,9 @@ pub(crate) fn live_loopback(input: super::super::command::control::IngressLiveLo
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)?;
-    let loopback = runtime.block_on(molten::node_daemon::control_live_iroh_loopback(
-        &molten::node_daemon::ControlLiveLoopbackInput {
+        .map_err(molten::failures::Failure::from)?;
+    let loopback = runtime.block_on(molten::daemon_core::control_live_iroh_loopback(
+        &molten::daemon_core::ControlLiveLoopbackInput {
             state_root: &state_root,
             request_value: &request_value,
             from_peer: &from_peer,
@@ -110,7 +112,7 @@ pub(crate) fn live_loopback(input: super::super::command::control::IngressLiveLo
         },
     ))?;
     if let Some(path) = publish_receipt_out.as_ref() {
-        super::super::core::write_file(path, &molten::preserves_rail::to_text(&loopback.publish_receipt_value)?)?;
+        super::super::core::write_file(path, &molten::codec::to_text(&loopback.publish_receipt_value)?)?;
     }
     super::super::core::emit_named_receipt(
         receive_receipt_out.as_ref(),
@@ -128,7 +130,7 @@ pub(crate) fn live_loopback(input: super::super::command::control::IngressLiveLo
     Ok(())
 }
 
-pub(crate) fn live_send(input: super::super::command::control::IngressLiveSend) -> molten::error::Result<()> {
+pub(crate) fn live_send(input: super::super::command::control::IngressLiveSend) -> molten::failures::Result<()> {
     let values = LiveSendValues::read(&input)?;
     let sent = send_live(&input, &values)?;
     write_live_send_outputs(&input, &sent)?;
@@ -141,7 +143,7 @@ struct LiveSendValues {
 }
 
 impl LiveSendValues {
-    fn read(input: &super::super::command::control::IngressLiveSend) -> molten::error::Result<Self> {
+    fn read(input: &super::super::command::control::IngressLiveSend) -> molten::failures::Result<Self> {
         let request_value = super::super::core::read_preserves_file(&input.request)?;
         let ticket_value = super::super::core::read_preserves_file(&input.ticket)?;
         Ok(Self {
@@ -154,9 +156,9 @@ impl LiveSendValues {
 fn send_live(
     input: &super::super::command::control::IngressLiveSend,
     values: &LiveSendValues,
-) -> molten::error::Result<molten::node_daemon::ControlLiveSend> {
-    let ticket = molten::node_daemon::parse_control_live_ticket(&values.ticket_value)?;
-    let default_profile_alpns = [molten::node_daemon::LIVE_CONTROL_INGRESS_TRANSPORT.to_string()];
+) -> molten::failures::Result<molten::daemon_core::ControlLiveSend> {
+    let ticket = molten::daemon_core::parse_control_live_ticket(&values.ticket_value)?;
+    let default_profile_alpns = [molten::daemon_core::LIVE_CONTROL_INGRESS_TRANSPORT.to_string()];
     let profile_alpn_values = if input.topology_profile_alpns.is_empty() {
         default_profile_alpns.as_slice()
     } else {
@@ -166,7 +168,7 @@ fn send_live(
     let topology_ticket_refs = vec![ticket.ticket_ref.clone()];
     let topology_peer_admission_refs = input.peer_bootstrap_refs.clone();
     let topology_profile =
-        input.topology_profile_ref.as_deref().map(|profile_ref| molten::node_daemon::LiveTopologyProfile {
+        input.topology_profile_ref.as_deref().map(|profile_ref| molten::daemon_core::LiveTopologyProfile {
             profile_ref,
             expected_node: input.expected_node.as_deref().unwrap_or(&ticket.node_id),
             expected_peer: &input.from_peer,
@@ -178,7 +180,7 @@ fn send_live(
             role: input.topology_profile_role.as_deref(),
         });
     let transport_profile =
-        input.transport_profile_ref.as_deref().map(|profile_ref| molten::node_daemon::LiveTransportProfile {
+        input.transport_profile_ref.as_deref().map(|profile_ref| molten::daemon_core::LiveTransportProfile {
             profile_ref,
             max_attempts: input.max_attempts,
             join_timeout_ms: input.join_timeout_ms,
@@ -188,8 +190,8 @@ fn send_live(
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(molten::error::Failure::from)?;
-    runtime.block_on(molten::node_daemon::send_control_live_ingress(&molten::node_daemon::ControlLiveSendInput {
+        .map_err(molten::failures::Failure::from)?;
+    runtime.block_on(molten::daemon_core::send_control_live_ingress(&molten::daemon_core::ControlLiveSendInput {
         state_root: input.state_root.as_deref(),
         request_value: &values.request_value,
         receiver_ticket_value: &values.ticket_value,
@@ -214,14 +216,14 @@ fn send_live(
 
 fn write_live_send_outputs(
     input: &super::super::command::control::IngressLiveSend,
-    sent: &molten::node_daemon::ControlLiveSend,
-) -> molten::error::Result<()> {
+    sent: &molten::daemon_core::ControlLiveSend,
+) -> molten::failures::Result<()> {
     write_optional_receipt(input.transport_receipt_out.as_ref(), sent.transport_receipt_value.as_ref())?;
     if let Some(dir) = input.retry_receipts_dir.as_ref() {
-        std::fs::create_dir_all(dir).map_err(molten::error::Failure::from)?;
+        std::fs::create_dir_all(dir).map_err(molten::failures::Failure::from)?;
         for (reference, value) in sent.retry_receipt_refs.iter().zip(sent.retry_receipt_values.iter()) {
             let path = dir.join(format!("{}.preserves", reference.replace(':', "-")));
-            super::super::core::write_file(&path, &molten::preserves_rail::to_text(value)?)?;
+            super::super::core::write_file(&path, &molten::codec::to_text(value)?)?;
         }
     }
     write_optional_receipt(input.duplicate_receipt_out.as_ref(), sent.duplicate_receipt_value.as_ref())?;
@@ -247,21 +249,21 @@ fn write_live_send_outputs(
 fn write_optional_receipt(
     path: Option<&std::path::PathBuf>,
     value: Option<&preserves::IOValue>,
-) -> molten::error::Result<()> {
+) -> molten::failures::Result<()> {
     if let (Some(path), Some(value)) = (path, value) {
-        super::super::core::write_file(path, &molten::preserves_rail::to_text(value)?)?;
+        super::super::core::write_file(path, &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }
 
-pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> molten::error::Result<()> {
+pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> molten::failures::Result<()> {
     let super::super::command::control::IngressPublish {
         state_root,
         envelope,
         receipt_out,
     } = input;
     let envelope_value = super::super::core::read_preserves_file(&envelope)?;
-    let published = molten::node_daemon::publish_control_ingress(&molten::node_daemon::ControlIngressPublishInput {
+    let published = molten::daemon_core::publish_control_ingress(&molten::daemon_core::ControlIngressPublishInput {
         state_root: &state_root,
         envelope_value: &envelope_value,
     })?;

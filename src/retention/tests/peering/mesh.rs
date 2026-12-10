@@ -7,7 +7,7 @@ use n0_future::StreamExt;
 use super::super::support::*;
 
 pub(super) struct LiveNodeHarness {
-    pub(super) ticket: crate::node_daemon::ControlLiveTicket,
+    pub(super) ticket: crate::daemon_core::ControlLiveTicket,
     pub(super) topic: iroh_gossip::api::GossipTopic,
     router: iroh::protocol::Router,
 }
@@ -15,7 +15,7 @@ pub(super) struct LiveNodeHarness {
 struct LiveDirectionEvidenceInput<'a> {
     sender_root: &'a std::path::Path,
     receiver_root: &'a std::path::Path,
-    receiver_ticket: &'a crate::node_daemon::ControlLiveTicket,
+    receiver_ticket: &'a crate::daemon_core::ControlLiveTicket,
     sender_node_id: &'a str,
     receiver_node_id: &'a str,
     topic: &'a str,
@@ -59,21 +59,21 @@ fn two_node_roots() -> TwoNodeRoots {
         requester_node: temp_dir("retention-remote-clearance-live-two-node-requester-node"),
         peer_node: temp_dir("retention-remote-clearance-live-two-node-peer-node"),
     };
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &roots.requester_node,
         node_id: "requester-node",
     })
     .expect("init requester node");
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &roots.peer_node,
         node_id: "peer-node",
     })
     .expect("init peer node");
-    crate::node_daemon::run_local_fixture_for_tests(&crate::node_daemon::RunInput {
+    crate::daemon_core::run_local_fixture_for_tests(&crate::daemon_core::RunInput {
         state_root: &roots.requester_node,
     })
     .expect("run requester node");
-    crate::node_daemon::run_local_fixture_for_tests(&crate::node_daemon::RunInput {
+    crate::daemon_core::run_local_fixture_for_tests(&crate::daemon_core::RunInput {
         state_root: &roots.peer_node,
     })
     .expect("run peer node");
@@ -82,7 +82,7 @@ fn two_node_roots() -> TwoNodeRoots {
 
 pub(super) async fn two_node_live() -> TwoNodeLive {
     let roots = two_node_roots();
-    let topic = crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC;
+    let topic = crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC;
     let peer_live = start_bound_live_node(&roots.peer_node, topic).await;
     let requester_live = start_bound_live_node(&roots.requester_node, topic).await;
     let control_policy_refs = vec![fake_ref("two-node-control-policy")];
@@ -119,8 +119,8 @@ pub(super) async fn two_node_live() -> TwoNodeLive {
 
 async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> LiveNodeHarness {
     let identity_text = std::fs::read_to_string(state_root.join("identity.preserves")).expect("node identity file");
-    let identity_value = crate::preserves_rail::parse_text(&identity_text).expect("parse node identity file");
-    let identity = crate::node_identity::parse_identity(&identity_value).expect("parse node identity");
+    let identity_value = crate::codec::parse_text(&identity_text).expect("parse node identity file");
+    let identity = crate::credential::parse_identity(&identity_value).expect("parse node identity");
     let node_state = crate::node_state::DirectoryRoot::open(state_root).expect("open node state root");
     let identity_namespace = node_state.identity().expect("identity namespace");
     let transport_secret = crate::fabric_crypto_identity::load_transport_secret_for(
@@ -145,7 +145,7 @@ async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> Liv
     let endpoint_addr = endpoint.addr();
     let live_endpoint_id = format!("iroh:{}", endpoint.id());
     let address_refs = endpoint_addr.addrs.iter().map(ToString::to_string).collect::<Vec<_>>();
-    let ticket_value = crate::node_daemon::control_live_ticket_value(&crate::node_daemon::ControlLiveTicketInput {
+    let ticket_value = crate::daemon_core::control_live_ticket_value(&crate::daemon_core::ControlLiveTicketInput {
         node_id: &identity.node_id,
         identity_ref: &identity.identity_ref,
         logical_endpoint_id: &identity.endpoint_id,
@@ -156,7 +156,7 @@ async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> Liv
         evidence_refs: &identity.receipt_refs,
     })
     .expect("bound live ticket value");
-    let ticket = crate::node_daemon::parse_control_live_ticket(&ticket_value).expect("bound live ticket");
+    let ticket = crate::daemon_core::parse_control_live_ticket(&ticket_value).expect("bound live ticket");
     lookup.add_endpoint_info(endpoint_addr);
     let gossip = iroh_gossip::Gossip::builder().spawn(endpoint.clone());
     let router = iroh::protocol::Router::builder(endpoint).accept(iroh_gossip::ALPN, gossip.clone()).spawn();
@@ -165,7 +165,7 @@ async fn start_bound_live_node(state_root: &std::path::Path, topic: &str) -> Liv
 }
 
 fn install_live_direction_evidence(input: &LiveDirectionEvidenceInput<'_>) -> LiveDirectionEvidence {
-    let admission = crate::node_daemon::admit_control_live_peer(&crate::node_daemon::ControlLivePeerAdmitInput {
+    let admission = crate::daemon_core::admit_control_live_peer(&crate::daemon_core::ControlLivePeerAdmitInput {
         state_root: input.receiver_root,
         ticket_value: &input.receiver_ticket.value,
         peer_id: input.sender_node_id,
@@ -175,7 +175,7 @@ fn install_live_direction_evidence(input: &LiveDirectionEvidenceInput<'_>) -> Li
         evidence_refs: &[],
     })
     .expect("live peer admission");
-    let import = crate::node_daemon::import_control_live_ticket(&crate::node_daemon::ControlLiveTicketImportInput {
+    let import = crate::daemon_core::import_control_live_ticket(&crate::daemon_core::ControlLiveTicketImportInput {
         state_root: input.sender_root,
         ticket_value: &input.receiver_ticket.value,
         peer_admission_value: Some(&admission.value),
@@ -189,7 +189,7 @@ fn install_live_direction_evidence(input: &LiveDirectionEvidenceInput<'_>) -> Li
     assert_eq!(import.decision, "pass");
     let operations = vec!["gate".to_string()];
     let grant_value =
-        crate::node_daemon::control_authority_grant_value(&crate::node_daemon::ControlAuthorityGrantInput {
+        crate::daemon_core::control_authority_grant_value(&crate::daemon_core::ControlAuthorityGrantInput {
             peer_id: input.sender_node_id,
             node_id: input.receiver_node_id,
             operations: &operations,
@@ -202,9 +202,9 @@ fn install_live_direction_evidence(input: &LiveDirectionEvidenceInput<'_>) -> Li
             evidence_refs: &[],
         })
         .expect("live authority grant value");
-    let sender_grant = crate::node_daemon::import_control_authority_grant(input.sender_root, &grant_value)
+    let sender_grant = crate::daemon_core::import_control_authority_grant(input.sender_root, &grant_value)
         .expect("sender imports authority grant");
-    let receiver_grant = crate::node_daemon::import_control_authority_grant(input.receiver_root, &grant_value)
+    let receiver_grant = crate::daemon_core::import_control_authority_grant(input.receiver_root, &grant_value)
         .expect("receiver imports authority grant");
     assert_eq!(sender_grant.grant_ref, receiver_grant.grant_ref);
     LiveDirectionEvidence {
@@ -218,7 +218,7 @@ pub(super) async fn receive_one_live_ingress(
     topic: &str,
     receiver_node: &str,
     receiver: &mut iroh_gossip::api::GossipTopic,
-) -> crate::node_daemon::ControlLiveIngressReceive {
+) -> crate::daemon_core::ControlLiveIngressReceive {
     for _ in 0..16 {
         let event = tokio::time::timeout(std::time::Duration::from_millis(1_000), receiver.next())
             .await
@@ -226,7 +226,7 @@ pub(super) async fn receive_one_live_ingress(
             .expect("live receive stream ended")
             .expect("live receive event");
         if let Some(received) =
-            crate::node_daemon::receive_control_live_ingress_event(state_root, &event, topic, receiver_node)
+            crate::daemon_core::receive_control_live_ingress_event(state_root, &event, topic, receiver_node)
                 .expect("receive live ingress")
         {
             return received;

@@ -5,7 +5,7 @@ pub fn invalidate(root: &Path, input: &InvalidateInput) -> Result<Invalidation> 
     validate_invalidate_input(input)?;
     let selected_key_refs = selected_keys(root, input)?;
     let reason = invalidation_reason(input);
-    let requester_ref = crate::retention::destructive_requester_ref(
+    let requester_ref = crate::custody::destructive_requester_ref(
         &input.retention_evidence,
         "eval-cache-invalidate-missing-requester",
     )?;
@@ -181,20 +181,20 @@ pub(super) fn evaluate_invalidate_key(
     requester_ref: &str,
     key_ref: &str,
 ) -> Result<InvalStep> {
-    let admission = crate::retention::admit_destructive_evidence(crate::retention::DestructiveAdmissionInput {
+    let admission = crate::custody::admit_destructive_evidence(crate::custody::DestructiveAdmissionInput {
         root,
         evidence: &input.retention_evidence,
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
-        action: crate::retention::ACTION_TOMBSTONE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
+        action: crate::custody::ACTION_TOMBSTONE,
     })?;
-    let evaluation = crate::retention::evaluate(crate::retention::EvaluationInput {
+    let evaluation = crate::custody::evaluate(crate::custody::EvaluationInput {
         root,
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
-        action: crate::retention::ACTION_TOMBSTONE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
+        action: crate::custody::ACTION_TOMBSTONE,
         requester_ref,
         is_reference_index_complete: input.retention_evidence.is_reference_index_complete,
         retained_refs: &input.retention_evidence.retained_refs,
@@ -208,18 +208,18 @@ pub(super) fn evaluate_invalidate_key(
         root,
         apply_refs: &input.apply_refs,
         subsystem: "eval-cache-invalidate",
-        action: crate::retention::ACTION_TOMBSTONE,
+        action: crate::custody::ACTION_TOMBSTONE,
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
     });
-    let gate = crate::retention::store_gc_execution_gate(crate::retention::GcExecutionGateInput {
+    let gate = crate::custody::store_gc_execution_gate(crate::custody::GcExecutionGateInput {
         root,
         subsystem: "eval-cache-invalidate",
-        action: crate::retention::ACTION_TOMBSTONE,
+        action: crate::custody::ACTION_TOMBSTONE,
         object_ref: key_ref,
         object_kind: "eval-cache-key",
-        retention_class: crate::retention::CLASS_EPHEMERAL_CACHE,
+        retention_class: crate::custody::CLASS_EPHEMERAL_CACHE,
         apply_ref,
     })?;
     let is_gate_denied = gate.decision != "pass";

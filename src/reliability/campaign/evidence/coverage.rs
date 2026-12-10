@@ -3,7 +3,7 @@
 //! pure; the shell re-verifies every bundle against its artifacts first, so a bundle's
 //! `binding_ref` is also the binding every campaign summary in it ran on.
 
-type Policy = molten_coordination_core::registry::ConsensusEngineProductionPolicy;
+type Policy = molten_coordination_core::roster::ConsensusEngineProductionPolicy;
 
 /// One re-verified bundle and the `evidence.<class>` ref its verification recomputed.
 pub struct Verified<'a> {

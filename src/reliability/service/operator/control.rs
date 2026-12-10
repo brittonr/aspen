@@ -20,18 +20,18 @@ struct Active {
     state: String,
 }
 
-pub(super) fn instance_ref(grant: &super::super::authority::VerifiedGrant) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("coordination-process-instance-v1", vec![
-        crate::preserves_rail::string(grant.grant_ref()),
+pub(super) fn instance_ref(grant: &super::super::authority::VerifiedGrant) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("coordination-process-instance-v1", vec![
+        crate::codec::string(grant.grant_ref()),
         preserves::IOValue::bytes(iroh::SecretKey::generate().to_bytes()),
     ]))
 }
 
 pub(super) fn initialize(
     authority: &super::access::Authorization,
-    source: &crate::node_runtime::ValidatedNodeSourceGate,
+    source: &crate::kernel::ValidatedNodeSourceGate,
     group: &crate::fabric_consistency::Group,
-) -> crate::error::Result<serde_json::Value> {
+) -> crate::failures::Result<serde_json::Value> {
     authority.require("init")?;
     let grant = authority.grant.grant();
     if source.binding_ref() != grant.source_binding_ref
@@ -39,14 +39,16 @@ pub(super) fn initialize(
         || group.membership_ref != grant.membership_ref
         || group.service_generation != grant.generation
     {
-        return Err(crate::error::Failure::invalid_harness("bootstrap differs from independently signed domain grant"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "bootstrap differs from independently signed domain grant",
+        ));
     }
     let value = bootstrap_value(authority.grant.grant_ref(), grant);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     let path = path(BOOTSTRAP)?;
     if authority.root.try_exists(&path)? {
         if authority.root.read(&path, MAX_CONTROL_BYTES)? != bytes {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "existing coordination bootstrap differs from current authority",
             ));
         }
@@ -54,43 +56,43 @@ pub(super) fn initialize(
         authority.root.write_new(&path, &bytes)?;
     }
     Ok(serde_json::json!({"schema":"molten.coordination-initialized.v1",
-        "bootstrap_ref":crate::preserves_rail::canonical_hash(&value)?, "production_admitted":false}))
+        "bootstrap_ref":crate::codec::canonical_hash(&value)?, "production_admitted":false}))
 }
 
-pub(super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<String> {
-    let value = crate::preserves_rail::parse_canonical_bytes(&root.read(&path(BOOTSTRAP)?, MAX_CONTROL_BYTES)?)?;
-    crate::preserves_rail::canonical_hash(&value)
+pub(super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<String> {
+    let value = crate::codec::parse_canonical_bytes(&root.read(&path(BOOTSTRAP)?, MAX_CONTROL_BYTES)?)?;
+    crate::codec::canonical_hash(&value)
 }
 
-pub(super) fn check_bootstrap(authority: &super::access::Authorization) -> crate::error::Result<()> {
+pub(super) fn check_bootstrap(authority: &super::access::Authorization) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     let actual = bootstrap_ref(&authority.root)?;
     let expected = bootstrap_reference(authority.grant.grant_ref(), authority.grant.grant())?;
     if actual != expected {
-        return Err(crate::error::Failure::invalid_harness("rooted bootstrap differs from signed current grant"));
+        return Err(crate::failures::Failure::invalid_harness("rooted bootstrap differs from signed current grant"));
     }
     Ok(())
 }
 
 pub fn bootstrap_value(grant_ref: &str, grant: &super::super::authority::Grant) -> preserves::IOValue {
-    crate::preserves_rail::record("live-coordination-bootstrap-v1", vec![
-        crate::preserves_rail::string(grant_ref),
-        crate::preserves_rail::string(&grant.source_binding_ref),
-        crate::preserves_rail::string(&grant.group_ref),
-        crate::preserves_rail::string(&grant.membership_ref),
-        crate::preserves_rail::u64_value(grant.generation),
-        crate::preserves_rail::string(&grant.endpoint),
+    crate::codec::record("live-coordination-bootstrap-v1", vec![
+        crate::codec::string(grant_ref),
+        crate::codec::string(&grant.source_binding_ref),
+        crate::codec::string(&grant.group_ref),
+        crate::codec::string(&grant.membership_ref),
+        crate::codec::u64_value(grant.generation),
+        crate::codec::string(&grant.endpoint),
     ])
 }
 
-pub fn bootstrap_reference(grant_ref: &str, grant: &super::super::authority::Grant) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&bootstrap_value(grant_ref, grant))
+pub fn bootstrap_reference(grant_ref: &str, grant: &super::super::authority::Grant) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&bootstrap_value(grant_ref, grant))
 }
 
 pub(super) fn started(
     context: &super::session::Context,
     admission: &super::runtime::HostAdmission,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     context.authorization.require("serve")?;
     publish(context, "running")?;
     let descriptor = serde_json::json!({"schema":"molten.coordination-endpoint.v1",
@@ -98,11 +100,12 @@ pub(super) fn started(
         "run_id":admission.run_id, "profile":admission.profile});
     context.authorization.root.publish(
         &path("coordination-endpoint.json")?,
-        &serde_json::to_vec(&descriptor).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
+        &serde_json::to_vec(&descriptor)
+            .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?,
     )
 }
 
-pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::error::Result<()> {
+pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::failures::Result<()> {
     let active = Active {
         schema: "molten.coordination-active.v1".into(),
         instance_ref: context.instance_ref.clone(),
@@ -113,7 +116,7 @@ pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::
     };
     context.authorization.root.publish(
         &path(ACTIVE)?,
-        &serde_json::to_vec(&active).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
+        &serde_json::to_vec(&active).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?,
     )
 }
 
@@ -132,7 +135,7 @@ impl StopPoll {
         &mut self,
         authority: &super::access::Authorization,
         instance_ref: &str,
-    ) -> crate::error::Result<bool> {
+    ) -> crate::failures::Result<bool> {
         let Some(request) = self.observe(&authority.root)? else {
             return Ok(false);
         };
@@ -144,7 +147,7 @@ impl StopPoll {
         Ok(request.state == "stop-requested")
     }
 
-    fn observe(&mut self, root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Option<Active>> {
+    fn observe(&mut self, root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Option<Active>> {
         let path = path(STOP)?;
         if !root.try_exists(&path)? {
             self.unreadable_polls = 0;
@@ -159,68 +162,68 @@ impl StopPoll {
         }
     }
 
-    fn unreadable(&mut self, error: &serde_json::Error) -> crate::error::Result<Option<Active>> {
+    fn unreadable(&mut self, error: &serde_json::Error) -> crate::failures::Result<Option<Active>> {
         self.unreadable_polls = self.unreadable_polls.saturating_add(1);
         if self.unreadable_polls < MAX_UNREADABLE_STOP_POLLS {
             return Ok(None);
         }
-        Err(crate::error::Failure::invalid_harness(format!(
+        Err(crate::failures::Failure::invalid_harness(format!(
             "coordination stop request unparseable for {} consecutive polls: {error}",
             self.unreadable_polls
         )))
     }
 }
 
-pub(super) fn stop(authority: &super::access::Authorization) -> crate::error::Result<serde_json::Value> {
+pub(super) fn stop(authority: &super::access::Authorization) -> crate::failures::Result<serde_json::Value> {
     authority.require("stop")?;
     let mut active = active(authority)?;
     if active.state == "stopped" {
         return Ok(serde_json::json!({"stopped":true,"instance_ref":active.instance_ref}));
     }
     if active.state != "running" {
-        return Err(crate::error::Failure::invalid_harness("coordination host not in running state"));
+        return Err(crate::failures::Failure::invalid_harness("coordination host not in running state"));
     }
     active.state = "stop-requested".into();
     authority.root.publish(
         &path(STOP)?,
-        &serde_json::to_vec(&active).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?,
+        &serde_json::to_vec(&active).map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?,
     )?;
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(std::time::Duration::from_secs(10))?;
     while !deadline.is_expired()? {
         let observed = self::active(authority)?;
         if observed.instance_ref != active.instance_ref {
-            return Err(crate::error::Failure::invalid_harness("coordination process changed while stopping"));
+            return Err(crate::failures::Failure::invalid_harness("coordination process changed while stopping"));
         }
         if observed.state == "stopped" {
             return Ok(serde_json::json!({"stopped":true,"instance_ref":active.instance_ref}));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    Err(crate::error::Failure::invalid_harness("coordination host stop deadline exceeded"))
+    Err(crate::failures::Failure::invalid_harness("coordination host stop deadline exceeded"))
 }
 
-fn active(authority: &super::access::Authorization) -> crate::error::Result<Active> {
+fn active(authority: &super::access::Authorization) -> crate::failures::Result<Active> {
     let value: Active = serde_json::from_slice(&authority.root.read(&path(ACTIVE)?, MAX_CONTROL_BYTES)?)
-        .map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
     validate(authority, &value)?;
     Ok(value)
 }
 
-fn validate(authority: &super::access::Authorization, value: &Active) -> crate::error::Result<()> {
+fn validate(authority: &super::access::Authorization, value: &Active) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     if value.schema != "molten.coordination-active.v1"
         || value.grant_ref != authority.grant.grant_ref()
         || value.node_id != authority.grant.node_id()
         || value.endpoint != authority.grant.endpoint()
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "coordination control state differs from current signed grant",
         ));
     }
-    crate::preserves_rail::validate_content_ref(&value.instance_ref)
+    crate::codec::validate_content_ref(&value.instance_ref)
 }
 
-fn path(name: &str) -> crate::error::Result<crate::node_state::RelativePath> {
+fn path(name: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse(name)
 }
 

@@ -2,8 +2,8 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::path::PathBuf;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const MAX_TIER_ENTRIES: usize = 4096;
 
@@ -90,14 +90,14 @@ impl LocalTier {
             _ => return Err(Failure::invalid_harness("local tier leaf is not a bounded regular file")),
         };
         let bytes = file.read_bounded(max_bytes)?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != object_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != object_ref {
             return Ok(None);
         }
         Ok(Some(bytes))
     }
 
     pub fn put(&mut self, object_ref: &str, bytes: &[u8]) -> Result<TierPut> {
-        if crate::preserves_rail::content_ref_from_bytes(bytes) != object_ref {
+        if crate::codec::content_ref_from_bytes(bytes) != object_ref {
             return Err(Failure::invalid_harness("local tier bytes do not match object identity"));
         }
         let path = Self::entry_path(object_ref)?;
@@ -208,13 +208,13 @@ mod tests {
         let temporary = tempfile::tempdir().expect("temporary root");
         let mut tier = LocalTier::open(temporary.path(), 16, false).expect("tier");
         let first = b"eight!!!";
-        let first_ref = crate::preserves_rail::content_ref_from_bytes(first);
+        let first_ref = crate::codec::content_ref_from_bytes(first);
         assert_eq!(tier.put(&first_ref, first).expect("put"), TierPut::Cached(8));
         assert_eq!(tier.get(&first_ref).expect("get").expect("hit"), first);
 
         let second = b"another-eight!!!";
         assert_eq!(second.len(), 16);
-        let second_ref = crate::preserves_rail::content_ref_from_bytes(second);
+        let second_ref = crate::codec::content_ref_from_bytes(second);
         assert_eq!(tier.put(&second_ref, second).expect("put"), TierPut::RemoteOnly(16));
         assert!(tier.get(&second_ref).expect("get").is_none());
 
@@ -237,7 +237,7 @@ mod tests {
         let mut tier = LocalTier::open(&root, 5, false).expect("tier");
         std::fs::rename(&root, &moved).expect("move opened root");
         std::fs::create_dir(&root).expect("replacement");
-        let reference = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let reference = crate::codec::content_ref_from_bytes(b"hello");
         tier.put(&reference, b"hello").expect("retained authority write");
         let name = format!("{}.chunk", &reference[7..]);
         assert!(moved.join(&name).exists());
@@ -265,22 +265,20 @@ mod tests {
         assert_eq!(non_rotational(std::path::Path::new(&root)), Some(true));
         let directory = tempfile::tempdir_in(&root).expect("dedicated tier on actual NVMe path");
         let mut tier = LocalTier::open(directory.path(), 5, true).expect("qualified tier");
-        let first = crate::preserves_rail::content_ref_from_bytes(b"first");
-        let second = crate::preserves_rail::content_ref_from_bytes(b"hello");
+        let first = crate::codec::content_ref_from_bytes(b"first");
+        let second = crate::codec::content_ref_from_bytes(b"hello");
         assert_eq!(tier.put(&first, b"first").expect("fill"), TierPut::Cached(5));
         assert_eq!(tier.put(&second, b"hello").expect("cap"), TierPut::RemoteOnly(5));
         drop(tier);
         let tier = LocalTier::open(directory.path(), 5, true).expect("reopen");
         assert_eq!(tier.used_bytes(), 5);
         assert_eq!(tier.get(&first).expect("read").expect("resident"), b"first");
-        let value = crate::preserves_rail::record("content-store-nvme-path-qualification-v1", vec![
-            crate::preserves_rail::u64_value(nix_major(device)),
-            crate::preserves_rail::u64_value(nix_minor(device)),
-            crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(
-                actual.as_os_str().as_encoded_bytes(),
-            )),
-            crate::preserves_rail::u64_value(5),
-            crate::preserves_rail::string("capacity-and-reopen-only-not-mttr-or-latency"),
+        let value = crate::codec::record("content-store-nvme-path-qualification-v1", vec![
+            crate::codec::u64_value(nix_major(device)),
+            crate::codec::u64_value(nix_minor(device)),
+            crate::codec::string(crate::codec::content_ref_from_bytes(actual.as_os_str().as_encoded_bytes())),
+            crate::codec::u64_value(5),
+            crate::codec::string("capacity-and-reopen-only-not-mttr-or-latency"),
         ]);
         let out = std::env::var("MOLTEN_CONTENT_RECEIPT_DIR").expect("explicit receipt directory");
         let namespace = crate::node_state::Scope::open_existing(
@@ -291,7 +289,7 @@ mod tests {
         namespace
             .write(
                 &crate::node_state::RelativePath::parse("nvme-path.preserves").expect("locator"),
-                &crate::preserves_rail::canonical_bytes(&value).expect("canonical receipt"),
+                &crate::codec::canonical_bytes(&value).expect("canonical receipt"),
             )
             .expect("persist measured facts");
     }

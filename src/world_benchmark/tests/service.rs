@@ -123,7 +123,7 @@ fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     );
 }
 
-fn run(profile: &WorldBenchmarkProfile) -> crate::error::Result<WorldBenchmarkRunOutcome> {
+fn run(profile: &WorldBenchmarkProfile) -> crate::failures::Result<WorldBenchmarkRunOutcome> {
     let mut dataset_port = fixture(profile);
     let mut operation_port = fixture(profile);
     let mut resource_port = fixture(profile);

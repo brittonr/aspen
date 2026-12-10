@@ -31,80 +31,77 @@ pub struct Binding {
 }
 
 /// Produces the one canonical wire representation, without opening any resources.
-pub fn encode(configuration: &Configuration) -> crate::error::Result<Vec<u8>> {
+pub fn encode(configuration: &Configuration) -> crate::failures::Result<Vec<u8>> {
     validate(configuration)?;
     let bindings = configuration.bindings.iter().map(binding_value).collect();
-    let value = crate::preserves_rail::record(CONFIG_SCHEMA, vec![crate::preserves_rail::sequence(bindings)]);
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let value = crate::codec::record(CONFIG_SCHEMA, vec![crate::codec::sequence(bindings)]);
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_CONFIG_BYTES {
         return Err(invalid("effect configuration byte bound exceeded"));
     }
     Ok(bytes)
 }
 
-pub fn reference(configuration: &Configuration) -> crate::error::Result<String> {
-    Ok(crate::preserves_rail::content_ref_from_bytes(&encode(configuration)?))
+pub fn reference(configuration: &Configuration) -> crate::failures::Result<String> {
+    Ok(crate::codec::content_ref_from_bytes(&encode(configuration)?))
 }
 
 /// Rejects noncanonical bytes, unknown records/fields and any exact-hash mismatch.
-pub fn decode(bytes: &[u8], expected_ref: &str) -> crate::error::Result<Configuration> {
-    crate::preserves_rail::ContentRef::parse(expected_ref)?;
+pub fn decode(bytes: &[u8], expected_ref: &str) -> crate::failures::Result<Configuration> {
+    crate::codec::ContentRef::parse(expected_ref)?;
     if bytes.len() > MAX_CONFIG_BYTES {
         return Err(invalid("effect configuration byte bound exceeded"));
     }
-    if crate::preserves_rail::content_ref_from_bytes(bytes) != expected_ref {
+    if crate::codec::content_ref_from_bytes(bytes) != expected_ref {
         return Err(invalid("effect configuration content reference mismatch"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
     let fields = value
         .collect_simple_record(CONFIG_SCHEMA, Some(1))
         .ok_or_else(|| invalid("expected exact effect configuration record"))?;
-    let sequence = crate::preserves_rail::value_to_iovalue(&fields[0]);
+    let sequence = crate::codec::value_to_iovalue(&fields[0]);
     let items = sequence.collect_sequence().ok_or_else(|| invalid("expected effect binding sequence"))?;
     if items.len() > MAX_BINDINGS {
         return Err(invalid("effect configuration binding bound exceeded"));
     }
     let bindings = items
         .iter()
-        .map(|item| parse_binding(&crate::preserves_rail::value_to_iovalue(item)))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .map(|item| parse_binding(&crate::codec::value_to_iovalue(item)))
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let configuration = Configuration { bindings };
     validate(&configuration)?;
     Ok(configuration)
 }
 
 /// Independently computable exact binding identity; it grants no effect permission.
-pub fn binding_ref(binding: &Binding) -> crate::error::Result<String> {
+pub fn binding_ref(binding: &Binding) -> crate::failures::Result<String> {
     validate_binding(binding)?;
-    Ok(crate::preserves_rail::content_ref_from_bytes(&crate::preserves_rail::canonical_bytes(
-        &binding_value(binding),
-    )?))
+    Ok(crate::codec::content_ref_from_bytes(&crate::codec::canonical_bytes(&binding_value(binding))?))
 }
 
 fn binding_value(binding: &Binding) -> preserves::IOValue {
-    crate::preserves_rail::record(BINDING_SCHEMA, vec![
-        crate::preserves_rail::string(&binding.service_id),
-        crate::preserves_rail::string(&binding.manifest_ref),
-        crate::preserves_rail::string(&binding.port_binding_ref),
-        crate::preserves_rail::string(&binding.port_id),
-        crate::preserves_rail::string(&binding.port_version),
-        crate::preserves_rail::string(&binding.operation),
-        crate::preserves_rail::string(&binding.group_ref),
+    crate::codec::record(BINDING_SCHEMA, vec![
+        crate::codec::string(&binding.service_id),
+        crate::codec::string(&binding.manifest_ref),
+        crate::codec::string(&binding.port_binding_ref),
+        crate::codec::string(&binding.port_id),
+        crate::codec::string(&binding.port_version),
+        crate::codec::string(&binding.operation),
+        crate::codec::string(&binding.group_ref),
         preserves::IOValue::new(binding.generation),
-        crate::preserves_rail::string(&binding.policy_ref),
-        crate::preserves_rail::string(&binding.resource_ref),
-        crate::preserves_rail::string(&binding.installation_ref),
-        crate::preserves_rail::string(&binding.runtime_artifact),
-        crate::preserves_rail::string(&binding.runtime_ref),
+        crate::codec::string(&binding.policy_ref),
+        crate::codec::string(&binding.resource_ref),
+        crate::codec::string(&binding.installation_ref),
+        crate::codec::string(&binding.runtime_artifact),
+        crate::codec::string(&binding.runtime_ref),
     ])
 }
 
-fn parse_binding(value: &preserves::IOValue) -> crate::error::Result<Binding> {
+fn parse_binding(value: &preserves::IOValue) -> crate::failures::Result<Binding> {
     let fields = value
         .collect_simple_record(BINDING_SCHEMA, Some(13))
         .ok_or_else(|| invalid("expected exact collaboration effect binding record"))?;
-    let fields: [preserves::IOValue; 13] =
-        std::array::from_fn(|index| crate::preserves_rail::value_to_iovalue(&fields[index]));
+    let fields: [preserves::IOValue; 13] = std::array::from_fn(|index| crate::codec::value_to_iovalue(&fields[index]));
     let binding = Binding {
         service_id: text(&fields[0])?,
         manifest_ref: text(&fields[1])?,
@@ -126,7 +123,7 @@ fn parse_binding(value: &preserves::IOValue) -> crate::error::Result<Binding> {
     Ok(binding)
 }
 
-fn validate(configuration: &Configuration) -> crate::error::Result<()> {
+fn validate(configuration: &Configuration) -> crate::failures::Result<()> {
     if configuration.bindings.len() > MAX_BINDINGS {
         return Err(invalid("effect configuration binding bound exceeded"));
     }
@@ -140,7 +137,7 @@ fn validate(configuration: &Configuration) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn validate_binding(binding: &Binding) -> crate::error::Result<()> {
+fn validate_binding(binding: &Binding) -> crate::failures::Result<()> {
     for value in [
         &binding.service_id,
         &binding.manifest_ref,
@@ -166,7 +163,7 @@ fn validate_binding(binding: &Binding) -> crate::error::Result<()> {
         &binding.installation_ref,
         &binding.runtime_ref,
     ] {
-        crate::preserves_rail::ContentRef::parse(reference)?;
+        crate::codec::ContentRef::parse(reference)?;
     }
     if binding.port_id != crate::collaboration_scope::COMMIT_PORT_ID
         || binding.port_version != crate::collaboration_scope::COMMIT_PORT_VERSION
@@ -179,21 +176,21 @@ fn validate_binding(binding: &Binding) -> crate::error::Result<()> {
     Ok(())
 }
 
-fn text(value: &preserves::IOValue) -> crate::error::Result<String> {
+fn text(value: &preserves::IOValue) -> crate::failures::Result<String> {
     let value = value.as_string().ok_or_else(|| invalid("expected effect configuration text"))?;
     validate_text(&value)?;
     Ok(value.to_string())
 }
 
-fn validate_text(value: &str) -> crate::error::Result<()> {
+fn validate_text(value: &str) -> crate::failures::Result<()> {
     if value.is_empty() || value.len() > MAX_TEXT_BYTES || value.chars().any(char::is_control) {
         return Err(invalid("effect configuration text must be nonempty, bounded and control-free"));
     }
     Ok(())
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 #[cfg(test)]
@@ -248,7 +245,7 @@ mod tests {
     }
 
     fn binding() -> super::Binding {
-        let reference = crate::preserves_rail::content_ref_from_bytes(b"configuration-test");
+        let reference = crate::codec::content_ref_from_bytes(b"configuration-test");
         super::Binding {
             service_id: "collaboration-test".to_string(),
             manifest_ref: reference.clone(),

@@ -2,12 +2,12 @@
 
 use super::model::*;
 use super::vocabulary::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-type Requirements = alloc::collections::BTreeMap<String, crate::traceability::RequirementInput>;
+type Requirements = alloc::collections::BTreeMap<String, crate::conformance::RequirementInput>;
 type Covered = alloc::collections::BTreeSet<String>;
 
 /// Every required boundary class and polarity is observed with canonical evidence or explicitly
@@ -177,7 +177,7 @@ fn boundary_key(class: &str, polarity: &str) -> String {
     format!("{polarity}:{class}")
 }
 
-fn requirement_map(requirements: &[crate::traceability::RequirementInput]) -> Result<Requirements> {
+fn requirement_map(requirements: &[crate::conformance::RequirementInput]) -> Result<Requirements> {
     let mut output = Requirements::new();
     for requirement in requirements {
         validate_text("requirement id", &requirement.id)?;

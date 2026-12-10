@@ -28,7 +28,7 @@ pub struct Artifact<T> {
 }
 
 // r[impl molten.fabric_observability.model]
-pub fn observation_profile(profile: &ObservationProfile) -> crate::error::Result<Artifact<ObservationProfile>> {
+pub fn observation_profile(profile: &ObservationProfile) -> crate::failures::Result<Artifact<ObservationProfile>> {
     let issues = validate_observation_profile(profile);
     require_valid("observation profile", &issues)?;
     artifact(profile.clone(), observation_profile_value(profile))
@@ -37,7 +37,7 @@ pub fn observation_profile(profile: &ObservationProfile) -> crate::error::Result
 pub fn metric_descriptor(
     profile: &ObservationProfile,
     descriptor: &MetricDescriptor,
-) -> crate::error::Result<Artifact<MetricDescriptor>> {
+) -> crate::failures::Result<Artifact<MetricDescriptor>> {
     let issues = validate_metric_descriptor(profile, descriptor);
     require_valid("metric descriptor", &issues)?;
     artifact(descriptor.clone(), metric_descriptor_value(descriptor))
@@ -48,7 +48,7 @@ pub fn metric_sample(
     descriptor: &MetricDescriptor,
     sample: &MetricSample,
     as_of_tick: u64,
-) -> crate::error::Result<Artifact<MetricSample>> {
+) -> crate::failures::Result<Artifact<MetricSample>> {
     let sanitized = validate_metric_sample(profile, descriptor, sample, as_of_tick)
         .map_err(|issues| validation_error("metric sample", &issues))?;
     artifact(sanitized.clone(), metric_sample_value(&sanitized))
@@ -58,7 +58,7 @@ pub fn observation_event(
     profile: &ObservationProfile,
     event: &ObservationEvent,
     as_of_tick: u64,
-) -> crate::error::Result<Artifact<ObservationEvent>> {
+) -> crate::failures::Result<Artifact<ObservationEvent>> {
     let sanitized =
         validate_event(profile, event, as_of_tick).map_err(|issues| validation_error("observation event", &issues))?;
     artifact(sanitized.clone(), observation_event_value(&sanitized))
@@ -69,7 +69,7 @@ pub fn health_input(
     profile: &ObservationProfile,
     input: &HealthInput,
     as_of_tick: u64,
-) -> crate::error::Result<Artifact<HealthInput>> {
+) -> crate::failures::Result<Artifact<HealthInput>> {
     let mut issues = validate_observation_profile(profile);
     validate_health_input(profile, input, &mut issues);
     if as_of_tick > input.context.valid_until_tick {
@@ -82,14 +82,14 @@ pub fn health_input(
 pub fn readiness_policy(
     profile: &ObservationProfile,
     policy: &ReadinessPolicy,
-) -> crate::error::Result<Artifact<ReadinessPolicy>> {
+) -> crate::failures::Result<Artifact<ReadinessPolicy>> {
     let mut issues = validate_observation_profile(profile);
     validate_readiness_policy(profile, policy, &mut issues);
     require_valid("readiness policy", &issues)?;
     artifact(policy.clone(), readiness_policy_value(policy))
 }
 
-pub fn health_decision(decision: &HealthDecision) -> crate::error::Result<Artifact<HealthDecision>> {
+pub fn health_decision(decision: &HealthDecision) -> crate::failures::Result<Artifact<HealthDecision>> {
     artifact(decision.clone(), health_decision_value(decision))
 }
 
@@ -97,7 +97,7 @@ pub fn health_decision(decision: &HealthDecision) -> crate::error::Result<Artifa
 pub fn integrity_plan(
     profile: &ObservationProfile,
     plan: &IntegrityPlan,
-) -> crate::error::Result<Artifact<IntegrityPlan>> {
+) -> crate::failures::Result<Artifact<IntegrityPlan>> {
     let probe = evaluate_integrity_plan(profile, plan, &[], &ScanCompletion {
         scanned_items: 0,
         declared_items: plan.targets.len(),
@@ -118,7 +118,7 @@ pub fn integrity_plan(
 pub fn scan_observation(
     plan: &IntegrityPlan,
     observation: &ScanObservation,
-) -> crate::error::Result<Artifact<ScanObservation>> {
+) -> crate::failures::Result<Artifact<ScanObservation>> {
     let issues = validate_scan_observation(plan, observation);
     require_valid("scan observation", &issues)?;
     artifact(observation.clone(), scan_observation_value(observation))
@@ -127,7 +127,7 @@ pub fn scan_observation(
 pub fn integrity_result(
     profile: &ObservationProfile,
     result: &IntegrityResult,
-) -> crate::error::Result<Artifact<IntegrityResult>> {
+) -> crate::failures::Result<Artifact<IntegrityResult>> {
     let issues = validate_integrity_result(profile, result);
     require_valid("integrity result", &issues)?;
     artifact(result.clone(), integrity_result_value(result))
@@ -137,7 +137,7 @@ pub fn integrity_result(
 pub fn observation_adapter_profile(
     observation_profile: &ObservationProfile,
     adapter: &ObservationAdapterProfile,
-) -> crate::error::Result<Artifact<ObservationAdapterProfile>> {
+) -> crate::failures::Result<Artifact<ObservationAdapterProfile>> {
     let issues = validate_adapter_profile(observation_profile, adapter);
     require_valid("observation adapter profile", &issues)?;
     artifact(adapter.clone(), adapter_profile_value(adapter))
@@ -147,7 +147,7 @@ pub fn adapter_outcome(
     profile: &ObservationProfile,
     adapter: &ObservationAdapterProfile,
     outcome: &AdapterOutcome,
-) -> crate::error::Result<Artifact<AdapterOutcome>> {
+) -> crate::failures::Result<Artifact<AdapterOutcome>> {
     let issues = validate_adapter_outcome(profile, adapter, outcome);
     require_valid("adapter outcome", &issues)?;
     artifact(outcome.clone(), adapter_outcome_value(outcome))
@@ -157,7 +157,7 @@ pub fn adapter_status(
     profile: &ObservationProfile,
     adapter: &ObservationAdapterProfile,
     status: &ObservationAdapterStatus,
-) -> crate::error::Result<Artifact<ObservationAdapterStatus>> {
+) -> crate::failures::Result<Artifact<ObservationAdapterStatus>> {
     let issues = validate_adapter_status(profile, adapter, status);
     require_valid("adapter status", &issues)?;
     artifact(status.clone(), adapter_status_value(status))
@@ -168,7 +168,7 @@ pub fn observation_snapshot(
     profile: &ObservationProfile,
     snapshot: &ObservationSnapshot,
     as_of_tick: u64,
-) -> crate::error::Result<Artifact<ObservationSnapshot>> {
+) -> crate::failures::Result<Artifact<ObservationSnapshot>> {
     let issues = validate_snapshot(profile, snapshot, as_of_tick);
     require_valid("observation snapshot", &issues)?;
     artifact(snapshot.clone(), observation_snapshot_value(snapshot))

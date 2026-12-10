@@ -3,8 +3,8 @@ use super::*;
 type AtomicU64 = std::sync::atomic::AtomicU64;
 type Ordering = std::sync::atomic::Ordering;
 type PathBuf = std::path::PathBuf;
-type PredicateDecision = crate::runtime::PredicateDecision;
-type RuntimeSnapshotAuthorityState = crate::runtime::RuntimeSnapshotAuthorityState;
+type PredicateDecision = crate::engine::PredicateDecision;
+type RuntimeSnapshotAuthorityState = crate::engine::RuntimeSnapshotAuthorityState;
 type TestCase = hegel::TestCase;
 
 fn temp_dir(label: &str) -> PathBuf {

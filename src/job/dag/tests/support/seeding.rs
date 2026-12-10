@@ -20,14 +20,14 @@ pub(crate) struct WorkerFixture {
     pub(crate) identity_ref: String,
     pub(crate) evidence_refs: Vec<String>,
     pub(crate) worker_request: IoValue,
-    pub(crate) delivery: crate::remote_dataspace::Delivery,
-    pub(crate) delivery_log: crate::remote_dataspace::DeliveryLog,
+    pub(crate) delivery: crate::meshspace::Delivery,
+    pub(crate) delivery_log: crate::meshspace::DeliveryLog,
 }
 
 pub(crate) struct SeedArtifacts {
-    base: crate::artifacts::ArtifactInstall,
-    source_stage: crate::artifacts::ArtifactInstall,
-    map_stage: crate::artifacts::ArtifactInstall,
+    base: crate::objects::ArtifactInstall,
+    source_stage: crate::objects::ArtifactInstall,
+    map_stage: crate::objects::ArtifactInstall,
 }
 
 pub(crate) struct FlowParts {
@@ -47,9 +47,9 @@ pub(crate) struct RequestParts {
 }
 
 pub(crate) fn seed_artifacts(source: &FilePath) -> SeedArtifacts {
-    let base = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let base = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "schema".to_string(),
-        payload: crate::preserves_rail::record("schema", vec![crate::preserves_rail::string("worker-base")]),
+        payload: crate::codec::record("schema", vec![crate::codec::string("worker-base")]),
         schema_refs: vec![test_ref("worker-schema")],
         dependency_refs: Vec::new(),
         effect_manifest_ref: None,
@@ -59,7 +59,7 @@ pub(crate) fn seed_artifacts(source: &FilePath) -> SeedArtifacts {
         capability_refs: vec![test_ref("worker-capability")],
     })
     .expect("install worker base");
-    let source_stage = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let source_stage = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload: builtin_stage_operation_value("source").expect("source operation"),
         schema_refs: vec![test_ref("worker-stage-schema")],
@@ -71,7 +71,7 @@ pub(crate) fn seed_artifacts(source: &FilePath) -> SeedArtifacts {
         capability_refs: vec![test_ref("worker-stage-capability")],
     })
     .expect("install worker source stage");
-    let map_stage = crate::artifacts::install_artifact(source, &crate::artifacts::ArtifactInstallInput {
+    let map_stage = crate::objects::install_artifact(source, &crate::objects::ArtifactInstallInput {
         kind: "stage".to_string(),
         payload: builtin_stage_operation_value("identity").expect("identity operation"),
         schema_refs: vec![test_ref("worker-stage-schema")],
@@ -97,9 +97,9 @@ pub(crate) fn seed_graph(source: &FilePath, seed: &SeedArtifacts) -> JobInstall 
         stage_artifact_ref: Some(&seed.source_stage.artifact_ref),
         input_ports: &[],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("source", vec![crate::preserves_rail::record("values", vec![
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::string("remote-x")]),
-        ])]),
+        config: crate::codec::record("source", vec![crate::codec::record("values", vec![crate::codec::sequence(
+            vec![crate::codec::string("remote-x")],
+        )])]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
@@ -111,7 +111,7 @@ pub(crate) fn seed_graph(source: &FilePath, seed: &SeedArtifacts) -> JobInstall 
         stage_artifact_ref: Some(&seed.map_stage.artifact_ref),
         input_ports: &["in".to_string()],
         output_ports: &["out".to_string()],
-        config: crate::preserves_rail::record("op", vec![crate::preserves_rail::string("identity")]),
+        config: crate::codec::record("op", vec![crate::codec::string("identity")]),
         effect_manifest_refs: &[],
         policy_refs: &[],
         evidence_refs: &[],
@@ -147,5 +147,5 @@ pub(crate) fn synced_ref(source: &FilePath, target: &FilePath, installed: &JobIn
         build_verification_values: &[],
     })
     .expect("worker sync loopback");
-    crate::preserves_rail::canonical_hash(&synced.receipt_value).expect("worker sync ref")
+    crate::codec::canonical_hash(&synced.receipt_value).expect("worker sync ref")
 }

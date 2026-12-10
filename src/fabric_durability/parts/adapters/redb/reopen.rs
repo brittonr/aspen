@@ -100,7 +100,7 @@ impl RedbDurableStateAdapter {
     /// without a repair is returned unchanged; the repair stays recorded in
     /// `is_repair_observed`. Reconciliation that does not end serving denies.
     // r[impl molten.fabric_durability.adapter_quarantine]
-    pub fn reconcile_repaired_on_open(self) -> crate::error::Result<Self> {
+    pub fn reconcile_repaired_on_open(self) -> crate::failures::Result<Self> {
         if self.health != AdapterHealth::Quarantined(QuarantineReason::RepairedOnOpen) {
             return Ok(self);
         }
@@ -108,7 +108,7 @@ impl RedbDurableStateAdapter {
             .reopen_and_reconcile(ReconciliationReference::SelfConsistent)
             .map_err(|failure| failure.error)?;
         if adapter.health != AdapterHealth::Serving {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "repaired durable storage did not reconcile: {:?}",
                 adapter.health
             )));

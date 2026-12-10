@@ -5,7 +5,7 @@ fn alpn_registry_validates_uniqueness_owner_profile_and_non_authority() {
     let registry = default_iroh_alpn_registry().expect("default registry");
     assert_eq!(registry.decision, "pass");
     assert_eq!(registry.entries.len(), 1);
-    let text = crate::preserves_rail::to_text(&registry.value).expect("registry text");
+    let text = crate::codec::to_text(&registry.value).expect("registry text");
     assert!(text.contains("routing-evidence-only"));
 
     let duplicate_inputs = default_iroh_alpn_registry_inputs();

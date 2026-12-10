@@ -74,7 +74,7 @@ pub fn job_construction_registry() -> Result<choregraph_nickel::construction::mo
         schema: choregraph_nickel::construction::model::profile::REGISTRY_SCHEMA.to_owned(),
         target: JOB_CONSTRUCTION_TARGET.to_owned(),
         profile: SELECTED_SEQUENCE_PROFILE.to_owned(),
-        implementation: crate::preserves_rail::content_ref_from_bytes(&selected),
+        implementation: crate::codec::content_ref_from_bytes(&selected),
         types,
         operations,
     })

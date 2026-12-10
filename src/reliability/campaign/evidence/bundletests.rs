@@ -2,7 +2,7 @@
 //! validation has an admitted and a refused case. A bound or name that is admitted but whose run
 //! holds no campaign content is refused only for its content (`contenttests` covers content).
 
-use molten_coordination_core::registry::PRODUCTION_EVIDENCE_CLASSES;
+use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
 
 type Issue = super::bundle::Issue;
 type Files = super::contentfixtures::Files;

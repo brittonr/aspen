@@ -9,7 +9,7 @@ use items::*;
 
 use super::model::*;
 use super::vocabulary::*;
-use crate::error::*;
+use crate::denial::*;
 
 const BOUNDARY_COVERAGE_GATE_SCHEMA: &str = "molten.testing.boundary-coverage-gate.v1";
 const EVIDENCE_MATRIX_SCHEMA: &str = "molten.testing.evidence-matrix.v1";

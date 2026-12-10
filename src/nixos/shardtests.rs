@@ -3,15 +3,15 @@ use super::*;
 // VM shard and aggregate tests over receipts from real in-process node lifecycles.
 // Local wrappers shadow both glob-imported `record`/`sequence`/`string` helpers.
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) const SHARD_NODES: [&str; 2] = ["node_a", "node_b"];
@@ -28,16 +28,16 @@ pub(super) struct ObservedNode {
 pub(super) fn observed_node(node: &str) -> ObservedNode {
     let root = crate::test_support::process_workspace(&format!("nixos-vm-shard-{node}")).expect("node workspace");
     let node_id = format!("node:{node}");
-    let init = crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    let init = crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: &root,
         node_id: &node_id,
     })
     .expect("init node");
-    let run = crate::node_daemon::run_local_fixture_for_tests(&crate::node_daemon::RunInput { state_root: &root })
+    let run = crate::daemon_core::run_local_fixture_for_tests(&crate::daemon_core::RunInput { state_root: &root })
         .expect("run node");
     let status =
-        crate::node_daemon::status_local(&crate::node_daemon::StatusInput { state_root: &root }).expect("node status");
-    let control = crate::node_daemon::run_control_loop(&crate::node_daemon::ControlLoopInput {
+        crate::daemon_core::status_local(&crate::daemon_core::StatusInput { state_root: &root }).expect("node status");
+    let control = crate::daemon_core::run_control_loop(&crate::daemon_core::ControlLoopInput {
         state_root: &root,
         max_requests: 1,
     })

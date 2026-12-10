@@ -46,7 +46,7 @@ fn key_rows(label: &str, dag: &JobDag, node: &str, inputs: &[IoValue]) -> [(Stri
     let request = default_output_request(dag).expect("default request");
     let node = dag.nodes.iter().find(|candidate| candidate.id == node).expect("keyed node");
     let key = stage_cache_key_input(dag, &request, node, inputs).expect("stage key input");
-    let parsed = crate::eval_cache::parse_key(&crate::eval_cache::key_value(&key).expect("key value")).expect("key");
+    let parsed = crate::memo::parse_key(&crate::memo::key_value(&key).expect("key value")).expect("key");
     [
         row(&format!("memo_key.{label}.input_ref"), key.input_ref.as_str()),
         row(&format!("memo_key.{label}.dependency_closure_hash"), key.dependency_closure_hash.as_str()),
@@ -58,7 +58,7 @@ fn key_rows(label: &str, dag: &JobDag, node: &str, inputs: &[IoValue]) -> [(Stri
 #[test]
 fn stage_memo_keys_and_tool_ref_match_base_capture() {
     let (v1, selected) = (v1_dag(), selected_dag());
-    let source_out = [1_u64, 2, 3].map(crate::preserves_rail::u64_value);
+    let source_out = [1_u64, 2, 3].map(crate::codec::u64_value);
     let keys = [
         key_rows("v1.source", &v1, "source", &[]),
         key_rows("v1.map", &v1, "map", &source_out),

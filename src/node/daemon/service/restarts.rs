@@ -3,10 +3,10 @@
 pub(super) fn handle_existing_service_lock(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
-    startup: &crate::node_runtime::NodeStartupReceipt,
+    startup: &crate::kernel::NodeStartupReceipt,
     supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
     mut supervisor_receipt_refs: Vec<String>,
-) -> crate::error::Result<super::serving::ExistingServiceLock> {
+) -> crate::failures::Result<super::serving::ExistingServiceLock> {
     let lock_path = crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !state_root.try_exists(&lock_path)? {
         return Ok(super::serving::ExistingServiceLock {
@@ -18,7 +18,7 @@ pub(super) fn handle_existing_service_lock(
         && policy.stale_lock_recovery
     {
         let lock_value = super::storage::read_preserves(state_root, &lock_path)?;
-        let stale_lock_ref = crate::preserves_rail::canonical_hash(&lock_value)?;
+        let stale_lock_ref = crate::codec::canonical_hash(&lock_value)?;
         let diagnostics = vec!["node control stale service lock recovered by supervisor policy".to_string()];
         let receipt_ref =
             super::writers::write_supervisor_receipt(state_root, &super::services::SupervisorReceiptValueInput {
@@ -51,7 +51,7 @@ pub(super) fn handle_existing_service_lock(
 }
 
 pub(super) struct RestartDenialInput<'a> {
-    pub(super) startup: &'a crate::node_runtime::NodeStartupReceipt,
+    pub(super) startup: &'a crate::kernel::NodeStartupReceipt,
     pub(super) policy: &'a super::outcomes::ControlSupervisorPolicy,
     pub(super) prior_runs: u64,
     pub(super) inherited_supervisor_receipt_refs: &'a [String],
@@ -61,7 +61,7 @@ pub(super) fn denied_restart_attempt(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
     restart: RestartDenialInput<'_>,
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     let RestartDenialInput {
         startup,
         policy,
@@ -102,7 +102,7 @@ pub(super) fn denied_restart_attempt(
         supervisor_receipt_refs: &supervisor_receipt_refs,
         diagnostics: &diagnostics,
     })?;
-    let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::publish_preserves(
         state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
@@ -128,11 +128,11 @@ pub(super) fn denied_restart_attempt(
 pub(super) fn start_service_run(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
-    startup: &crate::node_runtime::NodeStartupReceipt,
+    startup: &crate::kernel::NodeStartupReceipt,
     supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
     mut supervisor_receipt_refs: Vec<String>,
-) -> crate::error::Result<super::serving::ServiceStart> {
-    let identity = crate::node_identity::parse_identity(&super::storage::read_preserves(
+) -> crate::failures::Result<super::serving::ServiceStart> {
+    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
     )?)?;
@@ -154,7 +154,7 @@ pub(super) fn start_service_run(
         is_native_hosting_selected: state_root
             .try_exists(&crate::node_state::RelativePath::parse(super::settings::NATIVE_HOSTING_SELECTOR)?)?,
     })?;
-    let service_lock_ref = crate::preserves_rail::canonical_hash(&lock_value)?;
+    let service_lock_ref = crate::codec::canonical_hash(&lock_value)?;
     super::storage::publish_new_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?,

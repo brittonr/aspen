@@ -33,13 +33,13 @@ pub struct ReplicaSendBounds {
 
 impl ReplicaSendBounds {
     // r[impl molten.consensus.raft_unreachable_peer_send_bound]
-    pub fn from_transport_timeout(timeout: std::time::Duration) -> crate::error::Result<Self> {
+    pub fn from_transport_timeout(timeout: std::time::Duration) -> crate::failures::Result<Self> {
         if timeout.is_zero() {
-            return Err(crate::error::Failure::invalid_harness("live Raft Iroh transport timeout must be positive"));
+            return Err(crate::failures::Failure::invalid_harness("live Raft Iroh transport timeout must be positive"));
         }
         let dial = timeout / REPLICA_DIAL_TIMEOUT_DIVISOR;
         if dial.is_zero() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft Iroh transport timeout leaves no dial bound",
             ));
         }
@@ -60,20 +60,20 @@ pub(in crate::fabric_consistency::raft) trait PeerLink:
     type Bound: Send + Sync + 'static;
     type Dialed: Send + 'static;
 
-    fn bind(&self, timeout: std::time::Duration) -> impl Future<Output = crate::error::Result<Self::Bound>> + Send;
+    fn bind(&self, timeout: std::time::Duration) -> impl Future<Output = crate::failures::Result<Self::Bound>> + Send;
 
     fn dial(
         bound: &Self::Bound,
         peer: Self::Peer,
         message: &ReplicaMessage,
         timeout: std::time::Duration,
-    ) -> impl Future<Output = crate::error::Result<Self::Dialed>> + Send;
+    ) -> impl Future<Output = crate::failures::Result<Self::Dialed>> + Send;
 
     fn exchange(
         dialed: Self::Dialed,
         message: &ReplicaMessage,
         timeout: std::time::Duration,
-    ) -> impl Future<Output = crate::error::Result<String>> + Send;
+    ) -> impl Future<Output = crate::failures::Result<String>> + Send;
 }
 
 /// One peer's envelopes of a round, in round order, each with its position in the round.
@@ -101,7 +101,7 @@ enum DialRecord {
 
 struct ChainOutcome {
     peer: String,
-    delivered: Vec<(usize, crate::error::Result<String>)>,
+    delivered: Vec<(usize, crate::failures::Result<String>)>,
     dial: DialRecord,
 }
 
@@ -128,7 +128,7 @@ impl<L: PeerLink> PeerFanout<L> {
     pub(in crate::fabric_consistency::raft) async fn send(
         &mut self,
         envelopes: &[&ReplicaMessageEnvelope],
-    ) -> Vec<crate::error::Result<String>> {
+    ) -> Vec<crate::failures::Result<String>> {
         self.release_due_redials().await;
         let mut results = Vec::with_capacity(envelopes.len());
         let mut chains = std::collections::BTreeMap::<String, PeerChain<L::Peer>>::new();
@@ -166,14 +166,14 @@ impl<L: PeerLink> PeerFanout<L> {
         .await;
     }
 
-    fn prepare(&self, envelope: &ReplicaMessageEnvelope) -> crate::error::Result<(L::Peer, ReplicaMessage)> {
+    fn prepare(&self, envelope: &ReplicaMessageEnvelope) -> crate::failures::Result<(L::Peer, ReplicaMessage)> {
         let message = replica_message(envelope)?;
         let peer = self.peers.get(&envelope.to).cloned().ok_or_else(|| {
-            crate::error::Failure::invalid_harness("live Raft Iroh transport has no admitted endpoint for peer")
+            crate::failures::Failure::invalid_harness("live Raft Iroh transport has no admitted endpoint for peer")
         })?;
         if self.redials.contains_key(&envelope.to) {
-            return Err(crate::error::Failure::classified(
-                crate::error::FailureClass::TransportFailure,
+            return Err(crate::failures::Failure::classified(
+                crate::failures::FailureClass::TransportFailure,
                 "live Raft peer skipped until its redial time: its last dials failed",
             ));
         }
@@ -224,8 +224,8 @@ async fn deliver_chain<L: PeerLink>(
     let deliveries = async {
         for (position, target, message) in chain {
             let result = if outcome.dial == DialRecord::Failed {
-                Err(crate::error::Failure::classified(
-                    crate::error::FailureClass::TransportFailure,
+                Err(crate::failures::Failure::classified(
+                    crate::failures::FailureClass::TransportFailure,
                     "live Raft peer skipped for the rest of the round: its dial failed",
                 ))
             } else {
@@ -246,12 +246,12 @@ async fn deliver<L: PeerLink>(
     message: &ReplicaMessage,
     bounds: ReplicaSendBounds,
     record: &mut DialRecord,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let bound = link.bind(bounds.exchange).await?;
     let dialed = tokio::time::timeout(bounds.dial, L::dial(&bound, target, message, bounds.exchange)).await;
     let dialed = dialed.unwrap_or_else(|_elapsed| {
-        Err(crate::error::Failure::classified(
-            crate::error::FailureClass::Timeout,
+        Err(crate::failures::Failure::classified(
+            crate::failures::FailureClass::Timeout,
             "live Raft peer did not complete its dial within the round's dial bound",
         ))
     });
@@ -263,9 +263,9 @@ async fn deliver<L: PeerLink>(
     L::exchange(dialed?, message, bounds.exchange).await
 }
 
-fn unreached_failure() -> crate::error::Failure {
-    crate::error::Failure::classified(
-        crate::error::FailureClass::Timeout,
+fn unreached_failure() -> crate::failures::Failure {
+    crate::failures::Failure::classified(
+        crate::failures::FailureClass::Timeout,
         "live Raft send round ended before this envelope reached its peer",
     )
 }

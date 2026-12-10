@@ -152,20 +152,20 @@ fn verify_forged(forged: Benchmark) -> crate::fabric_consistency::fastpath::shel
     storage.write(&path("fastpath-evidence/record-0001.preserves"), &bytes).expect("forge record");
     let refs = [entries[0].record_ref.clone(), forged_ref];
     let resources = ledger.resources();
-    let manifest = crate::preserves_rail::record("fastpath-evidence-run-v1", vec![
-        crate::preserves_rail::string(crate::fabric_consistency::fastpath::shell::FAST_PATH_RUN_SCHEMA),
-        crate::preserves_rail::record("resource-envelope", vec![
-            crate::preserves_rail::u64_value(u64::from(resources.max_inflight_fast_attempts)),
-            crate::preserves_rail::u64_value(u64::from(resources.max_recovery_set)),
-            crate::preserves_rail::u64_value(u64::from(resources.max_fanout_per_attempt)),
+    let manifest = crate::codec::record("fastpath-evidence-run-v1", vec![
+        crate::codec::string(crate::fabric_consistency::fastpath::shell::FAST_PATH_RUN_SCHEMA),
+        crate::codec::record("resource-envelope", vec![
+            crate::codec::u64_value(u64::from(resources.max_inflight_fast_attempts)),
+            crate::codec::u64_value(u64::from(resources.max_recovery_set)),
+            crate::codec::u64_value(u64::from(resources.max_fanout_per_attempt)),
         ]),
-        crate::preserves_rail::sequence(refs.iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::string(
+        crate::codec::sequence(refs.iter().map(crate::codec::string).collect()),
+        crate::codec::string(
             crate::fabric_consistency::fastpath::shell::ledger_ref(refs.iter().map(String::as_str)).expect("ledger ref"),
         ),
-        crate::preserves_rail::bool_value(false),
+        crate::codec::bool_value(false),
     ]);
-    let manifest = crate::preserves_rail::canonical_bytes(&manifest).expect("manifest bytes");
+    let manifest = crate::codec::canonical_bytes(&manifest).expect("manifest bytes");
     storage.write(&path("fastpath-evidence/manifest.preserves"), &manifest).expect("re-seal manifest");
     crate::fabric_consistency::fastpath::shell::verify_run(&storage).expect("verify forged run")
 }

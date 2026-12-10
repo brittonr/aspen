@@ -117,11 +117,11 @@ pub struct Readback {
 }
 
 pub trait ConsistencyOperatorEffects {
-    fn apply(&mut self, action: Action, plan: &PortPlan) -> crate::error::Result<String>;
+    fn apply(&mut self, action: Action, plan: &PortPlan) -> crate::failures::Result<String>;
 }
 
 // r[impl molten.fabric_consistency.operator_readback]
-pub fn plan_action(binding: &Group, request: Request) -> crate::error::Result<Preflight> {
+pub fn plan_action(binding: &Group, request: Request) -> crate::failures::Result<Preflight> {
     let action = action_for_operation(&request.command.operation)?;
     let plan = plan(binding, request.command)?;
     let preflight_ref = canonical::preflight_ref(action, request.dry_run, &plan)?;
@@ -137,12 +137,12 @@ pub fn plan_action(binding: &Group, request: Request) -> crate::error::Result<Pr
 pub fn execute_action<E: ConsistencyOperatorEffects>(
     preflight: &Preflight,
     effects: &mut E,
-) -> crate::error::Result<Execution> {
+) -> crate::failures::Result<Execution> {
     if preflight.preflight_ref != canonical::preflight_ref(preflight.action, preflight.dry_run, &preflight.plan)? {
-        return Err(crate::error::Failure::invalid_harness("consistency operator preflight identity mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("consistency operator preflight identity mismatch"));
     }
     if preflight.action.is_acceleration() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "acceleration actions run only through the fast-path operator surface",
         ));
     }
@@ -152,7 +152,7 @@ pub fn execute_action<E: ConsistencyOperatorEffects>(
         (ExecutionStatus::DryRun, None)
     } else {
         let effect_ref = effects.apply(preflight.action, &preflight.plan)?;
-        crate::preserves_rail::validate_content_ref(&effect_ref)?;
+        crate::codec::validate_content_ref(&effect_ref)?;
         (ExecutionStatus::Applied, Some(effect_ref))
     };
     let execution_ref = canonical::execution_ref(preflight, status, effect_ref.as_deref())?;
@@ -171,7 +171,7 @@ pub fn readback(
     replica: &ReplicaState,
     records: &[crate::fabric_consistency::raft::ReplicaRecord],
     health: &crate::fabric_consistency::raft::ReplicaAggregateHealth,
-) -> crate::error::Result<Readback> {
+) -> crate::failures::Result<Readback> {
     validate_readback_binding(binding, replica, health)?;
     let is_evidence_truncated = records.len() > MAX_OPERATOR_EVIDENCE_REFS;
     let mut selected_evidence_refs = records
@@ -209,7 +209,7 @@ pub fn readback(
 pub fn live_replica_readback<P: BoundLiveReplicaEffectPorts>(
     binding: &Group,
     service: &crate::fabric_consistency::raft::ScopedLiveReplica<P>,
-) -> crate::error::Result<Readback> {
+) -> crate::failures::Result<Readback> {
     let state = service.state();
     let replica = ReplicaState {
         group_binding_ref: state.profile.group_binding_ref.clone(),
@@ -225,7 +225,7 @@ pub fn live_replica_readback<P: BoundLiveReplicaEffectPorts>(
     readback(binding, &replica, service.evidence().records(), &health)
 }
 
-fn action_for_operation(operation: &crate::fabric_consistency::operation::Request) -> crate::error::Result<Action> {
+fn action_for_operation(operation: &crate::fabric_consistency::operation::Request) -> crate::failures::Result<Action> {
     match operation {
         crate::fabric_consistency::operation::Request::Open {
             mode: GroupOpenMode::Create,
@@ -235,7 +235,7 @@ fn action_for_operation(operation: &crate::fabric_consistency::operation::Reques
         crate::fabric_consistency::operation::Request::Snapshot { .. } => Ok(Action::Snapshot),
         crate::fabric_consistency::operation::Request::Recover { .. } => Ok(Action::Recover),
         crate::fabric_consistency::operation::Request::Remove => Ok(Action::Remove),
-        _ => Err(crate::error::Failure::invalid_harness(
+        _ => Err(crate::failures::Failure::invalid_harness(
             "operation is outside the bounded consistency operator surface",
         )),
     }
@@ -245,14 +245,14 @@ fn validate_readback_binding(
     binding: &Group,
     replica: &ReplicaState,
     health: &crate::fabric_consistency::raft::ReplicaAggregateHealth,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if replica.group_binding_ref != binding.binding_ref || replica.service_generation != binding.service_generation {
-        return Err(crate::error::Failure::invalid_harness("consistency operator readback binding mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("consistency operator readback binding mismatch"));
     }
     if replica.last_applied > replica.commit_index {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "consistency operator readback applied index exceeds commit",
         ));
     }
-    crate::preserves_rail::validate_content_ref(&health.evidence_ref)
+    crate::codec::validate_content_ref(&health.evidence_ref)
 }

@@ -126,8 +126,8 @@ fn eval_cache_hit_reuses_deterministic_transcript_receipt() {
         ..TranscriptParseInput::default()
     })
     .expect("parse");
-    let cache_key = crate::eval_cache::parse_key(
-        &crate::eval_cache::key_value(&transcript_cache_key(&transcript).expect("transcript cache key"))
+    let cache_key = crate::memo::parse_key(
+        &crate::memo::key_value(&transcript_cache_key(&transcript).expect("transcript cache key"))
             .expect("cache key value"),
     )
     .expect("parse cache key");

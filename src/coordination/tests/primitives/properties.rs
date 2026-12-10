@@ -28,7 +28,7 @@ pub(super) fn state_ref(runtime: &CoordinationRuntime) -> String {
 
 pub(super) fn assert_status_assertions_bind_result(result: &CoordinationApplyResult) {
     assert_eq!(result.receipt.state_ref, result.state_snapshot.state_ref);
-    crate::preserves_rail::validate_content_ref(&result.receipt.before_state_ref).expect("before state ref");
+    crate::codec::validate_content_ref(&result.receipt.before_state_ref).expect("before state ref");
     match result.receipt.transition_kind.as_str() {
         TRANSITION_KIND_ADVANCE => {
             assert_eq!(result.receipt.after_state_ref.as_deref(), Some(result.state_snapshot.state_ref.as_str()))
@@ -46,10 +46,10 @@ pub(super) fn assert_status_assertions_bind_result(result: &CoordinationApplyRes
     for assertion in &result.assertions {
         assert_eq!(assertion.state_ref, result.state_snapshot.state_ref);
         assert_eq!(Some(&assertion.control_plane_receipt_ref), result.receipt.control_plane_intent_ref.as_ref());
-        crate::preserves_rail::validate_content_ref(&assertion.assertion_ref).expect("assertion ref");
+        crate::codec::validate_content_ref(&assertion.assertion_ref).expect("assertion ref");
     }
-    crate::preserves_rail::validate_content_ref(&result.receipt.receipt_ref).expect("receipt ref");
-    crate::preserves_rail::validate_content_ref(&result.receipt.request_ref).expect("request ref");
+    crate::codec::validate_content_ref(&result.receipt.receipt_ref).expect("receipt ref");
+    crate::codec::validate_content_ref(&result.receipt.request_ref).expect("request ref");
 }
 
 pub(super) fn assert_coordination_invariants(
@@ -138,19 +138,18 @@ fn ledger_catalog_and_mcp_classify_coordination_artifacts() {
     let registry_root = root.join("registry");
     let ledger_root = root.join("ledger");
     std::fs::create_dir_all(&registry_root).expect("registry root");
-    let receipt = crate::preserves_rail::iovalue_from_packed(&result.receipt.value).expect("receipt iovalue");
-    crate::ledger::import_artifact(&ledger_root, &receipt).expect("import receipt");
-    let list = crate::catalog::list(&registry_root, Some(&ledger_root), &crate::catalog::ListInput {
+    let receipt = crate::codec::iovalue_from_packed(&result.receipt.value).expect("receipt iovalue");
+    crate::journal::import_artifact(&ledger_root, &receipt).expect("import receipt");
+    let list = crate::inventory::list(&registry_root, Some(&ledger_root), &crate::inventory::ListInput {
         kind: Some("coordination-receipt".to_string()),
-        visibility: crate::catalog::VisibilityInput::default(),
+        visibility: crate::inventory::VisibilityInput::default(),
     })
     .expect("catalog list");
     assert_eq!(list.decision, "pass");
     assert_eq!(list.items.len(), 1);
-    let reference =
-        crate::preserves_rail::record("reference", vec![crate::preserves_rail::string(&result.receipt.receipt_ref)]);
-    let view_request = crate::catalog_mcp::mcp_request_value("catalog.view", vec![reference]).expect("mcp request");
-    let call = crate::catalog_mcp::call(&registry_root, Some(&ledger_root), &view_request).expect("mcp call");
+    let reference = crate::codec::record("reference", vec![crate::codec::string(&result.receipt.receipt_ref)]);
+    let view_request = crate::inventory_api::mcp_request_value("catalog.view", vec![reference]).expect("mcp request");
+    let call = crate::inventory_api::call(&registry_root, Some(&ledger_root), &view_request).expect("mcp call");
     assert_eq!(call.decision, "pass");
 }
 

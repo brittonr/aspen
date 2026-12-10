@@ -53,11 +53,11 @@ impl RunVerification {
     }
 }
 
-fn path(value: &str) -> crate::error::Result<molten_node_host::node_state::RelativePath> {
+fn path(value: &str) -> crate::failures::Result<molten_node_host::node_state::RelativePath> {
     molten_node_host::node_state::RelativePath::parse(value)
 }
 
-fn record_path(sequence: usize) -> crate::error::Result<molten_node_host::node_state::RelativePath> {
+fn record_path(sequence: usize) -> crate::failures::Result<molten_node_host::node_state::RelativePath> {
     path(&format!("{RUN_DIRECTORY}/record-{sequence:04}.preserves"))
 }
 
@@ -66,38 +66,36 @@ fn record_path(sequence: usize) -> crate::error::Result<molten_node_host::node_s
 pub fn write_run(
     storage: &molten_node_host::node_state::Scope,
     ledger: &super::FastPathLedger,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     storage.create_dir_all(&path(RUN_DIRECTORY)?)?;
     for (sequence, entry) in ledger.entries().iter().enumerate() {
         storage.write(&record_path(sequence)?, &entry.bytes)?;
     }
     let resources = ledger.resources();
-    let refs = ledger.entries().iter().map(|entry| crate::preserves_rail::string(&entry.record_ref)).collect();
-    let manifest =
-        crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("fastpath-evidence-run-v1", vec![
-            crate::preserves_rail::string(FAST_PATH_RUN_SCHEMA),
-            crate::preserves_rail::record("resource-envelope", vec![
-                crate::preserves_rail::u64_value(u64::from(resources.max_inflight_fast_attempts)),
-                crate::preserves_rail::u64_value(u64::from(resources.max_recovery_set)),
-                crate::preserves_rail::u64_value(u64::from(resources.max_fanout_per_attempt)),
-            ]),
-            crate::preserves_rail::sequence(refs),
-            crate::preserves_rail::string(ledger.ledger_ref()?),
-            crate::preserves_rail::bool_value(ledger.is_saturated()),
-        ]))?;
+    let refs = ledger.entries().iter().map(|entry| crate::codec::string(&entry.record_ref)).collect();
+    let manifest = crate::codec::canonical_bytes(&crate::codec::record("fastpath-evidence-run-v1", vec![
+        crate::codec::string(FAST_PATH_RUN_SCHEMA),
+        crate::codec::record("resource-envelope", vec![
+            crate::codec::u64_value(u64::from(resources.max_inflight_fast_attempts)),
+            crate::codec::u64_value(u64::from(resources.max_recovery_set)),
+            crate::codec::u64_value(u64::from(resources.max_fanout_per_attempt)),
+        ]),
+        crate::codec::sequence(refs),
+        crate::codec::string(ledger.ledger_ref()?),
+        crate::codec::bool_value(ledger.is_saturated()),
+    ]))?;
     storage.write(&path(MANIFEST_FILE)?, &manifest)?;
-    Ok(crate::preserves_rail::content_ref_from_bytes(&manifest))
+    Ok(crate::codec::content_ref_from_bytes(&manifest))
 }
 
 /// Verify a run directory offline. A missing or malformed manifest is an error; every problem in
 /// the records it names is reported as an issue.
 // r[impl molten.consensus.fast_path_acceleration.evidence]
-pub fn verify_run(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<RunVerification> {
-    let manifest =
-        crate::preserves_rail::strict_canonical_decode(&storage.read(&path(MANIFEST_FILE)?, MAX_RUN_FILE_BYTES)?)?;
+pub fn verify_run(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<RunVerification> {
+    let manifest = crate::codec::strict_canonical_decode(&storage.read(&path(MANIFEST_FILE)?, MAX_RUN_FILE_BYTES)?)?;
     let fields = super::codec::fields(&manifest.value, "fastpath-evidence-run-v1", MANIFEST_ARITY)?;
     if super::codec::string_of(&fields[0], "run schema")? != FAST_PATH_RUN_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness("unsupported fast-path evidence run schema"));
+        return Err(crate::failures::Failure::invalid_harness("unsupported fast-path evidence run schema"));
     }
     let envelope = super::codec::fields(&fields[1], "resource-envelope", ENVELOPE_ARITY)?;
     let max_recovery_set = super::codec::count_of(&envelope[1], "run recovery bound")?;
@@ -105,7 +103,7 @@ pub fn verify_run(storage: &molten_node_host::node_state::Scope) -> crate::error
         .as_slice()
         .iter()
         .map(|value| super::codec::string_of(value, "run record ref"))
-        .collect::<crate::error::Result<_>>()?;
+        .collect::<crate::failures::Result<_>>()?;
     let ledger_ref = super::codec::string_of(&fields[3], "run ledger ref")?;
     let is_ledger_mismatch =
         super::ledger_ref(record_refs.as_slice().iter().map(|record_ref| record_ref.as_str()))? != ledger_ref;
@@ -145,14 +143,14 @@ impl RecordChecks {
         let Ok(bytes) = record_path(sequence).and_then(|path| storage.read(&path, MAX_RUN_FILE_BYTES)) else {
             return vec![RunIssue::RecordUnreadable(sequence)];
         };
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != expected {
+        if crate::codec::content_ref_from_bytes(&bytes) != expected {
             return vec![RunIssue::RecordRefMismatch(sequence)];
         }
         self.check_fields(&bytes, sequence).unwrap_or_else(|_| vec![RunIssue::RecordMalformed(sequence)])
     }
 
-    fn check_fields(&self, bytes: &[u8], sequence: usize) -> crate::error::Result<Vec<RunIssue>> {
-        let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
+    fn check_fields(&self, bytes: &[u8], sequence: usize) -> crate::failures::Result<Vec<RunIssue>> {
+        let decoded = crate::codec::strict_canonical_decode(bytes)?;
         let fields = super::codec::fields(&decoded.value, "fastpath-acceleration-evidence", RECORD_ARITY)?;
         let schema = super::codec::string_of(&fields[0], "evidence schema")?;
         if schema != molten_fastpath_core::acceleration::ledger::EVIDENCE_SCHEMA {
@@ -174,7 +172,7 @@ impl RecordChecks {
             .as_slice()
             .iter()
             .map(|value| super::codec::string_of(value, "non-claim"))
-            .collect::<crate::error::Result<_>>()?;
+            .collect::<crate::failures::Result<_>>()?;
         let is_missing_non_claim = molten_fastpath_core::acceleration::blueprint::required_non_claims()
             .iter()
             .any(|required| !non_claims.contains(*required));
@@ -188,7 +186,7 @@ impl RecordChecks {
     }
 
     /// The recovery record's own checks, re-derived from its canonical fields.
-    fn recovery_issues(&self, payload: &Value) -> crate::error::Result<Vec<Issue>> {
+    fn recovery_issues(&self, payload: &Value) -> crate::failures::Result<Vec<Issue>> {
         let Some(fields) = payload.collect_simple_record("recovery", Some(RECOVERY_ARITY)) else {
             return Ok(Vec::new());
         };
@@ -199,8 +197,8 @@ impl RecordChecks {
         let distinct: std::collections::BTreeSet<Vec<u8>> = ordered
             .as_slice()
             .iter()
-            .map(|value| crate::preserves_rail::canonical_bytes(value.into()))
-            .collect::<crate::error::Result<_>>()?;
+            .map(|value| crate::codec::canonical_bytes(value.into()))
+            .collect::<crate::failures::Result<_>>()?;
         let marker_ref = super::codec::string_of(&fields[4], "recovery marker ref")?;
         let marker_index = super::codec::count_of(&fields[5], "recovery marker index")?;
         let recovered = crate::bounded::u64_from_usize(ordered.len(), "recovered operations")?;
@@ -219,15 +217,15 @@ impl RecordChecks {
 
 /// The rollback record's own checks, re-derived from its canonical fields: a rollback that leaves
 /// the acceleration enabled, or names no posture or reason, does not verify.
-fn rollback_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
+fn rollback_issues(payload: &Value) -> crate::failures::Result<Vec<Issue>> {
     let Some(fields) = payload.collect_simple_record("rollback", Some(ROLLBACK_ARITY)) else {
         return Ok(Vec::new());
     };
     let fields: Vec<Value> = fields.iter().collect();
     let posture_ref = super::codec::string_of(&fields[0], "rollback posture ref")?;
     let reason_ref = super::codec::string_of(&fields[1], "rollback reason ref")?;
-    let disabled = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::symbol("disabled"))?;
-    let is_disabled = crate::preserves_rail::canonical_bytes((&fields[3]).into())? == disabled;
+    let disabled = crate::codec::canonical_bytes(&crate::codec::symbol("disabled"))?;
+    let is_disabled = crate::codec::canonical_bytes((&fields[3]).into())? == disabled;
     Ok([
         posture_ref.trim().is_empty().then_some(Issue::EmptyField("rollback posture ref")),
         reason_ref.trim().is_empty().then_some(Issue::EmptyField("rollback reason ref")),
@@ -242,13 +240,13 @@ fn rollback_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
 /// loopback non-claim one (an inconclusive or regression verdict, `loopback`,
 /// `environment-unbound`, `non-claim`, `unaccepted`) does not verify.
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-fn benchmark_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
+fn benchmark_issues(payload: &Value) -> crate::failures::Result<Vec<Issue>> {
     let Some(fields) = payload.collect_simple_record("benchmark", None) else {
         return Ok(Vec::new());
     };
     let fields: Vec<Value> = fields.iter().collect();
     let [_, _, _, _, verdict, environment, binding, claim, thresholds] = fields.as_slice() else {
-        return Err(crate::error::Failure::invalid_harness("benchmark record has the wrong arity"));
+        return Err(crate::failures::Failure::invalid_harness("benchmark record has the wrong arity"));
     };
     let is_claim =
         is_symbol(verdict, "benefit")? || is_symbol(verdict, "non-regression")? || !is_symbol(claim, "non-claim")?;
@@ -263,15 +261,15 @@ fn benchmark_issues(payload: &Value) -> crate::error::Result<Vec<Issue>> {
     .collect())
 }
 
-fn is_symbol(value: &Value, symbol: &'static str) -> crate::error::Result<bool> {
-    let expected = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::symbol(symbol))?;
-    Ok(crate::preserves_rail::canonical_bytes(value.into())? == expected)
+fn is_symbol(value: &Value, symbol: &'static str) -> crate::failures::Result<bool> {
+    let expected = crate::codec::canonical_bytes(&crate::codec::symbol(symbol))?;
+    Ok(crate::codec::canonical_bytes(value.into())? == expected)
 }
 
 /// The record's admission link: the `none` symbol, or `<some ref>`.
-fn admission_link(value: &Value) -> crate::error::Result<Option<String>> {
-    let none = crate::preserves_rail::canonical_bytes(&crate::preserves_rail::symbol("none"))?;
-    if crate::preserves_rail::canonical_bytes(value.into())? == none {
+fn admission_link(value: &Value) -> crate::failures::Result<Option<String>> {
+    let none = crate::codec::canonical_bytes(&crate::codec::symbol("none"))?;
+    if crate::codec::canonical_bytes(value.into())? == none {
         return Ok(None);
     }
     let fields = super::codec::fields(value, "some", 1)?;

@@ -100,9 +100,9 @@ pub struct Observation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdmissionDecisionEvent {
     pub value: preserves::IOValue,
-    pub request: crate::harness::nucleus::AdmissionRequest,
+    pub request: crate::testbed::nucleus::AdmissionRequest,
     pub authority: Option<AdmissionAuthorityEvidence>,
-    pub decision: crate::runtime::AdmissionDecision,
+    pub decision: crate::engine::AdmissionDecision,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

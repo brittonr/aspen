@@ -1,7 +1,7 @@
 //! Traceability field vocabularies, ref and text validation, and diagnostic bounds.
 
 use super::model::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

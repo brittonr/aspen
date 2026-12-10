@@ -32,13 +32,13 @@ impl Shell {
         }
     }
 
-    fn parse(value: &str) -> crate::error::Result<Self> {
+    fn parse(value: &str) -> crate::failures::Result<Self> {
         match value {
             "admitted" => Ok(Self::Admitted),
             "adaptive" => Ok(Self::Adaptive),
             "disabled" => Ok(Self::Disabled),
             "absent" => Ok(Self::Absent),
-            _ => Err(crate::error::Failure::invalid_harness("fast-path live run names an unknown shell")),
+            _ => Err(crate::failures::Failure::invalid_harness("fast-path live run names an unknown shell")),
         }
     }
 }
@@ -56,25 +56,25 @@ impl RunConfig {
     }
 }
 
-pub(super) fn write_config(run_directory: &std::path::Path, config: RunConfig) -> crate::error::Result<()> {
+pub(super) fn write_config(run_directory: &std::path::Path, config: RunConfig) -> crate::failures::Result<()> {
     let voters = u64::try_from(config.voters)
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path live voter count exceeds its bound"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live voter count exceeds its bound"))?;
     write_value(
         &run_directory.join(RUN_FILE),
-        &crate::preserves_rail::record(RUN_SCHEMA, vec![
-            crate::preserves_rail::u64_value(voters),
-            crate::preserves_rail::string(config.shell.as_str()),
+        &crate::codec::record(RUN_SCHEMA, vec![
+            crate::codec::u64_value(voters),
+            crate::codec::string(config.shell.as_str()),
         ]),
     )
 }
 
-pub(super) fn read_config(run_directory: &std::path::Path) -> crate::error::Result<RunConfig> {
+pub(super) fn read_config(run_directory: &std::path::Path) -> crate::failures::Result<RunConfig> {
     let value = read_value(&run_directory.join(RUN_FILE))?;
     let fields = canonical::required_record(&value, RUN_SCHEMA, 2)?;
     let voters = usize::try_from(canonical::required_u64(&fields[0], "fast-path live voters")?)
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path live voter count exceeds its bound"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live voter count exceeds its bound"))?;
     if ![THREE_STATIC_VOTERS, FIVE_STATIC_VOTERS].contains(&voters) {
-        return Err(crate::error::Failure::invalid_harness("fast-path live run has no admitted static voter count"));
+        return Err(crate::failures::Failure::invalid_harness("fast-path live run has no admitted static voter count"));
     }
     Ok(RunConfig {
         voters,
@@ -190,14 +190,14 @@ pub(super) enum Command {
 }
 
 fn put_value(put: &Put) -> preserves::IOValue {
-    crate::preserves_rail::record("put", vec![
-        crate::preserves_rail::string(&put.session),
-        crate::preserves_rail::u64_value(put.sequence),
-        crate::preserves_rail::string(&put.key),
+    crate::codec::record("put", vec![
+        crate::codec::string(&put.session),
+        crate::codec::u64_value(put.sequence),
+        crate::codec::string(&put.key),
     ])
 }
 
-fn put_of(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Put> {
+fn put_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Put> {
     let fields = canonical::required_record(value, "put", 3)?;
     Ok(Put {
         session: canonical::required_string(&fields[0], "put session")?,
@@ -208,33 +208,33 @@ fn put_of(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<
 
 pub(super) fn command_value(command: &Command) -> preserves::IOValue {
     let peer = |label: &'static str, to: &str, mut rest: Vec<preserves::IOValue>| {
-        rest.insert(0, crate::preserves_rail::string(to));
-        crate::preserves_rail::record(label, rest)
+        rest.insert(0, crate::codec::string(to));
+        crate::codec::record(label, rest)
     };
     match command {
-        Command::Campaign => crate::preserves_rail::record("campaign", Vec::new()),
-        Command::Lapse => crate::preserves_rail::record("lapse", Vec::new()),
-        Command::Heartbeat => crate::preserves_rail::record("heartbeat", Vec::new()),
-        Command::Submit { puts, when } => crate::preserves_rail::record("submit", vec![
-            crate::preserves_rail::sequence(puts.iter().map(put_value).collect()),
-            crate::preserves_rail::bool_value(*when == When::Recovering),
+        Command::Campaign => crate::codec::record("campaign", Vec::new()),
+        Command::Lapse => crate::codec::record("lapse", Vec::new()),
+        Command::Heartbeat => crate::codec::record("heartbeat", Vec::new()),
+        Command::Submit { puts, when } => crate::codec::record("submit", vec![
+            crate::codec::sequence(puts.iter().map(put_value).collect()),
+            crate::codec::bool_value(*when == When::Recovering),
         ]),
-        Command::Set(switch, is_on) => crate::preserves_rail::record("set", vec![
-            crate::preserves_rail::string(switch.as_str()),
-            crate::preserves_rail::bool_value(*is_on),
+        Command::Set(switch, is_on) => crate::codec::record("set", vec![
+            crate::codec::string(switch.as_str()),
+            crate::codec::bool_value(*is_on),
         ]),
         Command::Replay { to } => peer("replay", to, Vec::new()),
-        Command::Forge { to, forgery } => peer("forge", to, vec![crate::preserves_rail::string(forgery.as_str())]),
+        Command::Forge { to, forgery } => peer("forge", to, vec![crate::codec::string(forgery.as_str())]),
         Command::SwapAccepts { to } => peer("swap-accepts", to, Vec::new()),
-        Command::Stop => crate::preserves_rail::record("stop", Vec::new()),
+        Command::Stop => crate::codec::record("stop", Vec::new()),
     }
 }
 
-fn named<T: Copy>(all: &[T], name: &str, label: impl Fn(T) -> &'static str) -> crate::error::Result<T> {
+fn named<T: Copy>(all: &[T], name: &str, label: impl Fn(T) -> &'static str) -> crate::failures::Result<T> {
     all.iter()
         .copied()
         .find(|item| label(*item) == name)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("fast-path live command names unknown {name}")))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("fast-path live command names unknown {name}")))
 }
 
 /// Every command record label with its arity.
@@ -250,14 +250,14 @@ const COMMAND_SHAPES: [(&str, usize); 9] = [
     ("forge", 2),
 ];
 
-pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<Command> {
+pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Command> {
     let (label, fields) = COMMAND_SHAPES
         .into_iter()
         .find_map(|(label, arity)| {
             let fields = value.collect_simple_record(label, Some(arity))?;
             Some((label, fields.iter().collect::<Vec<preserves::Value<preserves::IOValue>>>()))
         })
-        .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live command is unsupported"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live command is unsupported"))?;
     let peer = || canonical::required_string(&fields[0], "command peer");
     match label {
         "campaign" => Ok(Command::Campaign),
@@ -267,10 +267,10 @@ pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate:
         "submit" => {
             let puts = fields[0]
                 .collect_sequence()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live puts are not a sequence"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live puts are not a sequence"))?;
             let is_recovering = canonical::required_bool(&fields[1], "submit timing")?;
             Ok(Command::Submit {
-                puts: puts.iter().map(|put| put_of(&put)).collect::<crate::error::Result<_>>()?,
+                puts: puts.iter().map(|put| put_of(&put)).collect::<crate::failures::Result<_>>()?,
                 when: if is_recovering { When::Recovering } else { When::Now },
             })
         }

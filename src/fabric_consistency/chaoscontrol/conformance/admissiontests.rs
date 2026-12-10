@@ -25,7 +25,7 @@ fn instrumentation_import_has_canonical_packed_identity_not_execution_authority(
     let result = super::import_json(&policy, &serde_json::to_vec(&b).unwrap()).unwrap();
     assert_eq!(result.status, "bounded-instrumentation-valid");
     assert_eq!(result.evidence_class, "instrumentation");
-    assert_eq!(result.receipt_ref, crate::preserves_rail::canonical_hash(&result.value).unwrap());
+    assert_eq!(result.receipt_ref, crate::codec::canonical_hash(&result.value).unwrap());
 }
 
 #[test]

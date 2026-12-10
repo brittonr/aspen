@@ -9,19 +9,19 @@ use super::*;
 
 type TestCase = hegel::TestCase;
 
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 type PackedValue = molten_preserves_core::model::PackedValue;
-type CommitIntentValueInput<'a> = molten_coordination_core::apply::intent::CommitIntentValueInput<'a>;
-type CoordinationRefSlices<'a> = molten_coordination_core::fixture::CoordinationRefSlices<'a>;
-type FixtureRequestInput<'a> = molten_coordination_core::fixture::FixtureRequestInput<'a>;
-type SharedClockReading = molten_coordination_core::time::SharedClockReading;
+type CommitIntentValueInput<'a> = molten_coordination_core::pipeline::proposal::CommitIntentValueInput<'a>;
+type CoordinationRefSlices<'a> = molten_coordination_core::scripted::CoordinationRefSlices<'a>;
+type FixtureRequestInput<'a> = molten_coordination_core::scripted::FixtureRequestInput<'a>;
+type SharedClockReading = molten_coordination_core::chronology::SharedClockReading;
 
-const TRANSITION_KIND_ADVANCE: &str = molten_coordination_core::receipt::TRANSITION_KIND_ADVANCE;
+const TRANSITION_KIND_ADVANCE: &str = molten_coordination_core::voucher::TRANSITION_KIND_ADVANCE;
 const TRANSITION_KIND_CONFLICTING_DUPLICATE: &str =
-    molten_coordination_core::receipt::TRANSITION_KIND_CONFLICTING_DUPLICATE;
-const TRANSITION_KIND_DENY_PRESERVE: &str = molten_coordination_core::receipt::TRANSITION_KIND_DENY_PRESERVE;
-const TRANSITION_KIND_DUPLICATE_REPLAY: &str = molten_coordination_core::receipt::TRANSITION_KIND_DUPLICATE_REPLAY;
-const TRANSITION_KIND_READ_OBSERVE: &str = molten_coordination_core::receipt::TRANSITION_KIND_READ_OBSERVE;
+    molten_coordination_core::voucher::TRANSITION_KIND_CONFLICTING_DUPLICATE;
+const TRANSITION_KIND_DENY_PRESERVE: &str = molten_coordination_core::voucher::TRANSITION_KIND_DENY_PRESERVE;
+const TRANSITION_KIND_DUPLICATE_REPLAY: &str = molten_coordination_core::voucher::TRANSITION_KIND_DUPLICATE_REPLAY;
+const TRANSITION_KIND_READ_OBSERVE: &str = molten_coordination_core::voucher::TRANSITION_KIND_READ_OBSERVE;
 
 /// Test-only: replaces a runtime's clock without a committed basis transition, as fixtures move
 /// time. It lives in this `#[cfg(test)]` module, so no library build compiles it: the shell
@@ -48,20 +48,20 @@ impl InstallClockForTest for super::CoordinationRuntime {
 }
 
 fn fixture_ref(label: &str) -> String {
-    molten_coordination_core::fixture::fixture_ref(label)
+    molten_coordination_core::scripted::fixture_ref(label)
 }
 
 fn snapshot_from_state(state: &CoordinationState) -> Result<CoordinationStateSnapshot> {
-    molten_coordination_core::snapshot::snapshot_from_state(state).map_err(crate::error::Failure::from_kernel)
+    molten_coordination_core::capture::snapshot_from_state(state).map_err(crate::failures::Failure::from_kernel)
 }
 
 fn coordination_namespace(service: &str) -> String {
-    molten_coordination_core::status::coordination_namespace(service)
+    molten_coordination_core::gatekeeping::coordination_namespace(service)
 }
 
 fn coordination_commit_intent_value(input: CommitIntentValueInput<'_>) -> Result<PackedValue> {
-    molten_coordination_core::apply::intent::coordination_commit_intent_value(input)
-        .map_err(crate::error::Failure::from_kernel)
+    molten_coordination_core::pipeline::proposal::coordination_commit_intent_value(input)
+        .map_err(crate::failures::Failure::from_kernel)
 }
 
 fn bind_token_claim(
@@ -70,13 +70,13 @@ fn bind_token_claim(
     commit_receipt_ref: &str,
 ) -> Result<FencingToken> {
     molten_coordination_core::tokens::bind_token_claim(state, claim, commit_receipt_ref)
-        .map_err(crate::error::Failure::from_kernel)
+        .map_err(crate::failures::Failure::from_kernel)
 }
 
 const COORDINATION_RECEIPT_FIELD_COUNT: u64 = 13;
 
 fn fixture_request(input: FixtureRequestInput<'_>) -> Result<PackedValue> {
-    molten_coordination_core::fixture::fixture_request(input).map_err(crate::error::Failure::from_kernel)
+    molten_coordination_core::scripted::fixture_request(input).map_err(crate::failures::Failure::from_kernel)
 }
 
 fn canonical_hash(value: &PackedValue) -> Result<String> {
@@ -84,23 +84,23 @@ fn canonical_hash(value: &PackedValue) -> Result<String> {
 }
 
 fn to_text(value: &PackedValue) -> Result<String> {
-    crate::preserves_rail::to_text(&crate::preserves_rail::iovalue_from_packed(value)?)
+    crate::codec::to_text(&crate::codec::iovalue_from_packed(value)?)
 }
 
 fn artifact_kind(value: &PackedValue) -> &'static str {
-    crate::ledger::artifact_kind(&crate::preserves_rail::iovalue_from_packed(value).expect("artifact value"))
+    crate::journal::artifact_kind(&crate::codec::iovalue_from_packed(value).expect("artifact value"))
 }
 
 fn len_u64(count: usize) -> Result<u64> {
-    u64::try_from(count).map_err(|_| crate::error::Failure::invalid_harness("coordination length overflow"))
+    u64::try_from(count).map_err(|_| crate::failures::Failure::invalid_harness("coordination length overflow"))
 }
 
 fn simple_record<'a>(value: &'a PackedValue, label: &str, arity: u64) -> Result<&'a [PackedValue]> {
-    molten_coordination_core::values::simple_record(value, label, arity).map_err(crate::error::Failure::from_kernel)
+    molten_coordination_core::values::simple_record(value, label, arity).map_err(crate::failures::Failure::from_kernel)
 }
 
 fn parse_checks(value: &PackedValue) -> Result<Vec<(String, String)>> {
-    molten_coordination_core::values::parse_checks(value).map_err(crate::error::Failure::from_kernel)
+    molten_coordination_core::values::parse_checks(value).map_err(crate::failures::Failure::from_kernel)
 }
 
 fn lease(ttl: u64) -> PackedValue {
@@ -116,14 +116,14 @@ fn lease_expiry(payload: Option<&PackedValue>, now: u64) -> Result<u64> {
     let ttl = ttl
         .map(|value| molten_coordination_core::values::required_u64(&value, "coordination lease ttl"))
         .transpose()
-        .map_err(crate::error::Failure::from_kernel)?;
-    molten_coordination_core::time::lease_expiry(ttl, now).map_err(crate::error::Failure::from_kernel)
+        .map_err(crate::failures::Failure::from_kernel)?;
+    molten_coordination_core::chronology::lease_expiry(ttl, now).map_err(crate::failures::Failure::from_kernel)
 }
 
 /// The message the coordination shell rendered before extraction, through the root ref check.
-fn root_ref_failure(value: &str, label: &str) -> crate::error::Failure {
-    let error = crate::preserves_rail::validate_content_ref(value).expect_err("malformed ref");
-    crate::error::Failure::invalid_harness(format!("{label} must be a canonical blake3 content ref: {error}"))
+fn root_ref_failure(value: &str, label: &str) -> crate::failures::Failure {
+    let error = crate::codec::validate_content_ref(value).expect_err("malformed ref");
+    crate::failures::Failure::invalid_harness(format!("{label} must be a canonical blake3 content ref: {error}"))
 }
 
 // r[verify molten.coordination.no_std_coordination_and_registry_kernel]
@@ -136,21 +136,21 @@ fn kernel_ref_refusals_convert_to_the_root_ref_failure_text() {
         "blake3:00".to_string(),
         format!("blake3:{}", digest.to_uppercase()),
     ] {
-        let error = molten_coordination_core::refs::validate_ref(&value, label).expect_err("malformed ref");
+        let error = molten_coordination_core::refcheck::validate_ref(&value, label).expect_err("malformed ref");
         assert_eq!(super::facade::coordination_failure(error), root_ref_failure(&value, label), "{value}");
     }
-    assert_eq!(molten_coordination_core::refs::validate_ref(&format!("blake3:{digest}"), label), Ok(()));
+    assert_eq!(molten_coordination_core::refcheck::validate_ref(&format!("blake3:{digest}"), label), Ok(()));
 }
 
 #[test]
 fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
-    let error = molten_coordination_core::refs::validate_ref("", "coordination test ref").expect_err("empty ref");
-    let expected = crate::error::Failure::invalid_harness("coordination test ref must not be empty");
+    let error = molten_coordination_core::refcheck::validate_ref("", "coordination test ref").expect_err("empty ref");
+    let expected = crate::failures::Failure::invalid_harness("coordination test ref must not be empty");
     assert_eq!(super::facade::coordination_failure(error), expected);
     let overflow =
-        molten_coordination_core::error::CoordinationError::Denied("coordination lease expiry overflows clock ticks");
+        molten_coordination_core::denial::CoordinationError::Denied("coordination lease expiry overflows clock ticks");
     let denied = super::facade::coordination_failure(overflow);
-    assert_eq!(denied, crate::error::Failure::invalid_harness("coordination lease expiry overflows clock ticks"));
+    assert_eq!(denied, crate::failures::Failure::invalid_harness("coordination lease expiry overflows clock ticks"));
     assert_eq!(denied.class(), None);
 }
 

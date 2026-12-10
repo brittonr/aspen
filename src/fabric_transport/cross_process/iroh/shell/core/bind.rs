@@ -7,7 +7,7 @@ impl Listener {
     /// peer is mid-exchange or already gone). Any other counted session is a leak: it stays counted
     /// and drain still refuses.
     // r[impl molten.fabric_transport.cross_process_listener]
-    pub(crate) fn retire_abandoned_sessions(&mut self) -> crate::error::Result<u64> {
+    pub(crate) fn retire_abandoned_sessions(&mut self) -> crate::failures::Result<u64> {
         if !std::mem::take(&mut self.in_flight_session) {
             return Ok(0);
         }
@@ -30,7 +30,7 @@ impl Listener {
     }
 
     // r[impl molten.fabric_transport.cross_process_listener]
-    pub async fn drain_and_close(mut self, reason: ListenerDrainReason) -> crate::error::Result<ListenerCleanup> {
+    pub async fn drain_and_close(mut self, reason: ListenerDrainReason) -> crate::failures::Result<ListenerCleanup> {
         self.state =
             apply_cross_process_listener_command(&self.state, &CrossProcessListenerCommand::BeginDrain { reason })
                 .map_err(|issues| validation_error("cross-process listener drain", &issues))?
@@ -38,9 +38,12 @@ impl Listener {
         self.close_draining(reason).await
     }
 
-    pub(super) async fn close_draining(mut self, reason: ListenerDrainReason) -> crate::error::Result<ListenerCleanup> {
+    pub(super) async fn close_draining(
+        mut self,
+        reason: ListenerDrainReason,
+    ) -> crate::failures::Result<ListenerCleanup> {
         if self.state.active_sessions != 0 {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process listener drain requires all sessions to be terminal",
             ));
         }
@@ -71,7 +74,7 @@ impl Listener {
         })
     }
 
-    pub(super) fn finish_listener_session(&mut self) -> crate::error::Result<()> {
+    pub(super) fn finish_listener_session(&mut self) -> crate::failures::Result<()> {
         self.state = apply_cross_process_listener_command(&self.state, &CrossProcessListenerCommand::SessionTerminal {
             callback_generation: self.protocol.generation,
         })
@@ -119,16 +122,16 @@ impl EndpointCapability {
     /// multicast, 255.255.255.255, link-local, scoped, loopback and IPv4-mapped addresses, port 0
     /// and a second unicast admission deny. Crate-internal: the signed service transport
     /// configuration (`Transport::admitted`) is its only non-test caller.
-    pub(crate) fn with_admitted_unicast_bind(self, admission: &UnicastBindAdmission) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(&admission.admission_ref)?;
+    pub(crate) fn with_admitted_unicast_bind(self, admission: &UnicastBindAdmission) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(&admission.admission_ref)?;
         if let Err(issue) = crate::fabric_transport::admit_ip_hint(&admission.bind_addr) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "admitted unicast bind is not an exportable address: {}",
                 issue.as_str()
             )));
         }
         if admission.bind_addr.port() == 0 {
-            return Err(crate::error::Failure::invalid_harness("admitted unicast bind needs a fixed port"));
+            return Err(crate::failures::Failure::invalid_harness("admitted unicast bind needs a fixed port"));
         }
         self.extend_unicast(UnicastBind {
             ip: admission.bind_addr.ip(),

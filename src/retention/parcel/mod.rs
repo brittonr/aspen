@@ -11,6 +11,6 @@ pub(super) fn write_member(
     root: &crate::local_store::ArtifactStoreRoot,
     path: &str,
     text: String,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     layout::write_text(root, &layout::bundle_path(path)?, text)
 }

@@ -1,9 +1,9 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type PathBuf = std::path::PathBuf;
 pub(super) type PreservesRecord<T> = preserves::Record<T>;
 pub(super) type PreservesValue<T> = preserves::Value<T>;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 pub(super) type Set<T> = std::collections::BTreeSet<T>;
 
 pub(super) mod fs {
@@ -12,46 +12,46 @@ pub(super) mod fs {
     }
 }
 
-pub(super) const TRANSCRIPT_ARTIFACT_SCHEMA: &str = crate::preserves_rail::TRANSCRIPT_ARTIFACT_SCHEMA;
-pub(super) const TRANSCRIPT_RUN_RECEIPT_SCHEMA: &str = crate::preserves_rail::TRANSCRIPT_RUN_RECEIPT_SCHEMA;
-pub(super) const TRANSCRIPT_STANZA_OUTCOME_SCHEMA: &str = crate::preserves_rail::TRANSCRIPT_STANZA_OUTCOME_SCHEMA;
-pub(super) const TRANSCRIPT_STANZA_SCHEMA: &str = crate::preserves_rail::TRANSCRIPT_STANZA_SCHEMA;
+pub(super) const TRANSCRIPT_ARTIFACT_SCHEMA: &str = crate::codec::TRANSCRIPT_ARTIFACT_SCHEMA;
+pub(super) const TRANSCRIPT_RUN_RECEIPT_SCHEMA: &str = crate::codec::TRANSCRIPT_RUN_RECEIPT_SCHEMA;
+pub(super) const TRANSCRIPT_STANZA_OUTCOME_SCHEMA: &str = crate::codec::TRANSCRIPT_STANZA_OUTCOME_SCHEMA;
+pub(super) const TRANSCRIPT_STANZA_SCHEMA: &str = crate::codec::TRANSCRIPT_STANZA_SCHEMA;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub const RUNNER_TOOL_VERSION: &str = "local-transcript-runner-v1";

@@ -2,7 +2,7 @@
 
 pub fn import_control_live_ticket(
     input: &super::offers::ControlLiveTicketImportInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlLiveTicketImport> {
+) -> crate::failures::Result<super::entitlements::ControlLiveTicketImport> {
     super::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_live_ticket_with_root(&state_root, input)
@@ -11,7 +11,7 @@ pub fn import_control_live_ticket(
 pub(super) fn import_control_live_ticket_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::offers::ControlLiveTicketImportInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlLiveTicketImport> {
+) -> crate::failures::Result<super::entitlements::ControlLiveTicketImport> {
     super::storage::ensure_state_layout(state_root)?;
     if let Some(node) = input.expected_node {
         super::storage::validate_node_id(node)?;
@@ -51,7 +51,7 @@ pub(super) fn import_control_live_ticket_with_root(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::entitlements::ControlLiveTicketImport {
         decision: decision.to_string(),
@@ -66,7 +66,7 @@ pub(super) fn import_control_live_ticket_with_root(
 
 pub fn import_control_authority_grant_checked(
     input: &super::offers::ControlAuthorityGrantImportInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlAuthorityGrantImport> {
+) -> crate::failures::Result<super::entitlements::ControlAuthorityGrantImport> {
     super::storage::validate_state_root(input.state_root)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     import_control_authority_grant_checked_with_root(&state_root, input)
@@ -75,7 +75,7 @@ pub fn import_control_authority_grant_checked(
 pub(super) fn import_control_authority_grant_checked_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::offers::ControlAuthorityGrantImportInput<'_>,
-) -> crate::error::Result<super::entitlements::ControlAuthorityGrantImport> {
+) -> crate::failures::Result<super::entitlements::ControlAuthorityGrantImport> {
     super::storage::ensure_state_layout(state_root)?;
     if let Some(peer) = input.expected_peer {
         super::storage::validate_node_id(peer)?;
@@ -108,7 +108,7 @@ pub(super) fn import_control_authority_grant_checked_with_root(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::entitlements::ControlAuthorityGrantImport {
         decision: decision.to_string(),

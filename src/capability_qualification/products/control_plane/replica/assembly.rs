@@ -12,7 +12,7 @@ pub(super) async fn open(
     mode: super::Mode,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<super::Node> {
+) -> crate::failures::Result<super::Node> {
     let group = super::super::fixture::group()?;
     let listener =
         crate::fabric_transport::Listener::bind(super::super::fixture::iroh::listener_input(&group, node_id)?).await?;
@@ -80,7 +80,7 @@ async fn peer_clients(
     node_id: &str,
     run_directory: &std::path::Path,
     deadline: &mut super::Deadline,
-) -> crate::error::Result<std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, crate::fabric_transport::ClientInput>> {
     let mut peers = Vec::with_capacity(super::super::fixture::NODES.len());
     for peer_id in super::super::fixture::NODES.into_iter().filter(|peer_id| *peer_id != node_id) {
         let value =
@@ -98,9 +98,9 @@ fn durability_port(
     run_directory: &std::path::Path,
     node_id: &str,
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
-) -> crate::error::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::RedbReplicaPort> {
     let durability_root = run_directory.join(format!("{node_id}-durability"));
-    std::fs::create_dir_all(&durability_root).map_err(crate::error::Failure::from)?;
+    std::fs::create_dir_all(&durability_root).map_err(crate::failures::Failure::from)?;
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
         &durability_root,
         super::super::fixture::durable_profile()?,
@@ -121,7 +121,7 @@ fn recover(
     mode: super::Mode,
     durability: &mut crate::fabric_consistency::raft::RedbReplicaPort,
     plan: crate::fabric_consistency::raft::ReplicaStartPlan,
-) -> crate::error::Result<(crate::fabric_consistency::raft::ReplicaStartPlan, Option<super::super::receipt::Recovery>)>
+) -> crate::failures::Result<(crate::fabric_consistency::raft::ReplicaStartPlan, Option<super::super::receipt::Recovery>)>
 {
     let has_durable_state =
         !durability.adapter().state().durable_log.is_empty() || !durability.adapter().state().snapshots.is_empty();
@@ -156,7 +156,7 @@ fn time_adapter(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     time: crate::fabric_time::Profile,
     timer_sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
-) -> crate::error::Result<
+) -> crate::failures::Result<
     crate::fabric_consistency::raft::TokioReplicaPort<crate::fabric_time::OperatingSystemEntropySource>,
 > {
     crate::fabric_consistency::raft::TokioReplicaPort::new_operating_system(
@@ -177,7 +177,7 @@ fn time_adapter(
 
 fn application_port(
     group: &crate::fabric_consistency::Group,
-) -> crate::error::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::AppliedCommands>> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::AppliedCommands>> {
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
             group_binding_ref: group.binding_ref.clone(),
@@ -194,7 +194,7 @@ fn observation_port(
     group: &crate::fabric_consistency::Group,
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     control_sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaObservation>,
-) -> crate::error::Result<crate::fabric_consistency::raft::ChannelReplicaPort> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::ChannelReplicaPort> {
     crate::fabric_consistency::raft::ChannelReplicaPort::new(
         crate::fabric_consistency::raft::ReplicaConfig {
             service_id: group.service_id.clone(),

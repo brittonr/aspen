@@ -4,7 +4,7 @@ pub(super) fn replay_snapshot(
     state: &mut ReplicaState,
     durable_commit_index: &mut u64,
     snapshot: Option<ReplicaSnapshot>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(snapshot) = &snapshot {
         *durable_commit_index = (*durable_commit_index).max(snapshot.last_included_index);
     }
@@ -15,7 +15,7 @@ pub(super) fn install_snapshot(
     state: &mut ReplicaState,
     durable_commit_index: u64,
     snapshot: Option<ReplicaSnapshot>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let Some(snapshot) = snapshot else {
         return Ok(());
     };
@@ -25,13 +25,13 @@ pub(super) fn install_snapshot(
         || snapshot.fencing_epoch != state.profile.fencing_epoch
         || snapshot.last_included_index > durable_commit_index
     {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "live Raft recovered snapshot binding or boundary mismatch",
         ));
     }
     for index in snapshot.completed_requests.values() {
         if *index == INITIAL_COMMIT_INDEX || *index > snapshot.last_included_index {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "recovered snapshot completed request index is out of range",
             ));
         }
@@ -57,25 +57,28 @@ pub(super) fn r#ref(
     state: &ReplicaState,
     durable_record_refs: &[String],
     snapshot_bytes: Option<&[u8]>,
-) -> crate::error::Result<String> {
-    let snapshot_content_ref = snapshot_bytes.map(crate::preserves_rail::content_ref_from_bytes);
+) -> crate::failures::Result<String> {
+    let snapshot_content_ref = snapshot_bytes.map(crate::codec::content_ref_from_bytes);
     let snapshot_value = snapshot_content_ref.as_deref().map_or_else(
-        || crate::preserves_rail::record("none", Vec::new()),
-        |reference| crate::preserves_rail::record("some", vec![crate::preserves_rail::string(reference)]),
+        || crate::codec::record("none", Vec::new()),
+        |reference| crate::codec::record("some", vec![crate::codec::string(reference)]),
     );
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-recovery-plan-v2", vec![
-        crate::preserves_rail::string(&state.profile.group_binding_ref),
-        crate::preserves_rail::string(&state.node_id),
-        crate::preserves_rail::u64_value(state.profile.service_generation),
-        crate::preserves_rail::u64_value(state.current_term),
-        crate::preserves_rail::u64_value(state.commit_index),
-        crate::preserves_rail::bool_value(matches!(state.rejoin, ReplicaRejoin::Recovering(_))),
-        crate::preserves_rail::sequence(durable_record_refs.iter().map(crate::preserves_rail::string).collect()),
+    crate::codec::canonical_hash(&crate::codec::record("raft-recovery-plan-v2", vec![
+        crate::codec::string(&state.profile.group_binding_ref),
+        crate::codec::string(&state.node_id),
+        crate::codec::u64_value(state.profile.service_generation),
+        crate::codec::u64_value(state.current_term),
+        crate::codec::u64_value(state.commit_index),
+        crate::codec::bool_value(matches!(state.rejoin, ReplicaRejoin::Recovering(_))),
+        crate::codec::sequence(durable_record_refs.iter().map(crate::codec::string).collect()),
         snapshot_value,
     ]))
 }
 
-pub(super) fn finish_recovered_state(state: &mut ReplicaState, durable_commit_index: u64) -> crate::error::Result<()> {
+pub(super) fn finish_recovered_state(
+    state: &mut ReplicaState,
+    durable_commit_index: u64,
+) -> crate::failures::Result<()> {
     state.last_applied = durable_commit_index;
     let log_term = state
         .log
@@ -112,7 +115,7 @@ pub(super) fn finish_recovered_state(state: &mut ReplicaState, durable_commit_in
 pub(super) fn initial_effects(
     state: &ReplicaState,
     replay_entries: &[ReplicatedEntry],
-) -> crate::error::Result<Vec<ReplicaEffect>> {
+) -> crate::failures::Result<Vec<ReplicaEffect>> {
     let mut effects = Vec::with_capacity(state.profile.max_effects_per_step);
     if matches!(state.rejoin, ReplicaRejoin::Recovering(_)) {
         effects.push(ReplicaEffect::PersistHardState {
@@ -135,7 +138,7 @@ pub(super) fn initial_effects(
         timer_ref: state.active_election_timer_ref.clone(),
     });
     if effects.len() > state.profile.max_effects_per_step {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery exceeds the admitted effect bound"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft recovery exceeds the admitted effect bound"));
     }
     Ok(effects)
 }
@@ -143,15 +146,17 @@ pub(super) fn initial_effects(
 pub(super) fn validate_record_sequence(
     record: &crate::fabric_durability::LogRecord,
     expected_sequence: &mut u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if record.sequence != *expected_sequence {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery durable sequence has a gap"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft recovery durable sequence has a gap"));
     }
     *expected_sequence = expected_sequence
         .checked_add(NEXT_LOG_INDEX_STEP)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft recovery durable sequence overflow"))?;
-    if crate::preserves_rail::content_ref_from_bytes(&record.value) != record.value_ref {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery durable record content ref mismatch"));
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft recovery durable sequence overflow"))?;
+    if crate::codec::content_ref_from_bytes(&record.value) != record.value_ref {
+        return Err(crate::failures::Failure::invalid_harness(
+            "live Raft recovery durable record content ref mismatch",
+        ));
     }
     Ok(())
 }
@@ -162,7 +167,7 @@ pub(super) fn apply_durable_record(
     input: CompactionRecordInput<'_>,
     base_replay: &mut CompactionReplay,
     boundary: (&mut Option<u64>, &mut Option<bool>),
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let (boundary_term, is_suffix_retained) = boundary;
     let is_covered = input.is_covered;
     let value = input.value;
@@ -182,10 +187,10 @@ pub(super) fn enforce_snapshot_coverage(
     durable_commit_index: u64,
     boundary_term: Option<u64>,
     is_suffix_retained: Option<bool>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if snapshot_boundary.is_some_and(|(_, term)| !is_suffix_retained.unwrap_or(Some(term) == boundary_term)) {
         if snapshot_boundary.is_some_and(|(index, _)| durable_commit_index > index) {
-            return Err(crate::error::Failure::invalid_harness("snapshot conflicts with a committed suffix"));
+            return Err(crate::failures::Failure::invalid_harness("snapshot conflicts with a committed suffix"));
         }
         state.log.clear();
     }
@@ -198,20 +203,20 @@ pub(super) fn finish_compaction_base(
     header_ref_field: &preserves::Value<preserves::IOValue>,
     progress: &mut CompactionReplay,
     boundary_term: &mut Option<u64>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let base = progress
         .pending
         .take()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("compaction footer without a base"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("compaction footer without a base"))?;
     if canonical::required_string(header_ref_field, "compaction header ref")? != base.value_ref
         || base.entries.len() != base.entry_count
     {
-        return Err(crate::error::Failure::invalid_harness("incomplete or mismatched compaction base"));
+        return Err(crate::failures::Failure::invalid_harness("incomplete or mismatched compaction base"));
     }
     let snapshot_boundary = state
         .snapshot
         .as_ref()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("compaction footer requires its snapshot"))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("compaction footer requires its snapshot"))?
         .last_included_index;
     let mut entries = base.entries;
     if let Some(entry) = entries.iter().find(|entry| entry.index == snapshot_boundary) {
@@ -228,13 +233,13 @@ pub(super) fn finish_compaction_base(
             .and_then(|offset| entries.get(offset))
             != Some(entry)
     }) {
-        return Err(crate::error::Failure::invalid_harness("compaction base changes committed entries"));
+        return Err(crate::failures::Failure::invalid_harness("compaction base changes committed entries"));
     }
     state.log.clear();
     apply_log_mutation(state, *durable_commit_index, None, entries)?;
     *durable_commit_index = (*durable_commit_index).max(base.commit_index);
     if *durable_commit_index > support_last_log_index(state) {
-        return Err(crate::error::Failure::invalid_harness("compaction base omits committed suffix"));
+        return Err(crate::failures::Failure::invalid_harness("compaction base omits committed suffix"));
     }
     if base.boundary == snapshot_boundary {
         *boundary_term = state.snapshot.as_ref().map(|snapshot| snapshot.last_included_term);

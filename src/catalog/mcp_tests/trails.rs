@@ -3,7 +3,11 @@
 
 use super::support::*;
 
-fn replay_search(registry: &Path, ledger_root: &Path, args: Vec<super::support::IoValue>) -> crate::catalog_mcp::Call {
+fn replay_search(
+    registry: &Path,
+    ledger_root: &Path,
+    args: Vec<super::support::IoValue>,
+) -> crate::inventory_api::Call {
     let replay = call(registry, Some(ledger_root), &request("search_replay_evidence", args));
     assert_eq!(replay.decision, "pass");
     replay
@@ -49,9 +53,9 @@ fn gc_named_tool_searches_audit_scope() {
     let root = temp_dir("catalog-mcp-retention-gc");
     let (registry, ledger_root) = (root.join("registry"), root.join("ledger"));
     let fixture =
-        crate::catalog::tests::support::gc_case(&root.join("retention"), "catalog-mcp-retention-gc", "chunk-gc");
-    let audit = crate::catalog::tests::support::io(&fixture.audit.value);
-    crate::ledger::import_artifact(&ledger_root, &audit).expect("import retention GC audit");
+        crate::inventory::tests::support::gc_case(&root.join("retention"), "catalog-mcp-retention-gc", "chunk-gc");
+    let audit = crate::inventory::tests::support::io(&fixture.audit.value);
+    crate::journal::import_artifact(&ledger_root, &audit).expect("import retention GC audit");
     let searched = call(
         &registry,
         Some(&ledger_root),
@@ -76,7 +80,7 @@ fn hidden_refs_stay_hidden_and_redacted_view_is_default() {
     let hidden = call(&registry, None, &request("catalog.search", hidden_args));
     assert_eq!(hidden.decision, "pass");
     assert!(!to_text(&hidden.response_value).contains(&secret.artifact_ref));
-    let payload = record("payload", vec![crate::preserves_rail::bool_value(true)]);
+    let payload = record("payload", vec![crate::codec::bool_value(true)]);
     let viewed = call(&registry, None, &request("catalog.view", vec![arg("reference", &secret.artifact_ref), payload]));
     let text = to_text(&viewed.response_value);
     assert!(text.contains("redaction-marker-v1"));
@@ -100,7 +104,7 @@ fn shared_prefix(registry: &Path) -> String {
 #[test]
 fn short_id_ambiguity_denies_and_mutating_tools_fail_closed() {
     let registry = temp_dir("catalog-mcp-deny");
-    let min_length = record("min-length", vec![crate::preserves_rail::u64_value(0)]);
+    let min_length = record("min-length", vec![crate::codec::u64_value(0)]);
     let short = call(
         &registry,
         None,

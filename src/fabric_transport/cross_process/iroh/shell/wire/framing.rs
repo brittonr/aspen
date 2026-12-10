@@ -8,7 +8,7 @@ pub async fn exchange_frame(
     input: ClientInput,
     payload: &[u8],
     timeout: std::time::Duration,
-) -> crate::error::Result<FrameEvidence> {
+) -> crate::failures::Result<FrameEvidence> {
     let client = ClientEndpoint::new(input.bind_addr, input.capability.clone())?;
     let exchanged = client.exchange_frame(input, payload, timeout).await;
     client.release(exchanged.is_ok(), timeout).await;
@@ -22,7 +22,7 @@ pub(crate) async fn connect_without_exchange(
     input: ClientInput,
     alpn: &[u8],
     timeout: std::time::Duration,
-) -> crate::error::Result<(iroh::Endpoint, iroh::endpoint::Connection)> {
+) -> crate::failures::Result<(iroh::Endpoint, iroh::endpoint::Connection)> {
     let dial_plan = admit_endpoint_import(
         &input.profile.profile,
         &input.protocol,
@@ -34,7 +34,7 @@ pub(crate) async fn connect_without_exchange(
     let endpoint = bind_explicit_endpoint(input.bind_addr, input.capability, alpn).await?;
     let connection = tokio::time::timeout(timeout, endpoint.connect(endpoint_addr(&dial_plan)?, alpn))
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process connect timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process connect timed out"))?
         .map_err(error)?;
     Ok((endpoint, connection))
 }
@@ -62,17 +62,17 @@ pub(super) async fn run_server_exchange<F>(
     derive_request_ref: F,
     generation: u64,
     timeout: std::time::Duration,
-) -> crate::error::Result<ServerNetworkFrame>
+) -> crate::failures::Result<ServerNetworkFrame>
 where
-    F: FnOnce(&[u8]) -> crate::error::Result<String>,
+    F: FnOnce(&[u8]) -> crate::failures::Result<String>,
 {
     let (mut send, mut receive) = tokio::time::timeout(timeout, connection.accept_bi())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process stream accept timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process stream accept timed out"))?
         .map_err(error)?;
     let payload = read_bounded_frame(&mut receive, session.resources.max_frame_bytes, timeout).await?;
     let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
     *session = apply_cross_process_session_command(session, &CrossProcessSessionCommand::ReceiveFrame {
         payload_bytes,
         callback_generation: generation,
@@ -80,11 +80,11 @@ where
     .map_err(|issues| validation_error("cross-process server receive", &issues))?
     .next;
     let request_ref = derive_request_ref(&payload)?;
-    crate::preserves_rail::validate_content_ref(&request_ref)?;
+    crate::codec::validate_content_ref(&request_ref)?;
     write_bounded_frame(&mut send, &payload, session.resources.max_frame_bytes, timeout).await?;
     tokio::time::timeout(timeout, connection.closed())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process peer close timed out"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process peer close timed out"))?;
     let payload_ref = frame_ref(&request_ref, &payload);
     Ok(ServerNetworkFrame {
         frame: NetworkFrame {
@@ -113,7 +113,7 @@ pub(super) struct ClientConnection {
 }
 
 /// Dial and authenticate the admitted endpoint, and record the session as established.
-pub(super) async fn dial_client_connection(input: ClientDialInput<'_>) -> crate::error::Result<ClientConnection> {
+pub(super) async fn dial_client_connection(input: ClientDialInput<'_>) -> crate::failures::Result<ClientConnection> {
     let ClientDialInput {
         endpoint,
         endpoint_addr,
@@ -125,13 +125,13 @@ pub(super) async fn dial_client_connection(input: ClientDialInput<'_>) -> crate:
     let expected_remote = endpoint_addr.id;
     let connection = tokio::time::timeout(timeout, endpoint.connect(endpoint_addr, alpn))
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process connect timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process connect timed out"))?
         .map_err(error)?;
     // The handshake authenticates the dialed key; the admitted import bound that key to the
     // descriptor's peer context, so the session observes the context of the authenticated endpoint.
     if connection.remote_id() != expected_remote {
         connection.close(IROH_REFUSED_CLOSE_CODE.into(), UNADMITTED_PEER_CLOSE_REASON);
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process client reached an endpoint other than the admitted descriptor identity",
         ));
     }
@@ -158,7 +158,7 @@ pub(super) struct ClientFrameInput<'a> {
 }
 
 /// Carry one frame over an established client connection and await its acknowledgement.
-pub(super) async fn run_client_frame(input: ClientFrameInput<'_>) -> crate::error::Result<ClientNetworkFrame> {
+pub(super) async fn run_client_frame(input: ClientFrameInput<'_>) -> crate::failures::Result<ClientNetworkFrame> {
     let ClientFrameInput {
         connection: ClientConnection {
             connection,
@@ -171,7 +171,7 @@ pub(super) async fn run_client_frame(input: ClientFrameInput<'_>) -> crate::erro
         timeout,
     } = input;
     let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
     *session = apply_cross_process_session_command(session, &CrossProcessSessionCommand::QueueFrame {
         payload_bytes,
         callback_generation: generation,
@@ -187,12 +187,12 @@ pub(super) async fn run_client_frame(input: ClientFrameInput<'_>) -> crate::erro
 
     let (mut send, mut receive) = tokio::time::timeout(timeout, connection.open_bi())
         .await
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process stream open timed out"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process stream open timed out"))?
         .map_err(error)?;
     write_bounded_frame(&mut send, payload, session.resources.max_frame_bytes, timeout).await?;
     let acknowledgement = read_bounded_frame(&mut receive, session.resources.max_frame_bytes, timeout).await?;
     if acknowledgement != payload {
-        return Err(crate::error::Failure::invalid_harness("cross-process acknowledgement payload mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("cross-process acknowledgement payload mismatch"));
     }
     *session = apply_cross_process_session_command(session, &CrossProcessSessionCommand::AcknowledgeFrame {
         payload_bytes,

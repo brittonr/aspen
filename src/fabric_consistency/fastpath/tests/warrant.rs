@@ -3,7 +3,7 @@
 
 use molten_fastpath_core::acceleration::warrant::BaseProductionAdmissionPort;
 
-type ProductionDecision = molten_coordination_core::registry::ConsensusEngineProductionAdmissionDecision;
+type ProductionDecision = molten_coordination_core::roster::ConsensusEngineProductionAdmissionDecision;
 type BaseIdentity = molten_fastpath_core::acceleration::blueprint::BaseEngineIdentity;
 type AccelerationDecision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type CompatibilityIssue = molten_fastpath_core::acceleration::compose::CompatibilityIssue;
@@ -35,7 +35,7 @@ fn denial() -> ProductionDecision {
 fn admitted_for(environment: &str) -> ProductionDecision {
     ProductionDecision {
         receipt_ref: SYNTHETIC_DECISION_REF.to_owned(),
-        decision: molten_coordination_core::registry::ENGINE_DECISION_PASS.to_owned(),
+        decision: molten_coordination_core::roster::ENGINE_DECISION_PASS.to_owned(),
         environment: environment.to_owned(),
         policy_ref: Some("blake3:synthetic-environment-policy".to_owned()),
         source_binding_ref: Some("blake3:synthetic-startup-source-binding".to_owned()),

@@ -11,10 +11,9 @@ type Route = molten_fastpath_core::acceleration::helm::RouteDecision;
 const RESOURCE_BOUND: u32 = 4;
 
 fn test_ref(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "fabric-consistency-fastpath-operator-test",
-        vec![crate::preserves_rail::string(label)],
-    ))
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-fastpath-operator-test", vec![
+        crate::codec::string(label),
+    ]))
     .expect("fast-path operator test ref")
 }
 

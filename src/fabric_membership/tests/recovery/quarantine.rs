@@ -85,13 +85,13 @@ fn assert_post_effect_reconcile_and_quarantine_succession(
     let denied = persistence
         .abort_pre_effect_intent("assignment-a", &intent_ref, &mut uncertain_effect)
         .expect_err("possible effect is never pre-effect");
-    assert_eq!(denied.class(), crate::error::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
     let denied = persistence
         .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
             lifecycle: &mut uncertain_effect,
         })
         .expect_err("unknown outcome cannot be confirmed");
-    assert_eq!(denied.class(), crate::error::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
 
     assert_rejected_quarantine_reconciliations(persistence, &intent_ref);
 
@@ -191,7 +191,7 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
                 lifecycle: &mut port,
             })
             .expect_err("not confirmed");
-        assert_eq!(denied.class(), crate::error::FailureClass::UncertainExternalOutcome);
+        assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
     }
     assert_eq!(persistence.inspect_pending("assignment-a").expect("still pending"), Some(pending));
 

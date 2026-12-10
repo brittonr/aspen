@@ -51,9 +51,9 @@ impl ExecutionOutputPublisher for MemoryPublisher {
         if self.fail {
             return Err(OutputPublicationError::Unavailable);
         }
-        let content_ref = crate::preserves_rail::content_ref_from_bytes(&stream.retained_bytes);
+        let content_ref = crate::codec::content_ref_from_bytes(&stream.retained_bytes);
         let receipt_material = format!("{operation_ref}\0{}\0{content_ref}", stream.role);
-        let publication_receipt_ref = crate::preserves_rail::content_ref_from_bytes(receipt_material.as_bytes());
+        let publication_receipt_ref = crate::codec::content_ref_from_bytes(receipt_material.as_bytes());
         self.published.push((operation_ref.to_string(), stream.role.clone(), stream.retained_bytes.clone()));
         Ok(PublishedStream {
             content_ref,
@@ -121,7 +121,7 @@ fn request(arguments: Vec<String>) -> ExecutionRequest {
         executable_resolution: ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: WorkspaceMode::CapabilityRoot,
-        stdin_ref: Some(crate::preserves_rail::content_ref_from_bytes(INPUT_BYTES)),
+        stdin_ref: Some(crate::codec::content_ref_from_bytes(INPUT_BYTES)),
         limits: ExecutionRequestLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: STREAM_BYTES,
@@ -199,7 +199,7 @@ fn shell_path() -> std::path::PathBuf {
 
 /// The BLAKE3 content identity of the fixture shell, as the admitted executable measurement.
 fn shell_identity_ref() -> String {
-    crate::preserves_rail::content_ref_from_bytes(&std::fs::read(shell_path()).expect("read fixture shell"))
+    crate::codec::content_ref_from_bytes(&std::fs::read(shell_path()).expect("read fixture shell"))
 }
 
 fn resolved(stdin_bytes: Option<Vec<u8>>) -> ResolvedContext {
@@ -209,7 +209,7 @@ fn resolved(stdin_bytes: Option<Vec<u8>>) -> ResolvedContext {
         executable_identity_ref: shell_identity_ref(),
         workspace_path: std::path::PathBuf::from("/"),
         workspace_ref: HASH_D.to_string(),
-        stdin_ref: stdin_bytes.as_deref().map(crate::preserves_rail::content_ref_from_bytes),
+        stdin_ref: stdin_bytes.as_deref().map(crate::codec::content_ref_from_bytes),
         stdin_bytes,
     }
 }

@@ -4,10 +4,10 @@ mod introduction;
 type RequestCommand = super::command::worker::Request;
 type RunLocalCommand = super::command::worker::RunLocal;
 type ScheduleLocalCommand = super::command::worker::ScheduleLocal;
-type CliError = molten::error::Failure;
+type CliError = molten::failures::Failure;
 type FsPath = std::path::Path;
 type IoValue = preserves::IOValue;
-type JobWorkerExecution = molten::job_dag::JobWorkerExecution;
+type JobWorkerExecution = molten::workload::JobWorkerExecution;
 
 struct RequestInput<'a> {
     admission_value: &'a IoValue,
@@ -54,7 +54,7 @@ pub(crate) fn request(args: RequestCommand) -> Result<(), CliError> {
         node_identity_refs: args.node_identity_refs,
         evidence_refs: args.evidence_refs,
     })?;
-    let parsed = molten::job_dag::parse_job_worker_request_value(&request_value)?;
+    let parsed = molten::workload::parse_job_worker_request_value(&request_value)?;
     super::io::emit_job_analysis(&request_value, args.out.as_ref())?;
     eprintln!(
         "job worker-request ok job={} request={} target={} stages={}",
@@ -110,10 +110,10 @@ pub(crate) fn schedule_local(args: ScheduleLocalCommand) -> Result<(), CliError>
 }
 
 fn request_value(input: RequestInput<'_>) -> Result<IoValue, CliError> {
-    let admission = molten::job_dag::parse_job_admission_receipt_value(input.admission_value)?;
-    let execution_request = molten::job_dag::parse_job_execution_request_value(input.execution_request_value)?;
-    let admission_ref = molten::preserves_rail::canonical_hash(input.admission_value)?;
-    let execution_request_ref = molten::preserves_rail::canonical_hash(input.execution_request_value)?;
+    let admission = molten::workload::parse_job_admission_receipt_value(input.admission_value)?;
+    let execution_request = molten::workload::parse_job_execution_request_value(input.execution_request_value)?;
+    let admission_ref = molten::codec::canonical_hash(input.admission_value)?;
+    let execution_request_ref = molten::codec::canonical_hash(input.execution_request_value)?;
     if execution_request.admission_ref != admission_ref {
         return Err(CliError::invalid_harness("job worker execution request does not bind admission receipt"));
     }
@@ -129,7 +129,7 @@ fn request_value(input: RequestInput<'_>) -> Result<IoValue, CliError> {
     let authority_refs = select_refs(input.authority_refs.clone(), admission.authority_receipt_refs.clone());
     let resource_refs = select_refs(input.resource_refs.clone(), execution_request.resource_refs.clone());
     let evidence_refs = evidence_refs(&input, &sync_ref, &admission_ref, &execution_request_ref)?;
-    molten::job_dag::job_worker_request_value(molten::job_dag::JobWorkerRequestValueInput {
+    molten::workload::job_worker_request_value(molten::workload::JobWorkerRequestValueInput {
         job_ref: &admission.job_ref,
         target_peer: input.target_peer,
         stage_ids: &stage_ids,
@@ -171,11 +171,11 @@ fn evidence_refs(
 }
 
 pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecution, CliError> {
-    let request = molten::job_dag::parse_job_worker_request_value(input.request_value)?;
+    let request = molten::workload::parse_job_worker_request_value(input.request_value)?;
     let source = crate::cli_remote::session::source(input.source)?;
     let view = source.as_ref().map(|source| source.view(input.topic)).transpose()?;
-    let built = molten::job_dag::job_worker_envelope_with_evidence(
-        molten::job_dag::JobWorkerEnvelopeInput {
+    let built = molten::workload::job_worker_envelope_with_evidence(
+        molten::workload::JobWorkerEnvelopeInput {
             from_peer: input.from_peer,
             from_actor: input.from_actor,
             to_peer: &request.target_peer,
@@ -185,23 +185,23 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
         view.as_ref(),
     )?;
     let envelope = match built {
-        molten::remote_dataspace::EnvelopeBuild::Built(envelope) => *envelope,
-        molten::remote_dataspace::EnvelopeBuild::Denied { receipt_value, .. } => {
+        molten::meshspace::EnvelopeBuild::Built(envelope) => *envelope,
+        molten::meshspace::EnvelopeBuild::Denied { receipt_value, .. } => {
             return introduction::refuse_sender(input.out, &receipt_value);
         }
     };
-    let published = match molten::remote_dataspace::publish_local_gossip_with_evidence(
+    let published = match molten::meshspace::publish_local_gossip_with_evidence(
         input.transport_root,
         &envelope,
         input.from_peer,
         view.as_ref(),
     )? {
-        molten::remote_dataspace::EnvelopePublication::Published(published) => published,
-        molten::remote_dataspace::EnvelopePublication::Denied { receipt_value } => {
+        molten::meshspace::EnvelopePublication::Published(published) => published,
+        molten::meshspace::EnvelopePublication::Denied { receipt_value } => {
             return introduction::refuse_sender(input.out, &receipt_value);
         }
     };
-    let delivery = molten::remote_dataspace::deliver_local_gossip(
+    let delivery = molten::meshspace::deliver_local_gossip(
         input.transport_root,
         input.topic,
         &envelope.envelope_ref,
@@ -210,8 +210,8 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
     if let Some(source) = source.as_ref() {
         introduction::receive(input.out, source, &delivery.envelope)?;
     }
-    let delivery_log = molten::remote_dataspace::delivery_log(std::slice::from_ref(&delivery), true)?;
-    let executed = molten::job_dag::execute_worker_delivery(molten::job_dag::JobWorkerExecuteInput {
+    let delivery_log = molten::meshspace::delivery_log(std::slice::from_ref(&delivery), true)?;
+    let executed = molten::workload::execute_worker_delivery(molten::workload::JobWorkerExecuteInput {
         target_registry: input.target_registry,
         storage_root: input.storage_root,
         cache_root: input.cache_root,
@@ -235,57 +235,51 @@ pub(super) fn run_local_execution(input: RunInput<'_>) -> Result<JobWorkerExecut
 
 struct WriteInput<'a> {
     run: RunInput<'a>,
-    envelope: &'a molten::remote_dataspace::Envelope,
-    published: &'a molten::remote_dataspace::Exchange,
-    delivery: &'a molten::remote_dataspace::Delivery,
-    delivery_log: &'a molten::remote_dataspace::DeliveryLog,
-    executed: &'a molten::job_dag::JobWorkerExecution,
+    envelope: &'a molten::meshspace::Envelope,
+    published: &'a molten::meshspace::Exchange,
+    delivery: &'a molten::meshspace::Delivery,
+    delivery_log: &'a molten::meshspace::DeliveryLog,
+    executed: &'a molten::workload::JobWorkerExecution,
 }
 
 fn write_execution(input: WriteInput<'_>) -> Result<(), CliError> {
     std::fs::create_dir_all(input.run.out).map_err(CliError::from)?;
-    super::io::write_file(
-        &input.run.out.join("request.preserves"),
-        &molten::preserves_rail::to_text(input.run.request_value)?,
-    )?;
-    super::io::write_file(
-        &input.run.out.join("envelope.preserves"),
-        &molten::preserves_rail::to_text(&input.envelope.value)?,
-    )?;
+    super::io::write_file(&input.run.out.join("request.preserves"), &molten::codec::to_text(input.run.request_value)?)?;
+    super::io::write_file(&input.run.out.join("envelope.preserves"), &molten::codec::to_text(&input.envelope.value)?)?;
     super::io::write_file(
         &input.run.out.join("publish-receipt.preserves"),
-        &molten::preserves_rail::to_text(&input.published.receipt_value)?,
+        &molten::codec::to_text(&input.published.receipt_value)?,
     )?;
     super::io::write_file(
         &input.run.out.join("delivery-receipt.preserves"),
-        &molten::preserves_rail::to_text(&input.delivery.receipt_value)?,
+        &molten::codec::to_text(&input.delivery.receipt_value)?,
     )?;
     super::io::write_file(
         &input.run.out.join("delivery-log.preserves"),
-        &molten::preserves_rail::to_text(&input.delivery_log.value)?,
+        &molten::codec::to_text(&input.delivery_log.value)?,
     )?;
     super::io::write_file(
         &input.run.out.join("assignment.preserves"),
-        &molten::preserves_rail::to_text(&input.executed.assignment_value)?,
+        &molten::codec::to_text(&input.executed.assignment_value)?,
     )?;
     super::io::write_indexed_values(input.run.out, "status", &input.executed.status_values)?;
     super::io::write_file(
         &input.run.out.join("result.preserves"),
-        &molten::preserves_rail::to_text(&input.executed.result.value)?,
+        &molten::codec::to_text(&input.executed.result.value)?,
     )?;
     super::io::write_file(
         &input.run.out.join("worker-receipt.preserves"),
-        &molten::preserves_rail::to_text(&input.executed.receipt_value)?,
+        &molten::codec::to_text(&input.executed.receipt_value)?,
     )?;
     if let Some(execution) = input.executed.execution.as_ref() {
         super::io::write_file(
             &input.run.out.join("execution-receipt.preserves"),
-            &molten::preserves_rail::to_text(&execution.receipt_value)?,
+            &molten::codec::to_text(&execution.receipt_value)?,
         )?;
         if let Some(run) = execution.run.as_ref() {
             super::io::write_file(
                 &input.run.out.join("output.preserves"),
-                &molten::preserves_rail::to_text(&run.output_value)?,
+                &molten::codec::to_text(&run.output_value)?,
             )?;
         }
     }

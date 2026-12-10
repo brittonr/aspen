@@ -83,7 +83,7 @@ pub(crate) struct FabricTransportChild {
     run_dir: std::path::PathBuf,
 }
 
-pub(crate) fn run(command: Command) -> molten::error::Result<()> {
+pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
     match command {
         Command::Init(input) => init(input),
         Command::Start(input) => start(input),
@@ -103,7 +103,7 @@ pub(crate) fn run(command: Command) -> molten::error::Result<()> {
 }
 
 // r[impl molten.testing.receipt_first_cluster_harness.cli_receipt_surface]
-fn harness_run(input: HarnessRun) -> molten::error::Result<()> {
+fn harness_run(input: HarnessRun) -> molten::failures::Result<()> {
     let node_binary = input.node_binary.map_or_else(std::env::current_exe, Ok)?;
     let execution = molten::cluster_harness::execute(&molten::cluster_harness::ExecutionInput {
         fixture_path: input.fixture,
@@ -125,7 +125,7 @@ fn harness_run(input: HarnessRun) -> molten::error::Result<()> {
         println!("cluster harness failure_bundle={bundle_ref} evidence_scope=diagnostic-only");
     }
     if execution.decision != "pass" {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "cluster harness run denied: {}",
             execution.diagnostics.join(",")
         )));
@@ -134,7 +134,7 @@ fn harness_run(input: HarnessRun) -> molten::error::Result<()> {
 }
 
 // r[impl molten.testing.receipt_first_cluster_harness.run_artifact_directory]
-fn harness_verify(input: HarnessVerify) -> molten::error::Result<()> {
+fn harness_verify(input: HarnessVerify) -> molten::failures::Result<()> {
     let verification = molten::cluster_harness::verify_run_directory(&input.run_dir)?;
     println!(
         "cluster harness verify decision={} index={} verification={} run_dir={}",
@@ -144,7 +144,7 @@ fn harness_verify(input: HarnessVerify) -> molten::error::Result<()> {
         input.run_dir.display()
     );
     if verification.decision != "pass" {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "cluster harness verification denied: {}",
             verification.receipt.diagnostics.join(",")
         )));
@@ -153,7 +153,7 @@ fn harness_verify(input: HarnessVerify) -> molten::error::Result<()> {
 }
 
 // r[impl molten.fabric_transport.distinct_process_evidence]
-fn fabric_transport_run(input: FabricTransportRun) -> molten::error::Result<()> {
+fn fabric_transport_run(input: FabricTransportRun) -> molten::failures::Result<()> {
     let process_binary = input.process_binary.map_or_else(std::env::current_exe, Ok)?;
     let execution =
         molten::cluster_harness::execute_distinct_process_run(&molten::cluster_harness::DistinctProcessRunInput {
@@ -172,7 +172,7 @@ fn fabric_transport_run(input: FabricTransportRun) -> molten::error::Result<()> 
         execution.run_directory.display()
     );
     if execution.decision != "pass" {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric transport distinct-process run denied: {}",
             execution.diagnostics.join(",")
         )));
@@ -181,7 +181,7 @@ fn fabric_transport_run(input: FabricTransportRun) -> molten::error::Result<()> 
 }
 
 // r[impl molten.fabric_transport.distinct_process_evidence]
-fn fabric_transport_verify(input: FabricTransportVerify) -> molten::error::Result<()> {
+fn fabric_transport_verify(input: FabricTransportVerify) -> molten::failures::Result<()> {
     let verification = molten::cluster_harness::verify_distinct_process_run(&input.run_dir)?;
     println!(
         "fabric transport distinct-process verify decision={} parent={} verification={} run_dir={}",
@@ -191,7 +191,7 @@ fn fabric_transport_verify(input: FabricTransportVerify) -> molten::error::Resul
         input.run_dir.display()
     );
     if verification.decision != "pass" {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric transport distinct-process verification denied: {}",
             verification.diagnostics.join(",")
         )));
@@ -199,12 +199,12 @@ fn fabric_transport_verify(input: FabricTransportVerify) -> molten::error::Resul
     Ok(())
 }
 
-fn init(input: Init) -> molten::error::Result<()> {
+fn init(input: Init) -> molten::failures::Result<()> {
     let plan = molten::cluster::plan(&input.state_root, &input.nodes)?;
     prepare_init(&plan, input.force)?;
     let mut initialized_count = 0usize;
     for node in &plan.nodes {
-        let init = molten::node_daemon::init_local(&molten::node_daemon::InitInput {
+        let init = molten::daemon_core::init_local(&molten::daemon_core::InitInput {
             state_root: &node.state_root,
             node_id: &node.node_id,
         })?;
@@ -222,7 +222,7 @@ fn init(input: Init) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn start(input: Root) -> molten::error::Result<()> {
+fn start(input: Root) -> molten::failures::Result<()> {
     let plan = read_plan(&input.state_root)?;
     for node in &plan.nodes {
         if let Some(status) = current_running_status(&node.state_root)? {
@@ -235,7 +235,7 @@ fn start(input: Root) -> molten::error::Result<()> {
             );
             continue;
         }
-        let run = molten::node_daemon::run_local(&molten::node_daemon::RunInput {
+        let run = molten::daemon_core::run_local(&molten::daemon_core::RunInput {
             state_root: &node.state_root,
         })?;
         println!(
@@ -250,10 +250,10 @@ fn start(input: Root) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn status(input: Root) -> molten::error::Result<()> {
+fn status(input: Root) -> molten::failures::Result<()> {
     let plan = read_plan(&input.state_root)?;
     for node in &plan.nodes {
-        let status = molten::node_daemon::status_local(&molten::node_daemon::StatusInput {
+        let status = molten::daemon_core::status_local(&molten::daemon_core::StatusInput {
             state_root: &node.state_root,
         })?;
         println!(
@@ -269,10 +269,10 @@ fn status(input: Root) -> molten::error::Result<()> {
     Ok(())
 }
 
-fn stop(input: Root) -> molten::error::Result<()> {
+fn stop(input: Root) -> molten::failures::Result<()> {
     let plan = read_plan(&input.state_root)?;
     for node in plan.nodes.iter().rev() {
-        let stop = molten::node_daemon::stop_local(&molten::node_daemon::StopInput {
+        let stop = molten::daemon_core::stop_local(&molten::daemon_core::StopInput {
             state_root: &node.state_root,
         })?;
         println!(

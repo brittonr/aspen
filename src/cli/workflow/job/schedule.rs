@@ -1,6 +1,6 @@
-type MoltenError = molten::error::Failure;
+type MoltenError = molten::failures::Failure;
 type Path = std::path::Path;
-type Result<T> = molten::error::Result<T>;
+type Result<T> = molten::failures::Result<T>;
 type ScheduleLocal = super::command::worker::ScheduleLocal;
 
 #[path = "schedule/output.rs"]
@@ -13,15 +13,15 @@ mod phase;
 #[path = "schedule/run.rs"]
 mod run;
 
-type Apply = molten::coordination::CoordinationApplyResult;
+type Apply = molten::orchestration::CoordinationApplyResult;
 type Items<T> = super::core::Items<T>;
-type Request = molten::job_dag::JobWorkerRequest;
-type Runtime = molten::coordination::CoordinationRuntime;
+type Request = molten::workload::JobWorkerRequest;
+type Runtime = molten::orchestration::CoordinationRuntime;
 /// Job-DAG requests and receipts stay `IOValue`; coordination requests and evidence are packed
 /// values.
 type Value = preserves::IOValue;
 type Packed = molten_preserves_core::model::PackedValue;
-type Worker = molten::job_dag::JobWorkerExecution;
+type Worker = molten::workload::JobWorkerExecution;
 
 const COORDINATION_DUPLICATE_REPLAY_TRANSITION: &str = "duplicate-replay";
 
@@ -138,7 +138,7 @@ pub(crate) fn local(args: ScheduleLocal) -> Result<()> {
     if result.decision == "pass" {
         Ok(())
     } else {
-        let parsed = molten::job_dag::parse_job_worker_schedule_receipt_value(&result.receipt_value)?;
+        let parsed = molten::workload::parse_job_worker_schedule_receipt_value(&result.receipt_value)?;
         Err(MoltenError::invalid_harness(format!(
             "job worker-schedule-local denied: {}",
             parsed.diagnostics.join("; ")
@@ -163,13 +163,13 @@ fn select(input: Vec<String>, fallback: Vec<String>) -> Vec<String> {
 }
 
 fn coordination_request(input: RequestInput<'_>) -> Result<Packed> {
-    molten::coordination::coordination_request_value(&molten::coordination::CoordinationRequestInput {
+    molten::orchestration::coordination_request_value(&molten::orchestration::CoordinationRequestInput {
         service: input.service.to_string(),
         operation: input.operation.to_string(),
         key: input.key.to_string(),
         client_session: input.client_session.to_string(),
         operation_id_ref: super::io::synthetic_ref(input.operation_label, input.request_ref)?,
-        read_consistency_mode: molten::coordination::READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
+        read_consistency_mode: molten::orchestration::READ_CONSISTENCY_LOCAL_COMMITTED.to_string(),
         payload: input.payload,
         authority_refs: input.refs.authority_refs.clone(),
         resource_refs: input.refs.resource_refs.clone(),

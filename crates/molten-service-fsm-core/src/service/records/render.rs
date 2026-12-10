@@ -8,7 +8,7 @@ use molten_preserves_core::model::*;
 
 use super::codec::*;
 use super::kinds::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

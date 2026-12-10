@@ -10,38 +10,29 @@ fn parser_denies_wrong_label_arity_and_schema() {
     let allocation_value = allocation(&sample_allocation()).unwrap().value;
     let readback_value = readback(&sample_readback()).unwrap().value;
     assert!(
-        parse_offer(&crate::preserves_rail::record(
-            "compute-capacity-offer-v1",
-            cloned_fields(&offer_value, OFFER_RECORD, 16)
-        ))
-        .is_err()
+        parse_offer(&crate::codec::record("compute-capacity-offer-v1", cloned_fields(&offer_value, OFFER_RECORD, 16)))
+            .is_err()
     );
     assert!(
-        parse_allocation(&crate::preserves_rail::record(
+        parse_allocation(&crate::codec::record(
             "compute-capacity-allocation-v1",
             cloned_fields(&allocation_value, ALLOCATION_RECORD, 24)
         ))
         .is_err()
     );
     assert!(
-        parse_readback(&crate::preserves_rail::record(
+        parse_readback(&crate::codec::record(
             "compute-capacity-readback-v2",
             cloned_fields(&readback_value, READBACK_RECORD, 6)
         ))
         .is_err()
     );
-    assert!(parse_offer(&crate::preserves_rail::record(OFFER_RECORD, vec![])).is_err());
-    assert!(parse_allocation(&crate::preserves_rail::record(ALLOCATION_RECORD, vec![])).is_err());
-    assert!(parse_readback(&crate::preserves_rail::record(READBACK_RECORD, vec![])).is_err());
+    assert!(parse_offer(&crate::codec::record(OFFER_RECORD, vec![])).is_err());
+    assert!(parse_allocation(&crate::codec::record(ALLOCATION_RECORD, vec![])).is_err());
+    assert!(parse_readback(&crate::codec::record(READBACK_RECORD, vec![])).is_err());
     assert!(
-        parse_offer(&replace(
-            &offer_value,
-            OFFER_RECORD,
-            16,
-            0,
-            crate::preserves_rail::string("molten.compute.offer.v2")
-        ))
-        .is_err()
+        parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 0, crate::codec::string("molten.compute.offer.v2")))
+            .is_err()
     );
     assert!(
         parse_allocation(&replace(
@@ -49,7 +40,7 @@ fn parser_denies_wrong_label_arity_and_schema() {
             ALLOCATION_RECORD,
             24,
             0,
-            crate::preserves_rail::string("molten.compute.reservation.v2")
+            crate::codec::string("molten.compute.reservation.v2")
         ))
         .is_err()
     );
@@ -64,18 +55,10 @@ fn parser_denies_invalid_refs() {
     let offer_value = offer(&sample_offer()).unwrap().value;
     let allocation_value = allocation(&sample_allocation()).unwrap().value;
     let readback_value = readback(&sample_readback()).unwrap().value;
+    assert!(parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 4, crate::codec::string("provider-v1"))).is_err());
     assert!(
-        parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 4, crate::preserves_rail::string("provider-v1"))).is_err()
-    );
-    assert!(
-        parse_allocation(&replace(
-            &allocation_value,
-            ALLOCATION_RECORD,
-            24,
-            17,
-            crate::preserves_rail::string("grant-v1")
-        ))
-        .is_err()
+        parse_allocation(&replace(&allocation_value, ALLOCATION_RECORD, 24, 17, crate::codec::string("grant-v1")))
+            .is_err()
     );
     assert!(
         parse_readback(&replace(
@@ -83,7 +66,7 @@ fn parser_denies_invalid_refs() {
             READBACK_RECORD,
             6,
             4,
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::string("qualification-v1")])
+            crate::codec::sequence(vec![crate::codec::string("qualification-v1")])
         ))
         .is_err()
     );
@@ -104,7 +87,7 @@ fn parser_denies_nested_shapes() {
             OFFER_RECORD,
             16,
             13,
-            crate::preserves_rail::record("compute-compatibility-v2", vec![])
+            crate::codec::record("compute-compatibility-v2", vec![])
         ))
         .is_err()
     );
@@ -114,7 +97,7 @@ fn parser_denies_nested_shapes() {
             ALLOCATION_RECORD,
             24,
             18,
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::record("compute-claim-v1", vec![])])
+            crate::codec::sequence(vec![crate::codec::record("compute-claim-v1", vec![])])
         ))
         .is_err()
     );
@@ -124,10 +107,7 @@ fn parser_denies_nested_shapes() {
             READBACK_RECORD,
             6,
             5,
-            crate::preserves_rail::sequence(vec![crate::preserves_rail::record(
-                "compute-allocation-readback-v1",
-                vec![]
-            )])
+            crate::codec::sequence(vec![crate::codec::record("compute-allocation-readback-v1", vec![])])
         ))
         .is_err()
     );
@@ -142,21 +122,12 @@ fn parser_denies_invalid_scalar_fields() {
     let offer_value = offer(&sample_offer()).unwrap().value;
     let allocation_value = allocation(&sample_allocation()).unwrap().value;
     let readback_value = readback(&sample_readback()).unwrap().value;
-    assert!(parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 11, crate::preserves_rail::string("ready"))).is_err());
+    assert!(parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 11, crate::codec::string("ready"))).is_err());
     assert!(
-        parse_allocation(&replace(
-            &allocation_value,
-            ALLOCATION_RECORD,
-            24,
-            21,
-            crate::preserves_rail::string("committed")
-        ))
-        .is_err()
-    );
-    assert!(
-        parse_readback(&replace(&readback_value, READBACK_RECORD, 6, 2, crate::preserves_rail::string("true")))
+        parse_allocation(&replace(&allocation_value, ALLOCATION_RECORD, 24, 21, crate::codec::string("committed")))
             .is_err()
     );
+    assert!(parse_readback(&replace(&readback_value, READBACK_RECORD, 6, 2, crate::codec::string("true"))).is_err());
 }
 
 // r[verify molten.compute_capacity.durable_reconciliation]
@@ -189,10 +160,8 @@ fn projection_denies_invalid_refs_and_oversized_sequences() {
     invalid.allocations[0].is_logically_fenced = false;
     assert!(readback(&invalid).is_err());
 
-    let too_many = crate::preserves_rail::sequence(vec![
-        crate::preserves_rail::string("chip");
-        molten_core::compute_capacity::MAX_ITEMS + 1
-    ]);
+    let too_many =
+        crate::codec::sequence(vec![crate::codec::string("chip"); molten_core::compute_capacity::MAX_ITEMS + 1]);
     let offer_value = offer(&sample_offer()).unwrap().value;
     assert!(parse_offer(&replace(&offer_value, OFFER_RECORD, 16, 14, too_many)).is_err());
     let mut too_many_readback = sample_readback();

@@ -24,7 +24,7 @@ pub(super) fn authorize(
 ) -> crate::fabric::FabricPortResult<String> {
     let request = crate::fabric_membership::QuarantineAuthorizationRequest {
         assignment_id: committed.assignment_id.clone(),
-        committed_assignment_ref: crate::preserves_rail::canonical_hash(&assignment_value(committed))
+        committed_assignment_ref: crate::codec::canonical_hash(&assignment_value(committed))
             .map_err(crate::fabric::FabricPortError::from)?,
         basis,
     };
@@ -39,10 +39,9 @@ pub(super) fn authorize(
 
 /// The quarantine transition ref is derived from the intent it resolves, never caller-chosen.
 pub(super) fn quarantine_transition_ref(intent_ref: &str) -> crate::fabric::FabricPortResult<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "fabric-assignment-quarantine-reconcile-transition-v1",
-        vec![crate::preserves_rail::string(intent_ref)],
-    ))
+    crate::codec::canonical_hash(&crate::codec::record("fabric-assignment-quarantine-reconcile-transition-v1", vec![
+        crate::codec::string(intent_ref),
+    ]))
     .map_err(crate::fabric::FabricPortError::from)
 }
 
@@ -53,8 +52,8 @@ pub(super) fn quarantine_reconciliation(
     basis: crate::fabric_membership::QuarantineReconciliationBasis,
     evidence_ref: &str,
 ) -> crate::fabric::FabricPortResult<(crate::fabric_membership::QuarantineReconciliation, Vec<u8>)> {
-    let quarantined_assignment_ref = crate::preserves_rail::canonical_hash(&assignment_value(quarantined))
-        .map_err(crate::fabric::FabricPortError::from)?;
+    let quarantined_assignment_ref =
+        crate::codec::canonical_hash(&assignment_value(quarantined)).map_err(crate::fabric::FabricPortError::from)?;
     reconciliation_from_fields(&quarantined.assignment_id, &quarantined_assignment_ref, basis, evidence_ref)
 }
 
@@ -64,15 +63,15 @@ fn reconciliation_from_fields(
     basis: crate::fabric_membership::QuarantineReconciliationBasis,
     evidence_ref: &str,
 ) -> crate::fabric::FabricPortResult<(crate::fabric_membership::QuarantineReconciliation, Vec<u8>)> {
-    let value = crate::preserves_rail::record(QUARANTINE_RECONCILIATION_RECORD, vec![
-        crate::preserves_rail::string(assignment_id),
-        crate::preserves_rail::string(quarantined_assignment_ref),
-        crate::preserves_rail::string(basis.label()),
-        crate::preserves_rail::string(basis.bound_ref()),
-        crate::preserves_rail::string(evidence_ref),
+    let value = crate::codec::record(QUARANTINE_RECONCILIATION_RECORD, vec![
+        crate::codec::string(assignment_id),
+        crate::codec::string(quarantined_assignment_ref),
+        crate::codec::string(basis.label()),
+        crate::codec::string(basis.bound_ref()),
+        crate::codec::string(evidence_ref),
     ]);
-    let reconcile_ref = crate::preserves_rail::canonical_hash(&value).map_err(crate::fabric::FabricPortError::from)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
+    let reconcile_ref = crate::codec::canonical_hash(&value).map_err(crate::fabric::FabricPortError::from)?;
+    let bytes = crate::codec::canonical_bytes(&value).map_err(crate::fabric::FabricPortError::from)?;
     Ok((
         crate::fabric_membership::QuarantineReconciliation {
             assignment_id: assignment_id.to_string(),
@@ -112,7 +111,7 @@ pub(in super::super) fn decode_reconciliation(
     if bytes.len() > MAX_RECORD_BYTES {
         return Err(invalid("reconciliation record exceeds 4 MiB bound"));
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
+    let value = crate::codec::parse_canonical_bytes(bytes).map_err(crate::fabric::FabricPortError::from)?;
     let values = fields(&value, QUARANTINE_RECONCILIATION_RECORD, 5)?;
     let basis = reconciliation_basis(&text(&values[2])?, text(&values[3])?)?;
     let (record, canonical) =

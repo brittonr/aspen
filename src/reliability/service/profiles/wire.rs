@@ -13,7 +13,7 @@ pub struct TransportLimitsDto {
 }
 
 impl TransportLimitsDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::TransportLimits> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::TransportLimits> {
         Ok(crate::fabric_transport::TransportLimits {
             max_listeners: self.max_listeners,
             max_sessions: self.max_sessions,
@@ -46,7 +46,7 @@ pub struct TransportProfileDto {
 }
 
 impl TransportProfileDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::TransportProfile> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::TransportProfile> {
         Ok(crate::fabric_transport::TransportProfile {
             schema: self.schema,
             profile_id: self.profile_id,
@@ -76,7 +76,7 @@ impl TransportProfileDto {
             )?,
         })
     }
-    pub fn into_profile(self) -> crate::error::Result<crate::fabric_transport::Profile> {
+    pub fn into_profile(self) -> crate::failures::Result<crate::fabric_transport::Profile> {
         crate::fabric_transport::profile(&self.into_raw()?)
     }
 }
@@ -93,7 +93,7 @@ pub struct FramingProfileDto {
 }
 
 impl FramingProfileDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::FramingProfile> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::FramingProfile> {
         Ok(crate::fabric_transport::FramingProfile {
             profile_id: self.profile_id,
             profile_ref: self.profile_ref,
@@ -149,7 +149,7 @@ pub struct ProtocolDescriptorDto {
 }
 
 impl ProtocolDescriptorDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::ProtocolDescriptor> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::ProtocolDescriptor> {
         Ok(crate::fabric_transport::ProtocolDescriptor {
             schema: self.schema,
             protocol_id: self.protocol_id,
@@ -177,7 +177,7 @@ impl ProtocolDescriptorDto {
     pub fn into_descriptor(
         self,
         profile: &crate::fabric_transport::Profile,
-    ) -> crate::error::Result<crate::fabric_transport::ProtocolDescriptor> {
+    ) -> crate::failures::Result<crate::fabric_transport::ProtocolDescriptor> {
         let descriptor = self.into_raw()?;
         crate::fabric_transport::validate_protocol_descriptor(&profile.profile, &descriptor)
             .map_err(|issues| super::invalid(format!("invalid protocol descriptor: {issues:?}")))?;

@@ -63,31 +63,29 @@ pub(super) fn participant(node: &crate::fabric_consistency::raft::live_cluster::
 
 pub(super) fn participant_value(receipt: &Participant) -> preserves::IOValue {
     let mut fields = vec![
-        crate::preserves_rail::string(&receipt.node_id),
-        crate::preserves_rail::u64_value(receipt.process_id),
-        crate::preserves_rail::string(receipt.role.as_str()),
-        crate::preserves_rail::u64_value(receipt.term),
-        crate::preserves_rail::u64_value(receipt.commit_index),
+        crate::codec::string(&receipt.node_id),
+        crate::codec::u64_value(receipt.process_id),
+        crate::codec::string(receipt.role.as_str()),
+        crate::codec::u64_value(receipt.term),
+        crate::codec::u64_value(receipt.commit_index),
     ];
-    fields.extend(receipt.completed.map(crate::preserves_rail::u64_value));
-    fields.push(crate::preserves_rail::u64_value(receipt.logged_no_quorum_index));
+    fields.extend(receipt.completed.map(crate::codec::u64_value));
+    fields.push(crate::codec::u64_value(receipt.logged_no_quorum_index));
     // A slice, so `iter` is the slice's own rather than `preserves::ValueImpl::iter` on `Vec`.
     let members = receipt.commit_quorum_members.as_slice();
-    fields.push(crate::preserves_rail::sequence(
-        members.iter().map(|member| crate::preserves_rail::string(member.as_str())).collect(),
-    ));
-    crate::preserves_rail::record(PARTICIPANT_SCHEMA, fields)
+    fields.push(crate::codec::sequence(members.iter().map(|member| crate::codec::string(member.as_str())).collect()));
+    crate::codec::record(PARTICIPANT_SCHEMA, fields)
 }
 
-pub(super) fn read_receipt(path: &std::path::Path) -> crate::error::Result<Participant> {
+pub(super) fn read_receipt(path: &std::path::Path) -> crate::failures::Result<Participant> {
     let value = read_value(path)?;
     let fields = canonical::required_record(&value, PARTICIPANT_SCHEMA, PARTICIPANT_FIELD_COUNT)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("invalid five-voter receipt: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid five-voter receipt: {error}")))?;
     let role = match canonical::required_string(&fields[2], "five-voter role")?.as_str() {
         "leader" => ReplicaRole::Leader,
         "follower" => ReplicaRole::Follower,
         "candidate" => ReplicaRole::Candidate,
-        _ => return Err(crate::error::Failure::invalid_harness("five-voter receipt has an invalid role")),
+        _ => return Err(crate::failures::Failure::invalid_harness("five-voter receipt has an invalid role")),
     };
     let mut completed = [0; 4];
     for (slot, field) in completed.iter_mut().zip(&fields[5..9]) {
@@ -95,9 +93,9 @@ pub(super) fn read_receipt(path: &std::path::Path) -> crate::error::Result<Parti
     }
     let members = fields[10]
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("five-voter quorum members are not a sequence"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("five-voter quorum members are not a sequence"))?;
     if members.len() > FIVE_STATIC_VOTERS {
-        return Err(crate::error::Failure::invalid_harness("five-voter quorum exceeds the static voter bound"));
+        return Err(crate::failures::Failure::invalid_harness("five-voter quorum exceeds the static voter bound"));
     }
     Ok(Participant {
         node_id: canonical::required_string(&fields[0], "five-voter node")?,
@@ -110,7 +108,7 @@ pub(super) fn read_receipt(path: &std::path::Path) -> crate::error::Result<Parti
         commit_quorum_members: members
             .iter()
             .map(|member| canonical::required_string(&member, "five-voter quorum member"))
-            .collect::<crate::error::Result<_>>()?,
+            .collect::<crate::failures::Result<_>>()?,
     })
 }
 
@@ -130,6 +128,6 @@ fn five_voter_receipt_round_trips_and_rejects_other_schemas() {
     let path = workspace.to_path_buf().join("receipt.preserves");
     write_value(&path, &participant_value(&receipt)).expect("receipt write");
     assert_eq!(read_receipt(&path).expect("receipt read"), receipt);
-    write_value(&path, &crate::preserves_rail::record("wrong-schema", Vec::new())).expect("wrong receipt write");
+    write_value(&path, &crate::codec::record("wrong-schema", Vec::new())).expect("wrong receipt write");
     assert!(read_receipt(&path).expect_err("wrong schema").to_string().contains("five-voter receipt"));
 }

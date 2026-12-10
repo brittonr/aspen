@@ -12,7 +12,7 @@ where
         bridge: &mut crate::addressable_actor::delivery::Bridge<C>,
         request: &molten_core::coordination_delivery::DeliveryRequest,
         commit: &crate::addressable_actor::delivery::Commit,
-    ) -> crate::error::Result<crate::addressable_actor::delivery::Acknowledgement> {
+    ) -> crate::failures::Result<crate::addressable_actor::delivery::Acknowledgement> {
         bridge.acknowledge(
             &mut self.authority,
             self.runtime.service(delivery_member)?.host(),
@@ -27,16 +27,14 @@ where
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
-        crate::preserves_rail::ContentRef::parse(ingress_request_ref)?;
+    ) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
+        crate::codec::ContentRef::parse(ingress_request_ref)?;
         let current = self.actor_current(member, logical_tick)?;
-        let input_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "host-native-actor-commit-input-v1",
-            vec![
+        let input_ref =
+            crate::codec::canonical_hash(&crate::codec::record("host-native-actor-commit-input-v1", vec![
                 crate::system_extension::canonical_instance_record(&current)?.value,
-                crate::preserves_rail::string(ingress_request_ref),
-            ],
-        ))?;
+                crate::codec::string(ingress_request_ref),
+            ]))?;
         self.request("actor-native-commit", member, &input_ref, logical_tick)
     }
 
@@ -45,10 +43,10 @@ where
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::addressable_actor::delivery::Commit> {
+    ) -> crate::failures::Result<crate::addressable_actor::delivery::Commit> {
         self.actor_delivery_native_commit_optional(member, ingress_request_ref, logical_tick)?
             .ok_or_else(|| {
-                crate::error::Failure::invalid_harness("native actor ingress has no completed durable operation")
+                crate::failures::Failure::invalid_harness("native actor ingress has no completed durable operation")
             })
     }
 
@@ -57,7 +55,7 @@ where
         member: &str,
         ingress_request_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<Option<crate::addressable_actor::delivery::Commit>> {
+    ) -> crate::failures::Result<Option<crate::addressable_actor::delivery::Commit>> {
         let request = self.actor_delivery_native_commit_preview(member, ingress_request_ref, logical_tick)?;
         self.admit(&request.operation, member, &request.input_ref, logical_tick)?;
         crate::addressable_actor::delivery::Commit::observe_optional(

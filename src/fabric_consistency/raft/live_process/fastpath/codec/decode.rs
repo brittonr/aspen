@@ -20,7 +20,7 @@ type Value = preserves::Value<preserves::IOValue>;
 
 const SHELL_ARITY: usize = 13;
 
-fn counters_of(values: &[u64]) -> crate::error::Result<Counters> {
+fn counters_of(values: &[u64]) -> crate::failures::Result<Counters> {
     let [
         accepted,
         acknowledged,
@@ -40,7 +40,7 @@ fn counters_of(values: &[u64]) -> crate::error::Result<Counters> {
         conflicts,
         original_only,
     ] = <[u64; COUNTER_COUNT]>::try_from(values)
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path live counters have the wrong arity"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live counters have the wrong arity"))?;
     Ok(Counters {
         accepted,
         acknowledged,
@@ -62,29 +62,29 @@ fn counters_of(values: &[u64]) -> crate::error::Result<Counters> {
     })
 }
 
-fn items(value: &Value, label: &str) -> crate::error::Result<Vec<Value>> {
+fn items(value: &Value, label: &str) -> crate::failures::Result<Vec<Value>> {
     let items = value
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("fast-path live {label} is not a sequence")))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("fast-path live {label} is not a sequence")))?;
     Ok(items.iter().collect())
 }
 
-fn strings_of(value: &Value, label: &str) -> crate::error::Result<Vec<String>> {
+fn strings_of(value: &Value, label: &str) -> crate::failures::Result<Vec<String>> {
     items(value, label)?.as_slice().iter().map(|item| canonical::required_string(item, label)).collect()
 }
 
-fn numbers_of(value: &Value, label: &str) -> crate::error::Result<Vec<u64>> {
+fn numbers_of(value: &Value, label: &str) -> crate::failures::Result<Vec<u64>> {
     items(value, label)?.as_slice().iter().map(|item| canonical::required_u64(item, label)).collect()
 }
 
-fn role_of(name: &str) -> crate::error::Result<ReplicaRole> {
+fn role_of(name: &str) -> crate::failures::Result<ReplicaRole> {
     [ReplicaRole::Leader, ReplicaRole::Follower, ReplicaRole::Candidate]
         .into_iter()
         .find(|role| role.as_str() == name)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live state has an invalid role"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live state has an invalid role"))
 }
 
-fn entry_of(value: &Value) -> crate::error::Result<LogEntry> {
+fn entry_of(value: &Value) -> crate::failures::Result<LogEntry> {
     let fields = canonical::required_record(value, "entry", 5)?;
     let kind = canonical::required_string(&fields[2], "entry kind")?;
     Ok(LogEntry {
@@ -93,13 +93,13 @@ fn entry_of(value: &Value) -> crate::error::Result<LogEntry> {
         kind: EntryKind::ALL
             .into_iter()
             .find(|candidate| candidate.as_str() == kind)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("fast-path live entry has an invalid kind"))?,
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("fast-path live entry has an invalid kind"))?,
         request_ref: canonical::required_string(&fields[3], "entry request")?,
         is_committed: canonical::required_bool(&fields[4], "entry committed")?,
     })
 }
 
-fn reply_of(value: &Value) -> crate::error::Result<Reply> {
+fn reply_of(value: &Value) -> crate::failures::Result<Reply> {
     let fields = canonical::required_record(value, "reply", 3)?;
     Ok(Reply {
         request_ref: canonical::required_string(&fields[0], "reply request")?,
@@ -108,7 +108,7 @@ fn reply_of(value: &Value) -> crate::error::Result<Reply> {
     })
 }
 
-fn shell_of(value: &Value) -> crate::error::Result<ShellState> {
+fn shell_of(value: &Value) -> crate::failures::Result<ShellState> {
     let fields = canonical::required_record(value, "shell", SHELL_ARITY)?;
     Ok(ShellState {
         is_active: canonical::required_bool(&fields[0], "shell active")?,
@@ -127,11 +127,11 @@ fn shell_of(value: &Value) -> crate::error::Result<ShellState> {
     })
 }
 
-pub(super) fn state_of(value: &Value) -> crate::error::Result<NodeState> {
+pub(super) fn state_of(value: &Value) -> crate::failures::Result<NodeState> {
     let fields = canonical::required_record(value, STATE_SCHEMA, STATE_ARITY)
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("invalid fast-path live state: {error}")))?;
+        .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid fast-path live state: {error}")))?;
     let wire = <[u64; 4]>::try_from(numbers_of(&fields[9], "wire counts")?)
-        .map_err(|_| crate::error::Failure::invalid_harness("fast-path live wire counts have the wrong arity"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live wire counts have the wrong arity"))?;
     Ok(NodeState {
         node_id: canonical::required_string(&fields[0], "state node")?,
         process_id: canonical::required_u64(&fields[1], "state process")?,
@@ -140,7 +140,7 @@ pub(super) fn state_of(value: &Value) -> crate::error::Result<NodeState> {
         term: canonical::required_u64(&fields[4], "state term")?,
         commit_index: canonical::required_u64(&fields[5], "state commit")?,
         is_recovering: canonical::required_bool(&fields[6], "state recovering")?,
-        log: items(&fields[7], "log")?.as_slice().iter().map(entry_of).collect::<crate::error::Result<_>>()?,
+        log: items(&fields[7], "log")?.as_slice().iter().map(entry_of).collect::<crate::failures::Result<_>>()?,
         shell: shell_of(&fields[8])?,
         wire: WireCounts {
             sent: wire[0],
@@ -148,13 +148,13 @@ pub(super) fn state_of(value: &Value) -> crate::error::Result<NodeState> {
             failed: wire[2],
             dropped: wire[3],
         },
-        replies: items(&fields[10], "replies")?.as_slice().iter().map(reply_of).collect::<crate::error::Result<_>>()?,
+        replies: items(&fields[10], "replies")?.as_slice().iter().map(reply_of).collect::<crate::failures::Result<_>>()?,
         evidence_ref: canonical::required_string(&fields[11], "state evidence")?,
         health_ref: canonical::required_string(&fields[12], "state health")?,
     })
 }
 
-pub(super) fn read_state(path: &std::path::Path) -> crate::error::Result<NodeState> {
+pub(super) fn read_state(path: &std::path::Path) -> crate::failures::Result<NodeState> {
     let value = read_value(path)?;
     state_of(&value)
 }
@@ -205,9 +205,9 @@ fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
         health_ref: "blake3:health".to_owned(),
     };
     assert_eq!(state_of(&state_value(&state)).expect("state decodes"), state);
-    let error = state_of(&crate::preserves_rail::record("wrong-schema", Vec::new())).expect_err("wrong schema");
+    let error = state_of(&crate::codec::record("wrong-schema", Vec::new())).expect_err("wrong schema");
     assert!(error.to_string().contains("fast-path live state"), "{error}");
-    let nested = crate::preserves_rail::record(STATE_SCHEMA, vec![state_value(&state)]);
+    let nested = crate::codec::record(STATE_SCHEMA, vec![state_value(&state)]);
     assert!(state_of(&nested).is_err(), "a state of the wrong arity is refused");
 }
 
@@ -236,11 +236,11 @@ fn fastpath_live_commands_round_trip_and_unknown_commands_are_refused() {
         let value = super::script::command_value(&command);
         assert_eq!(super::script::command_of(&value).expect("command decodes"), command);
     }
-    let unknown = crate::preserves_rail::record("set", vec![
-        crate::preserves_rail::string("unscripted"),
-        crate::preserves_rail::bool_value(true),
+    let unknown = crate::codec::record("set", vec![
+        crate::codec::string("unscripted"),
+        crate::codec::bool_value(true),
     ]);
     assert!(super::script::command_of(&unknown).is_err(), "an unknown switch is refused");
-    let foreign = crate::preserves_rail::record("drop-table", Vec::new());
+    let foreign = crate::codec::record("drop-table", Vec::new());
     assert!(super::script::command_of(&foreign).is_err(), "an unknown command is refused");
 }

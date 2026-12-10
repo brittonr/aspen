@@ -13,7 +13,7 @@ pub(super) fn stage(
     request: &crate::collaboration_scope::MutationRequest,
     current: crate::collaboration_scope::CurrentState,
     inputs: (&super::config::Trust, &super::config::Credential, &crate::collaboration_scope::NonceLedger),
-) -> crate::error::Result<crate::fabric_consistency::raft::Command> {
+) -> crate::failures::Result<crate::fabric_consistency::raft::Command> {
     let (trust, credential, replay) = inputs;
     let policies = trust
         .policies
@@ -24,7 +24,7 @@ pub(super) fn stage(
                 json,
             })
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let credential = crate::collaboration_scope::HolderCredential {
         token: &credential.token,
         issuer: &trust.issuer,

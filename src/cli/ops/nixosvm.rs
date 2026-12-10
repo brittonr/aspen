@@ -10,6 +10,6 @@ mod ops;
 
 pub(crate) type NixosVmCommand = command::Command;
 
-pub(crate) fn run_nixos_vm_command(command: NixosVmCommand) -> molten::error::Result<()> {
+pub(crate) fn run_nixos_vm_command(command: NixosVmCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

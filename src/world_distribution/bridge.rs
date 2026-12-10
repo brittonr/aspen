@@ -18,8 +18,8 @@ use crate::dag_sync::DagContentVerificationPort;
 use crate::dag_sync::DagTransferOutcome;
 use crate::dag_sync::DagTransportEnvelope;
 use crate::dag_sync::DagTransportPort;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Default)]
 struct BridgeState {
@@ -184,7 +184,7 @@ fn validate_transfer_envelope(action: &Action, envelope: &TransferEnvelope) -> R
             "content replication returned a substituted or drifted world object envelope",
         ));
     }
-    crate::preserves_rail::validate_content_ref(&envelope.transfer_ref)
+    crate::codec::validate_content_ref(&envelope.transfer_ref)
         .map_err(|_| Failure::invalid_harness("world transfer observation ref is invalid"))?;
     Ok(())
 }

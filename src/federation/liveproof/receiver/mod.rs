@@ -3,13 +3,13 @@ mod pull;
 pub fn run(
     root: &crate::node_state::DirectoryRoot,
     exchange: &crate::node_state::Scope,
-) -> crate::error::Result<super::receipt::VerifiedBundle> {
+) -> crate::failures::Result<super::receipt::VerifiedBundle> {
     let secrets = root.secrets()?;
     let adapter = super::setup::profiles::crypto(&secrets)?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
     let key =
         adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
-    let runtime = tokio::runtime::Runtime::new().map_err(crate::error::Failure::from)?;
+    let runtime = tokio::runtime::Runtime::new().map_err(crate::failures::Failure::from)?;
     let mut listener =
         runtime.block_on(super::setup::transport::listen("federation-live-receiver-listener", &adapter))?;
     super::setup::exchange::publish(exchange, "receiver", &listener, &key)?;
@@ -25,7 +25,7 @@ pub fn run(
         &key.handle.handle.public_key_ref,
         key.handle.handle.generation,
     );
-    let artifact_ref = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact())?;
+    let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let local_policy = super::setup::profiles::local_policy(&artifact_ref, &peer.signer_ref)?;
     let proofset = super::setup::profiles::proofset(&artifact_ref, &key.handle.handle.public_key_ref)?;
     let manifest = admit(exchange, &local_policy, &proofset, &peer.signer_ref, adapter.profile())?;
@@ -42,7 +42,7 @@ pub fn run(
     );
     let inventory = receive(&runtime, &mut listener, &adapter, verification, &durable)?;
     let registry = root.ledger_store()?;
-    if crate::ledger::read_artifact_with_root(&registry, &artifact_ref).is_ok() {
+    if crate::journal::read_artifact_with_root(&registry, &artifact_ref).is_ok() {
         return Err(super::invalid("unsolicited inventory imported an artifact or receiver was not fresh"));
     }
     let session = service.plan_inventory(&inventory, &[], super::setup::transport::NOW, &durable)?;
@@ -50,7 +50,7 @@ pub fn run(
     super::setup::exchange::publish_value(
         exchange,
         "receiver-session.preserves",
-        &crate::preserves_rail::string(&session.session_ref),
+        &crate::codec::string(&session.session_ref),
     )?;
     let input = Pull {
         root,
@@ -82,17 +82,17 @@ struct Pull<'a> {
     context: &'a super::receipt::PublicContext,
     session: &'a molten_core::federation::Session,
     policy: &'a crate::mesh::admission::rules::LocalPolicy,
-    proofset: &'a crate::capability_tokens::CapabilityProofset,
+    proofset: &'a crate::capabilities_core::CapabilityProofset,
     inventory: &'a crate::mesh::envelope::network::VerifiedRecord,
 }
 fn admit(
     exchange: &crate::node_state::Scope,
     policy: &crate::mesh::admission::rules::LocalPolicy,
-    proofset: &crate::capability_tokens::CapabilityProofset,
+    proofset: &crate::capabilities_core::CapabilityProofset,
     signer: &str,
     crypto: &crate::fabric_crypto_identity::Profile,
-) -> crate::error::Result<crate::mesh::admission::Manifest> {
-    let conformance = crate::preserves_rail::parse_canonical_bytes(
+) -> crate::failures::Result<crate::mesh::admission::Manifest> {
+    let conformance = crate::codec::parse_canonical_bytes(
         &exchange.read(&crate::node_state::RelativePath::parse("dag-conformance.preserves")?, 256)?,
     )?;
     let conformance = conformance
@@ -106,7 +106,7 @@ fn receive(
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     verification: crate::mesh::envelope::signatures::VerificationInput<'_>,
     durable: &crate::node_state::Scope,
-) -> crate::error::Result<crate::mesh::envelope::network::VerifiedRecord> {
+) -> crate::failures::Result<crate::mesh::envelope::network::VerifiedRecord> {
     runtime.block_on(crate::mesh::envelope::network::receive_record(
         listener,
         adapter,
@@ -121,7 +121,7 @@ fn receive(
 }
 pub(super) fn effect(
     request: &molten_core::dag_sync::DagSyncRequest,
-) -> crate::error::Result<crate::system_extension::TypedEffectRequest> {
+) -> crate::failures::Result<crate::system_extension::TypedEffectRequest> {
     let canonical = crate::dag_sync::canonical_dag_request(request)?;
     Ok(crate::system_extension::TypedEffectRequest {
         target: crate::system_extension::EffectTarget::FabricPort(crate::fabric::FabricPortKey {
@@ -142,7 +142,7 @@ fn replay(
     record: &crate::mesh::envelope::network::VerifiedRecord,
     durable: &crate::node_state::Scope,
     session: &molten_core::federation::Session,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let run = || {
         let mut state = crate::mesh::simulation::Replay {
             bounds: service.manifest.bounds(),

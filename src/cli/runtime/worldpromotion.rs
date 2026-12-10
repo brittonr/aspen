@@ -16,8 +16,8 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use molten::error::Failure;
-use molten::error::Result;
+use molten::failures::Failure;
+use molten::failures::Result;
 use molten::world_promotion::LocalPromotionReceipts;
 use molten::world_promotion::LocalWorldPromotionStore;
 use molten::world_promotion::WorldPromotionBookkeepingPort;

@@ -14,13 +14,12 @@ pub fn apply_with_upgrade_plan(
     validate_ref(upgrade.initiator_ref, "rewrite upgrade initiator ref")?;
     require_refs(upgrade.capability_refs, "rewrite upgrade capability ref")?;
     require_refs(upgrade.policy_refs, "rewrite upgrade policy ref")?;
-    let validation =
-        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
-            consumer: "upgrade-plan".to_string(),
-            subject_ref: upgrade.source_gate.binding_ref().to_string(),
-            receipt_value: Some(upgrade.source_gate.gate_value().clone()),
-            source_scope: Vec::new(),
-        })?;
+    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        consumer: "upgrade-plan".to_string(),
+        subject_ref: upgrade.source_gate.binding_ref().to_string(),
+        receipt_value: Some(upgrade.source_gate.gate_value().clone()),
+        source_scope: Vec::new(),
+    })?;
     if validation.decision != "pass" {
         return Err(MoltenError::invalid_harness(format!(
             "rewrite upgrade source gate validation failed: {}",
@@ -50,7 +49,7 @@ fn upgrade_plan_from_apply(rewrite: &RewriteApply, input: &RewriteUpgradePlanInp
         .iter()
         .flat_map(|installed| [installed.old_artifact_ref.clone(), installed.new_artifact_ref.clone()])
         .collect::<Vec<_>>();
-    crate::upgrades::upgrade_plan_value(&crate::upgrades::UpgradePlanInput {
+    crate::migrations::upgrade_plan_value(&crate::migrations::UpgradePlanInput {
         session_id: session_id.to_string(),
         reason: "structured rewrite".to_string(),
         summary: format!("structured rewrite applied {} immutable artifact replacement(s)", rewrite.installed.len()),
@@ -59,7 +58,7 @@ fn upgrade_plan_from_apply(rewrite: &RewriteApply, input: &RewriteUpgradePlanInp
         affected_refs: sorted_unique_refs(&affected_refs),
         impact_refs: rewrite.preview.impacted_refs.clone(),
         tasks,
-        compatibility: crate::upgrades::UpgradeCompatibilityWindow {
+        compatibility: crate::migrations::UpgradeCompatibilityWindow {
             old_refs: rewrite.installed.iter().map(|installed| installed.old_artifact_ref.clone()).collect(),
             new_refs: rewrite.installed.iter().map(|installed| installed.new_artifact_ref.clone()).collect(),
             expires_at: None,
@@ -82,12 +81,12 @@ fn rewrite_upgrade_tasks(
     rewrite: &RewriteApply,
     preview_receipt_ref: &str,
     apply_receipt_ref: &str,
-) -> Result<Vec<crate::upgrades::UpgradeTaskInput>> {
+) -> Result<Vec<crate::migrations::UpgradeTaskInput>> {
     let mut tasks = Vec::new();
     for (index, installed) in rewrite.installed.iter().enumerate() {
         push_bounded(
             &mut tasks,
-            crate::upgrades::UpgradeTaskInput {
+            crate::migrations::UpgradeTaskInput {
                 task_id: format!("rewrite-install-{index}"),
                 kind: "install-artifact".to_string(),
                 subject: installed.old_artifact_ref.clone(),
@@ -104,7 +103,7 @@ fn rewrite_upgrade_tasks(
     if !rewrite.preview.query.matches.is_empty() {
         push_bounded(
             &mut tasks,
-            crate::upgrades::UpgradeTaskInput {
+            crate::migrations::UpgradeTaskInput {
                 task_id: "rewrite-transcript-gate".to_string(),
                 kind: "transcript-rerun".to_string(),
                 subject: rewrite.preview.plan_ref.clone(),

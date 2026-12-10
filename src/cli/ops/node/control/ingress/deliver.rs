@@ -1,11 +1,11 @@
-pub(crate) fn deliver(input: super::super::super::command::control::IngressDeliver) -> molten::error::Result<()> {
+pub(crate) fn deliver(input: super::super::super::command::control::IngressDeliver) -> molten::failures::Result<()> {
     let super::super::super::command::control::IngressDeliver {
         state_root,
         topic,
         envelope_ref,
         receipt_out,
     } = input;
-    let delivered = molten::node_daemon::deliver_control_ingress(&molten::node_daemon::ControlIngressDeliverInput {
+    let delivered = molten::daemon_core::deliver_control_ingress(&molten::daemon_core::ControlIngressDeliverInput {
         state_root: &state_root,
         topic: &topic,
         envelope_ref: &envelope_ref,

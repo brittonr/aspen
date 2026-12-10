@@ -5,76 +5,73 @@ use super::*;
 pub(in super::super) fn read_key_revocations(
     namespace: &crate::node_state::Scope,
     purpose: KeyPurpose,
-) -> crate::error::Result<Vec<KeyRevocation>> {
+) -> crate::failures::Result<Vec<KeyRevocation>> {
     match namespace.observe_file(&revocation_path(purpose)?)? {
         crate::node_state::FileObservation::Missing => Ok(Vec::new()),
         crate::node_state::FileObservation::Regular(file) => {
             require_restricted_permission(permission_status(&file))?;
             let marker = file.read_bounded(crate::node_state::MAX_NODE_SECRET_BYTES)?;
             if marker.is_empty() {
-                return Err(crate::error::Failure::invalid_harness("cryptographic key revocation marker is empty"));
+                return Err(crate::failures::Failure::invalid_harness("cryptographic key revocation marker is empty"));
             }
-            parse_key_revocations(&crate::preserves_rail::parse_canonical_bytes(&marker)?)
+            parse_key_revocations(&crate::codec::parse_canonical_bytes(&marker)?)
         }
-        crate::node_state::FileObservation::NonRegular(kind) => Err(crate::error::Failure::invalid_harness(format!(
-            "cryptographic key revocation marker must be a regular file, got {kind:?}"
-        ))),
+        crate::node_state::FileObservation::NonRegular(kind) => Err(crate::failures::Failure::invalid_harness(
+            format!("cryptographic key revocation marker must be a regular file, got {kind:?}"),
+        )),
     }
 }
 
 fn key_revocation_value(revocation: &KeyRevocation) -> preserves::IOValue {
-    crate::preserves_rail::record(KEY_REVOCATION_LABEL, vec![
-        crate::preserves_rail::string(&revocation.handle_ref),
-        crate::preserves_rail::string(&revocation.public_key_ref),
-        crate::preserves_rail::u64_value(revocation.generation),
-        crate::preserves_rail::string(&revocation.evidence_ref),
-        crate::preserves_rail::string(&revocation.policy_ref),
+    crate::codec::record(KEY_REVOCATION_LABEL, vec![
+        crate::codec::string(&revocation.handle_ref),
+        crate::codec::string(&revocation.public_key_ref),
+        crate::codec::u64_value(revocation.generation),
+        crate::codec::string(&revocation.evidence_ref),
+        crate::codec::string(&revocation.policy_ref),
     ])
 }
 
 pub(in super::super) fn key_revocations_value(revocations: &[KeyRevocation]) -> preserves::IOValue {
-    crate::preserves_rail::record(KEY_REVOCATIONS_LABEL, vec![crate::preserves_rail::sequence(
+    crate::codec::record(KEY_REVOCATIONS_LABEL, vec![crate::codec::sequence(
         revocations.iter().map(key_revocation_value).collect(),
     )])
 }
 
 /// Accepts the revocation-set marker and the earlier single-record marker; anything else fails
 /// closed.
-fn parse_key_revocations(value: &preserves::IOValue) -> crate::error::Result<Vec<KeyRevocation>> {
+fn parse_key_revocations(value: &preserves::IOValue) -> crate::failures::Result<Vec<KeyRevocation>> {
     if value.collect_simple_record(KEY_REVOCATION_LABEL, Some(KEY_REVOCATION_ARITY)).is_some() {
         return Ok(vec![parse_key_revocation(value)?]);
     }
     let fields = value
         .collect_simple_record(KEY_REVOCATIONS_LABEL, Some(1))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("cryptographic key revocation marker is malformed"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("cryptographic key revocation marker is malformed"))?;
     let entries = fields[0]
         .collect_sequence()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("cryptographic key revocation set is malformed"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("cryptographic key revocation set is malformed"))?;
     if entries.is_empty() || entries.len() > MAX_KEY_REVOCATIONS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cryptographic key revocation set must hold 1..={MAX_KEY_REVOCATIONS} records"
         )));
     }
-    entries
-        .iter()
-        .map(|entry| parse_key_revocation(&crate::preserves_rail::value_to_iovalue(entry)))
-        .collect()
+    entries.iter().map(|entry| parse_key_revocation(&crate::codec::value_to_iovalue(entry))).collect()
 }
 
-fn parse_key_revocation(value: &preserves::IOValue) -> crate::error::Result<KeyRevocation> {
+fn parse_key_revocation(value: &preserves::IOValue) -> crate::failures::Result<KeyRevocation> {
     let fields = value
         .collect_simple_record(KEY_REVOCATION_LABEL, Some(KEY_REVOCATION_ARITY))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("cryptographic key revocation record is malformed"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("cryptographic key revocation record is malformed"))?;
     let text = |index: usize, label: &str| {
         fields[index].as_string().map(|value| value.into_owned()).ok_or_else(|| {
-            crate::error::Failure::invalid_harness(format!("cryptographic key revocation {label} is malformed"))
+            crate::failures::Failure::invalid_harness(format!("cryptographic key revocation {label} is malformed"))
         })
     };
     let revocation = KeyRevocation {
         handle_ref: text(0, "handle ref")?,
         public_key_ref: text(1, "public key ref")?,
         generation: fields[2].as_u64().and_then(|generation| generation.ok()).ok_or_else(|| {
-            crate::error::Failure::invalid_harness("cryptographic key revocation generation is malformed")
+            crate::failures::Failure::invalid_harness("cryptographic key revocation generation is malformed")
         })?,
         evidence_ref: text(3, "evidence ref")?,
         policy_ref: text(4, "policy ref")?,
@@ -94,15 +91,15 @@ pub(super) fn key_revocation_matches(revocations: &[KeyRevocation], subject: Key
     })
 }
 
-pub(super) fn revoked_key_error(purpose: KeyPurpose) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(format!("{} key is revoked", purpose.as_str()))
+pub(super) fn revoked_key_error(purpose: KeyPurpose) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(format!("{} key is revoked", purpose.as_str()))
 }
 
 // r[impl molten.authority.crypto_adapter_exact_verification_and_scoped_revocation]
 pub(in super::super) fn require_key_not_revoked(
     namespace: &crate::node_state::Scope,
     subject: KeyRevocationSubject<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if key_revocation_matches(&read_key_revocations(namespace, subject.purpose)?, subject) {
         return Err(revoked_key_error(subject.purpose));
     }
@@ -112,9 +109,9 @@ pub(in super::super) fn require_key_not_revoked(
 pub(super) fn require_current_handle(
     requested: &OpaqueKeyHandle,
     current: &OpaqueKeyHandle,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if requested != current {
-        return Err(crate::error::Failure::invalid_harness("stale or mismatched cryptographic key handle denied"));
+        return Err(crate::failures::Failure::invalid_harness("stale or mismatched cryptographic key handle denied"));
     }
     Ok(())
 }

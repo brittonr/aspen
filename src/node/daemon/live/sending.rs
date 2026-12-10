@@ -2,7 +2,7 @@
 
 pub async fn send_control_live_ingress(
     input: &super::offers::ControlLiveSendInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveSend> {
+) -> crate::failures::Result<super::transits::ControlLiveSend> {
     let state_root = input.state_root.map(crate::node_state::DirectoryRoot::open).transpose()?;
     send_control_live_ingress_with_root(input, state_root.as_ref()).await
 }
@@ -10,7 +10,7 @@ pub async fn send_control_live_ingress(
 pub(super) async fn send_control_live_ingress_with_root(
     input: &super::offers::ControlLiveSendInput<'_>,
     state_root: Option<&crate::node_state::DirectoryRoot>,
-) -> crate::error::Result<super::transits::ControlLiveSend> {
+) -> crate::failures::Result<super::transits::ControlLiveSend> {
     super::vetting::validate_send_input(input, state_root)?;
     let ticket = super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
     let envelope = super::vetting::send_envelope(input, &ticket)?;
@@ -94,7 +94,7 @@ struct FinishSendInput<'a> {
     retry_receipt_values: Vec<preserves::IOValue>,
 }
 
-fn finish_send(input: FinishSendInput<'_>) -> crate::error::Result<super::transits::ControlLiveSend> {
+fn finish_send(input: FinishSendInput<'_>) -> crate::failures::Result<super::transits::ControlLiveSend> {
     let send_receipt_value = super::sends::live_send_receipt_value(&super::sends::LiveSendReceiptValueInput {
         decision: "pass",
         from_peer: input.input.from_peer,
@@ -107,7 +107,7 @@ fn finish_send(input: FinishSendInput<'_>) -> crate::error::Result<super::transi
         effective_join_timeout_ms: super::tuning::effective_live_send_join_timeout_ms(input.input),
         diagnostics: &[],
     })?;
-    let send_receipt_ref = crate::preserves_rail::canonical_hash(&send_receipt_value)?;
+    let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
     if let Some(state_root) = input.state_root {
         super::storage::import_artifact(state_root, input.input.receiver_ticket_value)?;
         super::writers::write_ingress_envelope_and_verify(state_root, &input.ticket.topic, &input.envelope)?;

@@ -1,8 +1,8 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type Result<T> = crate::error::Result<T>;
-pub(super) type MoltenError = crate::error::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
 pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 
 pub(super) const RELEASE_PROFILE_SCHEMA: &str = "molten.prod-ops.release-profile-validation.v1";
@@ -87,7 +87,7 @@ pub fn validate(input: &Input) -> Result<Validation> {
         DECISION_DENY
     };
     let value = value(input, decision, &diagnostics)?;
-    let validation_ref = crate::preserves_rail::canonical_hash(&value)?;
+    let validation_ref = crate::codec::canonical_hash(&value)?;
     Ok(Validation {
         decision: decision.to_string(),
         diagnostics,

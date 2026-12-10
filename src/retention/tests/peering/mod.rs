@@ -15,21 +15,19 @@ fn fake_live_transport_receipt(
     envelope_label: &str,
     ingress_ref: &str,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("node-control-live-transport-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(operation)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("transport", vec![crate::preserves_rail::string("iroh-gossip")]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(
-            crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
-        )]),
-        crate::preserves_rail::record("node", vec![crate::preserves_rail::string(node_id)]),
-        crate::preserves_rail::record("delivered-from", vec![optional_ref_record(Some(&fake_ref(&format!(
+    crate::codec::record("node-control-live-transport-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TRANSPORT_RECEIPT_SCHEMA),
+        crate::codec::record("operation", vec![crate::codec::string(operation)]),
+        crate::codec::record("decision", vec![crate::codec::string("pass")]),
+        crate::codec::record("transport", vec![crate::codec::string("iroh-gossip")]),
+        crate::codec::record("topic", vec![crate::codec::string(crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]),
+        crate::codec::record("node", vec![crate::codec::string(node_id)]),
+        crate::codec::record("delivered-from", vec![optional_ref_record(Some(&fake_ref(&format!(
             "{envelope_label}-peer"
         ))))]),
-        crate::preserves_rail::record("envelope", vec![crate::preserves_rail::string(fake_ref(envelope_label))]),
-        crate::preserves_rail::record("ingress-receipt", vec![optional_ref_record(Some(ingress_ref))]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(Vec::new())]),
+        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(envelope_label))]),
+        crate::codec::record("ingress-receipt", vec![optional_ref_record(Some(ingress_ref))]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(Vec::new())]),
         checks_record(&[
             ("canonical-envelope-ref", "pass"),
             ("live-iroh-gossip", "pass"),
@@ -47,23 +45,21 @@ fn fake_live_send_receipt(
     transport_ref: &str,
     ticket_label: &str,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("node-control-live-send-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string("pass")]),
-        crate::preserves_rail::record("transport", vec![crate::preserves_rail::string("iroh-gossip")]),
-        crate::preserves_rail::record("topic", vec![crate::preserves_rail::string(
-            crate::node_daemon::DEFAULT_CONTROL_INGRESS_TOPIC,
-        )]),
-        crate::preserves_rail::record("from-peer", vec![crate::preserves_rail::string(from_peer)]),
-        crate::preserves_rail::record("to-node", vec![crate::preserves_rail::string(to_node)]),
-        crate::preserves_rail::record("receiver-ticket", vec![crate::preserves_rail::string(fake_ref(ticket_label))]),
-        crate::preserves_rail::record("receiver-endpoint", vec![crate::preserves_rail::string(to_node)]),
-        crate::preserves_rail::record("receiver-addresses", vec![crate::preserves_rail::sequence(vec![
-            crate::preserves_rail::string(fake_ref(&format!("{ticket_label}-address"))),
-        ])]),
-        crate::preserves_rail::record("envelope", vec![crate::preserves_rail::string(fake_ref(envelope_label))]),
-        crate::preserves_rail::record("transport-receipt", vec![optional_ref_record(Some(transport_ref))]),
-        crate::preserves_rail::record("diagnostics", vec![crate::preserves_rail::sequence(Vec::new())]),
+    crate::codec::record("node-control-live-send-receipt-v1", vec![
+        crate::codec::string(crate::codec::NODE_CONTROL_LIVE_SEND_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string("pass")]),
+        crate::codec::record("transport", vec![crate::codec::string("iroh-gossip")]),
+        crate::codec::record("topic", vec![crate::codec::string(crate::daemon_core::DEFAULT_CONTROL_INGRESS_TOPIC)]),
+        crate::codec::record("from-peer", vec![crate::codec::string(from_peer)]),
+        crate::codec::record("to-node", vec![crate::codec::string(to_node)]),
+        crate::codec::record("receiver-ticket", vec![crate::codec::string(fake_ref(ticket_label))]),
+        crate::codec::record("receiver-endpoint", vec![crate::codec::string(to_node)]),
+        crate::codec::record("receiver-addresses", vec![crate::codec::sequence(vec![crate::codec::string(fake_ref(
+            &format!("{ticket_label}-address"),
+        ))])]),
+        crate::codec::record("envelope", vec![crate::codec::string(fake_ref(envelope_label))]),
+        crate::codec::record("transport-receipt", vec![optional_ref_record(Some(transport_ref))]),
+        crate::codec::record("diagnostics", vec![crate::codec::sequence(Vec::new())]),
         checks_record(&[
             ("receiver-ticket-bound", "pass"),
             ("receiver-address-bound", "pass"),
@@ -87,8 +83,8 @@ struct LiveControlInput<'a> {
 }
 
 /// The shell's `gate` control request for a live clearance leg, with its canonical ref.
-fn live_control_value(input: &LiveControlInput<'_>) -> crate::error::Result<(String, preserves::IOValue)> {
-    let value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+fn live_control_value(input: &LiveControlInput<'_>) -> crate::failures::Result<(String, preserves::IOValue)> {
+    let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(input.target_ref),
         payload_ref: input.payload_ref,
@@ -97,7 +93,7 @@ fn live_control_value(input: &LiveControlInput<'_>) -> crate::error::Result<(Str
         resource_refs: &[],
         evidence_refs: input.evidence_refs,
     })?;
-    let reference = crate::preserves_rail::canonical_hash(&value)?;
+    let reference = crate::codec::canonical_hash(&value)?;
     Ok((reference, value))
 }
 

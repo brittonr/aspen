@@ -12,7 +12,7 @@ pub struct EndpointAdmissionStateDto {
 }
 
 impl EndpointAdmissionStateDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::EndpointAdmissionState> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::EndpointAdmissionState> {
         Ok(crate::fabric_transport::EndpointAdmissionState {
             registration_active: self.registration_active,
             transport_capability_active: self.transport_capability_active,
@@ -21,7 +21,7 @@ impl EndpointAdmissionStateDto {
             listener_ready: self.listener_ready,
         })
     }
-    pub fn into_state(self) -> crate::error::Result<crate::fabric_transport::EndpointAdmissionState> {
+    pub fn into_state(self) -> crate::failures::Result<crate::fabric_transport::EndpointAdmissionState> {
         self.into_raw()
     }
 }
@@ -53,7 +53,7 @@ pub struct ExpectedEndpointBindingDto {
 }
 
 impl ExpectedEndpointBindingDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::ExpectedEndpointBinding> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::ExpectedEndpointBinding> {
         Ok(crate::fabric_transport::ExpectedEndpointBinding {
             profile_id: self.profile_id,
             profile_ref: self.profile_ref,
@@ -69,7 +69,7 @@ impl ExpectedEndpointBindingDto {
             observed_tick: self.observed_tick,
         })
     }
-    pub fn into_binding(self) -> crate::error::Result<crate::fabric_transport::ExpectedEndpointBinding> {
+    pub fn into_binding(self) -> crate::failures::Result<crate::fabric_transport::ExpectedEndpointBinding> {
         self.into_raw()
     }
 }
@@ -82,7 +82,7 @@ pub struct EndpointDisclosurePolicyDto {
 }
 
 impl EndpointDisclosurePolicyDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::EndpointDisclosurePolicy> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::EndpointDisclosurePolicy> {
         Ok(crate::fabric_transport::EndpointDisclosurePolicy {
             explicit_handoff_classes: super::choices(
                 self.explicit_handoff_classes,
@@ -97,7 +97,7 @@ impl EndpointDisclosurePolicyDto {
             default_readback_redacted: self.default_readback_redacted,
         })
     }
-    pub fn into_policy(self) -> crate::error::Result<crate::fabric_transport::EndpointDisclosurePolicy> {
+    pub fn into_policy(self) -> crate::failures::Result<crate::fabric_transport::EndpointDisclosurePolicy> {
         self.into_raw()
     }
 }
@@ -111,14 +111,14 @@ pub struct EndpointValidityCohortDto {
 }
 
 impl EndpointValidityCohortDto {
-    fn into_raw(self) -> crate::error::Result<crate::fabric_transport::EndpointValidityCohort> {
+    fn into_raw(self) -> crate::failures::Result<crate::fabric_transport::EndpointValidityCohort> {
         Ok(crate::fabric_transport::EndpointValidityCohort {
             cohort_ref: self.cohort_ref,
             not_before_tick: self.not_before_tick,
             expires_at_tick: self.expires_at_tick,
         })
     }
-    pub fn into_cohort(self) -> crate::error::Result<crate::fabric_transport::EndpointValidityCohort> {
+    pub fn into_cohort(self) -> crate::failures::Result<crate::fabric_transport::EndpointValidityCohort> {
         if self.not_before_tick >= self.expires_at_tick {
             return Err(super::invalid("endpoint validity cohort is empty or reversed"));
         }

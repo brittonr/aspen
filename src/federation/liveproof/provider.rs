@@ -1,6 +1,9 @@
 /// Actual provider role. Shared files carry only public endpoint/key/session handoffs.
 /// Inventory and every object byte travel over the admitted Iroh cross-process rail.
-pub fn run(root: &crate::node_state::DirectoryRoot, exchange: &crate::node_state::Scope) -> crate::error::Result<()> {
+pub fn run(
+    root: &crate::node_state::DirectoryRoot,
+    exchange: &crate::node_state::Scope,
+) -> crate::failures::Result<()> {
     let secrets = root.secrets()?;
     let diagnostics = root.receipts()?;
     let adapter = super::setup::profiles::crypto(&secrets)?;
@@ -8,7 +11,7 @@ pub fn run(root: &crate::node_state::DirectoryRoot, exchange: &crate::node_state
     let context = super::setup::transport::reference("federation-live-signature-context");
     let key =
         adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
-    let runtime = tokio::runtime::Runtime::new().map_err(crate::error::Failure::from)?;
+    let runtime = tokio::runtime::Runtime::new().map_err(crate::failures::Failure::from)?;
     let mut listener =
         runtime.block_on(super::setup::transport::listen("federation-live-provider-listener", &adapter))?;
     super::setup::exchange::publish(exchange, "provider", &listener, &key)?;
@@ -28,10 +31,10 @@ pub fn run(root: &crate::node_state::DirectoryRoot, exchange: &crate::node_state
         diagnostics: &diagnostics,
     };
     let artifact = super::setup::profiles::artifact();
-    let bytes = crate::preserves_rail::canonical_bytes(&artifact)?;
-    let head = crate::preserves_rail::canonical_hash(&artifact)?;
+    let bytes = crate::codec::canonical_bytes(&artifact)?;
+    let head = crate::codec::canonical_hash(&artifact)?;
     let chunks = root.chunk_store()?;
-    let stored = crate::chunk_store::put_bytes_with_root(&chunks, "artifact", &bytes, 4096)?;
+    let stored = crate::blocks::put_bytes_with_root(&chunks, "artifact", &bytes, 4096)?;
     announce(&role, &head, bytes.len())?;
     let session = super::setup::exchange::wait(exchange, "receiver-session.preserves")?;
     let session = session
@@ -65,7 +68,7 @@ struct Role<'a> {
     context: &'a str,
     diagnostics: &'a crate::node_state::Scope,
 }
-fn announce(role: &Role<'_>, head: &str, length: usize) -> crate::error::Result<()> {
+fn announce(role: &Role<'_>, head: &str, length: usize) -> crate::failures::Result<()> {
     let inventory = inventory(&role.key.handle.handle, head, length)?;
     let signing = super::setup::exchange::signing(
         role.adapter,
@@ -97,9 +100,9 @@ fn fetch(
     role: &Role<'_>,
     listener: &mut crate::fabric_transport::cross_process::Listener,
     session: &str,
-    chunks: &crate::chunk_store::CapabilityChunkRoot,
+    chunks: &crate::blocks::CapabilityChunkRoot,
     available: &std::collections::BTreeMap<String, String>,
-) -> crate::error::Result<crate::mesh::transfer::provider::PreparedResponse> {
+) -> crate::failures::Result<crate::mesh::transfer::provider::PreparedResponse> {
     let content = super::setup::profiles::content()?;
     role.runtime.block_on(crate::mesh::transfer::provider::prepare_fetch(
         listener,
@@ -139,7 +142,7 @@ fn inventory(
     handle: &crate::fabric_crypto_identity::OpaqueKeyHandle,
     head: &str,
     length: usize,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     crate::mesh::envelope::records::inventory_payload(&molten_core::federation::InventoryObservation {
         peer_ref: super::setup::transport::reference("federation-live-provider"),
         signer_ref: handle.public_key_ref.clone(),

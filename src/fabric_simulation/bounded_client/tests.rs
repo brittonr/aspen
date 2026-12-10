@@ -3,10 +3,8 @@ use super::*;
 mod admission;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("client-oracle-fixture-v1", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("fixture ref")
+    crate::codec::canonical_hash(&crate::codec::record("client-oracle-fixture-v1", vec![crate::codec::string(label)]))
+        .expect("fixture ref")
 }
 
 // These modeled checker fixtures never claim native or guest execution.

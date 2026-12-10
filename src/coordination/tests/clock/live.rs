@@ -53,23 +53,22 @@ fn extreme_clock_samples_are_denied_and_leases_stay_representable() {
 #[test]
 fn coordination_runtime_binds_the_callers_control_group() {
     // r[verify molten.coordination.truthful_tokens_assertions_and_expiry]
-    let fixture_group = crate::raft_control_plane::control_registry_fixture_manifest_value().expect("fixture group");
+    let fixture_group = crate::quorum::control_registry_fixture_manifest_value().expect("fixture group");
     let matching = runtime();
     assert_eq!(matching.raft.manifest.manifest_ref, matching.manifest.control_group_ref);
 
-    let parsed_group = crate::raft_control_plane::parse_raft_group_manifest(&fixture_group).expect("group");
-    let other_group =
-        crate::raft_control_plane::raft_group_manifest_value(&crate::raft_control_plane::RaftGroupManifestInput {
-            group_id: "raft:coordination-other".to_string(),
-            members: parsed_group.members,
-            state_machine: parsed_group.state_machine,
-            command_schemas: parsed_group.command_schemas,
-            read_mode: parsed_group.read_mode,
-            snapshot_policy_ref: parsed_group.snapshot_policy_ref,
-            policy_refs: parsed_group.policy_refs,
-            resource_refs: parsed_group.resource_refs,
-        })
-        .expect("other group");
+    let parsed_group = crate::quorum::parse_raft_group_manifest(&fixture_group).expect("group");
+    let other_group = crate::quorum::raft_group_manifest_value(&crate::quorum::RaftGroupManifestInput {
+        group_id: "raft:coordination-other".to_string(),
+        members: parsed_group.members,
+        state_machine: parsed_group.state_machine,
+        command_schemas: parsed_group.command_schemas,
+        read_mode: parsed_group.read_mode,
+        snapshot_policy_ref: parsed_group.snapshot_policy_ref,
+        policy_refs: parsed_group.policy_refs,
+        resource_refs: parsed_group.resource_refs,
+    })
+    .expect("other group");
     let other_group_ref = canonical_hash(&other_group).expect("other group ref");
     let base =
         parse_coordination_service_manifest(&coordination_fixture_manifest_value().expect("manifest")).expect("parse");
@@ -121,7 +120,7 @@ fn live_coordination_clock_samples_a_non_regressing_node_monotonic_basis() {
     let second = clock.sample().expect("second sample");
     assert_eq!(first.time_basis_ref, second.time_basis_ref);
     assert!(second.ticks >= first.ticks);
-    crate::preserves_rail::validate_content_ref(clock.time_basis_ref()).expect("live basis ref");
+    crate::codec::validate_content_ref(clock.time_basis_ref()).expect("live basis ref");
     assert_ne!(clock.time_basis_ref(), coordination_fixture_time_basis_ref());
     let manifest = coordination_fixture_manifest_value().expect("manifest");
     let mut live = new_coordination_runtime(&manifest, clock).expect("live runtime");

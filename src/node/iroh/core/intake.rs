@@ -3,7 +3,7 @@ use super::*;
 pub fn evaluate_router_operation(
     registry: &ProtocolRegistry,
     input: &RouterOperationInput,
-) -> crate::error::Result<RouterDecision> {
+) -> crate::failures::Result<RouterDecision> {
     let evaluation = RouterEvaluator::new(registry, input).evaluate()?;
     let registry_entry_ref = lookup_alpn_registry_entry(&input.alpn)?.map(|entry| entry.entry_ref);
     let decision = if evaluation.diagnostics.is_empty() {

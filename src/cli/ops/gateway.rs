@@ -1,4 +1,4 @@
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 const GATEWAY_CHUNK_SIZE: u64 = 4;
 const GATEWAY_CHUNK_SIZE_USIZE: usize = 4;
@@ -31,14 +31,14 @@ pub(crate) fn run_command(command: Command) -> Outcome<()> {
 fn range_fixture(root: std::path::PathBuf, out: Option<std::path::PathBuf>) -> Outcome<()> {
     reset_fixture_root(&root)?;
     let body = b"operator gateway fixture";
-    let put = molten::chunk_store::put_bytes(&root, "operator-gateway-artifact", body, GATEWAY_CHUNK_SIZE)?;
-    let manifest = molten::chunk_store::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref))?;
+    let put = molten::blocks::put_bytes(&root, "operator-gateway-artifact", body, GATEWAY_CHUNK_SIZE)?;
+    let manifest = molten::blocks::parse_manifest_value(&put.manifest_value, Some(&put.manifest_ref))?;
     let chunk_bytes = collect_fixture_chunks(body, &manifest)?;
-    let verification = molten::operator_gateway::verify_range(&molten::operator_gateway::RangeVerificationInput {
-        read: molten::operator_gateway::ReadInput {
+    let verification = molten::edgeway::verify_range(&molten::edgeway::RangeVerificationInput {
+        read: molten::edgeway::ReadInput {
             object_ref: manifest.manifest_ref.clone(),
             member: None,
-            requested_range: Some(molten::operator_gateway::Range {
+            requested_range: Some(molten::edgeway::Range {
                 offset: GATEWAY_RANGE_OFFSET,
                 length: GATEWAY_RANGE_LENGTH,
             }),
@@ -55,13 +55,13 @@ fn reset_fixture_root(root: &std::path::Path) -> Outcome<()> {
     match std::fs::remove_dir_all(root) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(molten::error::Failure::from(error)),
+        Err(error) => Err(molten::failures::Failure::from(error)),
     }
 }
 
 fn collect_fixture_chunks(
     body: &[u8],
-    manifest: &molten::chunk_store::ChunkManifest,
+    manifest: &molten::blocks::ChunkManifest,
 ) -> Outcome<std::collections::BTreeMap<String, Vec<u8>>> {
     ensure_fixture_chunk_count(body, manifest.chunks.len())?;
     let chunk_bytes = manifest
@@ -75,7 +75,9 @@ fn collect_fixture_chunks(
         })
         .collect::<std::collections::BTreeMap<_, _>>();
     if chunk_bytes.len() != manifest.chunks.len() {
-        return Err(molten::error::Failure::invalid_harness("gateway fixture manifest contains duplicate chunk refs"));
+        return Err(molten::failures::Failure::invalid_harness(
+            "gateway fixture manifest contains duplicate chunk refs",
+        ));
     }
     Ok(chunk_bytes)
 }
@@ -83,7 +85,7 @@ fn collect_fixture_chunks(
 fn ensure_fixture_chunk_count(body: &[u8], chunk_count: usize) -> Outcome<()> {
     let expected_chunks = body.len().div_ceil(GATEWAY_CHUNK_SIZE_USIZE);
     if chunk_count > expected_chunks {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "gateway fixture chunk count {chunk_count} exceeds expected bound {expected_chunks}"
         )));
     }
@@ -92,15 +94,15 @@ fn ensure_fixture_chunk_count(body: &[u8], chunk_count: usize) -> Outcome<()> {
 
 fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
     let hidden_ref = fixture_ref("gateway-hidden");
-    let index = molten::operator_gateway::decide_index(&molten::operator_gateway::IndexInput {
+    let index = molten::edgeway::decide_index(&molten::edgeway::IndexInput {
         bundle_ref: fixture_ref("gateway-bundle"),
         requester_ref: fixture_ref("gateway-operator"),
-        visibility: molten::operator_gateway::Visibility {
+        visibility: molten::edgeway::Visibility {
             hidden_refs: vec![hidden_ref.clone()],
             ..visibility()
         },
         members: vec![
-            molten::operator_gateway::Member {
+            molten::edgeway::Member {
                 name: "release-evidence.preserves".to_string(),
                 object_ref: fixture_ref("gateway-visible"),
                 size: GATEWAY_MEMBER_SIZE,
@@ -108,7 +110,7 @@ fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
                 sensitive: false,
                 visible: true,
             },
-            molten::operator_gateway::Member {
+            molten::edgeway::Member {
                 name: "secret.txt".to_string(),
                 object_ref: hidden_ref,
                 size: GATEWAY_MEMBER_SIZE,
@@ -121,8 +123,8 @@ fn index_fixture(out: Option<std::path::PathBuf>) -> Outcome<()> {
     emit(out.as_ref(), "operator-gateway-index-fixture", &index.receipt_value)
 }
 
-fn visibility() -> molten::operator_gateway::Visibility {
-    molten::operator_gateway::Visibility {
+fn visibility() -> molten::edgeway::Visibility {
+    molten::edgeway::Visibility {
         profile: "public".to_string(),
         visibility_policy_refs: vec![fixture_ref("gateway-visibility")],
         retention_refs: vec![fixture_ref("gateway-retention")],
@@ -134,13 +136,13 @@ fn visibility() -> molten::operator_gateway::Visibility {
 }
 
 fn emit(out: Option<&std::path::PathBuf>, label: &str, value: &preserves::IOValue) -> Outcome<()> {
-    let text = molten::preserves_rail::to_text(value)?;
-    let reference = molten::preserves_rail::canonical_hash(value)?;
+    let text = molten::codec::to_text(value)?;
+    let reference = molten::codec::canonical_hash(value)?;
     if let Some(path) = out {
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
         }
-        std::fs::write(path, text).map_err(molten::error::Failure::from)?;
+        std::fs::write(path, text).map_err(molten::failures::Failure::from)?;
         println!("{label} {reference} written to {}", path.display());
     } else {
         println!("{text}");
@@ -151,7 +153,7 @@ fn emit(out: Option<&std::path::PathBuf>, label: &str, value: &preserves::IOValu
 
 fn fixture_ref(label: &str) -> String {
     let scoped = format!("{label}-{FIRST_GATEWAY_FIXTURE_ID}");
-    molten::preserves_rail::content_ref_from_bytes(scoped.as_bytes())
+    molten::codec::content_ref_from_bytes(scoped.as_bytes())
 }
 
 #[cfg(test)]

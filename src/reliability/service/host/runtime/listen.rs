@@ -14,7 +14,7 @@ impl super::Host {
     /// The host is a long-running service: it stops on an operator stop or teardown request, on
     /// cancellation, or fail-stop when an admitted replica effect fails or Raft ingress ends with a
     /// transport failure. Connection counts and peer traffic volume never end it.
-    pub async fn serve(mut self) -> crate::error::Result<()> {
+    pub async fn serve(mut self) -> crate::failures::Result<()> {
         self.context.authorization.require("serve")?;
         let listener = tokio::net::TcpListener::bind(self.admission.endpoint).await.map_err(super::io_error)?;
         super::super::control::started(&self.context, &self.admission)?;
@@ -37,7 +37,7 @@ impl super::Host {
     }
 
     // r[impl molten.consensus.long_running_service_bounds]
-    async fn serve_bound(&mut self, listener: &tokio::net::TcpListener) -> crate::error::Result<()> {
+    async fn serve_bound(&mut self, listener: &tokio::net::TcpListener) -> crate::failures::Result<()> {
         let mut connections =
             super::connections::Intake::new(self.admission.max_connections, std::time::Duration::from_secs(5))?;
         let mut control = tokio::time::interval(std::time::Duration::from_millis(100));
@@ -46,7 +46,7 @@ impl super::Host {
         let mut stop = super::super::control::StopPoll::default();
         loop {
             let incoming = tokio::select! {
-                event = self.timers.recv() => Incoming::Timer(event.ok_or_else(|| crate::error::Failure::invalid_harness("timer queue closed"))?),
+                event = self.timers.recv() => Incoming::Timer(event.ok_or_else(|| crate::failures::Failure::invalid_harness("timer queue closed"))?),
                 event = self.ingress.next() => Incoming::Peer(event?.event),
                 accepted = listener.accept(), if connections.has_capacity() => {
                     connections.admit(accepted.map_err(super::io_error)?.0)?;
@@ -79,7 +79,7 @@ impl super::Host {
 
     /// Answer one fully read request; its connection permit is released when this returns. A
     /// fail-stop latched while serving it ends the host after the response is sent.
-    async fn connection(&mut self, admitted: super::connections::Admitted) -> crate::error::Result<bool> {
+    async fn connection(&mut self, admitted: super::connections::Admitted) -> crate::failures::Result<bool> {
         let super::connections::Admitted { frame, mut stream, .. } = admitted;
         let Ok(request) = super::parse_request(&frame) else {
             return Ok(false);
@@ -90,8 +90,8 @@ impl super::Host {
         };
         let should_stop = request.phase == super::super::super::protocol::Phase::Teardown
             && response.outcome == super::super::super::protocol::Outcome::Ok;
-        let bytes =
-            serde_json::to_vec(&response).map_err(|error| crate::error::Failure::invalid_harness(error.to_string()))?;
+        let bytes = serde_json::to_vec(&response)
+            .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         // Losing the response is uncertainty for the client, not a server-side rollback.
         let _delivery = tokio::time::timeout(std::time::Duration::from_secs(5), async {
             stream.write_all(&bytes).await?;

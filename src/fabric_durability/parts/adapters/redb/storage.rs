@@ -6,7 +6,7 @@ impl RedbDurableStateAdapter {
         root_path: &std::path::Path,
         profile: DurableProfile,
         descriptor: DurableNamespaceDescriptor,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::open_from(root_path, profile, descriptor, DatabaseSource::File, PublicationSource::Linux)
     }
 
@@ -17,7 +17,7 @@ impl RedbDurableStateAdapter {
         descriptor: DurableNamespaceDescriptor,
         source: DatabaseSource,
         publication: PublicationSource,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         Self::open_from(root_path, profile, descriptor, source, publication)
     }
 
@@ -30,7 +30,7 @@ impl RedbDurableStateAdapter {
         descriptor: DurableNamespaceDescriptor,
         source: DatabaseSource,
         publication: PublicationSource,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_live_descriptor(&profile, &descriptor)?;
         let root = crate::local_store::DurableStoreRoot::open(root_path)?;
         Self::open_root_with(root, profile, descriptor, source, publication)
@@ -42,7 +42,7 @@ impl RedbDurableStateAdapter {
         descriptor: DurableNamespaceDescriptor,
         source: DatabaseSource,
         publication: PublicationSource,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let is_repaired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let database = open_database(&root, &source, &is_repaired)?;
         initialize_tables(&database)?;
@@ -80,7 +80,7 @@ impl RedbDurableStateAdapter {
     }
 
     // r[impl molten.fabric_durability.durable_log]
-    pub fn append(&mut self, request: &AppendRequest) -> crate::error::Result<TransitionEnvelope> {
+    pub fn append(&mut self, request: &AppendRequest) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = append_log(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("append", &issues))?;
@@ -92,7 +92,11 @@ impl RedbDurableStateAdapter {
         self.settle(request.durability, attempt, transition)
     }
 
-    pub fn flush(&mut self, generation: u64, durability: DurabilityLevel) -> crate::error::Result<TransitionEnvelope> {
+    pub fn flush(
+        &mut self,
+        generation: u64,
+        durability: DurabilityLevel,
+    ) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = flush_log(&self.profile.profile, &self.state, generation, durability)
             .map_err(|issues| adapter_validation_error("flush", &issues))?;
@@ -105,7 +109,7 @@ impl RedbDurableStateAdapter {
         generation: u64,
         retain_from_sequence: u64,
         authority_ref: Option<&str>,
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition =
             truncate_log(&self.profile.profile, &self.state, generation, retain_from_sequence, authority_ref)
@@ -114,19 +118,19 @@ impl RedbDurableStateAdapter {
         self.settle(DurabilityLevel::MachineLoss, attempt, transition)
     }
 
-    pub fn read_log(&self, sequence: u64) -> crate::error::Result<Option<&LogRecord>> {
+    pub fn read_log(&self, sequence: u64) -> crate::failures::Result<Option<&LogRecord>> {
         self.admit(AdapterOperation::Read)?;
         Ok(read_log(&self.state, sequence))
     }
 
-    pub fn scan_log(&self, start_sequence: u64, limit: u64) -> crate::error::Result<LogScanPage> {
+    pub fn scan_log(&self, start_sequence: u64, limit: u64) -> crate::failures::Result<LogScanPage> {
         self.admit(AdapterOperation::Read)?;
         scan_log(&self.state, start_sequence, limit).map_err(|issue| adapter_validation_error("log scan", &[issue]))
     }
 
     // r[impl molten.fabric_durability.ordered_store]
     // r[impl molten.fabric_durability.atomic_batch]
-    pub fn apply_batch(&mut self, request: &AtomicBatchRequest) -> crate::error::Result<TransitionEnvelope> {
+    pub fn apply_batch(&mut self, request: &AtomicBatchRequest) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = apply_atomic_batch(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("ordered batch", &issues))?;
@@ -139,11 +143,11 @@ impl RedbDurableStateAdapter {
         &mut self,
         request: &SnapshotRequest,
         bytes: &[u8],
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let actual_ref = blake3_ref(bytes);
         if actual_ref != request.content_ref {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "snapshot content ref mismatch: expected={} actual={actual_ref}",
                 request.content_ref
             )));
@@ -161,7 +165,7 @@ impl RedbDurableStateAdapter {
         generation: u64,
         keep_snapshot_ref: &str,
         authority_ref: Option<&str>,
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = retire_superseded_snapshots(
             &self.profile.profile,
@@ -200,7 +204,7 @@ impl RedbDurableStateAdapter {
         snapshot_ref: &str,
         retain_from_sequence: u64,
         authority_ref: Option<&str>,
-    ) -> crate::error::Result<TransitionEnvelope> {
+    ) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = truncate_snapshot_covered(
             &self.profile.profile,
@@ -221,7 +225,7 @@ impl RedbDurableStateAdapter {
         &self,
         snapshot_ref: &str,
         target_generation: u64,
-    ) -> crate::error::Result<SnapshotRestorePlan> {
+    ) -> crate::failures::Result<SnapshotRestorePlan> {
         Ok(self.load_snapshot_bytes(snapshot_ref, target_generation)?.0)
     }
 
@@ -229,7 +233,7 @@ impl RedbDurableStateAdapter {
         &self,
         snapshot_ref: &str,
         target_generation: u64,
-    ) -> crate::error::Result<(SnapshotRestorePlan, Vec<u8>)> {
+    ) -> crate::failures::Result<(SnapshotRestorePlan, Vec<u8>)> {
         self.admit(AdapterOperation::Read)?;
         let snapshot = self
             .state
@@ -245,7 +249,7 @@ impl RedbDurableStateAdapter {
     }
 
     // r[impl molten.fabric_durability.effect_transaction]
-    pub fn apply_effect(&mut self, command: &EffectTransactionCommand) -> crate::error::Result<TransitionEnvelope> {
+    pub fn apply_effect(&mut self, command: &EffectTransactionCommand) -> crate::failures::Result<TransitionEnvelope> {
         self.admit(AdapterOperation::Mutation)?;
         let transition = apply_effect_transaction(&self.profile.profile, &self.state, command)
             .map_err(|issues| adapter_validation_error("effect transaction", &issues))?;
@@ -253,12 +257,12 @@ impl RedbDurableStateAdapter {
         self.settle(DurabilityLevel::MachineLoss, attempt, transition)
     }
 
-    pub fn recovery(&self, inventory: &RecoveryInventory) -> crate::error::Result<RecoveryEnvelope> {
+    pub fn recovery(&self, inventory: &RecoveryInventory) -> crate::failures::Result<RecoveryEnvelope> {
         self.admit(AdapterOperation::Read)?;
         recovery_decision(&self.profile, &self.state, evaluate_recovery(&self.state, inventory))
     }
 
-    pub fn status(&self) -> crate::error::Result<DurableStatusReadback> {
+    pub fn status(&self) -> crate::failures::Result<DurableStatusReadback> {
         self.admit(AdapterOperation::Status)?;
         durable_status_readback(&self.profile, &self.state)
     }

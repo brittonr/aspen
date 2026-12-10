@@ -7,7 +7,7 @@ use super::*;
 fn offer_round_trip_and_canonical_packed_ref() {
     let input = sample_offer();
     let canonical = offer(&input).expect("canonical offer");
-    assert_eq!(canonical.reference, crate::preserves_rail::canonical_hash(&canonical.value).unwrap());
+    assert_eq!(canonical.reference, crate::codec::canonical_hash(&canonical.value).unwrap());
     assert_eq!(parse_offer(&canonical.value).unwrap(), input);
     assert_eq!(offer(&parse_offer(&canonical.value).unwrap()).unwrap(), canonical);
 
@@ -27,7 +27,7 @@ fn offer_round_trip_and_canonical_packed_ref() {
 fn allocation_round_trip_and_packed_ref() {
     let input = sample_allocation();
     let canonical = allocation(&input).expect("canonical allocation");
-    assert_eq!(canonical.reference, crate::preserves_rail::canonical_hash(&canonical.value).unwrap());
+    assert_eq!(canonical.reference, crate::codec::canonical_hash(&canonical.value).unwrap());
     assert_eq!(parse_allocation(&canonical.value).unwrap(), input);
     assert_eq!(allocation(&parse_allocation(&canonical.value).unwrap()).unwrap(), canonical);
 
@@ -52,7 +52,7 @@ fn readback_round_trip_and_golden_packed_ref() {
     let input = sample_readback();
     let canonical = readback(&input).expect("canonical readback");
     assert_eq!(canonical.reference, GOLDEN_READBACK_REF);
-    assert_eq!(crate::preserves_rail::canonical_hash(&canonical.value).unwrap(), GOLDEN_READBACK_REF);
+    assert_eq!(crate::codec::canonical_hash(&canonical.value).unwrap(), GOLDEN_READBACK_REF);
     assert_eq!(parse_readback(&canonical.value).unwrap(), input);
     assert_eq!(readback(&parse_readback(&canonical.value).unwrap()).unwrap(), canonical);
 

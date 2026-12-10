@@ -6,7 +6,7 @@ impl Signers {
         application: &Application,
         current: CurrentState,
         replay: &NonceLedger,
-    ) -> crate::error::Result<ScopeAdmissionSnapshot> {
+    ) -> crate::failures::Result<ScopeAdmissionSnapshot> {
         let scope = application.state().scopes.get(&space_ref()).ok_or_else(|| denied(Denial::Missing))?;
         let binding = application.state().bindings.values().next().ok_or_else(|| denied(Denial::Missing))?;
         let mut request = AudienceRequest {

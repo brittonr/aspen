@@ -13,7 +13,7 @@ pub(super) struct LiveWorkflowProtocolEvidence {
 
 pub(super) fn validate_live_workflow_protocol_gate_input(
     input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(reference) = input.expected_envelope_ref {
         super::guards::validate_ingress_ref(reference, "node control live workflow protocol expected envelope ref")?;
     }
@@ -29,7 +29,7 @@ pub(super) fn validate_live_workflow_protocol_gate_input(
 fn parsed_or_note<T>(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     label: &str,
-    parse: impl FnOnce() -> crate::error::Result<T>,
+    parse: impl FnOnce() -> crate::failures::Result<T>,
 ) -> Option<T> {
     match parse() {
         Ok(parsed) => Some(parsed),
@@ -103,13 +103,13 @@ pub(super) struct ExpectedRefs<'a> {
 
 pub(super) fn live_workflow_protocol_evidence(
     input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-) -> crate::error::Result<(LiveWorkflowProtocolEvidence, Vec<String>)> {
+) -> crate::failures::Result<(LiveWorkflowProtocolEvidence, Vec<String>)> {
     let mut diagnostics = Vec::with_capacity(16);
-    let bundle_ref = crate::preserves_rail::canonical_hash(input.bundle_value)?;
-    let gate_receipt_ref = crate::preserves_rail::canonical_hash(input.receipt_value)?;
-    let apply_receipt_ref = crate::preserves_rail::canonical_hash(input.apply_receipt_value)?;
-    let reconcile_receipt_ref = crate::preserves_rail::canonical_hash(input.reconcile_receipt_value)?;
-    let ack_ref = crate::preserves_rail::canonical_hash(input.ack_value)?;
+    let bundle_ref = crate::codec::canonical_hash(input.bundle_value)?;
+    let gate_receipt_ref = crate::codec::canonical_hash(input.receipt_value)?;
+    let apply_receipt_ref = crate::codec::canonical_hash(input.apply_receipt_value)?;
+    let reconcile_receipt_ref = crate::codec::canonical_hash(input.reconcile_receipt_value)?;
+    let ack_ref = crate::codec::canonical_hash(input.ack_value)?;
     let bundle = parsed_or_note(&mut diagnostics, "node control live workflow protocol bundle", || {
         super::manifests::parse_control_live_workflow_bundle(input.bundle_value)
     });
@@ -175,29 +175,29 @@ pub(super) fn live_workflow_protocol_evidence(
 
 /// The live workflow protocol manifest: sender hands off the bundle and apply evidence, receiver
 /// acknowledges.
-pub(super) fn live_workflow_protocol_manifest_value() -> crate::error::Result<molten_preserves_core::model::PackedValue>
-{
-    let global = crate::protocol_session::protocol_global_script_value(&[
-        crate::protocol_session::ProtocolCommInput {
+pub(super) fn live_workflow_protocol_manifest_value()
+-> crate::failures::Result<molten_preserves_core::model::PackedValue> {
+    let global = crate::conversation::protocol_global_script_value(&[
+        crate::conversation::ProtocolCommInput {
             from_role: "sender".to_string(),
             to_role: "receiver".to_string(),
             label: "bundle-handoff".to_string(),
             payload_tag: "workflow-bundle".to_string(),
         },
-        crate::protocol_session::ProtocolCommInput {
+        crate::conversation::ProtocolCommInput {
             from_role: "sender".to_string(),
             to_role: "receiver".to_string(),
             label: "apply-evidence".to_string(),
             payload_tag: "apply-receipt".to_string(),
         },
-        crate::protocol_session::ProtocolCommInput {
+        crate::conversation::ProtocolCommInput {
             from_role: "receiver".to_string(),
             to_role: "sender".to_string(),
             label: "ack-evidence".to_string(),
             payload_tag: "workflow-ack".to_string(),
         },
     ])?;
-    crate::protocol_session::protocol_manifest_value(&crate::protocol_session::ProtocolManifestInput {
+    crate::conversation::protocol_manifest_value(&crate::conversation::ProtocolManifestInput {
         protocol_id: super::settings::LIVE_WORKFLOW_PROTOCOL_ID.to_string(),
         roles: vec!["sender".to_string(), "receiver".to_string()],
         labels: vec![
@@ -206,15 +206,15 @@ pub(super) fn live_workflow_protocol_manifest_value() -> crate::error::Result<mo
             "ack-evidence".to_string(),
         ],
         payloads: vec![
-            crate::protocol_session::ProtocolPayloadInput {
+            crate::conversation::ProtocolPayloadInput {
                 tag: "workflow-bundle".to_string(),
                 schema_ref: super::storage::local_ref("node-control-live-workflow-protocol-schema", "workflow-bundle")?,
             },
-            crate::protocol_session::ProtocolPayloadInput {
+            crate::conversation::ProtocolPayloadInput {
                 tag: "apply-receipt".to_string(),
                 schema_ref: super::storage::local_ref("node-control-live-workflow-protocol-schema", "apply-receipt")?,
             },
-            crate::protocol_session::ProtocolPayloadInput {
+            crate::conversation::ProtocolPayloadInput {
                 tag: "workflow-ack".to_string(),
                 schema_ref: super::storage::local_ref("node-control-live-workflow-protocol-schema", "workflow-ack")?,
             },

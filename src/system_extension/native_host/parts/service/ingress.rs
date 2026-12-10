@@ -11,26 +11,23 @@ where
         let instance = self.instance()?;
         let operator = self.host.operator_status()?;
         let recovery = classify_native_recovery(&instance);
-        let value = crate::preserves_rail::record(STATUS_RECORD, vec![
-            crate::preserves_rail::string(NATIVE_STATUS_SCHEMA),
-            crate::preserves_rail::string(CLAIM_LEVEL),
-            crate::preserves_rail::string(&instance.instance_id),
-            crate::preserves_rail::string(&operator.status_ref),
-            crate::preserves_rail::u64_value(instance.lifecycle.generation.get()),
-            crate::preserves_rail::string(instance.lifecycle.phase.as_str()),
-            crate::preserves_rail::u64_value(
+        let value = crate::codec::record(STATUS_RECORD, vec![
+            crate::codec::string(NATIVE_STATUS_SCHEMA),
+            crate::codec::string(CLAIM_LEVEL),
+            crate::codec::string(&instance.instance_id),
+            crate::codec::string(&operator.status_ref),
+            crate::codec::u64_value(instance.lifecycle.generation.get()),
+            crate::codec::string(instance.lifecycle.phase.as_str()),
+            crate::codec::u64_value(
                 u64::try_from(recovery.len())
                     .map_err(|_| Failure::Host("native recovery count does not fit u64".to_string()))?,
             ),
-            crate::preserves_rail::sequence(
-                REQUIRED_NATIVE_HOST_NON_CLAIMS
-                    .iter()
-                    .map(|claim| crate::preserves_rail::string(claim.as_str()))
-                    .collect(),
+            crate::codec::sequence(
+                REQUIRED_NATIVE_HOST_NON_CLAIMS.iter().map(|claim| crate::codec::string(claim.as_str())).collect(),
             ),
         ]);
         Ok(CanonicalStatus {
-            status_ref: crate::preserves_rail::canonical_hash(&value)?,
+            status_ref: crate::codec::canonical_hash(&value)?,
             claim_level: CLAIM_LEVEL.to_string(),
             operator,
             recovery,

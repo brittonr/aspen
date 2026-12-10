@@ -1,7 +1,7 @@
 use super::*;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn initial() -> State {
@@ -69,12 +69,12 @@ fn wrong_key_overflow_and_retention_deny_without_semantic_mutation() {
 
 #[test]
 fn malformed_state_total_is_not_admitted() {
-    let state = crate::preserves_rail::record("addressable-counter-state-v1", vec![
-        crate::preserves_rail::string(reference("actor")),
-        crate::preserves_rail::u64_value(9),
-        crate::preserves_rail::sequence(Vec::new()),
+    let state = crate::codec::record("addressable-counter-state-v1", vec![
+        crate::codec::string(reference("actor")),
+        crate::codec::u64_value(9),
+        crate::codec::sequence(Vec::new()),
     ]);
-    assert!(State::decode(&crate::preserves_rail::canonical_bytes(&state).expect("bytes")).is_err());
+    assert!(State::decode(&crate::codec::canonical_bytes(&state).expect("bytes")).is_err());
 }
 
 fn envelope(callback: crate::system_extension::CallbackKind) -> crate::system_extension::DecodedCallbackEnvelope {

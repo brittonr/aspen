@@ -22,13 +22,13 @@ struct ExpectedInput {
     readiness: std::collections::BTreeMap<String, molten::live_reliability::evidenceproof::ExpectedReadiness>,
 }
 
-pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
+pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     let input: ExpectedInput = super::read(&paths.expected)?;
     let admitted = molten::live_reliability::profile::admit(&input.profile)
-        .map_err(|issue| molten::error::Failure::invalid_harness(format!("profile-denied:{issue:?}")))?;
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("profile-denied:{issue:?}")))?;
     let evidence = read_evidence(&paths.evidence, &admitted)?;
     molten::live_reliability::generator::validate_plan(&admitted, &input.plan)
-        .map_err(|issue| molten::error::Failure::invalid_harness(format!("plan-denied:{issue:?}")))?;
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("plan-denied:{issue:?}")))?;
     let checker = super::read(&paths.checker)?;
     let reference = paths.reference_checker.as_deref().map(super::read).transpose()?;
     let (checked, reference_checked) =
@@ -39,11 +39,11 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
         max_recovery_ms: input.max_recovery_ms, checked, reference_checked, readiness: input.readiness,
     };
     let receipt = molten::live_reliability::evidence::import(&expected, &evidence)
-        .map_err(|issue| molten::error::Failure::invalid_harness(format!("evidence-denied:{issue:?}")))?;
-    let ledger = molten::ledger::open_capability_ledger_root(&paths.ledger)?;
+        .map_err(|issue| molten::failures::Failure::invalid_harness(format!("evidence-denied:{issue:?}")))?;
+    let ledger = molten::journal::open_capability_ledger_root(&paths.ledger)?;
     molten::live_reliability::evidence::persist(&ledger, &receipt)?;
-    let text = molten::preserves_rail::to_text(&receipt.value)?;
-    std::fs::write(&paths.receipt, text).map_err(molten::error::Failure::from)?;
+    let text = molten::codec::to_text(&receipt.value)?;
+    std::fs::write(&paths.receipt, text).map_err(molten::failures::Failure::from)?;
     println!("live reliability status={} verdict={} receipt={} production-admitted=false",
         receipt.status, receipt.verdict, receipt.receipt_ref);
     Ok(())
@@ -54,7 +54,7 @@ pub(super) fn run(paths: Paths) -> molten::error::Result<()> {
 fn read_evidence(
     path: &std::path::Path,
     admitted: &molten::live_reliability::profile::Admitted,
-) -> molten::error::Result<molten::live_reliability::evidence::Observed> {
+) -> molten::failures::Result<molten::live_reliability::evidence::Observed> {
     let limit = molten::live_reliability::evidence::max_input_bytes(admitted.profile().evidence.max_bytes);
     super::read_bounded(path, limit)
 }

@@ -33,9 +33,9 @@ impl molten_raft_core::identity::ReplicaIdentity for CanonicalReplicaIdentity {
         timer_ref: &str,
         term: u64,
     ) -> std::result::Result<String, molten_raft_core::denial::IdentityError> {
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-recovery-barrier-v1", vec![
-            crate::preserves_rail::string(timer_ref),
-            crate::preserves_rail::u64_value(term),
+        crate::codec::canonical_hash(&crate::codec::record("raft-recovery-barrier-v1", vec![
+            crate::codec::string(timer_ref),
+            crate::codec::u64_value(term),
         ]))
         .map_err(identity_error)
     }
@@ -56,35 +56,36 @@ impl molten_raft_core::identity::ReplicaIdentity for CanonicalReplicaIdentity {
     }
 }
 
-fn identity_error(failure: crate::error::Failure) -> molten_raft_core::denial::IdentityError {
+fn identity_error(failure: crate::failures::Failure) -> molten_raft_core::denial::IdentityError {
     match failure {
-        crate::error::Failure::Preserves(detail) => molten_raft_core::denial::IdentityError::new(detail),
+        crate::failures::Failure::Preserves(detail) => molten_raft_core::denial::IdentityError::new(detail),
         other => molten_raft_core::denial::IdentityError::new(other.to_string()),
     }
 }
 
 /// Convert a kernel refusal into the shell's `Failure` without losing its class or text.
-pub fn replica_failure(error: molten_raft_core::denial::ReplicaError) -> crate::error::Failure {
+pub fn replica_failure(error: molten_raft_core::denial::ReplicaError) -> crate::failures::Failure {
     match error {
         molten_raft_core::denial::ReplicaError::ContentRef {
             label: Some(label),
             issue,
-        } => crate::error::Failure::invalid_harness(format!(
+        } => crate::failures::Failure::invalid_harness(format!(
             "invalid {label}: {}",
-            crate::error::Failure::invalid_harness(issue.to_string())
+            crate::failures::Failure::invalid_harness(issue.to_string())
         )),
         molten_raft_core::denial::ReplicaError::Identity(error) => {
-            crate::error::Failure::Preserves(error.detail().to_owned())
+            crate::failures::Failure::Preserves(error.detail().to_owned())
         }
         error => match error.class() {
             molten_raft_core::denial::ReplicaErrorClass::Invalid => {
-                crate::error::Failure::invalid_harness(error.to_string())
+                crate::failures::Failure::invalid_harness(error.to_string())
             }
-            molten_raft_core::denial::ReplicaErrorClass::MalformedObservation => {
-                crate::error::Failure::classified(crate::error::FailureClass::MalformedObservation, error.to_string())
-            }
+            molten_raft_core::denial::ReplicaErrorClass::MalformedObservation => crate::failures::Failure::classified(
+                crate::failures::FailureClass::MalformedObservation,
+                error.to_string(),
+            ),
             molten_raft_core::denial::ReplicaErrorClass::Encoding => {
-                crate::error::Failure::Preserves(error.to_string())
+                crate::failures::Failure::Preserves(error.to_string())
             }
         },
     }
@@ -92,7 +93,7 @@ pub fn replica_failure(error: molten_raft_core::denial::ReplicaError) -> crate::
 
 // r[impl molten.fabric_consistency.live_raft]
 // r[impl molten.fabric_consistency.group_isolation]
-pub fn apply_replica_event(state: &ReplicaState, event: ReplicaEvent) -> crate::error::Result<ReplicaTransition> {
+pub fn apply_replica_event(state: &ReplicaState, event: ReplicaEvent) -> crate::failures::Result<ReplicaTransition> {
     molten_raft_core::transition::apply_replica_event(state, event, &CanonicalReplicaIdentity).map_err(replica_failure)
 }
 
@@ -100,37 +101,37 @@ pub fn apply_replica_event(state: &ReplicaState, event: ReplicaEvent) -> crate::
 /// and the duplicate-request window must be positive and no wider than the largest admitted log.
 // r[impl molten.consensus.snapshot_threshold]
 // r[impl molten.consensus.bounded_request_dedup]
-pub fn validate_retention_bounds(profile: &ReplicaProfile) -> crate::error::Result<()> {
+pub fn validate_retention_bounds(profile: &ReplicaProfile) -> crate::failures::Result<()> {
     molten_raft_core::admission::validate_retention_bounds(profile).map_err(replica_failure)
 }
 
-pub(crate) fn validate_recovered_replica_state(state: &ReplicaState) -> crate::error::Result<()> {
+pub(crate) fn validate_recovered_replica_state(state: &ReplicaState) -> crate::failures::Result<()> {
     molten_raft_core::transition::validate_recovered_replica_state(state, &CanonicalReplicaIdentity)
         .map_err(replica_failure)
 }
 
 /// Shape validation every envelope passes before it is encoded for or decoded from the wire.
-pub(crate) fn validate_wire_envelope(envelope: &ReplicaMessageEnvelope) -> crate::error::Result<()> {
+pub(crate) fn validate_wire_envelope(envelope: &ReplicaMessageEnvelope) -> crate::failures::Result<()> {
     molten_raft_core::transition::wire::validate_envelope(envelope, &CanonicalReplicaIdentity).map_err(replica_failure)
 }
 
-pub(crate) fn snapshot_ref(snapshot: &ReplicaSnapshot) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-replica-snapshot-identity-v1", vec![
-        crate::preserves_rail::string(&snapshot.group_binding_ref),
-        crate::preserves_rail::string(&snapshot.membership_ref),
-        crate::preserves_rail::u64_value(snapshot.config_epoch),
-        crate::preserves_rail::u64_value(snapshot.fencing_epoch),
-        crate::preserves_rail::u64_value(snapshot.last_included_index),
-        crate::preserves_rail::u64_value(snapshot.last_included_term),
-        crate::preserves_rail::string(&snapshot.application_state_ref),
-        crate::preserves_rail::sequence(
+pub(crate) fn snapshot_ref(snapshot: &ReplicaSnapshot) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("raft-replica-snapshot-identity-v1", vec![
+        crate::codec::string(&snapshot.group_binding_ref),
+        crate::codec::string(&snapshot.membership_ref),
+        crate::codec::u64_value(snapshot.config_epoch),
+        crate::codec::u64_value(snapshot.fencing_epoch),
+        crate::codec::u64_value(snapshot.last_included_index),
+        crate::codec::u64_value(snapshot.last_included_term),
+        crate::codec::string(&snapshot.application_state_ref),
+        crate::codec::sequence(
             snapshot
                 .completed_requests
                 .iter()
                 .map(|(request_ref, index)| {
-                    crate::preserves_rail::record("completed-request", vec![
-                        crate::preserves_rail::string(request_ref),
-                        crate::preserves_rail::u64_value(*index),
+                    crate::codec::record("completed-request", vec![
+                        crate::codec::string(request_ref),
+                        crate::codec::u64_value(*index),
                     ])
                 })
                 .collect(),
@@ -144,12 +145,12 @@ pub(crate) fn election_timer_ref(
     service_generation: u64,
     term: u64,
     sequence: u64,
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("raft-election-timer-v1", vec![
-        crate::preserves_rail::string(group_binding_ref),
-        crate::preserves_rail::string(node_id),
-        crate::preserves_rail::u64_value(service_generation),
-        crate::preserves_rail::u64_value(term),
-        crate::preserves_rail::u64_value(sequence),
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("raft-election-timer-v1", vec![
+        crate::codec::string(group_binding_ref),
+        crate::codec::string(node_id),
+        crate::codec::u64_value(service_generation),
+        crate::codec::u64_value(term),
+        crate::codec::u64_value(sequence),
     ]))
 }

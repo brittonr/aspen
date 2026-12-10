@@ -4,7 +4,7 @@ Molten treats an operator-selected node state directory as one explicit filesyst
 
 ## Crate ownership
 
-`crates/molten-node-host` owns the shared error type, `DirectoryRoot`, derived node namespaces, typed local-store roots, and their capability filesystem effects. The root `molten` crate re-exports these exact definitions through `molten::error`, `molten::node_state`, and `molten::local_store`.
+`crates/molten-node-host` owns the shared error type, `DirectoryRoot`, derived node namespaces, typed local-store roots, and their capability filesystem effects. The root `molten` crate re-exports these exact definitions through `molten::failures`, `molten::node_state`, and `molten::local_store`.
 
 CLI parsing, operator presentation, daemon orchestration, service semantics, workload semantics, NixOS validation, test harness orchestration, and release policy remain outside `molten-node-host`. This first extraction does not claim that the complete daemon moved.
 

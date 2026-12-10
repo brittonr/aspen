@@ -187,7 +187,7 @@ pub const CANONICAL_VALUE_BUDGET: u64 = 100_000;
 
 /// Molten references are BLAKE3 over canonical packed Preserves, not JSON bytes.
 pub fn canonical_ref(value: &serde_json::Value) -> Result<String, String> {
-    crate::preserves_rail::canonical_hash(&canonical_value(value)?).map_err(|e| e.to_string())
+    crate::codec::canonical_hash(&canonical_value(value)?).map_err(|e| e.to_string())
 }
 
 pub fn canonical_value(value: &serde_json::Value) -> Result<preserves::IOValue, String> {
@@ -206,31 +206,28 @@ fn project(value: &serde_json::Value, depth: usize, remaining: &mut u64) -> Resu
     }
     *remaining -= 1;
     let fields = match value {
-        serde_json::Value::Null => return Ok(crate::preserves_rail::record("null", vec![])),
-        serde_json::Value::Bool(v) => return Ok(crate::preserves_rail::bool_value(*v)),
+        serde_json::Value::Null => return Ok(crate::codec::record("null", vec![])),
+        serde_json::Value::Bool(v) => return Ok(crate::codec::bool_value(*v)),
         serde_json::Value::Number(v) => {
-            return Ok(crate::preserves_rail::record("integer", vec![crate::preserves_rail::string(v.to_string())]));
+            return Ok(crate::codec::record("integer", vec![crate::codec::string(v.to_string())]));
         }
-        serde_json::Value::String(v) if v.len() <= 1_048_576 => return Ok(crate::preserves_rail::string(v)),
+        serde_json::Value::String(v) if v.len() <= 1_048_576 => return Ok(crate::codec::string(v)),
         serde_json::Value::String(_) => return Err("canonical-string-bound".into()),
         serde_json::Value::Array(values) => {
             let values = values.iter().map(|v| project(v, depth + 1, remaining)).collect::<Result<Vec<_>, _>>()?;
-            return Ok(crate::preserves_rail::sequence(values));
+            return Ok(crate::codec::sequence(values));
         }
         serde_json::Value::Object(values) => {
             let ordered: std::collections::BTreeMap<_, _> = values.iter().collect();
             ordered
                 .into_iter()
                 .map(|(k, v)| {
-                    Ok(crate::preserves_rail::record("entry", vec![
-                        crate::preserves_rail::string(k),
-                        project(v, depth + 1, remaining)?,
-                    ]))
+                    Ok(crate::codec::record("entry", vec![crate::codec::string(k), project(v, depth + 1, remaining)?]))
                 })
                 .collect::<Result<Vec<_>, String>>()?
         }
     };
-    Ok(crate::preserves_rail::record("map", fields))
+    Ok(crate::codec::record("map", fields))
 }
 
 /// Producer-owned identity protocol, distinct from Molten canonical receipt references.

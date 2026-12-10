@@ -31,7 +31,7 @@ pub enum Input<'a> {
 }
 
 impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
-    pub fn preview(&self, input: Input<'_>, logical_tick: u64) -> crate::error::Result<super::OperationRequest> {
+    pub fn preview(&self, input: Input<'_>, logical_tick: u64) -> crate::failures::Result<super::OperationRequest> {
         let (operation, subject, input_ref) = match input {
             Input::Install(declaration) => {
                 ("install", declaration.group_id.as_str(), super::codec::declaration_ref(declaration)?)
@@ -60,8 +60,8 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         subject: &str,
         input_ref: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<super::OperationRequest> {
-        crate::preserves_rail::ContentRef::parse(input_ref)?;
+    ) -> crate::failures::Result<super::OperationRequest> {
+        crate::codec::ContentRef::parse(input_ref)?;
         Ok(super::OperationRequest {
             operation: operation.to_string(),
             subject: subject.to_string(),
@@ -76,7 +76,7 @@ impl<A: super::AuthorityPort, R: super::RuntimePort> super::Host<A, R> {
         &self,
         member: &str,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let group = self.member_group(member)?;
         self.available_group(&group, logical_tick)?;
         let actual = self.runtime.instance(member)?;

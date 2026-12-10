@@ -32,11 +32,11 @@ mod bounded {
     }
 }
 
-fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-fn choice<T: Copy>(text: &str, choices: &[T], name: impl Fn(T) -> &'static str) -> crate::error::Result<T> {
+fn choice<T: Copy>(text: &str, choices: &[T], name: impl Fn(T) -> &'static str) -> crate::failures::Result<T> {
     molten_reliability_model_core::mechanism::choice(text, choices, name).map_err(|issue| invalid(issue.to_string()))
 }
 
@@ -44,7 +44,7 @@ fn choices<T: Copy>(
     texts: Vec<String>,
     values: &[T],
     name: impl Fn(T) -> &'static str,
-) -> crate::error::Result<Vec<T>> {
+) -> crate::failures::Result<Vec<T>> {
     molten_reliability_model_core::mechanism::choices(texts, values, name).map_err(|issue| invalid(issue.to_string()))
 }
 

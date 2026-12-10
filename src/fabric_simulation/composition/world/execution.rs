@@ -32,7 +32,7 @@ pub(super) fn next_readiness_tick(
 pub(super) fn execute_port_choice(
     router: &mut DeterministicPortRouter,
     transition: &SimulationSchedulerTransition,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let selected = &transition.record.selected;
     match selected.kind {
         SchedulerChoiceKind::StorageCompletion => {
@@ -42,9 +42,9 @@ pub(super) fn execute_port_choice(
                 .iter()
                 .find(|operation| storage_completion_choice_id(&operation.operation_id) == selected.choice_id)
                 .cloned()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("selected storage completion disappeared"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("selected storage completion disappeared"))?;
             router.complete_storage_head(&operation.operation_id).map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("reference storage completion denied: {error:?}"))
+                crate::failures::Failure::invalid_harness(format!("reference storage completion denied: {error:?}"))
             })
         }
         SchedulerChoiceKind::MessageDelivery => {
@@ -54,12 +54,12 @@ pub(super) fn execute_port_choice(
                 .iter()
                 .find(|transmission| message_delivery_choice_id(&transmission.transmission_id) == selected.choice_id)
                 .cloned()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("selected transport delivery disappeared"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("selected transport delivery disappeared"))?;
             router.deliver_transmission(&transmission.transmission_id).map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("reference transport delivery denied: {error:?}"))
+                crate::failures::Failure::invalid_harness(format!("reference transport delivery denied: {error:?}"))
             })
         }
-        other => Err(crate::error::Failure::invalid_harness(format!(
+        other => Err(crate::failures::Failure::invalid_harness(format!(
             "reference runner cannot execute scheduler choice kind {}",
             other.as_str()
         ))),
@@ -79,7 +79,7 @@ pub(super) struct FinishedReferenceHosts {
 pub(super) fn finish_reference_hosts(
     prepared: &mut PreparedReferenceWorld,
     scheduler: &SimulationSchedulerState,
-) -> crate::error::Result<FinishedReferenceHosts> {
+) -> crate::failures::Result<FinishedReferenceHosts> {
     let host_count = prepared.hosts.len();
     let mut final_state_refs = Vec::with_capacity(host_count);
     let mut host_evidence_refs = Vec::new();
@@ -89,7 +89,7 @@ pub(super) fn finish_reference_hosts(
         host.shutdown(scheduler.virtual_tick)?;
         final_state_refs.push(reference_state_ref(host.executor().state()));
         if service_states.len() >= host_count {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "reference world reports at most one durable service state per host",
             ));
         }
@@ -113,17 +113,19 @@ pub(super) fn reference_resource_units(
     prepared: &PreparedReferenceWorld,
     router: &DeterministicPortRouter,
     choice_count: usize,
-) -> crate::error::Result<u64> {
+) -> crate::failures::Result<u64> {
     let choice_resource_units = u64::try_from(choice_count)
-        .map_err(|_| crate::error::Failure::invalid_harness("reference choice resource count overflow"))?
+        .map_err(|_| crate::failures::Failure::invalid_harness("reference choice resource count overflow"))?
         .checked_mul(RUN_RESOURCE_INCREMENT)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference choice resource multiplication overflow"))?;
+        .ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("reference choice resource multiplication overflow")
+        })?;
     let resource_units = router
         .resource_units()
         .checked_add(choice_resource_units)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference run resource count overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("reference run resource count overflow"))?;
     if resource_units > prepared.world.admitted.manifest.bounds.max_resource_units {
-        return Err(crate::error::Failure::invalid_harness("reference run exceeded its resource envelope"));
+        return Err(crate::failures::Failure::invalid_harness("reference run exceeded its resource envelope"));
     }
     Ok(resource_units)
 }
@@ -140,7 +142,7 @@ pub(super) fn execute_workload_step(
     context: &mut WorkloadStepContext<'_>,
     step: &SimulationWorkloadStep,
     transition: &SimulationSchedulerTransition,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let WorkloadStepContext {
         prepared,
         router,
@@ -152,41 +154,39 @@ pub(super) fn execute_workload_step(
     let host = prepared
         .hosts
         .get_mut(&step.node_id)
-        .ok_or_else(|| crate::error::Failure::invalid_harness(format!("missing reference host {}", step.node_id)))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("missing reference host {}", step.node_id)))?;
     let (receipt, outcome) =
         match host.dispatch_request(&step.request_ref, REFERENCE_REQUEST_BYTES, transition.next.virtual_tick)? {
             crate::system_extension::DispatchResult::Executed { receipt, outcome, .. } => (receipt, outcome),
             other => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "reference request did not execute through the system-extension host: {other:?}"
                 )));
             }
         };
     let completions = host.route_approved_effects(&receipt, &mut **router)?;
     if completions.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "reference request did not cross a deterministic fabric port",
         ));
     }
-    let semantic_output_ref =
-        outcome.output_refs.first().cloned().ok_or_else(|| {
-            crate::error::Failure::invalid_harness("reference callback returned no decision output ref")
-        })?;
+    let semantic_output_ref = outcome.output_refs.first().cloned().ok_or_else(|| {
+        crate::failures::Failure::invalid_harness("reference callback returned no decision output ref")
+    })?;
     let reference_transition = host.executor().last_transition().ok_or_else(|| {
-        crate::error::Failure::invalid_harness("reference executor did not retain its pure transition")
+        crate::failures::Failure::invalid_harness("reference executor did not retain its pure transition")
     })?;
     let state_ref = outcome
         .state_ref
         .clone()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference callback returned no state ref"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("reference callback returned no state ref"))?;
     history_material.push_str(&state_ref);
     history_material.push_str(&transition.record.selected.choice_id);
     let history_ref = blake3_ref(history_material.as_bytes());
-    let port_event_ref = router
-        .events()
-        .last()
-        .map(|event| event.event_ref.clone())
-        .ok_or_else(|| crate::error::Failure::invalid_harness("reference route emitted no canonical port event"))?;
+    let port_event_ref =
+        router.events().last().map(|event| event.event_ref.clone()).ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("reference route emitted no canonical port event")
+        })?;
     let projection_ref = trace.record_step(&StepProjection {
         step,
         choice: &transition.record.selected,
@@ -208,7 +208,7 @@ pub(super) fn execute_workload_step(
 pub(super) fn rebuild_hosts_from_image(
     prepared: &mut PreparedReferenceWorld,
     image: &SimulatedDurableImage,
-) -> crate::error::Result<std::collections::BTreeMap<String, u64>> {
+) -> crate::failures::Result<std::collections::BTreeMap<String, u64>> {
     let node_ids = prepared.hosts.keys().cloned().collect::<Vec<_>>();
     let mut replayed = Vec::with_capacity(node_ids.len());
     for node_id in node_ids {
@@ -227,7 +227,7 @@ pub(super) fn rebuild_hosts_from_image(
                 continue;
             };
             let transition = apply_reference_operation(&state, operation).map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("durable image replay denied: {error:?}"))
+                crate::failures::Failure::invalid_harness(format!("durable image replay denied: {error:?}"))
             })?;
             if transition.decision == ReferenceTransitionDecision::Applied {
                 applied = applied.saturating_add(1);
@@ -248,7 +248,7 @@ pub(super) fn rebuild_hosts_from_image(
     Ok(replayed.into_iter().collect())
 }
 
-pub(super) fn reference_contract_differential(world: &SimulatedWorld) -> crate::error::Result<Differential> {
+pub(super) fn reference_contract_differential(world: &SimulatedWorld) -> crate::failures::Result<Differential> {
     let simulation_profile_ref = blake3_ref(FABRIC_SIMULATION_PROFILE_ID.as_bytes());
     let live_profile_ref = blake3_ref(b"reviewed-live-port-contract-profile-v1");
     let shared_contract_ref = blake3_ref(b"fabric-port-command-event-contract-set-v1");

@@ -16,22 +16,22 @@ pub(super) struct Verifier<'a> {
 }
 
 impl super::store::Store for Verifier<'_> {
-    fn open(&self, output: &std::path::Path) -> crate::error::Result<cap_std::fs::Dir> {
+    fn open(&self, output: &std::path::Path) -> crate::failures::Result<cap_std::fs::Dir> {
         super::validate_output_path(output)?;
-        cap_std::fs::Dir::open_ambient_dir(output, cap_std::ambient_authority()).map_err(crate::error::Failure::from)
+        cap_std::fs::Dir::open_ambient_dir(output, cap_std::ambient_authority()).map_err(crate::failures::Failure::from)
     }
 
     /// `nix store verify` is the cryptographic check: it verifies each signature in the client
     /// against the client's `trusted-public-keys`, the one selected key. A non-trusted daemon
     /// user's override is ignored by the daemon, which plays no part in the check.
-    fn authenticate(&self, output: &std::path::Path) -> crate::error::Result<Vec<String>> {
+    fn authenticate(&self, output: &std::path::Path) -> crate::failures::Result<Vec<String>> {
         let bytes = self.run(&["path-info", "--json", "--recursive"], output)?;
         let closure = authenticated_closure(&bytes, output, self.public_key)?;
         self.run(&["store", "verify", "--sigs-needed", "1"], output)?;
         Ok(closure)
     }
 
-    fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::error::Result<Vec<String>> {
+    fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::failures::Result<Vec<String>> {
         let arguments = ["hash", "path", "--type", "blake3", "--format", "base16"];
         let bytes = run_paths(self, &arguments, paths, paths.len() * HASH_LINE_BYTES, VERIFY_TIMEOUT_MS)?;
         let text = std::str::from_utf8(&bytes)
@@ -44,7 +44,7 @@ impl super::store::Store for Verifier<'_> {
             .collect())
     }
 
-    fn rebuild(&self, derivation: &str) -> crate::error::Result<()> {
+    fn rebuild(&self, derivation: &str) -> crate::failures::Result<()> {
         let installable = std::path::PathBuf::from(format!("{derivation}^*"));
         let arguments = ["build", "--rebuild", "--no-link"];
         run_paths(self, &arguments, &[installable], REBUILD_STDOUT_BYTES, REBUILD_TIMEOUT_MS).map(drop)
@@ -52,7 +52,7 @@ impl super::store::Store for Verifier<'_> {
 }
 
 impl Verifier<'_> {
-    pub(super) fn run(&self, arguments: &[&str], output: &std::path::Path) -> crate::error::Result<Vec<u8>> {
+    pub(super) fn run(&self, arguments: &[&str], output: &std::path::Path) -> crate::failures::Result<Vec<u8>> {
         let stdout = molten_core::startup_binding::closure::MAX_PATHS
             * molten_core::startup_binding::closure::MAX_PATH_JSON_BYTES
             + PATH_INFO_SLACK_BYTES;
@@ -67,7 +67,7 @@ pub(super) fn authenticated_closure(
     bytes: &[u8],
     output: &std::path::Path,
     public_key: &str,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let info: serde_json::Map<String, serde_json::Value> =
         serde_json::from_slice(bytes).map_err(|error| super::invalid(format!("source path-info: {error}")))?;
     let row = info
@@ -99,7 +99,7 @@ fn run_paths(
     paths: &[std::path::PathBuf],
     stdout_max_bytes: usize,
     timeout_ms: u64,
-) -> crate::error::Result<Vec<u8>> {
+) -> crate::failures::Result<Vec<u8>> {
     let policy = bounded_exec::OutcomePolicy::new(vec![0], true, true)
         .map_err(|error| super::invalid(format!("source verifier policy: {error:?}")))?;
     let mut args: Vec<std::ffi::OsString> = vec![

@@ -1,22 +1,22 @@
-pub(super) fn local_ref(kind: &str, label: &str) -> molten::error::Result<String> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("artifact-cli-ref", vec![
-        molten::preserves_rail::string(kind),
-        molten::preserves_rail::string(label),
+pub(super) fn local_ref(kind: &str, label: &str) -> molten::failures::Result<String> {
+    molten::codec::canonical_hash(&molten::codec::record("artifact-cli-ref", vec![
+        molten::codec::string(kind),
+        molten::codec::string(label),
     ]))
 }
 
-pub(super) fn read_preserves_file(path: &std::path::Path) -> molten::error::Result<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::error::Failure::from)?;
-    molten::preserves_rail::parse_text(&text)
+pub(super) fn read_preserves_file(path: &std::path::Path) -> molten::failures::Result<preserves::IOValue> {
+    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
+    molten::codec::parse_text(&text)
 }
 
 pub(super) fn emit_named_receipt(
     path: Option<&std::path::PathBuf>,
     label: &str,
     receipt: &preserves::IOValue,
-) -> molten::error::Result<()> {
-    let receipt_text = molten::preserves_rail::to_text(receipt)?;
-    let receipt_ref = molten::preserves_rail::canonical_hash(receipt)?;
+) -> molten::failures::Result<()> {
+    let receipt_text = molten::codec::to_text(receipt)?;
+    let receipt_ref = molten::codec::canonical_hash(receipt)?;
     if let Some(path) = path {
         write_file(path, &receipt_text)?;
         println!("{label} {receipt_ref} written to {}", path.display());
@@ -27,9 +27,9 @@ pub(super) fn emit_named_receipt(
     Ok(())
 }
 
-pub(super) fn write_file(path: &std::path::Path, contents: &str) -> molten::error::Result<()> {
+pub(super) fn write_file(path: &std::path::Path, contents: &str) -> molten::failures::Result<()> {
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
     }
-    std::fs::write(path, contents).map_err(molten::error::Failure::from)
+    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
 }

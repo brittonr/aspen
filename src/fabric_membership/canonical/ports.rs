@@ -4,7 +4,7 @@ impl ExtensionPlacementContext {
     pub fn from_host<E: SystemExtensionExecutor>(
         host: &crate::system_extension::Dispatcher<E>,
         profile: &Profile,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let mut bound_ports = Vec::with_capacity(MEMBERSHIP_PORT_COUNT);
         for port_id in port_ids() {
             let key = crate::fabric::FabricPortKey {
@@ -13,7 +13,7 @@ impl ExtensionPlacementContext {
             };
             if let Some(binding) = host.manifest().binding_for(&key) {
                 if binding.binding.implementation_profile != profile.profile.profile_id {
-                    return Err(crate::error::Failure::invalid_harness(format!(
+                    return Err(crate::failures::Failure::invalid_harness(format!(
                         "system-extension membership profile {} does not match {}",
                         binding.binding.implementation_profile, profile.profile.profile_id
                     )));
@@ -22,7 +22,7 @@ impl ExtensionPlacementContext {
             }
         }
         if bound_ports.is_empty() {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "system extension has no admitted membership or placement fabric port binding",
             ));
         }
@@ -57,17 +57,17 @@ impl ExtensionPlacementContext {
         view: &View,
         service_id: &str,
         generation: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.admit_scope(profile, FABRIC_PLACEMENT_PORT_ID, service_id, generation)?;
         if view.admitted.profile.profile_ref != self.source_profile_ref {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "placement view uses a substituted membership source profile",
             ));
         }
         Ok(())
     }
 
-    pub fn admit_assignment(&self, profile: &Profile, assignment: &RoleAssignment) -> crate::error::Result<()> {
+    pub fn admit_assignment(&self, profile: &Profile, assignment: &RoleAssignment) -> crate::failures::Result<()> {
         self.admit_scope(profile, FABRIC_ASSIGNMENT_PORT_ID, &assignment.service_id, assignment.service_generation)?;
         let issues = validate_assignment(assignment);
         if !issues.is_empty() {
@@ -82,20 +82,20 @@ impl ExtensionPlacementContext {
         port_id: &str,
         service_id: &str,
         generation: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         if self.profile_id != profile.profile.profile_id {
-            return Err(crate::error::Failure::invalid_harness("membership profile substitution denied"));
+            return Err(crate::failures::Failure::invalid_harness("membership profile substitution denied"));
         }
         if !self.bound_ports.iter().any(|bound| bound == port_id) {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "membership or placement port {port_id} is not bound to the system extension"
             )));
         }
         if self.service_id != service_id {
-            return Err(crate::error::Failure::invalid_harness("membership service identity mismatch"));
+            return Err(crate::failures::Failure::invalid_harness("membership service identity mismatch"));
         }
         if self.generation != generation {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "membership or placement operation uses a stale service generation",
             ));
         }
@@ -243,10 +243,10 @@ pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preser
         .required_labels
         .iter()
         .map(|constraint| {
-            crate::preserves_rail::record("fabric-required-label-v1", vec![
-                crate::preserves_rail::string(&constraint.key),
+            crate::codec::record("fabric-required-label-v1", vec![
+                crate::codec::string(&constraint.key),
                 optional_string(constraint.value.as_deref()),
-                crate::preserves_rail::string(constraint.minimum_authority.as_str()),
+                crate::codec::string(constraint.minimum_authority.as_str()),
             ])
         })
         .collect();
@@ -254,29 +254,29 @@ pub(super) fn role_requirements_value(requirements: &RoleRequirements) -> preser
         .preferred_labels
         .iter()
         .map(|preference| {
-            crate::preserves_rail::record("fabric-preferred-label-v1", vec![
-                crate::preserves_rail::string(&preference.key),
-                crate::preserves_rail::string(&preference.value),
-                crate::preserves_rail::string(preference.minimum_authority.as_str()),
-                crate::preserves_rail::u64_value(u64::from(preference.weight)),
+            crate::codec::record("fabric-preferred-label-v1", vec![
+                crate::codec::string(&preference.key),
+                crate::codec::string(&preference.value),
+                crate::codec::string(preference.minimum_authority.as_str()),
+                crate::codec::u64_value(u64::from(preference.weight)),
             ])
         })
         .collect();
-    crate::preserves_rail::record("fabric-role-requirements-v1", vec![
-        field("extension-id", crate::preserves_rail::string(&requirements.extension_id)),
-        field("service-id", crate::preserves_rail::string(&requirements.service_id)),
-        field("role-kind", crate::preserves_rail::string(&requirements.role_kind)),
-        field("replica-count", crate::preserves_rail::u64_value(u64::from(requirements.replica_count))),
+    crate::codec::record("fabric-role-requirements-v1", vec![
+        field("extension-id", crate::codec::string(&requirements.extension_id)),
+        field("service-id", crate::codec::string(&requirements.service_id)),
+        field("role-kind", crate::codec::string(&requirements.role_kind)),
+        field("replica-count", crate::codec::u64_value(u64::from(requirements.replica_count))),
         field("per-replica", resource_value(requirements.per_replica)),
         field("required-features", strings_value(requirements.required_features.iter().map(String::as_str))),
-        field("required-labels", crate::preserves_rail::sequence(required_labels)),
-        field("preferred-labels", crate::preserves_rail::sequence(preferred_labels)),
+        field("required-labels", crate::codec::sequence(required_labels)),
+        field("preferred-labels", crate::codec::sequence(preferred_labels)),
         field(
             "anti-affinity-label-keys",
             strings_value(requirements.anti_affinity_label_keys.iter().map(String::as_str)),
         ),
-        field("distinct-nodes", crate::preserves_rail::bool_value(requirements.distinct_nodes)),
-        field("avoid-suspected", crate::preserves_rail::bool_value(requirements.avoid_suspected)),
-        field("allow-degraded", crate::preserves_rail::bool_value(requirements.allow_degraded)),
+        field("distinct-nodes", crate::codec::bool_value(requirements.distinct_nodes)),
+        field("avoid-suspected", crate::codec::bool_value(requirements.avoid_suspected)),
+        field("allow-degraded", crate::codec::bool_value(requirements.allow_degraded)),
     ])
 }

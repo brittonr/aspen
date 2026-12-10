@@ -2,7 +2,7 @@ use super::*;
 
 pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
     record("octet-gate-policy-v1", vec![
-        string(crate::preserves_rail::OCTET_GATE_POLICY_SCHEMA),
+        string(crate::codec::OCTET_GATE_POLICY_SCHEMA),
         record("profile", vec![string(&input.profile)]),
         record("command", vec![sequence(vec![
             string("cargo"),
@@ -78,7 +78,7 @@ pub(super) struct OctetSourceGateValidationValueInput<'a> {
 
 pub(super) fn octet_source_gate_validation_value(input: OctetSourceGateValidationValueInput<'_>) -> IoValue {
     record("octet-source-gate-validation-v1", vec![
-        string(crate::preserves_rail::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
+        string(crate::codec::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("requirement", vec![string(input.requirement_ref)]),
         record("gate-receipt", vec![optional_ref(input.gate_receipt_ref)]),
@@ -219,7 +219,7 @@ pub(super) fn octet_artifact_ledger_receipt_value(
     checks: &[Check],
 ) -> IoValue {
     record("octet-artifact-ledger-receipt-v1", vec![
-        string(crate::preserves_rail::OCTET_ARTIFACT_LEDGER_RECEIPT_SCHEMA),
+        string(crate::codec::OCTET_ARTIFACT_LEDGER_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
         record("artifacts-dir", vec![string(artifacts_dir)]),
         record("imported", vec![sequence(imported_refs.iter().map(string).collect())]),

@@ -9,7 +9,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
     /// shutdown that cancels a poll mid-session retires that one session, and counts and logs it.
     // r[impl molten.consensus.long_running_service_bounds]
     // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
-    pub fn spawn_source(source: S, config: ReplicaIngressConfig) -> crate::error::Result<Self> {
+    pub fn spawn_source(source: S, config: ReplicaIngressConfig) -> crate::failures::Result<Self> {
         validate_ingress_config(&config)?;
         let (event_sender, events) = tokio::sync::mpsc::channel(config.event_capacity);
         let (cancel, mut cancellation) = tokio::sync::oneshot::channel();
@@ -48,7 +48,7 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
                         tokio::select! {
                             _ = &mut cancellation => return Ok(source),
                             sent = event_sender.send(event) => {
-                                sent.map_err(|_| crate::error::Failure::invalid_harness("live Raft ingress consumer closed"))?;
+                                sent.map_err(|_| crate::failures::Failure::invalid_harness("live Raft ingress consumer closed"))?;
                             }
                         }
                         // A pending read or queue admission may have crossed the refill boundary.
@@ -85,11 +85,10 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         })
     }
 
-    pub async fn next(&mut self) -> crate::error::Result<S::Frame> {
-        self.events
-            .recv()
-            .await
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft ingress pump terminated before delivery"))
+    pub async fn next(&mut self) -> crate::failures::Result<S::Frame> {
+        self.events.recv().await.ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("live Raft ingress pump terminated before delivery")
+        })
     }
 
     /// The next delivered frame if one is already queued, without waiting.
@@ -115,29 +114,28 @@ impl<S: ReplicaFrameSource> ReplicaIngressPump<S> {
         self.abandoned_sessions.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    pub async fn shutdown(self) -> crate::error::Result<S> {
+    pub async fn shutdown(self) -> crate::failures::Result<S> {
         self.shutdown_counting_abandoned().await.0
     }
 
     /// Stop ingress and return the source with `abandoned_sessions`, read once the task has ended
     /// so the count is exact even when the shutdown itself failed.
-    pub async fn shutdown_counting_abandoned(mut self) -> (crate::error::Result<S>, u64) {
+    pub async fn shutdown_counting_abandoned(mut self) -> (crate::failures::Result<S>, u64) {
         let source = self.stop().await;
         (source, self.abandoned_sessions())
     }
 
-    async fn stop(&mut self) -> crate::error::Result<S> {
-        let cancel = self
-            .cancel
-            .take()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft ingress cancellation handle is absent"))?;
+    async fn stop(&mut self) -> crate::failures::Result<S> {
+        let cancel = self.cancel.take().ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("live Raft ingress cancellation handle is absent")
+        })?;
         let _cancel_result = cancel.send(());
         let task = self
             .task
             .take()
-            .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft ingress task handle is absent"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft ingress task handle is absent"))?;
         task.await.map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("live Raft ingress task failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("live Raft ingress task failed: {error}"))
         })?
     }
 }
@@ -148,7 +146,7 @@ fn retire_abandoned<S: ReplicaFrameSource>(
     source: &mut S,
     abandoned: &std::sync::atomic::AtomicU64,
     session_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let retired = source.retire_abandoned_sessions()?;
     if retired == 0 {
         return Ok(());

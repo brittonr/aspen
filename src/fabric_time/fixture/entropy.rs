@@ -11,7 +11,7 @@ pub(in super::super) const DETERMINISTIC_ENTROPY_DRAWS: [EntropyRequest; 2] = [
 /// The fixture's admitted deterministic entropy stream request and the evidence its draws record.
 pub(in super::super) fn deterministic_entropy_events(
     profile: &Profile,
-) -> crate::error::Result<(EntropyStreamRequest, Vec<Event>)> {
+) -> crate::failures::Result<(EntropyStreamRequest, Vec<Event>)> {
     let request = entropy_stream_request(
         &profile.profile,
         "simulation-stream",
@@ -36,7 +36,7 @@ pub(super) fn run_deterministic_entropy_scenario(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let (stream, recorded) = deterministic_entropy_events(profile)?;
     replay_fixture_entropy(profile, FixtureEntropyInput {
         stream,
@@ -54,7 +54,7 @@ pub(super) fn run_deterministic_entropy_scenario(
 pub(super) fn run_production_entropy_scenario(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let stream = open_entropy_stream(
         &profile.profile,
         FIXTURE_GENERATION,
@@ -79,7 +79,7 @@ pub(super) fn run_deadline_lease_scenario(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let target = virtual_value(&profile.profile, DEADLINE_TARGET);
     let deadline = Deadline {
         profile_ref: profile.profile.profile_ref.clone(),
@@ -144,7 +144,7 @@ pub(in super::super) fn retry_events(
     attempt: u64,
     policy: RetryPolicy,
     jitter: Option<u64>,
-) -> crate::error::Result<[Event; RETRY_EVENT_COUNT]> {
+) -> crate::failures::Result<[Event; RETRY_EVENT_COUNT]> {
     let retry = plan_retry(&profile.profile, RetryInput {
         active_generation: FIXTURE_GENERATION,
         subject_id: "fixture-retry",
@@ -179,11 +179,11 @@ pub(super) fn run_clock_partition_faults(
     clock: &mut VirtualClockAdapter,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let previous = clock.observe_wall()?;
     let backward = Fault::BackwardWallJump { ticks: WALL_JUMP_FAULT };
     if !apply_clock_fault(clock, &backward)? {
-        return Err(crate::error::Failure::invalid_harness("backward clock fault was not applied"));
+        return Err(crate::failures::Failure::invalid_harness("backward clock fault was not applied"));
     }
     clock.advance(1)?;
     let observed = clock.observe_wall()?;
@@ -213,17 +213,17 @@ pub(super) fn run_partition_fault(
     clock: &mut VirtualClockAdapter,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let partition_until = clock
         .now_ticks()?
         .checked_add(TIMER_PERIOD)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("partition deadline overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("partition deadline overflow"))?;
     let partition = Fault::PartitionWindow {
         until_ticks: partition_until,
     };
     let partition_deadline_ticks = partition_until
         .checked_add(TIMER_PERIOD)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("partition-coupled deadline overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("partition-coupled deadline overflow"))?;
     let partition_decision = evaluate_deadline_with_fault(
         &profile.profile,
         FIXTURE_GENERATION,
@@ -238,7 +238,7 @@ pub(super) fn run_partition_fault(
         Some(&partition),
     )?;
     if !matches!(partition_decision, FaultedDeadlineDecision::PartitionIndeterminate { .. }) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "partition fault did not make the coupled deadline indeterminate",
         ));
     }

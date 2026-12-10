@@ -47,48 +47,48 @@ fn classify_delivery(terminal: DirectStreamTerminal, progress: &Progress) -> Del
 pub(super) fn build(input: Input<'_>) -> crate::fabric::FabricPortResult<Evidence> {
     let progress = input.progress;
     let delivery = classify_delivery(input.terminal, progress);
-    let value = crate::preserves_rail::record("fabric-direct-stream-evidence-v1", vec![
-        crate::preserves_rail::string("molten.fabric.transport.direct-stream-evidence.v1"),
-        crate::preserves_rail::string(input.descriptor_ref),
-        crate::preserves_rail::string(&input.request.request_ref),
-        crate::preserves_rail::string(&input.request.operation_ref),
-        crate::preserves_rail::string(&input.request.resource_ref),
-        crate::preserves_rail::string(input.contract_ref),
-        crate::preserves_rail::string(input.actual_peer.unwrap_or("not-authenticated")),
-        crate::preserves_rail::string(&input.peer.peer_context_ref),
-        crate::preserves_rail::string(&input.peer.service_id),
-        crate::preserves_rail::string(&input.peer.alpn),
-        crate::preserves_rail::u64_value(input.peer.generation),
-        crate::preserves_rail::string(input.peer.remote_role.as_str()),
-        crate::preserves_rail::string(delivery.as_str()),
-        crate::preserves_rail::string(input.terminal.as_str()),
-        crate::preserves_rail::string(input.path.as_str()),
-        crate::preserves_rail::u64_value(progress.sent_bytes),
-        crate::preserves_rail::u64_value(progress.received_bytes),
-        crate::preserves_rail::u64_value(progress.sent_frames),
-        crate::preserves_rail::u64_value(progress.received_frames),
-        crate::preserves_rail::u64_value(progress.local_consumed_bytes),
-        crate::preserves_rail::u64_value(progress.acknowledged_bytes),
-        crate::preserves_rail::u64_value(input.duration_ms),
-        crate::preserves_rail::u64_value(0),
-        crate::preserves_rail::string(if input.is_reset {
+    let value = crate::codec::record("fabric-direct-stream-evidence-v1", vec![
+        crate::codec::string("molten.fabric.transport.direct-stream-evidence.v1"),
+        crate::codec::string(input.descriptor_ref),
+        crate::codec::string(&input.request.request_ref),
+        crate::codec::string(&input.request.operation_ref),
+        crate::codec::string(&input.request.resource_ref),
+        crate::codec::string(input.contract_ref),
+        crate::codec::string(input.actual_peer.unwrap_or("not-authenticated")),
+        crate::codec::string(&input.peer.peer_context_ref),
+        crate::codec::string(&input.peer.service_id),
+        crate::codec::string(&input.peer.alpn),
+        crate::codec::u64_value(input.peer.generation),
+        crate::codec::string(input.peer.remote_role.as_str()),
+        crate::codec::string(delivery.as_str()),
+        crate::codec::string(input.terminal.as_str()),
+        crate::codec::string(input.path.as_str()),
+        crate::codec::u64_value(progress.sent_bytes),
+        crate::codec::u64_value(progress.received_bytes),
+        crate::codec::u64_value(progress.sent_frames),
+        crate::codec::u64_value(progress.received_frames),
+        crate::codec::u64_value(progress.local_consumed_bytes),
+        crate::codec::u64_value(progress.acknowledged_bytes),
+        crate::codec::u64_value(input.duration_ms),
+        crate::codec::u64_value(0),
+        crate::codec::string(if input.is_reset {
             "reset-observed"
         } else {
             "no-reset-observed"
         }),
-        crate::preserves_rail::string(if input.is_cleanup {
+        crate::codec::string(if input.is_cleanup {
             "cleanup-observed"
         } else {
             "cleanup-unobserved"
         }),
-        crate::preserves_rail::string(progress.deny_code.unwrap_or("no-receive-denial")),
-        crate::preserves_rail::string(progress.authority_ref.as_deref().unwrap_or("no-operation-authority")),
-        crate::preserves_rail::string("no-relay-or-discovery-fallback"),
-        crate::preserves_rail::string("not-two-host-qualification"),
-        crate::preserves_rail::string("not-kiln-or-vm-migration-qualification"),
-        crate::preserves_rail::string("transport-ack-not-durable-publication-or-resume-authority"),
+        crate::codec::string(progress.deny_code.unwrap_or("no-receive-denial")),
+        crate::codec::string(progress.authority_ref.as_deref().unwrap_or("no-operation-authority")),
+        crate::codec::string("no-relay-or-discovery-fallback"),
+        crate::codec::string("not-two-host-qualification"),
+        crate::codec::string("not-kiln-or-vm-migration-qualification"),
+        crate::codec::string("transport-ack-not-durable-publication-or-resume-authority"),
     ]);
-    let evidence_ref = crate::preserves_rail::canonical_hash(&value).map_err(port_error)?;
+    let evidence_ref = crate::codec::canonical_hash(&value).map_err(port_error)?;
     Ok(Evidence {
         delivery,
         terminal: input.terminal,
@@ -112,37 +112,37 @@ pub(super) fn contract_ref(
     protocol: &ProtocolDescriptor,
     bounds: &DirectStreamBounds,
 ) -> crate::fabric::FabricPortResult<String> {
-    let value = crate::preserves_rail::record("fabric-direct-stream-contract-v1", vec![
-        crate::preserves_rail::string(&profile.profile_ref),
-        crate::preserves_rail::string(&protocol.protocol_id),
-        crate::preserves_rail::string(&protocol.version),
-        crate::preserves_rail::string(&protocol.alpn),
-        crate::preserves_rail::string(&protocol.service_id),
-        crate::preserves_rail::u64_value(protocol.generation),
-        crate::preserves_rail::u64_value(bounds.max_connections),
-        crate::preserves_rail::u64_value(bounds.max_frame_bytes),
-        crate::preserves_rail::u64_value(bounds.max_total_bytes),
-        crate::preserves_rail::u64_value(bounds.max_frames),
-        crate::preserves_rail::u64_value(bounds.max_buffered_bytes),
-        crate::preserves_rail::u64_value(bounds.idle_timeout_ms),
-        crate::preserves_rail::u64_value(bounds.total_timeout_ms),
-        crate::preserves_rail::u64_value(bounds.cleanup_timeout_ms),
+    let value = crate::codec::record("fabric-direct-stream-contract-v1", vec![
+        crate::codec::string(&profile.profile_ref),
+        crate::codec::string(&protocol.protocol_id),
+        crate::codec::string(&protocol.version),
+        crate::codec::string(&protocol.alpn),
+        crate::codec::string(&protocol.service_id),
+        crate::codec::u64_value(protocol.generation),
+        crate::codec::u64_value(bounds.max_connections),
+        crate::codec::u64_value(bounds.max_frame_bytes),
+        crate::codec::u64_value(bounds.max_total_bytes),
+        crate::codec::u64_value(bounds.max_frames),
+        crate::codec::u64_value(bounds.max_buffered_bytes),
+        crate::codec::u64_value(bounds.idle_timeout_ms),
+        crate::codec::u64_value(bounds.total_timeout_ms),
+        crate::codec::u64_value(bounds.cleanup_timeout_ms),
     ]);
-    crate::preserves_rail::canonical_hash(&value).map_err(port_error)
+    crate::codec::canonical_hash(&value).map_err(port_error)
 }
 
 pub(super) fn operation_binding(
     request: &DirectStreamRequest,
     contract: &str,
 ) -> crate::fabric::FabricPortResult<[u8; 32]> {
-    let value = crate::preserves_rail::record("fabric-direct-stream-operation-v1", vec![
-        crate::preserves_rail::string(&request.request_ref),
-        crate::preserves_rail::string(&request.operation_ref),
-        crate::preserves_rail::string(&request.resource_ref),
-        crate::preserves_rail::u64_value(request.generation),
-        crate::preserves_rail::string(contract),
+    let value = crate::codec::record("fabric-direct-stream-operation-v1", vec![
+        crate::codec::string(&request.request_ref),
+        crate::codec::string(&request.operation_ref),
+        crate::codec::string(&request.resource_ref),
+        crate::codec::u64_value(request.generation),
+        crate::codec::string(contract),
     ]);
-    let reference = crate::preserves_rail::canonical_hash(&value).map_err(port_error)?;
+    let reference = crate::codec::canonical_hash(&value).map_err(port_error)?;
     let digest = reference
         .strip_prefix("blake3:")
         .ok_or_else(|| crate::fabric::FabricPortError::malformed("operation identity prefix"))?;

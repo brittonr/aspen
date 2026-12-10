@@ -1,6 +1,6 @@
 //! Admit the complete deduplication window before opening service storage or transport.
 
-pub(super) fn admit_configuration(config: &super::decoder::Configuration) -> crate::error::Result<()> {
+pub(super) fn admit_configuration(config: &super::decoder::Configuration) -> crate::failures::Result<()> {
     let transport = config.transport.profile.clone().into_profile()?;
     let protocol = config.transport.protocol.clone().into_descriptor(&transport)?;
     admit(&config.replica.decode(), protocol.framing.max_frame_bytes)
@@ -9,7 +9,7 @@ pub(super) fn admit_configuration(config: &super::decoder::Configuration) -> cra
 pub(super) fn admit(
     profile: &crate::fabric_consistency::raft::ReplicaProfile,
     max_frame_bytes: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     crate::fabric_consistency::raft::validate_retention_bounds(profile)?;
     // Each canonical request reference alone occupies 71 bytes. Reject impossible windows before
     // allocating their projection; retention validation also caps the window at 4096 entries.
@@ -23,8 +23,8 @@ pub(super) fn admit(
     Ok(())
 }
 
-fn incompatible() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(
+fn incompatible() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(
         "complete registry snapshot retention window exceeds the admitted protocol frame bound",
     )
 }
@@ -33,7 +33,7 @@ fn incompatible() -> crate::error::Failure {
 // positions late in a long-running service, and the wire codec's maximum 256-byte node identifiers.
 // The actual InstallSnapshot encoder includes both the snapshot and its outer Raft envelope. The
 // transport's eight-byte length prefix is separate from its admitted payload-byte bound.
-fn largest_message(retention: u64) -> crate::error::Result<crate::fabric_consistency::raft::ReplicaMessage> {
+fn largest_message(retention: u64) -> crate::failures::Result<crate::fabric_consistency::raft::ReplicaMessage> {
     let reference = format!("blake3:{:064x}", 0);
     let mut snapshot = crate::fabric_consistency::raft::ReplicaSnapshot {
         snapshot_ref: String::new(),

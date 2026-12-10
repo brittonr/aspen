@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn remote_clearance_live_multihost_import_workflow_binds_explicit_send_receive_evidence() {

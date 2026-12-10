@@ -10,8 +10,8 @@ pub struct InitInput<'a> {
 pub struct ProfileInitInput<'a> {
     pub state_root: &'a std::path::Path,
     pub node_id: &'a str,
-    pub profile: &'a crate::node_profile_config::Checked,
-    pub overrides: &'a crate::node_profile_config::Overrides,
+    pub profile: &'a crate::node_profile_config_core::Checked,
+    pub overrides: &'a crate::node_profile_config_core::Overrides,
 }
 
 #[derive(Debug, Clone, Copy)]

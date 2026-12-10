@@ -27,9 +27,9 @@ pub fn policy_ref(policy_json: &str) -> super::Result<String> {
     {
         return Err(super::super::invalid("component host policy exceeds the byte ceiling"));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("component-host-policy-v1", vec![
-        crate::preserves_rail::string(policy_json),
-    ]))
+    crate::codec::canonical_hash(&crate::codec::record("component-host-policy-v1", vec![crate::codec::string(
+        policy_json,
+    )]))
     .map_err(super::super::convert)
 }
 
@@ -42,20 +42,19 @@ pub fn credential_ref(compact_token: &str, trusted_issuer: &str, expected_holder
     {
         return Err(super::super::invalid("component host credential or identity exceeds its ceiling"));
     }
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("component-host-authority-v1", vec![
-        crate::preserves_rail::string("onix-compact-ed25519-v1"),
-        crate::preserves_rail::string(trusted_issuer),
-        crate::preserves_rail::string(expected_holder),
-        crate::preserves_rail::string(compact_token),
+    crate::codec::canonical_hash(&crate::codec::record("component-host-authority-v1", vec![
+        crate::codec::string("onix-compact-ed25519-v1"),
+        crate::codec::string(trusted_issuer),
+        crate::codec::string(expected_holder),
+        crate::codec::string(compact_token),
     ]))
     .map_err(super::super::convert)
 }
 
 pub fn blob_resource(request: &super::super::HostRequest) -> super::Result<String> {
-    let fields =
-        crate::preserves_rail::simple_record_fields(request.payload(), "blob-get", 1).map_err(super::super::convert)?;
-    let reference = crate::preserves_rail::required_content_ref(&fields[0], "component blob resource")
-        .map_err(super::super::convert)?;
+    let fields = crate::codec::simple_record_fields(request.payload(), "blob-get", 1).map_err(super::super::convert)?;
+    let reference =
+        crate::codec::required_content_ref(&fields[0], "component blob resource").map_err(super::super::convert)?;
     Ok(format!("{BLOB_RESOURCE_PREFIX}{reference}"))
 }
 
@@ -65,19 +64,19 @@ pub fn holder_binding(
     scope: &super::context::Scope,
 ) -> super::Result<basalt::ucan::OperationBinding> {
     super::context::validate_scope(scope)?;
-    let profile = crate::preserves_rail::record("component-host-operation-profile-v1", vec![
-        crate::preserves_rail::string(super::super::HOST_PROFILE_ID),
-        crate::preserves_rail::string(super::super::HOST_WIT_SOURCE_REF),
-        crate::preserves_rail::string(BLOB_CONTRACT),
-        crate::preserves_rail::string(BLOB_ABILITY),
-        crate::preserves_rail::string(BLOB_RESOURCE_PREFIX),
+    let profile = crate::codec::record("component-host-operation-profile-v1", vec![
+        crate::codec::string(super::super::HOST_PROFILE_ID),
+        crate::codec::string(super::super::HOST_WIT_SOURCE_REF),
+        crate::codec::string(BLOB_CONTRACT),
+        crate::codec::string(BLOB_ABILITY),
+        crate::codec::string(BLOB_RESOURCE_PREFIX),
     ]);
-    let binding = crate::preserves_rail::record("component-host-invocation-v1", vec![
+    let binding = crate::codec::record("component-host-invocation-v1", vec![
         super::context::scope_value(scope),
-        crate::preserves_rail::string(request.request_ref()),
+        crate::codec::string(request.request_ref()),
     ]);
-    let profile = crate::preserves_rail::canonical_bytes(&profile).map_err(super::super::convert)?;
-    let binding = crate::preserves_rail::canonical_bytes(&binding).map_err(super::super::convert)?;
+    let profile = crate::codec::canonical_bytes(&profile).map_err(super::super::convert)?;
+    let binding = crate::codec::canonical_bytes(&binding).map_err(super::super::convert)?;
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(*blake3::hash(&profile).as_bytes()),
         basalt::ucan::RequestBindingDigest::from_bytes(*blake3::hash(&binding).as_bytes()),
@@ -145,15 +144,12 @@ pub(super) fn admit(
     let authority_ref = credential_ref(input.credential.compact_token, input.trusted_issuer, input.expected_holder)?;
     let authorized = basalt::ucan::verify_holder_signed_invocation(&invocation, &token_context, &policy_context)
         .map_err(|_| denied("component host holder signature or replay admission denied"))?;
-    Ok(crate::preserves_rail::record("component-host-authorized-v1", vec![
-        crate::preserves_rail::string(request.request_ref()),
+    Ok(crate::codec::record("component-host-authorized-v1", vec![
+        crate::codec::string(request.request_ref()),
         super::context::scope_value(scope),
-        crate::preserves_rail::string(policy_ref),
-        crate::preserves_rail::string(authority_ref),
-        crate::preserves_rail::string(format!(
-            "blake3:{}",
-            blake3::Hash::from(*authorized.request_digest().as_bytes())
-        )),
+        crate::codec::string(policy_ref),
+        crate::codec::string(authority_ref),
+        crate::codec::string(format!("blake3:{}", blake3::Hash::from(*authorized.request_digest().as_bytes()))),
     ]))
 }
 

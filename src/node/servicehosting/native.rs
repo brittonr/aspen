@@ -20,7 +20,7 @@ where
 {
     pub fn new(
         services: std::collections::BTreeMap<String, crate::system_extension::Supervisor<P, J>>,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if services.len() > super::MAX_HOST_MEMBERS {
             return Err(super::invalid("native hosting member capacity exceeded"));
         }
@@ -40,16 +40,15 @@ where
     pub fn register_replacement(
         &mut self,
         replacement: crate::system_extension::Replacement<P>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         if self.replacements.len() >= super::MAX_HOST_MEMBERS {
             return Err(super::invalid("native hosting replacement capacity exceeded"));
         }
-        let reference =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("host-native-replacement-v1", vec![
-                crate::preserves_rail::string(replacement.admission.admitted.manifest_ref()),
-                crate::preserves_rail::string(&replacement.admission.executable.executable.executable_ref),
-                crate::preserves_rail::string(&replacement.admission.profile.profile.profile_ref),
-            ]))?;
+        let reference = crate::codec::canonical_hash(&crate::codec::record("host-native-replacement-v1", vec![
+            crate::codec::string(replacement.admission.admitted.manifest_ref()),
+            crate::codec::string(&replacement.admission.executable.executable.executable_ref),
+            crate::codec::string(&replacement.admission.profile.profile.profile_ref),
+        ]))?;
         if self.replacements.contains_key(&reference) {
             return Err(super::invalid("duplicate native replacement"));
         }
@@ -63,7 +62,7 @@ where
     P: crate::fabric_execution::ExecutionFabricPort,
     J: crate::system_extension::NativeHostJournal,
 {
-    fn instance(&self, member: &str) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    fn instance(&self, member: &str) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let service = self.services.get(member).ok_or_else(|| super::invalid("unknown native hosted member"))?;
         let current = service.instance().map_err(supervisor_error)?;
         let journal = service
@@ -87,7 +86,7 @@ where
         member: &str,
         action: &super::RuntimeAction,
         logical_tick: u64,
-    ) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    ) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let service = self.services.get_mut(member).ok_or_else(|| super::invalid("unknown native hosted member"))?;
         match action {
             super::RuntimeAction::Start => {
@@ -140,11 +139,11 @@ where
         member: &str,
         ingress: &crate::system_extension::NativeIngressEnvelope,
         logical_tick: u64,
-    ) -> crate::error::Result<super::RuntimeDelivery> {
+    ) -> crate::failures::Result<super::RuntimeDelivery> {
         self.deliver_routed(member, ingress, logical_tick)
     }
 
-    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::error::Result<preserves::IOValue> {
+    fn migration(&mut self, member: &str, migration_ref: &str) -> crate::failures::Result<preserves::IOValue> {
         let current = self.instance(member)?;
         if !current.evidence_refs.iter().any(|reference| reference == migration_ref) {
             return Err(super::invalid("migration receipt is absent from the native durable instance"));
@@ -160,14 +159,14 @@ where
             .map_err(|error| super::invalid(format!("native migration evidence unavailable: {error:?}")))?;
         crate::system_extension::admit_callback_value(&value, super::MAX_HOST_PAYLOAD_BYTES as u64)
             .map_err(|error| super::invalid(format!("native migration identity denied: {error:?}")))?;
-        let value = crate::preserves_rail::strict_canonical_decode(&value.bytes)?.value;
-        if crate::preserves_rail::canonical_hash(&value)? != migration_ref {
+        let value = crate::codec::strict_canonical_decode(&value.bytes)?.value;
+        if crate::codec::canonical_hash(&value)? != migration_ref {
             return Err(super::invalid("native migration receipt bytes do not match their reference"));
         }
-        let fields = crate::preserves_rail::simple_record_fields(&value, "system-extension-state-migration-v1", 11)?;
-        let target = crate::preserves_rail::value_to_iovalue(&fields[7]);
-        let target = crate::preserves_rail::simple_record_fields(&target, "target-schema", 1)?;
-        if crate::preserves_rail::required_string_field(&target[0], "target schema")?
+        let fields = crate::codec::simple_record_fields(&value, "system-extension-state-migration-v1", 11)?;
+        let target = crate::codec::value_to_iovalue(&fields[7]);
+        let target = crate::codec::simple_record_fields(&target, "target-schema", 1)?;
+        if crate::codec::required_string_field(&target[0], "target schema")?
             != service.host().manifest().manifest().state_schema
         {
             return Err(super::invalid("migration schema label differs from the executing admitted manifest"));
@@ -176,6 +175,6 @@ where
     }
 }
 
-fn supervisor_error(error: crate::system_extension::Failure) -> crate::error::Failure {
+fn supervisor_error(error: crate::system_extension::Failure) -> crate::failures::Failure {
     super::invalid(format!("native hosting lifecycle failed or remains uncertain: {error:?}"))
 }

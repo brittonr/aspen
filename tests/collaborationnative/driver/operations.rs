@@ -93,25 +93,25 @@ pub mod wire {
     }
 
     pub fn work(value: &molten::system_extension::WorkPresentation) -> preserves::IOValue {
-        molten::preserves_rail::record("node-service-host-work-v1", vec![
-            molten::preserves_rail::string(&value.work_ref),
-            molten::preserves_rail::string(value.class.as_str()),
-            molten::preserves_rail::u64_value(value.generation.get()),
-            molten::preserves_rail::u64_value(value.incarnation.get()),
+        molten::codec::record("node-service-host-work-v1", vec![
+            molten::codec::string(&value.work_ref),
+            molten::codec::string(value.class.as_str()),
+            molten::codec::u64_value(value.generation.get()),
+            molten::codec::u64_value(value.incarnation.get()),
         ])
     }
 
     pub fn payload(value: &molten::system_extension::NativeCallbackValue) -> preserves::IOValue {
-        molten::preserves_rail::record("node-service-host-value-v1", vec![
-            molten::preserves_rail::string(&value.value_ref),
-            molten::preserves_rail::sequence(
-                value.bytes.iter().map(|byte| molten::preserves_rail::u64_value(u64::from(*byte))).collect(),
+        molten::codec::record("node-service-host-value-v1", vec![
+            molten::codec::string(&value.value_ref),
+            molten::codec::sequence(
+                value.bytes.iter().map(|byte| molten::codec::u64_value(u64::from(*byte))).collect(),
             ),
         ])
     }
 
     pub fn text(value: &preserves::Value<preserves::IOValue>) -> crate::producer::Result<String> {
-        Ok(molten::preserves_rail::required_string_field(value, "actual node observation")?)
+        Ok(molten::codec::required_string_field(value, "actual node observation")?)
     }
 
     pub fn number(value: &preserves::Value<preserves::IOValue>) -> crate::producer::Result<u64> {
@@ -179,15 +179,15 @@ fn retain(
         let name = owner.log.file_name().and_then(|name| name.to_str()).ok_or("owned serving log name")?;
         let log = fixture.root.read(&molten::node_state::RelativePath::parse(name)?, 16 * 1024 * 1024)?;
         let text = std::str::from_utf8(&log)?;
-        ready.push(molten::preserves_rail::parse_text(super::flow::value(text, super::READY)?)?);
+        ready.push(molten::codec::parse_text(super::flow::value(text, super::READY)?)?);
     }
-    Ok(molten::preserves_rail::record("collaboration-native-consumer-observations-v1", vec![
-        molten::preserves_rail::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
-        molten::preserves_rail::sequence(ready),
+    Ok(molten::codec::record("collaboration-native-consumer-observations-v1", vec![
+        molten::codec::string(cohort.signed_main.to_str().ok_or("source executable encoding")?),
+        molten::codec::sequence(ready),
         observation,
-        molten::preserves_rail::parse_text(super::flow::value(delivered, "node-service-host-receipt-v1")?)?,
-        molten::preserves_rail::parse_text(super::flow::value(reopened, "node-service-host-receipt-v1")?)?,
-        molten::preserves_rail::string(
+        molten::codec::parse_text(super::flow::value(delivered, "node-service-host-receipt-v1")?)?,
+        molten::codec::parse_text(super::flow::value(reopened, "node-service-host-receipt-v1")?)?,
+        molten::codec::string(
             "bounded-experimental-observations-not-authority-or-production-or-global-exactly-once-proof",
         ),
     ]))

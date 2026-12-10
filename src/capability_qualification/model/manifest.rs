@@ -1,6 +1,6 @@
 //! Compiled Cargo feature observation against the crate's own manifest.
 
-pub(in crate::capability_qualification) fn features() -> crate::error::Result<Vec<String>> {
+pub(in crate::capability_qualification) fn features() -> crate::failures::Result<Vec<String>> {
     let cohort = [
         ("chaoscontrol-conformance", cfg!(feature = "chaoscontrol-conformance")),
         ("doltlite-oracle", cfg!(feature = "doltlite-oracle")),

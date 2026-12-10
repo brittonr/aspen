@@ -58,7 +58,7 @@ fn unresolved_conflicts_publish_only_detached_conflict_artifacts() {
     assert_eq!(commits.calls, 0);
     assert_eq!(authority.calls, 0);
     assert!(result.result_commit.is_none());
-    let text = crate::preserves_rail::to_text(&result.receipt.value).expect("merge receipt text");
+    let text = crate::codec::to_text(&result.receipt.value).expect("merge receipt text");
     assert!(text.contains("conflict-identity-does-not-select-a-winner"));
 }
 
@@ -67,7 +67,7 @@ fn canonical_diff_plan_conflict_and_result_records_are_stable() {
     // r[verify molten.world_merge.verification]
     let plan = plan_with_generated_output();
     let canonical_plan = canonical_world_merge_plan(&plan).expect("canonical plan");
-    assert_eq!(canonical_plan.plan_ref, crate::preserves_rail::content_ref_from_bytes(&canonical_plan.bytes));
+    assert_eq!(canonical_plan.plan_ref, crate::codec::content_ref_from_bytes(&canonical_plan.bytes));
     let diff = WorldDiffReport {
         base_head: plan.base_head.clone(),
         source_heads: plan.source_heads.clone(),

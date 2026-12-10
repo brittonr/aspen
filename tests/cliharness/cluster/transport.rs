@@ -4,7 +4,7 @@ const FABRIC_TRANSPORT_CHILD_TIMEOUT_MS: &str = "30000";
 const DISTINCT_PROCESS_PAYLOAD_TEXT: &str = "distinct-process-bounded-frame";
 
 fn read_canonical_preserves(path: &std::path::Path) -> CliResult<preserves::IOValue> {
-    Ok(molten::preserves_rail::parse_canonical_bytes(&std::fs::read(path)?)?)
+    Ok(molten::codec::parse_canonical_bytes(&std::fs::read(path)?)?)
 }
 
 // r[verify molten.fabric_transport.distinct_process_evidence]
@@ -37,12 +37,9 @@ fn cli_fabric_transport_runs_distinct_children_and_verifies_offline() -> CliResu
     }
     let listener_start = read_canonical_preserves(&run_dir.join("listener-start.preserves"))?;
     let client_start = read_canonical_preserves(&run_dir.join("client-start.preserves"))?;
-    assert_ne!(
-        molten::preserves_rail::canonical_hash(&listener_start)?,
-        molten::preserves_rail::canonical_hash(&client_start)?
-    );
+    assert_ne!(molten::codec::canonical_hash(&listener_start)?, molten::codec::canonical_hash(&client_start)?);
     let parent = read_canonical_preserves(&run_dir.join("parent-run.preserves"))?;
-    let parent_text = molten::preserves_rail::to_text(&parent)?;
+    let parent_text = molten::codec::to_text(&parent)?;
     assert!(parent_text.contains("parent-observed-distinct-child-handles"));
     assert!(parent_text.contains("same-process-loopback-insufficient"));
     assert!(!parent_text.contains(DISTINCT_PROCESS_PAYLOAD_TEXT));
@@ -96,7 +93,7 @@ fn cli_fabric_transport_spawn_failure_exports_redacted_nonpass_evidence() -> Cli
         .output()?;
     assert_failure(&run, "fabric transport child spawn failure");
     let failure = read_canonical_preserves(&run_dir.join("failure.preserves"))?;
-    let failure_text = molten::preserves_rail::to_text(&failure)?;
+    let failure_text = molten::codec::to_text(&failure)?;
     assert!(failure_text.contains("deny"));
     assert!(failure_text.contains("owned-child-lifetimes-scope-bound"));
     assert!(failure_text.contains("cleanup-success-not-claimed"));

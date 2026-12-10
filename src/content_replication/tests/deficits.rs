@@ -26,7 +26,7 @@ impl Fixture {
         }
     }
 
-    fn run(&mut self) -> crate::error::Result<ReconcileOutcome> {
+    fn run(&mut self) -> crate::failures::Result<ReconcileOutcome> {
         reconcile(self.instance.clone(), ports(&mut self.facts, &mut self.effects))
     }
 }
@@ -186,7 +186,7 @@ fn complete_and_partial_canonical_status_round_trip_without_changing_saved_recor
     fixture.effects.transport.outcome = Some(OperationOutcome::Failed);
     let partial = fixture.run().expect("partial current receipt");
     for record in [&complete.canonical_status, &partial.canonical_status] {
-        let readback = crate::preserves_rail::parse_canonical_bytes(&record.bytes).expect("canonical status readback");
+        let readback = crate::codec::parse_canonical_bytes(&record.bytes).expect("canonical status readback");
         assert_eq!(readback, record.value);
     }
     assert_eq!(complete.receipt.decision, ReceiptDecision::Complete);
@@ -195,7 +195,7 @@ fn complete_and_partial_canonical_status_round_trip_without_changing_saved_recor
     assert_eq!(canonical_status(&complete.status).expect("historical status").bytes, saved_bytes);
     let mut truncated = partial.canonical_status.bytes.clone();
     truncated.pop();
-    assert!(crate::preserves_rail::parse_canonical_bytes(&truncated).is_err());
+    assert!(crate::codec::parse_canonical_bytes(&truncated).is_err());
 }
 
 // r[verify molten.audit_f07.validation_claims]
@@ -239,7 +239,7 @@ impl EligibilityFixture {
         }
     }
 
-    fn run(&mut self) -> crate::error::Result<ReconcileOutcome> {
+    fn run(&mut self) -> crate::failures::Result<ReconcileOutcome> {
         reconcile(self.instance.clone(), ports(&mut self.facts, &mut self.effects))
     }
 }

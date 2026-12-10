@@ -1,5 +1,5 @@
 pub(super) fn run(request: std::path::PathBuf, response: std::path::PathBuf,
-    authority_root: std::path::PathBuf, client_key: std::path::PathBuf) -> molten::error::Result<()> {
+    authority_root: std::path::PathBuf, client_key: std::path::PathBuf) -> molten::failures::Result<()> {
     let mut request: molten::live_reliability::protocol::Request = super::read(&request)?;
     if request.authorization.is_some() { return Err(denied("adapter will not replace supplied request authorization")); }
     let root = molten::node_state::DirectoryRoot::open_existing(&authority_root)?;
@@ -58,4 +58,4 @@ fn fence_term(request: &molten::live_reliability::protocol::Request) -> Option<u
     answer.fence_term
 }
 
-fn denied(message: impl Into<String>) -> molten::error::Failure { molten::error::Failure::invalid_harness(message) }
+fn denied(message: impl Into<String>) -> molten::failures::Failure { molten::failures::Failure::invalid_harness(message) }

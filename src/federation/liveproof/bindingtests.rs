@@ -5,7 +5,9 @@ fn structural_conformance_ref() -> String {
     super::setup::transport::reference("binding-denial-structural-conformance")
 }
 
-fn receiver_manifest_input(workspace: &std::path::Path) -> crate::error::Result<crate::mesh::admission::ManifestInput> {
+fn receiver_manifest_input(
+    workspace: &std::path::Path,
+) -> crate::failures::Result<crate::mesh::admission::ManifestInput> {
     let root = crate::node_state::DirectoryRoot::open(workspace)?;
     let secrets = root.secrets()?;
     let adapter = super::setup::profiles::crypto(&secrets)?;
@@ -13,7 +15,7 @@ fn receiver_manifest_input(workspace: &std::path::Path) -> crate::error::Result<
     let key =
         adapter.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, &policy, true)?;
     let signer = key.handle.handle.public_key_ref.clone();
-    let artifact_ref = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact())?;
+    let artifact_ref = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let local_policy = super::setup::profiles::local_policy(&artifact_ref, &signer)?;
     let proofset = super::setup::profiles::proofset(&artifact_ref, &signer)?;
     super::setup::admission::manifest_input(
@@ -56,8 +58,8 @@ fn federation_manifest_requires_the_owner_admitted_dag_binding() {
 // r[verify molten.dag_sync.fabric_admission]
 #[test]
 fn supervised_dag_effect_denies_stale_generation_and_foreign_request() {
-    let head = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact()).expect("artifact head");
-    let schema = crate::preserves_rail::boundary_schema_ref(&super::setup::profiles::ARTIFACT_SCHEMA).expect("schema");
+    let head = crate::codec::canonical_hash(&super::setup::profiles::artifact()).expect("artifact head");
+    let schema = crate::codec::boundary_schema_ref(&super::setup::profiles::ARTIFACT_SCHEMA).expect("schema");
     let session = super::setup::transport::reference("binding-denial-session");
     let (_, request) =
         super::setup::dagports::request(&head, &session, schema.as_str(), 64).expect("receiver DAG request");

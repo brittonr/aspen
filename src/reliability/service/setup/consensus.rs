@@ -21,7 +21,7 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn open(&self, authority_ref: &str) -> crate::error::Result<crate::fabric_consistency::Group> {
+    pub fn open(&self, authority_ref: &str) -> crate::failures::Result<crate::fabric_consistency::Group> {
         let group = crate::fabric_consistency::canonical_group(crate::fabric_consistency::GroupInput {
             group_id: self.group_id.clone(),
             extension_id: self.extension_id.clone(),
@@ -42,13 +42,10 @@ impl Group {
             max_command_bytes: self.max_command_bytes,
             max_in_flight_operations: self.max_in_flight_operations,
         })?;
-        let request_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "live-registry-group-open-v1",
-            vec![
-                crate::preserves_rail::string(&group.binding_ref),
-                crate::preserves_rail::string(authority_ref),
-            ],
-        ))?;
+        let request_ref = crate::codec::canonical_hash(&crate::codec::record("live-registry-group-open-v1", vec![
+            crate::codec::string(&group.binding_ref),
+            crate::codec::string(authority_ref),
+        ]))?;
         let plan = crate::fabric_consistency::plan(&group, crate::fabric_consistency::PortCommandInput {
             request_ref: request_ref.clone(),
             binding_ref: group.binding_ref.clone(),

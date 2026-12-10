@@ -4,10 +4,10 @@ pub(super) fn parse_actor_executor_config(
     value: &preserves::IOValue,
     kind: &super::model::ActorKind,
     actor_id: &str,
-) -> crate::error::Result<super::model::ActorExecutorConfig> {
+) -> crate::failures::Result<super::model::ActorExecutorConfig> {
     if value.collect_simple_record("steel-executor-v1", None).is_some() {
         if kind != &super::model::ActorKind::Steel {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "actor {actor_id} kind {} cannot use Steel executor config",
                 kind.as_str()
             )));
@@ -16,7 +16,7 @@ pub(super) fn parse_actor_executor_config(
     }
     if value.collect_simple_record("wasm-executor-v1", None).is_some() {
         if kind != &super::model::ActorKind::Wasm {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "actor {actor_id} kind {} cannot use Wasm executor config",
                 kind.as_str()
             )));
@@ -25,7 +25,7 @@ pub(super) fn parse_actor_executor_config(
     }
     if value.collect_simple_record("adapter-executor-v1", None).is_some() {
         if kind != &super::model::ActorKind::Adapter {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "actor {actor_id} kind {} cannot use adapter executor config",
                 kind.as_str()
             )));
@@ -34,25 +34,27 @@ pub(super) fn parse_actor_executor_config(
     }
     if value.collect_simple_record("remote-proxy-executor-v1", None).is_some() {
         if kind != &super::model::ActorKind::RemoteProxy {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "actor {actor_id} kind {} cannot use remote-proxy executor config",
                 kind.as_str()
             )));
         }
         return parse_remote_proxy_executor_config(value).map(super::model::ActorExecutorConfig::RemoteProxy);
     }
-    Err(crate::error::Failure::invalid_harness(format!(
+    Err(crate::failures::Failure::invalid_harness(format!(
         "unsupported executor config for actor {actor_id}; expected <steel-executor-v1 ...>, <wasm-executor-v1 ...>, <adapter-executor-v1 ...>, or <remote-proxy-executor-v1 ...>"
     )))
 }
 
-fn parse_steel_executor_config(value: &preserves::IOValue) -> crate::error::Result<super::model::SteelExecutorConfig> {
+fn parse_steel_executor_config(
+    value: &preserves::IOValue,
+) -> crate::failures::Result<super::model::SteelExecutorConfig> {
     let config = super::fields::simple_record(value, "steel-executor-v1", 4)?;
     let schema = super::fields::required_string(&config[0], "Steel executor schema")?;
-    if schema != crate::preserves_rail::RUNTIME_STEEL_EXECUTOR_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::RUNTIME_STEEL_EXECUTOR_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Steel executor schema {schema}; expected {}",
-            crate::preserves_rail::RUNTIME_STEEL_EXECUTOR_SCHEMA
+            crate::codec::RUNTIME_STEEL_EXECUTOR_SCHEMA
         )));
     }
     let source = super::fields::required_record_string(&config[1], "source", "Steel executor source")?;
@@ -70,13 +72,13 @@ fn parse_steel_executor_config(value: &preserves::IOValue) -> crate::error::Resu
     })
 }
 
-fn parse_wasm_executor_config(value: &preserves::IOValue) -> crate::error::Result<super::model::WasmExecutorConfig> {
+fn parse_wasm_executor_config(value: &preserves::IOValue) -> crate::failures::Result<super::model::WasmExecutorConfig> {
     let config = super::fields::simple_record(value, "wasm-executor-v1", 4)?;
     let schema = super::fields::required_string(&config[0], "Wasm executor schema")?;
-    if schema != crate::preserves_rail::RUNTIME_WASM_EXECUTOR_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::RUNTIME_WASM_EXECUTOR_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported Wasm executor schema {schema}; expected {}",
-            crate::preserves_rail::RUNTIME_WASM_EXECUTOR_SCHEMA
+            crate::codec::RUNTIME_WASM_EXECUTOR_SCHEMA
         )));
     }
     let module_hex = super::introspect::normalize_hex(
@@ -99,13 +101,13 @@ fn parse_wasm_executor_config(value: &preserves::IOValue) -> crate::error::Resul
 
 fn parse_adapter_executor_config(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::model::AdapterExecutorConfig> {
+) -> crate::failures::Result<super::model::AdapterExecutorConfig> {
     let config = super::fields::simple_record(value, "adapter-executor-v1", 5)?;
     let schema = super::fields::required_string(&config[0], "adapter executor schema")?;
-    if schema != crate::preserves_rail::RUNTIME_ADAPTER_EXECUTOR_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::RUNTIME_ADAPTER_EXECUTOR_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported adapter executor schema {schema}; expected {}",
-            crate::preserves_rail::RUNTIME_ADAPTER_EXECUTOR_SCHEMA
+            crate::codec::RUNTIME_ADAPTER_EXECUTOR_SCHEMA
         )));
     }
     let manifest = super::fields::required_record_string(&config[1], "manifest", "adapter manifest")?;
@@ -124,13 +126,13 @@ fn parse_adapter_executor_config(
 
 fn parse_remote_proxy_executor_config(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::model::RemoteProxyExecutorConfig> {
+) -> crate::failures::Result<super::model::RemoteProxyExecutorConfig> {
     let config = super::fields::simple_record(value, "remote-proxy-executor-v1", 6)?;
     let schema = super::fields::required_string(&config[0], "remote-proxy executor schema")?;
-    if schema != crate::preserves_rail::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA {
-        return Err(crate::error::Failure::invalid_harness(format!(
+    if schema != crate::codec::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA {
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported remote-proxy executor schema {schema}; expected {}",
-            crate::preserves_rail::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA
+            crate::codec::RUNTIME_REMOTE_PROXY_EXECUTOR_SCHEMA
         )));
     }
     let peer = super::fields::required_record_string(&config[1], "peer", "remote-proxy peer")?;

@@ -1,5 +1,5 @@
 type IoValue = preserves::IOValue;
-type Result<T, E = crate::error::Failure> = core::result::Result<T, E>;
+type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 
 pub use molten_capability_authority_core::credential::tokens::CapabilityProofset;
 pub use molten_capability_authority_core::credential::tokens::CapabilityRequest;
@@ -18,7 +18,7 @@ fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Res
 }
 
 fn shell_value(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    crate::preserves_rail::iovalue_from_packed(value)
+    crate::codec::iovalue_from_packed(value)
 }
 
 pub fn capability_token_value(token: &CapabilityToken) -> Result<IoValue> {
@@ -43,7 +43,7 @@ pub fn ucan_verification_receipt(input: &UcanVerificationInput) -> Result<UcanVe
 }
 
 pub fn parse_ucan_verification_receipt_value(value: &IoValue) -> Result<UcanVerificationReceipt> {
-    let packed = crate::preserves_rail::packed_from_iovalue(value)?;
+    let packed = crate::codec::packed_from_iovalue(value)?;
     let receipt =
         kernel(molten_capability_authority_core::credential::tokens::parse_ucan_verification_receipt_value(&packed))?;
     receipt.try_map_value(|_| Ok(value.clone()))

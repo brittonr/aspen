@@ -9,7 +9,7 @@ pub struct Node {
     pub run_ref: String,
 }
 
-pub fn read(root: &crate::node_state::DirectoryRoot, health_path: &str) -> crate::error::Result<Node> {
+pub fn read(root: &crate::node_state::DirectoryRoot, health_path: &str) -> crate::failures::Result<Node> {
     let trust_ref = source_trust_ref(root)?;
     let source = admit_source(root)?;
     read_with_admitted_source(root, health_path, &source, &trust_ref)
@@ -18,12 +18,12 @@ pub fn read(root: &crate::node_state::DirectoryRoot, health_path: &str) -> crate
 /// Full source admission authenticates the signed Nix-store output of the executing binary.
 fn admit_source(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<crate::node_runtime::ValidatedNodeSourceGate> {
+) -> crate::failures::Result<crate::kernel::ValidatedNodeSourceGate> {
     #[cfg(test)]
     if let Some(source) = fixture_source::installed() {
         return Ok(source);
     }
-    crate::node_daemon::admit_startup_source_gate_with_root(root)
+    crate::daemon_core::admit_startup_source_gate_with_root(root)
 }
 
 /// The source token authenticates an immutable signed Nix store cohort. The local trust selection
@@ -32,15 +32,15 @@ fn admit_source(
 pub fn read_with_admitted_source(
     root: &crate::node_state::DirectoryRoot,
     health_path: &str,
-    source: &crate::node_runtime::ValidatedNodeSourceGate,
+    source: &crate::kernel::ValidatedNodeSourceGate,
     expected_trust_ref: &str,
-) -> crate::error::Result<Node> {
+) -> crate::failures::Result<Node> {
     let trust_ref = source_trust_ref(root)?;
     if trust_ref != expected_trust_ref {
         return Err(denied("source trust selection changed; full re-admission required"));
     }
-    let startup = crate::node_runtime::parse_node_startup_receipt(&artifact(root, "startup-receipt.preserves")?)?;
-    let health = crate::node_runtime::parse_node_health_receipt(&artifact(root, health_path)?)?;
+    let startup = crate::kernel::parse_node_startup_receipt(&artifact(root, "startup-receipt.preserves")?)?;
+    let health = crate::kernel::parse_node_health_receipt(&artifact(root, health_path)?)?;
     if startup.decision != "pass"
         || health.decision != "pass"
         || health.startup_receipt_ref != startup.receipt_ref
@@ -53,7 +53,7 @@ pub fn read_with_admitted_source(
     {
         return Err(denied("current canonical startup/health does not bind admitted source"));
     }
-    let binding = crate::node_runtime::parse_node_run_binding(&artifact(root, "control/current-run.preserves")?)?;
+    let binding = crate::kernel::parse_node_run_binding(&artifact(root, "control/current-run.preserves")?)?;
     if binding.startup_receipt_ref != startup.receipt_ref {
         return Err(denied("stale current-run startup"));
     }
@@ -61,26 +61,25 @@ pub fn read_with_admitted_source(
     let fields = lock
         .collect_simple_record("node-control-lock-v2", Some(7))
         .ok_or_else(|| denied("missing canonical active node lock"))?;
-    if crate::preserves_rail::required_string_field(&fields[0], "node lock schema")?
-        != crate::preserves_rail::NODE_CONTROL_LOCK_SCHEMA_V2
+    if crate::codec::required_string_field(&fields[0], "node lock schema")? != crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2
     {
         return Err(denied("wrong active node lock schema"));
     }
-    let state = crate::preserves_rail::record_string_field(&fields[1], "state-root", "lock state root")?;
-    let startup_ref = crate::preserves_rail::record_string_field(&fields[2], "startup", "lock startup")?;
-    let run_ref = crate::preserves_rail::record_string_field(&fields[6], "run", "lock current run")?;
+    let state = crate::codec::record_string_field(&fields[1], "state-root", "lock state root")?;
+    let startup_ref = crate::codec::record_string_field(&fields[2], "startup", "lock startup")?;
+    let run_ref = crate::codec::record_string_field(&fields[6], "run", "lock current run")?;
     if state != binding.state_root_ref || startup_ref != startup.receipt_ref || run_ref != binding.run_ref {
         return Err(denied("active node lock does not bind current run"));
     }
     let completion = optional(root, "control/current-run-shutdown.preserves")?
         .as_ref()
-        .map(crate::node_runtime::parse_node_run_shutdown_observation)
+        .map(crate::kernel::parse_node_run_shutdown_observation)
         .transpose()?;
     let shutdown = optional(root, "shutdown-receipt.preserves")?
         .as_ref()
-        .map(crate::node_runtime::parse_node_shutdown_receipt)
+        .map(crate::kernel::parse_node_shutdown_receipt)
         .transpose()?;
-    let lifecycle = crate::node_runtime::classify_node_run_lifecycle(&crate::node_runtime::NodeRunLifecycleInput {
+    let lifecycle = crate::kernel::classify_node_run_lifecycle(&crate::kernel::NodeRunLifecycleInput {
         operation: "shutdown",
         is_duplicate: false,
         current_run_ref: &binding.run_ref,
@@ -90,7 +89,7 @@ pub fn read_with_admitted_source(
         shutdown_receipt: shutdown.as_ref(),
         control_receipt: None,
     });
-    if lifecycle.lifecycle != crate::node_runtime::NodeRunLifecycle::Active {
+    if lifecycle.lifecycle != crate::kernel::NodeRunLifecycle::Active {
         return Err(denied("node lifecycle is not currently active"));
     }
     if source_trust_ref(root)? != trust_ref {
@@ -105,26 +104,29 @@ pub fn read_with_admitted_source(
     })
 }
 
-pub fn artifact(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::error::Result<preserves::IOValue> {
+pub fn artifact(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::failures::Result<preserves::IOValue> {
     let path = crate::node_state::RelativePath::parse(path)?;
     let text = root.read_to_string(&path, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-    crate::preserves_rail::parse_text(&text)
+    crate::codec::parse_text(&text)
 }
 
-fn optional(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::error::Result<Option<preserves::IOValue>> {
+fn optional(
+    root: &crate::node_state::DirectoryRoot,
+    path: &str,
+) -> crate::failures::Result<Option<preserves::IOValue>> {
     if !root.try_exists(&crate::node_state::RelativePath::parse(path)?)? {
         return Ok(None);
     }
     artifact(root, path).map(Some)
 }
 
-fn denied(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn denied(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-fn source_trust_ref(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<String> {
+fn source_trust_ref(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<String> {
     let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
-    Ok(crate::preserves_rail::content_ref_from_bytes(&root.read(&path, 16_384)?))
+    Ok(crate::codec::content_ref_from_bytes(&root.read(&path, 16_384)?))
 }
 /// Test-only source for one thread. A unit-test binary is not the signed Nix-store output that
 /// production source admission authenticates, so the multi-host reliability harness installs the
@@ -133,15 +135,15 @@ fn source_trust_ref(root: &crate::node_state::DirectoryRoot) -> crate::error::Re
 #[cfg(test)]
 pub(crate) mod fixture_source {
     thread_local! {
-        static SOURCE: std::cell::RefCell<Option<crate::node_runtime::ValidatedNodeSourceGate>> =
+        static SOURCE: std::cell::RefCell<Option<crate::kernel::ValidatedNodeSourceGate>> =
             const { std::cell::RefCell::new(None) };
     }
 
-    pub(crate) fn install(source: crate::node_runtime::ValidatedNodeSourceGate) {
+    pub(crate) fn install(source: crate::kernel::ValidatedNodeSourceGate) {
         SOURCE.with(|slot| *slot.borrow_mut() = Some(source));
     }
 
-    pub(super) fn installed() -> Option<crate::node_runtime::ValidatedNodeSourceGate> {
+    pub(super) fn installed() -> Option<crate::kernel::ValidatedNodeSourceGate> {
         SOURCE.with(|slot| slot.borrow().clone())
     }
 }

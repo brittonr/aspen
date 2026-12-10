@@ -26,13 +26,13 @@ fn ensure_part(
     root: &crate::blocks::CapabilityChunkRoot,
     chunk: &[u8],
     chunk_size: usize,
-) -> crate::error::Result<(String, bool)> {
+) -> crate::failures::Result<(String, bool)> {
     let chunk_ref = crate::blocks::hash_chunk(chunk, chunk_size);
     let path = crate::blocks::layout::chunk_path(&chunk_ref)?;
     if let Some(kind) = root.root().entry_kind_optional(&path)?
         && kind != crate::local_store::MemberKind::File
     {
-        let error = crate::error::Failure::invalid_harness(format!(
+        let error = crate::failures::Failure::invalid_harness(format!(
             "chunk store content path for {chunk_ref} must be a regular file, got {kind:?}"
         ));
         record_dedup_denial(root, &chunk_ref, &error)?;
@@ -59,8 +59,8 @@ fn ensure_part(
 fn record_dedup_denial(
     root: &crate::blocks::CapabilityChunkRoot,
     chunk_ref: &str,
-    error: &crate::error::Failure,
-) -> crate::error::Result<()> {
+    error: &crate::failures::Failure,
+) -> crate::failures::Result<()> {
     let receipt_value = crate::blocks::wire::outcome::denial_receipt_value(
         "dedup-hit",
         None,
@@ -79,7 +79,7 @@ pub(super) fn write_put_parts(
     bytes: &[u8],
     chunk_size: usize,
     transforms: &crate::blocks::ChunkTransforms,
-) -> crate::error::Result<Written> {
+) -> crate::failures::Result<Written> {
     let mut values = Vec::new();
     let mut refs = Vec::new();
     let mut dedup_refs = Vec::new();
@@ -126,7 +126,7 @@ fn note_reuse(
     root: &crate::blocks::CapabilityChunkRoot,
     manifest_ref: &str,
     refs: &[String],
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if refs.is_empty() {
         return Ok(());
     }
@@ -141,14 +141,14 @@ fn note_reuse(
                 ("dedup-no-rewrite", "pass"),
                 ("receipt-index-update", "pass"),
             ],
-            details: vec![crate::preserves_rail::record("dedup-hits", vec![
-                crate::preserves_rail::u64_value(refs.len() as u64),
-            ])],
+            details: vec![crate::codec::record("dedup-hits", vec![crate::codec::u64_value(
+                refs.len() as u64,
+            )])],
         });
     crate::blocks::registry::receipt(root, &dedup_receipt)
 }
 
-pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::error::Result<crate::blocks::ChunkPut> {
+pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::failures::Result<crate::blocks::ChunkPut> {
     let Written {
         values,
         refs,
@@ -168,16 +168,16 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::error::Result<crate
             root_ref: &root_ref,
             evidence_refs: &[],
         });
-    let manifest_ref = crate::preserves_rail::canonical_hash(&manifest_value)?;
+    let manifest_ref = crate::codec::canonical_hash(&manifest_value)?;
     crate::blocks::layout::write_immutable_bytes(
         &crate::blocks::layout::ImmutableWrite {
             root: input.root,
             receipt_root: input.root,
             path: &crate::blocks::layout::manifest_path(&manifest_ref)?,
-            bytes: &crate::preserves_rail::canonical_bytes(&manifest_value)?,
+            bytes: &crate::codec::canonical_bytes(&manifest_value)?,
             expected_ref: &manifest_ref,
         },
-        crate::preserves_rail::parse_canonical_bytes,
+        crate::codec::parse_canonical_bytes,
     )?;
     let receipt_chunk_refs = refs.iter().map(|chunk| chunk.chunk_ref.clone()).collect::<Vec<_>>();
     let receipt_value =
@@ -197,12 +197,10 @@ pub(super) fn finish_put(input: FinalizeInput<'_>) -> crate::error::Result<crate
                 ("redb-index-update", "pass"),
             ],
             details: vec![
-                crate::preserves_rail::record("object-kind", vec![crate::preserves_rail::string(input.object_kind)]),
-                crate::preserves_rail::record("total-len", vec![crate::preserves_rail::u64_value(input.total_len)]),
-                crate::preserves_rail::record("chunk-size", vec![crate::preserves_rail::u64_value(
-                    input.chunk_size as u64,
-                )]),
-                crate::preserves_rail::record("dedup-hits", vec![crate::preserves_rail::u64_value(dedup_hits as u64)]),
+                crate::codec::record("object-kind", vec![crate::codec::string(input.object_kind)]),
+                crate::codec::record("total-len", vec![crate::codec::u64_value(input.total_len)]),
+                crate::codec::record("chunk-size", vec![crate::codec::u64_value(input.chunk_size as u64)]),
+                crate::codec::record("dedup-hits", vec![crate::codec::u64_value(dedup_hits as u64)]),
             ],
         });
     crate::blocks::registry::update::index_put(input.root, &manifest_value, &refs, &receipt_value)?;

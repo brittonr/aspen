@@ -2,7 +2,7 @@
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
 use super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 pub(super) struct PlanFixture {
     pub(super) requester_ref: String,
@@ -206,28 +206,28 @@ pub(super) struct ExplainFixtureInput<'a> {
 /// The shell's candidate-explain record with only GC plan refs listed (no input validation).
 pub(super) fn explain_fixture_value(input: &ExplainFixtureInput<'_>) -> preserves::IOValue {
     let empty = text_sequence(&[]);
-    crate::preserves_rail::record("retention-candidate-explain-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::RETENTION_CANDIDATE_EXPLAIN_SCHEMA),
-        crate::preserves_rail::record("object", vec![
-            crate::preserves_rail::string(input.object_ref),
+    crate::codec::record("retention-candidate-explain-v1", vec![
+        crate::codec::string(crate::codec::RETENTION_CANDIDATE_EXPLAIN_SCHEMA),
+        crate::codec::record("object", vec![
+            crate::codec::string(input.object_ref),
             optional_ref_record(input.object_kind),
         ]),
-        crate::preserves_rail::record("filters", vec![
-            crate::preserves_rail::record("class", vec![optional_ref_record(input.retention_class)]),
-            crate::preserves_rail::record("action", vec![optional_ref_record(input.action)]),
-            crate::preserves_rail::record("subsystem", vec![optional_ref_record(input.subsystem)]),
+        crate::codec::record("filters", vec![
+            crate::codec::record("class", vec![optional_ref_record(input.retention_class)]),
+            crate::codec::record("action", vec![optional_ref_record(input.action)]),
+            crate::codec::record("subsystem", vec![optional_ref_record(input.subsystem)]),
         ]),
-        crate::preserves_rail::record("pins", vec![empty.clone()]),
-        crate::preserves_rail::record("admissions", vec![empty.clone()]),
-        crate::preserves_rail::record("remote-clearances", vec![empty.clone()]),
-        crate::preserves_rail::record("remote-clearance-imports", vec![empty.clone()]),
-        crate::preserves_rail::record("gc-plans", vec![text_sequence(input.gc_plan_refs)]),
-        crate::preserves_rail::record("gc-applies", vec![empty.clone()]),
-        crate::preserves_rail::record("gc-executes", vec![empty.clone()]),
-        crate::preserves_rail::record("gc-audits", vec![empty.clone()]),
-        crate::preserves_rail::record("retention-receipts", vec![empty.clone()]),
-        crate::preserves_rail::record("tombstones", vec![empty.clone()]),
-        crate::preserves_rail::record("diagnostics", vec![empty]),
+        crate::codec::record("pins", vec![empty.clone()]),
+        crate::codec::record("admissions", vec![empty.clone()]),
+        crate::codec::record("remote-clearances", vec![empty.clone()]),
+        crate::codec::record("remote-clearance-imports", vec![empty.clone()]),
+        crate::codec::record("gc-plans", vec![text_sequence(input.gc_plan_refs)]),
+        crate::codec::record("gc-applies", vec![empty.clone()]),
+        crate::codec::record("gc-executes", vec![empty.clone()]),
+        crate::codec::record("gc-audits", vec![empty.clone()]),
+        crate::codec::record("retention-receipts", vec![empty.clone()]),
+        crate::codec::record("tombstones", vec![empty.clone()]),
+        crate::codec::record("diagnostics", vec![empty]),
         checks_record(&[
             ("read-only-explain", "pass"),
             ("catalog-discovery-only", "pass"),

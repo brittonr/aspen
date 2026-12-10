@@ -6,7 +6,7 @@ const DIAGNOSTICS: &str = "retention live workflow diagnostics";
 
 pub async fn run_remote_gc_clearance_live_loopback(
     input: LoopbackInput<'_>,
-) -> crate::error::Result<super::inputs::RemoteGcClearanceLiveLoopback> {
+) -> crate::failures::Result<super::inputs::RemoteGcClearanceLiveLoopback> {
     let retention_root = super::super::stockroom::open_capability_retention_root(input.root)?;
     super::super::stockroom::ensure_store(&retention_root)?;
     super::admit::validate_loopback(&input)?;
@@ -47,7 +47,7 @@ pub async fn run_remote_gc_clearance_live_loopback(
 /// The control request of one leg and what its Iroh loopback recorded.
 struct LiveLeg {
     control_ref: String,
-    live: crate::node_daemon::ControlLiveLoopback,
+    live: crate::daemon_core::ControlLiveLoopback,
 }
 
 /// Builds the control request of one leg over its transport evidence and runs it over Iroh.
@@ -57,7 +57,7 @@ async fn deliver(
     target_ref: &str,
     payload_ref: Option<&str>,
     extra_refs: &[String],
-) -> crate::error::Result<LiveLeg> {
+) -> crate::failures::Result<LiveLeg> {
     let (transport_refs, label) = match direction {
         Leg::Request => (input.request_transport_evidence_refs, "retention live request transport evidence ref"),
         Leg::Response => (input.response_transport_evidence_refs, "retention live response transport evidence ref"),
@@ -72,7 +72,7 @@ fn store_response(
     root: &super::super::CapabilityRetentionRoot,
     input: &LoopbackInput<'_>,
     request: &molten_retention_core::peer::ask::RemoteGcClearanceRequest,
-) -> crate::error::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
+) -> crate::failures::Result<molten_retention_core::peer::answer::RemoteGcClearanceResponse> {
     super::super::entry::clearing::store_remote_gc_clearance_response_with_root(
         super::super::entry::clearing::RemoteGcClearanceResponseInput {
             root,
@@ -91,7 +91,7 @@ fn store_workflow(
     root: &super::super::CapabilityRetentionRoot,
     [request_value, response_value, import_value]: [&molten_preserves_core::model::PackedValue; 3],
     [request_leg, response_leg]: [&LiveLeg; 2],
-) -> crate::error::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
+) -> crate::failures::Result<molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflow> {
     let transport_diagnostics = transport_notes(&request_leg.live, &response_leg.live)?;
     let workflow_value = molten_retention_core::peer::relay::remote_gc_clearance_live_workflow_value(
         &molten_retention_core::peer::relay::RemoteGcClearanceLiveWorkflowValueInput {
@@ -115,7 +115,7 @@ fn store_workflow(
 fn store_request(
     root: &super::super::CapabilityRetentionRoot,
     input: &LoopbackInput<'_>,
-) -> crate::error::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
+) -> crate::failures::Result<molten_retention_core::peer::ask::RemoteGcClearanceRequest> {
     super::super::entry::clearing::store_remote_gc_clearance_request_with_root(
         root,
         &molten_retention_core::peer::ask::RemoteGcClearanceRequestInput {
@@ -164,7 +164,7 @@ fn control(
     target_ref: &str,
     payload_ref: Option<&str>,
     evidence_refs: &[String],
-) -> crate::error::Result<(String, preserves::IOValue)> {
+) -> crate::failures::Result<(String, preserves::IOValue)> {
     let [_, authority_refs, policy_refs, resource_refs] = scope(input, direction);
     super::evidence::control_request_value(&super::evidence::ControlRequestInput {
         target_ref,
@@ -181,7 +181,7 @@ async fn leg(
     direction: Leg,
     control_value: &preserves::IOValue,
     evidence_refs: &[String],
-) -> crate::error::Result<crate::node_daemon::ControlLiveLoopback> {
+) -> crate::failures::Result<crate::daemon_core::ControlLiveLoopback> {
     let [peer_bootstrap_refs, authority_refs, policy_refs, resource_refs] = scope(input, direction);
     let (state_root, from_peer, to_node, sequence) = match direction {
         Leg::Request => (input.peer_node_root, input.requester_node_id, input.peer_node_id, input.request_sequence),
@@ -189,7 +189,7 @@ async fn leg(
             (input.requester_node_root, input.peer_node_id, input.requester_node_id, input.response_sequence)
         }
     };
-    crate::node_daemon::control_live_iroh_loopback(&crate::node_daemon::ControlLiveLoopbackInput {
+    crate::daemon_core::control_live_iroh_loopback(&crate::daemon_core::ControlLiveLoopbackInput {
         state_root,
         request_value: control_value,
         from_peer,
@@ -206,9 +206,9 @@ async fn leg(
 }
 
 fn transport_notes(
-    request_live: &crate::node_daemon::ControlLiveLoopback,
-    response_live: &crate::node_daemon::ControlLiveLoopback,
-) -> crate::error::Result<Vec<String>> {
+    request_live: &crate::daemon_core::ControlLiveLoopback,
+    response_live: &crate::daemon_core::ControlLiveLoopback,
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let receipts = [
         ("request-publish", &request_live.publish_receipt_value),

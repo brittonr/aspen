@@ -122,7 +122,7 @@ pub(super) fn collect_invalid_ref_diagnostics(
 ) -> Result<()> {
     ensure_count_at_most(refs.len(), MAX_MULTINODE_ITEMS, label)?;
     for reference in refs {
-        if crate::preserves_rail::validate_content_ref(reference).is_err() {
+        if crate::codec::validate_content_ref(reference).is_err() {
             push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;
         }
     }
@@ -135,7 +135,7 @@ pub(super) fn collect_invalid_optional_ref_diagnostics(
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
     if let Some(reference) = reference
-        && crate::preserves_rail::validate_content_ref(reference).is_err()
+        && crate::codec::validate_content_ref(reference).is_err()
     {
         push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;
     }
@@ -188,31 +188,31 @@ pub(super) fn status(condition: bool) -> &'static str {
 }
 
 pub(super) fn content_ref_from_text(value: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(value.as_bytes())
+    crate::codec::content_ref_from_bytes(value.as_bytes())
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
-    crate::preserves_rail::bool_value(value)
+    crate::codec::bool_value(value)
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::preserves_rail::refs_sequence(refs)
+    crate::codec::refs_sequence(refs)
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
@@ -227,5 +227,5 @@ pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
-    crate::preserves_rail::checks_value(checks)
+    crate::codec::checks_value(checks)
 }

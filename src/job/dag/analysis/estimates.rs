@@ -21,11 +21,11 @@ fn cache_entry_count(cache_root: Option<&super::FilePath>) -> super::Result<u64>
     let Some(cache_root) = cache_root else {
         return Ok(0);
     };
-    let filter = crate::eval_cache::ListFilter {
+    let filter = crate::memo::ListFilter {
         operation: Some(JOB_CACHE_OPERATION.to_string()),
-        ..crate::eval_cache::ListFilter::default()
+        ..crate::memo::ListFilter::default()
     };
-    let entries = crate::eval_cache::list(cache_root, &filter)?.len();
+    let entries = crate::memo::list(cache_root, &filter)?.len();
     super::fields::usize_to_u64(entries, "job cache entry count")
 }
 

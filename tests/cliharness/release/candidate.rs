@@ -1,7 +1,7 @@
 use crate::suite::support::*;
 
 pub(super) fn release_profile_ref(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn release_profile_command(out: &std::path::Path, include_candidate: bool) -> std::process::Command {
@@ -65,7 +65,7 @@ fn release_profile_cli_preserves_deny_value_for_missing_candidate() -> CliResult
 }
 
 pub(super) fn release_candidate_gate_ref(label: &str) -> String {
-    molten::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    molten::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn release_candidate_gate_command(out: &std::path::Path, rust_source_ref: &str) -> std::process::Command {

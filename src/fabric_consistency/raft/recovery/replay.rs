@@ -8,11 +8,11 @@ pub(super) fn replay_snapshot_prefix(
     value: &preserves::Value<preserves::IOValue>,
     boundary_term: &mut Option<u64>,
     is_suffix_retained: &mut Option<bool>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let boundary = state
         .snapshot
         .as_ref()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("snapshot prefix requires a snapshot"))?
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("snapshot prefix requires a snapshot"))?
         .last_included_index;
     if let Some((reference, is_retained)) = suffix_disposition(value)? {
         if state.snapshot.as_ref().is_some_and(|snapshot| snapshot.snapshot_ref == reference) {
@@ -39,7 +39,7 @@ pub(super) fn replay_value(
     state: &mut ReplicaState,
     durable_commit_index: &mut u64,
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if suffix_disposition(value)?.is_some() {
         return Ok(());
     }
@@ -67,7 +67,7 @@ pub(super) fn replay_value(
         let fields = fields.iter().collect::<Vec<_>>();
         let through_index = canonical::required_u64(&fields[0], "recovered flush boundary")?;
         if through_index > support_last_log_index(state) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft recovery flush boundary exceeds durable log",
             ));
         }
@@ -77,24 +77,24 @@ pub(super) fn replay_value(
         let fields = fields.iter().collect::<Vec<_>>();
         let through_index = canonical::required_u64(&fields[0], "recovered commit boundary")?;
         if through_index <= *durable_commit_index || through_index > support_last_log_index(state) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Raft recovery commit boundary is stale or beyond the log",
             ));
         }
         *durable_commit_index = through_index;
         return Ok(());
     }
-    Err(crate::error::Failure::invalid_harness("live Raft recovery found an unsupported durable record"))
+    Err(crate::failures::Failure::invalid_harness("live Raft recovery found an unsupported durable record"))
 }
 
 pub(super) fn suffix_disposition(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<Option<(String, bool)>> {
+) -> crate::failures::Result<Option<(String, bool)>> {
     let Some(fields) = value.collect_simple_record("raft-snapshot-suffix-v1", Some(2)) else {
         return Ok(None);
     };
     let reference = canonical::required_string(&fields[0], "snapshot suffix reference")?;
-    crate::preserves_rail::validate_content_ref(&reference)?;
+    crate::codec::validate_content_ref(&reference)?;
     Ok(Some((reference, canonical::required_bool(&fields[1], "snapshot suffix retention")?)))
 }
 
@@ -107,7 +107,7 @@ pub(super) fn replay_prefix_mutation(
     truncate_from: Option<u64>,
     mut entries: Vec<ReplicatedEntry>,
     boundary_term: &mut Option<u64>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if truncate_from.is_some_and(|index| index <= boundary) {
         *boundary_term = None;
     }
@@ -120,7 +120,7 @@ pub(super) fn replay_prefix_mutation(
             boundary
                 .checked_add(1)
                 .map(|after| index.max(after))
-                .ok_or_else(|| crate::error::Failure::invalid_harness("snapshot prefix index overflow"))
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("snapshot prefix index overflow"))
         })
         .transpose()?;
     apply_log_mutation(state, boundary, truncate_from, entries)
@@ -131,9 +131,9 @@ pub(super) fn apply_hard_state(
     term: u64,
     voted_for: Option<String>,
     is_recovery_required: bool,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if term < state.current_term {
-        return Err(crate::error::Failure::invalid_harness("live Raft recovery hard-state term regressed"));
+        return Err(crate::failures::Failure::invalid_harness("live Raft recovery hard-state term regressed"));
     }
     state.current_term = term;
     state.voted_for = voted_for;
@@ -166,20 +166,21 @@ pub(super) struct CompactionBase {
 
 pub(super) fn compaction_base(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::error::Result<Option<CompactionBase>> {
+) -> crate::failures::Result<Option<CompactionBase>> {
     let Some(fields) = value.collect_simple_record(COMPACTION_BASE_RECORD, Some(COMPACTION_BASE_ARITY)) else {
         return Ok(None);
     };
     let snapshot_ref = canonical::required_string(&fields[0], "compaction base snapshot ref")?;
-    crate::preserves_rail::validate_content_ref(&snapshot_ref)?;
+    crate::codec::validate_content_ref(&snapshot_ref)?;
     let count = canonical::required_u64(&fields[4], "compaction base entry count")?;
     Ok(Some(CompactionBase {
         snapshot_ref,
         boundary: canonical::required_u64(&fields[1], "compaction base boundary")?,
         term: canonical::required_u64(&fields[2], "compaction base term")?,
         voted_for: optional_string(&fields[3])?,
-        entry_count: usize::try_from(count)
-            .map_err(|_| crate::error::Failure::invalid_harness("compaction base entry count exceeds address space"))?,
+        entry_count: usize::try_from(count).map_err(|_| {
+            crate::failures::Failure::invalid_harness("compaction base entry count exceeds address space")
+        })?,
         commit_index: canonical::required_u64(&fields[5], "compaction base commit index")?,
         value_ref: String::new(),
         entries: Vec::new(),
@@ -202,18 +203,18 @@ pub(super) fn begin_base(
     mut base: CompactionBase,
     input: &CompactionRecordInput<'_>,
     progress: &mut CompactionReplay,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let snapshot = state
         .snapshot
         .as_ref()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft compaction base requires its snapshot"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft compaction base requires its snapshot"))?;
     if base.entry_count > state.profile.max_log_entries
         || (!input.is_covered
             && (base.snapshot_ref != snapshot.snapshot_ref || base.boundary != snapshot.last_included_index))
         || base.commit_index < base.boundary
         || (progress.pending.is_some() && !progress.is_required_complete)
     {
-        return Err(crate::error::Failure::invalid_harness("invalid live Raft compaction base header"));
+        return Err(crate::failures::Failure::invalid_harness("invalid live Raft compaction base header"));
     }
     // Even an interrupted base preserves its hard state and the uncertainty marker. Older
     // durable records still reconstruct its suffix until truncation follows a complete base.
@@ -230,7 +231,7 @@ pub(super) fn replay_base_record(
     input: CompactionRecordInput<'_>,
     progress: &mut CompactionReplay,
     boundary_term: &mut Option<u64>,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     let value = input.value;
     if let Some(base) = compaction_base(value)? {
         begin_base(state, base, &input, progress)?;
@@ -244,17 +245,17 @@ pub(super) fn replay_base_record(
         if let Some(fields) = value.collect_simple_record("raft-log-mutation-v1", Some(LOG_MUTATION_ARITY)) {
             let entries = fields[1]
                 .collect_sequence()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("compaction entries must be a sequence"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("compaction entries must be a sequence"))?;
             if optional_u64(&fields[0])?.is_some()
                 || entries.as_ref().as_slice().len() != 1
                 || base.entries.len() >= base.entry_count
             {
-                return Err(crate::error::Failure::invalid_harness("invalid compaction base entry record"));
+                return Err(crate::failures::Failure::invalid_harness("invalid compaction base entry record"));
             }
             let entry = canonical::parse_entry(&entries.as_ref().as_slice()[0])?;
             let expected = base.boundary.checked_add(base.entries.len() as u64).and_then(|index| index.checked_add(1));
             if Some(entry.index) != expected || entry.term == INITIAL_TERM || entry.term > base.term {
-                return Err(crate::error::Failure::invalid_harness("noncontiguous compaction base entries"));
+                return Err(crate::failures::Failure::invalid_harness("noncontiguous compaction base entries"));
             }
             base.entries.push(entry);
             return Ok(true);
@@ -262,7 +263,7 @@ pub(super) fn replay_base_record(
         // A restart can append normal records after an interrupted, untruncated base. Its
         // staged suffix is abandoned, not exposed as a complete replacement.
         if !progress.is_required_complete {
-            return Err(crate::error::Failure::invalid_harness("interrupted required compaction base"));
+            return Err(crate::failures::Failure::invalid_harness("interrupted required compaction base"));
         }
         progress.pending = None;
     }

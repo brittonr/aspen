@@ -10,7 +10,7 @@ pub struct CandidateBundleVerifyInput<'a, Root: ?Sized = std::path::Path> {
 
 pub fn verify_candidate_bundle(
     input: CandidateBundleVerifyInput<'_>,
-) -> crate::error::Result<molten_retention_core::review::attest::CandidateBundleVerify> {
+) -> crate::failures::Result<molten_retention_core::review::attest::CandidateBundleVerify> {
     let bundle_root = crate::local_store::ArtifactStoreRoot::open(input.bundle_dir)?;
     verify_candidate_bundle_with_root(CandidateBundleVerifyInput {
         bundle_dir: &bundle_root,
@@ -19,7 +19,7 @@ pub fn verify_candidate_bundle(
 
 pub fn verify_candidate_bundle_with_root(
     input: CandidateBundleVerifyInput<'_, crate::local_store::ArtifactStoreRoot>,
-) -> crate::error::Result<molten_retention_core::review::attest::CandidateBundleVerify> {
+) -> crate::failures::Result<molten_retention_core::review::attest::CandidateBundleVerify> {
     let root = input.bundle_dir;
     let sealing = super::seal::verify(root)
         .err()
@@ -54,7 +54,7 @@ pub fn verify_candidate_bundle_with_root(
     )?)
 }
 
-fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) -> crate::error::Result<()> {
+fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) -> crate::failures::Result<()> {
     Ok(molten_retention_core::guard::push_note(diagnostics, diagnostic, DIAGNOSTICS)?)
 }
 
@@ -64,7 +64,7 @@ fn scan_artifact_files<S: crate::bounded::VecSink<String>>(
     expected: &std::collections::BTreeSet<String>,
     file_refs: &mut S,
     diagnostics: &mut S,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let artifact_dir = super::layout::bundle_path("artifacts")?;
     if !root.root().try_exists(&artifact_dir)? {
         return note(diagnostics, "retention-bundle-artifacts-dir-missing".to_string());
@@ -101,7 +101,7 @@ struct GroupScan<'a, S> {
 impl<S> GroupScan<'_, S>
 where S: crate::bounded::VecSink<String>
 {
-    fn group(&mut self, root: &crate::local_store::ArtifactStoreRoot, directory: &str) -> crate::error::Result<()> {
+    fn group(&mut self, root: &crate::local_store::ArtifactStoreRoot, directory: &str) -> crate::failures::Result<()> {
         let group_dir = super::layout::bundle_path(&format!("artifacts/{directory}"))?;
         for entry in root.root().list_entries(&group_dir)? {
             if entry.kind != crate::local_store::MemberKind::File || !entry.name.ends_with(".preserves") {
@@ -116,7 +116,7 @@ where S: crate::bounded::VecSink<String>
         Ok(())
     }
 
-    fn file(&mut self, directory: &str, actual_ref: String) -> crate::error::Result<()> {
+    fn file(&mut self, directory: &str, actual_ref: String) -> crate::failures::Result<()> {
         if !self.seen_files.insert(actual_ref.clone()) {
             note(self.diagnostics, format!("retention-bundle-duplicate-file-ref:{actual_ref}"))?;
         }
@@ -138,7 +138,7 @@ fn verify_artifact_groups(
     root: &crate::local_store::ArtifactStoreRoot,
     bundle: &molten_retention_core::review::manifest::CandidateBundle,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let groups: [(&str, &[String]); 6] = [
         ("gc-plans", &bundle.gc_plan_refs),
         ("gc-applies", &bundle.gc_apply_refs),
@@ -160,7 +160,7 @@ fn verify_listed_file(
     directory: &str,
     reference: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = super::layout::artifact_path(directory, reference)?;
     if !root.root().try_exists(&path)? {
         return note(diagnostics, format!("retention-bundle-missing-file:{directory}:{reference}"));

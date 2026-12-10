@@ -1,7 +1,7 @@
 //! Materialize stages: the stage's inputs as one inline sequence, a typed-storage value, or a
 //! chunk-manifest object, each write recorded as an effect.
 
-const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE;
+const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
 
 const MATERIALIZE_TARGET_ARITY: usize = 3;
 
@@ -38,13 +38,13 @@ fn materialize_config(config: &super::IoValue) -> super::Result<MaterializeConfi
 
 /// The manifest-ref output of a chunk-manifest materialization.
 fn manifest_output(
-    put: &crate::chunk_store::ChunkPut,
+    put: &crate::blocks::ChunkPut,
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::Result<Vec<super::IoValue>> {
-    effects.push_item(crate::preserves_rail::canonical_hash(&put.receipt_value)?);
-    Ok(vec![crate::preserves_rail::record("chunk-manifest-ref", vec![
-        crate::preserves_rail::string(&put.manifest_ref),
-    ])])
+    effects.push_item(crate::codec::canonical_hash(&put.receipt_value)?);
+    Ok(vec![crate::codec::record("chunk-manifest-ref", vec![crate::codec::string(
+        &put.manifest_ref,
+    )])])
 }
 
 fn unsupported_kind(kind: &str) -> super::MoltenError {
@@ -64,8 +64,8 @@ fn typed_storage_output(
     let key = config
         .key
         .ok_or_else(|| super::MoltenError::invalid_harness("typed-storage materialization requires key"))?;
-    let admission = crate::typed_storage::Admission::local_fixture(&format!("job:{namespace}:{key}"));
-    let put = crate::typed_storage::put_value(options.storage_root, &crate::typed_storage::PutInput {
+    let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
+    let put = crate::cells::put_value(options.storage_root, &crate::cells::PutInput {
         namespace,
         key,
         schema_ref: None,
@@ -75,7 +75,7 @@ fn typed_storage_output(
         evidence_refs: node.evidence_refs.clone(),
         admission,
     })?;
-    effects.push_item(crate::preserves_rail::canonical_hash(&put.receipt_value)?);
+    effects.push_item(crate::codec::canonical_hash(&put.receipt_value)?);
     Ok(vec![put.typed_ref_value])
 }
 
@@ -86,13 +86,13 @@ pub(super) fn execute_materialize(
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::Result<Vec<super::IoValue>> {
     let config = materialize_config(&node.config)?;
-    let value = crate::preserves_rail::sequence(inputs.to_vec());
+    let value = crate::codec::sequence(inputs.to_vec());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
         "typed-storage" => typed_storage_output(node, config, value, options, effects),
         "chunk-manifest" => {
-            let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-            let put = crate::chunk_store::put_bytes(
+            let bytes = crate::codec::canonical_bytes(&value)?;
+            let put = crate::blocks::put_bytes(
                 options.chunk_root,
                 "job-materialization",
                 &bytes,
@@ -111,15 +111,15 @@ pub(super) fn execute_materialize_with_capabilities(
     effects: &mut impl crate::bounded::VecSink<String>,
 ) -> super::Result<Vec<super::IoValue>> {
     let config = materialize_config(&node.config)?;
-    let value = crate::preserves_rail::sequence(inputs.to_vec());
+    let value = crate::codec::sequence(inputs.to_vec());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
         "typed-storage" => Err(super::MoltenError::invalid_harness(
             "typed-storage job materialization requires a capability-aware typed storage adapter",
         )),
         "chunk-manifest" => {
-            let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-            let put = crate::chunk_store::put_bytes_with_root(
+            let bytes = crate::codec::canonical_bytes(&value)?;
+            let put = crate::blocks::put_bytes_with_root(
                 options.chunk_root,
                 "job-materialization",
                 &bytes,

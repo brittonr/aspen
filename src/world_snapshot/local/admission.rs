@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use super::SnapshotAdmissionObservation;
 use super::local::LocalLogicalSnapshot;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 use crate::node_state::RelativePath;
 
 const ADMISSION_SCHEMA: &str = "molten.runtime-spine-admission.v2";
@@ -96,7 +96,7 @@ impl LocalLogicalSnapshot {
         let signature = hex::decode(&grant.signature).map_err(admission_error)?;
         let signature = ed25519_dalek::Signature::from_slice(&signature).map_err(admission_error)?;
         self.trusted_signer.verify(&message, &signature).map_err(admission_error)?;
-        let admission_ref = crate::preserves_rail::content_ref_from_bytes(&message);
+        let admission_ref = crate::codec::content_ref_from_bytes(&message);
         Ok(SnapshotAdmissionObservation {
             admission_ref,
             descriptor_ref: grant.descriptor_ref,
@@ -130,14 +130,14 @@ fn message(grant: &SignedAdmission) -> Result<Vec<u8>> {
         &current.adapter_ref,
     ];
     for reference in references {
-        crate::preserves_rail::validate_content_ref(reference)?;
+        crate::codec::validate_content_ref(reference)?;
     }
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("runtime-spine-admission-v2", vec![
-        crate::preserves_rail::string(&grant.schema),
-        crate::preserves_rail::sequence(references.into_iter().map(crate::preserves_rail::string).collect()),
-        crate::preserves_rail::u64_value(current.generation),
-        crate::preserves_rail::bool_value(current.allowed),
-        crate::preserves_rail::u64_value(current.expires_unix_seconds),
+    crate::codec::canonical_bytes(&crate::codec::record("runtime-spine-admission-v2", vec![
+        crate::codec::string(&grant.schema),
+        crate::codec::sequence(references.into_iter().map(crate::codec::string).collect()),
+        crate::codec::u64_value(current.generation),
+        crate::codec::bool_value(current.allowed),
+        crate::codec::u64_value(current.expires_unix_seconds),
     ]))
 }
 

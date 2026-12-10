@@ -1,4 +1,4 @@
-//! Retention shell behaviour through the public `molten::retention` facade.
+//! Retention shell behaviour through the public `molten::custody` facade.
 // r[verify molten.resources.no_std_retention_and_resources_kernels]
 
 mod boundary;

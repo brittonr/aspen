@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn import_raw_link(root: &Path, input: &ChainLinkInput) -> ChainLink {
     let value = chain_link_value(input);
     let link = parse_chain_link(&value).expect("parse raw link");
-    crate::ledger::import_artifact(root, &value).expect("raw import link");
+    crate::journal::import_artifact(root, &value).expect("raw import link");
     link
 }
 
@@ -16,7 +16,7 @@ pub(super) fn checkpoint_range_predicate(root: &Path, verify: &ChainVerify) -> S
         .predicate_receipt_refs
         .iter()
         .find(|predicate_ref| {
-            let value = crate::ledger::read_artifact(root, predicate_ref).expect("read predicate receipt");
+            let value = crate::journal::read_artifact(root, predicate_ref).expect("read predicate receipt");
             parse_chain_predicate_receipt(&value).expect("parse predicate receipt").predicate
                 == CHECKPOINT_COVERS_RANGE_PREDICATE
         })
@@ -28,7 +28,7 @@ pub(super) fn predicate_names(root: &Path, predicate_refs: &[String]) -> Vec<Str
     predicate_refs
         .iter()
         .map(|predicate_ref| {
-            let value = crate::ledger::read_artifact(root, predicate_ref).expect("read predicate receipt");
+            let value = crate::journal::read_artifact(root, predicate_ref).expect("read predicate receipt");
             parse_chain_predicate_receipt(&value).expect("parse predicate receipt").predicate
         })
         .collect()

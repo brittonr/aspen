@@ -22,7 +22,7 @@ pub(super) struct JobSetup {
     pub(super) ledger_root: PathBuf,
     pub(super) output: PathBuf,
     pub(super) run_receipt: PathBuf,
-    pub(super) dag: molten::job_dag::JobDag,
+    pub(super) dag: molten::workload::JobDag,
     pub(super) target_registry: PathBuf,
 }
 

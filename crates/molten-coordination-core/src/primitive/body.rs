@@ -4,7 +4,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-pub(crate) fn payload_token(request: &crate::request::CoordinationRequest) -> crate::error::Result<u64> {
+pub(crate) fn payload_token(request: &crate::petition::CoordinationRequest) -> crate::denial::Result<u64> {
     let payload = request
         .payload
         .as_ref()
@@ -13,7 +13,10 @@ pub(crate) fn payload_token(request: &crate::request::CoordinationRequest) -> cr
     crate::values::required_u64(&fields[0], "coordination token")
 }
 
-pub(crate) fn payload_text(request: &crate::request::CoordinationRequest, label: &str) -> crate::error::Result<String> {
+pub(crate) fn payload_text(
+    request: &crate::petition::CoordinationRequest,
+    label: &str,
+) -> crate::denial::Result<String> {
     let payload = request.payload.as_ref().ok_or_else(|| invalid!("coordination request requires {label} payload"))?;
     simple_payload_text(payload, label)
 }
@@ -21,31 +24,31 @@ pub(crate) fn payload_text(request: &crate::request::CoordinationRequest, label:
 pub(crate) fn simple_payload_text(
     payload: &molten_preserves_core::model::PackedValue,
     label: &str,
-) -> crate::error::Result<String> {
+) -> crate::denial::Result<String> {
     let fields = crate::values::simple_record(payload, label, 1)?;
     crate::values::required_string(&fields[0], label)
 }
 
 pub(crate) fn payload_endpoint(
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<(String, String)> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<(String, String)> {
     let payload = request
         .payload
         .as_ref()
-        .ok_or(crate::error::CoordinationError::Denied("coordination registry register requires endpoint payload"))?;
+        .ok_or(crate::denial::CoordinationError::Denied("coordination registry register requires endpoint payload"))?;
     let fields = crate::values::simple_record(payload, "endpoint", 2)?;
     let endpoint_ref = crate::values::required_string(&fields[0], "coordination endpoint ref")?;
     let evidence_ref = crate::values::required_string(&fields[1], "coordination endpoint evidence ref")?;
-    crate::refs::validate_ref(&endpoint_ref, "coordination endpoint ref")?;
-    crate::refs::validate_ref(&evidence_ref, "coordination endpoint evidence ref")?;
+    crate::refcheck::validate_ref(&endpoint_ref, "coordination endpoint ref")?;
+    crate::refcheck::validate_ref(&evidence_ref, "coordination endpoint evidence ref")?;
     Ok((endpoint_ref, evidence_ref))
 }
 
 /// Elect payloads: none (the session stands), `<candidate name>`, `<lease ttl>` (the session
 /// stands), or `<candidate name <lease ttl>>`.
 pub(crate) fn election_candidacy(
-    request: &crate::request::CoordinationRequest,
-) -> crate::error::Result<(String, Option<molten_preserves_core::model::PackedValue>)> {
+    request: &crate::petition::CoordinationRequest,
+) -> crate::denial::Result<(String, Option<molten_preserves_core::model::PackedValue>)> {
     let Some(payload) = request.payload.as_ref() else {
         return Ok((request.client_session.clone(), None));
     };
@@ -62,7 +65,7 @@ pub(crate) fn election_candidacy(
 /// The lease length of `<lease ttl>`, or `None` for no payload.
 pub(crate) fn lease_ttl(
     payload: Option<&molten_preserves_core::model::PackedValue>,
-) -> crate::error::Result<Option<u64>> {
+) -> crate::denial::Result<Option<u64>> {
     payload
         .map(|value| {
             let fields = crate::values::simple_record(value, "lease", 1)?;
@@ -75,6 +78,6 @@ pub(crate) fn lease_ttl(
 pub(crate) fn payload_lease_expiry(
     payload: Option<&molten_preserves_core::model::PackedValue>,
     now: u64,
-) -> crate::error::Result<u64> {
-    crate::time::lease_expiry(lease_ttl(payload)?, now)
+) -> crate::denial::Result<u64> {
+    crate::chronology::lease_expiry(lease_ttl(payload)?, now)
 }

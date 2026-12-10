@@ -33,12 +33,12 @@ impl LiveClockAdapter {
             reason = "LiveClockAdapter is the documented live monotonic clock capability; it anchors its origin at the host monotonic clock once, and every other reader goes through the TimerClockAdapter port"
         )
     )]
-    pub fn new(profile: &super::AdmittedTimeProfile, wall_uncertainty_nanos: u64) -> crate::error::Result<Self> {
+    pub fn new(profile: &super::AdmittedTimeProfile, wall_uncertainty_nanos: u64) -> crate::failures::Result<Self> {
         if profile.kind != super::TimeProfileKind::Live {
-            return Err(crate::error::Failure::invalid_harness("live clock requires an admitted live time profile"));
+            return Err(crate::failures::Failure::invalid_harness("live clock requires an admitted live time profile"));
         }
         if wall_uncertainty_nanos > profile.max_uncertainty_ticks {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "wall uncertainty {wall_uncertainty_nanos} exceeds profile maximum {}",
                 profile.max_uncertainty_ticks
             )));
@@ -60,14 +60,14 @@ impl LiveClockAdapter {
             reason = "LiveClockAdapter is the documented live wall-clock capability; observe_wall is the single place that reads the host wall clock and returns it as a canonical uncertainty-bounded observation"
         )
     )]
-    pub fn observe_wall(&mut self) -> crate::error::Result<super::WallClockObservation> {
+    pub fn observe_wall(&mut self) -> crate::failures::Result<super::WallClockObservation> {
         let duration = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("system clock predates Unix epoch: {error}"))
+            crate::failures::Failure::invalid_harness(format!("system clock predates Unix epoch: {error}"))
         })?;
         self.observation_sequence = self
             .observation_sequence
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("wall observation sequence overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("wall observation sequence overflow"))?;
         Ok(super::WallClockObservation {
             profile_ref: self.profile_ref.clone(),
             unix_nanos: duration_to_u64_nanos(duration)?,
@@ -76,10 +76,10 @@ impl LiveClockAdapter {
         })
     }
 
-    pub fn observe_monotonic(&mut self) -> crate::error::Result<super::MonotonicInstant> {
+    pub fn observe_monotonic(&mut self) -> crate::failures::Result<super::MonotonicInstant> {
         let ticks = duration_to_u64_nanos(self.monotonic_origin.elapsed())?;
         if ticks < self.last_monotonic_ticks {
-            return Err(crate::error::Failure::invalid_harness("live monotonic clock moved backwards"));
+            return Err(crate::failures::Failure::invalid_harness("live monotonic clock moved backwards"));
         }
         self.last_monotonic_ticks = ticks;
         Ok(super::MonotonicInstant {
@@ -159,10 +159,10 @@ pub struct SupervisionDeadline {
 }
 
 impl SupervisionDeadline {
-    pub fn after(timeout: std::time::Duration) -> crate::error::Result<Self> {
+    pub fn after(timeout: std::time::Duration) -> crate::failures::Result<Self> {
         let timeout_ticks = duration_to_u64_nanos(timeout)?;
         if timeout_ticks > PROCESS_SUPERVISION_MAX_TICKS {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "supervision timeout {timeout_ticks}ns exceeds the admitted maximum {PROCESS_SUPERVISION_MAX_TICKS}ns"
             )));
         }
@@ -172,11 +172,11 @@ impl SupervisionDeadline {
         Ok(Self { clock, deadline })
     }
 
-    pub fn is_expired(&mut self) -> crate::error::Result<bool> {
+    pub fn is_expired(&mut self) -> crate::failures::Result<bool> {
         Ok(self.deadline.is_expired(&mut self.clock)?)
     }
 
-    pub fn remaining(&mut self) -> crate::error::Result<std::time::Duration> {
+    pub fn remaining(&mut self) -> crate::failures::Result<std::time::Duration> {
         Ok(std::time::Duration::from_nanos(self.deadline.remaining_ticks(&mut self.clock)?))
     }
 }
@@ -185,7 +185,7 @@ fn process_supervision_profile() -> super::TimeProfileDescriptor {
     super::TimeProfileDescriptor {
         schema: super::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
         profile_id: PROCESS_SUPERVISION_PROFILE_ID.to_string(),
-        profile_ref: crate::preserves_rail::content_ref_from_bytes(PROCESS_SUPERVISION_PROFILE_ID.as_bytes()),
+        profile_ref: crate::codec::content_ref_from_bytes(PROCESS_SUPERVISION_PROFILE_ID.as_bytes()),
         kind: super::TimeProfileKind::Live,
         supported_domains: super::REQUIRED_TIME_DOMAINS.to_vec(),
         max_duration_ticks: PROCESS_SUPERVISION_MAX_TICKS,

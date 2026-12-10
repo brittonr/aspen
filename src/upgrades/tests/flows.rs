@@ -23,7 +23,7 @@ fn name_move_session_keeps_artifacts_immutable_and_receipted() {
     let root = temp_dir("upgrade-name-move");
     let ledger_root = root.join("ledger");
     let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
-    let import = |value| crate::ledger::import_artifact(&ledger_root, &value).expect("import").artifact_ref;
+    let import = |value| crate::journal::import_artifact(&ledger_root, &value).expect("import").artifact_ref;
     let old = import(parse_text("<module \"old\">").expect("old artifact"));
     let new = import(parse_text("<module \"new\">").expect("new artifact"));
     let dependent = import(record("dependent", vec![string(&old), string("uses old")]));
@@ -52,7 +52,7 @@ fn name_move_session_keeps_artifacts_immutable_and_receipted() {
 fn registry_backed_name_move_impact_uses_reverse_dependencies() {
     let root = temp_dir("upgrade-registry-impact");
     let registry_root = root.join("registry");
-    let install = |input| crate::artifacts::install_artifact(&registry_root, &input).expect("install").artifact_ref;
+    let install = |input| crate::objects::install_artifact(&registry_root, &input).expect("install").artifact_ref;
     let old = install(artifact_input("schema", "old", &[]));
     let dependent = install(artifact_input("steel", "dependent", std::slice::from_ref(&old)));
     let new = install(artifact_input("schema", "new", &[]));

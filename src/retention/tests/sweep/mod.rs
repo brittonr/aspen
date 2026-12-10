@@ -28,20 +28,20 @@ fn forged_execution_value(input: &ForgedExecutionInput<'_>) -> preserves::IOValu
     let has_unchanged_plan = input.plan_ref.is_some() && input.plan_ref == input.recomputed_plan_ref;
     let has_tombstone_binding =
         !molten_retention_core::vocab::is_destructive_action(input.action) || input.tombstone_ref.is_some();
-    crate::preserves_rail::record("retention-gc-execute-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::RETENTION_GC_EXECUTE_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string("execute-gate")]),
-        crate::preserves_rail::record("subsystem", vec![crate::preserves_rail::string(input.subsystem)]),
-        crate::preserves_rail::record("action", vec![crate::preserves_rail::string(input.action)]),
+    crate::codec::record("retention-gc-execute-v1", vec![
+        crate::codec::string(crate::codec::RETENTION_GC_EXECUTE_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("mode", vec![crate::codec::string("execute-gate")]),
+        crate::codec::record("subsystem", vec![crate::codec::string(input.subsystem)]),
+        crate::codec::record("action", vec![crate::codec::string(input.action)]),
         object_record(input.object_ref, input.object_kind),
-        crate::preserves_rail::record("class", vec![crate::preserves_rail::string(input.retention_class)]),
-        crate::preserves_rail::record("apply", vec![optional_ref_record(input.apply_ref)]),
-        crate::preserves_rail::record("plan", vec![optional_ref_record(input.plan_ref)]),
-        crate::preserves_rail::record("recomputed-plan", vec![optional_ref_record(input.recomputed_plan_ref)]),
-        crate::preserves_rail::record("retention-receipt", vec![optional_ref_record(input.retention_receipt_ref)]),
-        crate::preserves_rail::record("tombstone", vec![optional_ref_record(input.tombstone_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![text_sequence(input.diagnostics)]),
+        crate::codec::record("class", vec![crate::codec::string(input.retention_class)]),
+        crate::codec::record("apply", vec![optional_ref_record(input.apply_ref)]),
+        crate::codec::record("plan", vec![optional_ref_record(input.plan_ref)]),
+        crate::codec::record("recomputed-plan", vec![optional_ref_record(input.recomputed_plan_ref)]),
+        crate::codec::record("retention-receipt", vec![optional_ref_record(input.retention_receipt_ref)]),
+        crate::codec::record("tombstone", vec![optional_ref_record(input.tombstone_ref)]),
+        crate::codec::record("diagnostics", vec![text_sequence(input.diagnostics)]),
         checks_record(&[
             ("apply-ref-required", molten_retention_core::vocab::pass_or_deny(input.apply_ref.is_some())),
             ("apply-decision-pass", molten_retention_core::vocab::pass_or_deny(input.decision == "pass")),

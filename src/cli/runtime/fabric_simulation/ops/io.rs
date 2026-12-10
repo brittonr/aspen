@@ -1,8 +1,8 @@
 use super::*;
 
-pub(super) fn validate_relative_artifact_path(path: &std::path::Path) -> molten::error::Result<()> {
+pub(super) fn validate_relative_artifact_path(path: &std::path::Path) -> molten::failures::Result<()> {
     if path.as_os_str().is_empty() || path.is_absolute() {
-        return Err(molten::error::Failure::invalid_harness(
+        return Err(molten::failures::Failure::invalid_harness(
             "fabric-simulation artifact path must be non-empty and relative",
         ));
     }
@@ -12,7 +12,7 @@ pub(super) fn validate_relative_artifact_path(path: &std::path::Path) -> molten:
             std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)
         )
     }) {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation artifact path escapes output root: {}",
             path.display()
         )));
@@ -20,28 +20,28 @@ pub(super) fn validate_relative_artifact_path(path: &std::path::Path) -> molten:
     Ok(())
 }
 
-pub(super) fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::error::Result<()> {
-    std::fs::create_dir_all(root).map_err(molten::error::Failure::from)?;
+pub(super) fn write_artifacts(root: &std::path::Path, artifacts: &[PlannedArtifact]) -> molten::failures::Result<()> {
+    std::fs::create_dir_all(root).map_err(molten::failures::Failure::from)?;
     for artifact in artifacts {
         let path = root.join(&artifact.relative_path);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::error::Failure::from)?;
+            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
         }
-        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::error::Failure::from)?;
+        std::fs::write(path, artifact.content.as_bytes()).map_err(molten::failures::Failure::from)?;
     }
     Ok(())
 }
 
-pub(super) fn read_report(path: &std::path::Path) -> molten::error::Result<preserves::IOValue> {
-    let metadata = std::fs::metadata(path).map_err(molten::error::Failure::from)?;
+pub(super) fn read_report(path: &std::path::Path) -> molten::failures::Result<preserves::IOValue> {
+    let metadata = std::fs::metadata(path).map_err(molten::failures::Failure::from)?;
     if metadata.len() > MAX_REPORT_ARTIFACT_BYTES {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "fabric-simulation report is {} bytes; maximum is {MAX_REPORT_ARTIFACT_BYTES}",
             metadata.len()
         )));
     }
-    let source = std::fs::read_to_string(path).map_err(molten::error::Failure::from)?;
-    molten::preserves_rail::parse_text(&source)
+    let source = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
+    molten::codec::parse_text(&source)
 }
 
 /// Print the bounded protocol oracle status of a run report.

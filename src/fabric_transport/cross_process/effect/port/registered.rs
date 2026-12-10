@@ -31,7 +31,7 @@ impl Registered {
         profile: Profile,
         protocol: ProtocolDescriptor,
         client: IrohClientConfig,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         validate_client_config(&profile, &protocol, &client)?;
         let adapter = IrohAdapter::new(profile.clone())?;
         let control = RegisteredTransportEffectPort::new(adapter, context, profile.clone())?;
@@ -52,22 +52,22 @@ impl Registered {
         request_ref: String,
         command: TransportCommand,
         payload: Option<Vec<u8>>,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let admitted_payload =
             admit_registered_payload(&self.profile.profile, &request_ref, &command, payload.as_deref())?;
         if let Some(payload) = &admitted_payload {
             let payload_bytes = u64::try_from(payload.len())
-                .map_err(|_| crate::error::Failure::invalid_harness("queued payload size does not fit u64"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("queued payload size does not fit u64"))?;
             let next_queued = self
                 .queued_payload_bytes
                 .checked_add(payload_bytes)
-                .ok_or_else(|| crate::error::Failure::invalid_harness("queued payload accounting overflow"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("queued payload accounting overflow"))?;
             let queued_count = u64::try_from(self.payloads.len())
-                .map_err(|_| crate::error::Failure::invalid_harness("queued payload count does not fit u64"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("queued payload count does not fit u64"))?;
             if queued_count >= self.profile.profile.limits.max_queued_events
                 || next_queued > self.profile.profile.limits.max_queued_bytes
             {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "cross-process effect payload queue exceeds the admitted profile",
                 ));
             }
@@ -75,13 +75,13 @@ impl Registered {
         self.control.register(request_ref.clone(), command)?;
         if let Some(payload) = admitted_payload {
             let payload_bytes = u64::try_from(payload.len())
-                .map_err(|_| crate::error::Failure::invalid_harness("queued payload size does not fit u64"))?;
+                .map_err(|_| crate::failures::Failure::invalid_harness("queued payload size does not fit u64"))?;
             let prior = self.payloads.insert(request_ref, payload);
             debug_assert!(prior.is_none());
             self.queued_payload_bytes = self
                 .queued_payload_bytes
                 .checked_add(payload_bytes)
-                .ok_or_else(|| crate::error::Failure::invalid_harness("queued payload accounting overflow"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("queued payload accounting overflow"))?;
         }
         Ok(())
     }
@@ -200,18 +200,20 @@ pub(super) fn validate_client_config(
     profile: &Profile,
     protocol: &ProtocolDescriptor,
     client: &IrohClientConfig,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if profile.profile.adapter_kind != TransportAdapterKind::IrohLive {
-        return Err(crate::error::Failure::invalid_harness("cross-process effect port requires an iroh-live profile"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "cross-process effect port requires an iroh-live profile",
+        ));
     }
     if client.timeout.is_zero() || client.timeout > std::time::Duration::from_secs(MAX_EFFECT_TIMEOUT_SECONDS) {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cross-process effect timeout must be between one nanosecond and {MAX_EFFECT_TIMEOUT_SECONDS} seconds"
         )));
     }
     admit_endpoint_import(&profile.profile, protocol, &client.endpoint.descriptor, &client.expected, client.admission)
         .map_err(|issues| {
-            crate::error::Failure::invalid_harness(format!("cross-process effect endpoint denied: {issues:?}"))
+            crate::failures::Failure::invalid_harness(format!("cross-process effect endpoint denied: {issues:?}"))
         })?;
     Ok(())
 }
@@ -221,8 +223,8 @@ pub(super) fn admit_registered_payload(
     request_ref: &str,
     command: &TransportCommand,
     payload: Option<&[u8]>,
-) -> crate::error::Result<Option<Vec<u8>>> {
-    crate::preserves_rail::validate_content_ref(request_ref)?;
+) -> crate::failures::Result<Option<Vec<u8>>> {
+    crate::codec::validate_content_ref(request_ref)?;
     match (command, payload) {
         (
             TransportCommand::SendFrame {
@@ -233,28 +235,28 @@ pub(super) fn admit_registered_payload(
             Some(payload),
         ) => {
             let observed_bytes = u64::try_from(payload.len()).map_err(|_| {
-                crate::error::Failure::invalid_harness("cross-process effect payload size does not fit u64")
+                crate::failures::Failure::invalid_harness("cross-process effect payload size does not fit u64")
             })?;
             if observed_bytes == 0
                 || observed_bytes != *payload_bytes
                 || observed_bytes > profile.limits.max_frame_bytes
             {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "cross-process effect payload length does not match its admitted command",
                 ));
             }
             let expected_ref = frame_ref(request_ref, payload);
             if payload_ref != &expected_ref {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "cross-process effect payload ref does not match its request-bound bytes",
                 ));
             }
             Ok(Some(payload.to_vec()))
         }
-        (TransportCommand::SendFrame { .. }, None) => Err(crate::error::Failure::invalid_harness(
+        (TransportCommand::SendFrame { .. }, None) => Err(crate::failures::Failure::invalid_harness(
             "cross-process send effect requires explicitly registered payload bytes",
         )),
-        (_, Some(_)) => Err(crate::error::Failure::invalid_harness(
+        (_, Some(_)) => Err(crate::failures::Failure::invalid_harness(
             "cross-process non-send effect must not register payload bytes",
         )),
         (_, None) => Ok(None),

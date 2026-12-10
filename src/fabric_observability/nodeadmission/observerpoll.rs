@@ -25,9 +25,9 @@ pub struct ObserverReadiness {
 
 impl ObserverReadiness {
     // r[impl linux_ebpf_observability.failure]
-    pub fn validate(&self, unix_seconds: u64, monotonic_ns: u64) -> crate::error::Result<()> {
+    pub fn validate(&self, unix_seconds: u64, monotonic_ns: u64) -> crate::failures::Result<()> {
         if !(self.from_ns..=self.until_ns).contains(&monotonic_ns) {
-            return Err(crate::error::Failure::invalid_harness("required Linux observation is not current"));
+            return Err(crate::failures::Failure::invalid_harness("required Linux observation is not current"));
         }
         self.authority.validate_current(unix_seconds)
     }
@@ -37,7 +37,7 @@ impl super::ObserverAuthorityLease {
     /// Consume one signed epoch; any further poll requires a fresh admission.
     // r[impl linux_ebpf_observability.admission]
     // r[impl linux_ebpf_observability.boundary]
-    pub fn poll_window(self, tick: ObserverWindowTick<'_>) -> crate::error::Result<ObserverReadback> {
+    pub fn poll_window(self, tick: ObserverWindowTick<'_>) -> crate::failures::Result<ObserverReadback> {
         if tick.boot_id != self.selection.boot_id {
             return Err(denied());
         }
@@ -105,12 +105,14 @@ impl super::ObserverAuthorityLease {
 
     fn checked_profile(
         &self,
-    ) -> crate::error::Result<(crate::fabric_observability::ObservationProfile, crate::fabric_observability::EbpfProfile)>
-    {
+    ) -> crate::failures::Result<(
+        crate::fabric_observability::ObservationProfile,
+        crate::fabric_observability::EbpfProfile,
+    )> {
         let path =
             crate::node_state::RelativePath::parse(&self.selection.checked_profile_path).map_err(|_| denied())?;
         let bytes = self.root.read(&path, MAX_CHECKED_PROFILE_BYTES).map_err(|_| denied())?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != self.selection.checked_profile_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != self.selection.checked_profile_ref {
             return Err(denied());
         }
         let export = crate::fabric_observability::decode_ebpf_profile(&bytes).map_err(|_| denied())?;
@@ -122,6 +124,6 @@ impl super::ObserverAuthorityLease {
     }
 }
 
-fn denied() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("Linux observer window selection denied")
+fn denied() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("Linux observer window selection denied")
 }

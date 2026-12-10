@@ -1,16 +1,16 @@
 pub(super) fn build(
     context: &super::Context<'_>,
     member: &str,
-) -> molten::error::Result<(
+) -> molten::failures::Result<(
     molten::fabric_durability::DurableStateProfile,
     molten::fabric_durability::DurableNamespaceDescriptor,
 )> {
     let reference = super::super::source::record(&context.source.root, "experimental-live-redb-profile-v1", vec![
-        molten::preserves_rail::string("live-redb"),
-        molten::preserves_rail::u64_value(4096),
-        molten::preserves_rail::u64_value(1_048_576),
-        molten::preserves_rail::u64_value(134_217_728),
-        molten::preserves_rail::string(&context.source.validation.selected_output_validation_ref),
+        molten::codec::string("live-redb"),
+        molten::codec::u64_value(4096),
+        molten::codec::u64_value(1_048_576),
+        molten::codec::u64_value(134_217_728),
+        molten::codec::string(&context.source.validation.selected_output_validation_ref),
     ])?;
     let levels = vec![
         molten::fabric_durability::DurabilityLevel::Buffered,
@@ -34,8 +34,8 @@ pub(super) fn build(
         non_claims: molten::fabric_durability::REQUIRED_DURABILITY_NON_CLAIMS.to_vec(),
     };
     let schema_ref = super::super::source::record(&context.source.root, "native-instance-journal-schema-v3", vec![
-        molten::preserves_rail::string(molten::system_extension::NATIVE_INSTANCE_STATE_SCHEMA),
-        molten::preserves_rail::string(&context.source.validation.selected_output_validation_ref),
+        molten::codec::string(molten::system_extension::NATIVE_INSTANCE_STATE_SCHEMA),
+        molten::codec::string(&context.source.validation.selected_output_validation_ref),
     ])?;
     let namespace = molten::fabric_durability::DurableNamespaceDescriptor {
         schema: molten::fabric_durability::DURABLE_STATE_NAMESPACE_SCHEMA.to_string(),

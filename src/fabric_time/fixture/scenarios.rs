@@ -13,7 +13,7 @@ pub(super) fn run_simulation_scenarios(
     profile: &Profile,
     clock: &mut VirtualClockAdapter,
     events: &mut impl crate::bounded::VecSink<Event>,
-) -> crate::error::Result<ScenarioCounters> {
+) -> crate::failures::Result<ScenarioCounters> {
     let mut counters = ScenarioCounters::default();
     let periodic = schedule_timer(
         &profile.profile,
@@ -69,7 +69,7 @@ pub(super) fn run_simulation_scenarios(
 
     let cleaned = cleanup_generation(&[periodic_transition.next, delayed_transition.next], FIXTURE_GENERATION);
     if cleaned.iter().any(|timer| timer.phase != TimerPhase::Cancelled) {
-        return Err(crate::error::Failure::invalid_harness("fixture generation cleanup leaked an active timer"));
+        return Err(crate::failures::Failure::invalid_harness("fixture generation cleanup leaked an active timer"));
     }
     events.push_item(named_event(EventHeader {
         profile_ref: &profile.profile_ref,
@@ -93,7 +93,7 @@ pub(super) fn run_timer_drop_and_cancel_faults(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let dropped = schedule_timer(
         &profile.profile,
         FIXTURE_GENERATION,
@@ -158,7 +158,7 @@ pub(super) fn run_scheduler_scenario(
     profile: &Profile,
     events: &mut impl crate::bounded::VecSink<Event>,
     counters: &mut ScenarioCounters,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut owner = scheduler_owner(profile)?;
     let low = runnable_key("low", owner.next_occurrence_sequence()?);
     let first = scheduler_command(&mut owner, SchedulerCommand::Wake {
@@ -179,7 +179,7 @@ pub(super) fn run_scheduler_scenario(
         owner.choose(Some(&low)),
         Err(SchedulerRuntimeError::Core(SchedulerError::UnexpectedReplayChoice(_)))
     ) {
-        return Err(crate::error::Failure::invalid_harness("fixture scheduler accepted a divergent replay choice"));
+        return Err(crate::failures::Failure::invalid_harness("fixture scheduler accepted a divergent replay choice"));
     }
     let choice = owner.choose(Some(&high))?;
     let selection = SchedulerSelection {

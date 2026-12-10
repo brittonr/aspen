@@ -7,9 +7,9 @@ use super::*;
 
 pub fn service_ready_subscription_pattern() -> RuntimeValue {
     RuntimeValue::new(
-        crate::runtime::RuntimePattern::record("service-ready", vec![crate::runtime::RecordPatternEntry {
+        crate::engine::RuntimePattern::record("service-ready", vec![crate::engine::RecordPatternEntry {
             position: 0,
-            pattern: Box::new(crate::runtime::RuntimePattern::wildcard("service")),
+            pattern: Box::new(crate::engine::RuntimePattern::wildcard("service")),
         }])
         .to_value(),
     )

@@ -165,6 +165,6 @@ impl PortPlan {
     }
 }
 
-pub fn plan(binding: &super::Group, input: PortCommandInput) -> crate::error::Result<PortPlan> {
+pub fn plan(binding: &super::Group, input: PortCommandInput) -> crate::failures::Result<PortPlan> {
     super::planner::plan_operation(binding, input)
 }

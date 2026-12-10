@@ -86,8 +86,8 @@ mod tests {
     #[test]
     fn byte_ceiling_is_inclusive() {
         for (length, is_admitted) in [(65_532, true), (65_533, false)] {
-            let value = crate::preserves_rail::string("x".repeat(length));
-            let bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical large string");
+            let value = crate::codec::string("x".repeat(length));
+            let bytes = crate::codec::canonical_bytes(&value).expect("canonical large string");
             assert_eq!(bytes.len(), length + 4);
             assert_eq!(super::check(&bytes).is_ok(), is_admitted);
         }
@@ -97,11 +97,11 @@ mod tests {
     #[test]
     fn nesting_ceiling_precedes_recursive_decoding() {
         for (depth, is_admitted) in [(32, true), (33, false)] {
-            let mut value = crate::preserves_rail::u64_value(0);
+            let mut value = crate::codec::u64_value(0);
             for _ in 0..depth {
-                value = crate::preserves_rail::sequence(vec![value]);
+                value = crate::codec::sequence(vec![value]);
             }
-            let bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical nested value");
+            let bytes = crate::codec::canonical_bytes(&value).expect("canonical nested value");
             assert_eq!(super::check(&bytes).is_ok(), is_admitted);
         }
     }
@@ -110,8 +110,8 @@ mod tests {
     #[test]
     fn node_ceiling_counts_root_and_children() {
         for (children, is_admitted) in [(4_095, true), (4_096, false)] {
-            let value = crate::preserves_rail::sequence((0..children).map(crate::preserves_rail::u64_value).collect());
-            let bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical wide value");
+            let value = crate::codec::sequence((0..children).map(crate::codec::u64_value).collect());
+            let bytes = crate::codec::canonical_bytes(&value).expect("canonical wide value");
             assert_eq!(super::check(&bytes).is_ok(), is_admitted);
         }
     }

@@ -17,15 +17,15 @@ pub(super) struct LiveEffect {
 }
 
 impl LiveEffect {
-    pub(super) fn new(shell: &std::path::Path) -> crate::error::Result<Self> {
+    pub(super) fn new(shell: &std::path::Path) -> crate::failures::Result<Self> {
         let descriptor = descriptor();
         let profile = crate::fabric_execution::admit_profile(&descriptor)?;
         // The live adapter measures the resolved executable before it spawns
         // anything, so the admitted identity is the measurement of the supplied
         // shell. That identity is host-specific and therefore never enters the
         // deterministic observation (only the adapter's typed outcomes do).
-        let executable = std::fs::read(shell).map_err(crate::error::Failure::from)?;
-        let request = execution_request(crate::preserves_rail::content_ref_from_bytes(&executable));
+        let executable = std::fs::read(shell).map_err(crate::failures::Failure::from)?;
+        let request = execution_request(crate::codec::content_ref_from_bytes(&executable));
         let authority = authority(&request);
         let request =
             crate::fabric_execution::admit_request(&profile, &request, &authority, resources(), super::GENERATION)?;
@@ -45,12 +45,12 @@ impl LiveEffect {
     }
 
     /// Consume the start marker so a later attempt must start its own child.
-    pub(super) fn take_child_started(&self) -> crate::error::Result<bool> {
+    pub(super) fn take_child_started(&self) -> crate::failures::Result<bool> {
         let marker = self.workspace.path().join(super::CHILD_STARTED_MARKER);
         if !marker.is_file() {
             return Ok(false);
         }
-        std::fs::remove_file(marker).map_err(crate::error::Failure::from)?;
+        std::fs::remove_file(marker).map_err(crate::failures::Failure::from)?;
         Ok(true)
     }
 
@@ -85,7 +85,7 @@ impl LiveEffect {
     pub(super) fn execute(
         &mut self,
         resolved: &crate::fabric_execution::ResolvedContext,
-    ) -> crate::error::Result<Box<crate::fabric_execution::PortFailure>> {
+    ) -> crate::failures::Result<Box<crate::fabric_execution::PortFailure>> {
         match self.adapter.execute(&self.request, resolved, None) {
             Ok(_) => Err(super::super::super::invalid(
                 "live effect completed definitively; uncertainty boundary not reached",
@@ -113,11 +113,11 @@ impl crate::fabric_execution::ExecutionOutputPublisher for RetainedPublisher {
         stream: &crate::fabric_execution::RetainedStream,
     ) -> Result<crate::fabric_execution::PublishedStream, crate::fabric_execution::OutputPublicationError> {
         self.published = self.published.saturating_add(1);
-        let content_ref = crate::preserves_rail::content_ref_from_bytes(&stream.retained_bytes);
+        let content_ref = crate::codec::content_ref_from_bytes(&stream.retained_bytes);
         let material = format!("{operation_ref}\0{}\0{content_ref}", stream.role);
         Ok(crate::fabric_execution::PublishedStream {
             content_ref,
-            publication_receipt_ref: crate::preserves_rail::content_ref_from_bytes(material.as_bytes()),
+            publication_receipt_ref: crate::codec::content_ref_from_bytes(material.as_bytes()),
         })
     }
 }
@@ -125,12 +125,12 @@ impl crate::fabric_execution::ExecutionOutputPublisher for RetainedPublisher {
 /// Canonical projection of the adapter's typed port failure (kind, code and
 /// operation binding). Adapter detail text is excluded.
 pub(super) fn failure_value(failure: &crate::fabric_execution::PortFailure) -> preserves::IOValue {
-    crate::preserves_rail::record("execution-port-failure-v1", vec![
-        crate::preserves_rail::string(format!("{:?}", failure.kind)),
-        crate::preserves_rail::string(failure.diagnostic_code),
-        crate::preserves_rail::string(&failure.operation_ref),
-        crate::preserves_rail::bool_value(failure.process_observation.is_some()),
-        crate::preserves_rail::bool_value(failure.receipt.is_some()),
+    crate::codec::record("execution-port-failure-v1", vec![
+        crate::codec::string(format!("{:?}", failure.kind)),
+        crate::codec::string(failure.diagnostic_code),
+        crate::codec::string(&failure.operation_ref),
+        crate::codec::bool_value(failure.process_observation.is_some()),
+        crate::codec::bool_value(failure.receipt.is_some()),
     ])
 }
 
@@ -189,7 +189,7 @@ fn execution_request(executable_identity_ref: String) -> crate::fabric_execution
         executable_resolution: crate::fabric_execution::ExecutableResolutionMode::ExactArtifact,
         workspace_ref: super::reference("qualification effect workspace"),
         workspace_mode: crate::fabric_execution::WorkspaceMode::CapabilityRoot,
-        stdin_ref: Some(crate::preserves_rail::content_ref_from_bytes(&unconsumed_input())),
+        stdin_ref: Some(crate::codec::content_ref_from_bytes(&unconsumed_input())),
         limits: crate::fabric_execution::ExecutionRequestLimits {
             timeout_ms: super::TIMEOUT_MS,
             stdin_max_bytes: super::UNCONSUMED_INPUT_BYTES,

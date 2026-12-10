@@ -52,7 +52,7 @@ pub(super) struct Client {
 }
 
 impl Client {
-    pub(super) fn open(config: &molten::live_reliability::campaign::config::Selection) -> molten::error::Result<Self> {
+    pub(super) fn open(config: &molten::live_reliability::campaign::config::Selection) -> molten::failures::Result<Self> {
         let authorities = config
             .hosts
             .iter()
@@ -61,11 +61,11 @@ impl Client {
                     molten::node_state::DirectoryRoot::open_existing(std::path::Path::new(&host.authority_root))?;
                 let grant = molten::live_reliability::authority::load(&root)?;
                 if grant.endpoint() != host.endpoint {
-                    return Err(molten::error::Failure::invalid_harness("client authority names another endpoint"));
+                    return Err(molten::failures::Failure::invalid_harness("client authority names another endpoint"));
                 }
                 Ok((host.endpoint.clone(), (root, grant)))
             })
-            .collect::<molten::error::Result<std::collections::BTreeMap<_, _>>>()?;
+            .collect::<molten::failures::Result<std::collections::BTreeMap<_, _>>>()?;
         let secret: [u8; 32] = super::read(std::path::Path::new(&config.client_key))?;
         Ok(Self {
             authorities,

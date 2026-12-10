@@ -85,8 +85,8 @@ fn observed_attempt(outcome: WorldAttemptOutcome) -> WorldAttemptRecord {
 
 /// Hand-built attempt bytes; `outcome: None` reproduces the seven-field v1 layout.
 fn attempt_bytes(schema: &str, attempt: &WorldAttemptRecord, outcome: Option<&str>) -> Vec<u8> {
-    use crate::preserves_rail::record;
-    use crate::preserves_rail::string;
+    use crate::codec::record;
+    use crate::codec::string;
     let named = |label: &'static str, value| record(label, vec![value]);
     let observation = attempt
         .observation_ref
@@ -115,7 +115,7 @@ fn attempt_bytes(schema: &str, attempt: &WorldAttemptRecord, outcome: Option<&st
     ));
     fields.push(named(
         "non-claims",
-        crate::preserves_rail::sequence(WORLD_PROMOTION_NON_CLAIMS.iter().copied().map(string).collect()),
+        crate::codec::sequence(WORLD_PROMOTION_NON_CLAIMS.iter().copied().map(string).collect()),
     ));
-    crate::preserves_rail::canonical_bytes(&record("world-release-attempt", fields)).expect("attempt bytes")
+    crate::codec::canonical_bytes(&record("world-release-attempt", fields)).expect("attempt bytes")
 }

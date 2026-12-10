@@ -118,7 +118,7 @@ fn projection_does_not_change_the_lifecycle_state() {
     assert!(projected.contains_ready());
 }
 
-fn projection_error(extension_phase: Option<&str>, user_defined: &[String]) -> crate::error::ServiceFsmError {
+fn projection_error(extension_phase: Option<&str>, user_defined: &[String]) -> crate::denial::ServiceFsmError {
     project_service_assertions(&ServiceAssertionInput {
         lifecycle_state: None,
         extension_phase,

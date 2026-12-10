@@ -5,8 +5,8 @@
 //! cryptocurrency ledger, or ambient authority. A link's identity is only the BLAKE3 hash of its
 //! canonical Preserves bytes; linking names payload refs without rewriting the payloads.
 //!
-//! The walkers read and append through [`store::ChainArtifactStore`]; a store failure keeps its own
-//! type in [`store::ChainError::Store`].
+//! The walkers read and append through [`port::ChainArtifactStore`]; a store failure keeps its own
+//! type in [`port::ChainError::Store`].
 
 #[cfg(not(test))]
 #[allow(unused_imports)]
@@ -15,9 +15,7 @@ mod admission;
 pub(crate) mod codec;
 mod inspection;
 mod model;
-mod port;
-
-compat_module!(store, port);
+pub mod port;
 
 pub use admission::admit::accept_chain_checkpoint;
 pub use admission::admit::append_chain_link;
@@ -68,7 +66,7 @@ pub use model::terms::append_checks;
 pub use model::terms::genesis_checks;
 use port::*;
 
-use crate::error::*;
+use crate::denial::*;
 
 pub const GENESIS_VALID_PREDICATE: &str = "molten.chain.genesis_valid.v1";
 pub const APPEND_VALID_PREDICATE: &str = "molten.chain.append_valid.v1";
@@ -94,7 +92,7 @@ pub fn sign_chain_receipt(
     key: &str,
     parents: &[String],
 ) -> Result<molten_preserves_core::model::PackedValue> {
-    crate::signed::sign_receipt(&crate::signed::SignReceiptInput {
+    crate::attestation::sign_receipt(&crate::attestation::SignReceiptInput {
         receipt,
         signer,
         purpose: CHAIN_EVIDENCE_PURPOSE,
@@ -109,8 +107,8 @@ pub fn verify_signed_chain_receipt(
     value: &molten_preserves_core::model::PackedValue,
     trust_root: &str,
     key: &str,
-) -> Result<crate::signed::SignedReceipt> {
-    crate::signed::verify_signed_receipt(value, CHAIN_EVIDENCE_PURPOSE, trust_root, key)
+) -> Result<crate::attestation::SignedReceipt> {
+    crate::attestation::verify_signed_receipt(value, CHAIN_EVIDENCE_PURPOSE, trust_root, key)
 }
 
 /// The payload binding of a signed receipt stored under `signed_receipt_ref`.

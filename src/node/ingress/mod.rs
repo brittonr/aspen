@@ -11,9 +11,9 @@ mod state;
 pub(super) fn enqueue(
     root: &crate::node_state::DirectoryRoot,
     envelope: &ControlIngressEnvelope,
-) -> crate::error::Result<super::delivery::EnqueueOutcome> {
+) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
     let delivery_root = root.delivery_store()?;
-    let mut store = match crate::delivery_idempotency::PublicationStore::open(&delivery_root) {
+    let mut store = match crate::dedupe::PublicationStore::open(&delivery_root) {
         Ok(store) => store,
         Err(error) => return Ok(state::denied(PublicationDecision::OutcomeUnknown, error.to_string())),
     };
@@ -29,8 +29,8 @@ pub(super) fn enqueue(
 fn enqueue_locked(
     root: &crate::node_state::DirectoryRoot,
     envelope: &ControlIngressEnvelope,
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
-) -> crate::error::Result<super::delivery::EnqueueOutcome> {
+    store: &mut crate::dedupe::PublicationStore<'_>,
+) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
     let evidence = observations::Evidence::read(root, &envelope.request)?;
     let intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
     let preflight =
@@ -59,10 +59,10 @@ fn enqueue_locked(
 fn complete_enqueue(
     root: &crate::node_state::DirectoryRoot,
     envelope: &ControlIngressEnvelope,
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
-    delivery: crate::delivery_idempotency::Decision,
+    store: &mut crate::dedupe::PublicationStore<'_>,
+    delivery: crate::dedupe::Decision,
     evidence: &observations::Evidence,
-) -> crate::error::Result<super::delivery::EnqueueOutcome> {
+) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
     super::storage::import_artifact(root, &delivery.receipt.value)?;
     let mut intent = store.read(&envelope.operation_ref, &envelope.request.request_ref)?;
     let dedup = match delivery.receipt.decision.as_str() {
@@ -92,14 +92,14 @@ fn complete_enqueue(
 }
 
 pub(super) fn reserve(
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
+    store: &mut crate::dedupe::PublicationStore<'_>,
     envelope: &ControlIngressEnvelope,
-) -> crate::error::Result<crate::delivery_idempotency::Decision> {
+) -> crate::failures::Result<crate::dedupe::Decision> {
     let evidence = super::mandates::ingress_idempotency_evidence_refs(envelope);
-    let scope_ref = crate::delivery_idempotency::remote_topic_scope_ref(&envelope.topic, &envelope.to_node)?;
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(&envelope.topic, &envelope.to_node)?;
     store.reserve(
-        crate::delivery_idempotency::CheckRequest {
-            scope_profile: crate::delivery_idempotency::SCOPE_REMOTE_TOPIC,
+        crate::dedupe::CheckRequest {
+            scope_profile: crate::dedupe::SCOPE_REMOTE_TOPIC,
             scope_ref: &scope_ref,
             producer: &envelope.from_peer,
             consumer: &envelope.to_node,
@@ -109,7 +109,7 @@ pub(super) fn reserve(
             policy_refs: &envelope.policy_refs,
             evidence_refs: &evidence,
             semantic_result_ref: Some(&envelope.request.request_ref),
-            gap_policy: crate::delivery_idempotency::GapPolicy::Deny,
+            gap_policy: crate::dedupe::GapPolicy::Deny,
         },
         &state::metadata(PublicationPhase::Reserved),
     )
@@ -124,9 +124,9 @@ struct ExecuteInput<'a> {
 
 fn execute(
     input: ExecuteInput<'_>,
-    store: &mut crate::delivery_idempotency::PublicationStore<'_>,
-    intent: &mut Option<crate::delivery_idempotency::PublicationIntent>,
-) -> crate::error::Result<super::delivery::EnqueueOutcome> {
+    store: &mut crate::dedupe::PublicationStore<'_>,
+    intent: &mut Option<crate::dedupe::PublicationIntent>,
+) -> crate::failures::Result<super::delivery::EnqueueOutcome> {
     let ExecuteInput {
         root,
         envelope,
@@ -157,7 +157,7 @@ fn execute(
             let queue = evidence
                 .queue
                 .as_ref()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("published queue evidence missing"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("published queue evidence missing"))?;
             state::transition(store, intent, PublicationPhase::Published)?;
             outcome.queue_receipt_ref = Some(queue.receipt_ref.clone());
             outcome.phase = "duplicate-publication";
@@ -166,7 +166,7 @@ fn execute(
             let control = evidence
                 .dispatch
                 .as_ref()
-                .ok_or_else(|| crate::error::Failure::invalid_harness("dispatch evidence missing"))?;
+                .ok_or_else(|| crate::failures::Failure::invalid_harness("dispatch evidence missing"))?;
             outcome.queue_receipt_ref = Some(effects::observe_dispatch(root, &envelope.request, control)?);
             state::transition(store, intent, PublicationPhase::Dispatched)?;
             outcome.phase = "completed-dispatch";
@@ -184,10 +184,10 @@ fn execute(
 pub(super) fn submit(
     root: &crate::node_state::DirectoryRoot,
     request_value: &preserves::IOValue,
-) -> crate::error::Result<ControlSubmit> {
-    let request = crate::node_runtime::parse_control_request(request_value)?;
+) -> crate::failures::Result<ControlSubmit> {
+    let request = crate::kernel::parse_control_request(request_value)?;
     let delivery_root = root.delivery_store()?;
-    let mut store = crate::delivery_idempotency::PublicationStore::open(&delivery_root)?;
+    let mut store = crate::dedupe::PublicationStore::open(&delivery_root)?;
     store.require_healthy()?;
     effects::publish_request(root, &request, &mut store).map(|publication| publication.submitted)
 }

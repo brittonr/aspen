@@ -3,7 +3,7 @@
 pub(super) fn evaluate_live_peer_bootstrap(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.peer_bootstrap_refs.len().saturating_add(1));
     let mut admitted_peer_ref = None;
     for peer_ref in envelope.peer_bootstrap_refs.iter() {
@@ -45,7 +45,7 @@ fn live_peer_admission_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
     admission: &super::entitlements::ControlLivePeerAdmission,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
     if admission.decision != "pass" {
         diagnostics.push(format!(
@@ -114,7 +114,7 @@ pub(super) fn transport_evidence_not_authority_diagnostic(
     reference_label: &str,
     authority_label: &str,
 ) -> Option<String> {
-    let kind = crate::ledger::artifact_kind(value);
+    let kind = crate::journal::artifact_kind(value);
     is_transport_observation_kind(kind)
         .then(|| format!("{reference_label} {reference} is transport evidence, not {authority_label}"))
 }

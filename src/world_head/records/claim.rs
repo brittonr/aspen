@@ -18,21 +18,21 @@ pub(super) const TRANSITION_DECISION_STALE: &str = "stale";
 pub(super) const TRANSITION_DECISION_UNCERTAIN: &str = "uncertain";
 const NON_CLAIM_COUNT: usize = 8;
 const WORLD_HEAD_BOUNDARY_SCHEMA_COUNT: usize = 3;
-const SCHEMA_FIELD: crate::preserves_rail::BoundaryFieldSpec = crate::preserves_rail::BoundaryFieldSpec {
+const SCHEMA_FIELD: crate::codec::BoundaryFieldSpec = crate::codec::BoundaryFieldSpec {
     label: "schema-id",
-    kind: crate::preserves_rail::BoundaryFieldKind::SchemaId,
+    kind: crate::codec::BoundaryFieldKind::SchemaId,
 };
 
 macro_rules! boundary_field {
     ($label:literal, $kind:ident) => {
-        crate::preserves_rail::BoundaryFieldSpec {
+        crate::codec::BoundaryFieldSpec {
             label: $label,
-            kind: crate::preserves_rail::BoundaryFieldKind::$kind,
+            kind: crate::codec::BoundaryFieldKind::$kind,
         }
     };
 }
 
-const WORLD_HEAD_CLAIM_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const WORLD_HEAD_CLAIM_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("branch-id", StringRecord),
     boundary_field!("branch-class", StringRecord),
@@ -44,7 +44,7 @@ const WORLD_HEAD_CLAIM_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
     boundary_field!("policy-ref", RefRecord),
     boundary_field!("source-heads", RefSequenceRecord),
 ];
-const WORLD_HEAD_CONFLICT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const WORLD_HEAD_CONFLICT_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("branch-id", StringRecord),
     boundary_field!("expected-head", RefRecord),
@@ -53,7 +53,7 @@ const WORLD_HEAD_CONFLICT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = 
     boundary_field!("conflict-ref", RefRecord),
     boundary_field!("non-claims", UniqueStringSequenceRecord),
 ];
-const WORLD_HEAD_TRANSITION_RECEIPT_FIELDS: &[crate::preserves_rail::BoundaryFieldSpec] = &[
+const WORLD_HEAD_TRANSITION_RECEIPT_FIELDS: &[crate::codec::BoundaryFieldSpec] = &[
     SCHEMA_FIELD,
     boundary_field!("decision", StringRecord),
     boundary_field!("claim-ref", RefRecord),
@@ -69,31 +69,29 @@ const WORLD_HEAD_TRANSITION_RECEIPT_FIELDS: &[crate::preserves_rail::BoundaryFie
     boundary_field!("non-claims", UniqueStringSequenceRecord),
 ];
 
-pub const WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
-        family: "molten-world-head-claim",
-        version: "v1",
-        record_label: WORLD_HEAD_CLAIM_RECORD,
-        schema_id: WORLD_HEAD_CLAIM_SCHEMA,
-        fields: WORLD_HEAD_CLAIM_FIELDS,
-    };
-pub const WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
-        family: "molten-world-head-conflict",
-        version: "v1",
-        record_label: WORLD_HEAD_CONFLICT_RECORD,
-        schema_id: WORLD_HEAD_CONFLICT_SCHEMA,
-        fields: WORLD_HEAD_CONFLICT_FIELDS,
-    };
-pub const WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA: crate::preserves_rail::BoundarySchemaSpec =
-    crate::preserves_rail::BoundarySchemaSpec {
+pub const WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec = crate::codec::BoundarySchemaSpec {
+    family: "molten-world-head-claim",
+    version: "v1",
+    record_label: WORLD_HEAD_CLAIM_RECORD,
+    schema_id: WORLD_HEAD_CLAIM_SCHEMA,
+    fields: WORLD_HEAD_CLAIM_FIELDS,
+};
+pub const WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec = crate::codec::BoundarySchemaSpec {
+    family: "molten-world-head-conflict",
+    version: "v1",
+    record_label: WORLD_HEAD_CONFLICT_RECORD,
+    schema_id: WORLD_HEAD_CONFLICT_SCHEMA,
+    fields: WORLD_HEAD_CONFLICT_FIELDS,
+};
+pub const WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA: crate::codec::BoundarySchemaSpec =
+    crate::codec::BoundarySchemaSpec {
         family: "molten-world-head-transition-receipt",
         version: "v1",
         record_label: WORLD_HEAD_TRANSITION_RECEIPT_RECORD,
         schema_id: WORLD_HEAD_TRANSITION_SCHEMA,
         fields: WORLD_HEAD_TRANSITION_RECEIPT_FIELDS,
     };
-pub const WORLD_HEAD_BOUNDARY_SCHEMAS: [crate::preserves_rail::BoundarySchemaSpec; WORLD_HEAD_BOUNDARY_SCHEMA_COUNT] = [
+pub const WORLD_HEAD_BOUNDARY_SCHEMAS: [crate::codec::BoundarySchemaSpec; WORLD_HEAD_BOUNDARY_SCHEMA_COUNT] = [
     WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA,
     WORLD_HEAD_CONFLICT_BOUNDARY_SCHEMA,
     WORLD_HEAD_TRANSITION_RECEIPT_BOUNDARY_SCHEMA,
@@ -152,9 +150,9 @@ pub struct CanonicalWorldHeadTransitionReceipt {
 
 pub fn canonical_world_head_claim(claim: &WorldHeadClaim) -> Result<CanonicalWorldHeadClaim> {
     let value = world_head_claim_value(claim);
-    crate::preserves_rail::validate_boundary_schema(&value, &WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA)?;
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
-    let claim_ref = WorldHeadClaimRef::new(crate::preserves_rail::content_ref_from_bytes(&bytes))
+    crate::codec::validate_boundary_schema(&value, &WORLD_HEAD_CLAIM_BOUNDARY_SCHEMA)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
+    let claim_ref = WorldHeadClaimRef::new(crate::codec::content_ref_from_bytes(&bytes))
         .map_err(|error| Failure::invalid_harness(format!("world-head claim identity failed: {error}")))?;
     Ok(CanonicalWorldHeadClaim {
         claim: claim.clone(),
@@ -165,34 +163,31 @@ pub fn canonical_world_head_claim(claim: &WorldHeadClaim) -> Result<CanonicalWor
 }
 
 pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> Result<CanonicalWorldHeadClaim> {
-    let decoded = crate::preserves_rail::strict_canonical_decode(bytes)?;
-    let fields = crate::preserves_rail::simple_record_fields(
-        &decoded.value,
-        WORLD_HEAD_CLAIM_RECORD,
-        WORLD_HEAD_CLAIM_FIELD_COUNT,
-    )?;
-    let schema = crate::preserves_rail::required_string_field(&fields[0], "world-head claim schema")?;
+    let decoded = crate::codec::strict_canonical_decode(bytes)?;
+    let fields =
+        crate::codec::simple_record_fields(&decoded.value, WORLD_HEAD_CLAIM_RECORD, WORLD_HEAD_CLAIM_FIELD_COUNT)?;
+    let schema = crate::codec::required_string_field(&fields[0], "world-head claim schema")?;
     if schema != WORLD_HEAD_CLAIM_SCHEMA {
         return Err(Failure::invalid_harness("unsupported world-head claim schema"));
     }
-    let branch_id = WorldBranchId::new(crate::preserves_rail::required_string_field(
+    let branch_id = WorldBranchId::new(crate::codec::required_string_field(
         &named_field_value(&fields[1], "branch-id")?,
         "world-head branch id",
     )?)
     .map_err(reference_error)?;
-    let branch_class = WorldBranchClass::parse(&crate::preserves_rail::required_string_field(
+    let branch_class = WorldBranchClass::parse(&crate::codec::required_string_field(
         &named_field_value(&fields[2], "branch-class")?,
         "world-head branch class",
     )?)
     .map_err(reference_error)?;
-    let expected_head = crate::preserves_rail::optional_content_ref_string(
+    let expected_head = crate::codec::optional_content_ref_string(
         &named_field_value(&fields[3], "expected-head")?,
         "expected world head",
     )?
     .map(WorldCommitRef::new)
     .transpose()
     .map_err(world_commit_reference_error)?;
-    let successor_head = WorldCommitRef::new(crate::preserves_rail::required_content_ref_string(
+    let successor_head = WorldCommitRef::new(crate::codec::required_content_ref_string(
         &named_field_value(&fields[4], "successor-head")?,
         "successor world head",
     )?)
@@ -201,12 +196,12 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> Result<CanonicalWorldHe
         required_u64(&named_field_value(&fields[5], "expected-generation")?, "expected world-head generation")?;
     let successor_generation =
         required_u64(&named_field_value(&fields[6], "successor-generation")?, "successor world-head generation")?;
-    let purpose = WorldHeadPurpose::parse(&crate::preserves_rail::required_string_field(
+    let purpose = WorldHeadPurpose::parse(&crate::codec::required_string_field(
         &named_field_value(&fields[7], "purpose")?,
         "world-head purpose",
     )?)
     .map_err(reference_error)?;
-    let policy_ref = WorldHeadPolicyRef::new(crate::preserves_rail::required_content_ref_string(
+    let policy_ref = WorldHeadPolicyRef::new(crate::codec::required_content_ref_string(
         &named_field_value(&fields[8], "policy-ref")?,
         "world-head policy ref",
     )?)
@@ -231,11 +226,11 @@ pub fn parse_canonical_world_head_claim(bytes: &[u8]) -> Result<CanonicalWorldHe
 }
 
 fn parse_source_heads(source_heads_field: &preserves::Value<IOValue>) -> Result<Vec<WorldCommitRef>> {
-    let source_values = crate::preserves_rail::required_sequence_field(source_heads_field, "world-head source heads")?;
+    let source_values = crate::codec::required_sequence_field(source_heads_field, "world-head source heads")?;
     source_values
         .iter()
         .map(|value| {
-            crate::preserves_rail::required_content_ref_string(value, "world-head source head")
+            crate::codec::required_content_ref_string(value, "world-head source head")
                 .and_then(|reference| WorldCommitRef::new(reference).map_err(world_commit_reference_error))
         })
         .collect::<Result<Vec<_>>>()

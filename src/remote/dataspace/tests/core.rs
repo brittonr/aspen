@@ -22,15 +22,15 @@ fn local_gossip_roundtrip_preserves_envelope_identity() {
         deliver_local_gossip_with_root(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
     assert_eq!(delivered.envelope.envelope_ref, envelope.envelope_ref);
     assert_eq!(delivered.envelope.topic, "services");
-    let receipt_ref = crate::preserves_rail::canonical_hash(&delivered.receipt_value).expect("receipt ref");
-    crate::preserves_rail::validate_content_ref(&receipt_ref).expect("receipt ref is canonical");
+    let receipt_ref = crate::codec::canonical_hash(&delivered.receipt_value).expect("receipt ref");
+    crate::codec::validate_content_ref(&receipt_ref).expect("receipt ref is canonical");
 }
 
 #[test]
 fn remote_assertion_applies_through_local_observer_semantics() {
     let root = temp_dir("remote-dataspace-observe");
     let payload_value = record("service-ready", vec![string("db")]);
-    let pattern = crate::runtime::runtime_value(&payload_value).expect("runtime value");
+    let pattern = crate::engine::runtime_value(&payload_value).expect("runtime value");
     let mut peer_b = RuntimeState::new(1);
     peer_b.apply_step(&RuntimeStep::Observe {
         actor: "consumer".to_owned(),
@@ -113,9 +113,12 @@ fn admitted_remote_delivery_binds_bootstrap_capability_resource_policy_and_turn_
     let mut state = RuntimeState::new(1);
     let applied = admit_and_apply_delivered_envelope(&mut state, &delivery, &evidence).expect("admit and apply");
     assert!(!applied.events.is_empty());
-    crate::preserves_rail::validate_content_ref(&applied.turn_journal_context_ref)
+    crate::codec::validate_content_ref(&applied.turn_journal_context_ref)
         .expect("turn journal context ref is canonical");
-    assert_eq!(crate::ledger::artifact_kind(&applied.admission_receipt_value), "remote-dataspace-admission-receipt");
+    assert_eq!(
+        crate::journal::artifact_kind(&applied.admission_receipt_value),
+        "remote-dataspace-admission-receipt"
+    );
     // r[verify molten.delivery_state_machine_proof.denial_no_side_effect]
     let missing =
         admit_and_apply_delivered_envelope(&mut RuntimeState::new(1), &delivery, &DeliveryEvidence::default())
@@ -146,17 +149,17 @@ fn idempotent_apply_handles_repeat_and_conflict() {
         &mut state,
         &delivery,
         &evidence,
-        crate::delivery_idempotency::GapPolicy::Deny,
+        crate::dedupe::GapPolicy::Deny,
     )
     .expect("first idempotent apply");
     assert!(!first.events.is_empty());
-    assert_eq!(crate::ledger::artifact_kind(&first.idempotency_receipt_value), "delivery-idempotency-receipt");
+    assert_eq!(crate::journal::artifact_kind(&first.idempotency_receipt_value), "delivery-idempotency-receipt");
     let duplicate = admit_and_apply_delivered_envelope_idempotent(
         &root,
         &mut state,
         &delivery,
         &evidence,
-        crate::delivery_idempotency::GapPolicy::Deny,
+        crate::dedupe::GapPolicy::Deny,
     )
     .expect("duplicate idempotent apply");
     assert!(duplicate.events.is_empty());
@@ -168,7 +171,7 @@ fn idempotent_apply_handles_repeat_and_conflict() {
         true,
     )
     .expect("idempotent delivery log");
-    assert!(crate::preserves_rail::to_text(&log.value).expect("log text").contains("idempotency-receipt"));
+    assert!(crate::codec::to_text(&log.value).expect("log text").contains("idempotency-receipt"));
     assert_conflict_case(&root, &mut state, &evidence);
 }
 
@@ -191,12 +194,12 @@ fn assert_conflict_case(root: &Path, state: &mut RuntimeState, evidence: &Delive
         state,
         &changed_delivery,
         evidence,
-        crate::delivery_idempotency::GapPolicy::Deny,
+        crate::dedupe::GapPolicy::Deny,
     )
     .expect("conflict receipt");
     assert!(conflict.events.is_empty());
     assert!(
-        crate::preserves_rail::to_text(&conflict.idempotency_receipt_value)
+        crate::codec::to_text(&conflict.idempotency_receipt_value)
             .expect("conflict text")
             .contains("conflict")
     );
@@ -221,7 +224,7 @@ fn recorded_delivery_log_replays_without_live_transport() {
     publish_local_gossip(&root, &envelope, "peer:a", None).expect("publish");
     let delivery = deliver_local_gossip(&root, "services", &envelope.envelope_ref, "peer:b").expect("deliver");
     let log = delivery_log(std::slice::from_ref(&delivery), true).expect("delivery log");
-    assert_eq!(crate::ledger::artifact_kind(&log.value), "remote-dataspace-delivery-log");
+    assert_eq!(crate::journal::artifact_kind(&log.value), "remote-dataspace-delivery-log");
     std::fs::remove_dir_all(root.join("gossip")).expect("remove live transport bytes");
     let mut observed_state = RuntimeState::new(REPLAY_SEED);
     let observed_events = apply_delivered_envelope(&mut observed_state, &delivery.envelope).expect("observed apply");
@@ -278,5 +281,5 @@ fn live_gossip_bytes_use_same_receipt_boundary() {
     let delivered =
         deliver_live_gossip_bytes(&root, &bytes, "services", "peer:b", "endpoint:a").expect("deliver live bytes");
     assert_eq!(delivered.envelope.envelope_ref, envelope.envelope_ref);
-    assert_eq!(crate::ledger::artifact_kind(&delivered.receipt_value), "remote-dataspace-transport-receipt");
+    assert_eq!(crate::journal::artifact_kind(&delivered.receipt_value), "remote-dataspace-transport-receipt");
 }

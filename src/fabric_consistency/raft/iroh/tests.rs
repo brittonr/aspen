@@ -187,7 +187,7 @@ async fn malformed_payload_is_denied_before_transport_acknowledgement() {
 
 /// Frames from a script; an exhausted script idles for the accept deadline like a quiet listener.
 struct ScriptedFrames {
-    frames: std::collections::VecDeque<crate::error::Result<PolledReplicaFrame>>,
+    frames: std::collections::VecDeque<crate::failures::Result<PolledReplicaFrame>>,
     polls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
@@ -237,7 +237,7 @@ fn scripted_event(label: &str) -> ReceivedReplicaEvent {
 }
 
 fn scripted_pump(
-    frames: Vec<crate::error::Result<PolledReplicaFrame>>,
+    frames: Vec<crate::failures::Result<PolledReplicaFrame>>,
     delivery_limit: u64,
 ) -> (ReplicaIngressPump<ScriptedFrames>, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     let polls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -277,7 +277,9 @@ async fn spent_ingress_budget_pauses_polling_until_its_window_refills() {
 #[tokio::test(start_paused = true)]
 async fn undecodable_frame_is_dropped_and_counted_and_ingress_continues() {
     let frames = vec![
-        Ok(Err(RejectedReplicaFrame::Connection(crate::error::Failure::invalid_harness("undecodable payload")))),
+        Ok(Err(RejectedReplicaFrame::Connection(crate::failures::Failure::invalid_harness(
+            "undecodable payload",
+        )))),
         Ok(Ok(Some(scripted_event("after-malformed")))),
     ];
     let (mut pump, _polls) = scripted_pump(frames, INGRESS_TEST_DELIVERY_LIMIT);
@@ -290,7 +292,7 @@ async fn undecodable_frame_is_dropped_and_counted_and_ingress_continues() {
 // r[verify molten.consensus.long_running_service_bounds]
 #[tokio::test(start_paused = true)]
 async fn transport_failure_ends_ingress_with_its_error() {
-    let frames = vec![Err(crate::error::Failure::invalid_harness(
+    let frames = vec![Err(crate::failures::Failure::invalid_harness(
         "listener closed before accept",
     ))];
     let (mut pump, _polls) = scripted_pump(frames, INGRESS_TEST_DELIVERY_LIMIT);

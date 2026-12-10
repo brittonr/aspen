@@ -1,10 +1,8 @@
 use super::registry;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("registry-unit-input", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("canonical identity")
+    crate::codec::canonical_hash(&crate::codec::record("registry-unit-input", vec![crate::codec::string(label)]))
+        .expect("canonical identity")
 }
 fn registry() -> registry::Registry {
     registry::Registry::new(registry::RegistryAdmission {

@@ -1,7 +1,7 @@
 //! Local run and status with the source gate and status requests.
 
 /// Starts the node, refusing a previous run without a clean shutdown receipt.
-pub fn run_local(input: &super::requests::RunInput<'_>) -> crate::error::Result<super::outcomes::Run> {
+pub fn run_local(input: &super::requests::RunInput<'_>) -> crate::failures::Result<super::outcomes::Run> {
     run_local_with_restart(input, super::requests::UncleanRestart::Deny)
 }
 
@@ -10,14 +10,14 @@ pub fn run_local(input: &super::requests::RunInput<'_>) -> crate::error::Result<
 pub fn run_local_with_restart(
     input: &super::requests::RunInput<'_>,
     unclean_restart: super::requests::UncleanRestart,
-) -> crate::error::Result<super::outcomes::Run> {
+) -> crate::failures::Result<super::outcomes::Run> {
     super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     let source = super::source_binding::load(&root)?;
     run_local_with_source(&root, source, unclean_restart)
 }
 
-pub fn run_local_with_root(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<super::outcomes::Run> {
+pub fn run_local_with_root(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<super::outcomes::Run> {
     let source = super::source_binding::load(root)?;
     run_local_with_source(root, source, super::requests::UncleanRestart::Deny)
 }
@@ -25,7 +25,7 @@ pub fn run_local_with_root(root: &crate::node_state::DirectoryRoot) -> crate::er
 /// Performs source admission without preparing, writing or activating node state.
 pub fn admit_startup_source_gate_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<crate::node_runtime::ValidatedNodeSourceGate> {
+) -> crate::failures::Result<crate::kernel::ValidatedNodeSourceGate> {
     let source = super::source_binding::load(root)?;
     Ok(crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref,
@@ -37,7 +37,7 @@ pub fn admit_startup_source_gate_with_root(
 #[cfg(test)]
 pub(crate) fn run_local_fixture_for_tests(
     input: &super::requests::RunInput<'_>,
-) -> crate::error::Result<super::outcomes::Run> {
+) -> crate::failures::Result<super::outcomes::Run> {
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     run_local_with_root_fixture_for_tests(&root)
 }
@@ -45,7 +45,7 @@ pub(crate) fn run_local_fixture_for_tests(
 #[cfg(test)]
 pub(crate) fn run_local_with_root_fixture_for_tests(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<super::outcomes::Run> {
+) -> crate::failures::Result<super::outcomes::Run> {
     run_local_with_source(root, super::source_binding::tests::fixture()?, super::requests::UncleanRestart::Deny)
 }
 
@@ -53,14 +53,14 @@ pub(crate) fn run_local_with_root_fixture_for_tests(
 pub(crate) fn run_local_fixture_with_restart_for_tests(
     root: &crate::node_state::DirectoryRoot,
     unclean_restart: super::requests::UncleanRestart,
-) -> crate::error::Result<super::outcomes::Run> {
+) -> crate::failures::Result<super::outcomes::Run> {
     run_local_with_source(root, super::source_binding::tests::fixture()?, unclean_restart)
 }
 
 /// Test-only validated gate over the explicit fixture source
 /// `run_local_with_root_fixture_for_tests` starts a node with; no producer is authenticated.
 #[cfg(test)]
-pub(crate) fn fixture_source_gate_for_tests() -> crate::error::Result<crate::node_runtime::ValidatedNodeSourceGate> {
+pub(crate) fn fixture_source_gate_for_tests() -> crate::failures::Result<crate::kernel::ValidatedNodeSourceGate> {
     let source = super::source_binding::tests::fixture()?;
     Ok(crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref,
@@ -73,14 +73,14 @@ fn run_local_with_source(
     root: &crate::node_state::DirectoryRoot,
     source: super::source_binding::Accepted,
     unclean_restart: super::requests::UncleanRestart,
-) -> crate::error::Result<super::outcomes::Run> {
+) -> crate::failures::Result<super::outcomes::Run> {
     let config_value =
         super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::CONFIG_FILE)?)?;
     let identity_receipt = super::storage::read_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::IDENTITY_RECEIPT_FILE)?,
     )?;
-    let identity_receipt_ref = crate::preserves_rail::canonical_hash(&identity_receipt)?;
+    let identity_receipt_ref = crate::codec::canonical_hash(&identity_receipt)?;
     let index_receipt_refs = super::storage::index_receipt_refs(root)?;
     let resource_receipt_refs = super::storage::resource_receipt_refs(root)?;
     let capability_receipt_refs = super::storage::capability_receipt_refs(root)?;
@@ -91,8 +91,8 @@ fn run_local_with_source(
         gate_ref: source.gate_ref.clone(),
         validation_ref: source.validation_ref.clone(),
     };
-    let run = crate::node_runtime::start_node_runtime_with_source_gate(
-        &crate::node_runtime::NodeRuntimeStartInput {
+    let run = crate::kernel::start_node_runtime_with_source_gate(
+        &crate::kernel::NodeRuntimeStartInput {
             config_value,
             identity_receipt_ref,
             index_receipt_refs,
@@ -106,7 +106,7 @@ fn run_local_with_source(
         &admitted_gate,
     )?;
     if run.decision != "pass" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "node daemon startup denied receipt={}",
             run.startup_receipt.receipt_ref
         )));
@@ -139,7 +139,7 @@ fn run_local_with_source(
     })
 }
 
-pub fn status_local(input: &super::requests::StatusInput<'_>) -> crate::error::Result<super::outcomes::Status> {
+pub fn status_local(input: &super::requests::StatusInput<'_>) -> crate::failures::Result<super::outcomes::Status> {
     super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     status_local_with_root(&root)
@@ -147,32 +147,32 @@ pub fn status_local(input: &super::requests::StatusInput<'_>) -> crate::error::R
 
 pub fn status_local_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::error::Result<super::outcomes::Status> {
+) -> crate::failures::Result<super::outcomes::Status> {
     let request = status_request()?;
     status_local_node_with_request(root, &request)
 }
 
 pub(super) fn status_local_node_with_request(
     root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-) -> crate::error::Result<super::outcomes::Status> {
+    request: &crate::kernel::ControlRequest,
+) -> crate::failures::Result<super::outcomes::Status> {
     let startup_value =
         super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::STARTUP_FILE)?)?;
-    let startup = crate::node_runtime::parse_node_startup_receipt(&startup_value)?;
+    let startup = crate::kernel::parse_node_startup_receipt(&startup_value)?;
     let observations = super::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
     let control = super::tracking::completed_node_run_control(root, &observations)?;
     let lifecycle = observations.classify("shutdown", control.as_ref(), false);
     let shutdown_ref = match lifecycle.lifecycle {
-        crate::node_runtime::NodeRunLifecycle::Active => None,
-        crate::node_runtime::NodeRunLifecycle::Stopped => {
-            observations.shutdown_receipt.map(|shutdown| shutdown.receipt_ref)
-        }
-        crate::node_runtime::NodeRunLifecycle::Unresolved => {
-            return Err(crate::error::Failure::invalid_harness("node status has unresolved current-run observations"));
+        crate::kernel::NodeRunLifecycle::Active => None,
+        crate::kernel::NodeRunLifecycle::Stopped => observations.shutdown_receipt.map(|shutdown| shutdown.receipt_ref),
+        crate::kernel::NodeRunLifecycle::Unresolved => {
+            return Err(crate::failures::Failure::invalid_harness(
+                "node status has unresolved current-run observations",
+            ));
         }
     };
     let status = if shutdown_ref.is_some() { "stopped" } else { "running" }.to_string();
-    let health_value = crate::node_runtime::node_health_receipt_value(&crate::node_runtime::HealthReceiptValueInput {
+    let health_value = crate::kernel::node_health_receipt_value(&crate::kernel::HealthReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: shutdown_ref.as_deref(),
@@ -183,7 +183,7 @@ pub(super) fn status_local_node_with_request(
         replay_is_eligible: shutdown_ref.is_some(),
         diagnostics: &[],
     })?;
-    let health_ref = crate::preserves_rail::canonical_hash(&health_value)?;
+    let health_ref = crate::codec::canonical_hash(&health_value)?;
     super::storage::publish_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
@@ -198,7 +198,7 @@ pub(super) fn status_local_node_with_request(
         std::slice::from_ref(&health_ref),
         &[],
     )?;
-    let control_receipt_ref = crate::preserves_rail::canonical_hash(&control_receipt_value)?;
+    let control_receipt_ref = crate::codec::canonical_hash(&control_receipt_value)?;
     super::storage::write_preserves(
         root,
         &super::storage::fixed_node_path(super::settings::CONTROL_STATUS_FILE)?,
@@ -215,13 +215,13 @@ pub(super) fn status_local_node_with_request(
 }
 
 fn health_write_error(
-    error: crate::error::Failure,
-    startup: &crate::node_runtime::NodeStartupReceipt,
-) -> crate::error::Failure {
+    error: crate::failures::Failure,
+    startup: &crate::kernel::NodeStartupReceipt,
+) -> crate::failures::Failure {
     match error {
-        crate::error::Failure::NodeStateWriteOpenDenied { path, errno } if path == super::settings::HEALTH_FILE => {
+        crate::failures::Failure::NodeStateWriteOpenDenied { path, errno } if path == super::settings::HEALTH_FILE => {
             if let [binding_ref] = startup.version_refs.as_slice() {
-                crate::error::Failure::NodeStatusHealthOpenDenied {
+                crate::failures::Failure::NodeStatusHealthOpenDenied {
                     path,
                     errno,
                     startup_ref: startup.receipt_ref.clone(),
@@ -229,26 +229,26 @@ fn health_write_error(
                     binding_ref: binding_ref.clone(),
                 }
             } else {
-                crate::error::Failure::invalid_harness("node status health denial lacks one selected source binding")
+                crate::failures::Failure::invalid_harness("node status health denial lacks one selected source binding")
             }
         }
         other => other,
     }
 }
 
-pub(super) fn status_request() -> crate::error::Result<crate::node_runtime::ControlRequest> {
+pub(super) fn status_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
     control_request("status")
 }
 
-pub(super) fn shutdown_request() -> crate::error::Result<crate::node_runtime::ControlRequest> {
+pub(super) fn shutdown_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
     control_request("shutdown")
 }
 
-fn control_request(operation: &str) -> crate::error::Result<crate::node_runtime::ControlRequest> {
+fn control_request(operation: &str) -> crate::failures::Result<crate::kernel::ControlRequest> {
     let authority_refs = vec![super::storage::local_ref("node-control-authority", operation)?];
     let policy_refs = vec![super::storage::local_ref("node-control-policy", operation)?];
     let resource_refs = vec![super::storage::local_ref("node-control-resource", operation)?];
-    let value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation,
         target_ref: None,
         payload_ref: None,
@@ -257,5 +257,5 @@ fn control_request(operation: &str) -> crate::error::Result<crate::node_runtime:
         resource_refs: &resource_refs,
         evidence_refs: &[],
     })?;
-    crate::node_runtime::parse_control_request(&value)
+    crate::kernel::parse_control_request(&value)
 }

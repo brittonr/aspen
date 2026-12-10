@@ -32,7 +32,7 @@ pub fn build_receipt(mut input: ReceiptInput) -> super::model::Result<Receipt> {
         non_claims: super::profile::PERFORMANCE_NON_CLAIMS.iter().map(|value| (*value).to_string()).collect(),
         receipt_ref: String::new(),
     };
-    receipt.receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value(&receipt))
+    receipt.receipt_ref = crate::codec::canonical_hash(&receipt_value(&receipt))
         .map_err(|error| super::model::Denial::new(format!("performance receipt hashing failed: {error}")))?;
     Ok(receipt)
 }
@@ -47,7 +47,7 @@ pub fn validate_receipt(receipt: &Receipt) -> super::model::Result<()> {
     if receipt.non_claims != expected_non_claims {
         return Err(super::model::Denial::new("performance receipt changes required non-claims"));
     }
-    let expected = crate::preserves_rail::canonical_hash(&receipt_value(receipt))
+    let expected = crate::codec::canonical_hash(&receipt_value(receipt))
         .map_err(|error| super::model::Denial::new(format!("performance receipt hashing failed: {error}")))?;
     if receipt.receipt_ref != expected {
         return Err(super::model::Denial::new("performance receipt identity is stale or tampered"));
@@ -69,61 +69,41 @@ pub fn validate_receipt_against(receipt: &Receipt, expected_input: &ReceiptInput
 pub fn receipt_value(receipt: &Receipt) -> preserves::IOValue {
     let run = &receipt.input.run;
     let phases = phase_values(run);
-    crate::preserves_rail::record("wasm-component-performance-receipt-v1", vec![
-        crate::preserves_rail::record("schema", vec![crate::preserves_rail::string(PERFORMANCE_RECEIPT_SCHEMA)]),
-        crate::preserves_rail::record("evidence-role", vec![crate::preserves_rail::string(
-            receipt.evidence_role.as_str(),
-        )]),
-        crate::preserves_rail::record("suite-ref", vec![crate::preserves_rail::string(&run.suite_ref)]),
-        crate::preserves_rail::record("run-ref", vec![crate::preserves_rail::string(&run.run_ref)]),
-        crate::preserves_rail::record("benchmark-ref", vec![crate::preserves_rail::string(&run.benchmark_ref)]),
-        crate::preserves_rail::record("consumer", vec![crate::preserves_rail::string(run.consumer.as_str())]),
-        crate::preserves_rail::record("source-component-ref", vec![crate::preserves_rail::string(
-            &run.source_component_ref,
-        )]),
-        crate::preserves_rail::record("component-ref", vec![crate::preserves_rail::string(&run.component_ref)]),
-        crate::preserves_rail::record("component-profile-ref", vec![crate::preserves_rail::string(
-            &run.component_profile_ref,
-        )]),
-        crate::preserves_rail::record("performance-profile-ref", vec![crate::preserves_rail::string(
-            &run.performance_profile_ref,
-        )]),
-        crate::preserves_rail::record("engine-cohort-ref", vec![crate::preserves_rail::string(&run.engine_cohort_ref)]),
-        crate::preserves_rail::record("engine-artifact-ref", vec![crate::preserves_rail::string(
-            &run.engine_artifact_ref,
-        )]),
-        crate::preserves_rail::record("runner-artifact-ref", vec![crate::preserves_rail::string(
-            &run.runner_artifact_ref,
-        )]),
-        crate::preserves_rail::record("runtime-configuration-ref", vec![crate::preserves_rail::string(
-            &run.runtime_configuration_ref,
-        )]),
-        crate::preserves_rail::record("target", vec![crate::preserves_rail::string(&run.target)]),
-        crate::preserves_rail::record("host-class-ref", vec![crate::preserves_rail::string(&run.host_class_ref)]),
-        crate::preserves_rail::record("measurement", vec![crate::preserves_rail::string(&run.measurement)]),
-        crate::preserves_rail::record("resource-envelope-ref", vec![crate::preserves_rail::string(
-            &run.resource_envelope_ref,
-        )]),
-        crate::preserves_rail::record("recorded-effect-refs", vec![strings(&run.recorded_effect_refs)]),
-        crate::preserves_rail::record("phases", vec![crate::preserves_rail::sequence(phases)]),
-        crate::preserves_rail::record("comparison-peer-run", vec![optional_run(
-            receipt.input.comparison_peer_run.as_ref(),
-        )]),
-        crate::preserves_rail::record("comparison-peer-run-ref", vec![optional_ref(
+    crate::codec::record("wasm-component-performance-receipt-v1", vec![
+        crate::codec::record("schema", vec![crate::codec::string(PERFORMANCE_RECEIPT_SCHEMA)]),
+        crate::codec::record("evidence-role", vec![crate::codec::string(receipt.evidence_role.as_str())]),
+        crate::codec::record("suite-ref", vec![crate::codec::string(&run.suite_ref)]),
+        crate::codec::record("run-ref", vec![crate::codec::string(&run.run_ref)]),
+        crate::codec::record("benchmark-ref", vec![crate::codec::string(&run.benchmark_ref)]),
+        crate::codec::record("consumer", vec![crate::codec::string(run.consumer.as_str())]),
+        crate::codec::record("source-component-ref", vec![crate::codec::string(&run.source_component_ref)]),
+        crate::codec::record("component-ref", vec![crate::codec::string(&run.component_ref)]),
+        crate::codec::record("component-profile-ref", vec![crate::codec::string(&run.component_profile_ref)]),
+        crate::codec::record("performance-profile-ref", vec![crate::codec::string(&run.performance_profile_ref)]),
+        crate::codec::record("engine-cohort-ref", vec![crate::codec::string(&run.engine_cohort_ref)]),
+        crate::codec::record("engine-artifact-ref", vec![crate::codec::string(&run.engine_artifact_ref)]),
+        crate::codec::record("runner-artifact-ref", vec![crate::codec::string(&run.runner_artifact_ref)]),
+        crate::codec::record("runtime-configuration-ref", vec![crate::codec::string(&run.runtime_configuration_ref)]),
+        crate::codec::record("target", vec![crate::codec::string(&run.target)]),
+        crate::codec::record("host-class-ref", vec![crate::codec::string(&run.host_class_ref)]),
+        crate::codec::record("measurement", vec![crate::codec::string(&run.measurement)]),
+        crate::codec::record("resource-envelope-ref", vec![crate::codec::string(&run.resource_envelope_ref)]),
+        crate::codec::record("recorded-effect-refs", vec![strings(&run.recorded_effect_refs)]),
+        crate::codec::record("phases", vec![crate::codec::sequence(phases)]),
+        crate::codec::record("comparison-peer-run", vec![optional_run(receipt.input.comparison_peer_run.as_ref())]),
+        crate::codec::record("comparison-peer-run-ref", vec![optional_ref(
             receipt.input.comparison_peer_run.as_ref().map(|run| run.run_ref.as_str()),
         )]),
-        crate::preserves_rail::record("comparison-ref", vec![optional_ref(
+        crate::codec::record("comparison-ref", vec![optional_ref(
             receipt.input.comparison.as_ref().map(|comparison| comparison.comparison_ref.as_str()),
         )]),
-        crate::preserves_rail::record("optimization-profile-ref", vec![crate::preserves_rail::string(
+        crate::codec::record("optimization-profile-ref", vec![crate::codec::string(
             &receipt.input.optimization_profile_ref,
         )]),
-        crate::preserves_rail::record("mantle-evidence-refs", vec![strings(&receipt.input.mantle_evidence_refs)]),
-        crate::preserves_rail::record("valence-evidence-refs", vec![strings(&receipt.input.valence_evidence_refs)]),
-        crate::preserves_rail::record("conformance-receipt-refs", vec![strings(
-            &receipt.input.conformance_receipt_refs,
-        )]),
-        crate::preserves_rail::record("non-claims", vec![strings(&receipt.non_claims)]),
+        crate::codec::record("mantle-evidence-refs", vec![strings(&receipt.input.mantle_evidence_refs)]),
+        crate::codec::record("valence-evidence-refs", vec![strings(&receipt.input.valence_evidence_refs)]),
+        crate::codec::record("conformance-receipt-refs", vec![strings(&receipt.input.conformance_receipt_refs)]),
+        crate::codec::record("non-claims", vec![strings(&receipt.non_claims)]),
     ])
 }
 
@@ -135,17 +115,17 @@ fn phase_values(run: &super::model::BenchmarkRun) -> Vec<preserves::IOValue> {
                 .samples
                 .iter()
                 .map(|sample| {
-                    crate::preserves_rail::record("sample", vec![
-                        crate::preserves_rail::u64_value(u64::from(sample.process)),
-                        crate::preserves_rail::u64_value(u64::from(sample.iteration)),
-                        crate::preserves_rail::u64_value(sample.count),
+                    crate::codec::record("sample", vec![
+                        crate::codec::u64_value(u64::from(sample.process)),
+                        crate::codec::u64_value(u64::from(sample.iteration)),
+                        crate::codec::u64_value(sample.count),
                     ])
                 })
                 .collect();
-            crate::preserves_rail::record("phase", vec![
-                crate::preserves_rail::string(phase.phase.as_str()),
-                crate::preserves_rail::string(&phase.event),
-                crate::preserves_rail::sequence(samples),
+            crate::codec::record("phase", vec![
+                crate::codec::string(phase.phase.as_str()),
+                crate::codec::string(&phase.event),
+                crate::codec::sequence(samples),
             ])
         })
         .collect()

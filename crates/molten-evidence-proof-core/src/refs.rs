@@ -2,7 +2,7 @@
 
 use molten_preserves_core::identity::*;
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

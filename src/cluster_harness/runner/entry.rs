@@ -101,7 +101,7 @@ pub(super) struct PreparedArtifact {
 // r[impl molten.testing.receipt_first_cluster_harness.fixture_executable_runner]
 // r[impl molten.testing.fixture_driven_cluster_execution.fixture_source_of_truth]
 // r[impl molten.testing.local_multiprocess_cluster_tier.middle_tier]
-pub fn execute(input: &ExecutionInput) -> crate::error::Result<Execution> {
+pub fn execute(input: &ExecutionInput) -> crate::failures::Result<Execution> {
     validate_execution_input(input)?;
     let planned = plan_run(input)?;
     prepare_output_roots(input)?;
@@ -123,15 +123,15 @@ pub(super) struct PlannedRun {
 
 /// Reads and plans the fixture, and prepares the fixture metadata, command plan, and local plan
 /// artifacts.
-pub(super) fn plan_run(input: &ExecutionInput) -> crate::error::Result<PlannedRun> {
+pub(super) fn plan_run(input: &ExecutionInput) -> crate::failures::Result<PlannedRun> {
     use std::io::Read as _;
 
     let mut fixture_source = String::new();
     std::fs::File::open(&input.fixture_path)
-        .map_err(crate::error::Failure::from)?
+        .map_err(crate::failures::Failure::from)?
         .take(crate::cluster::MAX_CLUSTER_MANIFEST_BYTES as u64 + 1)
         .read_to_string(&mut fixture_source)
-        .map_err(crate::error::Failure::from)?;
+        .map_err(crate::failures::Failure::from)?;
     let node_names = crate::cluster::parse_manifest(&fixture_source)?;
     let plan = crate::cluster::plan(&input.state_root, &node_names)?;
     let node_ids = plan.nodes.iter().map(|node| node.node_id.clone()).collect::<Vec<_>>();
@@ -140,7 +140,7 @@ pub(super) fn plan_run(input: &ExecutionInput) -> crate::error::Result<PlannedRu
     let expected_kinds = expected_artifact_kinds();
     let fixture_value = fixture_metadata_value(&fixture_ref, &node_ids, &caveats)?;
     let command_plan = command_plan_value(&fixture_ref, &node_ids, input.child_timeout_ms, &expected_kinds)?;
-    let command_plan_ref = crate::preserves_rail::canonical_hash(&command_plan)?;
+    let command_plan_ref = crate::codec::canonical_hash(&command_plan)?;
     let local_plan_input = local_plan_input(&plan, &fixture_ref, &command_plan_ref, &expected_kinds, &caveats);
     let local_plan = crate::multinode_core::build_local_multiprocess_plan(&local_plan_input)?;
 
@@ -187,7 +187,7 @@ pub(super) fn run_lifecycle_phases(
     input: &ExecutionInput,
     plan: &crate::cluster::Plan,
     artifacts: &mut impl crate::bounded::VecSink<PreparedArtifact>,
-) -> crate::error::Result<LifecyclePhases> {
+) -> crate::failures::Result<LifecyclePhases> {
     let step = |phase| PhaseStep { input, plan, phase };
     let mut child_executions = Vec::new();
     let mut diagnostics = Vec::new();

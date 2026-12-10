@@ -3,7 +3,7 @@
 use super::inputs::*;
 use super::kinds::*;
 use super::rules::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

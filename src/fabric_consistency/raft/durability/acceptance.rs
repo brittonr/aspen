@@ -47,32 +47,34 @@ impl std::fmt::Debug for FastAcceptanceTable {
     }
 }
 
-fn storage_failure(context: &str, error: impl std::fmt::Display) -> crate::error::Failure {
-    crate::error::Failure::classified(
-        crate::error::FailureClass::StorageFailure,
+fn storage_failure(context: &str, error: impl std::fmt::Display) -> crate::failures::Failure {
+    crate::failures::Failure::classified(
+        crate::failures::FailureClass::StorageFailure,
         format!("fast-acceptance table {context}: {error}"),
     )
 }
 
-fn database_path() -> crate::error::Result<molten_node_host::node_state::RelativePath> {
+fn database_path() -> crate::failures::Result<molten_node_host::node_state::RelativePath> {
     molten_node_host::node_state::RelativePath::parse(FAST_ACCEPTANCE_DATABASE_FILE)
 }
 
 /// The durability ref of one committed record: its view, sequence, and content.
-fn durability_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("fastpath-acceptance-durable-v1", vec![
-        crate::preserves_rail::u64_value(view),
-        crate::preserves_rail::u64_value(sequence),
-        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(bytes)),
+fn durability_ref(view: u64, sequence: u64, bytes: &[u8]) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("fastpath-acceptance-durable-v1", vec![
+        crate::codec::u64_value(view),
+        crate::codec::u64_value(sequence),
+        crate::codec::string(crate::codec::content_ref_from_bytes(bytes)),
     ]))
 }
 
 impl FastAcceptanceTable {
     /// Open or create the table in the replica's storage namespace.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<Self> {
+    pub fn open(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<Self> {
         if storage.kind() != molten_node_host::node_state::NamespaceKind::Storage {
-            return Err(crate::error::Failure::invalid_harness("fast-acceptance table requires the storage namespace"));
+            return Err(crate::failures::Failure::invalid_harness(
+                "fast-acceptance table requires the storage namespace",
+            ));
         }
         let file = storage.open_database_file(&database_path()?)?;
         let database = redb::Database::builder().create_file(file).map_err(|error| storage_failure("open", error))?;
@@ -90,12 +92,12 @@ impl FastAcceptanceTable {
     }
 
     /// Whether the table's file exists in `storage`: false until a started fast path opens it.
-    pub fn exists(storage: &molten_node_host::node_state::Scope) -> crate::error::Result<bool> {
+    pub fn exists(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<bool> {
         storage.try_exists(&database_path()?)
     }
 
     /// The view and its durable records, in append order.
-    pub fn load(&self) -> crate::error::Result<FastAcceptanceRecords> {
+    pub fn load(&self) -> crate::failures::Result<FastAcceptanceRecords> {
         let read = self.database.begin_read().map_err(|error| storage_failure("begin read", error))?;
         let view_table = read.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
         let view = view_table
@@ -111,23 +113,23 @@ impl FastAcceptanceTable {
                 let bytes = bytes.value().to_vec();
                 Ok((sequence.value(), durability_ref(view, sequence.value(), &bytes)?, bytes))
             })
-            .collect::<crate::error::Result<_>>()?;
+            .collect::<crate::failures::Result<_>>()?;
         Ok(FastAcceptanceRecords { view, records })
     }
 
     /// Commit one record of `view` durably and return its durability ref. A record of another view,
     /// an oversized record, or one past the view's record bound is refused and nothing is written.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn append(&mut self, view: u64, bytes: &[u8]) -> crate::error::Result<String> {
+    pub fn append(&mut self, view: u64, bytes: &[u8]) -> crate::failures::Result<String> {
         if bytes.is_empty() || bytes.len() > MAX_FAST_ACCEPTANCE_RECORD_BYTES {
-            return Err(crate::error::Failure::invalid_harness("fast-acceptance record is empty or oversized"));
+            return Err(crate::failures::Failure::invalid_harness("fast-acceptance record is empty or oversized"));
         }
         let write = self.database.begin_write().map_err(|error| storage_failure("begin", error))?;
         let sequence = {
             let view_table = write.open_table(VIEW_TABLE).map_err(|error| storage_failure("view", error))?;
             let stored = view_table.get(VIEW_KEY).map_err(|error| storage_failure("view read", error))?;
             if stored.map(|guard| guard.value()) != Some(view) {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "fast-acceptance record names a view the table has not installed",
                 ));
             }
@@ -135,7 +137,7 @@ impl FastAcceptanceTable {
             let last = table.last().map_err(|error| storage_failure("last", error))?.map(|(key, _)| key.value());
             let sequence = last.map_or(FIRST_SEQUENCE, |last| last.saturating_add(1));
             if sequence > MAX_FAST_ACCEPTANCE_RECORDS {
-                return Err(crate::error::Failure::invalid_harness("fast-acceptance table is at its record bound"));
+                return Err(crate::failures::Failure::invalid_harness("fast-acceptance table is at its record bound"));
             }
             table.insert(sequence, bytes).map_err(|error| storage_failure("insert", error))?;
             sequence
@@ -145,7 +147,7 @@ impl FastAcceptanceTable {
     }
 
     /// Install `view`: clear the previous view's records and record the new view, in one commit.
-    pub fn install(&mut self, view: u64) -> crate::error::Result<()> {
+    pub fn install(&mut self, view: u64) -> crate::failures::Result<()> {
         let write = self.database.begin_write().map_err(|error| storage_failure("begin", error))?;
         write.delete_table(RECORD_TABLE).map_err(|error| storage_failure("clear", error))?;
         {

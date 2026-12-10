@@ -35,7 +35,7 @@ impl FabricEffectPort for InvalidEffectPort {
             ),
             InvalidEffectOutput::Oversized => {
                 let bytes = vec![0; OVERSIZED_VALUE_BYTES];
-                let value_ref = molten::preserves_rail::content_ref_from_bytes(&bytes);
+                let value_ref = molten::codec::content_ref_from_bytes(&bytes);
                 (value_ref.clone(), Some(NativeCallbackValue { value_ref, bytes }))
             }
         };

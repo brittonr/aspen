@@ -21,7 +21,7 @@ fn grant_input(amount: u64, expires_at: Option<u64>, parent_ref: Option<String>)
 
 fn grant_oracle(input: &ResourceGrantInput) -> IoValue {
     io_record("resource-grant-v1", vec![
-        io_string(crate::preserves_rail::RESOURCE_GRANT_SCHEMA),
+        io_string(crate::codec::RESOURCE_GRANT_SCHEMA),
         io_record("subject", vec![io_string(&input.subject_ref)]),
         io_record("scope", vec![io_string(&input.scope)]),
         io_record("kind", vec![io_string(&input.kind)]),
@@ -43,7 +43,7 @@ fn grant_oracle(input: &ResourceGrantInput) -> IoValue {
 
 fn receipt_oracle(input: &ReceiptValueInput<'_>) -> IoValue {
     io_record("resource-receipt-v1", vec![
-        io_string(crate::preserves_rail::RESOURCE_RECEIPT_SCHEMA),
+        io_string(crate::codec::RESOURCE_RECEIPT_SCHEMA),
         io_record("operation", vec![io_string(input.operation)]),
         io_record("decision", vec![io_string(input.decision)]),
         io_record("grant", vec![io_string(input.grant_ref)]),
@@ -73,10 +73,10 @@ fn hegel_grant_and_consumption_bytes_match_the_iovalue_oracle(tc: hegel::TestCas
     let grant_value = resource_grant_value(&input).expect("grant");
     assert_same_bytes(&grant_value, &grant_oracle(&input));
     let grant = parse_resource_grant(&grant_value).expect("parse grant");
-    assert_eq!(grant.grant_ref, crate::preserves_rail::canonical_hash(&grant_oracle(&input)).expect("oracle ref"));
+    assert_eq!(grant.grant_ref, crate::codec::canonical_hash(&grant_oracle(&input)).expect("oracle ref"));
     let sequence = tc.draw(hegel::generators::integers::<u64>());
     let consumption_oracle = io_record("resource-consumption-v1", vec![
-        io_string(crate::preserves_rail::RESOURCE_CONSUMPTION_SCHEMA),
+        io_string(crate::codec::RESOURCE_CONSUMPTION_SCHEMA),
         io_record("grant", vec![io_string(&grant.grant_ref)]),
         io_record("kind", vec![io_string(&grant.kind)]),
         io_record("amount", vec![io_u64(amount)]),
@@ -84,7 +84,7 @@ fn hegel_grant_and_consumption_bytes_match_the_iovalue_oracle(tc: hegel::TestCas
         io_checks(&["deterministic-consumption", "no-silent-drop"]),
     ]);
     assert_same_bytes(&resource_consumption_value(&grant, amount, sequence), &consumption_oracle);
-    let consumption_ref = crate::preserves_rail::canonical_hash(&consumption_oracle).expect("consumption ref");
+    let consumption_ref = crate::codec::canonical_hash(&consumption_oracle).expect("consumption ref");
     let receipt = ReceiptValueInput {
         operation: "consume",
         decision: "pass",
@@ -131,7 +131,7 @@ fn mailbox_receipt_and_scheduler_bytes_match_the_iovalue_oracle() {
         ])
     };
     let oracle = io_record("resource-scheduler-v1", vec![
-        io_string(crate::preserves_rail::RESOURCE_SCHEDULER_SCHEMA),
+        io_string(crate::codec::RESOURCE_SCHEDULER_SCHEMA),
         io_record("policy", vec![io_string("deterministic-round-robin")]),
         io_record("order", vec![io_sequence(vec![scheduled("a", 0), scheduled("b", 1)])]),
         io_checks(&["os-timing-independent", "deterministic-fairness"]),
@@ -175,7 +175,7 @@ fn runtime_limit_admission_bytes_and_profile_identity_match_the_iovalue_oracle()
         "evidence-only-no-authority",
     ]));
     let profile_oracle = io_record("runtime-limit-profile-v1", profile_fields);
-    assert_eq!(admission.profile_ref, crate::preserves_rail::canonical_hash(&profile_oracle).expect("profile ref"));
+    assert_eq!(admission.profile_ref, crate::codec::canonical_hash(&profile_oracle).expect("profile ref"));
     let admission_oracle = io_record("runtime-limit-admission-v1", vec![
         io_string(RUNTIME_LIMIT_ADMISSION_SCHEMA),
         io_record("decision", vec![io_string("pass")]),

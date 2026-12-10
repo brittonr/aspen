@@ -6,7 +6,7 @@ pub(super) const PROPERTY_CASES: u64 = 16;
 pub(super) const PROPERTY_SALT_MAX: u64 = 1_000_000;
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn requirement(id: &str, kind: &str, changed: bool) -> RequirementInput {
@@ -97,11 +97,7 @@ fn complete_positive_and_negative_coverage_passes() {
     assert_eq!(manifest.summary.covered, vec![REQUIREMENT_ID.to_string()]);
     assert_eq!(manifest.summary.compatibility_only, vec![REQUIREMENT_ID.to_string()]);
     let gate = traceability_gate_value(&manifest).expect("traceability gate");
-    assert!(
-        crate::preserves_rail::to_text(&gate)
-            .expect("render gate")
-            .contains("requirement-traceability-gate-v1")
-    );
+    assert!(crate::codec::to_text(&gate).expect("render gate").contains("requirement-traceability-gate-v1"));
 }
 
 #[test]

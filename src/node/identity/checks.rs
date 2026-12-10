@@ -76,8 +76,8 @@ mod tests {
         assert_eq!(first_identity.endpoint_id, second_identity.endpoint_id);
         assert_eq!(second_identity.key_source_class, KEY_SOURCE_PERSISTED_FILE);
         let secret_record = std::fs::read(dir.join(SECRET_FILE)).expect("read secret record");
-        let first_receipt_text = crate::preserves_rail::to_text(&first.receipt_value).expect("receipt text");
-        let second_receipt_text = crate::preserves_rail::to_text(&second.receipt_value).expect("receipt text");
+        let first_receipt_text = crate::codec::to_text(&first.receipt_value).expect("receipt text");
+        let second_receipt_text = crate::codec::to_text(&second.receipt_value).expect("receipt text");
         assert!(!first_receipt_text.as_bytes().windows(secret_record.len()).any(|window| window == secret_record));
         assert!(!second_receipt_text.as_bytes().windows(secret_record.len()).any(|window| window == secret_record));
         assert!(second_receipt_text.contains("restricted-owner-only"));
@@ -94,7 +94,7 @@ mod tests {
         let identity = resolved.identity.expect("managed backend identity");
         assert_eq!(identity.key_source_class, KEY_SOURCE_MANAGED_BACKEND);
         assert!(
-            crate::preserves_rail::to_text(&resolved.receipt_value)
+            crate::codec::to_text(&resolved.receipt_value)
                 .expect("receipt text")
                 .contains(KEY_SOURCE_MANAGED_BACKEND)
         );
@@ -106,7 +106,7 @@ mod tests {
         let denied = resolve(&required).expect("required backend denial receipt");
         assert!(denied.identity.is_none());
         assert!(
-            crate::preserves_rail::to_text(&denied.receipt_value)
+            crate::codec::to_text(&denied.receipt_value)
                 .expect("denial text")
                 .contains("managed-backend-required")
         );
@@ -122,11 +122,7 @@ mod tests {
         explicit.allow_generate = false;
         let resolved = resolve(&explicit).expect("explicit resolve");
         assert_eq!(resolved.identity.expect("explicit identity").key_source_class, KEY_SOURCE_EXPLICIT);
-        assert!(
-            !crate::preserves_rail::to_text(&resolved.receipt_value)
-                .expect("receipt text")
-                .contains(&deployment_secret)
-        );
+        assert!(!crate::codec::to_text(&resolved.receipt_value).expect("receipt text").contains(&deployment_secret));
 
         let malformed_dir = temp_dir("node-identity-malformed");
         let mut malformed = Config::new("node-malformed", malformed_dir);
@@ -142,11 +138,7 @@ mod tests {
         denied.allow_generate = false;
         let denied = resolve(&denied).expect("denial receipt");
         assert!(denied.identity.is_none());
-        assert!(
-            crate::preserves_rail::to_text(&denied.receipt_value)
-                .expect("denial text")
-                .contains("deny-if-unavailable")
-        );
+        assert!(crate::codec::to_text(&denied.receipt_value).expect("denial text").contains("deny-if-unavailable"));
     }
 
     #[cfg(unix)]
@@ -166,7 +158,7 @@ mod tests {
 
         let denied = resolve(&config).expect("unsafe permission denial receipt");
         assert!(denied.identity.is_none());
-        let receipt_text = crate::preserves_rail::to_text(&denied.receipt_value).expect("denial text");
+        let receipt_text = crate::codec::to_text(&denied.receipt_value).expect("denial text");
         assert!(receipt_text.contains("unsafe-persisted-permissions"));
         assert!(receipt_text.contains("unsafe-shared"));
     }
@@ -191,7 +183,7 @@ mod tests {
         let drift = resolve(&config).expect("drift receipt");
         assert!(drift.identity.is_none());
         assert!(
-            crate::preserves_rail::to_text(&drift.receipt_value)
+            crate::codec::to_text(&drift.receipt_value)
                 .expect("drift text")
                 .contains("rotation policy is required")
         );
@@ -216,11 +208,7 @@ mod tests {
         );
         let stale = resolve(&stale_rotation).expect("stale rotation denial receipt");
         assert!(stale.identity.is_none());
-        assert!(
-            crate::preserves_rail::to_text(&stale.receipt_value)
-                .expect("stale text")
-                .contains("stale or mismatched")
-        );
+        assert!(crate::codec::to_text(&stale.receipt_value).expect("stale text").contains("stale or mismatched"));
 
         let mut rotation = config.clone();
         rotation.allow_rotation = true;
@@ -244,13 +232,13 @@ mod tests {
         assert_eq!(parsed.identity_ref, identity.identity_ref);
         assert_eq!(parsed.endpoint_id, identity.endpoint_id);
         assert!(
-            crate::preserves_rail::to_text(&handshake)
+            crate::codec::to_text(&handshake)
                 .expect("handshake text")
                 .contains("identity-grants-no-capabilities")
         );
         let startup = startup_evidence_value(&identity.identity_ref, &resolved.receipt_ref).expect("startup");
-        assert!(crate::preserves_rail::to_text(&startup).expect("startup text").contains("private-key-not-required"));
-        let denial = crate::peer_bootstrap::record_as_authority_denial(&identity.identity_ref, "node-control")
+        assert!(crate::codec::to_text(&startup).expect("startup text").contains("private-key-not-required"));
+        let denial = crate::peering::record_as_authority_denial(&identity.identity_ref, "node-control")
             .expect("endpoint identity authority denial");
         assert_eq!(denial.decision, "deny");
         assert!(denial.diagnostics[0].contains("not authority"));
@@ -273,8 +261,8 @@ mod tests {
             first.identity.as_ref().expect("first identity").endpoint_id,
             second.identity.as_ref().expect("second identity").endpoint_id
         );
-        assert!(!crate::preserves_rail::to_text(&first.receipt_value).expect("receipt text").contains(&secret));
-        assert!(!crate::preserves_rail::to_text(&second.receipt_value).expect("receipt text").contains(&secret));
+        assert!(!crate::codec::to_text(&first.receipt_value).expect("receipt text").contains(&secret));
+        assert!(!crate::codec::to_text(&second.receipt_value).expect("receipt text").contains(&secret));
     }
 
     fn explicit_secret(label: &str) -> String {

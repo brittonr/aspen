@@ -9,7 +9,7 @@ use super::super::kinds::*;
 use super::super::rules::*;
 use super::decode::*;
 use super::shape::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

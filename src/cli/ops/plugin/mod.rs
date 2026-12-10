@@ -7,7 +7,7 @@ mod ops;
 
 pub(crate) type PluginCommand = command::Top;
 
-pub(crate) fn run_plugin_command(command: PluginCommand) -> molten::error::Result<()> {
+pub(crate) fn run_plugin_command(command: PluginCommand) -> molten::failures::Result<()> {
     match command {
         PluginCommand::Install {
             manifest,

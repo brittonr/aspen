@@ -49,9 +49,9 @@ impl PeerLink for ScriptedLink {
     type Dialed = (Reach, String);
     type Peer = String;
 
-    async fn bind(&self, _timeout: std::time::Duration) -> crate::error::Result<Self::Bound> {
+    async fn bind(&self, _timeout: std::time::Duration) -> crate::failures::Result<Self::Bound> {
         if self.is_bind_failing.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(crate::error::Failure::invalid_harness("scripted local bind failure"));
+            return Err(crate::failures::Failure::invalid_harness("scripted local bind failure"));
         }
         Ok(self.clone())
     }
@@ -61,7 +61,7 @@ impl PeerLink for ScriptedLink {
         peer: String,
         message: &ReplicaMessage,
         _timeout: std::time::Duration,
-    ) -> crate::error::Result<Self::Dialed> {
+    ) -> crate::failures::Result<Self::Dialed> {
         bound.dials.lock().expect("dials").push((peer.clone(), tokio::time::Instant::now()));
         let reach = bound.reach.lock().expect("reach").get(&peer).copied().unwrap_or(Reach::Stopped);
         if reach == Reach::Stopped {
@@ -74,7 +74,7 @@ impl PeerLink for ScriptedLink {
         dialed: Self::Dialed,
         _message: &ReplicaMessage,
         _timeout: std::time::Duration,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         let (reach, envelope_ref) = dialed;
         if reach == Reach::Slow {
             tokio::time::sleep(SLOW_EXCHANGE).await;

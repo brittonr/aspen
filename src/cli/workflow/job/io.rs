@@ -1,10 +1,10 @@
-type CliError = molten::error::Failure;
+type CliError = molten::failures::Failure;
 type FsPath = std::path::Path;
 type FsPathBuf = std::path::PathBuf;
 type IoValue = preserves::IOValue;
 
 pub(crate) fn emit_analysis(value: &IoValue, out: Option<&FsPathBuf>) -> Result<(), CliError> {
-    let text = molten::preserves_rail::to_text(value)?;
+    let text = molten::codec::to_text(value)?;
     write_optional_output(out, &text)
 }
 
@@ -13,7 +13,7 @@ pub(crate) fn emit_job_analysis(value: &IoValue, out: Option<&FsPathBuf>) -> Res
 }
 
 pub(crate) fn read_preserves_file(path: &FsPath) -> Result<IoValue, CliError> {
-    molten::preserves_rail::parse_text(&std::fs::read_to_string(path)?)
+    molten::codec::parse_text(&std::fs::read_to_string(path)?)
 }
 
 pub(crate) fn read_preserves_files(paths: &[FsPathBuf]) -> Result<Vec<IoValue>, CliError> {
@@ -27,14 +27,14 @@ pub(crate) fn read_preserves_files(paths: &[FsPathBuf]) -> Result<Vec<IoValue>, 
 pub(crate) fn values_canonical_refs(values: &[IoValue]) -> Result<Vec<String>, CliError> {
     let mut refs = super::core::Items::new(super::JOB_CLI_EVIDENCE_LIMIT, "Preserves input refs");
     for value in values {
-        refs.push(molten::preserves_rail::canonical_hash(value)?)?;
+        refs.push(molten::codec::canonical_hash(value)?)?;
     }
     Ok(refs.into_vec())
 }
 
 pub(crate) fn emit_named_receipt(path: Option<&FsPathBuf>, label: &str, receipt: &IoValue) -> Result<(), CliError> {
-    let receipt_text = molten::preserves_rail::to_text(receipt)?;
-    let receipt_ref = molten::preserves_rail::canonical_hash(receipt)?;
+    let receipt_text = molten::codec::to_text(receipt)?;
+    let receipt_ref = molten::codec::canonical_hash(receipt)?;
     if let Some(path) = path {
         write_file(path, &receipt_text)?;
         println!("{label} {receipt_ref} written to {}", path.display());
@@ -47,7 +47,7 @@ pub(crate) fn emit_named_receipt(path: Option<&FsPathBuf>, label: &str, receipt:
 
 pub(crate) fn write_indexed_values(out: &FsPath, prefix: &str, values: &[IoValue]) -> Result<(), CliError> {
     for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index:02}.preserves")), &molten::preserves_rail::to_text(value)?)?;
+        write_file(&out.join(format!("{prefix}-{index:02}.preserves")), &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }
@@ -69,7 +69,7 @@ pub(crate) fn write_file(path: &FsPath, contents: &str) -> Result<(), CliError> 
     Ok(())
 }
 
-pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::job_dag::JobContentRef, CliError> {
+pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::workload::JobContentRef, CliError> {
     let parts = value.split('@').collect::<Vec<_>>();
     if parts.len() < 3 || parts.len() > 4 {
         return Err(CliError::invalid_harness(format!(
@@ -84,7 +84,7 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::job_dag::J
     } else {
         None
     };
-    Ok(molten::job_dag::JobContentRef {
+    Ok(molten::workload::JobContentRef {
         content_ref: parts[0].to_string(),
         size,
         format: parts[2].to_string(),
@@ -93,8 +93,8 @@ pub(crate) fn content_arg(value: &str, label: &str) -> Result<molten::job_dag::J
 }
 
 pub(crate) fn synthetic_ref(kind: &str, label: &str) -> Result<String, CliError> {
-    molten::preserves_rail::canonical_hash(&molten::preserves_rail::record("job-cli-ref", vec![
-        molten::preserves_rail::string(kind),
-        molten::preserves_rail::string(label),
+    molten::codec::canonical_hash(&molten::codec::record("job-cli-ref", vec![
+        molten::codec::string(kind),
+        molten::codec::string(label),
     ]))
 }

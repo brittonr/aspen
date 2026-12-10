@@ -1,4 +1,4 @@
-pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::error::Result<()> {
+pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::failures::Result<()> {
     let super::super::command::live::Bundle {
         state_root,
         ticket,
@@ -17,13 +17,13 @@ pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::error::
     let receive_values = receive_receipts
         .iter()
         .map(|path| super::super::core::read_preserves_file(path))
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     let receive_value_refs = receive_values.iter().collect::<Vec<_>>();
     let listener_value =
         listener_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
     let service_receipt_value = super::super::core::read_preserves_file(&service_receipt)?;
     let workflow =
-        molten::node_daemon::control_live_workflow_receipt(&molten::node_daemon::ControlLiveWorkflowInput {
+        molten::daemon_core::control_live_workflow_receipt(&molten::daemon_core::ControlLiveWorkflowInput {
             state_root: state_root.as_deref(),
             receiver_ticket_value: &ticket_value,
             peer_admission_value: &peer_admission_value,
@@ -47,7 +47,7 @@ pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::error::
     Ok(())
 }
 
-pub(crate) fn export(input: super::super::command::live::Export) -> molten::error::Result<()> {
+pub(crate) fn export(input: super::super::command::live::Export) -> molten::failures::Result<()> {
     let super::super::command::live::Export {
         ticket,
         peer_admission,
@@ -62,17 +62,17 @@ pub(crate) fn export(input: super::super::command::live::Export) -> molten::erro
     let receipt_values = receipt_values
         .iter()
         .map(|path| super::super::core::read_preserves_file(path))
-        .collect::<molten::error::Result<Vec<_>>>()?;
+        .collect::<molten::failures::Result<Vec<_>>>()?;
     let receipt_value_refs = receipt_values.iter().collect::<Vec<_>>();
-    let exported = molten::node_daemon::export_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleExportInput {
+    let exported = molten::daemon_core::export_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleExportInput {
             receiver_ticket_value: &ticket_value,
             peer_admission_value: &peer_admission_value,
             authority_grant_value: &authority_grant_value,
             receipt_values: &receipt_value_refs,
         },
     )?;
-    super::super::core::write_file(&out, &molten::preserves_rail::to_text(&exported.bundle.bundle_value)?)?;
+    super::super::core::write_file(&out, &molten::codec::to_text(&exported.bundle.bundle_value)?)?;
     super::super::core::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle export receipt",
@@ -90,7 +90,7 @@ pub(crate) fn export(input: super::super::command::live::Export) -> molten::erro
     Ok(())
 }
 
-pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::error::Result<()> {
+pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::failures::Result<()> {
     let super::super::command::live::Verify {
         bundle,
         expected_node,
@@ -105,8 +105,8 @@ pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::erro
         receipt_out,
     } = input;
     let bundle_value = super::super::core::read_preserves_file(&bundle)?;
-    let verified = molten::node_daemon::verify_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleVerifyInput {
+    let verified = molten::daemon_core::verify_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &bundle_value,
             expected_node: expected_node.as_deref(),
             expected_topic: expected_topic.as_deref(),
@@ -136,7 +136,7 @@ pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::erro
     Ok(())
 }
 
-pub(crate) fn import(input: super::super::command::live::Import) -> molten::error::Result<()> {
+pub(crate) fn import(input: super::super::command::live::Import) -> molten::failures::Result<()> {
     let super::super::command::live::Import {
         state_root,
         bundle,
@@ -152,8 +152,8 @@ pub(crate) fn import(input: super::super::command::live::Import) -> molten::erro
         receipt_out,
     } = input;
     let bundle_value = super::super::core::read_preserves_file(&bundle)?;
-    let imported = molten::node_daemon::import_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleImportInput {
+    let imported = molten::daemon_core::import_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleImportInput {
             state_root: &state_root,
             bundle_value: &bundle_value,
             expected_node: expected_node.as_deref(),

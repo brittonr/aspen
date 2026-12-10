@@ -19,7 +19,7 @@ fn control_live_workflow_bundle_import_export_gates_bindings() {
 }
 
 fn assert_sent(sent: &super::super::transits::ControlLiveSend) {
-    assert_eq!(crate::ledger::artifact_kind(&sent.send_receipt_value), "node-control-live-send-receipt");
+    assert_eq!(crate::journal::artifact_kind(&sent.send_receipt_value), "node-control-live-send-receipt");
     assert!(sent.transport_receipt_ref.is_some());
     assert_eq!(
         sent.operation_ref,
@@ -36,7 +36,7 @@ fn assert_duplicate(
     assert_eq!(duplicate.send_receipt_ref, first.send_receipt_ref);
     assert!(duplicate.duplicate_receipt_ref.is_some());
     assert_eq!(
-        crate::ledger::artifact_kind(duplicate.duplicate_receipt_value.as_ref().expect("duplicate receipt")),
+        crate::journal::artifact_kind(duplicate.duplicate_receipt_value.as_ref().expect("duplicate receipt")),
         "node-control-live-send-duplicate-receipt"
     );
 }
@@ -79,7 +79,7 @@ fn assert_served_case(case: ServedCase<'_>) {
         })
         .expect("workflow receipt");
     assert_eq!(workflow.decision, "pass");
-    assert_eq!(crate::ledger::artifact_kind(&workflow.receipt_value), "node-control-live-workflow-receipt");
+    assert_eq!(crate::journal::artifact_kind(&workflow.receipt_value), "node-control-live-workflow-receipt");
 }
 
 pub(super) struct SendMaterial {
@@ -91,7 +91,7 @@ pub(super) struct SendMaterial {
     request_value: preserves::IOValue,
 }
 
-pub(super) fn init_send_case() -> (std::path::PathBuf, crate::node_identity::Identity) {
+pub(super) fn init_send_case() -> (std::path::PathBuf, crate::credential::Identity) {
     let root = super::fixtures::temp_dir("node-control-live-send");
     super::super::bootstrapping::init_local(&super::super::requests::InitInput {
         state_root: &root,
@@ -101,7 +101,7 @@ pub(super) fn init_send_case() -> (std::path::PathBuf, crate::node_identity::Ide
     super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
         .expect("run node");
     let state_root = crate::node_state::DirectoryRoot::open(&root).expect("open node state root");
-    let identity = crate::node_identity::parse_identity(
+    let identity = crate::credential::parse_identity(
         &super::super::storage::read_preserves(
             &state_root,
             &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE).expect("identity path"),
@@ -133,7 +133,7 @@ pub(super) fn send_material(
     let authority_refs =
         super::test_live_authority_refs(root, "peer:external-send", "node:live-send", "status", &policy_refs)
             .expect("authority grant ref");
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,

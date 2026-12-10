@@ -4,7 +4,7 @@ pub(super) fn configuration(
     group: &crate::fabric_consistency::Group,
     mechanisms: &super::super::profiles::Experimental,
     endpoints: &super::network::Endpoints,
-) -> crate::error::Result<super::super::decoder::Configuration> {
+) -> crate::failures::Result<super::super::decoder::Configuration> {
     let transport = super::network::configuration(input, node, mechanisms, endpoints)?;
     let replica = replica(input, node, group, mechanisms)?;
     let admission = super::super::runtime::HostAdmission {
@@ -65,7 +65,7 @@ fn replica(
     node: &super::NodeInput,
     group: &crate::fabric_consistency::Group,
     mechanisms: &super::super::profiles::Experimental,
-) -> crate::error::Result<super::super::consensus::Replica> {
+) -> crate::failures::Result<super::super::consensus::Replica> {
     let protocol_ref = super::identity(&mechanisms.protocol)?;
     let durable_log_ref = store_ref("log", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
     let snapshot_store_ref = store_ref("snapshot", &mechanisms.namespace, &node.storage_namespace, &node.node_id)?;
@@ -101,7 +101,7 @@ fn replica(
 }
 
 /// Identity of the replica definition: every field except the reference itself.
-fn definition_ref(profile: &super::super::consensus::Replica) -> crate::error::Result<String> {
+fn definition_ref(profile: &super::super::consensus::Replica) -> crate::failures::Result<String> {
     let mut definition = serde_json::to_value(profile).map_err(|error| super::invalid(error.to_string()))?;
     definition
         .as_object_mut()
@@ -116,7 +116,7 @@ fn store_ref(
     namespace: &super::super::profiles::DurableNamespaceDescriptorDto,
     storage_namespace: &str,
     node_id: &str,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     super::identity(&serde_json::json!({ "schema": "molten.experimental-replica-store.v1", "kind": kind,
         "namespace": namespace, "storage_namespace": storage_namespace, "node_id": node_id }))
 }
@@ -129,7 +129,7 @@ fn store_ref(
 pub(in crate::live_reliability::service) fn rebind_durable_log_records(
     config: &mut super::super::decoder::Configuration,
     max_log_records: u64,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let mut definition =
         serde_json::to_value(&config.durability.profile).map_err(|error| super::invalid(error.to_string()))?;
     let fields = definition.as_object_mut().ok_or_else(|| super::invalid("durable definition must be a map"))?;

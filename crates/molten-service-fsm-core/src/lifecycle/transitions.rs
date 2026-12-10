@@ -7,7 +7,7 @@ use molten_preserves_core::schema::*;
 use super::graph::*;
 use super::records::*;
 use super::values::*;
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

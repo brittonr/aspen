@@ -3,7 +3,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         &mut self,
         operation: &molten_core::addressable_actor::ActorOperation,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         let molten_core::addressable_actor::ActorOperation::RecoverySucceeded {
             checkpoint_ref,
             restored_classes,
@@ -74,7 +74,7 @@ impl<C: crate::fabric_time::TimerClockAdapter> super::Consumer<'_, C> {
         checkpoint_ref: &str,
         materialized: &crate::system_extension::NativeCallbackValue,
         logical_tick: u64,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         super::prepare(
             self.signing,
             self.owner,

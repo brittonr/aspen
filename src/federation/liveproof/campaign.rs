@@ -1,4 +1,4 @@
-pub fn loopback(input: &super::RunInput, fault: &str) -> crate::error::Result<preserves::IOValue> {
+pub fn loopback(input: &super::RunInput, fault: &str) -> crate::failures::Result<preserves::IOValue> {
     let root = &input.run_directory;
     let exchange_root = crate::node_state::DirectoryRoot::open(root)?;
     let exchange = exchange_root.receipts()?;
@@ -23,7 +23,7 @@ pub fn distinct_process(
     input: &super::RunInput,
     binary: &std::path::Path,
     fault: &str,
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let root = &input.run_directory;
     let exchange_root = crate::node_state::DirectoryRoot::open(root)?;
     let exchange = exchange_root.receipts()?;
@@ -54,7 +54,7 @@ pub fn distinct_process(
         &exchange,
     )
 }
-fn select(exchange: &crate::node_state::Scope, fault: &str) -> crate::error::Result<()> {
+fn select(exchange: &crate::node_state::Scope, fault: &str) -> crate::failures::Result<()> {
     if ![
         "corrupt-signature",
         "wrong-key",
@@ -66,8 +66,7 @@ fn select(exchange: &crate::node_state::Scope, fault: &str) -> crate::error::Res
     {
         return Err(super::invalid("unsupported actual-wire campaign fault"));
     }
-    super::setup::dagports::persist(exchange, "fixture-fault.preserves", &crate::preserves_rail::string(fault))
-        .map(|_| ())
+    super::setup::dagports::persist(exchange, "fixture-fault.preserves", &crate::codec::string(fault)).map(|_| ())
 }
 fn finish(
     receiver: &crate::node_state::DirectoryRoot,
@@ -75,14 +74,12 @@ fn finish(
     fault: &str,
     mode: &str,
     exchange: &crate::node_state::Scope,
-) -> crate::error::Result<preserves::IOValue> {
-    let head = crate::preserves_rail::canonical_hash(&super::setup::profiles::artifact())?;
+) -> crate::failures::Result<preserves::IOValue> {
+    let head = crate::codec::canonical_hash(&super::setup::profiles::artifact())?;
     let registry = receiver.ledger_store()?;
-    let path = crate::local_store::Locator::parse(&format!(
-        "content/blake3_{}.bin",
-        crate::preserves_rail::content_ref_hex(&head)?
-    ))?;
-    if registry.root().try_exists(&path)? || crate::ledger::read_artifact_with_root(&registry, &head).is_ok() {
+    let path =
+        crate::local_store::Locator::parse(&format!("content/blake3_{}.bin", crate::codec::content_ref_hex(&head)?))?;
+    if registry.root().try_exists(&path)? || crate::journal::read_artifact_with_root(&registry, &head).is_ok() {
         return Err(super::invalid("negative fixture mutated the receiver artifact registry"));
     }
     let provider_process = super::setup::exchange::handoff(exchange, "provider")?.process_id;
@@ -90,7 +87,7 @@ fn finish(
     let observed = crate::mesh::envelope::boundary::read(&receiver.receipts()?)?;
     let denial = observed.value();
     let malicious =
-        crate::preserves_rail::parse_canonical_bytes(&provider.receipts()?.read(
+        crate::codec::parse_canonical_bytes(&provider.receipts()?.read(
             &crate::node_state::RelativePath::parse("malicious-wire.preserves")?,
             super::setup::transport::LIMIT,
         )?)?;
@@ -113,27 +110,27 @@ fn finish(
             "actual boundary rejection does not match transmitted wire, receiver session and process",
         ));
     }
-    let value = crate::preserves_rail::record("federation-live-boundary-denial-v1", vec![
-        crate::preserves_rail::string(mode),
-        crate::preserves_rail::string(fault),
-        crate::preserves_rail::string(head),
-        crate::preserves_rail::string(wire_ref),
+    let value = crate::codec::record("federation-live-boundary-denial-v1", vec![
+        crate::codec::string(mode),
+        crate::codec::string(fault),
+        crate::codec::string(head),
+        crate::codec::string(wire_ref),
         malicious,
         denial,
-        crate::preserves_rail::record("federation-live-role-processes-v1", vec![
-            crate::preserves_rail::u64_value(provider_process),
-            crate::preserves_rail::u64_value(receiver_process),
+        crate::codec::record("federation-live-role-processes-v1", vec![
+            crate::codec::u64_value(provider_process),
+            crate::codec::u64_value(receiver_process),
         ]),
-        crate::preserves_rail::string("no imported artifact after actual receiver boundary rejection"),
+        crate::codec::string("no imported artifact after actual receiver boundary rejection"),
     ]);
     super::setup::dagports::persist(&receiver.receipts()?, "boundary-denial.preserves", &value)?;
     Ok(value)
 }
-fn packet_ref(value: &preserves::IOValue, fault: &str) -> crate::error::Result<String> {
+fn packet_ref(value: &preserves::IOValue, fault: &str) -> crate::failures::Result<String> {
     let packet = value
         .collect_simple_record("federation-live-malicious-wire-v1", Some(3))
         .ok_or_else(|| super::invalid("missing actual transmitted packet receipt"))?;
-    let wire_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::value_to_iovalue(&packet[2]))?;
+    let wire_ref = crate::codec::canonical_hash(&crate::codec::value_to_iovalue(&packet[2]))?;
     if packet[0].as_string().as_deref() != Some(fault) || packet[1].as_string().as_deref() != Some(wire_ref.as_str()) {
         return Err(super::invalid("negative packet receipt differs from actual transmitted canonical bytes"));
     }
@@ -147,12 +144,12 @@ pub fn transform(
     exchange: &crate::node_state::Scope,
     adapter: &crate::fabric_crypto_identity::IrohEd25519<'_>,
     prepared: &mut crate::mesh::transfer::provider::PreparedResponse,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = crate::node_state::RelativePath::parse("fixture-fault.preserves")?;
     if !exchange.try_exists(&path)? {
         return Ok(());
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(&exchange.read(&path, 256)?)?;
+    let value = crate::codec::parse_canonical_bytes(&exchange.read(&path, 256)?)?;
     let fault = value.as_string().ok_or_else(|| super::invalid("invalid fixture fault selection"))?;
     let policy = super::setup::transport::reference("federation-live-signature-policy");
     let context = super::setup::transport::reference("federation-live-signature-context");
@@ -196,10 +193,10 @@ pub fn transform(
         _ => return Err(super::invalid("unknown fixture fault selection")),
     }
     let wire = crate::mesh::envelope::wire::encode(&prepared.signed, prepared.maximum_bytes)?;
-    let evidence = crate::preserves_rail::record("federation-live-malicious-wire-v1", vec![
-        crate::preserves_rail::string(fault.as_ref()),
-        crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(&wire)),
-        crate::preserves_rail::parse_canonical_bytes(&wire)?,
+    let evidence = crate::codec::record("federation-live-malicious-wire-v1", vec![
+        crate::codec::string(fault.as_ref()),
+        crate::codec::string(crate::codec::content_ref_from_bytes(&wire)),
+        crate::codec::parse_canonical_bytes(&wire)?,
     ]);
     super::setup::dagports::persist(&root.receipts()?, "malicious-wire.preserves", &evidence).map(|_| ())
 }
@@ -208,7 +205,7 @@ fn wrong_key(
     payload: &preserves::IOValue,
     context: &str,
     policy: &str,
-) -> crate::error::Result<crate::mesh::envelope::signatures::SignedRecord> {
+) -> crate::failures::Result<crate::mesh::envelope::signatures::SignedRecord> {
     let secrets = root.secrets()?.open_subdir(&crate::node_state::RelativePath::parse("wrong-origin")?)?;
     let wrong = super::setup::profiles::crypto(&secrets)?;
     let key = wrong.resolve_or_generate(crate::fabric_crypto_identity::KeyPurpose::FederationOrigin, policy, true)?;
@@ -223,20 +220,20 @@ fn wrong_key(
         )
     })
 }
-fn corrupt(payload: &preserves::IOValue, fault: &str) -> crate::error::Result<preserves::IOValue> {
+fn corrupt(payload: &preserves::IOValue, fault: &str) -> crate::failures::Result<preserves::IOValue> {
     let fields = payload
         .collect_simple_record("federation-object-v1", Some(4))
         .ok_or_else(|| super::invalid("prepared response is malformed"))?;
-    let mut fields = fields.fields_iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
+    let mut fields = fields.fields_iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
     if fault == "unsolicited-push" {
-        fields[0] = crate::preserves_rail::string(super::setup::transport::reference("unrequested-push"));
+        fields[0] = crate::codec::string(super::setup::transport::reference("unrequested-push"));
     } else {
         let bytes = fields[3].collect_sequence().ok_or_else(|| super::invalid("prepared bytes are malformed"))?;
-        let mut bytes = bytes.iter().map(crate::preserves_rail::value_to_iovalue).collect::<Vec<_>>();
+        let mut bytes = bytes.iter().map(crate::codec::value_to_iovalue).collect::<Vec<_>>();
         let first = bytes.first_mut().ok_or_else(|| super::invalid("prepared content is empty"))?;
         let byte = first.as_u64().and_then(|value| value.ok()).ok_or_else(|| super::invalid("invalid content byte"))?;
-        *first = crate::preserves_rail::u64_value(byte ^ 1);
-        fields[3] = crate::preserves_rail::sequence(bytes);
+        *first = crate::codec::u64_value(byte ^ 1);
+        fields[3] = crate::codec::sequence(bytes);
     }
-    Ok(crate::preserves_rail::record("federation-object-v1", fields))
+    Ok(crate::codec::record("federation-object-v1", fields))
 }

@@ -6,7 +6,7 @@ pub(super) fn transport_receipt_ref(
     resource_refs: &[String],
     authority_refs: &[String],
 ) -> String {
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -56,7 +56,7 @@ pub(super) fn assert_transport_ref_does_not_bootstrap(
     authority_refs: &[String],
     transport_ref: &str,
 ) {
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -70,7 +70,7 @@ pub(super) fn assert_transport_ref_does_not_bootstrap(
     let delivered =
         deliver_live_probe(root, &request_value, &peer_bootstrap_refs, authority_refs, policy_refs, resource_refs, 2);
     assert!(!delivered.has_enqueued);
-    let receipt_text = crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("receipt text");
+    let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains("transport evidence, not bootstrap authority"), "{receipt_text}");
 }
 
@@ -88,7 +88,7 @@ pub(super) fn assert_transport_ref_does_not_authorize(
     )
     .expect("peer admission ref");
     let authority_refs = vec![transport_ref.to_string()];
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -101,7 +101,7 @@ pub(super) fn assert_transport_ref_does_not_authorize(
     let delivered =
         deliver_live_probe(root, &request_value, &peer_bootstrap_refs, &authority_refs, policy_refs, resource_refs, 3);
     assert!(!delivered.has_enqueued);
-    let receipt_text = crate::preserves_rail::to_text(&delivered.ingress_receipt_value).expect("receipt text");
+    let receipt_text = crate::codec::to_text(&delivered.ingress_receipt_value).expect("receipt text");
     assert!(receipt_text.contains("transport evidence, not authority"), "{receipt_text}");
 }
 
@@ -165,7 +165,7 @@ async fn control_live_serve_listener_loopback_dispatches_through_service() {
         &policy_refs,
     )
     .expect("peer admission ref");
-    let request_value = crate::node_runtime::control_request_value(&crate::node_runtime::ControlRequestValueInput {
+    let request_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "status",
         target_ref: None,
         payload_ref: None,
@@ -195,7 +195,7 @@ async fn control_live_serve_listener_loopback_dispatches_through_service() {
     .await
     .expect("live listener loopback");
     assert_eq!(
-        crate::ledger::artifact_kind(&loopback.listener.listener_receipt_value),
+        crate::journal::artifact_kind(&loopback.listener.listener_receipt_value),
         "node-control-live-listener-receipt"
     );
     assert_eq!(loopback.listener.service.decision, "pass");

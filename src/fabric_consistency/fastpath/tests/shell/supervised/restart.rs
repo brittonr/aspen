@@ -139,7 +139,7 @@ molten_fastpath_core::with_loopback_harness! {
         let is_binding_failing = std::cell::Cell::new(false);
         let factory = || {
             if is_binding_failing.get() {
-                return Err(crate::error::Failure::invalid_harness("injected port binding failure"));
+                return Err(crate::failures::Failure::invalid_harness("injected port binding failure"));
             }
             let clock = super::rig::scripted_clock;
             Ok(super::cluster::ports(descriptor.clone(), (&storage, &wire), super::FixedRoute::fast(), clock))

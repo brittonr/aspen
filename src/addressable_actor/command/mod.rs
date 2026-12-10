@@ -66,19 +66,16 @@ impl Subcommand {
     }
 }
 
-pub fn run(command: Subcommand) -> crate::error::Result<()> {
+pub fn run(command: Subcommand) -> crate::failures::Result<()> {
     let (action, args) = command.selection();
     let root = crate::node_state::DirectoryRoot::open_existing(&args.state_root)?;
-    let gate = crate::node_daemon::admit_startup_source_gate_with_root(&root)?;
+    let gate = crate::daemon_core::admit_startup_source_gate_with_root(&root)?;
     let bytes = root.read(&crate::node_state::RelativePath::parse("admission.preserves")?, 16_777_216)?;
-    let bundle_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let bundle_ref = crate::codec::content_ref_from_bytes(&bytes);
     if args.preview {
         let request =
             crate::node_service_host::command::load_request(&bundle_ref, gate.validation_ref(), args.logical_tick)?;
-        println!(
-            "SIGN {}",
-            crate::preserves_rail::to_text(&crate::node_service_host::command::request_value(&request))?
-        );
+        println!("SIGN {}", crate::codec::to_text(&crate::node_service_host::command::request_value(&request))?);
         return Ok(());
     }
     if !args.interactive_signing {
@@ -135,7 +132,7 @@ pub fn run(command: Subcommand) -> crate::error::Result<()> {
     execute_session(session, &args, action)
 }
 
-fn execute_session(mut session: Session, args: &Arguments, action: &str) -> crate::error::Result<()> {
+fn execute_session(mut session: Session, args: &Arguments, action: &str) -> crate::failures::Result<()> {
     let input = args.input.as_ref().map(|path| read_json::<serde_json::Value>(&session.root, path)).transpose()?;
     let output = match action {
         "placement-init" => placement::initialize(&mut session, &args.counter_placement)?,
@@ -169,7 +166,7 @@ impl Session {
     fn member(&self) -> String {
         molten_core::addressable_actor::identify_actor_key(&self.configuration.actor_key)
     }
-    fn observe(&mut self) -> crate::error::Result<crate::system_extension::NativeInstanceRecord> {
+    fn observe(&mut self) -> crate::failures::Result<crate::system_extension::NativeInstanceRecord> {
         let member = self.member();
         self.signing.prepare(
             &self
@@ -178,7 +175,9 @@ impl Session {
         )?;
         self.owner.actor_instance(&member, self.tick)
     }
-    fn consumer(&mut self) -> crate::error::Result<super::native::Consumer<'_, crate::fabric_time::LiveClockAdapter>> {
+    fn consumer(
+        &mut self,
+    ) -> crate::failures::Result<super::native::Consumer<'_, crate::fabric_time::LiveClockAdapter>> {
         super::native::Consumer::open(super::native::Open {
             storage: &self.storage,
             engine_epoch: self.engine_epoch,
@@ -189,9 +188,9 @@ impl Session {
             signing: &mut self.signing,
         })
     }
-    fn retain(&self, value: &preserves::IOValue) -> crate::error::Result<String> {
-        let bytes = crate::preserves_rail::canonical_bytes(value)?;
-        let reference = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    fn retain(&self, value: &preserves::IOValue) -> crate::failures::Result<String> {
+        let bytes = crate::codec::canonical_bytes(value)?;
+        let reference = crate::codec::content_ref_from_bytes(&bytes);
         let path = crate::node_state::RelativePath::parse(&format!("evidence/{}.preserves", &reference[7..]))?;
         match self.root.entry_kind(&path)? {
             Some(_) if self.root.read(&path, 4_194_304)? != bytes => {
@@ -207,13 +206,13 @@ impl Session {
 pub(super) fn read_json<T: serde::de::DeserializeOwned>(
     root: &crate::node_state::DirectoryRoot,
     path: &str,
-) -> crate::error::Result<T> {
+) -> crate::failures::Result<T> {
     let bytes = root.read(&crate::node_state::RelativePath::parse(path)?, 1_048_576)?;
     serde_json::from_slice(&bytes).map_err(problem)
 }
-pub(super) fn invalid(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+pub(super) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
-pub(super) fn problem(error: impl std::fmt::Debug) -> crate::error::Failure {
+pub(super) fn problem(error: impl std::fmt::Debug) -> crate::failures::Failure {
     invalid(format!("public actor command: {error:?}"))
 }

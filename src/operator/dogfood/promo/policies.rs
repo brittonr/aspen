@@ -38,19 +38,17 @@ pub fn release_cairn_validation_value(input: &ReleaseCairnValidationInput<'_>) -
         let digest = candidate_document_ref(input.candidate_root, &path)?.ok_or_else(|| {
             MoltenError::invalid_harness(format!("validated Cairn document {path} is not in the tree"))
         })?;
-        documents.push(crate::preserves_rail::record("document", vec![
-            crate::preserves_rail::string(&path),
-            crate::preserves_rail::string(&digest),
-        ]));
+        documents
+            .push(crate::codec::record("document", vec![crate::codec::string(&path), crate::codec::string(&digest)]));
     }
-    Ok(crate::preserves_rail::record(RELEASE_CAIRN_VALIDATION_LABEL, vec![
-        crate::preserves_rail::string(RELEASE_CAIRN_VALIDATION_SCHEMA),
-        crate::preserves_rail::record("mode", vec![crate::preserves_rail::string(RELEASE_CAIRN_STRICT_MODE)]),
-        crate::preserves_rail::record("policy", vec![crate::preserves_rail::string(
-            crate::preserves_rail::content_ref_from_bytes(input.policy_bytes),
-        )]),
-        crate::preserves_rail::record("cairn-receipt", vec![crate::preserves_rail::string(text)]),
-        crate::preserves_rail::record("documents", vec![crate::preserves_rail::sequence(documents)]),
+    Ok(crate::codec::record(RELEASE_CAIRN_VALIDATION_LABEL, vec![
+        crate::codec::string(RELEASE_CAIRN_VALIDATION_SCHEMA),
+        crate::codec::record("mode", vec![crate::codec::string(RELEASE_CAIRN_STRICT_MODE)]),
+        crate::codec::record("policy", vec![crate::codec::string(crate::codec::content_ref_from_bytes(
+            input.policy_bytes,
+        ))]),
+        crate::codec::record("cairn-receipt", vec![crate::codec::string(text)]),
+        crate::codec::record("documents", vec![crate::codec::sequence(documents)]),
     ]))
 }
 
@@ -74,7 +72,7 @@ pub(super) fn candidate_document_ref(root: &cap_std::fs::Dir, path: &str) -> Res
         return Ok(None);
     }
     let bytes = root.read(path).map_err(MoltenError::from)?;
-    Ok(Some(crate::preserves_rail::content_ref_from_bytes(&bytes)))
+    Ok(Some(crate::codec::content_ref_from_bytes(&bytes)))
 }
 
 /// A decoded `release-cairn-validation-v1` binding.
@@ -97,9 +95,7 @@ pub(super) fn decode_cairn_binding(
         )?;
         return Ok(None);
     }
-    let value = std::str::from_utf8(receipt_bytes)
-        .ok()
-        .and_then(|text| crate::preserves_rail::parse_text(text).ok());
+    let value = std::str::from_utf8(receipt_bytes).ok().and_then(|text| crate::codec::parse_text(text).ok());
     let binding = value.as_ref().and_then(|value| parse_cairn_binding(value).ok());
     if binding.is_none() {
         note(
@@ -113,13 +109,13 @@ pub(super) fn decode_cairn_binding(
 pub(super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBinding> {
     let fields = simple_record(value, RELEASE_CAIRN_VALIDATION_LABEL, RELEASE_CAIRN_VALIDATION_ARITY)?;
     require_schema(&fields[0], RELEASE_CAIRN_VALIDATION_SCHEMA, "release Cairn validation")?;
-    let documents_value = crate::preserves_rail::value_to_iovalue(&fields[4]);
+    let documents_value = crate::codec::value_to_iovalue(&fields[4]);
     let entries = simple_record(&documents_value, "documents", 1)?[0]
         .collect_sequence()
         .ok_or_else(|| MoltenError::invalid_harness("expected Cairn document sequence"))?
         .iter()
         .map(|entry| {
-            let entry = crate::preserves_rail::value_to_iovalue(entry);
+            let entry = crate::codec::value_to_iovalue(entry);
             let pair = simple_record(&entry, "document", 2)?;
             Ok((required_string(&pair[0], "Cairn document path")?, required_ref(&pair[1], "Cairn document ref")?))
         })

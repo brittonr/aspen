@@ -61,7 +61,7 @@ pub fn execute_snapshot(
     snapshot: &ObservationSnapshot,
     format: Format,
     sink: &mut dyn ObservationSink,
-) -> crate::error::Result<Emission> {
+) -> crate::failures::Result<Emission> {
     let AdapterDelivery {
         profile,
         adapter,
@@ -83,7 +83,7 @@ pub fn execute_event(
     delivery: AdapterDelivery<'_>,
     event: &ObservationEvent,
     sink: &mut dyn ObservationSink,
-) -> crate::error::Result<Emission> {
+) -> crate::failures::Result<Emission> {
     let AdapterDelivery {
         profile,
         adapter,
@@ -96,7 +96,7 @@ pub fn execute_event(
             | ObservationAdapterClass::OpenTelemetry
             | ObservationAdapterClass::DeterministicSimulation
     ) {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "event export requires tracing, OpenTelemetry, or deterministic simulation adapter",
         ));
     }
@@ -114,7 +114,7 @@ fn execute_rendered(
     delivery: AdapterDelivery<'_>,
     rendered: RenderedPayload<'_>,
     sink: &mut dyn ObservationSink,
-) -> crate::error::Result<Emission> {
+) -> crate::failures::Result<Emission> {
     let AdapterDelivery {
         profile,
         adapter,
@@ -171,7 +171,7 @@ fn execute_rendered(
 fn render_event(
     class: ObservationAdapterClass,
     canonical: &Artifact<ObservationEvent>,
-) -> crate::error::Result<(&'static str, Vec<u8>)> {
+) -> crate::failures::Result<(&'static str, Vec<u8>)> {
     if class == ObservationAdapterClass::Tracing {
         return Ok((TRACING_MEDIA_TYPE, canonical.artifact_ref.as_bytes().to_vec()));
     }
@@ -191,12 +191,12 @@ fn render_event(
         "observed_tick": canonical.artifact.context.observed_tick,
     }))
     .map_err(|error| {
-        crate::error::Failure::invalid_harness(format!("OpenTelemetry event rendering failed: {error}"))
+        crate::failures::Failure::invalid_harness(format!("OpenTelemetry event rendering failed: {error}"))
     })?;
     Ok((OTLP_EVENT_MEDIA_TYPE, payload))
 }
 
-pub fn render_prometheus_snapshot(snapshot: &ObservationSnapshot) -> crate::error::Result<Vec<u8>> {
+pub fn render_prometheus_snapshot(snapshot: &ObservationSnapshot) -> crate::failures::Result<Vec<u8>> {
     let mut output = String::new();
     for series in &snapshot.series {
         output.push_str("# TYPE ");
@@ -228,7 +228,7 @@ pub fn render_prometheus_snapshot(snapshot: &ObservationSnapshot) -> crate::erro
     Ok(output.into_bytes())
 }
 
-pub fn render_opentelemetry_snapshot(snapshot: &ObservationSnapshot) -> crate::error::Result<Vec<u8>> {
+pub fn render_opentelemetry_snapshot(snapshot: &ObservationSnapshot) -> crate::failures::Result<Vec<u8>> {
     let mut lines = Vec::with_capacity(snapshot.series.len());
     for series in &snapshot.series {
         let labels = series
@@ -251,7 +251,7 @@ pub fn render_opentelemetry_snapshot(snapshot: &ObservationSnapshot) -> crate::e
                 "observed_tick": series.latest_observed_tick,
             }))
             .map_err(|error| {
-                crate::error::Failure::invalid_harness(format!("OpenTelemetry JSON rendering failed: {error}"))
+                crate::failures::Failure::invalid_harness(format!("OpenTelemetry JSON rendering failed: {error}"))
             })?,
         );
     }
@@ -269,10 +269,10 @@ pub struct DeterministicSimulationSink {
 }
 
 impl DeterministicSimulationSink {
-    pub fn new(completion_tick: u64, max_records: u64) -> crate::error::Result<Self> {
+    pub fn new(completion_tick: u64, max_records: u64) -> crate::failures::Result<Self> {
         let max_records = crate::bounded::usize_from_u64(max_records, "deterministic observation sink record bound")?;
         if max_records == 0 {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "deterministic observation sink record bound must be positive",
             ));
         }

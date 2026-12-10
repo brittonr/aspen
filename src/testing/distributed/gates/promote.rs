@@ -93,7 +93,7 @@ pub(super) fn generated_case_promotion_value(
         record("variance", vec![refs_sequence(&input.variance_refs)]),
         record("cost-class", vec![string(&input.cost_class)]),
         record("release-review-status", vec![string(&input.release_review_status)]),
-        record("diagnostic-only", vec![crate::preserves_rail::bool_value(input.diagnostic_only)]),
+        record("diagnostic-only", vec![crate::codec::bool_value(input.diagnostic_only)]),
         record("diagnostics-text", vec![sequence(diagnostics.iter().map(string).collect())]),
         record("caveats", vec![sequence(input.caveats.iter().map(string).collect())]),
         checks_value(&[

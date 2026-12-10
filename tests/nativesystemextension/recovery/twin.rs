@@ -4,7 +4,7 @@ pub(super) struct Live {
     pub root: molten::node_state::DirectoryRoot,
     pub bundle: molten::node_service_host::codec::Bundle,
     pub bundle_ref: String,
-    pub definitions: molten::harness::composition::GroupDefinitions,
+    pub definitions: molten::testbed::composition::GroupDefinitions,
     workspace: crate::test_support::ProcessWorkspace,
     node: std::path::PathBuf,
     is_initialized: bool,
@@ -25,11 +25,11 @@ impl Live {
         root.write(&molten::node_state::RelativePath::parse("source-gate-trust.json")?, &trust_bytes)?;
         let cohort = molten::node_state::DirectoryRoot::open_existing(std::path::Path::new(cohort_path))?;
         let admission = cohort.read(&molten::node_state::RelativePath::parse("admission.preserves")?, 16_777_216)?;
-        let bundle_ref = molten::preserves_rail::content_ref_from_bytes(&admission);
+        let bundle_ref = molten::codec::content_ref_from_bytes(&admission);
         let bundle = molten::node_service_host::codec::decode(&admission, &bundle_ref)?;
         root.write(&molten::node_state::RelativePath::parse("admission.preserves")?, &admission)?;
         copy_artifacts(std::path::Path::new(cohort_path), &root, &bundle)?;
-        let definitions = molten::harness::composition::group_definitions()?;
+        let definitions = molten::testbed::composition::group_definitions()?;
         let declared = bundle
             .services
             .iter()
@@ -99,7 +99,7 @@ impl Live {
     pub(super) fn authorize(&mut self, name: &str, input: &preserves::IOValue, tick: u64) -> TestResult<()> {
         self.root.write(
             &molten::node_state::RelativePath::parse("operation.preserves")?,
-            &molten::preserves_rail::canonical_bytes(input)?,
+            &molten::codec::canonical_bytes(input)?,
         )?;
         let (success, output) = self.invoke(name, tick, Some("--preview-load"))?;
         if !success {
@@ -162,13 +162,10 @@ impl Live {
         self.authorize("status", &super::wire::operation("status", Vec::new()), tick)?;
         self.root.write(
             &molten::node_state::RelativePath::parse("service-host-startup")?,
-            &molten::preserves_rail::canonical_bytes(&molten::preserves_rail::record(
-                "node-service-host-startup-v1",
-                vec![
-                    molten::preserves_rail::string("admission.preserves"),
-                    molten::preserves_rail::u64_value(tick),
-                ],
-            ))?,
+            &molten::codec::canonical_bytes(&molten::codec::record("node-service-host-startup-v1", vec![
+                molten::codec::string("admission.preserves"),
+                molten::codec::u64_value(tick),
+            ]))?,
         )?;
         let mut command = std::process::Command::new(&self.node);
         command
@@ -235,7 +232,7 @@ fn stream_hashed(input: &mut std::fs::File, output: &mut std::fs::File) -> TestR
     loop {
         let count = input.read(&mut buffer)?;
         if count == 0 {
-            return Ok(molten::preserves_rail::content_ref_from_blake3_hash(hasher.finalize()));
+            return Ok(molten::codec::content_ref_from_blake3_hash(hasher.finalize()));
         }
         total = total.checked_add(u64::try_from(count)?).or_fail("artifact size overflow")?;
         if total > MAX_ARTIFACT_BYTES {
@@ -249,13 +246,13 @@ fn stream_hashed(input: &mut std::fs::File, output: &mut std::fs::File) -> TestR
 pub(super) fn value(output: &str, tag: &str) -> TestResult<preserves::IOValue> {
     output
         .lines()
-        .filter_map(|line| molten::preserves_rail::parse_text(line).ok())
+        .filter_map(|line| molten::codec::parse_text(line).ok())
         .find(|value| value.collect_simple_record(tag, None).is_some())
         .ok_or_else(|| format!("actual process did not emit canonical {tag}: {output}").into())
 }
 
 fn request(value: &preserves::IOValue) -> TestResult<molten::node_service_hosting::OperationRequest> {
-    let fields = molten::preserves_rail::simple_record_fields(value, "node-service-host-operation-request-v1", 5)?;
+    let fields = molten::codec::simple_record_fields(value, "node-service-host-operation-request-v1", 5)?;
     Ok(molten::node_service_hosting::OperationRequest {
         operation: super::wire::text(&fields[0])?,
         subject: super::wire::text(&fields[1])?,

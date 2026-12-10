@@ -15,7 +15,7 @@ pub fn recover<T: super::provider::Transport, P: super::provider::Ports>(
     provider: &mut super::provider::Index<T, P>,
     request: Request<'_>,
     authority: &mut impl super::FreshAdmission,
-) -> crate::error::Result<molten_core::world_witness::ReconciliationDecision> {
+) -> crate::failures::Result<molten_core::world_witness::ReconciliationDecision> {
     let binding = binding::prepare(request.stage)?;
     if authority.witness_policy_ref()?
         != crate::world_witness::lifecycle::durable::policy_identity(&request.stage.witness_policy)?
@@ -76,7 +76,7 @@ pub(crate) fn reservation<T: super::provider::Transport, P: super::provider::Por
     store: &mut super::store::Database<'_>,
     provider: &mut super::provider::Index<T, P>,
     request: &Request<'_>,
-) -> crate::error::Result<Option<super::provider::Reservation>> {
+) -> crate::failures::Result<Option<super::provider::Reservation>> {
     if let Some(bytes) = store.reservation(&request.stage.operation_ref)? {
         return serde_json::from_slice(&bytes).map(Some).map_err(super::store::failure);
     }
@@ -100,7 +100,7 @@ pub(crate) fn currentness<T: super::provider::Transport, P: super::provider::Por
     request: &Request<'_>,
     reservation: &super::provider::Reservation,
     observation: &super::provider::Observation,
-) -> crate::error::Result<molten_core::world_witness::CurrentnessInput> {
+) -> crate::failures::Result<molten_core::world_witness::CurrentnessInput> {
     let mut input = request.template.clone();
     input.now = provider.observed_at()?;
     input.operation_id = request.stage.operation_ref.clone();

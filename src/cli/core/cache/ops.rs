@@ -1,12 +1,12 @@
 #[path = "ops/write.rs"]
 mod write_cmd;
 
-pub(super) fn put(args: super::command::Put) -> molten::error::Result<()> {
+pub(super) fn put(args: super::command::Put) -> molten::failures::Result<()> {
     write_cmd::put(args)
 }
 
-pub(super) fn get(args: super::command::Get) -> molten::error::Result<()> {
-    let get = molten::eval_cache::get(&args.cache, &args.key_ref, &molten::eval_cache::GetInput {
+pub(super) fn get(args: super::command::Get) -> molten::failures::Result<()> {
+    let get = molten::memo::get(&args.cache, &args.key_ref, &molten::memo::GetInput {
         current_policy_refs: args.current_policy_refs,
         current_policy_export_refs: Vec::new(),
         current_capability_refs: args.current_capability_refs,
@@ -21,7 +21,7 @@ pub(super) fn get(args: super::command::Get) -> molten::error::Result<()> {
         semantic: args.semantic_enabled,
     })?;
     if let Some(output) = get.output.as_ref() {
-        let text = molten::preserves_rail::to_text(output)?;
+        let text = molten::codec::to_text(output)?;
         if let Some(path) = args.out.as_ref() {
             super::io::write_file(path, &text)?;
         } else {
@@ -42,8 +42,8 @@ pub(super) fn get(args: super::command::Get) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn status(args: super::command::Status) -> molten::error::Result<()> {
-    let status = molten::eval_cache::status(&args.cache)?;
+pub(super) fn status(args: super::command::Status) -> molten::failures::Result<()> {
+    let status = molten::memo::status(&args.cache)?;
     println!(
         "keys={} values={} tombstones={} receipts={} tiers[pure={},simulated={},policy-current={},trace-only={}] statuses[pass={},deny={},error={},trace-only={}]",
         status.keys,
@@ -62,8 +62,8 @@ pub(super) fn status(args: super::command::Status) -> molten::error::Result<()> 
     Ok(())
 }
 
-pub(super) fn list(args: super::command::List) -> molten::error::Result<()> {
-    for entry in molten::eval_cache::list(&args.cache, &molten::eval_cache::ListFilter {
+pub(super) fn list(args: super::command::List) -> molten::failures::Result<()> {
+    for entry in molten::memo::list(&args.cache, &molten::memo::ListFilter {
         operation: args.operation,
         tier: args.tier,
         status: args.status,
@@ -81,12 +81,12 @@ pub(super) fn list(args: super::command::List) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn show(args: super::command::Show) -> molten::error::Result<()> {
-    if let Ok(key) = molten::eval_cache::read_key(&args.cache, &args.reference) {
-        println!("{}", molten::preserves_rail::to_text(&key.value)?);
+pub(super) fn show(args: super::command::Show) -> molten::failures::Result<()> {
+    if let Ok(key) = molten::memo::read_key(&args.cache, &args.reference) {
+        println!("{}", molten::codec::to_text(&key.value)?);
         return Ok(());
     }
-    for entry in molten::eval_cache::list(&args.cache, &molten::eval_cache::ListFilter {
+    for entry in molten::memo::list(&args.cache, &molten::memo::ListFilter {
         operation: None,
         tier: None,
         status: None,
@@ -97,18 +97,18 @@ pub(super) fn show(args: super::command::Show) -> molten::error::Result<()> {
         evidence_ref: None,
     })? {
         if entry.value_ref == args.reference {
-            let value = molten::eval_cache::read_value(&args.cache, &entry.key_ref)?;
-            println!("{}", molten::preserves_rail::to_text(&value.value)?);
+            let value = molten::memo::read_value(&args.cache, &entry.key_ref)?;
+            println!("{}", molten::codec::to_text(&value.value)?);
             return Ok(());
         }
     }
-    let receipt = molten::eval_cache::read_receipt(&args.cache, &args.reference)?;
-    println!("{}", molten::preserves_rail::to_text(&receipt.value)?);
+    let receipt = molten::memo::read_receipt(&args.cache, &args.reference)?;
+    println!("{}", molten::codec::to_text(&receipt.value)?);
     Ok(())
 }
 
-pub(super) fn invalidate(args: super::command::Invalidate) -> molten::error::Result<()> {
-    let invalidated = molten::eval_cache::invalidate(&args.cache, &molten::eval_cache::InvalidateInput {
+pub(super) fn invalidate(args: super::command::Invalidate) -> molten::failures::Result<()> {
+    let invalidated = molten::memo::invalidate(&args.cache, &molten::memo::InvalidateInput {
         key_ref: args.key_ref,
         dependency_ref: args.dependency_ref,
         policy_ref: args.policy_ref,
@@ -133,8 +133,8 @@ pub(super) fn invalidate(args: super::command::Invalidate) -> molten::error::Res
     Ok(())
 }
 
-pub(super) fn index_rebuild(args: super::command::IndexRebuild) -> molten::error::Result<()> {
-    let receipt = molten::eval_cache::rebuild_index(&args.cache)?;
+pub(super) fn index_rebuild(args: super::command::IndexRebuild) -> molten::failures::Result<()> {
+    let receipt = molten::memo::rebuild_index(&args.cache)?;
     super::io::emit_named_receipt(args.receipt_out.as_ref(), "eval cache receipt", &receipt)?;
     println!("cache index-rebuild ok cache={}", args.cache.display());
     Ok(())

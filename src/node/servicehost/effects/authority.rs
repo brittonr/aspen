@@ -20,8 +20,8 @@ impl Gate {
         root: &crate::node_state::DirectoryRoot,
         bundle_ref: &str,
         config_ref: &str,
-    ) -> crate::error::Result<Self> {
-        crate::preserves_rail::ContentRef::parse(config_ref)?;
+    ) -> crate::failures::Result<Self> {
+        crate::codec::ContentRef::parse(config_ref)?;
         Ok(Self {
             current: crate::node_service_host::authority::Current::open(
                 root,
@@ -33,29 +33,26 @@ impl Gate {
         })
     }
 
-    pub fn admit_install(&mut self, source_ref: &str, tick: u64) -> crate::error::Result<String> {
+    pub fn admit_install(&mut self, source_ref: &str, tick: u64) -> crate::failures::Result<String> {
         let request = install_request(&self.bundle_ref, &self.config_ref, source_ref, tick)?;
         self.admit(&request)
     }
 
     /// Rechecks current signed authority on every route, immediately before the caller queues it.
     /// This receipt is admission only: it is neither queue acceptance nor a committed effect.
-    pub fn admit_route(&mut self, input: RouteInput<'_>, tick: u64) -> crate::error::Result<String> {
+    pub fn admit_route(&mut self, input: RouteInput<'_>, tick: u64) -> crate::failures::Result<String> {
         let request = route_request(&self.bundle_ref, &self.config_ref, input, tick)?;
         self.admit(&request)
     }
 
-    fn admit(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::error::Result<String> {
+    fn admit(&mut self, request: &crate::node_service_hosting::OperationRequest) -> crate::failures::Result<String> {
         let authority_ref = crate::node_service_hosting::AuthorityPort::admit(&mut self.current, request)?;
         let request_ref = crate::node_service_host::authority::request_ref(&self.bundle_ref, request)?;
-        crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "node-service-host-effect-admitted-v1",
-            vec![
-                crate::preserves_rail::string(request_ref),
-                crate::preserves_rail::string(authority_ref),
-                crate::preserves_rail::string("admission-not-queued-not-committed"),
-            ],
-        ))
+        crate::codec::canonical_hash(&crate::codec::record("node-service-host-effect-admitted-v1", vec![
+            crate::codec::string(request_ref),
+            crate::codec::string(authority_ref),
+            crate::codec::string("admission-not-queued-not-committed"),
+        ]))
     }
 }
 
@@ -66,19 +63,16 @@ pub fn install_request(
     config_ref: &str,
     source_ref: &str,
     tick: u64,
-) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
     for reference in [bundle_ref, config_ref, source_ref] {
-        crate::preserves_rail::ContentRef::parse(reference)?;
+        crate::codec::ContentRef::parse(reference)?;
     }
-    let input_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "node-service-host-install-effects-v1",
-        vec![
-            crate::preserves_rail::string(bundle_ref),
-            crate::preserves_rail::string(config_ref),
-            crate::preserves_rail::string(source_ref),
-            crate::preserves_rail::u64_value(tick),
-        ],
-    ))?;
+    let input_ref = crate::codec::canonical_hash(&crate::codec::record("node-service-host-install-effects-v1", vec![
+        crate::codec::string(bundle_ref),
+        crate::codec::string(config_ref),
+        crate::codec::string(source_ref),
+        crate::codec::u64_value(tick),
+    ]))?;
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "install-effects".to_owned(),
         subject: config_ref.to_owned(),
@@ -95,31 +89,28 @@ pub fn route_request(
     config_ref: &str,
     input: RouteInput<'_>,
     tick: u64,
-) -> crate::error::Result<crate::node_service_hosting::OperationRequest> {
+) -> crate::failures::Result<crate::node_service_hosting::OperationRequest> {
     for reference in [bundle_ref, config_ref, &input.effect.request_ref] {
-        crate::preserves_rail::ContentRef::parse(reference)?;
+        crate::codec::ContentRef::parse(reference)?;
     }
     validate_route(&input)?;
     let binding_ref = super::config::binding_ref(input.binding)?;
     let effect = input.effect;
-    let input_ref = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "node-service-host-route-effect-v1",
-        vec![
-            crate::preserves_rail::string(bundle_ref),
-            crate::preserves_rail::string(config_ref),
-            crate::preserves_rail::string(binding_ref),
-            crate::preserves_rail::string(&input.actual_binding.binding_ref),
-            crate::preserves_rail::string(&input.binding.service_id),
-            crate::preserves_rail::string(&effect.operation),
-            crate::preserves_rail::string(&effect.input_schema_ref),
-            crate::preserves_rail::string(&effect.output_schema_ref),
-            crate::preserves_rail::string(&effect.request_ref),
-            crate::preserves_rail::u64_value(effect.generation.get()),
-            crate::preserves_rail::u64_value(effect.incarnation.get()),
-            crate::preserves_rail::u64_value(effect.accounted_bytes),
-            crate::preserves_rail::u64_value(tick),
-        ],
-    ))?;
+    let input_ref = crate::codec::canonical_hash(&crate::codec::record("node-service-host-route-effect-v1", vec![
+        crate::codec::string(bundle_ref),
+        crate::codec::string(config_ref),
+        crate::codec::string(binding_ref),
+        crate::codec::string(&input.actual_binding.binding_ref),
+        crate::codec::string(&input.binding.service_id),
+        crate::codec::string(&effect.operation),
+        crate::codec::string(&effect.input_schema_ref),
+        crate::codec::string(&effect.output_schema_ref),
+        crate::codec::string(&effect.request_ref),
+        crate::codec::u64_value(effect.generation.get()),
+        crate::codec::u64_value(effect.incarnation.get()),
+        crate::codec::u64_value(effect.accounted_bytes),
+        crate::codec::u64_value(tick),
+    ]))?;
     Ok(crate::node_service_hosting::OperationRequest {
         operation: "route-effect".to_owned(),
         subject: input.binding.service_id.clone(),
@@ -129,7 +120,7 @@ pub fn route_request(
     })
 }
 
-fn validate_route(input: &RouteInput<'_>) -> crate::error::Result<()> {
+fn validate_route(input: &RouteInput<'_>) -> crate::failures::Result<()> {
     let configured = input.binding;
     let actual = input.actual_binding;
     let effect = input.effect;
@@ -155,17 +146,15 @@ fn validate_route(input: &RouteInput<'_>) -> crate::error::Result<()> {
 
 // A CanonicalPortBinding contains public mutable raw metadata as well as its claimed
 // digest. Verify both, rather than accepting a correct reference alongside substituted fields.
-fn validate_metadata(actual: &crate::fabric::CanonicalPortBinding) -> crate::error::Result<()> {
-    if crate::preserves_rail::canonical_hash(&actual.binding_value)? != actual.binding_ref
-        || crate::preserves_rail::canonical_hash(&actual.descriptor_value)? != actual.descriptor_ref
-        || crate::preserves_rail::canonical_hash(&actual.registry_value)? != actual.registry_ref
+fn validate_metadata(actual: &crate::fabric::CanonicalPortBinding) -> crate::failures::Result<()> {
+    if crate::codec::canonical_hash(&actual.binding_value)? != actual.binding_ref
+        || crate::codec::canonical_hash(&actual.descriptor_value)? != actual.descriptor_ref
+        || crate::codec::canonical_hash(&actual.registry_value)? != actual.registry_ref
     {
         return Err(denied());
     }
-    let fields = crate::preserves_rail::simple_record_fields(&actual.binding_value, "fabric-port-binding-v1", 10)?;
-    if crate::preserves_rail::required_string_field(&fields[0], "binding schema")?
-        != crate::fabric::FABRIC_PORT_BINDING_SCHEMA
-    {
+    let fields = crate::codec::simple_record_fields(&actual.binding_value, "fabric-port-binding-v1", 10)?;
+    if crate::codec::required_string_field(&fields[0], "binding schema")? != crate::fabric::FABRIC_PORT_BINDING_SCHEMA {
         return Err(denied());
     }
     let binding = &actual.binding;
@@ -177,9 +166,9 @@ fn validate_metadata(actual: &crate::fabric::CanonicalPortBinding) -> crate::err
         (5, "descriptor-ref", actual.descriptor_ref.as_str()),
         (6, "registry-ref", actual.registry_ref.as_str()),
     ] {
-        let value = crate::preserves_rail::value_to_iovalue(&fields[position]);
-        let field = crate::preserves_rail::simple_record_fields(&value, name, 1)?;
-        if crate::preserves_rail::required_string_field(&field[0], name)? != expected {
+        let value = crate::codec::value_to_iovalue(&fields[position]);
+        let field = crate::codec::simple_record_fields(&value, name, 1)?;
+        if crate::codec::required_string_field(&field[0], name)? != expected {
             return Err(denied());
         }
     }
@@ -192,17 +181,17 @@ fn validate_strings<'a>(
     value: &preserves::Value<preserves::IOValue>,
     name: &str,
     expected: impl Iterator<Item = &'a str>,
-) -> crate::error::Result<()> {
-    let value = crate::preserves_rail::value_to_iovalue(value);
-    let fields = crate::preserves_rail::simple_record_fields(&value, name, 1)?;
-    let actual = crate::preserves_rail::value_to_iovalue(&fields[0]);
-    let expected = crate::preserves_rail::sequence(expected.map(crate::preserves_rail::string).collect());
+) -> crate::failures::Result<()> {
+    let value = crate::codec::value_to_iovalue(value);
+    let fields = crate::codec::simple_record_fields(&value, name, 1)?;
+    let actual = crate::codec::value_to_iovalue(&fields[0]);
+    let expected = crate::codec::sequence(expected.map(crate::codec::string).collect());
     if actual != expected {
         return Err(denied());
     }
     Ok(())
 }
 
-fn denied() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("service host concrete effect authority denied")
+fn denied() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("service host concrete effect authority denied")
 }

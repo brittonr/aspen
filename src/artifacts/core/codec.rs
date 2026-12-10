@@ -42,11 +42,11 @@ pub(super) fn push_missing_ref_diagnostic(
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::preserves_rail::refs_sequence(refs)
+    crate::codec::refs_sequence(refs)
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    crate::preserves_rail::optional_ref_value(value)
+    crate::codec::optional_ref_value(value)
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
@@ -54,7 +54,7 @@ pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
 }
 
 pub(super) fn parse_optional_ref_value(value: &RailValue) -> Result<Option<String>> {
-    crate::preserves_rail::optional_content_ref_string(value, "optional ref")
+    crate::codec::optional_content_ref_string(value, "optional ref")
 }
 
 pub(super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<String>> {
@@ -74,7 +74,7 @@ pub(super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
 }
 
 pub(super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
-    crate::preserves_rail::record_content_ref_string(value, label, label)
+    crate::codec::record_content_ref_string(value, label, label)
 }
 
 pub(super) fn record_optional_ref(value: &RailValue, label: &str) -> Result<Option<String>> {
@@ -90,7 +90,7 @@ pub(super) fn record_optional_string(value: &RailValue, label: &str) -> Result<O
 }
 
 pub(super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<String>> {
-    crate::preserves_rail::record_content_ref_strings(
+    crate::codec::record_content_ref_strings(
         value,
         label,
         label,
@@ -125,11 +125,11 @@ pub(super) fn checks_value(names: &[&str]) -> IoValue {
 }
 
 pub(super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
-    crate::preserves_rail::checks_value(checks)
+    crate::codec::checks_value(checks)
 }
 
 pub(super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
-    let parsed = crate::preserves_rail::parse_checks_record(
+    let parsed = crate::codec::parse_checks_record(
         value,
         crate::bounded::u64_from_usize(MAX_ARTIFACT_CHECKS, "artifact check bound")?,
         "artifact registry",
@@ -169,24 +169,20 @@ pub(super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, preserves::Record<RailValue>>> {
-    crate::preserves_rail::simple_record_fields(
-        value,
-        label,
-        crate::bounded::u64_from_usize(arity, "artifact record arity")?,
-    )
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "artifact record arity")?)
 }
 
 #[allow(clippy::owned_cow)]
 pub(super) fn required_sequence<'a>(value: &'a RailValue, field: &str) -> Result<std::borrow::Cow<'a, Vec<RailValue>>> {
-    crate::preserves_rail::required_sequence_field(value, field)
+    crate::codec::required_sequence_field(value, field)
 }
 
 pub(super) fn required_string(value: &RailValue, field: &str) -> Result<String> {
-    crate::preserves_rail::required_string_field(value, field)
+    crate::codec::required_string_field(value, field)
 }
 
 pub(super) fn required_ref(value: &RailValue, field: &str) -> Result<String> {
-    crate::preserves_rail::required_content_ref_string(value, field)
+    crate::codec::required_content_ref_string(value, field)
 }
 
 pub(super) fn required_u64(value: &RailValue, field: &str) -> Result<u64> {

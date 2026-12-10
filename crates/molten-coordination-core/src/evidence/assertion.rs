@@ -34,12 +34,12 @@ pub struct StatusAssertionInput<'a> {
 /// `local-committed` assertions.
 pub fn coordination_status_assertion_value(
     input: StatusAssertionInput<'_>,
-) -> crate::error::Result<molten_preserves_core::model::PackedValue> {
-    crate::validate::validate_service(input.service)?;
-    crate::validate::validate_key(input.key)?;
-    crate::validate::validate_read_consistency_mode(input.read_consistency_mode)?;
-    crate::refs::validate_ref(input.state_ref, "coordination assertion state ref")?;
-    crate::refs::validate_ref(input.control_plane_receipt_ref, "coordination assertion control-plane receipt ref")?;
+) -> crate::denial::Result<molten_preserves_core::model::PackedValue> {
+    crate::checks::validate_service(input.service)?;
+    crate::checks::validate_key(input.key)?;
+    crate::checks::validate_read_consistency_mode(input.read_consistency_mode)?;
+    crate::refcheck::validate_ref(input.state_ref, "coordination assertion state ref")?;
+    crate::refcheck::validate_ref(input.control_plane_receipt_ref, "coordination assertion control-plane receipt ref")?;
     let committed = if input.read_consistency_mode == crate::vocab::READ_CONSISTENCY_LOCAL_COMMITTED {
         "pass"
     } else {
@@ -67,7 +67,7 @@ pub fn coordination_status_assertion_value(
 
 pub fn parse_coordination_status_assertion(
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<CoordinationStatusAssertion> {
+) -> crate::denial::Result<CoordinationStatusAssertion> {
     let fields = crate::values::simple_record(value, "coordination-status-assertion-v3", 8)?;
     crate::values::require_schema(
         &fields[0],
@@ -79,7 +79,7 @@ pub fn parse_coordination_status_assertion(
     let read_consistency_mode = crate::values::record_string(&fields[3], "read-consistency")?;
     let state_ref = crate::values::record_ref(&fields[5], "state")?;
     let control_plane_receipt_ref = crate::values::record_ref(&fields[6], "control-plane-receipt")?;
-    crate::validate::validate_read_consistency_mode(&read_consistency_mode)?;
+    crate::checks::validate_read_consistency_mode(&read_consistency_mode)?;
     crate::values::require_check(
         &crate::values::parse_checks(&fields[7])?,
         "dataspace-observation-only",

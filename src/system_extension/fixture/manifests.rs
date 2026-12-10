@@ -3,7 +3,7 @@ use super::*;
 /// The admitted fixture manifest, its upgraded successor, and the rollback manifest, in that order.
 pub(crate) fn fixture_manifests(
     profile: super::ExecutionProfile,
-) -> crate::error::Result<[super::AdmittedManifest; 3]> {
+) -> crate::failures::Result<[super::AdmittedManifest; 3]> {
     let tier = crate::fabric::canonical_extension_tier_admission(&crate::fabric::ExtensionTierRequest {
         tier: crate::fabric::ExtensionTier::SystemExtension,
         requested_authorities: vec![
@@ -30,22 +30,22 @@ pub(crate) fn fixture_manifests(
 /// A retryable request fails the host into the failed phase, and a restart recovers it to running.
 pub(super) fn fail_and_recover(
     host: &mut super::Dispatcher<EchoExecutor>,
-) -> crate::error::Result<super::OperatorStatusRecord> {
+) -> crate::failures::Result<super::OperatorStatusRecord> {
     match host.dispatch_request(HASH_C, REQUEST_BYTES, FAILURE_TICK)? {
         super::DispatchResult::Failed { .. } => {}
         other => {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "fixture retryable request did not fail: {other:?}"
             )));
         }
     }
     if host.state().phase != super::LifecyclePhase::Failed {
-        return Err(crate::error::Failure::invalid_harness("fixture retryable failure did not enter failed phase"));
+        return Err(crate::failures::Failure::invalid_harness("fixture retryable failure did not enter failed phase"));
     }
     host.restart(RECOVERY_TICK)?;
     let recovered_status = host.operator_status()?;
     if recovered_status.status.phase != super::LifecyclePhase::Running {
-        return Err(crate::error::Failure::invalid_harness("fixture recovery did not return to running phase"));
+        return Err(crate::failures::Failure::invalid_harness("fixture recovery did not return to running phase"));
     }
     host.dispatch_request(HASH_C, REQUEST_BYTES, POST_RECOVERY_TICK)?
         .require_executed("post-recovery request")?;
@@ -54,7 +54,7 @@ pub(super) fn fail_and_recover(
 
 pub(super) fn validated_conformance(
     host: &super::Dispatcher<EchoExecutor>,
-) -> crate::error::Result<super::ExecutableConformanceInput> {
+) -> crate::failures::Result<super::ExecutableConformanceInput> {
     let required_callbacks = vec![
         super::CallbackKind::Initialize,
         super::CallbackKind::Start,
@@ -68,7 +68,7 @@ pub(super) fn validated_conformance(
     let conformance = host.executable_conformance_input(required_callbacks);
     let issues = super::validate_executable_conformance(&conformance);
     if !issues.is_empty() {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "executable fixture conformance denied: {issues:?}"
         )));
     }

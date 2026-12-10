@@ -2,7 +2,7 @@
 
 pub(super) fn note_shutdown_drain(
     input: super::serving::ShutdownDrainInput<'_>,
-) -> crate::error::Result<super::serving::ShutdownDrain> {
+) -> crate::failures::Result<super::serving::ShutdownDrain> {
     let mut run = input.run;
     let mut supervisor_receipt_refs = input.supervisor_receipt_refs;
     if let Some(policy) = input.policy
@@ -43,7 +43,7 @@ pub(super) fn note_shutdown_drain(
 
 pub(super) fn finish_service_run(
     input: super::serving::FinishServiceInput<'_>,
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     // An orderly stop at the stop marker is recorded as a diagnostic but is not a denial.
     let is_denied = input.run.diagnostics.iter().any(|diagnostic| diagnostic != super::ticking::STOP_MARKER_OBSERVED);
     let decision = if is_denied { "deny" } else { "pass" };
@@ -65,7 +65,7 @@ pub(super) fn finish_service_run(
         supervisor_receipt_refs: &input.supervisor_receipt_refs,
         diagnostics: &input.run.diagnostics,
     })?;
-    let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::publish_preserves(
         input.state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
@@ -91,15 +91,15 @@ pub(super) fn finish_service_run(
 pub(super) fn denied_duplicate_service_run(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::requests::ControlServeInput<'_>,
-    startup: &crate::node_runtime::NodeStartupReceipt,
+    startup: &crate::kernel::NodeStartupReceipt,
     supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
     inherited_supervisor_receipt_refs: &[String],
-) -> crate::error::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::outcomes::ControlServe> {
     let lock_value = super::storage::read_preserves(
         state_root,
         &crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?,
     )?;
-    let service_lock_ref = crate::preserves_rail::canonical_hash(&lock_value)?;
+    let service_lock_ref = crate::codec::canonical_hash(&lock_value)?;
     let diagnostics = vec!["node control service runner already active".to_string()];
     let mut supervisor_receipt_refs = inherited_supervisor_receipt_refs.to_vec();
     if let Some(policy) = supervisor_policy {
@@ -133,7 +133,7 @@ pub(super) fn denied_duplicate_service_run(
         supervisor_receipt_refs: &supervisor_receipt_refs,
         diagnostics: &diagnostics,
     })?;
-    let service_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::publish_preserves(
         state_root,
         &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
@@ -159,25 +159,25 @@ pub(super) fn denied_duplicate_service_run(
 pub(super) fn remove_service_lock(
     state_root: &crate::node_state::DirectoryRoot,
     service_lock_ref: &str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let path = crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !state_root.try_exists(&path)? {
         return Ok(());
     }
-    let current_ref = crate::preserves_rail::canonical_hash(&super::storage::read_preserves(state_root, &path)?)?;
+    let current_ref = crate::codec::canonical_hash(&super::storage::read_preserves(state_root, &path)?)?;
     if current_ref != service_lock_ref {
-        return Err(crate::error::Failure::invalid_harness("node control service lock changed during serve"));
+        return Err(crate::failures::Failure::invalid_harness("node control service lock changed during serve"));
     }
     state_root.remove_regular_file(&path)
 }
 
-pub(super) fn ingress_receipt_decision(value: &preserves::IOValue) -> crate::error::Result<String> {
+pub(super) fn ingress_receipt_decision(value: &preserves::IOValue) -> crate::failures::Result<String> {
     let fields = value
         .collect_simple_record("node-control-ingress-receipt-v1", Some(15))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-ingress-receipt-v1 ...>"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-ingress-receipt-v1 ...>"))?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA,
         "node control ingress receipt",
     )?;
     super::fields::record_string(&fields[1], "decision")

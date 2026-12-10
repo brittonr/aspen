@@ -97,7 +97,7 @@ where
         migration: &StateMigrationReceipt,
         executor: &mut Process<P, J>,
     ) -> std::result::Result<(), Failure> {
-        let bytes = crate::preserves_rail::canonical_bytes(&migration.value)?;
+        let bytes = crate::codec::canonical_bytes(&migration.value)?;
         executor
             .publish_external_value(&migration.receipt_ref, "generation-migration-receipt", &NativeCallbackValue {
                 value_ref: migration.receipt_ref.clone(),

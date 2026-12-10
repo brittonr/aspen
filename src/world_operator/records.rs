@@ -1,8 +1,8 @@
 use molten_core::world_operator::*;
 use preserves::IOValue;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const WORLD_WORKFLOW_REQUEST_RECORD: &str = "molten-world-workflow-request-v1";
 pub const WORLD_WORKFLOW_PLAN_RECORD: &str = "molten-world-workflow-plan-v1";
@@ -191,7 +191,7 @@ fn optional_blocker_value(blocker: Option<&WorldWorkflowBlocker>) -> IOValue {
 }
 
 fn canonical(identity_kind: &str, record_kind: &'static str, value: IOValue) -> Result<CanonicalWorldOperatorRecord> {
-    let bytes = crate::preserves_rail::canonical_bytes(&value)?;
+    let bytes = crate::codec::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_OPERATOR_CANONICAL_BYTES {
         return Err(Failure::invalid_harness("world workflow canonical record exceeds the byte bound"));
     }
@@ -251,7 +251,7 @@ fn usize_value_lossless(value: usize) -> IOValue {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 fn field(label: &'static str, value: IOValue) -> IOValue {
@@ -259,13 +259,13 @@ fn field(label: &'static str, value: IOValue) -> IOValue {
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::preserves_rail::string(value.as_ref())
+    crate::codec::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }

@@ -145,17 +145,17 @@ fn strings(values: &[String]) -> preserves::IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 fn u64_value(value: u64) -> preserves::IOValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }

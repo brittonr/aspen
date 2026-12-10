@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use molten::error::Result;
+use molten::failures::Result;
 use molten::world_promotion::AbandonInput;
 use molten::world_promotion::DenyInput;
 use molten::world_promotion::LocalPromotionReceipts;

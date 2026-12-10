@@ -53,7 +53,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Follow the base term, leadership, and epochs. A new term pauses the acceptance log and
     /// reports its order to the term's leader; a fencing change stops fast attempts.
-    pub(super) fn observe_view(&mut self, base: &super::super::BaseView) -> crate::error::Result<()> {
+    pub(super) fn observe_view(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
         if base.fencing_epoch != self.fencing_epoch {
             self.set_fault(super::NodeFault::FencingChanged);
             self.fencing_epoch = base.fencing_epoch;
@@ -90,7 +90,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// term under the current fencing and configuration epochs. Anything else is dropped and
     /// counted before it can touch acceptance or an attempt.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn on_frame(&mut self, frame: super::super::FastPathFrame) -> crate::error::Result<()> {
+    pub fn on_frame(&mut self, frame: super::super::FastPathFrame) -> crate::failures::Result<()> {
         self.counters.frames_received = self.counters.frames_received.saturating_add(1);
         if !self.is_current(&frame) {
             self.counters.frames_rejected = self.counters.frames_rejected.saturating_add(1);
@@ -193,7 +193,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// A committed recovery marker anchors the base log. The marker of this node's own recovery
     /// resumes its view; another leader's marker resets this node's gate to that resumed view and
     /// installs it here.
-    pub(super) fn observe_marker(&mut self, entry: &super::Entry) -> crate::error::Result<()> {
+    pub(super) fn observe_marker(&mut self, entry: &super::Entry) -> crate::failures::Result<()> {
         self.anchored.clear();
         if self.lead.as_ref().is_some_and(|lead| lead.is_marker(&entry.request_ref)) {
             return self.resume(entry);

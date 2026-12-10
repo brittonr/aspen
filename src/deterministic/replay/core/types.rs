@@ -3,22 +3,20 @@ pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type Path = std::path::Path;
 pub(super) type PreservesValue<T> = preserves::Value<T>;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::chunk_store::DEFAULT_FIXED_V1_CHUNK_SIZE;
-pub(super) const DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA;
-pub(super) const DETERMINISTIC_EFFECT_LOG_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_EFFECT_LOG_SCHEMA;
-pub(super) const DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA: &str =
-    crate::preserves_rail::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA;
-pub(super) const DETERMINISTIC_FIXTURE_RECORD_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_FIXTURE_RECORD_SCHEMA;
-pub(super) const DETERMINISTIC_INTEGRATION_GATE_SCHEMA: &str =
-    crate::preserves_rail::DETERMINISTIC_INTEGRATION_GATE_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_INDEX_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_REPLAY_INDEX_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_ROLLUP_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_REPLAY_ROLLUP_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
-pub(super) const DETERMINISTIC_RUN_IDENTITY_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_RUN_IDENTITY_SCHEMA;
-pub(super) const DETERMINISTIC_TRACE_PRIVACY_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_TRACE_PRIVACY_SCHEMA;
-pub(super) const DETERMINISTIC_TURN_JOURNAL_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_TURN_JOURNAL_SCHEMA;
+pub(super) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
+pub(super) const DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA: &str = crate::codec::DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA;
+pub(super) const DETERMINISTIC_EFFECT_LOG_SCHEMA: &str = crate::codec::DETERMINISTIC_EFFECT_LOG_SCHEMA;
+pub(super) const DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA: &str = crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA;
+pub(super) const DETERMINISTIC_FIXTURE_RECORD_SCHEMA: &str = crate::codec::DETERMINISTIC_FIXTURE_RECORD_SCHEMA;
+pub(super) const DETERMINISTIC_INTEGRATION_GATE_SCHEMA: &str = crate::codec::DETERMINISTIC_INTEGRATION_GATE_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_INDEX_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_INDEX_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_ROLLUP_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_ROLLUP_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
+pub(super) const DETERMINISTIC_RUN_IDENTITY_SCHEMA: &str = crate::codec::DETERMINISTIC_RUN_IDENTITY_SCHEMA;
+pub(super) const DETERMINISTIC_TRACE_PRIVACY_SCHEMA: &str = crate::codec::DETERMINISTIC_TRACE_PRIVACY_SCHEMA;
+pub(super) const DETERMINISTIC_TURN_JOURNAL_SCHEMA: &str = crate::codec::DETERMINISTIC_TURN_JOURNAL_SCHEMA;
 
 pub(super) const DEFAULT_ARTIFACT_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 pub(super) const DEFAULT_CLOSURE_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
@@ -59,15 +57,15 @@ pub(super) const TURN_JOURNAL_OUTPUT_REF_INDEX: usize = 11;
 pub(super) const TURN_JOURNAL_AFTER_STATE_REF_INDEX: usize = 12;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
-    crate::preserves_rail::content_ref_hex(value)
+    crate::codec::content_ref_hex(value)
 }
 
 pub(super) fn put_bytes(
@@ -75,8 +73,8 @@ pub(super) fn put_bytes(
     object_kind: &str,
     bytes: &[u8],
     chunk_size: u64,
-) -> Result<crate::chunk_store::ChunkPut> {
-    crate::chunk_store::put_bytes(root, object_kind, bytes, chunk_size)
+) -> Result<crate::blocks::ChunkPut> {
+    crate::blocks::put_bytes(root, object_kind, bytes, chunk_size)
 }
 
 pub(super) fn range_read(
@@ -84,47 +82,47 @@ pub(super) fn range_read(
     manifest_ref: &str,
     offset: u64,
     length: u64,
-) -> Result<crate::chunk_store::ChunkRangeRead> {
-    crate::chunk_store::range_read(root, manifest_ref, offset, length)
+) -> Result<crate::blocks::ChunkRangeRead> {
+    crate::blocks::range_read(root, manifest_ref, offset, length)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 #[cfg(test)]
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 #[cfg(test)]
-pub(super) fn read_object(root: &Path, manifest_ref: &str) -> Result<crate::chunk_store::ChunkRead> {
-    crate::chunk_store::read_object(root, manifest_ref)
+pub(super) fn read_object(root: &Path, manifest_ref: &str) -> Result<crate::blocks::ChunkRead> {
+    crate::blocks::read_object(root, manifest_ref)
 }
 
 #[cfg(test)]
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

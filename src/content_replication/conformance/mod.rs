@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 use molten_core::content_replication::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
 use crate::fabric_transport::*;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const PROFILE_REF: &str = "blake3:6161616161616161616161616161616161616161616161616161616161616161";
 const FRAMING_REF: &str = "blake3:6262626262626262626262626262626262626262626262626262626262626262";

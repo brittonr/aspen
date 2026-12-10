@@ -1,11 +1,11 @@
 use super::*;
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::preserves_rail::refs_sequence(refs)
+    crate::codec::refs_sequence(refs)
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
-    crate::preserves_rail::checks_value(checks)
+    crate::codec::checks_value(checks)
 }
 
 pub fn default_ci_profiles() -> Vec<CiProfile> {

@@ -7,7 +7,7 @@ pub(crate) struct Bound {
     replay: std::rc::Rc<crate::collaboration_scope::NonceLedger>,
 }
 
-pub(crate) fn parse(value: &preserves::IOValue) -> crate::error::Result<Unbound> {
+pub(crate) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Unbound> {
     let f = crate::collaboration_scope::decode::fields(value, "collaboration-native-authority-v1", 1)?;
     if crate::collaboration_scope::decode::string(&f[0])? != "operator-scope-authority" {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
@@ -21,7 +21,7 @@ impl Unbound {
         root: &crate::node_state::DirectoryRoot,
         profile: &crate::fabric_time::AdmittedTimeProfile,
         store: crate::collaboration_scope::Database,
-    ) -> crate::error::Result<Bound> {
+    ) -> crate::failures::Result<Bound> {
         let bound = Bound {
             root: root.clone(),
             profile: profile.clone(),
@@ -46,28 +46,27 @@ impl Bound {
         &self,
         intent: &str,
         credential: &Credential,
-    ) -> crate::error::Result<crate::collaboration_scope::RequestRef> {
-        let value = crate::preserves_rail::record("collaboration-fresh-probe-v1", vec![
-            crate::preserves_rail::string(intent),
-            crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(credential.nonce.as_bytes())),
+    ) -> crate::failures::Result<crate::collaboration_scope::RequestRef> {
+        let value = crate::codec::record("collaboration-fresh-probe-v1", vec![
+            crate::codec::string(intent),
+            crate::codec::string(crate::codec::content_ref_from_bytes(credential.nonce.as_bytes())),
         ]);
-        let hash = crate::preserves_rail::canonical_hash(&value)?;
-        let key = crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-            "collaboration-probe-reservation-v1",
-            vec![crate::preserves_rail::string(&hash)],
-        ))?;
+        let hash = crate::codec::canonical_hash(&value)?;
+        let key = crate::codec::canonical_hash(&crate::codec::record("collaboration-probe-reservation-v1", vec![
+            crate::codec::string(&hash),
+        ]))?;
         self.replay
             .reserve(&key, &hash)
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Replay))?;
         crate::collaboration_scope::RequestRef::new(hash)
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))
     }
-    pub(super) fn trust(&self) -> crate::error::Result<Trust> {
+    pub(super) fn trust(&self) -> crate::failures::Result<Trust> {
         let value = read_required(self.root(), "operator-scope-authority/current.preserves")?;
         classify(decode_trust(&value))
     }
-    pub(super) fn credential(&self, effect: &str) -> crate::error::Result<Credential> {
-        crate::preserves_rail::validate_content_ref(effect)?;
+    pub(super) fn credential(&self, effect: &str) -> crate::failures::Result<Credential> {
+        crate::codec::validate_content_ref(effect)?;
         let digest = effect
             .strip_prefix("blake3:")
             .ok_or_else(|| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?;
@@ -92,7 +91,7 @@ pub(super) struct Credential {
     pub nonce: basalt::ucan::HolderInvocationNonce,
     pub signature: basalt::ucan::SignerSignature,
 }
-fn decode_trust(value: &preserves::IOValue) -> crate::error::Result<Trust> {
+fn decode_trust(value: &preserves::IOValue) -> crate::failures::Result<Trust> {
     let f = crate::collaboration_scope::decode::fields(value, "collaboration-operator-trust-v1", 8)?;
     let issuer = crate::collaboration_scope::decode::string(&f[0])?;
     let holder = crate::collaboration_scope::decode::string(&f[2])?;
@@ -100,7 +99,7 @@ fn decode_trust(value: &preserves::IOValue) -> crate::error::Result<Trust> {
     let policies = crate::collaboration_scope::decode::items(&f[4], 6)?
         .iter()
         .map(crate::collaboration_scope::decode::string)
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     if policies.is_empty() {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
     }
@@ -111,9 +110,9 @@ fn decode_trust(value: &preserves::IOValue) -> crate::error::Result<Trust> {
                 .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))?;
             Ok(basalt::ucan::proof_reference(&token))
         })
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     Ok(Trust {
-        reference: molten_core::nominal::RevocationRef::new(crate::preserves_rail::canonical_hash(value)?)
+        reference: molten_core::nominal::RevocationRef::new(crate::codec::canonical_hash(value)?)
             .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?,
         issuer,
         holder,
@@ -124,7 +123,7 @@ fn decode_trust(value: &preserves::IOValue) -> crate::error::Result<Trust> {
         unix_seconds: crate::collaboration_scope::decode::integer(&f[7])?,
     })
 }
-fn decode_credential(value: &preserves::IOValue, effect: &str) -> crate::error::Result<Credential> {
+fn decode_credential(value: &preserves::IOValue, effect: &str) -> crate::failures::Result<Credential> {
     let f = crate::collaboration_scope::decode::fields(value, "collaboration-operator-credential-v1", 5)?;
     if crate::collaboration_scope::decode::string(&f[0])? != effect {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority));
@@ -139,16 +138,16 @@ fn decode_credential(value: &preserves::IOValue, effect: &str) -> crate::error::
         signature: basalt::ucan::SignerSignature::from_bytes(hex(&crate::collaboration_scope::decode::string(&f[4])?)?),
     })
 }
-fn classify<T>(result: crate::error::Result<T>) -> crate::error::Result<T> {
+fn classify<T>(result: crate::failures::Result<T>) -> crate::failures::Result<T> {
     match result {
         Ok(value) => Ok(value),
-        Err(crate::error::Failure::InvalidHarness(message)) if message.starts_with("collaboration-scope/") => {
-            Err(crate::error::Failure::InvalidHarness(message))
+        Err(crate::failures::Failure::InvalidHarness(message)) if message.starts_with("collaboration-scope/") => {
+            Err(crate::failures::Failure::InvalidHarness(message))
         }
         Err(_) => Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain)),
     }
 }
-fn read_required(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::error::Result<preserves::IOValue> {
+fn read_required(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::failures::Result<preserves::IOValue> {
     let path = crate::node_state::RelativePath::parse(path)
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))?;
     match root.entry_kind(&path) {
@@ -160,10 +159,10 @@ fn read_required(root: &crate::node_state::DirectoryRoot, path: &str) -> crate::
     let bytes = root
         .read(&path, crate::collaboration_scope::MAX_RECORD_BYTES)
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Uncertain))?;
-    crate::preserves_rail::parse_canonical_bytes(&bytes)
+    crate::codec::parse_canonical_bytes(&bytes)
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain))
 }
-fn key(did: &str, value: &preserves::IOValue) -> crate::error::Result<basalt::ucan::Ed25519VerificationKey> {
+fn key(did: &str, value: &preserves::IOValue) -> crate::failures::Result<basalt::ucan::Ed25519VerificationKey> {
     let did = basalt::ucan::IssuerDid::new(did)
         .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))?;
     basalt::ucan::Ed25519VerificationKey::new(
@@ -172,7 +171,7 @@ fn key(did: &str, value: &preserves::IOValue) -> crate::error::Result<basalt::uc
     )
     .map_err(|_| crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Authority))
 }
-fn hex<const N: usize>(value: &str) -> crate::error::Result<[u8; N]> {
+fn hex<const N: usize>(value: &str) -> crate::failures::Result<[u8; N]> {
     if value.len() != N * 2 {
         return Err(crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain));
     }
@@ -207,7 +206,7 @@ mod tests {
         crate::node_state::RelativePath::parse(value).expect("relative authority path")
     }
 
-    fn domain() -> crate::error::Failure {
+    fn domain() -> crate::failures::Failure {
         crate::collaboration_scope::denied(crate::collaboration_scope::Denial::Domain)
     }
 
@@ -219,9 +218,7 @@ mod tests {
             "source-artifact",
             "operator-scope-authority/credentials",
         ] {
-            let value = crate::preserves_rail::record("collaboration-native-authority-v1", vec![
-                crate::preserves_rail::string(path),
-            ]);
+            let value = crate::codec::record("collaboration-native-authority-v1", vec![crate::codec::string(path)]);
             assert!(parse(&value).is_err());
         }
     }
@@ -234,7 +231,7 @@ mod tests {
         let other = basalt::ucan::TokenSigner::issuer(&holder).expect("holder");
         assert_ne!(did, other);
         // All-zero bytes are a different key from the independently rooted DID.
-        assert!(key(did.as_str(), &crate::preserves_rail::string("00".repeat(32))).is_err());
+        assert!(key(did.as_str(), &crate::codec::string("00".repeat(32))).is_err());
     }
 
     #[test]
@@ -270,19 +267,19 @@ mod tests {
     #[test]
     fn valid_value_is_returned_byte_identically() {
         let (_temporary, root) = fixture();
-        let value = crate::preserves_rail::record("collaboration-authority-fixture", vec![]);
-        let bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical authority value");
+        let value = crate::codec::record("collaboration-authority-fixture", vec![]);
+        let bytes = crate::codec::canonical_bytes(&value).expect("canonical authority value");
         root.create_dir_all(&relative("operator-scope-authority")).expect("authority parent");
         root.write(&relative(CURRENT), &bytes).expect("valid authority value");
         let read = read_required(&root, CURRENT).expect("valid authority value");
-        assert_eq!(crate::preserves_rail::canonical_bytes(&read).expect("canonical read"), bytes);
+        assert_eq!(crate::codec::canonical_bytes(&read).expect("canonical read"), bytes);
     }
 
     #[test]
     fn wrong_schema_credential_reports_canonical_domain_denial() {
         let (_temporary, root) = fixture();
-        let value = crate::preserves_rail::record("invalid-scope-credential-v1", vec![]);
-        let bytes = crate::preserves_rail::canonical_bytes(&value).expect("canonical credential value");
+        let value = crate::codec::record("invalid-scope-credential-v1", vec![]);
+        let bytes = crate::codec::canonical_bytes(&value).expect("canonical credential value");
         let effect = format!("blake3:{}", "ab".repeat(32));
         let path = format!("operator-scope-authority/credentials/{}.preserves", &effect["blake3:".len()..]);
         root.create_dir_all(&relative("operator-scope-authority/credentials")).expect("credentials parent");

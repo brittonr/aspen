@@ -5,7 +5,7 @@ pub fn parse_compatibility(value: &IoValue) -> Result<Compatibility> {
     let fields = value
         .collect_simple_record("schema-compatibility-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
+    require_schema(&fields[0], crate::codec::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "unique-not-structural-by-default", "schema compatibility")?;
     let expected = parse_compatibility_identity(&fields[2], "expected")?;
@@ -91,7 +91,7 @@ pub fn compatibility_receipt_value(operation: &str, compatibility_value: &IoValu
         "deny"
     };
     Ok(record("schema-compatibility-receipt-v1", vec![
-        string(crate::preserves_rail::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA),
+        string(crate::codec::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA),
         record("operation", vec![string(operation)]),
         record("decision", vec![string(decision)]),
         record("compatibility", vec![string(&compatibility.compatibility_ref)]),
@@ -105,11 +105,7 @@ pub fn parse_compatibility_receipt(value: &IoValue) -> Result<CompatibilityRecei
     let fields = value
         .collect_simple_record("schema-compatibility-receipt-v1", Some(7))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-receipt-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA,
-        "schema compatibility receipt",
-    )?;
+    require_schema(&fields[0], crate::codec::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA, "schema compatibility receipt")?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "schema-compatibility-recorded", "schema compatibility receipt")?;
     Ok(CompatibilityReceipt {
@@ -124,8 +120,8 @@ pub fn parse_compatibility_receipt(value: &IoValue) -> Result<CompatibilityRecei
 pub fn search_registry_by_fingerprint(registry_root: &std::path::Path, fingerprint: &str) -> Result<Vec<Identity>> {
     validate_ref(fingerprint, "schema structural fingerprint")?;
     let mut matches = Vec::new();
-    for artifact in crate::artifacts::list_artifacts(registry_root, Some("schema-identity"))? {
-        let payload = crate::artifacts::read_payload(registry_root, &artifact.artifact_ref)?;
+    for artifact in crate::objects::list_artifacts(registry_root, Some("schema-identity"))? {
+        let payload = crate::objects::read_payload(registry_root, &artifact.artifact_ref)?;
         if let Ok(identity) = parse_identity(&payload)
             && identity.structural_fingerprint == fingerprint
         {

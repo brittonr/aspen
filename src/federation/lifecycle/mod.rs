@@ -17,7 +17,7 @@ impl Service {
         manifest: super::admission::Manifest,
         host: crate::system_extension::Dispatcher<extension::Executor>,
         durable: &crate::node_state::Scope,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let mut service = Self {
             manifest,
             host,
@@ -29,7 +29,7 @@ impl Service {
         Ok(service)
     }
 
-    pub fn stop(&mut self, now: u64) -> crate::error::Result<crate::system_extension::LifecycleReceipt> {
+    pub fn stop(&mut self, now: u64) -> crate::failures::Result<crate::system_extension::LifecycleReceipt> {
         self.require_running()?;
         self.host.shutdown(now)
     }
@@ -42,7 +42,7 @@ impl Service {
         local: &[molten_core::federation::InventoryEntry],
         now: u64,
         durable: &crate::node_state::Scope,
-    ) -> crate::error::Result<molten_core::federation::Session> {
+    ) -> crate::failures::Result<molten_core::federation::Session> {
         self.require_running()?;
         let inventory = super::envelope::records::verified_inventory(verified, self.manifest.bounds())?;
         let last_query = load_query(durable, &inventory.peer_ref)?;
@@ -84,7 +84,7 @@ impl Service {
         session: &molten_core::federation::Session,
         now: u64,
         durable: &crate::node_state::Scope,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         self.require_running()?;
         if session.generation != self.manifest.generation()
             || session.phase != molten_core::federation::SessionPhase::Fetching
@@ -114,7 +114,7 @@ impl Service {
         resources::save(durable, &reserved)
     }
 
-    pub fn require_running(&self) -> crate::error::Result<()> {
+    pub fn require_running(&self) -> crate::failures::Result<()> {
         if self.host.state().phase != crate::system_extension::LifecyclePhase::Running
             || self.host.state().generation.get() != self.manifest.generation()
             || self.host.manifest().manifest_ref() != self.manifest.extension().manifest_ref()
@@ -128,7 +128,7 @@ impl Service {
         &mut self,
         session: &molten_core::federation::Session,
         durable: &crate::node_state::Scope,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         self.require_running()?;
         let value = status::session_value(session)?;
         if session.generation != self.host.state().generation.get() || self.manifest.bounds().retained_status == 0 {
@@ -137,30 +137,30 @@ impl Service {
         let next = self.status_sequence.checked_add(1).ok_or_else(|| invalid("status sequence overflow"))?;
         let slot = self.status_slot()?;
         let path = crate::node_state::RelativePath::parse(&format!("federation-status-{slot}.preserves"))?;
-        durable.write(&path, &crate::preserves_rail::canonical_bytes(&value)?)?;
+        durable.write(&path, &crate::codec::canonical_bytes(&value)?)?;
         recovery::save(self, next, session, durable)?;
         self.status_sequence = next;
-        crate::preserves_rail::canonical_hash(&value)
+        crate::codec::canonical_hash(&value)
     }
 
     /// Ring slot for the next retained status record; division by the retention bound is checked.
-    pub(super) fn status_slot(&self) -> crate::error::Result<u64> {
+    pub(super) fn status_slot(&self) -> crate::failures::Result<u64> {
         let retained = u64::try_from(self.manifest.bounds().retained_status)
             .map_err(|_| invalid("status bound does not fit u64"))?;
         self.status_sequence.checked_rem(retained).ok_or_else(|| invalid("status retention bound is zero"))
     }
 }
 
-fn query_path(peer: &str) -> crate::error::Result<crate::node_state::RelativePath> {
-    crate::preserves_rail::validate_content_ref(peer)?;
+fn query_path(peer: &str) -> crate::failures::Result<crate::node_state::RelativePath> {
+    crate::codec::validate_content_ref(peer)?;
     crate::node_state::RelativePath::parse(&format!("federation-query-{}.preserves", &peer[7..]))
 }
-fn load_query(scope: &crate::node_state::Scope, peer: &str) -> crate::error::Result<Option<u64>> {
+fn load_query(scope: &crate::node_state::Scope, peer: &str) -> crate::failures::Result<Option<u64>> {
     let path = query_path(peer)?;
     if !scope.try_exists(&path)? {
         return Ok(None);
     }
-    let value = crate::preserves_rail::parse_canonical_bytes(&scope.read(&path, 256)?)?;
+    let value = crate::codec::parse_canonical_bytes(&scope.read(&path, 256)?)?;
     let fields = value
         .collect_simple_record("federation-query-v1", Some(2))
         .ok_or_else(|| invalid("malformed durable federation query"))?;
@@ -173,15 +173,13 @@ fn load_query(scope: &crate::node_state::Scope, peer: &str) -> crate::error::Res
         .map_err(|_| invalid("durable query tick overflow"))?;
     Ok(Some(tick))
 }
-fn save_query(scope: &crate::node_state::Scope, peer: &str, now: u64) -> crate::error::Result<()> {
-    let value = crate::preserves_rail::record("federation-query-v1", vec![
-        crate::preserves_rail::string(peer),
-        crate::preserves_rail::u64_value(now),
-    ]);
-    scope.write(&query_path(peer)?, &crate::preserves_rail::canonical_bytes(&value)?)
+fn save_query(scope: &crate::node_state::Scope, peer: &str, now: u64) -> crate::failures::Result<()> {
+    let value =
+        crate::codec::record("federation-query-v1", vec![crate::codec::string(peer), crate::codec::u64_value(now)]);
+    scope.write(&query_path(peer)?, &crate::codec::canonical_bytes(&value)?)
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
 pub(super) fn planned_session(
@@ -189,14 +187,12 @@ pub(super) fn planned_session(
     generation: u64,
     plan: molten_core::federation::PullPlan,
     verified: &super::envelope::network::VerifiedRecord,
-) -> crate::error::Result<molten_core::federation::Session> {
-    crate::preserves_rail::validate_content_ref(manifest_ref)?;
-    let value = crate::preserves_rail::record("federation-session-v1", vec![
-        crate::preserves_rail::string(manifest_ref),
-        crate::preserves_rail::string(&verified.record().signature.outcome_ref),
-        crate::preserves_rail::sequence(
-            plan.missing.iter().map(|entry| crate::preserves_rail::string(&entry.head_ref)).collect(),
-        ),
+) -> crate::failures::Result<molten_core::federation::Session> {
+    crate::codec::validate_content_ref(manifest_ref)?;
+    let value = crate::codec::record("federation-session-v1", vec![
+        crate::codec::string(manifest_ref),
+        crate::codec::string(&verified.record().signature.outcome_ref),
+        crate::codec::sequence(plan.missing.iter().map(|entry| crate::codec::string(&entry.head_ref)).collect()),
     ]);
     let phase = if plan.missing.is_empty() {
         molten_core::federation::SessionPhase::Committed
@@ -204,7 +200,7 @@ pub(super) fn planned_session(
         molten_core::federation::SessionPhase::Planned
     };
     Ok(molten_core::federation::Session {
-        session_ref: crate::preserves_rail::canonical_hash(&value)?,
+        session_ref: crate::codec::canonical_hash(&value)?,
         generation,
         plan,
         phase,

@@ -59,7 +59,7 @@ pub(crate) fn grant_fixture(args: GrantArgs<'_>) -> CliResult<String> {
             .output()?,
         args.label,
     );
-    Ok(molten::preserves_rail::canonical_hash(&read_preserves(args.grant)?)?)
+    Ok(molten::codec::canonical_hash(&read_preserves(args.grant)?)?)
 }
 
 pub(crate) fn ticket_export(
@@ -104,7 +104,7 @@ pub(crate) fn peer_admit(args: AdmitArgs<'_>) -> CliResult<String> {
             .output()?,
         args.label,
     );
-    Ok(molten::preserves_rail::canonical_hash(&read_preserves(args.receipt)?)?)
+    Ok(molten::codec::canonical_hash(&read_preserves(args.receipt)?)?)
 }
 
 pub(crate) struct SendArgs<'a> {
@@ -149,9 +149,9 @@ pub(crate) fn expect_no_address(
         .output()?;
     assert_success(&sent, "node live send deny no address");
     assert!(stdout(&sent).contains("transport_receipt=none"));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(receipt)?), "node-control-live-send-receipt");
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(receipt)?), "node-control-live-send-receipt");
     assert!(!transport_receipt.exists());
-    let text = molten::preserves_rail::to_text(&read_preserves(receipt)?)?;
+    let text = molten::codec::to_text(&read_preserves(receipt)?)?;
     assert!(text.contains("ticket has no endpoint addresses"));
     Ok(())
 }
@@ -164,7 +164,7 @@ pub(crate) fn expect_mismatch(args: &SendArgs<'_>, operation_ref: &str, receipt:
         .arg(receipt)
         .output()?;
     assert_success(&output, "node live send deny operation mismatch");
-    let text = molten::preserves_rail::to_text(&read_preserves(receipt)?)?;
+    let text = molten::codec::to_text(&read_preserves(receipt)?)?;
     assert!(text.contains("operation-id"));
     Ok(())
 }
@@ -198,8 +198,8 @@ pub(crate) fn expect_missing_receive(args: BundleArgs<'_>) -> CliResult<()> {
         .output()?;
     assert_success(&output, "node live workflow bundle deny");
     assert!(stdout(&output).contains("decision=deny"));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(args.receipt)?), "node-control-live-workflow-receipt");
-    let text = molten::preserves_rail::to_text(&read_preserves(args.receipt)?)?;
+    assert_eq!(molten::journal::artifact_kind(&read_preserves(args.receipt)?), "node-control-live-workflow-receipt");
+    let text = molten::codec::to_text(&read_preserves(args.receipt)?)?;
     assert!(text.contains("missing receive receipt"));
     Ok(())
 }
@@ -241,8 +241,14 @@ pub(crate) fn run_loopback(args: LoopbackArgs<'_>) -> CliResult<()> {
         .output()?;
     assert_success(&output, "node live ingress loopback");
     assert!(stdout(&output).contains("enqueued=yes"));
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(args.publish)?), "node-control-live-transport-receipt");
-    assert_eq!(molten::ledger::artifact_kind(&read_preserves(args.receive)?), "node-control-live-transport-receipt");
+    assert_eq!(
+        molten::journal::artifact_kind(&read_preserves(args.publish)?),
+        "node-control-live-transport-receipt"
+    );
+    assert_eq!(
+        molten::journal::artifact_kind(&read_preserves(args.receive)?),
+        "node-control-live-transport-receipt"
+    );
     Ok(())
 }
 
@@ -283,6 +289,6 @@ pub(crate) fn write_envelope(args: EnvelopeArgs<'_>) -> CliResult<String> {
         args.label,
     );
     let value = read_preserves(args.path)?;
-    assert_eq!(molten::ledger::artifact_kind(&value), "node-control-ingress-envelope");
-    Ok(molten::preserves_rail::canonical_hash(&value)?)
+    assert_eq!(molten::journal::artifact_kind(&value), "node-control-ingress-envelope");
+    Ok(molten::codec::canonical_hash(&value)?)
 }

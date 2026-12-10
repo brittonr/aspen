@@ -83,7 +83,7 @@ fn run_schema_alias_and_compat(dir: &Path, files: &SchemaCliFiles, refs: &Schema
 }
 
 fn run_schema_fingerprint_search(registry: &Path, shape: &str) {
-    let schema_artifact = molten::artifacts::install_artifact(registry, &molten::artifacts::ArtifactInstallInput {
+    let schema_artifact = molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "schema".to_string(),
         payload: record("schema-source", vec![string("cli")]),
         schema_refs: Vec::new(),
@@ -95,7 +95,7 @@ fn run_schema_fingerprint_search(registry: &Path, shape: &str) {
         capability_refs: vec![test_ref("capability")],
     })
     .expect("install schema artifact");
-    let identity_value = molten::schema_identity::identity_value(&molten::schema_identity::IdentityInput {
+    let identity_value = molten::descriptor::identity_value(&molten::descriptor::IdentityInput {
         mode: "structural".to_string(),
         schema_ref: schema_artifact.artifact_ref.clone(),
         shape: parse_text(shape).expect("parse shape"),
@@ -105,8 +105,8 @@ fn run_schema_fingerprint_search(registry: &Path, shape: &str) {
         evidence_refs: vec![test_ref("evidence")],
     })
     .expect("identity value");
-    let identity = molten::schema_identity::parse_identity(&identity_value).expect("parse identity");
-    molten::artifacts::install_artifact(registry, &molten::artifacts::ArtifactInstallInput {
+    let identity = molten::descriptor::parse_identity(&identity_value).expect("parse identity");
+    molten::objects::install_artifact(registry, &molten::objects::ArtifactInstallInput {
         kind: "schema-identity".to_string(),
         payload: identity_value,
         schema_refs: vec![schema_artifact.artifact_ref.clone()],

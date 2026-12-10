@@ -136,7 +136,7 @@ pub(super) fn read_output(root: &Path, key_ref: &str, value: &Value) -> Result<O
             output_ref,
             length,
         } => {
-            let read = crate::chunk_store::read_object(&chunk_root(root), manifest_ref)?;
+            let read = crate::blocks::read_object(&chunk_root(root), manifest_ref)?;
             if read.bytes.len() as u64 != *length {
                 return Err(MoltenError::invalid_harness("eval cache content output length mismatch"));
             }

@@ -1,7 +1,7 @@
 use super::*;
-use crate::retention::erasure_barrier::EncryptedScopeEnvelope;
-use crate::retention::erasure_barrier::ErasureBarrierCoordinator;
-use crate::retention::erasure_barrier::ProtectedForm;
+use crate::custody::erasure_barrier::EncryptedScopeEnvelope;
+use crate::custody::erasure_barrier::ErasureBarrierCoordinator;
+use crate::custody::erasure_barrier::ProtectedForm;
 
 #[test]
 fn encrypted_scope_envelope_admitted_before_erasure_and_refused_on_resurrection() {

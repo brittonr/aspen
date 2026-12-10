@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn source_metadata_ref(source_class: &str, backend_ref: &str) -> Result<String> {
-    crate::preserves_rail::canonical_hash(&record("node-identity-source-metadata", vec![
+    crate::codec::canonical_hash(&record("node-identity-source-metadata", vec![
         record("class", vec![string(source_class)]),
         record("backend-ref", vec![string(backend_ref)]),
         record("path-class", vec![string("node-state-redacted")]),
@@ -17,13 +17,11 @@ pub fn admitted_rotation_receipt_ref(
     validate_endpoint_id(previous_endpoint_id, "previous endpoint id")?;
     validate_endpoint_id(next_endpoint_id, "next endpoint id")?;
     validate_refs(policy_refs, "node identity rotation policy ref")?;
-    crate::preserves_rail::canonical_hash(&record("node-identity-rotation-admission-v1", vec![
+    crate::codec::canonical_hash(&record("node-identity-rotation-admission-v1", vec![
         record("previous-endpoint-id", vec![string(previous_endpoint_id)]),
         record("next-endpoint-id", vec![string(next_endpoint_id)]),
-        record("policy", vec![crate::preserves_rail::sequence(
-            policy_refs.iter().map(string).collect(),
-        )]),
-        record("checks", vec![crate::preserves_rail::sequence(vec![
+        record("policy", vec![crate::codec::sequence(policy_refs.iter().map(string).collect())]),
+        record("checks", vec![crate::codec::sequence(vec![
             record("check", vec![string("operator-authority-required"), string("pass")]),
             record("check", vec![string("peer-refresh-obligation-recorded"), string("pass")]),
         ])]),
@@ -115,7 +113,7 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
+    crate::codec::validate_content_ref(reference).map_err(|error| {
         MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
     })
 }

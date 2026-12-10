@@ -8,7 +8,7 @@ use molten_preserves_core::bounded::*;
 use molten_preserves_core::build::*;
 use molten_preserves_core::model::*;
 
-use crate::error::*;
+use crate::denial::*;
 use crate::phases::values::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]

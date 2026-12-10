@@ -3,7 +3,7 @@
 #[derive(Debug, Clone, Copy)]
 pub(super) struct OperationFinalizeInput<'a> {
     pub(super) state_root: &'a crate::node_state::DirectoryRoot,
-    pub(super) request: &'a crate::node_runtime::ControlRequest,
+    pub(super) request: &'a crate::kernel::ControlRequest,
     pub(super) startup_receipt_ref: &'a str,
     pub(super) subreceipt_refs: &'a [String],
     pub(super) diagnostics: &'a [String],
@@ -11,8 +11,8 @@ pub(super) struct OperationFinalizeInput<'a> {
 
 pub(super) fn dispatch_gate_request(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
-) -> crate::error::Result<super::outcomes::ControlDispatch> {
+    request: &crate::kernel::ControlRequest,
+) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let startup = super::leases::current_startup_receipt(state_root)?;
     let mut diagnostics = side_effect_preflight_diagnostics(request);
     let Some(subject_ref) = request.target_ref.as_deref() else {
@@ -57,13 +57,12 @@ pub(super) fn dispatch_gate_request(
             });
         }
     };
-    let validation =
-        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
-            consumer: "node-control-gate".to_string(),
-            subject_ref: subject_ref.to_string(),
-            receipt_value: Some(gate_value),
-            source_scope: crate::octet_gate::default_source_scope("node-control-gate")?,
-        })?;
+    let validation = crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
+        consumer: "node-control-gate".to_string(),
+        subject_ref: subject_ref.to_string(),
+        receipt_value: Some(gate_value),
+        source_scope: crate::quality::default_source_scope("node-control-gate")?,
+    })?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_operation_subreceipt_path(&request.request_ref, "octet-source-gate")?,
@@ -85,7 +84,7 @@ pub(super) fn dispatch_gate_request(
 
 pub(super) fn finalize_operation_dispatch(
     input: &OperationFinalizeInput<'_>,
-) -> crate::error::Result<super::outcomes::ControlDispatch> {
+) -> crate::failures::Result<super::outcomes::ControlDispatch> {
     let decision = if input.diagnostics.is_empty() { "pass" } else { "deny" };
     let operation_receipt =
         super::operations::operation_receipt_value(&super::operations::OperationReceiptValueInput {
@@ -93,7 +92,7 @@ pub(super) fn finalize_operation_dispatch(
             request: input.request,
             diagnostics: input.diagnostics,
         })?;
-    let operation_receipt_ref = crate::preserves_rail::canonical_hash(&operation_receipt)?;
+    let operation_receipt_ref = crate::codec::canonical_hash(&operation_receipt)?;
     super::storage::write_preserves(
         input.state_root,
         &super::paths::control_operation_receipt_path(&input.request.request_ref)?,
@@ -110,7 +109,7 @@ pub(super) fn finalize_operation_dispatch(
         &all_subreceipt_refs,
         input.diagnostics,
     )?;
-    let control_receipt_ref = crate::preserves_rail::canonical_hash(&control_receipt)?;
+    let control_receipt_ref = crate::codec::canonical_hash(&control_receipt)?;
     super::storage::write_preserves(
         input.state_root,
         &super::paths::control_outbox_receipt_path(&input.request.request_ref)?,
@@ -126,7 +125,7 @@ pub(super) fn finalize_operation_dispatch(
     })
 }
 
-pub(super) fn side_effect_preflight_diagnostics(request: &crate::node_runtime::ControlRequest) -> Vec<String> {
+pub(super) fn side_effect_preflight_diagnostics(request: &crate::kernel::ControlRequest) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(3);
     if request.authority_refs.is_empty() {
         diagnostics.push("node control authority refs missing".to_string());
@@ -142,11 +141,11 @@ pub(super) fn side_effect_preflight_diagnostics(request: &crate::node_runtime::C
 
 pub(super) fn control_receipt_for_request(
     state_root: &crate::node_state::DirectoryRoot,
-    request: &crate::node_runtime::ControlRequest,
+    request: &crate::kernel::ControlRequest,
     startup_receipt_ref: &str,
     subreceipt_refs: &[String],
     diagnostics: &[String],
-) -> crate::error::Result<preserves::IOValue> {
+) -> crate::failures::Result<preserves::IOValue> {
     let decision = if diagnostics.is_empty()
         && !request.authority_refs.is_empty()
         && !request.policy_refs.is_empty()
@@ -182,7 +181,7 @@ pub(super) fn control_receipt_for_request(
     } else {
         Vec::new()
     };
-    crate::node_runtime::control_receipt_value(&crate::node_runtime::ControlReceiptValueInput {
+    crate::kernel::control_receipt_value(&crate::kernel::ControlReceiptValueInput {
         decision: final_decision,
         request,
         startup_receipt_ref,

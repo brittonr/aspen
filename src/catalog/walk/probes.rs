@@ -8,26 +8,26 @@ type Labels = Result<Option<Vec<String>>>;
 
 enum Probe {
     Shell(fn(&IoValue) -> Labels),
-    Kernel(molten_catalog_upgrades_core::catalog::Probe),
+    Kernel(molten_catalog_upgrades_core::inventory::Probe),
 }
 
 const CLASSIFICATION_PROBES: &[Probe] = &[
     Probe::Shell(artifact_receipt_labels),
     Probe::Shell(transcript_receipt_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::replay_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::replay_labels),
     Probe::Shell(artifact_release_snapshot_labels),
     Probe::Shell(release_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::retention_core_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::retention_plan_apply_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::retention_execute_audit_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::candidate_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::retention_tail_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_core_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_plan_apply_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_execute_audit_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::candidate_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::retention_tail_labels),
     Probe::Shell(transcript_artifact_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::upgrade_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::provenance_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::octet_evidence_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::octet_baseline_labels),
-    Probe::Kernel(molten_catalog_upgrades_core::catalog::octet_gate_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::upgrade_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::provenance_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::octet_evidence_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::octet_baseline_labels),
+    Probe::Kernel(molten_catalog_upgrades_core::inventory::octet_gate_labels),
 ];
 
 /// The labels of the first probe that recognizes `value`; none when a recognized record is
@@ -52,7 +52,7 @@ fn known_classifications_result(value: &IoValue, packed: Option<&Packed>) -> Res
 }
 
 fn artifact_receipt_labels(value: &IoValue) -> Labels {
-    let Ok(receipt) = crate::artifacts::parse_artifact_receipt(value) else {
+    let Ok(receipt) = crate::objects::parse_artifact_receipt(value) else {
         return Ok(None);
     };
     Ok(Some(vec![
@@ -63,7 +63,7 @@ fn artifact_receipt_labels(value: &IoValue) -> Labels {
 }
 
 fn transcript_receipt_labels(value: &IoValue) -> Labels {
-    let Ok(receipt) = crate::transcripts::parse_transcript_run_receipt(value) else {
+    let Ok(receipt) = crate::narratives::parse_transcript_run_receipt(value) else {
         return Ok(None);
     };
     Ok(Some(vec![
@@ -74,7 +74,7 @@ fn transcript_receipt_labels(value: &IoValue) -> Labels {
 }
 
 fn transcript_artifact_labels(value: &IoValue) -> Labels {
-    if crate::transcripts::parse_transcript_artifact(value).is_err() {
+    if crate::narratives::parse_transcript_artifact(value).is_err() {
         return Ok(None);
     }
     Ok(Some(vec![
@@ -91,7 +91,7 @@ fn push_prefixed(labels: &mut impl crate::bounded::VecSink<String>, prefix: &str
 }
 
 fn artifact_release_snapshot_labels(value: &IoValue) -> Labels {
-    let Ok(snapshot) = crate::artifacts::parse_release_snapshot_value(value) else {
+    let Ok(snapshot) = crate::objects::parse_release_snapshot_value(value) else {
         return Ok(None);
     };
     let mut labels = vec![
@@ -112,7 +112,7 @@ fn artifact_release_snapshot_labels(value: &IoValue) -> Labels {
 const RELEASE_BINDING: &str = "deterministic-replay:release-binding";
 
 fn release_labels(value: &IoValue) -> Labels {
-    if let Ok(receipt) = crate::operator_dogfood::parse_release_gate_receipt(value) {
+    if let Ok(receipt) = crate::pilot::parse_release_gate_receipt(value) {
         let mut labels = vec![
             RELEASE_BINDING.to_string(),
             format!("release-dogfood-decision:{}", receipt.decision),
@@ -120,7 +120,7 @@ fn release_labels(value: &IoValue) -> Labels {
         labels.extend(receipt.replay_index_refs.iter().map(|reference| format!("release-replay-index:{reference}")));
         return Ok(Some(labels));
     }
-    if let Ok(evidence) = crate::operator_dogfood::parse_nix_dogfood_evidence(value) {
+    if let Ok(evidence) = crate::pilot::parse_nix_dogfood_evidence(value) {
         let refs = [
             &evidence.replay_verify_ref,
             &evidence.replay_index_ref,
@@ -128,10 +128,10 @@ fn release_labels(value: &IoValue) -> Labels {
         ];
         return Ok(Some(gate_bound_labels(refs)));
     }
-    if let Ok(receipt) = crate::operator_dogfood::parse_nix_dogfood_verify_receipt(value) {
+    if let Ok(receipt) = crate::pilot::parse_nix_dogfood_verify_receipt(value) {
         return Ok(Some(decided_labels(&receipt.decision, &receipt.replay_verify_ref, &receipt.replay_index_ref)));
     }
-    if let Ok(bundle) = crate::operator_dogfood::parse_release_evidence_bundle(value) {
+    if let Ok(bundle) = crate::pilot::parse_release_evidence_bundle(value) {
         let refs = [
             &bundle.replay_verify_ref,
             &bundle.replay_index_ref,
@@ -139,7 +139,7 @@ fn release_labels(value: &IoValue) -> Labels {
         ];
         return Ok(Some(gate_bound_labels(refs)));
     }
-    let Ok(receipt) = crate::operator_dogfood::parse_release_evidence_bundle_verify_receipt(value) else {
+    let Ok(receipt) = crate::pilot::parse_release_evidence_bundle_verify_receipt(value) else {
         return Ok(None);
     };
     Ok(Some(decided_labels(&receipt.decision, &receipt.replay_verify_ref, &receipt.replay_index_ref)))

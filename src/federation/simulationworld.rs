@@ -9,7 +9,7 @@ pub struct CampaignInput<'a, 's> {
 /// Admits the maintained federation core and actually dispatches its bounded evaluator.
 /// Source identities identify code, not reviewed production conformance evidence.
 // r[impl molten.federated_pull_runtime.final_validation]
-pub fn run(input: CampaignInput<'_, '_>) -> crate::error::Result<preserves::IOValue> {
+pub fn run(input: CampaignInput<'_, '_>) -> crate::failures::Result<preserves::IOValue> {
     if input.replay.manifest_ref != input.manifest.manifest_ref()
         || input.replay.generation != input.manifest.generation()
         || input.replay.bounds != input.manifest.bounds()
@@ -50,32 +50,30 @@ pub fn run(input: CampaignInput<'_, '_>) -> crate::error::Result<preserves::IOVa
     let mut scheduled = selected.transition;
     let campaign = super::simulation::adversarial::planner_campaign(input.replay, input.inventory, input.now)?;
     let parity = super::simulation::compare_live_plan(input.replay, input.inventory, input.now, input.live_session)?;
-    let output = crate::preserves_rail::record("federation-installed-evaluator-output-v1", vec![campaign, parity]);
-    scheduled.record.semantic_output_ref = crate::preserves_rail::canonical_hash(&output)?;
+    let output = crate::codec::record("federation-installed-evaluator-output-v1", vec![campaign, parity]);
+    scheduled.record.semantic_output_ref = crate::codec::canonical_hash(&output)?;
     let terminal = molten_core::fabric_simulation::finish_simulation_scheduler(world, &scheduled.next)
         .map_err(|issue| invalid(&format!("federation scheduler completion denied: {issue:?}")))?;
-    Ok(crate::preserves_rail::record("federation-installed-simulation-proof-v1", vec![
-        crate::preserves_rail::string(profile.profile_ref.as_str()),
-        crate::preserves_rail::string(&world_artifact.world_ref),
+    Ok(crate::codec::record("federation-installed-simulation-proof-v1", vec![
+        crate::codec::string(profile.profile_ref.as_str()),
+        crate::codec::string(&world_artifact.world_ref),
         world_artifact.value,
-        crate::preserves_rail::string(&profile.core.manifest_ref),
-        crate::preserves_rail::string(&scheduled.record.selected.node_id),
-        crate::preserves_rail::string(&scheduled.record.selected.choice_id),
-        crate::preserves_rail::u64_value(scheduled.record.position),
-        crate::preserves_rail::u64_value(scheduled.record.virtual_tick),
-        crate::preserves_rail::string(&scheduled.record.semantic_output_ref),
+        crate::codec::string(&profile.core.manifest_ref),
+        crate::codec::string(&scheduled.record.selected.node_id),
+        crate::codec::string(&scheduled.record.selected.choice_id),
+        crate::codec::u64_value(scheduled.record.position),
+        crate::codec::u64_value(scheduled.record.virtual_tick),
+        crate::codec::string(&scheduled.record.semantic_output_ref),
         output,
-        crate::preserves_rail::u64_value(terminal.next_choice_position),
-        crate::preserves_rail::bool_value(terminal.terminal),
-        crate::preserves_rail::string(
-            "actual owned-core evaluator; recorded crypto inputs; not live networking or authority",
-        ),
+        crate::codec::u64_value(terminal.next_choice_position),
+        crate::codec::bool_value(terminal.terminal),
+        crate::codec::string("actual owned-core evaluator; recorded crypto inputs; not live networking or authority"),
     ]))
 }
 
 fn inputs(
     input: &CampaignInput<'_, '_>,
-) -> crate::error::Result<(
+) -> crate::failures::Result<(
     molten_core::fabric_simulation::InstalledWorldInput,
     molten_core::fabric_simulation::InstalledExtensionProfile,
 )> {
@@ -117,7 +115,7 @@ fn inputs(
 fn extension_profile(
     input: &CampaignInput<'_, '_>,
     core: molten_core::fabric_simulation::ExtensionCoreIdentity,
-) -> crate::error::Result<molten_core::fabric_simulation::InstalledExtensionProfile> {
+) -> crate::failures::Result<molten_core::fabric_simulation::InstalledExtensionProfile> {
     let handler = artifact(source(
         "federation-invariant-evaluator-v1",
         concat!(
@@ -142,7 +140,7 @@ fn extension_profile(
             handler_ref: handler.clone(),
         })
     })
-    .collect::<crate::error::Result<Vec<_>>>()?;
+    .collect::<crate::failures::Result<Vec<_>>>()?;
     let extension_id = molten_core::nominal::ServiceRef::new(&input.manifest.extension().manifest().extension_id)
         .map_err(|_| invalid("federation extension identity is not nominal"))?;
     let mut profile = molten_core::fabric_simulation::InstalledExtensionProfile {
@@ -162,7 +160,7 @@ fn extension_profile(
 fn mechanisms(
     input: &CampaignInput<'_, '_>,
     core: molten_core::fabric_simulation::ExtensionCoreIdentity,
-) -> crate::error::Result<(molten_core::fabric_simulation::SimulatedWorldManifest, String)> {
+) -> crate::failures::Result<(molten_core::fabric_simulation::SimulatedWorldManifest, String)> {
     let mut mechanisms = crate::fabric_simulation::reference_world_manifest()?;
     mechanisms.runtime_ref = core.implementation_ref.clone();
     mechanisms.policy_ref = input.manifest.local_policy_ref().to_string();
@@ -194,7 +192,7 @@ fn mechanisms(
     Ok((mechanisms, node_id))
 }
 
-fn identity(manifest_ref: &str) -> crate::error::Result<molten_core::fabric_simulation::ExtensionCoreIdentity> {
+fn identity(manifest_ref: &str) -> crate::failures::Result<molten_core::fabric_simulation::ExtensionCoreIdentity> {
     Ok(molten_core::fabric_simulation::ExtensionCoreIdentity {
         implementation_ref: source(
             "federation-implementation-v1",
@@ -227,36 +225,34 @@ fn identity(manifest_ref: &str) -> crate::error::Result<molten_core::fabric_simu
         )?,
     })
 }
-fn source(label: &'static str, bytes: &str) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(label, vec![crate::preserves_rail::string(
-        bytes,
-    )]))
+fn source(label: &'static str, bytes: &str) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record(label, vec![crate::codec::string(bytes)]))
 }
-fn artifact(reference: String) -> crate::error::Result<molten_core::nominal::ArtifactRef> {
+fn artifact(reference: String) -> crate::failures::Result<molten_core::nominal::ArtifactRef> {
     molten_core::nominal::ArtifactRef::new(reference).map_err(|_| invalid("installed artifact identity is malformed"))
 }
-fn invalid(message: &str) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn invalid(message: &str) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }
 
-fn initial_state_ref(input: &CampaignInput<'_, '_>) -> crate::error::Result<String> {
+fn initial_state_ref(input: &CampaignInput<'_, '_>) -> crate::failures::Result<String> {
     if input.replay.local.len() > molten_core::federation::MAX_FEDERATION_ENTRIES {
         return Err(invalid("installed initial inventory exceeds bound"));
     }
-    let local = crate::preserves_rail::sequence(
+    let local = crate::codec::sequence(
         input
             .replay
             .local
             .iter()
             .map(|entry| {
-                crate::preserves_rail::record("local-entry", vec![
-                    crate::preserves_rail::string(&entry.name),
-                    crate::preserves_rail::string(&entry.head_ref),
-                    crate::preserves_rail::string(&entry.ancestry_ref),
-                    crate::preserves_rail::string(&entry.policy_ref),
-                    crate::preserves_rail::u64_value(entry.bytes),
-                    crate::preserves_rail::u64_value(entry.dag_nodes),
-                    crate::preserves_rail::u64_value(entry.chunks),
+                crate::codec::record("local-entry", vec![
+                    crate::codec::string(&entry.name),
+                    crate::codec::string(&entry.head_ref),
+                    crate::codec::string(&entry.ancestry_ref),
+                    crate::codec::string(&entry.policy_ref),
+                    crate::codec::u64_value(entry.bytes),
+                    crate::codec::u64_value(entry.dag_nodes),
+                    crate::codec::u64_value(entry.chunks),
                 ])
             })
             .collect(),
@@ -265,14 +261,14 @@ fn initial_state_ref(input: &CampaignInput<'_, '_>) -> crate::error::Result<Stri
         .replay
         .session
         .as_ref()
-        .map_or_else(|| crate::preserves_rail::record("none", Vec::new()), super::lifecycle::checkpoint::encode);
+        .map_or_else(|| crate::codec::record("none", Vec::new()), super::lifecycle::checkpoint::encode);
     let last_query = input
         .replay
         .last_query
-        .map_or_else(|| crate::preserves_rail::record("none", Vec::new()), crate::preserves_rail::u64_value);
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("federation-initial-state-v1", vec![
-        crate::preserves_rail::string(input.replay.manifest_ref),
-        crate::preserves_rail::u64_value(input.replay.generation),
+        .map_or_else(|| crate::codec::record("none", Vec::new()), crate::codec::u64_value);
+    crate::codec::canonical_hash(&crate::codec::record("federation-initial-state-v1", vec![
+        crate::codec::string(input.replay.manifest_ref),
+        crate::codec::u64_value(input.replay.generation),
         local,
         session,
         last_query,

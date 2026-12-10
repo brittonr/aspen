@@ -14,22 +14,22 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
     let protocol_ref = content_ref_from_bytes(b"protocol artifact");
     let body_ref = content_ref_from_bytes(b"protocol body");
     let protocol_message = |body_or_ref: IoValue| {
-        let packed = crate::protocol_session::protocol_message_value(&crate::protocol_session::ProtocolMessageInput {
+        let packed = crate::conversation::protocol_message_value(&crate::conversation::ProtocolMessageInput {
             protocol_ref: protocol_ref.clone(),
             session_id: "session:recorded".to_owned(),
             from_role: "client".to_owned(),
             to_role: "server".to_owned(),
             label: "request".to_owned(),
             payload_tag: "content".to_owned(),
-            body_or_ref: crate::preserves_rail::packed_from_iovalue(&body_or_ref).expect("packed body"),
+            body_or_ref: crate::codec::packed_from_iovalue(&body_or_ref).expect("packed body"),
             sequence: 0,
             evidence_refs: Vec::new(),
         })
         .expect("typed protocol message");
-        crate::preserves_rail::iovalue_from_packed(&packed).expect("protocol message iovalue")
+        crate::codec::iovalue_from_packed(&packed).expect("protocol message iovalue")
     };
     let protocol = protocol_message(string(&body_ref));
-    let protocol_input = || crate::protocol_session::ProtocolRemoteEnvelopeInput {
+    let protocol_input = || crate::conversation::ProtocolRemoteEnvelopeInput {
         from_peer: "node:recorded-sender".to_owned(),
         from_actor: "client".to_owned(),
         to_peer: "node:recorded-receiver".to_owned(),
@@ -41,12 +41,12 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
     let mut metadata_only = protocol_input();
     metadata_only.message = protocol_message(record("plain", vec![]));
     assert!(matches!(
-        crate::protocol_session::protocol_message_remote_envelope_with_evidence(metadata_only, None)
+        crate::conversation::protocol_message_remote_envelope_with_evidence(metadata_only, None)
             .expect("protocol/schema metadata decision"),
         EnvelopeBuild::Built(_)
     ));
     let diagnostics = assert_build_denied(
-        crate::protocol_session::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
+        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
             .expect("protocol sender decision"),
         Some(&body_ref),
     );
@@ -58,7 +58,7 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, &protocol)
         .expect("receiver commits typed introducing assertion");
     assert!(matches!(
-        crate::protocol_session::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
+        crate::conversation::protocol_message_remote_envelope_with_evidence(protocol_input(), Some(&view))
             .expect("introduced protocol sender decision"),
         EnvelopeBuild::Built(_)
     ));
@@ -72,7 +72,7 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
     let sync_ref = content_ref_from_bytes(b"sync artifact");
     let admission_ref = content_ref_from_bytes(b"admission artifact");
     let execution_ref = content_ref_from_bytes(b"execution artifact");
-    let request = crate::job_dag::job_worker_request_value(crate::job_dag::JobWorkerRequestValueInput {
+    let request = crate::workload::job_worker_request_value(crate::workload::JobWorkerRequestValueInput {
         job_ref: &job_ref,
         target_peer: "node:recorded-receiver",
         stage_ids: &[],
@@ -86,7 +86,7 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         evidence_refs: &[],
     })
     .expect("typed worker request");
-    let worker_input = || crate::job_dag::JobWorkerEnvelopeInput {
+    let worker_input = || crate::workload::JobWorkerEnvelopeInput {
         from_peer: "node:recorded-sender",
         from_actor: "worker",
         to_peer: "node:recorded-receiver",
@@ -94,7 +94,8 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         request_value: &request,
     };
     let diagnostics = assert_build_denied(
-        crate::job_dag::job_worker_envelope_with_evidence(worker_input(), Some(&view)).expect("worker sender decision"),
+        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(&view))
+            .expect("worker sender decision"),
         Some(&job_ref),
     );
     assert!(diagnostics.iter().any(|diagnostic| diagnostic.contains(&execution_ref)));
@@ -104,7 +105,7 @@ fn protocol_and_job_builders_require_introduced_semantic_fields() {
         .commit("node:recorded-sender", "recorded-services", opened.generation, Operation::Assert, &request)
         .expect("receiver commits worker introduction");
     assert!(matches!(
-        crate::job_dag::job_worker_envelope_with_evidence(worker_input(), Some(&view))
+        crate::workload::job_worker_envelope_with_evidence(worker_input(), Some(&view))
             .expect("introduced worker sender decision"),
         EnvelopeBuild::Built(_)
     ));

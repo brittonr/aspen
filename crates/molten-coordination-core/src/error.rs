@@ -47,7 +47,7 @@ pub enum CoordinationError {
     /// A collection or count bound.
     Bound(molten_preserves_core::bounded::BoundError),
     /// The control registry refused a command, read, or value.
-    Registry(crate::registry::RegistryError),
+    Registry(crate::roster::RegistryError),
 }
 
 impl CoordinationError {
@@ -144,8 +144,8 @@ impl From<molten_preserves_core::bounded::BoundError> for CoordinationError {
     }
 }
 
-impl From<crate::registry::RegistryError> for CoordinationError {
-    fn from(error: crate::registry::RegistryError) -> Self {
+impl From<crate::roster::RegistryError> for CoordinationError {
+    fn from(error: crate::roster::RegistryError) -> Self {
         Self::Registry(error)
     }
 }

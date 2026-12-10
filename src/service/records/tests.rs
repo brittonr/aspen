@@ -11,15 +11,15 @@ mod parity;
 
 use fixtures::*;
 
-type ListInput = crate::catalog::ListInput;
-type VisibilityInput = crate::catalog::VisibilityInput;
+type ListInput = crate::inventory::ListInput;
+type VisibilityInput = crate::inventory::VisibilityInput;
 
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::preserves_rail::parse_text(source)
+    crate::codec::parse_text(source)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::to_text(value)
+    crate::codec::to_text(value)
 }
 
 #[test]
@@ -68,9 +68,9 @@ fn ledger_and_catalog_classify_service_records() {
     let catalog_root = dir.join("registry");
     let ledger_root = dir.join("ledger");
     let manifest = service_manifest_value(&manifest_input()).expect("manifest");
-    let imported = crate::ledger::import_artifact(&ledger_root, &manifest).expect("ledger import");
+    let imported = crate::journal::import_artifact(&ledger_root, &manifest).expect("ledger import");
     assert_eq!(imported.artifact_kind, "service-manifest");
-    let listed = crate::catalog::list(&catalog_root, Some(&ledger_root), &ListInput {
+    let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &ListInput {
         kind: Some("service-manifest".to_string()),
         visibility: VisibilityInput::default(),
     })
@@ -78,9 +78,10 @@ fn ledger_and_catalog_classify_service_records() {
     assert_eq!(listed.items.len(), 1);
     let rendered = to_text(&listed.value).expect("render catalog result");
     assert!(rendered.contains("ledger-kind:service-manifest"));
-    let kind = crate::preserves_rail::record("kind", vec![crate::preserves_rail::string("service-manifest")]);
-    let request = crate::catalog_mcp::mcp_request_value("catalog.list", vec![kind]).expect("MCP request");
-    let mcp = crate::catalog_mcp::call(&catalog_root, Some(&ledger_root), &request).expect("MCP list service manifest");
+    let kind = crate::codec::record("kind", vec![crate::codec::string("service-manifest")]);
+    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![kind]).expect("MCP request");
+    let mcp =
+        crate::inventory_api::call(&catalog_root, Some(&ledger_root), &request).expect("MCP list service manifest");
     assert_eq!(mcp.decision, "pass");
     assert!(to_text(&mcp.response_value).expect("render MCP response").contains("service-manifest"));
 }

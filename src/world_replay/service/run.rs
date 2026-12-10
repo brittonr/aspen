@@ -4,8 +4,8 @@ use super::super::*;
 use super::model::*;
 use super::support::*;
 use super::validation::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 struct ReplayInputRecords {
     trace: CanonicalWorldReplayRecord,

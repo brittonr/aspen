@@ -204,11 +204,11 @@ fn facet_stop_orders_children_before_parent_and_runs_handlers_last() {
     assert!(snapshot.assertions.is_empty());
     assert_eq!(
         snapshot.facets.get("facet:parent").map(|facet| facet.state),
-        Some(crate::turn::RuntimeFacetState::Stopped)
+        Some(crate::journal::RuntimeFacetState::Stopped)
     );
     assert_eq!(
         snapshot.facets.get("facet:child").map(|facet| facet.state),
-        Some(crate::turn::RuntimeFacetState::Stopped)
+        Some(crate::journal::RuntimeFacetState::Stopped)
     );
 }
 
@@ -227,7 +227,7 @@ fn stopped_facet_denies_late_assertions_observers_and_children() {
     assert!(state.apply_facet_stop("actor-1", "facet:parent").is_err());
     assert_eq!(
         state.snapshot().facets.get("facet:parent").map(|facet| facet.state),
-        Some(crate::turn::RuntimeFacetState::Stopped)
+        Some(crate::journal::RuntimeFacetState::Stopped)
     );
 }
 

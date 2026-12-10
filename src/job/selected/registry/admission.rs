@@ -23,9 +23,9 @@ pub(in super::super) fn validate_selected_graph(nodes: &[JobNode], edges: &[JobE
                 .ok_or_else(|| MoltenError::invalid_harness("selected source requires u64 sequence"))?;
             ensure_count_at_most(items.len(), MAX_JOB_STAGE_VALUES, "selected source values")?;
             for item in items.iter() {
-                required_u64_value(&crate::preserves_rail::value_to_iovalue(item), "selected source u64")?;
+                required_u64_value(&crate::codec::value_to_iovalue(item), "selected source u64")?;
             }
-        } else if payload != crate::preserves_rail::sequence(Vec::new()) {
+        } else if payload != crate::codec::sequence(Vec::new()) {
             return Err(MoltenError::invalid_harness("selected operation has unsupported parameters"));
         }
         operations.push(operation);

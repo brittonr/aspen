@@ -35,7 +35,7 @@ pub struct GcAuditInput<'a, Root: ?Sized = std::path::Path> {
     pub execution_ref: &'a str,
 }
 
-fn open(root: &std::path::Path) -> crate::error::Result<super::super::CapabilityRetentionRoot> {
+fn open(root: &std::path::Path) -> crate::failures::Result<super::super::CapabilityRetentionRoot> {
     super::super::stockroom::open_capability_retention_root(root)
 }
 
@@ -44,11 +44,11 @@ fn write(
     directory: molten_retention_core::port::Directory,
     reference: &str,
     value: &molten_preserves_core::model::PackedValue,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::super::stockroom::write_artifact(root, directory, reference, value)
 }
 
-pub fn store_gc_plan(input: GcPlanInput<'_>) -> crate::error::Result<molten_retention_core::sweep::draft::GcPlan> {
+pub fn store_gc_plan(input: GcPlanInput<'_>) -> crate::failures::Result<molten_retention_core::sweep::draft::GcPlan> {
     let root = open(input.root)?;
     store_gc_plan_with_root(GcPlanInput {
         root: &root,
@@ -63,7 +63,7 @@ pub fn store_gc_plan(input: GcPlanInput<'_>) -> crate::error::Result<molten_rete
 
 pub fn store_gc_plan_with_root(
     input: GcPlanInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::sweep::draft::GcPlan> {
+) -> crate::failures::Result<molten_retention_core::sweep::draft::GcPlan> {
     super::super::stockroom::ensure_store(input.root)?;
     let request = molten_retention_core::sweep::draft::GcPlanInput {
         subsystem: input.subsystem,
@@ -80,7 +80,7 @@ pub fn store_gc_plan_with_root(
 
 pub fn apply_gc_plan(
     input: GcApplyFromPlanInput<'_>,
-) -> crate::error::Result<molten_retention_core::sweep::commit::GcApply> {
+) -> crate::failures::Result<molten_retention_core::sweep::commit::GcApply> {
     let root = open(input.root)?;
     apply_gc_plan_with_root(GcApplyFromPlanInput {
         root: &root,
@@ -92,7 +92,7 @@ pub fn apply_gc_plan(
 /// order the steps happened: recomputed plan, retention receipt, tombstone, apply receipt.
 pub fn apply_gc_plan_with_root(
     input: GcApplyFromPlanInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::sweep::commit::GcApply> {
+) -> crate::failures::Result<molten_retention_core::sweep::commit::GcApply> {
     super::super::stockroom::ensure_store(input.root)?;
     let store = super::super::stockroom::Shelf(input.root);
     let outcome = molten_retention_core::sweep::commit::apply_gc_plan(&store, input.plan_ref)?;
@@ -113,7 +113,7 @@ pub fn apply_gc_plan_with_root(
 
 pub fn store_gc_execution_gate(
     input: GcExecutionGateInput<'_>,
-) -> crate::error::Result<molten_retention_core::sweep::launch::GcExecutionGate> {
+) -> crate::failures::Result<molten_retention_core::sweep::launch::GcExecutionGate> {
     let root = open(input.root)?;
     store_gc_execution_gate_with_root(GcExecutionGateInput {
         root: &root,
@@ -128,7 +128,7 @@ pub fn store_gc_execution_gate(
 
 pub fn store_gc_execution_gate_with_root(
     input: GcExecutionGateInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::sweep::launch::GcExecutionGate> {
+) -> crate::failures::Result<molten_retention_core::sweep::launch::GcExecutionGate> {
     super::super::stockroom::ensure_store(input.root)?;
     let request = molten_retention_core::sweep::launch::GcExecutionGateInput {
         subsystem: input.subsystem,
@@ -146,7 +146,7 @@ pub fn store_gc_execution_gate_with_root(
 
 pub fn audit_gc_execution(
     input: GcAuditInput<'_>,
-) -> crate::error::Result<molten_retention_core::sweep::trail::GcAudit> {
+) -> crate::failures::Result<molten_retention_core::sweep::trail::GcAudit> {
     let root = open(input.root)?;
     audit_gc_execution_with_root(GcAuditInput {
         root: &root,
@@ -156,7 +156,7 @@ pub fn audit_gc_execution(
 
 pub fn audit_gc_execution_with_root(
     input: GcAuditInput<'_, super::super::CapabilityRetentionRoot>,
-) -> crate::error::Result<molten_retention_core::sweep::trail::GcAudit> {
+) -> crate::failures::Result<molten_retention_core::sweep::trail::GcAudit> {
     super::super::stockroom::ensure_store(input.root)?;
     let store = super::super::stockroom::Shelf(input.root);
     let audit = molten_retention_core::sweep::trail::audit_gc_execution(&store, input.execution_ref)?;

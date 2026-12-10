@@ -14,7 +14,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     /// One bounded turn of the service. An error is a failed shell: its supervisor stops it and
     /// the service carries on as the original path. The routing port first moves to the time
     /// port's current tick, so every routing decision of the turn judges staleness at now.
-    pub async fn step<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::error::Result<()> {
+    pub async fn step<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::failures::Result<()> {
         match self.active.as_mut() {
             Some(active) => active.node.observe_telemetry(self.telemetry.tick(), &[]),
             None => self.observe_inactive(replica.base_state()),
@@ -106,7 +106,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         }
     }
 
-    async fn run_effects<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::error::Result<()> {
+    async fn run_effects<P: super::BaseReplica>(&mut self, replica: &mut P) -> crate::failures::Result<()> {
         for _ in 0..MAX_EFFECT_ROUNDS {
             let effects = self.active.as_mut().map(|active| active.node.drain_effects()).unwrap_or_default();
             if effects.is_empty() {
@@ -153,7 +153,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
         &mut self,
         effect: super::NodeEffect,
         replica: &mut P,
-    ) -> crate::error::Result<()> {
+    ) -> crate::failures::Result<()> {
         match effect {
             super::NodeEffect::Send(frame) => {
                 if let Some(active) = self.active.as_mut()

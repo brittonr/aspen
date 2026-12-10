@@ -8,8 +8,8 @@ use molten_core::world_head::WorldHeadState;
 use molten_core::world_promotion::*;
 
 use super::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub struct DenyInput<'a, S> {
     pub store: &'a mut S,

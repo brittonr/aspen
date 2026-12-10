@@ -26,14 +26,14 @@ impl<'a> Driver<'a> {
         }
     }
 
-    fn spawn(&mut self, mode: ChildMode) -> crate::error::Result<()> {
+    fn spawn(&mut self, mode: ChildMode) -> crate::failures::Result<()> {
         for participant in &self.input.participants {
             self.children.push(process::ChildGuard::spawn(self.executable, self.directory, participant, mode)?);
         }
         wait_for_nodes(self.directory, "ready")
     }
 
-    fn command(&mut self, command: crate::fabric_simulation::bounded_client::Command) -> crate::error::Result<()> {
+    fn command(&mut self, command: crate::fabric_simulation::bounded_client::Command) -> crate::failures::Result<()> {
         match command {
             crate::fabric_simulation::bounded_client::Command::Start => self.spawn(ChildMode::Fresh),
             crate::fabric_simulation::bounded_client::Command::CommitReadSnapshotPartition => {
@@ -63,8 +63,10 @@ impl<'a> Driver<'a> {
             }
             crate::fabric_simulation::bounded_client::Command::Reopen => self.spawn(ChildMode::Recover),
             crate::fabric_simulation::bounded_client::Command::FaultOffRecovery => {
-                if self.directory.join(PARTITION_FILE).try_exists().map_err(crate::error::Failure::from)? {
-                    return Err(crate::error::Failure::invalid_harness("recovery phase still has a disruptive fault"));
+                if self.directory.join(PARTITION_FILE).try_exists().map_err(crate::failures::Failure::from)? {
+                    return Err(crate::failures::Failure::invalid_harness(
+                        "recovery phase still has a disruptive fault",
+                    ));
                 }
                 write_signal(&self.directory.join(RESTART_START_FILE), "restart-start")?;
                 wait_for_file(&self.directory.join(STALE_FENCED_FILE))?;

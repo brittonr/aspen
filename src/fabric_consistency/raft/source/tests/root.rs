@@ -51,7 +51,7 @@ fn workspace(label: &str) -> (impl Sized, crate::node_state::DirectoryRoot) {
 fn start(
     root: &crate::node_state::DirectoryRoot,
     source_binding_ref: &str,
-) -> crate::error::Result<Option<super::super::PinnedProductionAdmission>> {
+) -> crate::failures::Result<Option<super::super::PinnedProductionAdmission>> {
     let (voters, endpoints) = cohort_parts();
     super::super::PinnedProductionAdmission::pin_at_start(root, &cohort(&voters, &endpoints), source_binding_ref)
 }
@@ -77,7 +77,7 @@ fn a_start_on_the_bound_runtime_pins_once_and_readers_reverify_the_persisted_pin
     let (_workspace, root) = workspace("production-admission-pinned");
     install(&root, &files());
     let pinned = start(&root, &source_binding()).expect("pinned start").expect("selected environment");
-    assert_eq!(record(&root).decision, molten_coordination_core::registry::ENGINE_DECISION_PASS);
+    assert_eq!(record(&root).decision, molten_coordination_core::roster::ENGINE_DECISION_PASS);
     assert_eq!(record(&root).receipt_ref, pinned.decision().receipt_ref);
     let reloaded = super::super::PinnedProductionAdmission::load_pinned(&root, &source_binding())
         .expect("reverified pin")
@@ -89,7 +89,7 @@ fn a_start_on_the_bound_runtime_pins_once_and_readers_reverify_the_persisted_pin
 
     let path = crate::node_state::RelativePath::parse(super::super::PIN_FILE).expect("pin path");
     let mut tampered = record(&root);
-    tampered.receipt_ref = crate::preserves_rail::content_ref_from_bytes(b"substituted-production-decision");
+    tampered.receipt_ref = crate::codec::content_ref_from_bytes(b"substituted-production-decision");
     root.write(&path, &serde_json::to_vec(&tampered).expect("record")).expect("rewrite pin");
     assert!(super::super::PinnedProductionAdmission::load_pinned(&root, &source_binding()).is_err());
 }
@@ -105,7 +105,7 @@ fn an_upgraded_node_keeps_serving_in_the_bound_denial_with_the_mismatch_recorded
     let restarted = start(&root, &upgraded).expect("an upgraded start runs instead of failing");
     assert!(restarted.is_none(), "the upgraded start holds no pin");
     let denied = record(&root);
-    assert_eq!(denied.decision, molten_coordination_core::registry::ENGINE_DECISION_DENY);
+    assert_eq!(denied.decision, molten_coordination_core::roster::ENGINE_DECISION_DENY);
     assert_eq!(denied.source_binding_ref, upgraded);
     let expected = format!(
         "production policy synthetic-lan-policy admits startup source binding {}, not this node's {upgraded}",

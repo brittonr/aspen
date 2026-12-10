@@ -25,12 +25,12 @@ pub struct Observation {
 }
 impl Observation {
     pub fn value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("federation-boundary-failure-v1", vec![
-            crate::preserves_rail::string(self.class.as_str()),
-            crate::preserves_rail::string(&self.session_ref),
-            crate::preserves_rail::u64_value(self.generation),
-            crate::preserves_rail::string(&self.wire_ref),
-            crate::preserves_rail::u64_value(self.process_id),
+        crate::codec::record("federation-boundary-failure-v1", vec![
+            crate::codec::string(self.class.as_str()),
+            crate::codec::string(&self.session_ref),
+            crate::codec::u64_value(self.generation),
+            crate::codec::string(&self.wire_ref),
+            crate::codec::u64_value(self.process_id),
         ])
     }
 }
@@ -42,9 +42,9 @@ pub fn observe(
     session_ref: &str,
     generation: u64,
     wire_ref: &str,
-) -> crate::error::Result<Observation> {
-    crate::preserves_rail::validate_content_ref(session_ref)?;
-    crate::preserves_rail::validate_content_ref(wire_ref)?;
+) -> crate::failures::Result<Observation> {
+    crate::codec::validate_content_ref(session_ref)?;
+    crate::codec::validate_content_ref(wire_ref)?;
     if generation == 0 {
         return Err(invalid());
     }
@@ -55,12 +55,12 @@ pub fn observe(
         wire_ref: wire_ref.to_string(),
         process_id: u64::from(std::process::id()),
     };
-    scope.write(&path()?, &crate::preserves_rail::canonical_bytes(&observation.value())?)?;
+    scope.write(&path()?, &crate::codec::canonical_bytes(&observation.value())?)?;
     Ok(observation)
 }
 
-pub fn read(scope: &crate::node_state::Scope) -> crate::error::Result<Observation> {
-    let value = crate::preserves_rail::parse_canonical_bytes(&scope.read(&path()?, 1024)?)?;
+pub fn read(scope: &crate::node_state::Scope) -> crate::failures::Result<Observation> {
+    let value = crate::codec::parse_canonical_bytes(&scope.read(&path()?, 1024)?)?;
     let fields = value.collect_simple_record("federation-boundary-failure-v1", Some(5)).ok_or_else(invalid)?;
     let class = match fields[0].as_string().as_deref() {
         Some("record-rejected") => FailureClass::RecordRejected,
@@ -71,8 +71,8 @@ pub fn read(scope: &crate::node_state::Scope) -> crate::error::Result<Observatio
     };
     let session_ref = fields[1].as_string().ok_or_else(invalid)?.into_owned();
     let wire_ref = fields[3].as_string().ok_or_else(invalid)?.into_owned();
-    crate::preserves_rail::validate_content_ref(&session_ref)?;
-    crate::preserves_rail::validate_content_ref(&wire_ref)?;
+    crate::codec::validate_content_ref(&session_ref)?;
+    crate::codec::validate_content_ref(&wire_ref)?;
     let generation = number(&fields[2])?;
     let process_id = number(&fields[4])?;
     if generation == 0 || process_id == 0 {
@@ -86,12 +86,12 @@ pub fn read(scope: &crate::node_state::Scope) -> crate::error::Result<Observatio
         process_id,
     })
 }
-fn number(value: &preserves::Value<preserves::IOValue>) -> crate::error::Result<u64> {
+fn number(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<u64> {
     value.as_u64().ok_or_else(invalid)?.map_err(|_| invalid())
 }
-fn path() -> crate::error::Result<crate::node_state::RelativePath> {
+fn path() -> crate::failures::Result<crate::node_state::RelativePath> {
     crate::node_state::RelativePath::parse("federation-boundary-failure.preserves")
 }
-fn invalid() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("invalid federation boundary observation")
+fn invalid() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("invalid federation boundary observation")
 }

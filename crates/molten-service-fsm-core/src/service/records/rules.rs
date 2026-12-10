@@ -1,6 +1,6 @@
 //! Field rules shared by every service record: service ids, vocabularies, references and bounds.
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

@@ -8,7 +8,7 @@ pub(super) fn scoped_refs(root: &Path, roots: &[String], include_dependencies: b
         if !scoped.insert(current.clone()) || !include_dependencies {
             continue;
         }
-        for dependency in crate::artifacts::direct_dependencies(root, &current)? {
+        for dependency in crate::objects::direct_dependencies(root, &current)? {
             stack.push(dependency);
         }
     }
@@ -18,7 +18,7 @@ pub(super) fn scoped_refs(root: &Path, roots: &[String], include_dependencies: b
 pub(super) fn impacted_refs(root: &Path, diffs: &[RewriteDiff]) -> Result<Vec<String>> {
     let mut impacted = OrderedSet::new();
     for diff in diffs {
-        for reference in crate::artifacts::impact_refs(root, std::slice::from_ref(&diff.artifact_ref))? {
+        for reference in crate::objects::impact_refs(root, std::slice::from_ref(&diff.artifact_ref))? {
             impacted.insert(reference);
         }
     }

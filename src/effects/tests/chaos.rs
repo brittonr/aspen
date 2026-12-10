@@ -54,7 +54,7 @@ fn chaos_handle(env: &Env, binding_ref: String) -> IoValue {
 
 fn assert_chaos_variant(env: &Env) {
     let binding = chaos_binding(env);
-    let binding_ref = crate::preserves_rail::canonical_hash(&binding).expect("chaos binding ref");
+    let binding_ref = crate::codec::canonical_hash(&binding).expect("chaos binding ref");
     let profile = handler_profile_value(&HandlerProfileInput {
         profile: HANDLER_PROFILE_CHAOS.to_string(),
         handler_binding_refs: vec![binding_ref.clone()],
@@ -105,7 +105,7 @@ fn assert_metric_variant(env: &Env) {
     let binding = metric_binding(env);
     let profile = handler_profile_value(&HandlerProfileInput {
         profile: HANDLER_PROFILE_PROFILING.to_string(),
-        handler_binding_refs: vec![crate::preserves_rail::canonical_hash(&binding).expect("profiling binding ref")],
+        handler_binding_refs: vec![crate::codec::canonical_hash(&binding).expect("profiling binding ref")],
         policy_ref: env.policy_ref.clone(),
         capability_context_ref: env.capability_ref.clone(),
         resource_refs: env.resource_refs.clone(),
@@ -165,7 +165,7 @@ fn adapter_profile_kinds_bind_storage_blob_network_remote_and_replay_handles() {
         let handle = effect_handle_value(&EffectHandleInput {
             kind: kind.to_string(),
             scope: scope.clone(),
-            handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("binding ref"),
+            handler_binding_ref: crate::codec::canonical_hash(&binding).expect("binding ref"),
             operations: vec!["open".to_string()],
             capability_context_ref: capability_ref.clone(),
             context_ref: None,
@@ -225,7 +225,7 @@ fn remote_proxy_handles_require_transfer_profile_and_explicit_refs() {
     let handle = effect_handle_value(&EffectHandleInput {
         kind: ADAPTER_KIND_REMOTE_SYNC.to_string(),
         scope: scope.clone(),
-        handler_binding_ref: crate::preserves_rail::canonical_hash(&binding).expect("binding ref"),
+        handler_binding_ref: crate::codec::canonical_hash(&binding).expect("binding ref"),
         operations: vec!["sync".to_string()],
         capability_context_ref: capability_ref.clone(),
         context_ref: None,

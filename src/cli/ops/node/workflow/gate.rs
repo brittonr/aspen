@@ -1,4 +1,4 @@
-pub(crate) fn run(input: super::super::command::live::Gate) -> molten::error::Result<()> {
+pub(crate) fn run(input: super::super::command::live::Gate) -> molten::failures::Result<()> {
     let super::super::command::live::Gate {
         bundle,
         verify_receipt,
@@ -17,8 +17,8 @@ pub(crate) fn run(input: super::super::command::live::Gate) -> molten::error::Re
     let bundle_value = super::super::core::read_preserves_file(&bundle)?;
     let verify_receipt_value =
         verify_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
-    let gated = molten::node_daemon::gate_control_live_workflow_bundle(
-        &molten::node_daemon::ControlLiveWorkflowBundleGateInput {
+    let gated = molten::daemon_core::gate_control_live_workflow_bundle(
+        &molten::daemon_core::ControlLiveWorkflowBundleGateInput {
             bundle_value: &bundle_value,
             verify_receipt_value: verify_receipt_value.as_ref(),
             require_verify_receipt,
@@ -50,7 +50,7 @@ pub(crate) fn run(input: super::super::command::live::Gate) -> molten::error::Re
     Ok(())
 }
 
-fn print_next_step(gated: &molten::node_daemon::ControlLiveWorkflowBundleGate) {
+fn print_next_step(gated: &molten::daemon_core::ControlLiveWorkflowBundleGate) {
     if gated.decision == "pass" {
         println!("next-step=import-bundle command=\"molten node live-workflow-bundle-import ...\"");
         return;

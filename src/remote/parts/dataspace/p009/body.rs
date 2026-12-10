@@ -65,7 +65,7 @@ pub(super) fn traversal_plan_receipt_value(input: TraversalPlanReceiptInput<'_>)
 
 pub(super) fn validate_traversal_refs(refs: &[String], label: &str) -> Result<()> {
     for reference in refs {
-        crate::preserves_rail::validate_content_ref(reference).map_err(|error| {
+        crate::codec::validate_content_ref(reference).map_err(|error| {
             MoltenError::invalid_harness(format!(
                 "expected canonical content ref for {label}, got {reference}: {error}"
             ))

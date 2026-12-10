@@ -67,14 +67,16 @@ struct WasmProbe {
 }
 
 impl WasmProbe {
-    fn new() -> crate::error::Result<Self> {
+    fn new() -> crate::failures::Result<Self> {
         let mut config = wasmtime::Config::new();
         config.consume_fuel(true);
         let engine = wasmtime::Engine::new(&config).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("sandboxed fixture engine initialization failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!(
+                "sandboxed fixture engine initialization failed: {error}"
+            ))
         })?;
         let module = wasmtime::Module::new(&engine, WASM_PROBE_SOURCE).map_err(|error| {
-            crate::error::Failure::invalid_harness(format!("sandboxed fixture module compilation failed: {error}"))
+            crate::failures::Failure::invalid_harness(format!("sandboxed fixture module compilation failed: {error}"))
         })?;
         Ok(Self { engine, module })
     }
@@ -136,7 +138,7 @@ pub(super) struct EchoExecutor {
 }
 
 impl EchoExecutor {
-    pub(super) fn new(profile: super::ExecutionProfile) -> crate::error::Result<Self> {
+    pub(super) fn new(profile: super::ExecutionProfile) -> crate::failures::Result<Self> {
         let wasm_probe = if profile == super::ExecutionProfile::SandboxedComponent {
             Some(WasmProbe::new()?)
         } else {
@@ -203,9 +205,9 @@ impl SystemExtensionExecutor for EchoExecutor {
 
 // r[impl molten.system_extension.callbacks]
 // r[impl molten.system_extension.final_validation]
-pub fn run_executable(profile: super::ExecutionProfile) -> crate::error::Result<ExecutableRun> {
+pub fn run_executable(profile: super::ExecutionProfile) -> crate::failures::Result<ExecutableRun> {
     if profile == super::ExecutionProfile::NativeProcess {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "the deterministic fixture admits in-process-native or sandboxed-component profiles only",
         ));
     }
@@ -224,7 +226,7 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::error::Result<
                 ..
             } => (receipt, approved_effects),
             other => {
-                return Err(crate::error::Failure::invalid_harness(format!(
+                return Err(crate::failures::Failure::invalid_harness(format!(
                     "fixture first request did not execute: {other:?}"
                 )));
             }
@@ -232,11 +234,10 @@ pub fn run_executable(profile: super::ExecutionProfile) -> crate::error::Result<
     let mut transport_port = TransportPort::default();
     let first_effect_completions = host.route_approved_effects(&first_request_receipt, &mut transport_port)?;
     host.checkpoint(CHECKPOINT_TICK)?;
-    let checkpoint_ref = host
-        .state()
-        .checkpoint_ref
-        .clone()
-        .ok_or_else(|| crate::error::Failure::invalid_harness("fixture checkpoint ref missing after checkpoint"))?;
+    let checkpoint_ref =
+        host.state().checkpoint_ref.clone().ok_or_else(|| {
+            crate::failures::Failure::invalid_harness("fixture checkpoint ref missing after checkpoint")
+        })?;
     let upgraded_status =
         host.upgrade(upgrade_manifest, EchoExecutor::new(profile)?, &checkpoint_ref, UPGRADE_TICK)?.status;
     let rolled_back_status = host

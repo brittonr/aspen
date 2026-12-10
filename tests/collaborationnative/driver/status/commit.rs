@@ -19,8 +19,8 @@ pub(super) fn materialize(
     }
     let terminal = completed.terminal_ref.as_deref().ok_or("actual effect output missing")?;
     let value = find_completion(fixture, native, effect, terminal)?;
-    let fields = molten::preserves_rail::simple_record_fields(&value, "system-extension-effect-completion-v2", 11)?;
-    let output = inline(&molten::preserves_rail::value_to_iovalue(&fields[9]), terminal)?;
+    let fields = molten::codec::simple_record_fields(&value, "system-extension-effect-completion-v2", 11)?;
+    let output = inline(&molten::codec::value_to_iovalue(&fields[9]), terminal)?;
     Ok((output, value))
 }
 
@@ -50,13 +50,13 @@ pub(in crate::driver) fn find_completion(
             continue;
         };
         let reference = format!("blake3:{digest}");
-        molten::preserves_rail::validate_content_ref(&reference)?;
+        molten::codec::validate_content_ref(&reference)?;
         let bytes = values.read(&entry.path, molten::collaboration_scope::MAX_RECORD_BYTES)?;
-        if molten::preserves_rail::content_ref_from_bytes(&bytes) != reference {
+        if molten::codec::content_ref_from_bytes(&bytes) != reference {
             return Err("actual cached value identity mismatched its immutable address".into());
         }
         // Callback values are opaque bytes; only canonical records can be completion candidates.
-        let Ok(value) = molten::preserves_rail::parse_canonical_bytes(&bytes) else {
+        let Ok(value) = molten::codec::parse_canonical_bytes(&bytes) else {
             continue;
         };
         if matches_completion(&value, native, effect, output)? && found.replace(value).is_some() {
@@ -75,17 +75,17 @@ fn matches_completion(
     let Some(fields) = value.collect_simple_record("system-extension-effect-completion-v2", Some(11)) else {
         return Ok(false);
     };
-    if molten::preserves_rail::record_string_field(&fields[5], "request-ref", "completion request")? != effect
-        || molten::preserves_rail::record_string_field(&fields[8], "output-ref", "completion output")? != output
+    if molten::codec::record_string_field(&fields[5], "request-ref", "completion request")? != effect
+        || molten::codec::record_string_field(&fields[8], "output-ref", "completion output")? != output
     {
         return Ok(false);
     }
-    if molten::preserves_rail::required_string_field(&fields[0], "completion schema")?
+    if molten::codec::required_string_field(&fields[0], "completion schema")?
         != molten::system_extension::SYSTEM_EXTENSION_EFFECT_COMPLETION_SCHEMA
     {
         return Err("actual cached completion schema differs".into());
     }
-    let binding = molten::preserves_rail::record_string_field(&fields[2], "binding-ref", "completion binding")?;
+    let binding = molten::codec::record_string_field(&fields[2], "binding-ref", "completion binding")?;
     let generation = fields[6].collect_simple_record("generation", Some(1)).ok_or("completion generation")?;
     let generation = crate::driver::operations::wire::number(&generation[0])?;
     let operation_ref = molten_core::system_extension::native_identity_ref(&[
@@ -104,7 +104,7 @@ fn matches_completion(
     }) {
         return Ok(false);
     }
-    let receipt = molten::preserves_rail::record_string_field(&fields[1], "callback-receipt-ref", "request callback")?;
+    let receipt = molten::codec::record_string_field(&fields[1], "callback-receipt-ref", "request callback")?;
     if !native.completed_operations.iter().any(|operation| {
         operation.kind == molten::system_extension::NativeOperationKind::Ingress
             && operation.parent_ref == effect
@@ -120,15 +120,15 @@ pub(in crate::driver) fn inline(
     value: &preserves::IOValue,
     output_ref: &str,
 ) -> crate::producer::Result<preserves::IOValue> {
-    let fields = molten::preserves_rail::simple_record_fields(value, "output-value", 1)?;
-    let optional = molten::preserves_rail::value_to_iovalue(&fields[0]);
-    let fields = molten::preserves_rail::simple_record_fields(&optional, "some", 1)?;
-    let materialized = molten::preserves_rail::value_to_iovalue(&fields[0]);
-    let fields = molten::preserves_rail::simple_record_fields(&materialized, "native-callback-value-v2", 2)?;
-    if molten::preserves_rail::required_string_field(&fields[0], "inline output ref")? != output_ref {
+    let fields = molten::codec::simple_record_fields(value, "output-value", 1)?;
+    let optional = molten::codec::value_to_iovalue(&fields[0]);
+    let fields = molten::codec::simple_record_fields(&optional, "some", 1)?;
+    let materialized = molten::codec::value_to_iovalue(&fields[0]);
+    let fields = molten::codec::simple_record_fields(&materialized, "native-callback-value-v2", 2)?;
+    if molten::codec::required_string_field(&fields[0], "inline output ref")? != output_ref {
         return Err("inline completion output reference differs from native terminal output".into());
     }
-    let values = molten::preserves_rail::required_sequence_field(&fields[1], "inline output bytes")?;
+    let values = molten::codec::required_sequence_field(&fields[1], "inline output bytes")?;
     if u64::try_from(values.len())? > molten::collaboration_scope::MAX_RECORD_BYTES {
         return Err("inline provider output exceeds the admitted bound".into());
     }
@@ -137,10 +137,10 @@ pub(in crate::driver) fn inline(
         .iter()
         .map(|value| Ok(u8::try_from(crate::driver::operations::wire::number(value)?)?))
         .collect::<crate::producer::Result<Vec<_>>>()?;
-    if molten::preserves_rail::content_ref_from_bytes(&bytes) != output_ref {
+    if molten::codec::content_ref_from_bytes(&bytes) != output_ref {
         return Err("inline provider output bytes differ from the native terminal identity".into());
     }
-    Ok(molten::preserves_rail::parse_canonical_bytes(&bytes)?)
+    Ok(molten::codec::parse_canonical_bytes(&bytes)?)
 }
 
 fn cached(fixture: &crate::producer::Node, reference: &str) -> crate::producer::Result<preserves::IOValue> {
@@ -155,7 +155,7 @@ fn cached(fixture: &crate::producer::Node, reference: &str) -> crate::producer::
         molten::collaboration_scope::MAX_RECORD_BYTES,
     )
     .map_err(|error| format!("actual cached value unavailable: {error:?}"))?;
-    Ok(molten::preserves_rail::parse_canonical_bytes(&value.bytes)?)
+    Ok(molten::codec::parse_canonical_bytes(&value.bytes)?)
 }
 
 pub(in crate::driver) fn require(
@@ -164,25 +164,25 @@ pub(in crate::driver) fn require(
     committed: &preserves::IOValue,
     state: &molten::collaboration_scope::State,
 ) -> crate::producer::Result<preserves::IOValue> {
-    let fields = molten::preserves_rail::simple_record_fields(committed, "collaboration-committed-command-v1", 8)?;
+    let fields = molten::codec::simple_record_fields(committed, "collaboration-committed-command-v1", 8)?;
     for (index, expected) in [
         (0, intent.prepared.effect_ref.as_str()),
         (2, intent.prepared.request.reference.as_str()),
     ] {
-        if molten::preserves_rail::required_string_field(&fields[index], "committed command identity")? != expected {
+        if molten::codec::required_string_field(&fields[index], "committed command identity")? != expected {
             return Err("actual committed command differs from the intended request".into());
         }
     }
     let proposal = require_proposal(fixture, intent, &crate::driver::operations::wire::text(&fields[1])?)?;
     let state_ref = molten::collaboration_scope::validated_state_ref(state)?;
-    if molten::preserves_rail::required_string_field(&fields[5], "committed state")? != state_ref.as_str()
-        || molten::preserves_rail::canonical_hash(&molten::preserves_rail::value_to_iovalue(&fields[4]))?
-            != molten::preserves_rail::required_string_field(&fields[3], "application receipt")?
+    if molten::codec::required_string_field(&fields[5], "committed state")? != state_ref.as_str()
+        || molten::codec::canonical_hash(&molten::codec::value_to_iovalue(&fields[4]))?
+            != molten::codec::required_string_field(&fields[3], "application receipt")?
     {
         return Err("committed result differs from the actual durable application".into());
     }
-    let position = molten::preserves_rail::value_to_iovalue(&fields[6]);
-    let position = molten::preserves_rail::simple_record_fields(&position, "collaboration-live-commit-position-v1", 7)?;
+    let position = molten::codec::value_to_iovalue(&fields[6]);
+    let position = molten::codec::simple_record_fields(&position, "collaboration-live-commit-position-v1", 7)?;
     let index = crate::driver::operations::wire::number(&position[2])?;
     if index == 0
         || crate::driver::operations::wire::number(&position[3])? < index
@@ -194,7 +194,7 @@ pub(in crate::driver) fn require(
         return Err("the actual Raft position does not establish this applied command".into());
     }
     for field in [5, 6] {
-        molten::preserves_rail::validate_content_ref(&crate::driver::operations::wire::text(&position[field])?)?;
+        molten::codec::validate_content_ref(&crate::driver::operations::wire::text(&position[field])?)?;
     }
     Ok(proposal)
 }
@@ -205,18 +205,16 @@ pub(in crate::driver) fn require_proposal(
     reference: &str,
 ) -> crate::producer::Result<preserves::IOValue> {
     let value = cached(fixture, reference)?;
-    let fields = molten::preserves_rail::simple_record_fields(&value, "collaboration-command-v1", 2)?;
-    let request =
-        molten::collaboration_scope::parse_mutation_request(&molten::preserves_rail::value_to_iovalue(&fields[0]))?;
+    let fields = molten::codec::simple_record_fields(&value, "collaboration-command-v1", 2)?;
+    let request = molten::collaboration_scope::parse_mutation_request(&molten::codec::value_to_iovalue(&fields[0]))?;
     if request != intent.prepared.request {
         return Err("freshly authorized proposal substituted the exact intended mutation".into());
     }
-    let decisions = molten::preserves_rail::required_sequence_field(&fields[1], "actual scope decisions")?;
+    let decisions = molten::codec::required_sequence_field(&fields[1], "actual scope decisions")?;
     if decisions.len() != 1 {
         return Err("actual create proposal must carry the one required scope policy decision".into());
     }
-    let decision =
-        molten::collaboration_scope::parse_decision(&molten::preserves_rail::value_to_iovalue(&decisions[0]))?;
+    let decision = molten::collaboration_scope::parse_decision(&molten::codec::value_to_iovalue(&decisions[0]))?;
     if !decision.is_allowed
         || decision.request != request.reference
         || decision.subject != request.actor

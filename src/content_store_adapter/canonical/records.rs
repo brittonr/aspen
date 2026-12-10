@@ -17,7 +17,7 @@ pub struct Artifact<T> {
 }
 
 // r[impl molten.content_store_adapter.port_contract]
-pub fn bind_profile(profile: &ContentAdapterProfile) -> crate::error::Result<Artifact<ContentAdapterProfile>> {
+pub fn bind_profile(profile: &ContentAdapterProfile) -> crate::failures::Result<Artifact<ContentAdapterProfile>> {
     require_valid("content adapter profile", &validate_content_profile(profile))?;
     artifact(profile.clone(), profile_value(profile))
 }
@@ -28,7 +28,7 @@ pub fn bind_command(
     command: &ContentCommand,
     active_operations: u64,
     queued_bytes: u64,
-) -> crate::error::Result<Artifact<ContentCommand>> {
+) -> crate::failures::Result<Artifact<ContentCommand>> {
     let preflight = preflight_content_operation(profile, manifest, command, active_operations, queued_bytes);
     require_valid("content command", &preflight.issues)?;
     artifact(command.clone(), command_value(command))
@@ -37,7 +37,7 @@ pub fn bind_command(
 pub fn bind_event(
     profile: &ContentAdapterProfile,
     event: &ContentEvent,
-) -> crate::error::Result<Artifact<ContentEvent>> {
+) -> crate::failures::Result<Artifact<ContentEvent>> {
     require_valid("content event", &validate_content_event(profile, event))?;
     artifact(event.clone(), event_value(event))
 }
@@ -46,7 +46,7 @@ pub fn partial_state(
     profile: &ContentAdapterProfile,
     manifest: &ContentManifestDescriptor,
     state: &ContentPartialState,
-) -> crate::error::Result<Artifact<ContentPartialState>> {
+) -> crate::failures::Result<Artifact<ContentPartialState>> {
     require_valid("content partial state", &validate_partial_state(profile, manifest, state))?;
     artifact(state.clone(), partial_value(state))
 }
@@ -54,7 +54,7 @@ pub fn partial_state(
 pub fn status(
     profile: &ContentAdapterProfile,
     status: &ContentAdapterStatus,
-) -> crate::error::Result<Artifact<ContentAdapterStatus>> {
+) -> crate::failures::Result<Artifact<ContentAdapterStatus>> {
     require_valid("content adapter status", &validate_adapter_status(profile, status))?;
     artifact(status.clone(), status_value(status))
 }

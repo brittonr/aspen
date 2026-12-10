@@ -23,7 +23,7 @@ pub fn transport_receipt_value_for_transport(input: TransportReceiptInput<'_>) -
         record("from-peer", vec![string(&input.envelope.from_peer)]),
         record("to-peer", vec![string(&input.envelope.to_peer)]),
         record("topic", vec![string(&input.envelope.topic)]),
-        record("delivery-sequence", vec![crate::preserves_rail::u64_value(input.envelope.sequence)]),
+        record("delivery-sequence", vec![crate::codec::u64_value(input.envelope.sequence)]),
         record("operation-ref", vec![string(&input.envelope.operation_ref)]),
         record("content-refs", vec![sequence(input.envelope.content_refs.iter().map(string).collect())]),
         record("diagnostics", vec![sequence(input.diagnostics.iter().map(string).collect())]),
@@ -113,8 +113,8 @@ pub(super) struct EnvelopeOperationRefInput<'a> {
 }
 
 pub(super) fn envelope_operation_ref(input: EnvelopeOperationRefInput<'_>) -> Result<String> {
-    let scope_ref = crate::delivery_idempotency::remote_topic_scope_ref(input.topic, input.to_peer)?;
-    let operation = crate::delivery_idempotency::derive_operation_id(crate::delivery_idempotency::OperationIdInput {
+    let scope_ref = crate::dedupe::remote_topic_scope_ref(input.topic, input.to_peer)?;
+    let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
         producer: remote_actor_id_parts(input.from_peer, input.from_actor),
         consumer: input.to_peer.to_owned(),
@@ -172,7 +172,7 @@ pub(super) fn envelope_value(input: &EnvelopeInput) -> Result<IoValue> {
         record("content-refs", vec![sequence(input.content_refs.iter().map(string).collect())]),
         record("capability-refs", vec![sequence(input.capability_refs.iter().map(string).collect())]),
         record("evidence-refs", vec![sequence(input.evidence_refs.iter().map(string).collect())]),
-        record("delivery-sequence", vec![crate::preserves_rail::u64_value(delivery_sequence)]),
+        record("delivery-sequence", vec![crate::codec::u64_value(delivery_sequence)]),
         record("operation-ref", vec![string(&operation_ref)]),
     ]))
 }

@@ -14,7 +14,7 @@ pub fn node_health_receipt_value(input: &HealthReceiptValueInput<'_>) -> Result<
         validate_ref(&adapter.receipt_ref, "node health adapter receipt ref")?;
     }
     Ok(record("node-health-receipt-v1", vec![
-        string(crate::preserves_rail::NODE_HEALTH_RECEIPT_SCHEMA),
+        string(crate::codec::NODE_HEALTH_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("startup", vec![string(input.startup_receipt_ref)]),
         record("shutdown", vec![optional_ref_value(input.shutdown_receipt_ref)]),

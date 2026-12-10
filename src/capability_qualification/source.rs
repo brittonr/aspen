@@ -7,7 +7,7 @@ pub struct ReadbackSource {
 }
 
 impl ReadbackSource {
-    pub(super) fn subject_for(&self, scenario: super::Scenario) -> crate::error::Result<&super::Subject> {
+    pub(super) fn subject_for(&self, scenario: super::Scenario) -> crate::failures::Result<&super::Subject> {
         self.observed_subjects
             .get(scenario.definition().capability.id)
             .ok_or_else(|| super::invalid("admitted executable reported no subject for the scenario capability"))
@@ -26,8 +26,8 @@ pub(super) struct Current {
 pub fn readback(
     root: &crate::node_state::DirectoryRoot,
     root_path: &std::path::Path,
-) -> crate::error::Result<ReadbackSource> {
-    let validated = crate::node_daemon::verify_selected_node_output_with_root(root)?;
+) -> crate::failures::Result<ReadbackSource> {
+    let validated = crate::daemon_core::verify_selected_node_output_with_root(root)?;
     let (binding, output) = selected(root, &validated.binding_ref)?;
     let observed = describe(&output, root_path)?;
     let is_capability_set_exact = observed.subjects.len() == super::CAPABILITIES.len()
@@ -52,8 +52,8 @@ pub fn readback(
     })
 }
 
-pub(super) fn current(root: &crate::node_state::DirectoryRoot) -> crate::error::Result<Current> {
-    let validated = crate::node_daemon::gate_validation_with_root(root)?;
+pub(super) fn current(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Current> {
+    let validated = crate::daemon_core::gate_validation_with_root(root)?;
     let (binding, _) = selected(root, &validated.binding_ref)?;
     let observed_subjects = super::model::subjects(&binding)?;
     Ok(Current {
@@ -71,7 +71,7 @@ pub(super) fn current(root: &crate::node_state::DirectoryRoot) -> crate::error::
 fn selected(
     root: &crate::node_state::DirectoryRoot,
     binding_ref: &str,
-) -> crate::error::Result<(crate::core_api::startup_binding::Binding, std::path::PathBuf)> {
+) -> crate::failures::Result<(crate::core_api::startup_binding::Binding, std::path::PathBuf)> {
     let trust: serde_json::Value =
         serde_json::from_slice(&root.read(&crate::node_state::RelativePath::parse("source-gate-trust.json")?, 16_384)?)
             .map_err(|_| super::invalid("invalid independently provisioned source trust"))?;
@@ -79,7 +79,7 @@ fn selected(
     let output = std::path::PathBuf::from(path);
     let selected = crate::node_state::DirectoryRoot::open_existing(&output)?;
     let bytes = selected.read(&crate::node_state::RelativePath::parse("binding.json")?, 65_536)?;
-    if crate::preserves_rail::content_ref_from_bytes(&bytes) != binding_ref {
+    if crate::codec::content_ref_from_bytes(&bytes) != binding_ref {
         return Err(super::invalid("signed binding changed after admission"));
     }
     let binding = serde_json::from_slice(&bytes).map_err(|_| super::invalid("invalid admitted binding"))?;
@@ -89,8 +89,8 @@ fn selected(
 fn describe(
     output: &std::path::Path,
     root_path: &std::path::Path,
-) -> crate::error::Result<super::model::ObservedReadback> {
-    let root_path = std::fs::canonicalize(root_path).map_err(crate::error::Failure::from)?;
+) -> crate::failures::Result<super::model::ObservedReadback> {
+    let root_path = std::fs::canonicalize(root_path).map_err(crate::failures::Failure::from)?;
     let policy = bounded_exec::OutcomePolicy::new(vec![0], true, true)
         .map_err(|_| super::invalid("invalid subject readback outcome policy"))?;
     let result = bounded_exec::run(bounded_exec::RunRequest {

@@ -89,27 +89,23 @@ pub fn validate_non_claims(receipt: &AdmissionEvidence) -> super::super::model::
 
 /// Canonical Preserves value of one declared-surface admission receipt.
 pub fn admission_evidence_value(receipt: &AdmissionEvidence) -> preserves::IOValue {
-    crate::preserves_rail::record("wasm-import-admission-receipt-v1", vec![
-        crate::preserves_rail::record("schema", vec![crate::preserves_rail::string(ADMISSION_EVIDENCE_SCHEMA)]),
-        crate::preserves_rail::record("manifest-ref", vec![crate::preserves_rail::string(&receipt.input.manifest_ref)]),
-        crate::preserves_rail::record("wit-package", vec![crate::preserves_rail::string(&receipt.input.wit_package)]),
-        crate::preserves_rail::record("world", vec![crate::preserves_rail::string(&receipt.input.world)]),
-        crate::preserves_rail::record("wit-ref", vec![crate::preserves_rail::string(&receipt.input.wit_ref)]),
-        crate::preserves_rail::record("import-set-ref", vec![crate::preserves_rail::string(
-            &receipt.input.import_set_ref,
-        )]),
-        crate::preserves_rail::record("extraction-tool", vec![crate::preserves_rail::string(
-            &receipt.input.extraction_tool,
-        )]),
-        crate::preserves_rail::record("verifier", vec![crate::preserves_rail::string(&receipt.input.verifier)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(if receipt.input.is_admitted {
+    crate::codec::record("wasm-import-admission-receipt-v1", vec![
+        crate::codec::record("schema", vec![crate::codec::string(ADMISSION_EVIDENCE_SCHEMA)]),
+        crate::codec::record("manifest-ref", vec![crate::codec::string(&receipt.input.manifest_ref)]),
+        crate::codec::record("wit-package", vec![crate::codec::string(&receipt.input.wit_package)]),
+        crate::codec::record("world", vec![crate::codec::string(&receipt.input.world)]),
+        crate::codec::record("wit-ref", vec![crate::codec::string(&receipt.input.wit_ref)]),
+        crate::codec::record("import-set-ref", vec![crate::codec::string(&receipt.input.import_set_ref)]),
+        crate::codec::record("extraction-tool", vec![crate::codec::string(&receipt.input.extraction_tool)]),
+        crate::codec::record("verifier", vec![crate::codec::string(&receipt.input.verifier)]),
+        crate::codec::record("decision", vec![crate::codec::string(if receipt.input.is_admitted {
             "pass"
         } else {
             "deny"
         })]),
-        crate::preserves_rail::record("blockers", vec![strings(&receipt.input.blockers)]),
-        crate::preserves_rail::record("labels", vec![strings(&receipt.input.labels)]),
-        crate::preserves_rail::record("non-claims", vec![strings(&receipt.non_claims)]),
+        crate::codec::record("blockers", vec![strings(&receipt.input.blockers)]),
+        crate::codec::record("labels", vec![strings(&receipt.input.labels)]),
+        crate::codec::record("non-claims", vec![strings(&receipt.non_claims)]),
     ])
 }
 
@@ -152,11 +148,11 @@ fn normalize_input(mut input: AdmissionInput) -> AdmissionInput {
 }
 
 fn evidence_identity(receipt: &AdmissionEvidence) -> super::super::model::Result<String> {
-    crate::preserves_rail::canonical_hash(&admission_evidence_value(receipt)).map_err(|error| {
+    crate::codec::canonical_hash(&admission_evidence_value(receipt)).map_err(|error| {
         super::super::model::Denial::new(format!("component import admission receipt hashing failed: {error}"))
     })
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }

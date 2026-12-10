@@ -65,12 +65,12 @@ pub fn is_exportable_hint(address: &iroh::TransportAddr) -> bool {
 }
 
 /// Parses the text after an `ip:` prefix and admits it; the error names the rejected field.
-pub fn parse_ip_hint(text: &str) -> crate::error::Result<std::net::SocketAddr> {
-    let address = text
-        .parse::<std::net::SocketAddr>()
-        .map_err(|error| crate::error::Failure::invalid_harness(format!("IP hint {text} does not parse: {error}")))?;
+pub fn parse_ip_hint(text: &str) -> crate::failures::Result<std::net::SocketAddr> {
+    let address = text.parse::<std::net::SocketAddr>().map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!("IP hint {text} does not parse: {error}"))
+    })?;
     admit_ip_hint(&address).map_err(|issue| {
-        crate::error::Failure::invalid_harness(format!(
+        crate::failures::Failure::invalid_harness(format!(
             "IP hint {text} is outside the exchanged-hint domain: {}",
             issue.as_str()
         ))

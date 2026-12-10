@@ -111,7 +111,7 @@ pub async fn saturation_application(
                         has_observed_backpressure = true;
                         atomic_value(
                             &root.join("producer-blocked"),
-                            &molten::preserves_rail::string("local-write-would-block"),
+                            &molten::codec::string("local-write-would-block"),
                         )?;
                     }
                 }
@@ -119,13 +119,13 @@ pub async fn saturation_application(
             }
         }
         assert!(has_observed_backpressure, "bulk producer never observed local backpressure");
-        atomic_value(&root.join("producer-finished"), &molten::preserves_rail::string("all-bulk-bytes-written"))?;
+        atomic_value(&root.join("producer-finished"), &molten::codec::string("all-bulk-bytes-written"))?;
         socket.shutdown().await?;
         let mut received = Vec::new();
         socket.take(MAX_ARTIFACT_BYTES).read_to_end(&mut received).await?;
         assert_eq!(received, config::RESPONSE, "bulk consumer lost protected response");
     } else {
-        atomic_value(&root.join("receiver-paused"), &molten::preserves_rail::string("protected-socket-accepted"))?;
+        atomic_value(&root.join("receiver-paused"), &molten::codec::string("protected-socket-accepted"))?;
         tokio::time::timeout(std::time::Duration::from_secs(6), async {
             while !root.join("release-receiver").exists() {
                 tokio::time::sleep(POLL).await;

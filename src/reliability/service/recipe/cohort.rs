@@ -71,13 +71,13 @@ pub struct Lowered {
 
 /// Lowers the cohort at wall time `now_ms`. Each deriving host chooses only its own validity
 /// window.
-pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> crate::error::Result<Lowered> {
+pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> crate::failures::Result<Lowered> {
     admit(cohort, keys, now_ms)?;
     let nodes = cohort
         .members
         .iter()
         .map(|member| node_input(cohort, member, keys))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let mut output = super::materialize(super::Input {
         run_id: cohort.run_id.clone(),
         group: group(cohort)?,
@@ -89,7 +89,7 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
         handler_ref: reference(cohort, "handler")?,
         tick_ms: cohort.tick_ms,
     })?;
-    let mut take = |member: &Member| -> crate::error::Result<_> {
+    let mut take = |member: &Member| -> crate::failures::Result<_> {
         let grant = output.unsigned_grants.remove(&member.node_id).ok_or_else(|| super::invalid("missing grant"))?;
         let admission = output
             .readiness_admission
@@ -97,8 +97,13 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
             .ok_or_else(|| super::invalid("missing readiness admission"))?;
         Ok(((member.name.clone(), grant), (member.name.clone(), admission)))
     };
-    let (grants, readiness) =
-        cohort.members.iter().map(&mut take).collect::<crate::error::Result<Vec<_>>>()?.into_iter().unzip();
+    let (grants, readiness) = cohort
+        .members
+        .iter()
+        .map(&mut take)
+        .collect::<crate::failures::Result<Vec<_>>>()?
+        .into_iter()
+        .unzip();
     Ok(Lowered {
         policy: output.unsigned_policy,
         grants,
@@ -106,7 +111,7 @@ pub fn lower(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) ->
     })
 }
 
-fn admit(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> crate::error::Result<()> {
+fn admit(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> crate::failures::Result<()> {
     let names = cohort.members.iter().map(|member| member.name.as_str()).collect::<std::collections::BTreeSet<_>>();
     let endpoints = cohort.members.iter().map(|member| member.endpoint.to_string()).collect::<Vec<_>>();
     if cohort.schema != SCHEMA
@@ -136,7 +141,7 @@ fn node_input(
     cohort: &Description,
     member: &Member,
     keys: &published::PublicKeys,
-) -> crate::error::Result<super::NodeInput> {
+) -> crate::failures::Result<super::NodeInput> {
     let own = keys.members.get(&member.name).ok_or_else(|| super::invalid("missing member public keys"))?;
     let label = |kind: &str| reference(cohort, &format!("{kind}:{}", member.name));
     Ok(super::NodeInput {
@@ -186,11 +191,11 @@ fn node_input(
                     binding_ref: label(&format!("binding-{port}"))?,
                 })
             })
-            .collect::<crate::error::Result<_>>()?,
+            .collect::<crate::failures::Result<_>>()?,
     })
 }
 
-fn group(cohort: &Description) -> crate::error::Result<super::super::consensus::Group> {
+fn group(cohort: &Description) -> crate::failures::Result<super::super::consensus::Group> {
     let label = |name: &str| reference(cohort, name);
     Ok(super::super::consensus::Group {
         group_id: cohort.workload.group.clone(),
@@ -214,13 +219,13 @@ fn group(cohort: &Description) -> crate::error::Result<super::super::consensus::
 }
 
 /// The live Raft implementation profile the cohort's member count binds.
-fn implementation_profile(cohort: &Description) -> crate::error::Result<&'static str> {
+fn implementation_profile(cohort: &Description) -> crate::failures::Result<&'static str> {
     crate::fabric_consistency::raft::admitted_voter_count(cohort.members.len())
         .map(crate::fabric_consistency::raft::voter_count_implementation_profile)
         .ok_or_else(|| super::invalid("a live cohort has exactly three or five members"))
 }
 
-fn registry(cohort: &Description) -> crate::error::Result<super::super::registry::RegistryAdmission> {
+fn registry(cohort: &Description) -> crate::failures::Result<super::super::registry::RegistryAdmission> {
     let [object_key] = cohort.workload.keys.as_slice() else {
         return Err(super::invalid("a live cohort workload names exactly one register key"));
     };
@@ -232,7 +237,7 @@ fn registry(cohort: &Description) -> crate::error::Result<super::super::registry
             .values
             .iter()
             .map(|value| Ok((*value, reference(cohort, &format!("registry-value-{value}"))?)))
-            .collect::<crate::error::Result<_>>()?,
+            .collect::<crate::failures::Result<_>>()?,
     })
 }
 
@@ -247,7 +252,7 @@ fn operator(cohort: &Description, keys: &published::PublicKeys, now_ms: u64) -> 
     }
 }
 
-fn mechanisms(cohort: &Description) -> crate::error::Result<super::MechanismInput> {
+fn mechanisms(cohort: &Description) -> crate::failures::Result<super::MechanismInput> {
     Ok(super::MechanismInput {
         protocol_id: "registry-protocol".into(),
         adapter_id: "redb".into(),
@@ -259,7 +264,7 @@ fn mechanisms(cohort: &Description) -> crate::error::Result<super::MechanismInpu
 }
 
 /// Run-scoped label reference: identical on every host that lowers the same cohort.
-fn reference(cohort: &Description, label: &str) -> crate::error::Result<String> {
+fn reference(cohort: &Description, label: &str) -> crate::failures::Result<String> {
     super::identity(&serde_json::json!({
         "schema": "molten.live-cohort-reference.v1", "run_id": cohort.run_id, "label": label,
     }))

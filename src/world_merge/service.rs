@@ -24,8 +24,8 @@ use super::WorldMergeResultInput;
 use super::canonical_generated_world_root;
 use super::canonical_world_merge_conflict;
 use super::canonical_world_merge_result;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 const DECISION_PUBLISHED: &str = "published";
 const DECISION_CONFLICT: &str = "conflict";

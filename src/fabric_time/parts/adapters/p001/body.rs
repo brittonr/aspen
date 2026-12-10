@@ -5,9 +5,9 @@ impl VirtualClockAdapter {
         profile: &super::AdmittedTimeProfile,
         initial_virtual_ticks: u64,
         wall_base_nanos: u64,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         if profile.kind != super::TimeProfileKind::DeterministicSimulation {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "virtual clock requires an admitted deterministic simulation profile",
             ));
         }
@@ -23,19 +23,19 @@ impl VirtualClockAdapter {
     }
 
     // r[impl molten.fabric_time.live_sim_parity]
-    pub fn advance(&mut self, delta_ticks: u64) -> crate::error::Result<super::VirtualInstant> {
+    pub fn advance(&mut self, delta_ticks: u64) -> crate::failures::Result<super::VirtualInstant> {
         self.virtual_ticks = self
             .virtual_ticks
             .checked_add(delta_ticks)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("virtual time overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("virtual time overflow"))?;
         Ok(self.observe_virtual())
     }
 
-    pub fn advance_logical(&mut self) -> crate::error::Result<u64> {
+    pub fn advance_logical(&mut self) -> crate::failures::Result<u64> {
         self.logical_position = self
             .logical_position
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("logical time overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("logical time overflow"))?;
         Ok(self.logical_position)
     }
 
@@ -46,17 +46,17 @@ impl VirtualClockAdapter {
         }
     }
 
-    pub fn observe_wall(&mut self) -> crate::error::Result<super::WallClockObservation> {
+    pub fn observe_wall(&mut self) -> crate::failures::Result<super::WallClockObservation> {
         self.observation_sequence = self
             .observation_sequence
             .checked_add(1)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("virtual wall observation sequence overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("virtual wall observation sequence overflow"))?;
         let base = i128::from(self.wall_base_nanos)
             .checked_add(i128::from(self.virtual_ticks))
             .and_then(|value| value.checked_add(self.wall_offset_nanos))
-            .ok_or_else(|| crate::error::Failure::invalid_harness("virtual wall clock overflow"))?;
-        let unix_nanos =
-            u64::try_from(base).map_err(|_| crate::error::Failure::invalid_harness("virtual wall clock underflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("virtual wall clock overflow"))?;
+        let unix_nanos = u64::try_from(base)
+            .map_err(|_| crate::failures::Failure::invalid_harness("virtual wall clock underflow"))?;
         Ok(super::WallClockObservation {
             profile_ref: self.profile_ref.clone(),
             unix_nanos,
@@ -65,11 +65,11 @@ impl VirtualClockAdapter {
         })
     }
 
-    pub fn inject_wall_jump(&mut self, signed_delta_nanos: i128) -> crate::error::Result<()> {
+    pub fn inject_wall_jump(&mut self, signed_delta_nanos: i128) -> crate::failures::Result<()> {
         self.wall_offset_nanos = self
             .wall_offset_nanos
             .checked_add(signed_delta_nanos)
-            .ok_or_else(|| crate::error::Failure::invalid_harness("virtual wall fault offset overflow"))?;
+            .ok_or_else(|| crate::failures::Failure::invalid_harness("virtual wall fault offset overflow"))?;
         Ok(())
     }
 
@@ -122,9 +122,9 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
     adapter: &mut A,
     service_id: &str,
     generation: u64,
-) -> crate::error::Result<AdapterConformanceObservation> {
+) -> crate::failures::Result<AdapterConformanceObservation> {
     if adapter.profile_ref() != profile.profile_ref {
-        return Err(crate::error::Failure::invalid_harness("timer adapter profile mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("timer adapter profile mismatch"));
     }
     let start = adapter.now_ticks()?;
     let delay = match profile.kind {
@@ -133,7 +133,7 @@ pub fn run_timer_adapter_conformance<A: TimerClockAdapter>(
     };
     let deadline = start
         .checked_add(delay)
-        .ok_or_else(|| crate::error::Failure::invalid_harness("conformance deadline overflow"))?;
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("conformance deadline overflow"))?;
     let request = conformance_timer_request(TimerRequestInput {
         profile,
         service_id,

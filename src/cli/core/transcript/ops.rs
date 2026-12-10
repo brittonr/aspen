@@ -1,4 +1,4 @@
-pub(super) fn parse(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn parse(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Parse {
         markdown,
         out,
@@ -20,8 +20,8 @@ pub(super) fn parse(command: super::Command) -> molten::error::Result<()> {
     else {
         return dispatch_mismatch("parse");
     };
-    let source = std::fs::read_to_string(&markdown).map_err(molten::error::Failure::from)?;
-    let transcript = molten::transcripts::parse_markdown(&source, &molten::transcripts::TranscriptParseInput {
+    let source = std::fs::read_to_string(&markdown).map_err(molten::failures::Failure::from)?;
+    let transcript = molten::narratives::parse_markdown(&source, &molten::narratives::TranscriptParseInput {
         dependency_refs,
         dependency_closure_hash,
         artifact_refs,
@@ -37,7 +37,7 @@ pub(super) fn parse(command: super::Command) -> molten::error::Result<()> {
         expected_refs,
         resolution_refs,
     })?;
-    super::io::write_file(&out, &molten::preserves_rail::to_text(&transcript.value)?)?;
+    super::io::write_file(&out, &molten::codec::to_text(&transcript.value)?)?;
     println!(
         "transcript parse ok transcript={} stanzas={} out={}",
         transcript.transcript_ref,
@@ -47,7 +47,7 @@ pub(super) fn parse(command: super::Command) -> molten::error::Result<()> {
     Ok(())
 }
 
-pub(super) fn run(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn run(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Run {
         transcript,
         cache,
@@ -67,10 +67,10 @@ pub(super) fn run(command: super::Command) -> molten::error::Result<()> {
             return Err(error);
         }
     };
-    let mode = molten::transcripts::TranscriptRunMode::parse(&state)?;
-    let run = molten::transcripts::run_transcript(
+    let mode = molten::narratives::TranscriptRunMode::parse(&state)?;
+    let run = molten::narratives::run_transcript(
         &artifact,
-        &molten::transcripts::TranscriptRunInput {
+        &molten::narratives::TranscriptRunInput {
             mode,
             cache_root: cache,
             save_root,
@@ -78,7 +78,7 @@ pub(super) fn run(command: super::Command) -> molten::error::Result<()> {
         allocate_state_root,
     )?;
     if let Some(path) = out.as_ref() {
-        super::io::write_file(path, &molten::transcripts::render_transcript(&artifact, Some(&run))?)?;
+        super::io::write_file(path, &molten::narratives::render_transcript(&artifact, Some(&run))?)?;
     }
     super::io::emit_named_receipt(receipt_out.as_ref(), "transcript run receipt", &run.receipt_value)?;
     eprintln!(
@@ -86,30 +86,30 @@ pub(super) fn run(command: super::Command) -> molten::error::Result<()> {
         run.decision, run.transcript_ref, run.receipt_ref
     );
     if run.decision == "deny" || run.decision == "error" {
-        let error = molten::error::Failure::invalid_harness(format!("transcript run decision {}", run.decision));
+        let error = molten::failures::Failure::invalid_harness(format!("transcript run decision {}", run.decision));
         super::io::write_optional_failure(failure_out.as_ref(), "run", &error, Some(vec![run.receipt_value]))?;
         return Err(error);
     }
     Ok(())
 }
 
-fn allocate_state_root(label: &str) -> molten::error::Result<std::path::PathBuf> {
+fn allocate_state_root(label: &str) -> molten::failures::Result<std::path::PathBuf> {
     let temporary = tempfile::Builder::new().prefix("molten-transcript-").suffix(label).tempdir()?;
     // Save mode can return this root to the caller, so preserve the prior persistent
     // allocation lifetime. Fresh mode never exposes the host path in its receipt.
     Ok(temporary.keep())
 }
 
-pub(super) fn show(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn show(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Show { transcript } = command else {
         return dispatch_mismatch("show");
     };
     let artifact = super::io::read_transcript_input(&transcript)?;
-    println!("{}", molten::preserves_rail::to_text(&artifact.value)?);
+    println!("{}", molten::codec::to_text(&artifact.value)?);
     Ok(())
 }
 
-pub(super) fn render(command: super::Command) -> molten::error::Result<()> {
+pub(super) fn render(command: super::Command) -> molten::failures::Result<()> {
     let super::Command::Render {
         transcript,
         receipt,
@@ -123,8 +123,8 @@ pub(super) fn render(command: super::Command) -> molten::error::Result<()> {
         .as_ref()
         .map(|path| {
             let receipt_value = super::io::read_preserves_file(path)?;
-            let receipt = molten::transcripts::parse_transcript_run_receipt(&receipt_value)?;
-            Ok::<molten::transcripts::TranscriptRun, molten::error::Failure>(molten::transcripts::TranscriptRun {
+            let receipt = molten::narratives::parse_transcript_run_receipt(&receipt_value)?;
+            Ok::<molten::narratives::TranscriptRun, molten::failures::Failure>(molten::narratives::TranscriptRun {
                 transcript_ref: receipt.transcript_ref,
                 decision: receipt.decision,
                 stanza_outcomes: Vec::new(),
@@ -135,11 +135,11 @@ pub(super) fn render(command: super::Command) -> molten::error::Result<()> {
             })
         })
         .transpose()?;
-    super::io::write_file(&out, &molten::transcripts::render_transcript(&artifact, run.as_ref())?)?;
+    super::io::write_file(&out, &molten::narratives::render_transcript(&artifact, run.as_ref())?)?;
     println!("transcript render ok transcript={} out={}", artifact.transcript_ref, out.display());
     Ok(())
 }
 
-fn dispatch_mismatch(command: &str) -> molten::error::Result<()> {
-    Err(molten::error::Failure::invalid_harness(format!("transcript {command} dispatch mismatch")))
+fn dispatch_mismatch(command: &str) -> molten::failures::Result<()> {
+    Err(molten::failures::Failure::invalid_harness(format!("transcript {command} dispatch mismatch")))
 }

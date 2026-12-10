@@ -5,7 +5,7 @@ pub fn receive_control_live_ingress_event(
     event: &iroh_gossip::api::Event,
     topic: &str,
     receiver_node: &str,
-) -> crate::error::Result<Option<super::transits::ControlLiveIngressReceive>> {
+) -> crate::failures::Result<Option<super::transits::ControlLiveIngressReceive>> {
     let state_root = crate::node_state::DirectoryRoot::open(state_root)?;
     receive_control_live_ingress_event_with_root(&state_root, event, topic, receiver_node)
 }
@@ -15,7 +15,7 @@ pub(super) fn receive_control_live_ingress_event_with_root(
     event: &iroh_gossip::api::Event,
     topic: &str,
     receiver_node: &str,
-) -> crate::error::Result<Option<super::transits::ControlLiveIngressReceive>> {
+) -> crate::failures::Result<Option<super::transits::ControlLiveIngressReceive>> {
     match event {
         iroh_gossip::api::Event::Received(message) => receive_control_live_ingress_bytes_with_root(
             state_root,
@@ -34,7 +34,7 @@ pub(super) fn receive_control_live_ingress_event_with_root(
 
 pub fn receive_control_live_ingress_bytes(
     input: &super::requests::ControlLiveIngressReceiveBytesInput<'_>,
-) -> crate::error::Result<super::transits::ControlLiveIngressReceive> {
+) -> crate::failures::Result<super::transits::ControlLiveIngressReceive> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::validate_state_root(input.state_root)?;
     receive_control_live_ingress_bytes_with_root(
@@ -52,12 +52,12 @@ fn receive_control_live_ingress_bytes_with_root(
     receiver_node: &str,
     delivered_from: &str,
     bytes: &[u8],
-) -> crate::error::Result<super::transits::ControlLiveIngressReceive> {
+) -> crate::failures::Result<super::transits::ControlLiveIngressReceive> {
     super::storage::validate_node_id(topic)?;
     super::storage::validate_node_id(receiver_node)?;
     super::storage::validate_node_id(delivered_from)?;
     super::storage::ensure_state_layout(state_root)?;
-    let value = crate::preserves_rail::parse_canonical_bytes(bytes)?;
+    let value = crate::codec::parse_canonical_bytes(bytes)?;
     let envelope = super::delivery::parse_control_ingress_envelope(&value)?;
     let mut diagnostics = super::inbound::live_receive_diagnostics(topic, receiver_node, &envelope);
     super::writers::write_ingress_envelope_and_verify(state_root, topic, &envelope)?;
@@ -86,7 +86,7 @@ fn receive_control_live_ingress_bytes_with_root(
             effective_join_timeout_ms: None,
             diagnostics: &diagnostics,
         })?;
-    let transport_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_live_transport_receipt_path(&envelope.envelope_ref, "receive")?,

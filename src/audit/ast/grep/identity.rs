@@ -14,7 +14,7 @@ pub struct ContentSource<'a> {
 /// declared YAML rule file's bytes. Each declared rule must be supplied exactly once, must declare
 /// its own `id` and posture, and no undeclared rule file may be supplied, so a YAML edit always
 /// changes the identity.
-pub fn rule_bundle_hash(profile: &AuditProfile, rule_sources: &[ContentSource<'_>]) -> crate::error::Result<String> {
+pub fn rule_bundle_hash(profile: &AuditProfile, rule_sources: &[ContentSource<'_>]) -> crate::failures::Result<String> {
     // r[impl aspen.ast_grep_runtime_authority_audits.identity]
     // r[impl molten.evidence_gates.static_audit_content_bound_hashes]
     let sources = content_sources("rule", rule_sources)?;
@@ -49,27 +49,24 @@ pub fn rule_bundle_hash(profile: &AuditProfile, rule_sources: &[ContentSource<'_
     if !diagnostics.is_empty() {
         return Err(malformed_observation(diagnostics.join("; ")));
     }
-    let value = crate::preserves_rail::record("ast-grep-rule-bundle-v1", vec![
-        crate::preserves_rail::string(&profile.id),
-        crate::preserves_rail::sequence(
-            profile_metadata_lines(profile).iter().map(crate::preserves_rail::string).collect(),
-        ),
-        crate::preserves_rail::sequence(content_digest_values(&sources)),
+    let value = crate::codec::record("ast-grep-rule-bundle-v1", vec![
+        crate::codec::string(&profile.id),
+        crate::codec::sequence(profile_metadata_lines(profile).iter().map(crate::codec::string).collect()),
+        crate::codec::sequence(content_digest_values(&sources)),
     ]);
-    crate::preserves_rail::canonical_hash(&value)
+    crate::codec::canonical_hash(&value)
 }
 
 /// Canonical identity of the exact scanned source inventory: every repository-relative path with
 /// the BLAKE3 digest of the bytes scanned there. Adding, removing, renaming, or editing any scanned
 /// file changes it.
-pub fn scan_scope_hash(scanned_sources: &[ContentSource<'_>]) -> crate::error::Result<String> {
+pub fn scan_scope_hash(scanned_sources: &[ContentSource<'_>]) -> crate::failures::Result<String> {
     // r[impl aspen.ast_grep_runtime_authority_audits.identity]
     // r[impl molten.evidence_gates.static_audit_content_bound_hashes]
     let sources = content_sources("scanned", scanned_sources)?;
-    let value = crate::preserves_rail::record("ast-grep-scan-scope-v1", vec![crate::preserves_rail::sequence(
-        content_digest_values(&sources),
-    )]);
-    crate::preserves_rail::canonical_hash(&value)
+    let value =
+        crate::codec::record("ast-grep-scan-scope-v1", vec![crate::codec::sequence(content_digest_values(&sources))]);
+    crate::codec::canonical_hash(&value)
 }
 
 fn profile_metadata_lines(profile: &AuditProfile) -> Vec<String> {
@@ -104,7 +101,7 @@ fn profile_metadata_lines(profile: &AuditProfile) -> Vec<String> {
 fn content_sources<'a>(
     label: &str,
     sources: &[ContentSource<'a>],
-) -> crate::error::Result<std::collections::BTreeMap<&'a str, ContentSource<'a>>> {
+) -> crate::failures::Result<std::collections::BTreeMap<&'a str, ContentSource<'a>>> {
     if sources.is_empty() {
         return Err(malformed_observation(format!("no {label} sources were supplied")));
     }
@@ -128,9 +125,9 @@ fn content_digest_values(sources: &std::collections::BTreeMap<&str, ContentSourc
     sources
         .iter()
         .map(|(path, source)| {
-            crate::preserves_rail::record("file", vec![
-                crate::preserves_rail::string(path),
-                crate::preserves_rail::string(crate::preserves_rail::content_ref_from_bytes(source.bytes)),
+            crate::codec::record("file", vec![
+                crate::codec::string(path),
+                crate::codec::string(crate::codec::content_ref_from_bytes(source.bytes)),
             ])
         })
         .collect()
@@ -142,6 +139,6 @@ pub(super) fn is_repository_relative_path(path: &str) -> bool {
         && path.split('/').all(|component| !component.is_empty() && component != "." && component != "..")
 }
 
-fn malformed_observation(message: String) -> crate::error::Failure {
-    crate::error::Failure::classified(crate::error::FailureClass::MalformedObservation, message)
+fn malformed_observation(message: String) -> crate::failures::Failure {
+    crate::failures::Failure::classified(crate::failures::FailureClass::MalformedObservation, message)
 }

@@ -6,8 +6,8 @@ pub(super) struct ServiceStepInput<'a> {
 }
 
 pub(super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
-    let service_suite = crate::service_runtime::two_service_suite_value()?;
-    let service_run = crate::service_runtime::run_suite_value(&service_suite)?;
+    let service_suite = crate::worker_core::two_service_suite_value()?;
+    let service_run = crate::worker_core::run_suite_value(&service_suite)?;
     let service_decision = if service_run.lifecycle_receipts.iter().all(service_lifecycle_pass) {
         "pass"
     } else {
@@ -15,7 +15,7 @@ pub(super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
     };
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "start-service",
-        request_ref: Some(&crate::preserves_rail::canonical_hash(&service_suite)?),
+        request_ref: Some(&crate::codec::canonical_hash(&service_suite)?),
         receipt_ref: Some(&service_run.report_ref),
         result_ref: Some(&service_run.report_ref),
         decision: service_decision,
@@ -24,7 +24,7 @@ pub(super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
         artifact_refs: &service_run
             .readiness_assertions
             .iter()
-            .map(crate::preserves_rail::canonical_hash)
+            .map(crate::codec::canonical_hash)
             .collect::<Result<Vec<_>>>()?,
         diagnostics: &[],
         state_root_ref: input.state_root_ref,
@@ -40,14 +40,14 @@ pub(super) struct RemoteStepInput<'a> {
 }
 
 pub(super) struct RemoteStep {
-    pub(super) run: crate::remote_dataspace::TwoPeerHarness,
+    pub(super) run: crate::meshspace::TwoPeerHarness,
     pub(super) gate_ref: String,
 }
 
 pub(super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result<RemoteStep> {
-    let remote = crate::remote_dataspace::two_peer_service_ready_harness(
+    let remote = crate::meshspace::two_peer_service_ready_harness(
         &input.state_root.join("remote-dataspace"),
-        crate::remote_dataspace::DeliveryEvidence {
+        crate::meshspace::DeliveryEvidence {
             peer_bootstrap_refs: vec![dogfood_ref("remote-peer-bootstrap")?],
             capability_refs: vec![dogfood_ref("remote-capability")?],
             policy_refs: input.policy_refs.to_vec(),
@@ -55,7 +55,7 @@ pub(super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result<RemoteSte
             authority_refs: vec![dogfood_ref("remote-authority")?],
         },
     )?;
-    let gate_ref = crate::preserves_rail::canonical_hash(&remote.receipt_value)?;
+    let gate_ref = crate::codec::canonical_hash(&remote.receipt_value)?;
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "publish-remote-assertion",
         request_ref: Some(&remote.delivery_log.log_ref),
@@ -110,20 +110,20 @@ pub(super) struct CatalogStepInput<'a> {
     pub(super) ledger_root: &'a Path,
     pub(super) registry_root: &'a Path,
     pub(super) state_root_ref: &'a str,
-    pub(super) installed: &'a crate::artifacts::ArtifactInstall,
+    pub(super) installed: &'a crate::objects::ArtifactInstall,
     pub(super) remote_gate_value: &'a IoValue,
     pub(super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
 pub(super) fn record_catalog_step(input: CatalogStepInput<'_>) -> Result<String> {
-    crate::ledger::import_artifact(input.ledger_root, &input.installed.artifact.value)?;
-    crate::ledger::import_artifact(input.ledger_root, input.remote_gate_value)?;
+    crate::journal::import_artifact(input.ledger_root, &input.installed.artifact.value)?;
+    crate::journal::import_artifact(input.ledger_root, input.remote_gate_value)?;
     let mcp_request =
-        crate::catalog_mcp::mcp_request_value("catalog.list", vec![crate::preserves_rail::record("kind", vec![
-            crate::preserves_rail::string("operator-artifact"),
+        crate::inventory_api::mcp_request_value("catalog.list", vec![crate::codec::record("kind", vec![
+            crate::codec::string("operator-artifact"),
         ])])?;
-    let mcp_call = crate::catalog_mcp::call(input.registry_root, Some(input.ledger_root), &mcp_request)?;
-    let mcp_receipt_ref = crate::preserves_rail::canonical_hash(&mcp_call.receipt_value)?;
+    let mcp_call = crate::inventory_api::call(input.registry_root, Some(input.ledger_root), &mcp_request)?;
+    let mcp_receipt_ref = crate::codec::canonical_hash(&mcp_call.receipt_value)?;
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "query-catalog-mcp",
         request_ref: Some(&mcp_call.request.request_ref),

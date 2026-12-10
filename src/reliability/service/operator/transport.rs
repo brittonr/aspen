@@ -6,7 +6,7 @@ const OWNER_ONLY: u32 = 0o600;
 // r[impl molten.testing.live_reliability_transport_key]
 /// Installs `secret` as the node-owned transport key. Never replaces an installed key, and refuses
 /// a key whose public half is the operator, probe or client signing key.
-pub fn install_transport_key(root: &crate::node_state::DirectoryRoot, secret: [u8; 32]) -> crate::error::Result<()> {
+pub fn install_transport_key(root: &crate::node_state::DirectoryRoot, secret: [u8; 32]) -> crate::failures::Result<()> {
     let authorization = super::access::Authorization::load(root)?;
     let configuration: super::decoder::Configuration =
         serde_json::from_value(authorization.grant().configuration().clone())
@@ -27,6 +27,6 @@ pub fn install_transport_key(root: &crate::node_state::DirectoryRoot, secret: [u
     secrets.write_restricted(&path, &bytes, OWNER_ONLY)
 }
 
-fn denied(message: impl Into<String>) -> crate::error::Failure {
-    crate::error::Failure::invalid_harness(message)
+fn denied(message: impl Into<String>) -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness(message)
 }

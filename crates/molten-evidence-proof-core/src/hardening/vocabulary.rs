@@ -1,6 +1,6 @@
 //! The reviewed hardening vocabularies and the shared field validators.
 
-use crate::error::*;
+use crate::denial::*;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;

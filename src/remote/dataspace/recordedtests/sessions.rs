@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn init(root: &Path, node_id: &str) -> crate::node_state::DirectoryRoot {
-    crate::node_daemon::init_local(&crate::node_daemon::InitInput {
+    crate::daemon_core::init_local(&crate::daemon_core::InitInput {
         state_root: root,
         node_id,
     })
@@ -143,7 +143,7 @@ fn sender_build_uses_committed_assertions_retractions_and_generation() {
             .messages
             .iter()
             .any(|message| message.to == "node:recorded-receiver:inbox"
-                && message.body == crate::runtime::runtime_value(&delivered.envelope.payload).expect("payload"))
+                && message.body == crate::engine::runtime_value(&delivered.envelope.payload).expect("payload"))
     );
     store
         .commit("node:recorded-sender", "recorded-services", admitted.generation, Operation::Retract, &payload)

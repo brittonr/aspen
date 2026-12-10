@@ -5,24 +5,24 @@ mod parity;
 use super::*;
 
 fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 fn render(value: &molten_preserves_core::model::PackedValue) -> String {
-    let value = crate::preserves_rail::iovalue_from_packed(value).expect("record iovalue");
-    crate::preserves_rail::to_text(&value).expect("render record")
+    let value = crate::codec::iovalue_from_packed(value).expect("record iovalue");
+    crate::codec::to_text(&value).expect("render record")
 }
 
-fn ready_step(actor: &str) -> crate::runtime::RuntimeStep {
-    crate::runtime::RuntimeStep::Assert {
+fn ready_step(actor: &str) -> crate::engine::RuntimeStep {
+    crate::engine::RuntimeStep::Assert {
         actor: actor.to_owned(),
-        value: crate::runtime::RuntimeValue::string("service.ready"),
+        value: crate::engine::RuntimeValue::string("service.ready"),
     }
 }
 
 #[test]
 fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
-    let state = crate::runtime::RuntimeState::new(1);
+    let state = crate::engine::RuntimeState::new(1);
     let step = ready_step("actor-1");
     let before = state.snapshot();
     let turn = state.begin_turn(&step);
@@ -48,21 +48,21 @@ fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
 
     assert_eq!(receipt.decision, "pass");
     assert_eq!(before, after);
-    assert!(matches!(events.as_slice(), [crate::runtime::RuntimeEvent::TurnRolledBack { .. }]));
+    assert!(matches!(events.as_slice(), [crate::engine::RuntimeEvent::TurnRolledBack { .. }]));
     assert!(rendered.contains("lifecycle-turn-failure-v1"));
     assert!(rendered.contains("runtime-turn-action-assert-v1"));
 }
 
 #[test]
 fn scope_cleanup_retracts_owned_assertions_subscriptions_and_messages() {
-    let mut state = crate::runtime::RuntimeState::new(1);
-    let ready = crate::runtime::RuntimeValue::string("service.ready");
-    state.apply_step(&crate::runtime::RuntimeStep::Observe {
+    let mut state = crate::engine::RuntimeState::new(1);
+    let ready = crate::engine::RuntimeValue::string("service.ready");
+    state.apply_step(&crate::engine::RuntimeStep::Observe {
         actor: "actor-1".to_owned(),
         pattern: ready.clone(),
     });
     state.apply_step(&ready_step("actor-1"));
-    state.apply_step(&crate::runtime::RuntimeStep::Send {
+    state.apply_step(&crate::engine::RuntimeStep::Send {
         from: "actor-1".to_owned(),
         to: "actor-2".to_owned(),
         body: ready,
@@ -98,8 +98,8 @@ fn scope_cleanup_retracts_owned_assertions_subscriptions_and_messages() {
 
 #[test]
 fn failed_turn_discloses_one_shot_effects() {
-    let state = crate::runtime::RuntimeState::new(1);
-    let step = crate::runtime::RuntimeStep::Clock {
+    let state = crate::engine::RuntimeState::new(1);
+    let step = crate::engine::RuntimeStep::Clock {
         actor: "actor-1".to_owned(),
     };
     let before = state.snapshot();
@@ -177,15 +177,15 @@ fn service_lifecycle_states_are_dataspace_assertions() {
     let evidence_ref = content_ref_from_bytes(b"readiness-evidence");
     let assertion = service_lifecycle_assertion("service:frontend", ServiceAssertionKind::Ready, None, &[evidence_ref])
         .expect("service assertion");
-    let mut state = crate::runtime::RuntimeState::new(1);
-    state.apply_step(&crate::runtime::RuntimeStep::Assert {
+    let mut state = crate::engine::RuntimeState::new(1);
+    state.apply_step(&crate::engine::RuntimeStep::Assert {
         actor: "service:frontend".to_owned(),
         value: assertion.clone(),
     });
 
     assert_eq!(state.snapshot().assertions.len(), 1);
     assert!(
-        crate::preserves_rail::to_text(&crate::runtime::runtime_value_iovalue(&assertion).expect("assertion iovalue"))
+        crate::codec::to_text(&crate::engine::runtime_value_iovalue(&assertion).expect("assertion iovalue"))
             .expect("render assertion")
             .contains("lifecycle-service-assertion-v1")
     );

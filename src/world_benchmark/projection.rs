@@ -1,8 +1,8 @@
 use molten_core::world_benchmark::*;
 use serde::Deserialize;
 
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

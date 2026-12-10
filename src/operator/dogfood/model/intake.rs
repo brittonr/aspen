@@ -52,21 +52,19 @@ pub fn verify_nix_dogfood_evidence(input: &NixDogfoodVerifyInput<'_>) -> Result<
         diagnostics.push_limited_value(diagnostic, MAX_OPERATOR_DIAGNOSTICS, "Nix dogfood verify diagnostics")?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let value = crate::preserves_rail::record("nix-dogfood-release-verify-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(decision)]),
-        crate::preserves_rail::record("evidence", vec![crate::preserves_rail::string(&evidence.evidence_ref)]),
-        crate::preserves_rail::record("output-path", vec![
-            crate::preserves_rail::string(observed.output_path.as_str()),
-            crate::preserves_rail::string(&observed.output_path_ref),
+    let value = crate::codec::record("nix-dogfood-release-verify-receipt-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA),
+        crate::codec::record("decision", vec![crate::codec::string(decision)]),
+        crate::codec::record("evidence", vec![crate::codec::string(&evidence.evidence_ref)]),
+        crate::codec::record("output-path", vec![
+            crate::codec::string(observed.output_path.as_str()),
+            crate::codec::string(&observed.output_path_ref),
         ]),
-        crate::preserves_rail::record("report", vec![crate::preserves_rail::string(&observed.report_ref)]),
-        crate::preserves_rail::record("release-gate", vec![crate::preserves_rail::string(&observed.release_gate_ref)]),
-        crate::preserves_rail::record("replay-verify", vec![crate::preserves_rail::string(
-            &observed.replay_verify_ref,
-        )]),
-        crate::preserves_rail::record("replay-index", vec![crate::preserves_rail::string(&observed.replay_index_ref)]),
-        crate::preserves_rail::record("diagnostics", vec![strings_sequence(&diagnostics)]),
+        crate::codec::record("report", vec![crate::codec::string(&observed.report_ref)]),
+        crate::codec::record("release-gate", vec![crate::codec::string(&observed.release_gate_ref)]),
+        crate::codec::record("replay-verify", vec![crate::codec::string(&observed.replay_verify_ref)]),
+        crate::codec::record("replay-index", vec![crate::codec::string(&observed.replay_index_ref)]),
+        crate::codec::record("diagnostics", vec![strings_sequence(&diagnostics)]),
         checks_value_from_pairs(&[
             ("dogfood-report-pass", status(is_output_observed)),
             ("release-gate-ref-bound", status(evidence.release_gate_ref == observed.release_gate_ref)),
@@ -86,12 +84,8 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
     let fields = value
         .collect_simple_record("nix-dogfood-release-verify-receipt-v1", Some(10))
         .ok_or_else(|| MoltenError::invalid_harness("expected <nix-dogfood-release-verify-receipt-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA,
-        "Nix dogfood verify receipt",
-    )?;
-    let output_path = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    require_schema(&fields[0], crate::codec::OPERATOR_NIX_DOGFOOD_VERIFY_RECEIPT_SCHEMA, "Nix dogfood verify receipt")?;
+    let output_path = crate::codec::value_to_iovalue(&fields[3]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
     let checks = parse_checks(&fields[9])?;
     require_check(&checks, "replay-verify-ref-bound", "Nix dogfood verify receipt")?;
@@ -100,7 +94,7 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
     require_check(&checks, "release-evidence-only", "Nix dogfood verify receipt")?;
     require_check(&checks, "no-text-oracle", "Nix dogfood verify receipt")?;
     Ok(NixDogfoodVerifyReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision: record_string(&fields[1], "decision")?,
         evidence_ref: record_ref(&fields[2], "evidence")?,
         output_path_ref: required_ref(&output_fields[1], "Nix dogfood verify output path ref")?,
@@ -116,28 +110,28 @@ pub fn parse_nix_dogfood_verify_receipt(value: &IoValue) -> Result<NixDogfoodVer
 
 pub fn release_evidence_bundle_value(input: &ReleaseEvidenceBundleInput<'_>) -> Result<IoValue> {
     let observed = observe_release_bundle_output(input.output_path)?;
-    Ok(crate::preserves_rail::record("release-evidence-bundle-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA),
-        crate::preserves_rail::record("output-path", vec![
-            crate::preserves_rail::string(observed.output_path.as_str()),
-            crate::preserves_rail::string(&observed.output_path_ref),
+    Ok(crate::codec::record("release-evidence-bundle-v1", vec![
+        crate::codec::string(crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA),
+        crate::codec::record("output-path", vec![
+            crate::codec::string(observed.output_path.as_str()),
+            crate::codec::string(&observed.output_path_ref),
         ]),
-        crate::preserves_rail::record("members", vec![file_refs_sequence(&observed.member_refs)]),
-        crate::preserves_rail::record("dogfood", vec![
-            crate::preserves_rail::string(&observed.report_ref),
-            crate::preserves_rail::string(&observed.release_gate_ref),
+        crate::codec::record("members", vec![file_refs_sequence(&observed.member_refs)]),
+        crate::codec::record("dogfood", vec![
+            crate::codec::string(&observed.report_ref),
+            crate::codec::string(&observed.release_gate_ref),
         ]),
-        crate::preserves_rail::record("replay", vec![
-            crate::preserves_rail::string(&observed.replay_verify_ref),
-            crate::preserves_rail::string(&observed.replay_index_ref),
+        crate::codec::record("replay", vec![
+            crate::codec::string(&observed.replay_verify_ref),
+            crate::codec::string(&observed.replay_index_ref),
         ]),
-        crate::preserves_rail::record("nix", vec![
-            crate::preserves_rail::string(&observed.nix_evidence_ref),
-            crate::preserves_rail::string(&observed.nix_verify_ref),
+        crate::codec::record("nix", vec![
+            crate::codec::string(&observed.nix_evidence_ref),
+            crate::codec::string(&observed.nix_verify_ref),
         ]),
-        crate::preserves_rail::record("nextest", vec![
-            crate::preserves_rail::string(&observed.nextest_marker_ref),
-            crate::preserves_rail::string(observed.nextest_check_path.as_str()),
+        crate::codec::record("nextest", vec![
+            crate::codec::string(&observed.nextest_marker_ref),
+            crate::codec::string(observed.nextest_check_path.as_str()),
         ]),
         checks_value_from_pairs(&[
             ("dogfood-report-pass", "pass"),
@@ -155,27 +149,21 @@ pub fn release_evidence_bundle_value(input: &ReleaseEvidenceBundleInput<'_>) -> 
 }
 
 pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceBundle> {
-    let schema_validation = crate::preserves_rail::validate_boundary_schema(
-        value,
-        &crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_BOUNDARY_SCHEMA,
-    )?;
+    let schema_validation =
+        crate::codec::validate_boundary_schema(value, &crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_BOUNDARY_SCHEMA)?;
     let fields = value
         .collect_simple_record("release-evidence-bundle-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <release-evidence-bundle-v1 ...>"))?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA,
-        "release evidence bundle",
-    )?;
-    let output_path = crate::preserves_rail::value_to_iovalue(&fields[1]);
+    require_schema(&fields[0], crate::codec::OPERATOR_RELEASE_EVIDENCE_BUNDLE_SCHEMA, "release evidence bundle")?;
+    let output_path = crate::codec::value_to_iovalue(&fields[1]);
     let output_fields = simple_record(&output_path, "output-path", 2)?;
-    let dogfood = crate::preserves_rail::value_to_iovalue(&fields[3]);
+    let dogfood = crate::codec::value_to_iovalue(&fields[3]);
     let dogfood_fields = simple_record(&dogfood, "dogfood", 2)?;
-    let replay = crate::preserves_rail::value_to_iovalue(&fields[4]);
+    let replay = crate::codec::value_to_iovalue(&fields[4]);
     let replay_fields = simple_record(&replay, "replay", 2)?;
-    let nix = crate::preserves_rail::value_to_iovalue(&fields[5]);
+    let nix = crate::codec::value_to_iovalue(&fields[5]);
     let nix_fields = simple_record(&nix, "nix", 2)?;
-    let nextest = crate::preserves_rail::value_to_iovalue(&fields[6]);
+    let nextest = crate::codec::value_to_iovalue(&fields[6]);
     let nextest_fields = simple_record(&nextest, "nextest", 2)?;
     let checks = parse_checks(&fields[7])?;
     require_check(&checks, "bundle-members-bound", "release evidence bundle")?;
@@ -185,7 +173,7 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
     require_check(&checks, "release-evidence-only", "release evidence bundle")?;
     require_check(&checks, "no-text-oracle", "release evidence bundle")?;
     Ok(ReleaseEvidenceBundle {
-        bundle_ref: crate::preserves_rail::canonical_hash(value)?,
+        bundle_ref: crate::codec::canonical_hash(value)?,
         schema_ref: schema_validation.schema_ref.into_string(),
         output_path: required_string(&output_fields[0], "release evidence output path")?,
         output_path_ref: required_ref(&output_fields[1], "release evidence output path ref")?,

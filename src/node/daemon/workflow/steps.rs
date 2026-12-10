@@ -3,7 +3,7 @@
 pub(super) fn apply_gate_check(
     input: &super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
     verified: &super::artifacts::ControlLiveWorkflowBundleVerify,
-) -> crate::error::Result<super::applying::Check> {
+) -> crate::failures::Result<super::applying::Check> {
     let mut diagnostics = Vec::new();
     let receipt_ref = match input.receipt_value {
         Some(value) => match super::manifests::parse_control_live_workflow_bundle_gate_receipt(value) {
@@ -29,7 +29,7 @@ pub(super) fn apply_gate_check(
                 Some(receipt.receipt_ref)
             }
             Err(error) => {
-                let receipt_ref = crate::preserves_rail::canonical_hash(value)?;
+                let receipt_ref = crate::codec::canonical_hash(value)?;
                 diagnostics.push(format!("node control live workflow bundle apply gate receipt parse failed: {error}"));
                 Some(receipt_ref)
             }
@@ -50,7 +50,7 @@ pub(super) fn apply_gate_check(
 pub(super) fn apply_import_step(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::error::Result<super::applying::ImportStep> {
+) -> crate::failures::Result<super::applying::ImportStep> {
     let import_input = super::applying::live_workflow_bundle_import_input_from_apply(input);
     let imported = super::intake::import_control_live_workflow_bundle_with_root(state_root, &import_input)?;
     if imported.decision == "pass" {
@@ -71,7 +71,7 @@ pub(super) fn apply_import_step(
 pub(super) async fn apply_transfer_step(
     state_root: &crate::node_state::DirectoryRoot,
     input: &super::bundling::ControlLiveWorkflowBundleApplyInput<'_>,
-) -> crate::error::Result<super::applying::TransferStep> {
+) -> crate::failures::Result<super::applying::TransferStep> {
     let Some(request_value) = input.request_value else {
         return Ok(super::applying::TransferStep::default());
     };
@@ -143,7 +143,7 @@ pub(super) async fn apply_transfer_step(
 pub(super) fn finish_apply(
     state_root: &crate::node_state::DirectoryRoot,
     input: super::applying::FinishInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleApply> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleApply> {
     let decision = if input.diagnostics.is_empty() { "pass" } else { "deny" };
     let mode = if input.input.should_send {
         "send"
@@ -172,7 +172,7 @@ pub(super) fn finish_apply(
             diagnostics: &input.diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::import_artifact(state_root, &receipt_value)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleApply {
         bundle_ref: input.verified.bundle_ref,

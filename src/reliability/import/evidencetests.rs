@@ -17,7 +17,7 @@ fn complete_valid_run_has_canonical_external_receipt_without_authority() {
     let (expected, evidence) = support::fixture();
     let receipt = super::import(&expected, &evidence).expect("complete run");
     assert_eq!(receipt.status, "bounded-valid");
-    assert_eq!(receipt.receipt_ref, crate::preserves_rail::canonical_hash(&receipt.value).expect("canonical ref"));
+    assert_eq!(receipt.receipt_ref, crate::codec::canonical_hash(&receipt.value).expect("canonical ref"));
     assert_eq!(
         crate::live_reliability::comparison::admit_claim("release"),
         Err(crate::live_reliability::comparison::Issue::Claim)
@@ -30,17 +30,17 @@ fn receipt_storage_refuses_substituted_identity_and_preserves_canonical_bytes() 
     let (expected, evidence) = support::fixture();
     let receipt = super::import(&expected, &evidence).expect("admitted fixture receipt");
     let workspace = crate::test_support::process_workspace("live-evidence-ledger").expect("owned workspace");
-    let root = crate::ledger::open_capability_ledger_root(workspace.as_ref()).expect("open test ledger");
+    let root = crate::journal::open_capability_ledger_root(workspace.as_ref()).expect("open test ledger");
     let mut substituted = receipt.clone();
     substituted.receipt_ref = support::reference("different-receipt");
     assert!(super::persist(&root, &substituted).is_err());
-    assert!(crate::ledger::read_artifact_with_root(&root, &receipt.receipt_ref).is_err());
-    assert!(crate::ledger::read_artifact_with_root(&root, &substituted.receipt_ref).is_err());
+    assert!(crate::journal::read_artifact_with_root(&root, &receipt.receipt_ref).is_err());
+    assert!(crate::journal::read_artifact_with_root(&root, &substituted.receipt_ref).is_err());
 
     let imported = super::persist(&root, &receipt).expect("persist admitted fixture");
     assert_eq!(imported.artifact_ref, receipt.receipt_ref);
     let recovered =
-        crate::ledger::read_artifact(workspace.as_ref(), &imported.artifact_ref).expect("reopen the receipt");
+        crate::journal::read_artifact(workspace.as_ref(), &imported.artifact_ref).expect("reopen the receipt");
     assert_eq!(recovered, receipt.value);
 }
 

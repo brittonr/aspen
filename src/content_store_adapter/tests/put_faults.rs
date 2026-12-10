@@ -107,28 +107,26 @@ fn retain_put_fault_receipt(
     let command_artifact = bind_command(simulation_profile, manifest, command, 0, 0).expect("canonical command");
     let mut rows = Vec::with_capacity(scenarios.len());
     for (fault, execution) in scenarios {
-        let fixture_command = crate::preserves_rail::record("simulated-put-fixture-command-v1", vec![
-            crate::preserves_rail::string(fault),
+        let fixture_command = crate::codec::record("simulated-put-fixture-command-v1", vec![
+            crate::codec::string(fault),
             command_artifact.value.clone(),
-            crate::preserves_rail::u64_value(1),
+            crate::codec::u64_value(1),
         ]);
-        rows.push(crate::preserves_rail::record("fault-outcome", vec![
-            crate::preserves_rail::string(fault),
-            crate::preserves_rail::string(
-                crate::preserves_rail::canonical_hash(&fixture_command).expect("fixture digest"),
-            ),
-            crate::preserves_rail::string(execution.state.artifact.terminal.as_str()),
-            crate::preserves_rail::string(&execution.state.artifact_ref),
-            crate::preserves_rail::sequence(
-                execution.events.iter().map(|event| crate::preserves_rail::string(&event.artifact_ref)).collect(),
+        rows.push(crate::codec::record("fault-outcome", vec![
+            crate::codec::string(fault),
+            crate::codec::string(crate::codec::canonical_hash(&fixture_command).expect("fixture digest")),
+            crate::codec::string(execution.state.artifact.terminal.as_str()),
+            crate::codec::string(&execution.state.artifact_ref),
+            crate::codec::sequence(
+                execution.events.iter().map(|event| crate::codec::string(&event.artifact_ref)).collect(),
             ),
         ]));
     }
-    let receipt = crate::preserves_rail::record("content-store-put-fault-receipt-v1", vec![
-        crate::preserves_rail::string(&simulation_profile.profile_ref),
-        crate::preserves_rail::string(&manifest.manifest_ref),
-        crate::preserves_rail::sequence(rows),
-        crate::preserves_rail::string("simulation-only-no-live-s3-or-performance-claim"),
+    let receipt = crate::codec::record("content-store-put-fault-receipt-v1", vec![
+        crate::codec::string(&simulation_profile.profile_ref),
+        crate::codec::string(&manifest.manifest_ref),
+        crate::codec::sequence(rows),
+        crate::codec::string("simulation-only-no-live-s3-or-performance-claim"),
     ]);
     if let Ok(root) = std::env::var("MOLTEN_CONTENT_RECEIPT_DIR") {
         let namespace = crate::node_state::Scope::open_existing(
@@ -139,9 +137,9 @@ fn retain_put_fault_receipt(
         namespace
             .write(
                 &crate::node_state::RelativePath::parse("put-faults.preserves").expect("receipt locator"),
-                &crate::preserves_rail::canonical_bytes(&receipt).expect("canonical receipt"),
+                &crate::codec::canonical_bytes(&receipt).expect("canonical receipt"),
             )
             .expect("persist actual receipt");
-        println!("put-faults receipt {}", crate::preserves_rail::canonical_hash(&receipt).expect("receipt digest"));
+        println!("put-faults receipt {}", crate::codec::canonical_hash(&receipt).expect("receipt digest"));
     }
 }

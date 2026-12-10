@@ -124,7 +124,7 @@ pub fn structural_fingerprint(shape: &IoValue) -> Result<(IoValue, String, Strin
     let normalized = normalize_shape(shape)?;
     let normalized_shape_ref = canonical_hash(&normalized)?;
     let fingerprint = canonical_hash(&record("schema-structural-fingerprint-v1", vec![
-        string(crate::preserves_rail::SCHEMA_STRUCTURAL_FINGERPRINT_SCHEMA),
+        string(crate::codec::SCHEMA_STRUCTURAL_FINGERPRINT_SCHEMA),
         normalized.clone(),
     ]))?;
     Ok((normalized, normalized_shape_ref, fingerprint))
@@ -147,7 +147,7 @@ pub fn identity_value(input: &IdentityInput) -> Result<IoValue> {
     }
     let (normalized_shape, normalized_shape_ref, fingerprint) = structural_fingerprint(&input.shape)?;
     Ok(record("schema-identity-v1", vec![
-        string(crate::preserves_rail::SCHEMA_IDENTITY_SCHEMA),
+        string(crate::codec::SCHEMA_IDENTITY_SCHEMA),
         record("mode", vec![string(&input.mode)]),
         record("schema", vec![string(&input.schema_ref)]),
         record("shape", vec![string(&normalized_shape_ref), string(&fingerprint), normalized_shape]),
@@ -168,7 +168,7 @@ pub fn parse_identity(value: &IoValue) -> Result<Identity> {
     let fields = value
         .collect_simple_record("schema-identity-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-identity-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::SCHEMA_IDENTITY_SCHEMA, "schema identity")?;
+    require_schema(&fields[0], crate::codec::SCHEMA_IDENTITY_SCHEMA, "schema identity")?;
     let mode = record_string(&fields[1], "mode")?;
     validate_mode(&mode)?;
     let shape_record = value_to_iovalue(&fields[3]);
@@ -210,7 +210,7 @@ pub fn alias_value(input: &AliasInput) -> Result<IoValue> {
     validate_refs(&input.policy_refs, "schema alias policy ref")?;
     validate_refs(&input.evidence_refs, "schema alias evidence ref")?;
     Ok(record("schema-alias-v1", vec![
-        string(crate::preserves_rail::SCHEMA_ALIAS_SCHEMA),
+        string(crate::codec::SCHEMA_ALIAS_SCHEMA),
         record("from", vec![string(&input.from_schema_ref)]),
         record("to", vec![string(&input.to_schema_ref)]),
         record("scope", vec![string(&input.scope)]),
@@ -224,7 +224,7 @@ pub fn parse_alias(value: &IoValue) -> Result<Alias> {
     let fields = value
         .collect_simple_record("schema-alias-v1", Some(7))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-alias-v1 ...>"))?;
-    require_schema(&fields[0], crate::preserves_rail::SCHEMA_ALIAS_SCHEMA, "schema alias")?;
+    require_schema(&fields[0], crate::codec::SCHEMA_ALIAS_SCHEMA, "schema alias")?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "alias-is-not-name", "schema alias")?;
     let scope = record_string(&fields[3], "scope")?;
@@ -248,7 +248,7 @@ pub fn compatibility_decision_value(input: &CompatibilityInput) -> Result<IoValu
     }
     let decision = compatibility_decision(input)?;
     Ok(record("schema-compatibility-v1", vec![
-        string(crate::preserves_rail::SCHEMA_COMPATIBILITY_SCHEMA),
+        string(crate::codec::SCHEMA_COMPATIBILITY_SCHEMA),
         record("decision", vec![string(&decision)]),
         compatibility_identity_record("expected", &input.expected),
         compatibility_identity_record("actual", &input.actual),

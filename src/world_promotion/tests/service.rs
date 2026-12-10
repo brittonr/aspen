@@ -5,10 +5,10 @@ use molten_core::world_promotion::*;
 use super::super::*;
 use super::grants::*;
 use super::support::*;
-use crate::deterministic_replay::ConsumedEffect;
-use crate::deterministic_replay::EffectLogEntry;
-use crate::deterministic_replay::EffectLogValidationInput;
-use crate::deterministic_replay::validate_effect_log;
+use crate::playback::ConsumedEffect;
+use crate::playback::EffectLogEntry;
+use crate::playback::EffectLogValidationInput;
+use crate::playback::validate_effect_log;
 use crate::world_head::WorldHeadStatePort;
 
 mod atomic;

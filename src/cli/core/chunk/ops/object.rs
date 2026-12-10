@@ -11,9 +11,9 @@ pub(super) fn put(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("put");
     };
     let bytes = super::read_bytes(&input)?;
-    let put = molten::chunk_store::put_bytes(&store, &kind, &bytes, chunk_size)?;
+    let put = molten::blocks::put_bytes(&store, &kind, &bytes, chunk_size)?;
     if let Some(path) = manifest_out.as_ref() {
-        super::super::io::write_file(path, &molten::preserves_rail::to_text(&put.manifest_value)?)?;
+        super::super::io::write_file(path, &molten::codec::to_text(&put.manifest_value)?)?;
     }
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &put.receipt_value)?;
     println!(
@@ -35,7 +35,7 @@ pub(super) fn verify(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("verify");
     };
-    let verified = molten::chunk_store::verify_manifest(&store, &manifest_ref)?;
+    let verified = molten::blocks::verify_manifest(&store, &manifest_ref)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &verified.receipt_value)?;
     println!(
         "chunk verify ok manifest={} chunks={} bytes={}",
@@ -56,7 +56,7 @@ pub(super) fn read(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("read");
     };
-    let read = molten::chunk_store::read_object(&store, &manifest_ref)?;
+    let read = molten::blocks::read_object(&store, &manifest_ref)?;
     super::write_bytes(&out, &read.bytes)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!("chunk read ok manifest={} bytes={} out={}", read.manifest_ref, read.bytes.len(), out.display());
@@ -75,7 +75,7 @@ pub(super) fn range(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("range");
     };
-    let read = molten::chunk_store::range_read(&store, &manifest_ref, offset, length)?;
+    let read = molten::blocks::range_read(&store, &manifest_ref, offset, length)?;
     super::write_bytes(&out, &read.bytes)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!(
@@ -98,7 +98,7 @@ pub(super) fn sync(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("sync");
     };
-    let sync = molten::chunk_store::sync_missing_chunks(&from, &store, &manifest_ref)?;
+    let sync = molten::blocks::sync_missing_chunks(&from, &store, &manifest_ref)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &sync.receipt_value)?;
     println!(
         "chunk sync ok manifest={} missing_before={} fetched={}",
@@ -120,7 +120,7 @@ pub(super) fn iroh_publish(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("iroh publish");
     };
-    let published = molten::chunk_store::publish_iroh_blobs(&store, &iroh_store, &manifest_ref, &node)?;
+    let published = molten::blocks::publish_iroh_blobs(&store, &iroh_store, &manifest_ref, &node)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &published.receipt_value)?;
     println!(
         "chunk iroh-publish ok manifest={} chunks={} ticket={} iroh_store={}",
@@ -145,7 +145,7 @@ pub(super) fn iroh_fetch(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("iroh fetch");
     };
     let fetched =
-        molten::chunk_store::fetch_iroh_blobs(&iroh_store, &store, &ticket, expected_manifest_ref.as_deref(), &peer)?;
+        molten::blocks::fetch_iroh_blobs(&iroh_store, &store, &ticket, expected_manifest_ref.as_deref(), &peer)?;
     super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &fetched.receipt_value)?;
     println!(
         "chunk iroh-fetch ok manifest={} missing_before={} fetched={} store={}",
@@ -169,7 +169,7 @@ pub(super) fn gc(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("gc");
     };
     let retention_evidence = retention.into_retention_evidence();
-    let gc = molten::chunk_store::gc(&store, molten::chunk_store::ChunkGcInput {
+    let gc = molten::blocks::gc(&store, molten::blocks::ChunkGcInput {
         dry_run,
         retention_evidence: &retention_evidence,
         apply_refs: &apply_refs,

@@ -14,7 +14,7 @@ use molten_preserves_core::schema::*;
 
 use super::codec::values::*;
 use super::*;
-use crate::service_records::*;
+use crate::roster::*;
 
 fn test_ref(label: &str) -> String {
     canonical_hash(&record("service-runtime-test-ref", vec![string(label)]))

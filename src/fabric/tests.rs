@@ -52,7 +52,7 @@ fn requirement() -> FabricPortRequirement {
 fn canonical_port_binding_is_stable_and_names_only_reviewed_profile() {
     let first = resolve_canonical_port_binding(&[descriptor()], &requirement()).expect("canonical compatible binding");
     let second = resolve_canonical_port_binding(&[descriptor()], &requirement()).expect("repeat canonical binding");
-    let text = crate::preserves_rail::to_text(&first.binding_value).expect("binding text");
+    let text = crate::codec::to_text(&first.binding_value).expect("binding text");
 
     assert_eq!(first.descriptor_ref, second.descriptor_ref);
     assert_eq!(first.registry_ref, second.registry_ref);
@@ -77,8 +77,8 @@ fn canonical_reports_bind_non_claims_and_reference_scope() {
         canonical_evidence_profile(&default_production_evidence_profile(LIMIT_REF)).expect("evidence artifact");
     let references =
         canonical_reference_matrix_suite(&default_reference_system_matrices()).expect("reference artifact");
-    let boundary_text = crate::preserves_rail::to_text(&boundary.value).expect("boundary text");
-    let reference_text = crate::preserves_rail::to_text(&references.value).expect("reference text");
+    let boundary_text = crate::codec::to_text(&boundary.value).expect("boundary text");
+    let reference_text = crate::codec::to_text(&references.value).expect("reference text");
 
     assert!(boundary.boundary_ref.starts_with("blake3:"));
     assert!(evidence.profile_ref.starts_with("blake3:"));

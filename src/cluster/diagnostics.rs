@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn lifecycle_run_diagnostics(input: &LifecycleRunInput) -> crate::error::Result<Vec<String>> {
+pub(super) fn lifecycle_run_diagnostics(input: &LifecycleRunInput) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = input.diagnostics.clone();
     collect_lifecycle_text_diagnostic("workflow-id", &input.workflow_id, &mut diagnostics)?;
     collect_lifecycle_ref_diagnostic("manifest", &input.manifest_ref, &mut diagnostics)?;
@@ -30,7 +30,7 @@ pub(super) fn lifecycle_run_diagnostics(input: &LifecycleRunInput) -> crate::err
 fn collect_ordered_lifecycle_nodes(
     node_ids: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<std::collections::BTreeSet<String>> {
+) -> crate::failures::Result<std::collections::BTreeSet<String>> {
     let mut seen = std::collections::BTreeSet::new();
     for node_id in node_ids {
         collect_lifecycle_text_diagnostic("node-id", node_id, diagnostics)?;
@@ -45,7 +45,7 @@ fn collect_summary_node_diagnostics(
     input: &LifecycleRunInput,
     ordered_nodes: &std::collections::BTreeSet<String>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<std::collections::BTreeSet<String>> {
+) -> crate::failures::Result<std::collections::BTreeSet<String>> {
     let mut seen = std::collections::BTreeSet::new();
     let has_init = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_INIT);
     let has_start = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_START);
@@ -98,7 +98,7 @@ fn collect_summary_node_diagnostics(
 fn collect_summary_optional_ref_diagnostics(
     summary: &LifecycleNodeSummary,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     for (label, reference) in [
         ("identity", summary.identity_ref.as_deref()),
         ("startup", summary.startup_ref.as_deref()),
@@ -120,7 +120,7 @@ fn collect_required_optional_summary_ref(
     label: &str,
     reference: Option<&str>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if reference.is_none() {
         push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-missing-{label}:{}", summary.node_id))?;
     }
@@ -130,7 +130,7 @@ fn collect_required_optional_summary_ref(
 fn collect_phase_diagnostics(
     phase: &LifecyclePhaseObservation,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     collect_lifecycle_text_diagnostic("phase", &phase.phase, diagnostics)?;
     collect_lifecycle_decision_diagnostic(&phase.phase, &phase.decision, diagnostics)?;
     collect_lifecycle_ref_diagnostics("phase-receipt", &phase.receipt_refs, diagnostics)?;
@@ -143,7 +143,7 @@ fn collect_phase_diagnostics(
 fn collect_stop_order_diagnostics(
     input: &LifecycleRunInput,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let has_stop = lifecycle_has_phase(input, CLUSTER_LIFECYCLE_PHASE_STOP);
     for node_id in &input.stop_order {
         collect_lifecycle_text_diagnostic("stop-order-node", node_id, diagnostics)?;
@@ -191,7 +191,7 @@ fn collect_lifecycle_decision_diagnostic(
     phase: &str,
     decision: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     match decision {
         CLUSTER_LIFECYCLE_PASS
         | CLUSTER_LIFECYCLE_DENY
@@ -208,7 +208,7 @@ fn collect_lifecycle_text_diagnostic(
     label: &str,
     value: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if value.trim().is_empty() {
         push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-missing-{label}"))?;
     }
@@ -219,9 +219,9 @@ fn collect_lifecycle_ref_diagnostics(
     label: &str,
     refs: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if refs.len() > MAX_CLUSTER_LIFECYCLE_ITEMS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster lifecycle {label} ref count {} exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}",
             refs.len()
         )));
@@ -236,7 +236,7 @@ fn collect_lifecycle_optional_ref_diagnostic(
     label: &str,
     reference: Option<&str>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if let Some(reference) = reference {
         collect_lifecycle_ref_diagnostic(label, reference, diagnostics)?;
     }
@@ -247,8 +247,8 @@ fn collect_lifecycle_ref_diagnostic(
     label: &str,
     reference: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> crate::error::Result<()> {
-    if crate::preserves_rail::validate_content_ref(reference).is_err() {
+) -> crate::failures::Result<()> {
+    if crate::codec::validate_content_ref(reference).is_err() {
         push_lifecycle_diagnostic(diagnostics, format!("cluster-lifecycle-invalid-{label}-ref"))?;
     }
     Ok(())
@@ -258,7 +258,7 @@ fn push_lifecycle_if(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     condition: bool,
     diagnostic: &'static str,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if condition {
         push_lifecycle_diagnostic(diagnostics, diagnostic)?;
     }
@@ -268,9 +268,9 @@ fn push_lifecycle_if(
 fn push_lifecycle_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     diagnostic: impl Into<String>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if diagnostics.item_count() >= MAX_CLUSTER_LIFECYCLE_ITEMS {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "cluster lifecycle diagnostic count exceeds bound {MAX_CLUSTER_LIFECYCLE_ITEMS}"
         )));
     }

@@ -1,24 +1,24 @@
 //! The coordination runtime: committed state, its in-process control registry, applied operations,
 //! and the clock port that samples coordination time.
 
+use crate::chronology::CoordinationClockPort;
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-use crate::time::CoordinationClockPort;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoordinationApplyResult {
-    pub receipt: crate::receipt::CoordinationReceipt,
-    pub request: crate::request::CoordinationRequest,
+    pub receipt: crate::voucher::CoordinationReceipt,
+    pub request: crate::petition::CoordinationRequest,
     pub token: Option<crate::tokens::FencingToken>,
-    pub state_snapshot: crate::snapshot::CoordinationStateSnapshot,
-    pub assertions: Vec<crate::assertion::CoordinationStatusAssertion>,
+    pub state_snapshot: crate::capture::CoordinationStateSnapshot,
+    pub assertions: Vec<crate::projection::CoordinationStatusAssertion>,
     pub raft_commit_ref: Option<String>,
-    pub raft_read_receipt: Option<crate::registry::RaftReadReceipt>,
+    pub raft_read_receipt: Option<crate::roster::RaftReadReceipt>,
     pub evidence_values: Vec<molten_preserves_core::model::PackedValue>,
     /// The clock sample a committed mutation recorded; `None` for reads, denials, and replays.
     /// Replaying the committed requests with these samples reproduces the committed state.
-    pub time_sample: Option<crate::time::CoordinationTimeSample>,
+    pub time_sample: Option<crate::chronology::CoordinationTimeSample>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,11 +37,11 @@ pub struct CoordinationFixtureRun {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeError<E> {
     Clock(E),
-    Coordination(crate::error::CoordinationError),
+    Coordination(crate::denial::CoordinationError),
 }
 
-impl<E> From<crate::error::CoordinationError> for RuntimeError<E> {
-    fn from(error: crate::error::CoordinationError) -> Self {
+impl<E> From<crate::denial::CoordinationError> for RuntimeError<E> {
+    fn from(error: crate::denial::CoordinationError) -> Self {
         Self::Coordination(error)
     }
 }
@@ -55,12 +55,12 @@ impl<E> From<crate::error::CoordinationError> for RuntimeError<E> {
 #[derive(Debug)]
 pub struct CoordinationRuntime<C> {
     clock: C,
-    pub manifest: crate::manifest::CoordinationServiceManifest,
-    pub raft: crate::registry::ControlRegistryRuntime,
-    pub state: crate::state::CoordinationState,
+    pub manifest: crate::charter::CoordinationServiceManifest,
+    pub raft: crate::roster::ControlRegistryRuntime,
+    pub state: crate::committed::CoordinationState,
     pub applied_operations: alloc::collections::BTreeMap<String, CoordinationApplyResult>,
-    pub receipts: Vec<crate::receipt::CoordinationReceipt>,
-    pub assertions: Vec<crate::assertion::CoordinationStatusAssertion>,
+    pub receipts: Vec<crate::voucher::CoordinationReceipt>,
+    pub assertions: Vec<crate::projection::CoordinationStatusAssertion>,
     pub tokens: Vec<crate::tokens::FencingToken>,
     pub next_sequence: u64,
 }
@@ -74,8 +74,8 @@ impl<C: CoordinationClockPort> CoordinationRuntime<C> {
         control_group_manifest_value: &molten_preserves_core::model::PackedValue,
         clock: C,
         _admission: C::Admission,
-    ) -> crate::error::Result<Self> {
-        let manifest = crate::manifest::parse_coordination_service_manifest(manifest_value)?;
+    ) -> crate::denial::Result<Self> {
+        let manifest = crate::charter::parse_coordination_service_manifest(manifest_value)?;
         let control_group_ref = crate::values::canonical_hash(control_group_manifest_value);
         if manifest.control_group_ref != control_group_ref {
             return Err(invalid!(
@@ -83,16 +83,16 @@ impl<C: CoordinationClockPort> CoordinationRuntime<C> {
                 manifest.control_group_ref
             ));
         }
-        let raft = crate::registry::new_control_registry_model_runtime(control_group_manifest_value)?;
+        let raft = crate::roster::new_control_registry_model_runtime(control_group_manifest_value)?;
         let time_basis_ref = clock.time_basis_ref().to_owned();
         Ok(Self {
             clock,
             manifest,
             raft,
-            state: crate::state::CoordinationState {
+            state: crate::committed::CoordinationState {
                 next_fencing_token: 1,
                 time_basis_ref,
-                ..crate::state::CoordinationState::default()
+                ..crate::committed::CoordinationState::default()
             },
             applied_operations: alloc::collections::BTreeMap::new(),
             receipts: Vec::new(),
@@ -102,7 +102,7 @@ impl<C: CoordinationClockPort> CoordinationRuntime<C> {
         })
     }
 
-    pub(crate) fn sample_clock(&mut self) -> core::result::Result<crate::time::CoordinationTimeSample, C::Error> {
+    pub(crate) fn sample_clock(&mut self) -> core::result::Result<crate::chronology::CoordinationTimeSample, C::Error> {
         self.clock.sample()
     }
 }
@@ -125,11 +125,11 @@ impl<C> CoordinationRuntime<C> {
     }
 
     /// Advances the control-registry client sequence of the next proposal.
-    pub(crate) fn advance_sequence(&mut self) -> crate::error::Result<()> {
+    pub(crate) fn advance_sequence(&mut self) -> crate::denial::Result<()> {
         self.next_sequence = self
             .next_sequence
             .checked_add(1)
-            .ok_or(crate::error::CoordinationError::Denied("coordination raft sequence overflow"))?;
+            .ok_or(crate::denial::CoordinationError::Denied("coordination raft sequence overflow"))?;
         Ok(())
     }
 }

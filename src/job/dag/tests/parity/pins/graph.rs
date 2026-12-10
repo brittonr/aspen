@@ -9,58 +9,58 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ("selected.control_schema", "blake3:266d0adb0f492113b041d6eb4a98d09e1b245bc95e702324503340b9c2ce7211"),
     (
         "selected.signature.source-u64",
-        "blake3:31c16b566995952ec31dfcae31da9dd5e58cb5a7867bf055e3c19227e425be79",
+        "blake3:884a7adab03379ec9195e6fd8737b2c15f668ee4ae6f9efe2e31cf95f516f930",
     ),
     (
         "selected.signature.identity-u64",
-        "blake3:c97a151ce05ce133e36e2d2355a9b866759e39f2886b682e8f650cd7e89ef6b2",
+        "blake3:76870e3f1edfcb44ba6353c4f408e975039145902cef3597f50443c9b1ae1a88",
     ),
     (
         "selected.signature.concat-u64",
-        "blake3:ba202c0cf325ea4eafb1f8f5e063464f31367455c0399f069451742bcb89a63c",
+        "blake3:4b88b09cbec1202a633aed5451892fdaef4bc20bcf95989057461bd5f30024a9",
     ),
     (
         "selected.signature.partition-even-u64",
-        "blake3:ad90d6d911a3a04db27e50260883c457050321267832c5576f82e875a57c27d2",
+        "blake3:c6aacf2509bc97e50a63431fa766e86dffb632f68137b6c4af24061b5957870a",
     ),
     (
         "selected.signature.drop-u64",
-        "blake3:509bd78ce873fabd62fc5a45578ed20eef97389e311058f50ef5de8a71e07ef0",
+        "blake3:4a0301599e6a8702134ef322bd35ae5d3dafbde486af29b2ed52a7aaa2fdd2ee",
     ),
     (
         "selected.signature.sum-u64",
-        "blake3:6dab6a99740017fed7d68b3996f1f58de568450736f3af44a4ea0a6163456e82",
+        "blake3:bd2bf0f68e5b243dcbb0a7919260f8c7282e1a3058ddb13e330f6c0eb44b1f82",
     ),
     (
         "selected.node.source_123",
-        "blake3:79f0047221d55e838f46494fe3b6ca4f1bb161a9bdb940c72184f1a7c54a033d",
+        "blake3:86b30f99094aee213d022755952e391538d3a56832389cb749f9c88303bd5e5f",
     ),
-    ("selected.node.ident", "blake3:04ce9522b8e65f103fda76e246de8fcd3c727dfd8745c7ff2589ab4628963d2f"),
-    ("selected.node.total", "blake3:3ddac75a0aeb0ecd65a616f14184f615ac9428496abb07ed77747f6af8e36112"),
+    ("selected.node.ident", "blake3:d4f6a9ecf3e325b4931d3583e6cfcb7c738471c771e8156ff1ba10b282b866ad"),
+    ("selected.node.total", "blake3:0e55b7e88cd83cfa4e4befbea6eb08281d772e1127558b551bcadb5095b1aaa0"),
     ("selected.edge.data", "blake3:57f7f73132c37d2cfe7b06933789669334e0fad8744a40e7c87f2688f5111a90"),
     ("selected.edge.control", "blake3:8aadc52bd142867d9f2f200f4aa5d7b7ed220df278bb4b255f89f493858155c7"),
-    ("selected.dag.value", "blake3:d5620a58faf31c98166bf33ae2ed6a7c88450abf3507cd42dbf3273570b98179"),
-    ("selected.dag.job_ref", "blake3:d5620a58faf31c98166bf33ae2ed6a7c88450abf3507cd42dbf3273570b98179"),
+    ("selected.dag.value", "blake3:0d7a74fbfcd939abbeae858a2b2952bde786a7ffb778310325057e85965be85e"),
+    ("selected.dag.job_ref", "blake3:0d7a74fbfcd939abbeae858a2b2952bde786a7ffb778310325057e85965be85e"),
     (
         "output_request.selected.default.request_ref",
-        "blake3:0505b26db7443a524d377f7cfe573a1fc45563814f7b88a264773f8d52e004df",
+        "blake3:44663e12495ddb9607b1704586d3d48f95bf221b17731968c021d45bbcf9f9a9",
     ),
-    ("plan.selected.plan_ref", "blake3:188a0b35f93e1c60b57b500b16d67ed73c53eeb971444d1965fe7507537c3a1b"),
-    ("plan.selected.receipt", "blake3:db6e3af0f8c92ecc3f663d95fe30b3d4d9e4c86dce19b3d2c8640cf56c598a34"),
+    ("plan.selected.plan_ref", "blake3:6c5b943cbdd27fd2c84b588afa1809afce875383739ed3bd3afa8f757652c33a"),
+    ("plan.selected.receipt", "blake3:e9f68bc4f1198204166202bbb021c47561142fb2165c8a8741e961876d5be444"),
     ("plan.selected.stage_order", "[gate,source,ident,total]"),
     (
         "profile.selected.profile_ref",
-        "blake3:bcfcd8cce6ea38929a8cd3a7eb7dabe1b69b062682e67a13aa0392ba33fd0672",
+        "blake3:f4696d6594383e5a3af41c6e757ceaeff9ba5dce822a6a78cecddead9853b85f",
     ),
     (
         "profile.selected.receipt",
-        "blake3:4437b3961ec04ffae85c11400233e6b507dc7fc843ced0397a33fb9ad201d724",
+        "blake3:efd183eece4fb1fc71daaff102ba70272d2e91dcd910a774ae03839946d749a4",
     ),
     (
         "fusion.selected.fusion_ref",
-        "blake3:89c50bba86dc21a9f7cb6e2ebad5dd1553e689994dfb7d15f988463938e8e768",
+        "blake3:9ceb16944c831adb2feee4911d674539ac054de89673cd8cb27d858daac15ee4",
     ),
-    ("fusion.selected.receipt", "blake3:e3c4c7bf49d8044e5070de44ba31315e0cbdf628fe29575cff8df84d0a7c36ad"),
+    ("fusion.selected.receipt", "blake3:d85b27cbf67265f48c329f6c59b5c4f0e5aa46a0d1c3cb369ea7739e9cae4804"),
     ("fusion.selected.chains", "[]"),
     ("trellis.selected.order_ids", "[gate,source,ident,total]"),
     ("trellis.selected.dependency_indices", "[gate:,ident:2,source:0,total:1]"),
@@ -135,16 +135,16 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ("run.sum.first.output", "blake3:a2b038eb01f9e697d7fa5fd5aa981c60e9be869d37a59bd3e77316217964c940"),
     (
         "run.selected.first.request_ref",
-        "blake3:0505b26db7443a524d377f7cfe573a1fc45563814f7b88a264773f8d52e004df",
+        "blake3:44663e12495ddb9607b1704586d3d48f95bf221b17731968c021d45bbcf9f9a9",
     ),
     (
         "run.selected.first.stage_receipt_refs",
         concat!(
             "[",
-            "blake3:e8b60d2c755bf80d2c38f8fc448e4f2a289476f968a44918c0257e8a220a35f2,",
-            "blake3:18e13afab2ee69dd7d421aff0a9d8caf23a6c517ee829cfb75f67d34ab5d7c59,",
-            "blake3:d1314777981b1bf54432f2277d5608e937108d08a8af8117dadf0ac1b0876224,",
-            "blake3:bbd88cd0a99aa1867daaf653e860ef8bcd9a51f9638cdd5bb7654fe77124b106",
+            "blake3:2e7f68bc81a795a6408d2fd8f7b0ce84ecd95ed3015182835f8f349b195a3b0d,",
+            "blake3:cb3e25e0181d1d5e839b494707e3edc432cb7a112e109383b0879052d4ce8f94,",
+            "blake3:758297c7042c08ec392a22b7a414e2678bf22690ce2f29ad200c10dbbe899a95,",
+            "blake3:55c0f5cb9b31e0b0e638aed4e64bd5a2cc64da8c573d55e83c5d4b0dfee93edd",
             "]"
         ),
     ),
@@ -159,7 +159,7 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "run.selected.first.receipt",
-        "blake3:41b8112f988055fbce5de9eabfd4c07febcb5604144ec169c6be2c060b413aa0",
+        "blake3:d6f21ec89e391a213fc2a39bd5f5f3438a5eb76adca0570a2623bbec29e4807e",
     ),
     (
         "run.selected.first.output",
@@ -167,16 +167,16 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "run.selected.memo.request_ref",
-        "blake3:0505b26db7443a524d377f7cfe573a1fc45563814f7b88a264773f8d52e004df",
+        "blake3:44663e12495ddb9607b1704586d3d48f95bf221b17731968c021d45bbcf9f9a9",
     ),
     (
         "run.selected.memo.stage_receipt_refs",
         concat!(
             "[",
-            "blake3:14d3e3d21c36c5c2e4b1de4758e6694d5b68c7cdf3d5dde8919c1125e4e8a533,",
-            "blake3:95be97608917201a446452087f0a277d6d452dc8d88ca78dedeeca956fcea449,",
-            "blake3:2134fa07b5dc3e6ba2576a410936de74db53ddf67d10ffbfc3d7f817c1ccd0b5,",
-            "blake3:155cbe99934bfdea3e6628ff05b6472fa4876249eaaf97fe16deb31fdf5d52e1",
+            "blake3:ecb3cd411f2fe561e07e61cb13d165205d120588349b5a30c4ec2fb152df689e,",
+            "blake3:a5b1029e54af10bb1244189d6a8f44b327c52623a030f6c23f3ab05949324987,",
+            "blake3:a364571daaba9197c53b2b8c34b373a3d0477a8e02a39f88d7f060b20d654a78,",
+            "blake3:443fd80ba365a2d1f8c7e7994f810e580d1e12039984e290a45ce3a584699818",
             "]"
         ),
     ),
@@ -191,7 +191,7 @@ pub(in super::super) const CAPTURED: &[(&str, &str)] = &[
     ),
     (
         "run.selected.memo.receipt",
-        "blake3:ca7aee1fb489a346b3ea9b70a1913be3cbc0f059577700f7a599c9a45972321c",
+        "blake3:595f47f4f2db9664039eafb90fc7462a2b68e50666a131a075fa73eeda6643ef",
     ),
     (
         "run.selected.memo.output",

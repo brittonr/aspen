@@ -61,7 +61,7 @@ pub(super) fn rejection_file(run_directory: &std::path::Path, probe: Probe) -> s
 }
 
 pub(super) fn signal(label: &str) -> preserves::IOValue {
-    crate::preserves_rail::record("qualification-live-raft-signal-v1", vec![crate::preserves_rail::string(label)])
+    crate::codec::record("qualification-live-raft-signal-v1", vec![crate::codec::string(label)])
 }
 
 /// The commit acknowledgements the leader's own selected evidence ledger recorded.
@@ -119,39 +119,39 @@ impl Replica {
             durable_commit_index: 0,
             replay_entry_count: 0,
         });
-        crate::preserves_rail::record(REPLICA_SCHEMA, vec![
-            crate::preserves_rail::string(&self.node_id),
-            crate::preserves_rail::u64_value(self.process_id),
-            crate::preserves_rail::string(&self.endpoint_identity),
-            crate::preserves_rail::string(&self.role),
-            crate::preserves_rail::bool_value(self.is_voter),
-            crate::preserves_rail::u64_value(self.term),
-            crate::preserves_rail::u64_value(self.commit_index),
-            crate::preserves_rail::u64_value(self.last_applied),
-            crate::preserves_rail::string(&self.committed_log_ref),
+        crate::codec::record(REPLICA_SCHEMA, vec![
+            crate::codec::string(&self.node_id),
+            crate::codec::u64_value(self.process_id),
+            crate::codec::string(&self.endpoint_identity),
+            crate::codec::string(&self.role),
+            crate::codec::bool_value(self.is_voter),
+            crate::codec::u64_value(self.term),
+            crate::codec::u64_value(self.commit_index),
+            crate::codec::u64_value(self.last_applied),
+            crate::codec::string(&self.committed_log_ref),
             strings(&self.applied_request_refs),
-            crate::preserves_rail::string(&self.application_state_ref),
-            crate::preserves_rail::string(&self.group_binding_ref),
-            crate::preserves_rail::string(&self.membership_ref),
-            crate::preserves_rail::u64_value(self.config_epoch),
+            crate::codec::string(&self.application_state_ref),
+            crate::codec::string(&self.group_binding_ref),
+            crate::codec::string(&self.membership_ref),
+            crate::codec::u64_value(self.config_epoch),
             strings(&self.voters),
-            crate::preserves_rail::u64_value(self.durable_record_count),
-            crate::preserves_rail::bool_value(self.commit_quorum.is_some()),
-            crate::preserves_rail::u64_value(quorum.term),
-            crate::preserves_rail::u64_value(quorum.index),
-            crate::preserves_rail::string(&quorum.source_ref),
-            crate::preserves_rail::string(&quorum.evidence_ref),
+            crate::codec::u64_value(self.durable_record_count),
+            crate::codec::bool_value(self.commit_quorum.is_some()),
+            crate::codec::u64_value(quorum.term),
+            crate::codec::u64_value(quorum.index),
+            crate::codec::string(&quorum.source_ref),
+            crate::codec::string(&quorum.evidence_ref),
             strings(&quorum.members),
-            crate::preserves_rail::bool_value(self.recovery.is_some()),
-            crate::preserves_rail::record("recovery", vec![
-                crate::preserves_rail::string(&recovery.recovery_ref),
-                crate::preserves_rail::u64_value(recovery.durable_commit_index),
-                crate::preserves_rail::u64_value(recovery.replay_entry_count),
+            crate::codec::bool_value(self.recovery.is_some()),
+            crate::codec::record("recovery", vec![
+                crate::codec::string(&recovery.recovery_ref),
+                crate::codec::u64_value(recovery.durable_commit_index),
+                crate::codec::u64_value(recovery.replay_entry_count),
             ]),
         ])
     }
 
-    pub(super) fn parse(value: &preserves::IOValue) -> crate::error::Result<Self> {
+    pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Self> {
         let fields = decode::fields(value, REPLICA_SCHEMA, REPLICA_FIELD_COUNT)?;
         let has_quorum = decode::flag(&fields[16])?;
         let has_recovery = decode::flag(&fields[22])?;
@@ -214,17 +214,17 @@ pub(super) struct ProbeOutcome {
 
 impl ProbeOutcome {
     pub(super) fn value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("qualification-live-raft-stale-probe-v1", vec![
-            crate::preserves_rail::string(&self.probe),
-            crate::preserves_rail::string(&self.outcome),
-            crate::preserves_rail::bool_value(self.leader_retained),
-            crate::preserves_rail::bool_value(self.term_retained),
-            crate::preserves_rail::bool_value(self.commit_retained),
-            crate::preserves_rail::bool_value(self.log_retained),
+        crate::codec::record("qualification-live-raft-stale-probe-v1", vec![
+            crate::codec::string(&self.probe),
+            crate::codec::string(&self.outcome),
+            crate::codec::bool_value(self.leader_retained),
+            crate::codec::bool_value(self.term_retained),
+            crate::codec::bool_value(self.commit_retained),
+            crate::codec::bool_value(self.log_retained),
         ])
     }
 
-    pub(super) fn parse(value: &preserves::IOValue) -> crate::error::Result<Self> {
+    pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Self> {
         let fields = decode::fields(value, "qualification-live-raft-stale-probe-v1", PROBE_FIELD_COUNT)?;
         Ok(Self {
             probe: decode::text(&fields[0])?,
@@ -247,14 +247,14 @@ pub(super) struct Rejection {
 
 impl Rejection {
     pub(super) fn value(&self) -> preserves::IOValue {
-        crate::preserves_rail::record("qualification-live-raft-stale-rejection-v1", vec![
-            crate::preserves_rail::string(&self.probe),
-            crate::preserves_rail::bool_value(self.is_rejected),
-            crate::preserves_rail::bool_value(self.is_responder_term_newer),
+        crate::codec::record("qualification-live-raft-stale-rejection-v1", vec![
+            crate::codec::string(&self.probe),
+            crate::codec::bool_value(self.is_rejected),
+            crate::codec::bool_value(self.is_responder_term_newer),
         ])
     }
 
-    pub(super) fn parse(value: &preserves::IOValue) -> crate::error::Result<Self> {
+    pub(super) fn parse(value: &preserves::IOValue) -> crate::failures::Result<Self> {
         let fields = decode::fields(value, "qualification-live-raft-stale-rejection-v1", REJECTION_FIELD_COUNT)?;
         Ok(Self {
             probe: decode::text(&fields[0])?,
@@ -265,16 +265,14 @@ impl Rejection {
 }
 
 pub(super) fn term_value(term: u64) -> preserves::IOValue {
-    crate::preserves_rail::record("qualification-live-raft-stale-leader-v1", vec![crate::preserves_rail::u64_value(
-        term,
-    )])
+    crate::codec::record("qualification-live-raft-stale-leader-v1", vec![crate::codec::u64_value(term)])
 }
 
-pub(super) fn parse_term(value: &preserves::IOValue) -> crate::error::Result<u64> {
+pub(super) fn parse_term(value: &preserves::IOValue) -> crate::failures::Result<u64> {
     let fields = decode::fields(value, "qualification-live-raft-stale-leader-v1", 1)?;
     decode::number(&fields[0])
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }

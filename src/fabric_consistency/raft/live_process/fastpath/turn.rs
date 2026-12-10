@@ -93,18 +93,18 @@ impl Replica {
         }
     }
 
-    pub(super) async fn run(mut self) -> crate::error::Result<()> {
+    pub(super) async fn run(mut self) -> crate::failures::Result<()> {
         self.publish()?;
         for _turn in 0..TURN_LIMIT {
             if self.turn().await? {
                 return self.finish().await;
             }
         }
-        Err(crate::error::Failure::invalid_harness("fast-path live child exhausted its bounded turns"))
+        Err(crate::failures::Failure::invalid_harness("fast-path live child exhausted its bounded turns"))
     }
 
     /// One turn; true once the parent asked this child to stop.
-    async fn turn(&mut self) -> crate::error::Result<bool> {
+    async fn turn(&mut self) -> crate::failures::Result<bool> {
         self.turn = self.turn.wrapping_add(1);
         while self.parts.node._control_receiver.try_recv().is_ok() {}
         if self.apply_commands().await? {
@@ -127,7 +127,7 @@ impl Replica {
         Ok(false)
     }
 
-    pub(super) async fn handle(&mut self, event: ReplicaEvent) -> crate::error::Result<()> {
+    pub(super) async fn handle(&mut self, event: ReplicaEvent) -> crate::failures::Result<()> {
         super::super::child::require_applied(self.parts.node.service.handle_event(event).await)
     }
 
@@ -144,7 +144,7 @@ impl Replica {
         self.switches.is_fast_first && self.state().role == ReplicaRole::Leader && self.inflight() > 0
     }
 
-    async fn retry_rejoin(&mut self) -> crate::error::Result<()> {
+    async fn retry_rejoin(&mut self) -> crate::failures::Result<()> {
         let is_recovering = matches!(self.state().rejoin, ReplicaRejoin::Recovering(_));
         if self.switches.is_rejoining && is_recovering && self.turn.is_multiple_of(REJOIN_RETRY_TURNS) {
             let timer_ref = self.state().active_election_timer_ref.clone();
@@ -155,7 +155,7 @@ impl Replica {
 
     /// Handle every held base response once no fast attempt is undecided; while one is, count the
     /// turn and fail closed past the hold bound.
-    async fn release_deferred(&mut self) -> crate::error::Result<()> {
+    async fn release_deferred(&mut self) -> crate::failures::Result<()> {
         if self.deferred.is_empty() {
             self.held_turns = 0;
             return Ok(());
@@ -163,7 +163,7 @@ impl Replica {
         if self.is_holding_for_fast() {
             self.held_turns = self.held_turns.saturating_add(1);
             if self.held_turns > FAST_HOLD_TURNS {
-                return Err(crate::error::Failure::invalid_harness("a fast attempt never decided while base was held"));
+                return Err(crate::failures::Failure::invalid_harness("a fast attempt never decided while base was held"));
             }
             return Ok(());
         }
@@ -173,7 +173,7 @@ impl Replica {
         Ok(())
     }
 
-    async fn route(&mut self, event: ReplicaEvent) -> crate::error::Result<()> {
+    async fn route(&mut self, event: ReplicaEvent) -> crate::failures::Result<()> {
         if self.switches.is_isolated || (self.switches.is_holding_entries && carries_entries(&event)) {
             return Ok(());
         }
@@ -214,7 +214,7 @@ impl Replica {
     }
 
     /// Handle one held response per peer, in node order, for as long as every peer has one.
-    async fn release_canonical(&mut self) -> crate::error::Result<()> {
+    async fn release_canonical(&mut self) -> crate::failures::Result<()> {
         let peers: Vec<String> =
             self.state().membership.voters.iter().filter(|voter| **voter != self.node_id).cloned().collect();
         while peers.iter().all(|peer| self.canonical.get(peer).is_some_and(|queue| !queue.is_empty())) {
@@ -230,7 +230,7 @@ impl Replica {
 
     /// Heartbeat as leader. In canonical mode, also handle base events until the heartbeat's whole
     /// round of responses has been handled, so the replica is quiescent once the command is done.
-    pub(super) async fn heartbeat(&mut self) -> crate::error::Result<()> {
+    pub(super) async fn heartbeat(&mut self) -> crate::failures::Result<()> {
         let rounds = self.rounds;
         self.handle(ReplicaEvent::HeartbeatTimeout).await?;
         if !self.switches.is_canonical || self.state().role != ReplicaRole::Leader {
@@ -244,10 +244,10 @@ impl Replica {
                 self.route(received.event).await?;
             }
         }
-        Err(crate::error::Failure::invalid_harness("a canonical heartbeat round never completed"))
+        Err(crate::failures::Failure::invalid_harness("a canonical heartbeat round never completed"))
     }
 
-    async fn idle(&mut self) -> crate::error::Result<()> {
+    async fn idle(&mut self) -> crate::failures::Result<()> {
         self.idle_turns = self.idle_turns.saturating_add(1);
         let is_quiet = self.deferred.is_empty() && !self.switches.is_canonical && !self.switches.is_isolated;
         let is_due = self.idle_turns >= HEARTBEAT_IDLE_TURNS;
@@ -259,7 +259,7 @@ impl Replica {
     }
 
     /// Publish the final state, stop the service, and close the wire, ingress, and node.
-    async fn finish(mut self) -> crate::error::Result<()> {
+    async fn finish(mut self) -> crate::failures::Result<()> {
         self.publish()?;
         if let Some(shell) = self.parts.shell.as_mut() {
             shell.stop();

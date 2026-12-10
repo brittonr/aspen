@@ -4,7 +4,7 @@ mod fixture;
 mod sealed;
 
 fn reference(label: &str) -> String {
-    crate::preserves_rail::content_ref_from_bytes(label.as_bytes())
+    crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
 fn sample_policy() -> Tpm2SealedPolicy {

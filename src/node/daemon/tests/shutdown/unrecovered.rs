@@ -8,7 +8,7 @@ pub(super) fn denied_diagnostics(root: &std::path::Path) -> String {
     let before = super::snapshots::root_files(root);
     let error = super::unclean::restart(root, super::super::requests::UncleanRestart::Classify)
         .expect_err("classification denies");
-    let crate::error::Failure::InvalidHarness(error) = error else {
+    let crate::failures::Failure::InvalidHarness(error) = error else {
         panic!("restart denial keeps its failure class: {error}");
     };
     assert!(error.starts_with(RESTART_DENIED), "{error}");
@@ -17,8 +17,8 @@ pub(super) fn denied_diagnostics(root: &std::path::Path) -> String {
         .remove(std::path::Path::new(super::super::settings::UNCLEAN_RUN_DENIAL_FILE))
         .expect("denial receipt written");
     assert_eq!(after, before, "a denied classification changes only its denial receipt");
-    let value = crate::preserves_rail::parse_text(&String::from_utf8(denial).expect("utf-8")).expect("denial");
-    let denial_ref = crate::preserves_rail::canonical_hash(&value).expect("denial ref");
+    let value = crate::codec::parse_text(&String::from_utf8(denial).expect("utf-8")).expect("denial");
+    let denial_ref = crate::codec::canonical_hash(&value).expect("denial ref");
     assert!(error.contains(&denial_ref), "the restart error names the denial receipt");
     let fields = value.collect_simple_record("node-unclean-run-classification-v1", Some(9)).expect("denial record");
     assert_eq!(
@@ -54,7 +54,7 @@ fn classify_denies_an_open_job() {
     let root = super::unclean::interrupted_root("node-unclean-open-job");
     let startup = super::super::leases::current_startup_receipt(&state_root(&root)).expect("startup");
     let open_job_refs = vec![super::super::storage::local_ref("node-job", "open").expect("job ref")];
-    let health = crate::node_runtime::node_health_receipt_value(&crate::node_runtime::HealthReceiptValueInput {
+    let health = crate::kernel::node_health_receipt_value(&crate::kernel::HealthReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: None,
@@ -86,7 +86,7 @@ fn classify_denies_a_startup_current_run_mismatch() {
     let root = super::unclean::interrupted_root("node-unclean-mismatch");
     let state_root_ref = super::super::storage::state_root_profile_ref(&root).expect("state root ref");
     let other_startup = super::super::storage::local_ref("node-startup", "another run").expect("startup ref");
-    let binding = crate::node_runtime::node_run_binding_value(&crate::node_runtime::NodeRunBindingValueInput {
+    let binding = crate::kernel::node_run_binding_value(&crate::kernel::NodeRunBindingValueInput {
         state_root_ref: &state_root_ref,
         startup_receipt_ref: &other_startup,
         previous_run_ref: None,
@@ -147,6 +147,6 @@ fn deny_mode_keeps_the_restart_refusal_and_writes_nothing() {
     let root = super::unclean::interrupted_root("node-unclean-deny");
     let before = super::snapshots::root_files(&root);
     let error = super::unclean::restart(&root, super::super::requests::UncleanRestart::Deny).expect_err("deny refuses");
-    assert_eq!(error, crate::error::Failure::InvalidHarness(RESTART_DENIED.to_string()));
+    assert_eq!(error, crate::failures::Failure::InvalidHarness(RESTART_DENIED.to_string()));
     assert_eq!(super::snapshots::root_files(&root), before);
 }

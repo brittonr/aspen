@@ -138,7 +138,7 @@ impl<F: ComponentCallbackHostFactory> Executor<F> {
             .output
             .as_ref()
             .ok_or_else(|| "passing component execution has no canonical output".to_string())?;
-        let bytes = crate::preserves_rail::canonical_bytes(output)
+        let bytes = crate::codec::canonical_bytes(output)
             .map_err(|error| format!("component callback output bytes: {error}"))?;
         let maximum = self.installation.profile.resources.max_result_bytes;
         let outcome = crate::system_extension::decode_callback_outcome(&bytes, maximum, maximum, MAX_CALLBACK_VALUES)

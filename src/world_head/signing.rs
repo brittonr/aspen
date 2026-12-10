@@ -30,7 +30,7 @@ pub struct SignerIdentity {
 }
 
 impl<'a> LocalWorldHeadSigningAdapter<'a> {
-    pub fn new(namespace: &'a Scope, identity: SignerIdentity) -> crate::error::Result<Self> {
+    pub fn new(namespace: &'a Scope, identity: SignerIdentity) -> crate::failures::Result<Self> {
         let SignerIdentity {
             profile_ref,
             entropy_profile_ref,
@@ -110,6 +110,6 @@ pub fn world_head_signer_role(key_id: &str) -> Option<WorldHeadSignerRole> {
     WorldHeadSignerRole::parse(role).ok()
 }
 
-fn signing_error(error: crate::error::Failure) -> WorldHeadPortError {
+fn signing_error(error: crate::failures::Failure) -> WorldHeadPortError {
     WorldHeadPortError::new("world-head-signing", error.to_string())
 }

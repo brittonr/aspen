@@ -9,7 +9,7 @@ pub(crate) fn space_ref() -> ScopeRef {
     ScopeRef::new(reference("live-collaboration-scope")).expect("scope")
 }
 
-pub(crate) fn open_store(root: &std::path::Path) -> crate::error::Result<Database> {
+pub(crate) fn open_store(root: &std::path::Path) -> crate::failures::Result<Database> {
     let (adapter, domain) = open_adapter(root)?;
     Database::new(adapter, domain)
 }
@@ -17,15 +17,17 @@ pub(crate) fn open_store(root: &std::path::Path) -> crate::error::Result<Databas
 /// Reopen a store that a crashed process held open. Redb repairs such a store on
 /// open, which quarantines it; the restart reconciles that repair explicitly by
 /// the store's own consistency before the store may serve.
-pub(crate) fn recover_store(root: &std::path::Path) -> crate::error::Result<Database> {
+pub(crate) fn recover_store(root: &std::path::Path) -> crate::failures::Result<Database> {
     let (adapter, domain) = open_adapter(root)?;
     Database::new(adapter.reconcile_repaired_on_open()?, domain)
 }
 
 fn open_adapter(
     root: &std::path::Path,
-) -> crate::error::Result<(crate::fabric_durability::RedbDurableStateAdapter, crate::fabric_durability::AtomicityDomain)>
-{
+) -> crate::failures::Result<(
+    crate::fabric_durability::RedbDurableStateAdapter,
+    crate::fabric_durability::AtomicityDomain,
+)> {
     let mut profile =
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb).profile;
     profile.max_operation_bytes = MAX_RECORD_BYTES;
@@ -42,18 +44,18 @@ fn open_adapter(
 pub(crate) fn open_application(
     root: &std::path::Path,
     values_root: &std::path::Path,
-) -> crate::error::Result<Application> {
+) -> crate::failures::Result<Application> {
     application(open_store(root)?, values_root)
 }
 
 pub(crate) fn recover_application(
     root: &std::path::Path,
     values_root: &std::path::Path,
-) -> crate::error::Result<Application> {
+) -> crate::failures::Result<Application> {
     application(recover_store(root)?, values_root)
 }
 
-fn application(mut store: Database, values_root: &std::path::Path) -> crate::error::Result<Application> {
+fn application(mut store: Database, values_root: &std::path::Path) -> crate::failures::Result<Application> {
     if store.load()?.is_none() {
         store.initialize(&initial_state()?)?;
     }
@@ -64,7 +66,7 @@ fn application(mut store: Database, values_root: &std::path::Path) -> crate::err
     Application::open(store, Box::new(values))
 }
 
-pub(crate) fn initial_state() -> crate::error::Result<State> {
+pub(crate) fn initial_state() -> crate::failures::Result<State> {
     let authority = Signers::new();
     let owner = subject_ref(&authority.issuer_ref(), authority.audience.as_str())?;
     let decision = DecisionRef::new(reference("declared-initial-membership")).map_err(|_| denied(Denial::Domain))?;
@@ -142,7 +144,7 @@ impl basalt::ucan::CaveatPolicySet for NoCaveats {
 /// each leader no-op takes a position too.
 const MEMBER_EXPIRY_POSITION: u64 = 16;
 
-pub(crate) fn add_member(state: &State, label: &str) -> crate::error::Result<Mutation> {
+pub(crate) fn add_member(state: &State, label: &str) -> crate::failures::Result<Mutation> {
     let scope = state.scopes.get(&space_ref()).ok_or_else(|| denied(Denial::Missing))?;
     let member = Membership {
         reference: MembershipRef::new(reference(label)).map_err(|_| denied(Denial::Domain))?,
@@ -166,7 +168,7 @@ pub(crate) fn current_from_replica(
     ledger: &crate::fabric_consistency::raft::ReplicaLedger,
     observation: &crate::fabric_consistency::raft::ReplicaObservation,
     application: &Application,
-) -> crate::error::Result<CurrentState> {
+) -> crate::failures::Result<CurrentState> {
     let crate::fabric_consistency::raft::ReplicaObservationKind::Read {
         mode,
         disposition,

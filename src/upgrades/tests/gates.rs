@@ -44,7 +44,7 @@ fn cleanup_task_requires_retention_and_dependency_impact_evidence() {
     let root = temp_dir("upgrade-cleanup-evidence");
     let store = UpgradeStore::open(&root.join("upgrades")).expect("upgrade store");
     let ledger_root = root.join("ledger");
-    let artifact = crate::ledger::import_artifact(&ledger_root, &parse_text("<old-artifact>").expect("artifact"))
+    let artifact = crate::journal::import_artifact(&ledger_root, &parse_text("<old-artifact>").expect("artifact"))
         .expect("import artifact")
         .artifact_ref;
     let mut input = transcript_plan_input("session-cleanup", "cleanup", "cleanup needs retention evidence");
@@ -83,11 +83,12 @@ fn upgrade_plan_requires_valid_source_gate_receipt_content() {
     let missing = upgrade_plan_value(&missing).expect_err("missing source gate denied");
     assert!(missing.to_string().contains("strict Octet source gate"), "{missing}");
 
-    let denied_gate = parse_text(
-        &text(&crate::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"))
-            .replacen("<decision \"pass\">", "<decision \"deny\">", 1),
-    )
-    .expect("denied gate parse");
+    let denied_gate =
+        parse_text(
+            &text(&crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"))
+                .replacen("<decision \"pass\">", "<decision \"deny\">", 1),
+        )
+        .expect("denied gate parse");
     let mut denied = base_input();
     denied.source_gate_receipt_values = vec![denied_gate];
     let denied = upgrade_plan_value(&denied).expect_err("denied source gate rejected");
@@ -101,7 +102,7 @@ fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
     let input = transcript_plan_input("session-gate-binding", "source gate", "bind the gate validation");
     let gate = source_gate_values().remove(0);
     let validate = |subject_ref: String| {
-        crate::octet_gate::validate_octet_source_gate(&crate::octet_gate::OctetSourceGateValidationInput {
+        crate::quality::validate_octet_source_gate(&crate::quality::OctetSourceGateValidationInput {
             consumer: "upgrade-plan".to_string(),
             subject_ref,
             receipt_value: Some(gate.clone()),
@@ -110,7 +111,7 @@ fn plan_evidence_binds_the_source_gate_validation_for_its_subject() {
         .expect("source gate validation")
     };
     let subject_ref = |session_id: &str| {
-        molten_catalog_upgrades_core::upgrades::source_gate_subject_ref(session_id, &input.affected_refs)
+        molten_catalog_upgrades_core::migrations::source_gate_subject_ref(session_id, &input.affected_refs)
     };
     let expected = validate(subject_ref(&input.session_id));
     let other = validate(subject_ref("session-other-subject"));
@@ -136,7 +137,7 @@ fn hegel_upgrade_plan_hash_task_order_and_impact_invariants(tc: TestCase) {
     let salt = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(1_000_000));
     let root = temp_dir("upgrade-hegel");
     let ledger_root = root.join("ledger");
-    let import = |value| crate::ledger::import_artifact(&ledger_root, &value).expect("import").artifact_ref;
+    let import = |value| crate::journal::import_artifact(&ledger_root, &value).expect("import").artifact_ref;
     let base = import(record("artifact", vec![string(format!("base-{salt}"))]));
     let dependent = import(record("dependent", vec![string(&base), string(format!("dep-{salt}"))]));
     let other = import(record("other", vec![string(format!("other-{salt}"))]));

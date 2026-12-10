@@ -135,18 +135,18 @@ fn replaced(value: &PackedValue, index: usize, label: &str) -> PackedValue {
 
 fn kernel_outcome(value: &PackedValue) -> Result<(), String> {
     molten_retention_core::holds::frame::check_receipt_boundary(value)
-        .map_err(|error| crate::error::Failure::from_kernel(error).to_string())
+        .map_err(|error| crate::failures::Failure::from_kernel(error).to_string())
 }
 
 fn rail_outcome(value: &PackedValue) -> Result<(), String> {
-    let io = crate::preserves_rail::iovalue_from_packed(value).expect("receipt as IOValue");
-    crate::preserves_rail::validate_boundary_schema(&io, &crate::preserves_rail::RETENTION_RECEIPT_BOUNDARY_SCHEMA)
+    let io = crate::codec::iovalue_from_packed(value).expect("receipt as IOValue");
+    crate::codec::validate_boundary_schema(&io, &crate::codec::RETENTION_RECEIPT_BOUNDARY_SCHEMA)
         .map(|_| ())
         .map_err(|error| error.to_string())
 }
 
 fn schema_ref() -> String {
-    crate::preserves_rail::boundary_schema_ref(&crate::preserves_rail::RETENTION_RECEIPT_BOUNDARY_SCHEMA)
+    crate::codec::boundary_schema_ref(&crate::codec::RETENTION_RECEIPT_BOUNDARY_SCHEMA)
         .expect("rail boundary schema ref")
         .as_str()
         .to_string()

@@ -32,10 +32,10 @@ impl std::fmt::Debug for ClientEndpoint {
 impl ClientEndpoint {
     /// An unbound client endpoint for one capability and explicit loopback client address. The
     /// first exchange binds it.
-    pub fn new(bind_addr: std::net::SocketAddr, capability: EndpointCapability) -> crate::error::Result<Self> {
-        crate::preserves_rail::validate_content_ref(capability.capability_ref())?;
+    pub fn new(bind_addr: std::net::SocketAddr, capability: EndpointCapability) -> crate::failures::Result<Self> {
+        crate::codec::validate_content_ref(capability.capability_ref())?;
         if !capability.permits_client_bind(bind_addr) {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "cross-process Iroh client requires an explicit loopback bind or its admitted unicast bind",
             ));
         }
@@ -64,14 +64,14 @@ impl ClientEndpoint {
         input: ClientInput,
         payload: &[u8],
         timeout: std::time::Duration,
-    ) -> crate::error::Result<FrameEvidence> {
+    ) -> crate::failures::Result<FrameEvidence> {
         self.bind(timeout).await?.dial(input, payload, timeout).await?.exchange(payload, timeout).await
     }
 
     /// The local first step of [`Self::exchange_frame`]: the bound endpoint, bound now within
     /// `timeout` when none is bound or the bound one closed. A caller can bound the dial that
     /// follows apart from this local bind.
-    pub async fn bind(&self, timeout: std::time::Duration) -> crate::error::Result<BoundClient> {
+    pub async fn bind(&self, timeout: std::time::Duration) -> crate::failures::Result<BoundClient> {
         Ok(BoundClient {
             client: self.clone(),
             endpoint: self.ready_endpoint(timeout).await?,
@@ -90,7 +90,7 @@ impl ClientEndpoint {
 
     /// The bound endpoint, or a new one when none is bound or the bound one closed. The lock
     /// serializes rebuilds, so concurrent exchanges never bind the address twice.
-    async fn ready_endpoint(&self, timeout: std::time::Duration) -> crate::error::Result<iroh::Endpoint> {
+    async fn ready_endpoint(&self, timeout: std::time::Duration) -> crate::failures::Result<iroh::Endpoint> {
         let mut bound = self.endpoint.lock().await;
         if let Some(endpoint) = bound.as_ref().filter(|endpoint| !endpoint.is_closed()) {
             return Ok(endpoint.clone());
@@ -132,7 +132,7 @@ pub(super) async fn bind_client_endpoint(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
     timeout: std::time::Duration,
-) -> crate::error::Result<iroh::Endpoint> {
+) -> crate::failures::Result<iroh::Endpoint> {
     let mut last_failure = String::from("the bind deadline passed during the first attempt");
     let attempts = async {
         for attempt in 1..=MAX_CLIENT_ENDPOINT_BINDS {
@@ -146,8 +146,8 @@ pub(super) async fn bind_client_endpoint(
     };
     let bound = tokio::time::timeout(timeout, attempts).await;
     bound.ok().flatten().ok_or_else(|| {
-        crate::error::Failure::classified(
-            crate::error::FailureClass::TransportFailure,
+        crate::failures::Failure::classified(
+            crate::failures::FailureClass::TransportFailure,
             format!("cross-process client endpoint could not bind {bind_addr}: {last_failure}"),
         )
     })
@@ -156,7 +156,7 @@ pub(super) async fn bind_client_endpoint(
 pub(super) async fn bind_client_endpoint_once(
     bind_addr: std::net::SocketAddr,
     capability: &EndpointCapability,
-) -> crate::error::Result<iroh::Endpoint> {
+) -> crate::failures::Result<iroh::Endpoint> {
     iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
         .relay_mode(iroh::RelayMode::Disabled)
         .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
@@ -172,7 +172,7 @@ pub(super) async fn bind_client_endpoint_once(
 pub(super) fn plan_client_session(
     input: &ClientInput,
     payload: &[u8],
-) -> crate::error::Result<(EndpointDialPlan, CrossProcessSessionState)> {
+) -> crate::failures::Result<(EndpointDialPlan, CrossProcessSessionState)> {
     let dial_plan = admit_endpoint_import(
         &input.profile.profile,
         &input.protocol,
@@ -182,9 +182,9 @@ pub(super) fn plan_client_session(
     )
     .map_err(|issues| validation_error("cross-process endpoint import", &issues))?;
     let payload_bytes = u64::try_from(payload.len())
-        .map_err(|_| crate::error::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
+        .map_err(|_| crate::failures::Failure::invalid_harness("cross-process payload size does not fit u64"))?;
     if payload_bytes == 0 || payload_bytes > dial_plan.resources.max_frame_bytes {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "cross-process client payload exceeds the admitted frame bound",
         ));
     }
@@ -202,8 +202,8 @@ pub(super) fn plan_client_session(
 pub(super) fn finish_client_exchange(
     input: &ClientInput,
     session: CrossProcessSessionState,
-    network: crate::error::Result<ClientNetworkFrame>,
-) -> crate::error::Result<FrameEvidence> {
+    network: crate::failures::Result<ClientNetworkFrame>,
+) -> crate::failures::Result<FrameEvidence> {
     let exchange = match network {
         Ok(exchange) => exchange,
         Err(failure) => {

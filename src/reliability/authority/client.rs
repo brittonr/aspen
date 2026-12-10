@@ -21,7 +21,7 @@ pub fn sign_request<T: serde::Serialize>(
     unsigned_request: &T,
     nonce: [u8; 32],
     fence_term: u64,
-) -> crate::error::Result<SignedInvocation> {
+) -> crate::failures::Result<SignedInvocation> {
     if key.public().to_string() != grant.grant().client_public_key {
         return Err(super::denied("client request key or nonce not admitted"));
     }
@@ -36,7 +36,7 @@ pub(crate) fn sign_invocation<T: serde::Serialize>(
     unsigned_request: &T,
     nonce: [u8; 32],
     fence_term: u64,
-) -> crate::error::Result<SignedInvocation> {
+) -> crate::failures::Result<SignedInvocation> {
     if nonce == [0; 32] {
         return Err(super::denied("client request key or nonce not admitted"));
     }
@@ -56,7 +56,7 @@ pub fn verify_request<T: serde::Serialize>(
     grant: &super::VerifiedGrant,
     unsigned_request: &T,
     authorization: &SignedInvocation,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if authorization.client_scope_ref != grant.grant().client_scope_ref {
         return Err(super::denied("client invocation grant, nonce, or exact request mismatch"));
     }
@@ -70,7 +70,7 @@ pub fn verify_invocation<T: serde::Serialize>(
     client_public_key: &str,
     unsigned_request: &T,
     authorization: &SignedInvocation,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     if authorization.nonce == [0; 32]
         || authorization.request_digest != super::canonical::identity("unsigned-live-client-request", unsigned_request)?
     {
@@ -96,17 +96,17 @@ pub fn verify_invocation<T: serde::Serialize>(
 pub fn consume_nonce(
     root: &crate::node_state::DirectoryRoot,
     authorization: &SignedInvocation,
-) -> crate::error::Result<()> {
-    let identity = crate::preserves_rail::record("live-client-replay-v1", vec![
-        crate::preserves_rail::string(&authorization.client_scope_ref),
+) -> crate::failures::Result<()> {
+    let identity = crate::codec::record("live-client-replay-v1", vec![
+        crate::codec::string(&authorization.client_scope_ref),
         preserves::IOValue::bytes(authorization.nonce),
     ]);
-    let reference = crate::preserves_rail::canonical_hash(&identity)?;
+    let reference = crate::codec::canonical_hash(&identity)?;
     let digest = reference
         .strip_prefix("blake3:")
         .ok_or_else(|| super::denied("client replay marker reference is not a BLAKE3 reference"))?;
     let path = crate::node_state::RelativePath::parse(&format!("coordination-client-{digest}.preserves"))?;
-    root.write_new(&path, &crate::preserves_rail::canonical_bytes(&identity)?)
+    root.write_new(&path, &crate::codec::canonical_bytes(&identity)?)
 }
 
 /// The executing leader admits a signed write only in the Raft term the client fenced it to.
@@ -117,7 +117,7 @@ pub fn consume_nonce(
 /// request window has compacted. A legitimate retry is re-signed for the current term with a fresh
 /// nonce.
 // r[impl molten.consensus.reliability_replay_and_failstop]
-pub fn require_write_fence(authorization: &SignedInvocation, current_term: u64) -> crate::error::Result<()> {
+pub fn require_write_fence(authorization: &SignedInvocation, current_term: u64) -> crate::failures::Result<()> {
     if authorization.fence_term != current_term {
         return Err(super::denied(format!(
             "signed write is fenced to Raft term {} but the leader term is {current_term}",

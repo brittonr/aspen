@@ -10,32 +10,26 @@ pub(in crate::blocks) struct ChunkReceiptValueInput<'a> {
 }
 
 pub(in crate::blocks) fn receipt_value(input: ChunkReceiptValueInput<'_>) -> preserves::IOValue {
-    crate::preserves_rail::record("chunk-store-receipt-v1", vec![
-        crate::preserves_rail::string(crate::preserves_rail::CHUNK_STORE_RECEIPT_SCHEMA),
-        crate::preserves_rail::record("operation", vec![crate::preserves_rail::string(input.operation)]),
-        crate::preserves_rail::record("decision", vec![crate::preserves_rail::string(input.decision)]),
-        crate::preserves_rail::record("manifest", vec![
-            input
-                .manifest_ref
-                .map(crate::preserves_rail::string)
-                .unwrap_or_else(|| crate::preserves_rail::record("none", vec![])),
+    crate::codec::record("chunk-store-receipt-v1", vec![
+        crate::codec::string(crate::codec::CHUNK_STORE_RECEIPT_SCHEMA),
+        crate::codec::record("operation", vec![crate::codec::string(input.operation)]),
+        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
+        crate::codec::record("manifest", vec![
+            input.manifest_ref.map(crate::codec::string).unwrap_or_else(|| crate::codec::record("none", vec![])),
         ]),
-        crate::preserves_rail::record("chunks", vec![crate::preserves_rail::sequence(
-            input.chunk_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("chunks", vec![crate::codec::sequence(
+            input.chunk_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("checks", vec![crate::preserves_rail::sequence(
+        crate::codec::record("checks", vec![crate::codec::sequence(
             input
                 .checks
                 .into_iter()
                 .map(|(name, status)| {
-                    crate::preserves_rail::record("check", vec![
-                        crate::preserves_rail::string(name),
-                        crate::preserves_rail::string(status),
-                    ])
+                    crate::codec::record("check", vec![crate::codec::string(name), crate::codec::string(status)])
                 })
                 .collect(),
         )]),
-        crate::preserves_rail::record("details", vec![crate::preserves_rail::sequence(input.details)]),
+        crate::codec::record("details", vec![crate::codec::sequence(input.details)]),
     ])
 }
 
@@ -53,20 +47,18 @@ pub(in crate::blocks) fn denial_receipt_value(
         manifest_ref,
         chunk_refs,
         checks,
-        details: vec![crate::preserves_rail::record("reason", vec![
-            crate::preserves_rail::string(&reason),
-        ])],
+        details: vec![crate::codec::record("reason", vec![crate::codec::string(&reason)])],
     })
 }
 
 pub fn parse_receipt_value(
     value: &preserves::IOValue,
     expected_receipt_ref: Option<&str>,
-) -> crate::error::Result<crate::blocks::ChunkReceipt> {
+) -> crate::failures::Result<crate::blocks::ChunkReceipt> {
     let fields = crate::blocks::wire::fields::simple_record(value, "chunk-store-receipt-v1", 7)?;
     crate::blocks::wire::fields::require_schema(
         &fields[0],
-        crate::preserves_rail::CHUNK_STORE_RECEIPT_SCHEMA,
+        crate::codec::CHUNK_STORE_RECEIPT_SCHEMA,
         "chunk store receipt",
     )?;
     let operation = crate::blocks::wire::fields::record_string(&fields[1], "operation")?;
@@ -76,10 +68,10 @@ pub fn parse_receipt_value(
     let check_values = crate::blocks::wire::fields::record_sequence(&fields[5], "checks")?;
     let details = crate::blocks::wire::fields::record_sequence(&fields[6], "details")?;
     if operation.is_empty() {
-        return Err(crate::error::Failure::invalid_harness("chunk store receipt operation must not be empty"));
+        return Err(crate::failures::Failure::invalid_harness("chunk store receipt operation must not be empty"));
     }
     if decision != "pass" && decision != "deny" {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk store receipt decision must be pass or deny, got {decision}"
         )));
     }
@@ -95,10 +87,10 @@ pub fn parse_receipt_value(
         let name = crate::blocks::wire::fields::required_string(&check[0], "check name")?;
         let status = crate::blocks::wire::fields::required_string(&check[1], "check status")?;
         if name.is_empty() {
-            return Err(crate::error::Failure::invalid_harness("chunk store receipt check name must not be empty"));
+            return Err(crate::failures::Failure::invalid_harness("chunk store receipt check name must not be empty"));
         }
         if status != "pass" && status != "fail" {
-            return Err(crate::error::Failure::invalid_harness(format!(
+            return Err(crate::failures::Failure::invalid_harness(format!(
                 "chunk store receipt check status must be pass or fail, got {status}"
             )));
         }
@@ -109,11 +101,11 @@ pub fn parse_receipt_value(
             "chunk store receipt checks",
         )?;
     }
-    let receipt_ref = crate::preserves_rail::canonical_hash(value)?;
+    let receipt_ref = crate::codec::canonical_hash(value)?;
     if let Some(expected) = expected_receipt_ref
         && receipt_ref != expected
     {
-        return Err(crate::error::Failure::invalid_harness(format!(
+        return Err(crate::failures::Failure::invalid_harness(format!(
             "chunk store receipt hash mismatch: got {receipt_ref}, expected {expected}"
         )));
     }

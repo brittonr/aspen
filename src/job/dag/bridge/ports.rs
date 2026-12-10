@@ -82,7 +82,7 @@ pub(super) struct ValueOrder;
 
 fn first_ambient_token(value: &molten_preserves_core::model::PackedValue) -> super::Result<Option<String>> {
     let value = super::convert::shell(value.clone())?;
-    Ok(crate::preserves_rail::find_ambient_job_token(&value)?.map(|marker| marker.token))
+    Ok(crate::codec::find_ambient_job_token(&value)?.map(|marker| marker.token))
 }
 
 impl molten_job_dag_core::graph::AmbientTokenOrder for ValueOrder {

@@ -5,58 +5,58 @@ pub(super) type LocalStorePath = crate::local_store::Locator;
 pub(super) type Path = std::path::Path;
 #[cfg(test)]
 pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
-pub(super) type RuntimeEvent = crate::runtime::RuntimeEvent;
-pub(super) type RuntimeState = crate::runtime::RuntimeState;
-pub(super) type RuntimeStep = crate::runtime::RuntimeStep;
-pub(super) type RuntimeScopeCleanup = crate::runtime::RuntimeScopeCleanup;
-pub(super) type RuntimeValue = crate::runtime::RuntimeValue;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type RuntimeEvent = crate::engine::RuntimeEvent;
+pub(super) type RuntimeState = crate::engine::RuntimeState;
+pub(super) type RuntimeStep = crate::engine::RuntimeStep;
+pub(super) type RuntimeScopeCleanup = crate::engine::RuntimeScopeCleanup;
+pub(super) type RuntimeValue = crate::engine::RuntimeValue;
 
-pub(super) const ADMISSION_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ADMISSION_RECEIPT_SCHEMA;
-pub(super) const DELIVERY_LOG_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_DELIVERY_LOG_SCHEMA;
-pub(super) const ENVELOPE_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_ENVELOPE_SCHEMA;
-pub(super) const GATE_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_GATE_RECEIPT_SCHEMA;
-pub(super) const TRANSPORT_RECEIPT_SCHEMA: &str = crate::preserves_rail::REMOTE_DATASPACE_TRANSPORT_RECEIPT_SCHEMA;
+pub(super) const ADMISSION_RECEIPT_SCHEMA: &str = crate::codec::REMOTE_DATASPACE_ADMISSION_RECEIPT_SCHEMA;
+pub(super) const DELIVERY_LOG_SCHEMA: &str = crate::codec::REMOTE_DATASPACE_DELIVERY_LOG_SCHEMA;
+pub(super) const ENVELOPE_SCHEMA: &str = crate::codec::REMOTE_DATASPACE_ENVELOPE_SCHEMA;
+pub(super) const GATE_RECEIPT_SCHEMA: &str = crate::codec::REMOTE_DATASPACE_GATE_RECEIPT_SCHEMA;
+pub(super) const TRANSPORT_RECEIPT_SCHEMA: &str = crate::codec::REMOTE_DATASPACE_TRANSPORT_RECEIPT_SCHEMA;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
-    crate::preserves_rail::content_ref_hex(value)
+    crate::codec::content_ref_hex(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub const LOCAL_GOSSIP_TRANSPORT: &str = "iroh-local-gossip";

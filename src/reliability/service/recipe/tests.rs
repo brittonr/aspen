@@ -177,7 +177,7 @@ fn binds_exact_three_nodes_and_peer_artifacts_without_signing() {
         assert_eq!(expected.state.group_ref, configuration.replica.group_binding_ref);
         assert!(expected.state.ready);
         for (remote, peer) in &configuration.transport.peers {
-            let value = crate::preserves_rail::parse_canonical_bytes(&peer.endpoint).unwrap();
+            let value = crate::codec::parse_canonical_bytes(&peer.endpoint).unwrap();
             let endpoint = crate::fabric_transport::cross_process::parse_endpoint(&value).unwrap();
             assert_eq!(endpoint.descriptor_ref, output.configurations[remote].transport.local_descriptor_ref);
             assert_eq!(peer.session_ref, output.unsigned_grants[remote].transport_session_ref);

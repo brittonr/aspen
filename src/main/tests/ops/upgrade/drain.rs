@@ -19,10 +19,10 @@ struct ProtocolDrainFixture {
 
 fn protocol_drain_fixture(dir: &Path) -> ProtocolDrainFixture {
     let ledger_root = dir.join("ledger");
-    let lifecycle = molten::protocol_session::request_response_lifecycle().expect("protocol lifecycle");
+    let lifecycle = molten::conversation::request_response_lifecycle().expect("protocol lifecycle");
     let gate = protocol_gate_for_lifecycle(&lifecycle);
-    let gate_value = molten::preserves_rail::iovalue_from_packed(&gate.value).expect("gate iovalue");
-    let gate_ref = molten::ledger::import_artifact(&ledger_root, &gate_value)
+    let gate_value = molten::codec::iovalue_from_packed(&gate.value).expect("gate iovalue");
+    let gate_ref = molten::journal::import_artifact(&ledger_root, &gate_value)
         .expect("import protocol gate")
         .artifact_ref;
     ProtocolDrainFixture {
@@ -36,9 +36,9 @@ fn protocol_drain_fixture(dir: &Path) -> ProtocolDrainFixture {
 }
 
 fn protocol_gate_for_lifecycle(
-    lifecycle: &molten::protocol_session::RequestResponseLifecycle,
-) -> molten::protocol_session::ProtocolSessionGate {
-    molten::protocol_session::gate_protocol_session_lifecycle(molten::protocol_session::ProtocolSessionGateInput {
+    lifecycle: &molten::conversation::RequestResponseLifecycle,
+) -> molten::conversation::ProtocolSessionGate {
+    molten::conversation::gate_protocol_session_lifecycle(molten::conversation::ProtocolSessionGateInput {
         install_receipt: lifecycle.install.value.clone(),
         initial_states: lifecycle.initial_states.iter().map(|state| state.value.clone()).collect(),
         operation_receipts: lifecycle.operations.iter().map(|operation| operation.receipt.value.clone()).collect(),
@@ -108,7 +108,7 @@ fn protocol_drain_plan_value(
     new_protocol_ref: &str,
     precondition_ref: String,
 ) -> preserves::IOValue {
-    molten::upgrades::upgrade_plan_value(&molten::upgrades::UpgradePlanInput {
+    molten::migrations::upgrade_plan_value(&molten::migrations::UpgradePlanInput {
         session_id: session_id.to_string(),
         reason: "protocol drain".to_string(),
         summary: summary.to_string(),
@@ -126,7 +126,7 @@ fn protocol_drain_plan_value(
         policy_refs: vec![test_ref("upgrade-policy")],
         evidence_refs: vec![test_ref("upgrade-evidence")],
         source_gate_receipt_values: vec![
-            molten::octet_gate::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"),
+            molten::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("source gate fixture"),
         ],
     })
     .expect("protocol drain plan")
@@ -136,8 +136,8 @@ fn protocol_drain_task(
     old_protocol_ref: &str,
     new_protocol_ref: &str,
     precondition_ref: String,
-) -> molten::upgrades::UpgradeTaskInput {
-    molten::upgrades::UpgradeTaskInput {
+) -> molten::migrations::UpgradeTaskInput {
+    molten::migrations::UpgradeTaskInput {
         task_id: "drain-sessions".to_string(),
         kind: "drain-sessions".to_string(),
         subject: "request-response-protocol".to_string(),
@@ -152,8 +152,8 @@ fn protocol_drain_task(
 fn protocol_drain_compatibility(
     old_protocol_ref: &str,
     new_protocol_ref: &str,
-) -> molten::upgrades::UpgradeCompatibilityWindow {
-    molten::upgrades::UpgradeCompatibilityWindow {
+) -> molten::migrations::UpgradeCompatibilityWindow {
+    molten::migrations::UpgradeCompatibilityWindow {
         old_refs: vec![old_protocol_ref.to_string()],
         new_refs: vec![new_protocol_ref.to_string()],
         expires_at: Some(64),
@@ -167,10 +167,10 @@ fn create_protocol_drain_session(
     plan_name: &str,
     receipt_name: &str,
     store: PathBuf,
-) -> molten::upgrades::UpgradePlan {
+) -> molten::migrations::UpgradePlan {
     let plan_file = fixture.dir.join(plan_name);
     write_file(&plan_file, &to_text(&plan_value).expect("plan text")).expect("write protocol drain plan");
-    let plan = molten::upgrades::parse_upgrade_plan(&plan_value).expect("parse plan");
+    let plan = molten::migrations::parse_upgrade_plan(&plan_value).expect("parse plan");
     run_upgrade_command(UpgradeCommand::Create {
         plan: plan_file,
         store,
@@ -191,7 +191,7 @@ fn run_protocol_drain_task(store: PathBuf, ledger: PathBuf, plan_ref: String, re
     .expect("run protocol drain task");
 }
 
-fn parse_protocol_drain_receipt(receipt_out: &Path) -> molten::upgrades::UpgradeReceipt {
-    molten::upgrades::parse_upgrade_receipt(&read_preserves_file(receipt_out).expect("read receipt"))
+fn parse_protocol_drain_receipt(receipt_out: &Path) -> molten::migrations::UpgradeReceipt {
+    molten::migrations::parse_upgrade_receipt(&read_preserves_file(receipt_out).expect("read receipt"))
         .expect("parse receipt")
 }

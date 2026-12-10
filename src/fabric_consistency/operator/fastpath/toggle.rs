@@ -86,7 +86,7 @@ pub struct AccelerationPreflight {
 
 /// The rollback effect: deactivate the fast path and record the rollback, returning its ref.
 pub trait FastPathOperatorEffects {
-    fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String>;
+    fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String>;
 }
 
 /// The operator rolls back through the supervisor that owns the service, so a rolled-back service
@@ -97,16 +97,16 @@ where
     T: crate::fabric_consistency::fastpath::shell::FastPathTransport,
     R: crate::fabric_consistency::fastpath::shell::FastPathRouter,
     B: crate::fabric_consistency::fastpath::shell::ProposalBuffer,
-    F: FnMut() -> crate::error::Result<crate::fabric_consistency::fastpath::shell::FastPathPorts<T, R, B>>,
+    F: FnMut() -> crate::failures::Result<crate::fabric_consistency::fastpath::shell::FastPathPorts<T, R, B>>,
 {
-    fn disable(&mut self, rollback: &Rollback) -> crate::error::Result<String> {
+    fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
         Self::disable(self, rollback)
     }
 }
 
 /// Preflight enabling acceleration for the service `status` reads back.
 // r[impl molten.consensus.fast_path_acceleration.nonclaims]
-pub fn plan_enable_acceleration(status: &Status, dry_run: bool) -> crate::error::Result<AccelerationPreflight> {
+pub fn plan_enable_acceleration(status: &Status, dry_run: bool) -> crate::failures::Result<AccelerationPreflight> {
     super::verify_fast_path_status(status)?;
     let subject = AccelerationSubject::Enable {
         evidence_ref: status.evidence_ref.clone(),
@@ -121,9 +121,11 @@ pub fn plan_disable_acceleration(
     posture: &AccelerationPosture,
     dry_run: bool,
     reason_ref: &str,
-) -> crate::error::Result<AccelerationPreflight> {
+) -> crate::failures::Result<AccelerationPreflight> {
     if posture.rollback_posture_ref.trim().is_empty() || reason_ref.trim().is_empty() {
-        return Err(crate::error::Failure::invalid_harness("fast-path rollback needs a posture ref and a reason ref"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "fast-path rollback needs a posture ref and a reason ref",
+        ));
     }
     let rollback = Rollback {
         rollback_posture_ref: posture.rollback_posture_ref.clone(),
@@ -140,9 +142,9 @@ pub fn plan_disable_acceleration(
 pub fn execute_acceleration_action<E: FastPathOperatorEffects>(
     preflight: &AccelerationPreflight,
     effects: &mut E,
-) -> crate::error::Result<super::super::Execution> {
+) -> crate::failures::Result<super::super::Execution> {
     if preflight.preflight_ref != preflight_ref(preflight.dry_run, preflight.denial, &preflight.subject)? {
-        return Err(crate::error::Failure::invalid_harness("fast-path operator preflight identity mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("fast-path operator preflight identity mismatch"));
     }
     let (status, effect_ref) = match (&preflight.subject, preflight.denial) {
         (_, Some(_)) => (ExecutionStatus::Denied, None),
@@ -159,7 +161,7 @@ pub fn execute_acceleration_action<E: FastPathOperatorEffects>(
         (AccelerationSubject::Disable(_), None) if preflight.dry_run => (ExecutionStatus::DryRun, None),
         (AccelerationSubject::Disable(rollback), None) => {
             let effect_ref = effects.disable(rollback)?;
-            crate::preserves_rail::validate_content_ref(&effect_ref)?;
+            crate::codec::validate_content_ref(&effect_ref)?;
             (ExecutionStatus::Applied, Some(effect_ref))
         }
     };
@@ -195,7 +197,7 @@ fn preflight(
     dry_run: bool,
     denial: Option<AccelerationDenial>,
     subject: AccelerationSubject,
-) -> crate::error::Result<AccelerationPreflight> {
+) -> crate::failures::Result<AccelerationPreflight> {
     let preflight_ref = preflight_ref(dry_run, denial, &subject)?;
     Ok(AccelerationPreflight {
         dry_run,
@@ -207,8 +209,8 @@ fn preflight(
 
 fn optional(value: Option<preserves::IOValue>) -> preserves::IOValue {
     match value {
-        Some(value) => crate::preserves_rail::record("some", vec![value]),
-        None => crate::preserves_rail::record("none", Vec::new()),
+        Some(value) => crate::codec::record("some", vec![value]),
+        None => crate::codec::record("none", Vec::new()),
     }
 }
 
@@ -216,29 +218,26 @@ pub(super) fn preflight_ref(
     dry_run: bool,
     denial: Option<AccelerationDenial>,
     subject: &AccelerationSubject,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let subject_value = match subject {
         AccelerationSubject::Enable {
             evidence_ref,
             production_admission_ref,
-        } => crate::preserves_rail::record("enable", vec![
-            crate::preserves_rail::string(evidence_ref),
-            crate::preserves_rail::string(production_admission_ref),
+        } => crate::codec::record("enable", vec![
+            crate::codec::string(evidence_ref),
+            crate::codec::string(production_admission_ref),
         ]),
         AccelerationSubject::Disable(rollback) => crate::fabric_consistency::fastpath::shell::material_value(
             &molten_fastpath_core::acceleration::ledger::EvidencePayload::Rollback(rollback.clone())
                 .canonical_material(),
         ),
     };
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "fabric-consistency-fastpath-operator-preflight-v1",
-        vec![
-            crate::preserves_rail::string(subject.action().as_str()),
-            crate::preserves_rail::bool_value(dry_run),
-            optional(denial.map(|denial| crate::preserves_rail::string(denial.as_str()))),
-            subject_value,
-        ],
-    ))
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-fastpath-operator-preflight-v1", vec![
+        crate::codec::string(subject.action().as_str()),
+        crate::codec::bool_value(dry_run),
+        optional(denial.map(|denial| crate::codec::string(denial.as_str()))),
+        subject_value,
+    ]))
 }
 
 fn execution_ref(
@@ -246,14 +245,11 @@ fn execution_ref(
     action: Action,
     status: ExecutionStatus,
     effect_ref: Option<&str>,
-) -> crate::error::Result<String> {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record(
-        "fabric-consistency-fastpath-operator-execution-v1",
-        vec![
-            crate::preserves_rail::string(preflight_ref),
-            crate::preserves_rail::string(action.as_str()),
-            crate::preserves_rail::string(status.as_str()),
-            optional(effect_ref.map(crate::preserves_rail::string)),
-        ],
-    ))
+) -> crate::failures::Result<String> {
+    crate::codec::canonical_hash(&crate::codec::record("fabric-consistency-fastpath-operator-execution-v1", vec![
+        crate::codec::string(preflight_ref),
+        crate::codec::string(action.as_str()),
+        crate::codec::string(status.as_str()),
+        optional(effect_ref.map(crate::codec::string)),
+    ]))
 }

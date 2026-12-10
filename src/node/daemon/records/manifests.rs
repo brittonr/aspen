@@ -2,15 +2,17 @@
 
 pub fn parse_control_live_workflow_bundle_verify_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleVerifyReceipt> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleVerifyReceipt> {
     let fields = value
         .collect_simple_record("node-control-live-workflow-bundle-verify-receipt-v1", Some(10))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-workflow-bundle-verify-receipt-v1 ...>")
+            crate::failures::Failure::invalid_harness(
+                "expected <node-control-live-workflow-bundle-verify-receipt-v1 ...>",
+            )
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_VERIFY_RECEIPT_SCHEMA,
         "node control live workflow bundle verify receipt",
     )?;
     let ticket_ref = super::fields::record_optional_string(&fields[3], "ticket")?;
@@ -30,7 +32,7 @@ pub fn parse_control_live_workflow_bundle_verify_receipt(
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleVerifyReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         bundle_ref: super::fields::record_ref_string(&fields[2], "bundle")?,
         ticket_ref,
@@ -43,15 +45,17 @@ pub fn parse_control_live_workflow_bundle_verify_receipt(
 
 pub fn parse_control_live_workflow_bundle_gate_receipt(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleGateReceipt> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleGateReceipt> {
     let fields = value
         .collect_simple_record("node-control-live-workflow-bundle-gate-receipt-v1", Some(12))
         .ok_or_else(|| {
-            crate::error::Failure::invalid_harness("expected <node-control-live-workflow-bundle-gate-receipt-v1 ...>")
+            crate::failures::Failure::invalid_harness(
+                "expected <node-control-live-workflow-bundle-gate-receipt-v1 ...>",
+            )
         })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_GATE_RECEIPT_SCHEMA,
         "node control live workflow bundle gate receipt",
     )?;
     let verify_receipt_ref = super::fields::record_optional_string(&fields[3], "verify-receipt")?;
@@ -73,7 +77,7 @@ pub fn parse_control_live_workflow_bundle_gate_receipt(
     let decision = super::fields::record_string(&fields[1], "decision")?;
     super::guards::validate_decision(&decision)?;
     Ok(super::artifacts::ControlLiveWorkflowBundleGateReceipt {
-        receipt_ref: crate::preserves_rail::canonical_hash(value)?,
+        receipt_ref: crate::codec::canonical_hash(value)?,
         decision,
         bundle_ref: super::fields::record_ref_string(&fields[2], "bundle")?,
         verify_receipt_ref,
@@ -88,13 +92,13 @@ pub fn parse_control_live_workflow_bundle_gate_receipt(
 
 pub fn parse_control_live_workflow_bundle(
     value: &preserves::IOValue,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundle> {
-    let fields = value
-        .collect_simple_record("node-control-live-workflow-bundle-v1", Some(10))
-        .ok_or_else(|| crate::error::Failure::invalid_harness("expected <node-control-live-workflow-bundle-v1 ...>"))?;
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundle> {
+    let fields = value.collect_simple_record("node-control-live-workflow-bundle-v1", Some(10)).ok_or_else(|| {
+        crate::failures::Failure::invalid_harness("expected <node-control-live-workflow-bundle-v1 ...>")
+    })?;
     super::guards::require_schema(
         &fields[0],
-        crate::preserves_rail::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
+        crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_SCHEMA,
         "node control live workflow bundle",
     )?;
     let ticket_value = super::fields::record_value(&fields[1], "ticket")?;
@@ -109,24 +113,26 @@ pub fn parse_control_live_workflow_bundle(
     let parsed_admission = super::peering::parse_control_live_peer_admission(&peer_admission_value)?;
     let parsed_authority = super::issuance::parse_control_authority_grant(&authority_grant_value)?;
     if parsed_ticket.ticket_ref != ticket_ref {
-        return Err(crate::error::Failure::invalid_harness("node control live workflow bundle ticket ref mismatch"));
+        return Err(crate::failures::Failure::invalid_harness("node control live workflow bundle ticket ref mismatch"));
     }
     if parsed_admission.admission_ref != peer_admission_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle peer admission ref mismatch",
         ));
     }
     if parsed_authority.grant_ref != authority_grant_ref {
-        return Err(crate::error::Failure::invalid_harness(
+        return Err(crate::failures::Failure::invalid_harness(
             "node control live workflow bundle authority grant ref mismatch",
         ));
     }
     let parsed_receipt_refs = super::exporting::live_workflow_bundle_receipt_refs_from_values(&receipt_values)?;
     if parsed_receipt_refs != receipt_refs {
-        return Err(crate::error::Failure::invalid_harness("node control live workflow bundle receipt refs mismatch"));
+        return Err(crate::failures::Failure::invalid_harness(
+            "node control live workflow bundle receipt refs mismatch",
+        ));
     }
     Ok(super::artifacts::ControlLiveWorkflowBundle {
-        bundle_ref: crate::preserves_rail::canonical_hash(value)?,
+        bundle_ref: crate::codec::canonical_hash(value)?,
         bundle_value: value.clone(),
         ticket_ref,
         peer_admission_ref,

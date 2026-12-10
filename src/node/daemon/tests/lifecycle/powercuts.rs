@@ -25,11 +25,11 @@ impl Drop for Seams {
     }
 }
 
-fn classify(root: &std::path::Path) -> crate::error::Result<super::super::outcomes::Run> {
+fn classify(root: &std::path::Path) -> crate::failures::Result<super::super::outcomes::Run> {
     super::unclean::restart(root, super::super::requests::UncleanRestart::Classify)
 }
 
-fn serve(root: &std::path::Path) -> crate::error::Result<super::super::outcomes::ControlServe> {
+fn serve(root: &std::path::Path) -> crate::failures::Result<super::super::outcomes::ControlServe> {
     super::clock::serve_paced(
         &super::clock::serve_input(root, 2, super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS),
         &super::clock::ManualWait::new(),
@@ -44,7 +44,7 @@ fn stage_names(dir: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-fn assert_cut(error: &crate::error::Failure, leaf: &str) {
+fn assert_cut(error: &crate::failures::Failure, leaf: &str) {
     assert!(error.to_string().contains(&format!("{leaf} interrupted before commit")), "{error}");
 }
 
@@ -80,7 +80,7 @@ fn a_power_cut_during_the_service_lock_publication_leaves_no_lock() {
     assert!(run.unclean_classification_ref.is_some());
 }
 
-fn status(root: &std::path::Path) -> crate::error::Result<super::super::outcomes::Status> {
+fn status(root: &std::path::Path) -> crate::failures::Result<super::super::outcomes::Status> {
     super::super::running::status_local(&super::super::requests::StatusInput { state_root: root })
 }
 
@@ -131,7 +131,7 @@ fn status_on_a_read_only_root_still_reports_the_typed_health_open_denial() {
     assert!(
         matches!(
             &result,
-            Err(crate::error::Failure::NodeStatusHealthOpenDenied { path, errno: 13, .. })
+            Err(crate::failures::Failure::NodeStatusHealthOpenDenied { path, errno: 13, .. })
                 if path == super::super::settings::HEALTH_FILE
         ),
         "{:?}",

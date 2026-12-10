@@ -2,7 +2,7 @@ impl super::Database<'_> {
     pub fn retained(
         &self,
         branch: &molten_core::world_head::WorldBranchId,
-    ) -> crate::error::Result<molten_core::world_witness::RetainedWitnessState> {
+    ) -> crate::failures::Result<molten_core::world_witness::RetainedWitnessState> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let highest = read.open_table(super::HIGHEST).map_err(super::failure)?;
         if let Some(value) = redb::ReadableTable::get(&highest, branch.as_str()).map_err(super::failure)? {
@@ -21,7 +21,7 @@ impl super::Database<'_> {
     pub fn retained_local(
         &self,
         branch: &molten_core::world_head::WorldBranchId,
-    ) -> crate::error::Result<molten_core::world_witness::RetainedWitnessState> {
+    ) -> crate::failures::Result<molten_core::world_witness::RetainedWitnessState> {
         let retained = self.retained(branch)?;
         if !matches!(retained, molten_core::world_witness::RetainedWitnessState::Missing) {
             return Ok(retained);
@@ -34,7 +34,7 @@ impl super::Database<'_> {
             molten_core::world_witness::RetainedWitnessState::Empty
         })
     }
-    pub fn save_reservation(&mut self, operation: &str, bytes: &[u8]) -> crate::error::Result<()> {
+    pub fn save_reservation(&mut self, operation: &str, bytes: &[u8]) -> crate::failures::Result<()> {
         let write = self.heads.database().begin_write().map_err(super::failure)?;
         write
             .open_table(super::RESERVATIONS)
@@ -44,7 +44,7 @@ impl super::Database<'_> {
         write.commit().map_err(super::failure)
     }
 
-    pub fn reservation(&self, operation: &str) -> crate::error::Result<Option<Vec<u8>>> {
+    pub fn reservation(&self, operation: &str) -> crate::failures::Result<Option<Vec<u8>>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::RESERVATIONS).map_err(super::failure)?;
         Ok(redb::ReadableTable::get(&table, operation)
@@ -55,7 +55,7 @@ impl super::Database<'_> {
     pub fn current(
         &self,
         branch: &molten_core::world_head::WorldBranchId,
-    ) -> crate::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+    ) -> crate::failures::Result<Option<molten_core::world_head::WorldHeadState>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::HEADS).map_err(super::failure)?;
         redb::ReadableTable::get(&table, branch.as_str())
@@ -64,7 +64,7 @@ impl super::Database<'_> {
             .transpose()
     }
 
-    pub fn reconciliation(&self, operation: &str) -> crate::error::Result<Option<Vec<u8>>> {
+    pub fn reconciliation(&self, operation: &str) -> crate::failures::Result<Option<Vec<u8>>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::RECONCILIATION).map_err(super::failure)?;
         Ok(redb::ReadableTable::get(&table, operation)
@@ -72,7 +72,7 @@ impl super::Database<'_> {
             .map(|value| value.value().to_vec()))
     }
 
-    pub fn save_reconciliation(&mut self, operation: &str, bytes: &[u8]) -> crate::error::Result<()> {
+    pub fn save_reconciliation(&mut self, operation: &str, bytes: &[u8]) -> crate::failures::Result<()> {
         let write = self.heads.database().begin_write().map_err(super::failure)?;
         write
             .open_table(super::RECONCILIATION)
@@ -82,7 +82,7 @@ impl super::Database<'_> {
         write.commit().map_err(super::failure)
     }
 
-    pub fn stage_bytes(&self, operation: &str) -> crate::error::Result<Option<Vec<u8>>> {
+    pub fn stage_bytes(&self, operation: &str) -> crate::failures::Result<Option<Vec<u8>>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::STAGES).map_err(super::failure)?;
         Ok(redb::ReadableTable::get(&table, operation)
@@ -90,7 +90,10 @@ impl super::Database<'_> {
             .map(|value| value.value().to_vec()))
     }
 
-    pub fn operation_receipt(&self, operation: &str) -> crate::error::Result<Option<super::super::records::Receipt>> {
+    pub fn operation_receipt(
+        &self,
+        operation: &str,
+    ) -> crate::failures::Result<Option<super::super::records::Receipt>> {
         let read = redb::ReadableDatabase::begin_read(self.heads.database()).map_err(super::failure)?;
         let table = read.open_table(super::WORLD_WITNESS_RECEIPTS).map_err(super::failure)?;
         redb::ReadableTable::get(&table, operation)
@@ -103,7 +106,7 @@ impl super::Database<'_> {
 pub(super) fn head(
     write: &redb::WriteTransaction,
     branch: &str,
-) -> crate::error::Result<Option<molten_core::world_head::WorldHeadState>> {
+) -> crate::failures::Result<Option<molten_core::world_head::WorldHeadState>> {
     let table = write.open_table(super::HEADS).map_err(super::failure)?;
     redb::ReadableTable::get(&table, branch)
         .map_err(super::failure)?
@@ -115,7 +118,7 @@ pub(super) fn retained_in_transaction(
     write: &redb::WriteTransaction,
     branch: &str,
     has_head: bool,
-) -> crate::error::Result<molten_core::world_witness::RetainedWitnessState> {
+) -> crate::failures::Result<molten_core::world_witness::RetainedWitnessState> {
     let table = write.open_table(super::HIGHEST).map_err(super::failure)?;
     Ok(match redb::ReadableTable::get(&table, branch).map_err(super::failure)? {
         Some(value) => molten_core::world_witness::RetainedWitnessState::Present(super::super::records::parse_highest(

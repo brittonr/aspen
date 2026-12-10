@@ -163,7 +163,7 @@ fn opaque_replay_uses_only_the_exact_adapter_and_rejects_fallback() {
 pub(super) fn run_with_transitions(
     fixture: &Fixture,
     transitions: &mut Transitions,
-) -> crate::error::Result<WorldReplayRunOutcome> {
+) -> crate::failures::Result<WorldReplayRunOutcome> {
     let mut materialization = Materialization::default();
     let mut restore = Restore::default();
     let mut admission = Admission { allowed: true };
@@ -188,7 +188,7 @@ fn run(
     transitions: &mut Transitions,
     capture: &mut Capture,
     receipts: &mut Receipts,
-) -> crate::error::Result<WorldReplayRunOutcome> {
+) -> crate::failures::Result<WorldReplayRunOutcome> {
     run_world_replay(&fixture.request, &fixture.commits[0], &dependency_refs(), WorldReplayPorts {
         materialization,
         restore,

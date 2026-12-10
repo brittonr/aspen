@@ -2,7 +2,7 @@
 
 pub fn export_control_live_workflow_bundle_ack(
     input: &super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleAckExport> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAckExport> {
     let reconciled = super::reconciling::reconcile_control_live_workflow_bundle(
         &super::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: input.apply_receipt_value,
@@ -49,7 +49,7 @@ pub fn export_control_live_workflow_bundle_ack(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
     Ok(super::artifacts::ControlLiveWorkflowBundleAckExport {
         receiver_decision: ack.receiver_decision.clone(),
@@ -63,7 +63,7 @@ pub fn export_control_live_workflow_bundle_ack(
 
 pub fn import_control_live_workflow_bundle_ack(
     input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
-) -> crate::error::Result<super::artifacts::ControlLiveWorkflowBundleAckImport> {
+) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAckImport> {
     validate_live_workflow_bundle_ack_import_input(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::storage::ensure_state_layout(&state_root)?;
@@ -82,7 +82,7 @@ pub fn import_control_live_workflow_bundle_ack(
             diagnostics: &diagnostics,
         },
     )?;
-    let receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::import_artifact(&state_root, &receipt_value)?;
     diagnostics.shrink_to_fit();
     Ok(super::artifacts::ControlLiveWorkflowBundleAckImport {
@@ -101,7 +101,7 @@ fn live_workflow_bundle_ack_export_diagnostics(
     input: &super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
     reconciled: &super::artifacts::ControlLiveWorkflowBundleReconcile,
     reconcile: &super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
     if reconcile.receipt_ref != reconciled.receipt_ref {
         diagnostics.push(format!(
@@ -133,7 +133,7 @@ fn live_workflow_bundle_ack_export_diagnostics(
 
 fn validate_live_workflow_bundle_ack_import_input(
     input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     super::storage::validate_state_root(input.state_root)?;
     if let Some(reference) = input.expected_bundle_ref {
         super::guards::validate_ingress_ref(
@@ -165,7 +165,7 @@ fn validate_live_workflow_bundle_ack_import_input(
 fn live_workflow_bundle_ack_import_diagnostics(
     input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
     ack: &super::artifacts::ControlLiveWorkflowBundleAck,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let recomputed = super::reconciling::reconcile_control_live_workflow_bundle(
         &super::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &ack.apply_receipt_value,
@@ -238,7 +238,7 @@ fn live_workflow_bundle_ack_import_diagnostics(
 fn import_live_workflow_bundle_ack_members(
     state_root: &crate::node_state::DirectoryRoot,
     ack: &super::artifacts::ControlLiveWorkflowBundleAck,
-) -> crate::error::Result<Vec<String>> {
+) -> crate::failures::Result<Vec<String>> {
     let mut imported_refs = Vec::with_capacity(8);
     imported_refs.push(super::storage::import_artifact(state_root, &ack.apply_receipt_value)?);
     if let Some(value) = ack.send_receipt_value.as_ref() {

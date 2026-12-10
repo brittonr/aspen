@@ -190,7 +190,7 @@ pub(super) fn entropy_evidence_omits_output_bytes() {
         EntropyValue::Choice(_) => panic!("expected bytes"),
     };
     let event = entropy_event(&entropy_evidence_metadata(&stream, &transition)).expect("canonical event");
-    let encoded = crate::preserves_rail::to_text(&event.value).expect("encode event");
+    let encoded = crate::codec::to_text(&event.value).expect("encode event");
     assert!(!encoded.contains(&secret_hex));
     assert!(!encoded.contains(&SECRET_TEST_SEED.to_string()));
     assert!(encoded.contains(HASH_A));

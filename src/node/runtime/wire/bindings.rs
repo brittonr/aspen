@@ -42,7 +42,7 @@ pub fn node_run_binding_value(input: &NodeRunBindingValueInput<'_>) -> Result<Io
         validate_ref(previous_run_ref, "node run previous run ref")?;
     }
     Ok(record("node-control-run-v1", vec![
-        string(crate::preserves_rail::NODE_CONTROL_RUN_SCHEMA),
+        string(crate::codec::NODE_CONTROL_RUN_SCHEMA),
         record("state-root", vec![string(input.state_root_ref)]),
         record("startup", vec![string(input.startup_receipt_ref)]),
         record("previous-run", vec![optional_ref_value(input.previous_run_ref)]),
@@ -53,7 +53,7 @@ pub fn node_run_binding_value(input: &NodeRunBindingValueInput<'_>) -> Result<Io
 // r[impl molten.audit_f14.preserve_state]
 pub fn parse_node_run_binding(value: &IoValue) -> Result<NodeRunBinding> {
     let fields = simple_record(value, "node-control-run-v1", 4)?;
-    require_schema(&fields[0], crate::preserves_rail::NODE_CONTROL_RUN_SCHEMA, "node run binding")?;
+    require_schema(&fields[0], crate::codec::NODE_CONTROL_RUN_SCHEMA, "node run binding")?;
     Ok(NodeRunBinding {
         run_ref: canonical_hash(value)?,
         state_root_ref: record_ref(&fields[1], "state-root")?,
@@ -70,7 +70,7 @@ pub fn node_run_shutdown_observation_value(input: &NodeRunShutdownObservationVal
     validate_ref(input.shutdown_receipt_ref, "node run shutdown shutdown receipt ref")?;
     validate_ref(input.control_receipt_ref, "node run shutdown control receipt ref")?;
     Ok(record("node-control-run-shutdown-v1", vec![
-        string(crate::preserves_rail::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA),
+        string(crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA),
         record("run", vec![string(input.run_ref)]),
         record("startup", vec![string(input.startup_receipt_ref)]),
         record("shutdown", vec![string(input.shutdown_receipt_ref)]),
@@ -82,11 +82,7 @@ pub fn node_run_shutdown_observation_value(input: &NodeRunShutdownObservationVal
 // r[impl molten.audit_f14.preserve_state]
 pub fn parse_node_run_shutdown_observation(value: &IoValue) -> Result<NodeRunShutdownObservation> {
     let fields = simple_record(value, "node-control-run-shutdown-v1", 5)?;
-    require_schema(
-        &fields[0],
-        crate::preserves_rail::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA,
-        "node run shutdown observation",
-    )?;
+    require_schema(&fields[0], crate::codec::NODE_CONTROL_RUN_SHUTDOWN_SCHEMA, "node run shutdown observation")?;
     Ok(NodeRunShutdownObservation {
         observation_ref: canonical_hash(value)?,
         run_ref: record_ref(&fields[1], "run")?,

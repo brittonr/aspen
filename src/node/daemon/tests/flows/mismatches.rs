@@ -27,7 +27,7 @@ pub(super) fn assert_flow_import_pass(case: &super::seeding::FlowCase) {
         .expect("bundle imported authority");
     assert!(super::super::issuance::parse_control_authority_grant(&imported.receipt_value).is_err());
     assert!(
-        crate::preserves_rail::to_text(&imported.receipt_value)
+        crate::codec::to_text(&imported.receipt_value)
             .expect("import receipt text")
             .contains("bundle-import-is-not-authority")
     );

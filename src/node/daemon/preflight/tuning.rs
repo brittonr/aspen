@@ -51,19 +51,17 @@ pub(super) fn live_profile_ref_records(
     } else {
         "reviewed-live-profile-input"
     };
-    crate::preserves_rail::record("live-profiles", vec![
-        crate::preserves_rail::record("topology", vec![super::fields::optional_string(topology_profile_ref)]),
-        crate::preserves_rail::record("transport", vec![super::fields::optional_string(transport_profile_ref)]),
-        crate::preserves_rail::record("caveat", vec![crate::preserves_rail::string(caveat)]),
+    crate::codec::record("live-profiles", vec![
+        crate::codec::record("topology", vec![super::fields::optional_string(topology_profile_ref)]),
+        crate::codec::record("transport", vec![super::fields::optional_string(transport_profile_ref)]),
+        crate::codec::record("caveat", vec![crate::codec::string(caveat)]),
     ])
 }
 
 pub(super) fn live_effective_transport_record(max_attempts: u64, join_timeout_ms: u64) -> preserves::IOValue {
-    crate::preserves_rail::record("effective-transport", vec![
-        crate::preserves_rail::record("max-attempts", vec![crate::preserves_rail::string(max_attempts.to_string())]),
-        crate::preserves_rail::record("join-timeout-ms", vec![crate::preserves_rail::string(
-            join_timeout_ms.to_string(),
-        )]),
+    crate::codec::record("effective-transport", vec![
+        crate::codec::record("max-attempts", vec![crate::codec::string(max_attempts.to_string())]),
+        crate::codec::record("join-timeout-ms", vec![crate::codec::string(join_timeout_ms.to_string())]),
     ])
 }
 
@@ -71,11 +69,11 @@ pub(super) fn live_effective_transport_optional_record(
     max_attempts: Option<u64>,
     join_timeout_ms: Option<u64>,
 ) -> preserves::IOValue {
-    crate::preserves_rail::record("effective-transport", vec![
-        crate::preserves_rail::record("max-attempts", vec![super::fields::optional_string(
+    crate::codec::record("effective-transport", vec![
+        crate::codec::record("max-attempts", vec![super::fields::optional_string(
             max_attempts.as_ref().map(ToString::to_string).as_deref(),
         )]),
-        crate::preserves_rail::record("join-timeout-ms", vec![super::fields::optional_string(
+        crate::codec::record("join-timeout-ms", vec![super::fields::optional_string(
             join_timeout_ms.as_ref().map(ToString::to_string).as_deref(),
         )]),
     ])

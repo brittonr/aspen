@@ -10,7 +10,7 @@
 //! another binding the service keeps the bound denial. The pin binds only a plan of the declared
 //! three static voters; a five-voter plan accepts only its own denial.
 
-use molten_coordination_core::registry as kernel;
+use molten_coordination_core::roster as kernel;
 
 /// A verified source's policy, decided for its declared environment on the deciding node's own
 /// startup source binding.
@@ -24,8 +24,8 @@ pub struct ProductionAdmissionInputs<'a> {
 /// The registered live Raft engine descriptor every production-admission decision is made
 /// against. `molten reliability production-policy-export` prints its `descriptor_ref` beside the
 /// exported policy's ref.
-pub fn live_descriptor() -> crate::error::Result<kernel::ConsensusEngineDescriptor> {
-    let registry = kernel::default_consensus_engine_registry().map_err(crate::error::Failure::from_kernel)?;
+pub fn live_descriptor() -> crate::failures::Result<kernel::ConsensusEngineDescriptor> {
+    let registry = kernel::default_consensus_engine_registry().map_err(crate::failures::Failure::from_kernel)?;
     registry
         .entries
         .into_iter()
@@ -33,13 +33,13 @@ pub fn live_descriptor() -> crate::error::Result<kernel::ConsensusEngineDescript
             entry.profile_id == super::LIVE_RAFT_ALGORITHM_PROFILE
                 && entry.implementation_id == super::LIVE_RAFT_IMPLEMENTATION_PROFILE
         })
-        .ok_or_else(|| crate::error::Failure::invalid_harness("live Raft engine is not registered"))
+        .ok_or_else(|| crate::failures::Failure::invalid_harness("live Raft engine is not registered"))
 }
 
 /// The production-admission decision for the registered live Raft engine with no source. It
 /// denies: no environment policy reaches it.
 // r[impl molten.fabric_consistency.production_admission_consumers]
-pub fn production_admission_decision() -> crate::error::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
+pub fn production_admission_decision() -> crate::failures::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
     let descriptor = live_descriptor()?;
     kernel::decide_consensus_engine_production_admission(&kernel::ConsensusEngineProductionAdmissionInput {
         descriptor: &descriptor,
@@ -47,7 +47,7 @@ pub fn production_admission_decision() -> crate::error::Result<kernel::Consensus
         policy: None,
         source_binding_ref: None,
     })
-    .map_err(crate::error::Failure::from_kernel)
+    .map_err(crate::failures::Failure::from_kernel)
 }
 
 /// The decision for a verified source's declared environment, never the reserved `production`
@@ -55,7 +55,7 @@ pub fn production_admission_decision() -> crate::error::Result<kernel::Consensus
 // r[impl molten.fabric_consistency.production_admission_decision]
 pub fn production_admission_decision_in(
     inputs: ProductionAdmissionInputs<'_>,
-) -> crate::error::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
+) -> crate::failures::Result<kernel::ConsensusEngineProductionAdmissionDecision> {
     let descriptor = live_descriptor()?;
     kernel::decide_consensus_engine_production_admission(&kernel::ConsensusEngineProductionAdmissionInput {
         descriptor: &descriptor,
@@ -63,21 +63,21 @@ pub fn production_admission_decision_in(
         policy: Some(inputs.policy),
         source_binding_ref: Some(inputs.source_binding_ref),
     })
-    .map_err(crate::error::Failure::from_kernel)
+    .map_err(crate::failures::Failure::from_kernel)
 }
 
 /// Whether `admitted` and `decision_ref` are exactly the denial [`production_admission_decision`]
 /// returns. A nonproduction surface accepts nothing else: neither an admitted claim nor a claim
 /// bound to another decision receipt.
 // r[impl molten.fabric_consistency.production_admission_consumers]
-pub fn is_production_denial(admitted: bool, decision_ref: &str) -> crate::error::Result<bool> {
+pub fn is_production_denial(admitted: bool, decision_ref: &str) -> crate::failures::Result<bool> {
     let decision = production_admission_decision()?;
     Ok(!admitted && !decision.is_admitted() && decision.receipt_ref == decision_ref)
 }
 
 /// [`is_production_denial`] for a start plan's production fields, against the decision of the
 /// plan's own static voter count ([`super::production_admission_decision_for`]).
-pub fn is_plan_production_denial(plan: &super::ReplicaStartPlan) -> crate::error::Result<bool> {
+pub fn is_plan_production_denial(plan: &super::ReplicaStartPlan) -> crate::failures::Result<bool> {
     let decision = super::production_admission_decision_for(super::plan_voter_count(plan)?)?;
     Ok(!plan.production_admitted && !decision.is_admitted() && decision.receipt_ref == plan.production_admission_ref)
 }
@@ -89,7 +89,7 @@ pub fn is_production_accepted(
     admitted: bool,
     decision_ref: &str,
     pinned: Option<&super::source::PinnedProductionAdmission>,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if is_production_denial(admitted, decision_ref)? {
         return Ok(true);
     }
@@ -102,7 +102,7 @@ pub fn is_production_accepted(
 pub fn is_plan_production_accepted(
     plan: &super::ReplicaStartPlan,
     pinned: Option<&super::source::PinnedProductionAdmission>,
-) -> crate::error::Result<bool> {
+) -> crate::failures::Result<bool> {
     if is_plan_production_denial(plan)? {
         return Ok(true);
     }

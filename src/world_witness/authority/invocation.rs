@@ -1,4 +1,4 @@
-pub(super) fn validate_keys(trust: &super::wire::Trust) -> crate::error::Result<()> {
+pub(super) fn validate_keys(trust: &super::wire::Trust) -> crate::failures::Result<()> {
     let issuer = basalt::ucan::Ed25519PublicKey::from_bytes(trust.issuer_key).issuer().map_err(|_| super::denied())?;
     let holder = basalt::ucan::Ed25519PublicKey::from_bytes(trust.holder_key).issuer().map_err(|_| super::denied())?;
     if issuer.as_str() != trust.issuer
@@ -18,7 +18,7 @@ pub(super) fn authorize<C>(
     trust: &super::wire::Trust,
     credential: &super::wire::Credential,
     now: u64,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     if credential.proofs.len() > 32 {
         return Err(super::denied());
     }
@@ -27,7 +27,7 @@ pub(super) fn authorize<C>(
         .proofs
         .iter()
         .map(|token| basalt::ucan::CompactToken::new(token).map_err(|_| super::denied()))
-        .collect::<crate::error::Result<Vec<_>>>()?;
+        .collect::<crate::failures::Result<Vec<_>>>()?;
     let proofs = basalt::ucan::ProofCollection::from_tokens(proofs);
     let revocations = super::state::current(&authority.revocations, trust, now)?;
     let time = basalt::ucan::VerificationTime::from_unix_seconds(now);
@@ -75,7 +75,7 @@ fn verify_holder<C>(
     claim: &crate::world_head::CanonicalWorldHeadClaim,
     credential: &super::wire::Credential,
     context: Context<'_>,
-) -> crate::error::Result<String> {
+) -> crate::failures::Result<String> {
     let signature = basalt::ucan::SignerSignature::from_bytes(
         credential.signature.as_slice().try_into().map_err(|_| super::denied())?,
     );

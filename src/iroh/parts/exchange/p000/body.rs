@@ -6,54 +6,52 @@ pub(super) type LocalStorePath = crate::local_store::Locator;
 pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type Path = std::path::Path;
 pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA: &str =
-    crate::preserves_rail::EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA;
-pub(super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str =
-    crate::preserves_rail::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
-pub(super) const CHAIN_RECEIPT_SCHEMA: &str = crate::preserves_rail::IROH_CHAIN_EXCHANGE_RECEIPT_SCHEMA;
-pub(super) const REPRO_RECEIPT_SCHEMA: &str = crate::preserves_rail::IROH_REPRO_EXCHANGE_RECEIPT_SCHEMA;
+pub(super) const EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA: &str = crate::codec::EVIDENCE_CHAIN_SEGMENT_BUNDLE_SCHEMA;
+pub(super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str = crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
+pub(super) const CHAIN_RECEIPT_SCHEMA: &str = crate::codec::IROH_CHAIN_EXCHANGE_RECEIPT_SCHEMA;
+pub(super) const REPRO_RECEIPT_SCHEMA: &str = crate::codec::IROH_REPRO_EXCHANGE_RECEIPT_SCHEMA;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::preserves_rail::canonical_bytes(value)
+    crate::codec::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
-    crate::preserves_rail::content_ref_hex(value)
+    crate::codec::content_ref_hex(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::preserves_rail::parse_canonical_bytes(bytes)
+    crate::codec::parse_canonical_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub(super) const MAX_CHAIN_BUNDLE_ARTIFACTS: usize = 100_000;
@@ -79,7 +77,7 @@ pub struct Repro {
 pub struct ChainSegment {
     pub ticket: String,
     pub bundle_ref: String,
-    pub chain: crate::evidence_chain::ChainScope,
+    pub chain: crate::lineage::ChainScope,
     pub anchor_ref: Option<String>,
     pub head_ref: Option<String>,
     pub receipt_value: IoValue,
@@ -88,7 +86,7 @@ pub struct ChainSegment {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ChainSegmentBundle {
     pub(super) bundle_ref: String,
-    pub(super) chain: crate::evidence_chain::ChainScope,
+    pub(super) chain: crate::lineage::ChainScope,
     pub(super) anchor_ref: Option<String>,
     pub(super) head_ref: Option<String>,
     pub(super) artifacts: Vec<ChainBundleArtifact>,
@@ -106,7 +104,7 @@ pub(super) struct ChainBundleArtifact {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ParsedChainVerifyReceipt {
     pub(super) decision: String,
-    pub(super) chain: crate::evidence_chain::ChainScope,
+    pub(super) chain: crate::lineage::ChainScope,
     pub(super) anchor_ref: Option<String>,
     pub(super) expected_head: Option<String>,
     pub(super) discovered_heads: Vec<String>,
@@ -130,11 +128,11 @@ pub struct FetchBundleInput<'a, Root: ?Sized = Path> {
 pub struct PublishChainSegmentInput<'a, Root: ?Sized = Path> {
     pub iroh_root: &'a Root,
     pub ledger_root: &'a Path,
-    pub chain: &'a crate::evidence_chain::ChainScope,
+    pub chain: &'a crate::lineage::ChainScope,
     pub anchor_ref: Option<&'a str>,
     pub expected_head: Option<&'a str>,
     pub node: &'a str,
-    pub fork_policy: crate::evidence_chain::ChainForkPolicy,
+    pub fork_policy: crate::lineage::ChainForkPolicy,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -144,11 +142,11 @@ pub struct FetchChainSegmentInput<'a, Root: ?Sized = Path> {
     pub expected_bundle_ref: Option<&'a str>,
     pub peer: &'a str,
     pub ledger_root: &'a Path,
-    pub fork_policy: crate::evidence_chain::ChainForkPolicy,
+    pub fork_policy: crate::lineage::ChainForkPolicy,
 }
 
 pub(super) struct ChainSegmentBundleValueInput<'a> {
-    pub(super) chain: &'a crate::evidence_chain::ChainScope,
+    pub(super) chain: &'a crate::lineage::ChainScope,
     pub(super) anchor_ref: Option<&'a str>,
     pub(super) head_ref: Option<&'a str>,
     pub(super) artifacts: &'a [IoValue],
@@ -157,13 +155,13 @@ pub(super) struct ChainSegmentBundleValueInput<'a> {
 }
 
 pub(super) struct ValidateChainBundleInput<'a> {
-    pub(super) chain: &'a crate::evidence_chain::ChainScope,
+    pub(super) chain: &'a crate::lineage::ChainScope,
     pub(super) anchor_ref: Option<&'a str>,
     pub(super) head_ref: Option<&'a str>,
     pub(super) artifacts: &'a [ChainBundleArtifact],
     pub(super) verify_receipt_refs: &'a [String],
     pub(super) checkpoint_refs: &'a [String],
-    pub(super) fork_policy: crate::evidence_chain::ChainForkPolicy,
+    pub(super) fork_policy: crate::lineage::ChainForkPolicy,
 }
 
 pub(super) struct ChainReceiptValueInput<'a> {
@@ -193,7 +191,7 @@ pub fn publish_bundle(root: &Path, bundle: &IoValue, node: &str) -> Result<Repro
 }
 
 pub fn publish_bundle_with_root(root: &CapabilityExchangeRoot, bundle: &IoValue, node: &str) -> Result<Repro> {
-    let verify_receipt = crate::harness::repro_verify_receipt_value(bundle)?;
+    let verify_receipt = crate::testbed::repro_verify_receipt_value(bundle)?;
     let bundle_ref = canonical_hash(bundle)?;
     let bytes = canonical_bytes(bundle)?;
     let blob_ref = content_ref_from_bytes(&bytes);
@@ -250,13 +248,13 @@ pub fn fetch_bundle_with_root(input: &FetchBundleInput<'_, CapabilityExchangeRoo
             "Iroh fetched blob content hashes to {bundle_ref}, expected advertised bundle {advertised_ref}"
         )));
     }
-    let verify_receipt = crate::harness::repro_verify_receipt_value(&bundle)?;
+    let verify_receipt = crate::testbed::repro_verify_receipt_value(&bundle)?;
     if let Some(out) = input.out {
         write_explicit_bundle_output(out, &bundle)?;
     }
     if let Some(ledger_root) = input.ledger_root {
-        crate::ledger::import_artifact(ledger_root, &bundle)?;
-        crate::ledger::import_artifact(ledger_root, &verify_receipt)?;
+        crate::journal::import_artifact(ledger_root, &bundle)?;
+        crate::journal::import_artifact(ledger_root, &verify_receipt)?;
     }
     let verify_ref = canonical_hash(&verify_receipt)?;
     let receipt_value = receipt_value(&ReceiptValueInput {

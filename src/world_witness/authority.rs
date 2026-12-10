@@ -47,7 +47,7 @@ pub struct SigningInput<'a> {
 pub fn sign_credential<S: basalt::ucan::TokenSigner>(
     input: SigningInput<'_>,
     signer: &S,
-) -> crate::error::Result<wire::Credential> {
+) -> crate::failures::Result<wire::Credential> {
     let resource = resource(&input.claim.claim.branch_id);
     let signing = basalt::ucan::HolderInvocationSigningRequest::new(
         input.token,
@@ -74,7 +74,7 @@ impl<C: super::WallClock> Current<C> {
         replay: durable_authority_state_redb::ledger::ReplayRedbStore,
         revocations: durable_authority_state_redb::view::RevocationRedbStore,
         clock: C,
-    ) -> crate::error::Result<Self> {
+    ) -> crate::failures::Result<Self> {
         let mut authority = Self {
             root: root.clone(),
             replay,
@@ -85,13 +85,13 @@ impl<C: super::WallClock> Current<C> {
         Ok(authority)
     }
 
-    pub fn witness_policy_ref(&mut self) -> crate::error::Result<String> {
+    pub fn witness_policy_ref(&mut self) -> crate::failures::Result<String> {
         let (trust, _) = self.trust()?;
-        crate::preserves_rail::ContentRef::parse(&trust.witness_policy_ref)?;
+        crate::codec::ContentRef::parse(&trust.witness_policy_ref)?;
         Ok(trust.witness_policy_ref)
     }
 
-    fn trust(&mut self) -> crate::error::Result<(wire::Trust, u64)> {
+    fn trust(&mut self) -> crate::failures::Result<(wire::Trust, u64)> {
         let trust: wire::Trust = wire::load(&self.root, &wire::trust_path()?)?;
         let now = super::WallClock::unix_seconds(&mut self.clock).map_err(|_| denied())?;
         if now < trust.not_before || now >= trust.expires || trust.authority_generation == 0 {
@@ -105,7 +105,7 @@ impl<C: super::WallClock> Current<C> {
         &mut self,
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
-    ) -> crate::error::Result<Admission> {
+    ) -> crate::failures::Result<Admission> {
         let (trust, now) = self.trust()?;
         if trust.head_policy_ref != claim.claim.policy_ref.as_str()
             || observed.map_or(0, |state| state.generation) != claim.claim.expected_generation
@@ -119,12 +119,11 @@ impl<C: super::WallClock> Current<C> {
         let credential: wire::Credential = wire::load(&self.root, &wire::credential_path(claim.claim_ref.as_str())?)?;
         let digest = invocation::authorize(self, claim, &trust, &credential, now)?;
         let authentication = verify::authenticate(claim, &trust, &credential)?;
-        let authority_ref =
-            crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("world-head-authority-v1", vec![
-                crate::preserves_rail::string(claim.claim_ref.as_str()),
-                crate::preserves_rail::string(trust.identity()?),
-                crate::preserves_rail::string(digest),
-            ]))?;
+        let authority_ref = crate::codec::canonical_hash(&crate::codec::record("world-head-authority-v1", vec![
+            crate::codec::string(claim.claim_ref.as_str()),
+            crate::codec::string(trust.identity()?),
+            crate::codec::string(digest),
+        ]))?;
         Ok(Admission {
             authentication,
             authority: molten_core::world_head::WorldHeadAuthorityObservation {
@@ -139,7 +138,7 @@ impl<C: super::WallClock> Current<C> {
 }
 
 impl<C: super::WallClock> super::FreshAdmission for Current<C> {
-    fn witness_policy_ref(&mut self) -> crate::error::Result<String> {
+    fn witness_policy_ref(&mut self) -> crate::failures::Result<String> {
         Current::witness_policy_ref(self)
     }
 
@@ -147,7 +146,7 @@ impl<C: super::WallClock> super::FreshAdmission for Current<C> {
         &mut self,
         claim: &crate::world_head::CanonicalWorldHeadClaim,
         observed: Option<&molten_core::world_head::WorldHeadState>,
-    ) -> crate::error::Result<crate::world_head::WorldHeadFreshAdmission> {
+    ) -> crate::failures::Result<crate::world_head::WorldHeadFreshAdmission> {
         let admission = self.observe(claim, observed)?;
         Ok(crate::world_head::WorldHeadFreshAdmission {
             authentication_passed: admission.authentication.observation.passed,
@@ -162,13 +161,13 @@ pub fn resource(branch: &molten_core::world_head::WorldBranchId) -> String {
 
 pub fn operation_binding(
     claim: &crate::world_head::CanonicalWorldHeadClaim,
-) -> crate::error::Result<basalt::ucan::OperationBinding> {
-    let profile = crate::preserves_rail::record("world-head-mutation-profile-v1", vec![crate::preserves_rail::string(
+) -> crate::failures::Result<basalt::ucan::OperationBinding> {
+    let profile = crate::codec::record("world-head-mutation-profile-v1", vec![crate::codec::string(
         "89675cd4f585f837323c049e4a25f7b94c903038",
     )]);
     Ok(basalt::ucan::OperationBinding::new(
         basalt::ucan::OperationProfileId::from_bytes(
-            *blake3::hash(&crate::preserves_rail::canonical_bytes(&profile)?).as_bytes(),
+            *blake3::hash(&crate::codec::canonical_bytes(&profile)?).as_bytes(),
         ),
         basalt::ucan::RequestBindingDigest::from_bytes(*blake3::hash(&claim.bytes).as_bytes()),
     ))
@@ -178,11 +177,11 @@ fn verification_limits() -> basalt::ucan::VerificationLimits {
     basalt::ucan::VerificationLimits::new(MAX_PROOF_DEPTH, MAX_PROOF_COUNT, MAX_COMPACT_TOKEN_BYTES)
 }
 
-fn holder_limits() -> crate::error::Result<basalt::ucan::HolderInvocationLimits> {
+fn holder_limits() -> crate::failures::Result<basalt::ucan::HolderInvocationLimits> {
     basalt::ucan::HolderInvocationLimits::try_new(MAX_AUDIENCE_BYTES, MAX_RESOURCE_BYTES, MAX_ABILITY_BYTES)
         .map_err(|_| denied())
 }
 
-fn denied() -> crate::error::Failure {
-    crate::error::Failure::invalid_harness("world head live authority denied")
+fn denied() -> crate::failures::Failure {
+    crate::failures::Failure::invalid_harness("world head live authority denied")
 }

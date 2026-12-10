@@ -104,14 +104,14 @@ pub(super) fn build_report_value(
     };
     let mut report_value = report_value_with_usage(suite, material, trace, &usage);
     for _ in 0..4 {
-        let report_bytes = crate::preserves_rail::canonical_bytes(&report_value)?.len() as u64;
+        let report_bytes = crate::codec::canonical_bytes(&report_value)?.len() as u64;
         if report_bytes == usage.report_bytes {
             break;
         }
         usage.report_bytes = report_bytes;
         report_value = report_value_with_usage(suite, material, trace, &usage);
     }
-    usage.report_bytes = crate::preserves_rail::canonical_bytes(&report_value)?.len() as u64;
+    usage.report_bytes = crate::codec::canonical_bytes(&report_value)?.len() as u64;
     if usage.report_bytes > material.budget.max_report_bytes {
         return Err(divergence(
             "resource",
@@ -177,7 +177,7 @@ pub(super) fn turn_journal_value(input: TurnJournalInput<'_>) -> Result<preserve
     let mut effect_refs = Vec::with_capacity(input.events.len());
     let mut receipt_refs = Vec::with_capacity(input.events.len());
     for event in input.events {
-        let event_ref = crate::preserves_rail::canonical_hash(event)?;
+        let event_ref = crate::codec::canonical_hash(event)?;
         match super::super::schema::event_boundary(event) {
             super::super::schema::EventBoundary::EffectRequest
             | super::super::schema::EventBoundary::EffectResponse => {
@@ -197,27 +197,27 @@ pub(super) fn turn_journal_value(input: TurnJournalInput<'_>) -> Result<preserve
         }
         event_refs.push(event_ref);
     }
-    Ok(crate::preserves_rail::record("turn-journal-v1", vec![
-        crate::preserves_rail::string("molten.harness.turn-journal.v1"),
-        crate::preserves_rail::u64_value(input.index),
-        crate::preserves_rail::record("scheduler-key", vec![crate::preserves_rail::string(format!(
+    Ok(crate::codec::record("turn-journal-v1", vec![
+        crate::codec::string("molten.harness.turn-journal.v1"),
+        crate::codec::u64_value(input.index),
+        crate::codec::record("scheduler-key", vec![crate::codec::string(format!(
             "logical:0:priority:0:queue:{}",
             input.index
         ))]),
-        crate::preserves_rail::record("step-ref", vec![crate::preserves_rail::string(input.step_ref)]),
-        crate::preserves_rail::record("before-state-ref", vec![crate::preserves_rail::string(input.before_state_hash)]),
-        crate::preserves_rail::record("after-state-ref", vec![crate::preserves_rail::string(input.after_state_hash)]),
-        crate::preserves_rail::record("policy-ref", vec![crate::preserves_rail::string(input.policy_ref)]),
-        crate::preserves_rail::record("capability-ref", vec![crate::preserves_rail::string(input.capability_ref)]),
-        crate::preserves_rail::record("budget-ref", vec![crate::preserves_rail::string(input.budget_ref)]),
-        crate::preserves_rail::record("event-refs", vec![crate::preserves_rail::sequence(
-            event_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("step-ref", vec![crate::codec::string(input.step_ref)]),
+        crate::codec::record("before-state-ref", vec![crate::codec::string(input.before_state_hash)]),
+        crate::codec::record("after-state-ref", vec![crate::codec::string(input.after_state_hash)]),
+        crate::codec::record("policy-ref", vec![crate::codec::string(input.policy_ref)]),
+        crate::codec::record("capability-ref", vec![crate::codec::string(input.capability_ref)]),
+        crate::codec::record("budget-ref", vec![crate::codec::string(input.budget_ref)]),
+        crate::codec::record("event-refs", vec![crate::codec::sequence(
+            event_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("effect-refs", vec![crate::preserves_rail::sequence(
-            effect_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("effect-refs", vec![crate::codec::sequence(
+            effect_refs.iter().map(crate::codec::string).collect(),
         )]),
-        crate::preserves_rail::record("receipt-refs", vec![crate::preserves_rail::sequence(
-            receipt_refs.iter().map(crate::preserves_rail::string).collect(),
+        crate::codec::record("receipt-refs", vec![crate::codec::sequence(
+            receipt_refs.iter().map(crate::codec::string).collect(),
         )]),
     ]))
 }
@@ -225,7 +225,7 @@ pub(super) fn turn_journal_value(input: TurnJournalInput<'_>) -> Result<preserve
 pub(super) struct RuntimeStepInput<'a> {
     pub(super) state: &'a mut super::super::core::RuntimeState,
     pub(super) step: &'a super::super::core::CoreStep,
-    pub(super) admission_decision: &'a crate::runtime::AdmissionDecision,
+    pub(super) admission_decision: &'a crate::engine::AdmissionDecision,
     pub(super) step_index: u64,
     pub(super) replay_effect_log: Option<&'a [super::super::schema::EffectLogEntry]>,
     pub(super) replay_effect_index: &'a mut usize,

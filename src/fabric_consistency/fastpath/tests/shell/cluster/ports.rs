@@ -9,7 +9,7 @@ use crate::fabric_consistency::raft::ReplicaTransportEffects;
 type Envelope = crate::fabric_consistency::raft::ReplicaMessageEnvelope;
 type Entry = crate::fabric_consistency::raft::ReplicatedEntry;
 
-fn effect_ref(label: &str) -> crate::error::Result<String> {
+fn effect_ref(label: &str) -> crate::failures::Result<String> {
     Ok(super::super::test_ref(label))
 }
 
@@ -20,7 +20,7 @@ impl ReplicaDurabilityEffects for Quiet {
     fn persist_rebuild_marker(
         &mut self,
         _rebuild: Option<crate::fabric_consistency::raft::RebuildCause>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-rebuild-marker")
     }
 
@@ -29,19 +29,19 @@ impl ReplicaDurabilityEffects for Quiet {
         _term: u64,
         _voted: Option<&str>,
         _recovery: bool,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-hard-state")
     }
 
-    fn persist_entries(&mut self, _truncate: Option<u64>, _entries: &[Entry]) -> crate::error::Result<String> {
+    fn persist_entries(&mut self, _truncate: Option<u64>, _entries: &[Entry]) -> crate::failures::Result<String> {
         effect_ref("cluster-entries")
     }
 
-    fn flush_log(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn flush_log(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         effect_ref("cluster-flush")
     }
 
-    fn persist_commit(&mut self, _through_index: u64) -> crate::error::Result<String> {
+    fn persist_commit(&mut self, _through_index: u64) -> crate::failures::Result<String> {
         effect_ref("cluster-commit")
     }
 
@@ -50,7 +50,7 @@ impl ReplicaDurabilityEffects for Quiet {
         _snapshot: &crate::fabric_consistency::raft::ReplicaSnapshot,
         _is_suffix_retained: bool,
         _retained: &crate::fabric_consistency::raft::ReplicaRetainedState<'_>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-snapshot")
     }
 }
@@ -60,11 +60,11 @@ impl ReplicaTimeEffects for Quiet {
         &mut self,
         _timer_ref: &str,
         _arm: crate::fabric_consistency::raft::ElectionArm,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-election-timer")
     }
 
-    fn arm_heartbeat_timer(&mut self) -> crate::error::Result<String> {
+    fn arm_heartbeat_timer(&mut self) -> crate::failures::Result<String> {
         effect_ref("cluster-heartbeat-timer")
     }
 }
@@ -73,11 +73,11 @@ impl ReplicaApplicationEffects for Quiet {
     fn restore_snapshot(
         &mut self,
         _snapshot: &crate::fabric_consistency::raft::ReplicaSnapshot,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-restore")
     }
 
-    fn apply_committed(&mut self, _entries: &[Entry]) -> crate::error::Result<String> {
+    fn apply_committed(&mut self, _entries: &[Entry]) -> crate::failures::Result<String> {
         effect_ref("cluster-apply")
     }
 }
@@ -88,7 +88,7 @@ impl ReplicaControlEffects for Quiet {
         _request_ref: &str,
         _disposition: crate::fabric_consistency::raft::ProposalDisposition,
         _committed_index: Option<u64>,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-proposal-outcome")
     }
 
@@ -98,14 +98,14 @@ impl ReplicaControlEffects for Quiet {
         _mode: crate::fabric_consistency::ReadMode,
         _disposition: crate::fabric_consistency::raft::ReadDisposition,
         _observed_index: u64,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-read-outcome")
     }
 
     fn lifecycle_changed(
         &mut self,
         _lifecycle: crate::fabric_consistency::raft::ReplicaLifecycle,
-    ) -> crate::error::Result<String> {
+    ) -> crate::failures::Result<String> {
         effect_ref("cluster-lifecycle")
     }
 }
@@ -122,7 +122,8 @@ impl ReplicaTransportEffects for Outbox {
         envelopes: &'a [&'a Envelope],
     ) -> crate::fabric_consistency::raft::ReplicaSendRoundFuture<'a> {
         self.held.extend(envelopes.iter().map(|envelope| (*envelope).clone()));
-        let results: Vec<crate::error::Result<String>> = envelopes.iter().map(|_| effect_ref("cluster-send")).collect();
+        let results: Vec<crate::failures::Result<String>> =
+            envelopes.iter().map(|_| effect_ref("cluster-send")).collect();
         Box::pin(async move { results })
     }
 }
@@ -163,10 +164,10 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for Recording
 
     fn receive_frame(
         &mut self,
-    ) -> crate::error::Result<Option<crate::fabric_consistency::fastpath::shell::FastPathFrame>> {
+    ) -> crate::failures::Result<Option<crate::fabric_consistency::fastpath::shell::FastPathFrame>> {
         self.polled.set(self.polled.get().saturating_add(1));
         if self.is_failing.get() {
-            return Err(crate::error::Failure::invalid_harness("injected fast-path ingress failure"));
+            return Err(crate::failures::Failure::invalid_harness("injected fast-path ingress failure"));
         }
         Ok(None)
     }

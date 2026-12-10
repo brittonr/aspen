@@ -55,7 +55,7 @@ fn listing(values: &[String]) -> String {
 
 /// `canonical_hash(value)`: the capture's `h(value)`.
 fn hashed(value: &IoValue) -> String {
-    crate::preserves_rail::canonical_hash(value).expect("parity hash")
+    crate::codec::canonical_hash(value).expect("parity hash")
 }
 
 fn is_pinned_by(name: &str, prefixes: &[&str]) -> bool {

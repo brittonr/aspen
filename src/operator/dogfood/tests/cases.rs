@@ -26,14 +26,13 @@ pub(super) fn assert_promotion_receipts(
         revocations: &[],
     });
     assert_eq!(promotion.decision, "pass", "{:?}", promotion.diagnostics);
-    assert_eq!(crate::ledger::artifact_kind(&promotion.value), "release-promotion-gate-receipt");
+    assert_eq!(crate::journal::artifact_kind(&promotion.value), "release-promotion-gate-receipt");
     let fixture = candidate_fixture("promotion-pass");
-    let gate =
-        crate::preserves_rail::parse_text(std::str::from_utf8(&fixture.octet).expect("gate text")).expect("gate value");
-    assert_eq!(promotion.octet_ref, crate::preserves_rail::canonical_hash(&gate).expect("gate ref"));
-    let binding = crate::preserves_rail::parse_text(std::str::from_utf8(&fixture.cairn).expect("binding text"))
-        .expect("binding value");
-    assert_eq!(promotion.cairn_ref, crate::preserves_rail::canonical_hash(&binding).expect("binding ref"));
+    let gate = crate::codec::parse_text(std::str::from_utf8(&fixture.octet).expect("gate text")).expect("gate value");
+    assert_eq!(promotion.octet_ref, crate::codec::canonical_hash(&gate).expect("gate ref"));
+    let binding =
+        crate::codec::parse_text(std::str::from_utf8(&fixture.cairn).expect("binding text")).expect("binding value");
+    assert_eq!(promotion.cairn_ref, crate::codec::canonical_hash(&binding).expect("binding ref"));
     let revocation = signed_revocation(key);
     assert_revoked_promotion(case, signed_bundle_verify, key, &revocation);
     assert_missing_source_promotion(case, signed_bundle_verify, key);
@@ -236,7 +235,7 @@ pub(super) fn signed_members_with_purpose(case: &NixCase, purpose: &str) -> Vec<
 }
 
 pub(super) fn sign_stale_member() -> IoValue {
-    let stale = crate::preserves_rail::record("stale-release-member-v1", vec![crate::preserves_rail::string("stale")]);
+    let stale = crate::codec::record("stale-release-member-v1", vec![crate::codec::string("stale")]);
     sign_receipt(&SignReceiptInput {
         receipt: &stale,
         signer: "release-signer",

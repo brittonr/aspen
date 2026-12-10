@@ -60,9 +60,9 @@ impl Fixture {
     }
 
     pub fn with_policy(policy_json: String) -> Self {
-        let output = crate::preserves_rail::record("blob-value", vec![crate::preserves_rail::string("measured bytes")]);
-        let object_ref = crate::preserves_rail::canonical_hash(&output).expect("object ref");
-        let payload = crate::preserves_rail::record("blob-get", vec![crate::preserves_rail::string(&object_ref)]);
+        let output = crate::codec::record("blob-value", vec![crate::codec::string("measured bytes")]);
+        let object_ref = crate::codec::canonical_hash(&output).expect("object ref");
+        let payload = crate::codec::record("blob-get", vec![crate::codec::string(&object_ref)]);
         let (keys, token) = keys_and_token(&object_ref);
         let (contract, scope) = contract(&keys, &token, &policy_json);
         Self {
@@ -86,11 +86,11 @@ impl Fixture {
         )
         .expect("namespace");
         let mut values = crate::system_extension::CapabilityCallbackValuePort::new(namespace).expect("value port");
-        let bytes = crate::preserves_rail::canonical_bytes(&self.output).expect("blob bytes");
+        let bytes = crate::codec::canonical_bytes(&self.output).expect("blob bytes");
         values
             .publish(
                 &crate::system_extension::NativeCallbackValue {
-                    value_ref: crate::preserves_rail::content_ref_from_bytes(&bytes),
+                    value_ref: crate::codec::content_ref_from_bytes(&bytes),
                     bytes,
                 },
                 crate::wasm_component::HOST_PAYLOAD_BYTES,
@@ -100,12 +100,12 @@ impl Fixture {
     }
 
     pub fn request(&self, sequence: u64) -> Vec<u8> {
-        let request = crate::effects::effect_request_value(&crate::effects::EffectRequestInput {
+        let request = crate::actions::effect_request_value(&crate::actions::EffectRequestInput {
             artifact_ref: reference("artifact"),
             effect_id: "blob.get".to_string(),
             operation: "get".to_string(),
             handler_profile: "production".to_string(),
-            input_ref: crate::preserves_rail::canonical_hash(&self.payload).expect("payload ref"),
+            input_ref: crate::codec::canonical_hash(&self.payload).expect("payload ref"),
             capability_refs: self.contract.capabilities.clone(),
             evidence_refs: Vec::new(),
         })
@@ -228,7 +228,7 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
     let authority = super::super::authority::credential_ref(token.as_str(), &keys.issuer, keys.audience.as_str())
         .expect("authority ref");
     let resources = super::super::limits_ref(limits).expect("limits ref");
-    let profile = crate::effects::handler_profile_value(&crate::effects::HandlerProfileInput {
+    let profile = crate::actions::handler_profile_value(&crate::actions::HandlerProfileInput {
         profile: "production".to_string(),
         handler_binding_refs: vec![reference("handler")],
         policy_ref: policy.clone(),
@@ -239,16 +239,16 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
     .expect("profile");
     let scope = super::super::Scope {
         run_ref: reference("run"),
-        handler_profile_ref: crate::preserves_rail::canonical_hash(&profile).expect("profile ref"),
+        handler_profile_ref: crate::codec::canonical_hash(&profile).expect("profile ref"),
         turn_ref: reference("turn"),
         boundary_ref: reference("boundary"),
     };
     let capabilities = vec![reference("capability")];
-    let manifest = crate::effects::effect_manifest_value(&crate::effects::EffectManifestInput {
+    let manifest = crate::actions::effect_manifest_value(&crate::actions::EffectManifestInput {
         artifact_kind: "wasm".to_string(),
         artifact_ref: reference("artifact"),
         executor_kind: "wasm".to_string(),
-        declared_effects: vec![crate::effects::DeclaredEffect {
+        declared_effects: vec![crate::actions::DeclaredEffect {
             effect_id: "blob.get".to_string(),
             operation: "get".to_string(),
             input_schema_ref: reference("input-schema"),
@@ -282,8 +282,5 @@ fn contract(keys: &Keys, token: &basalt::ucan::CompactToken, policy_json: &str) 
 }
 
 pub(super) fn reference(label: &str) -> String {
-    crate::preserves_rail::canonical_hash(&crate::preserves_rail::record("test-ref", vec![
-        crate::preserves_rail::string(label),
-    ]))
-    .expect("ref")
+    crate::codec::canonical_hash(&crate::codec::record("test-ref", vec![crate::codec::string(label)])).expect("ref")
 }

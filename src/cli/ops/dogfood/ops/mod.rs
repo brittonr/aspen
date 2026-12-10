@@ -6,7 +6,7 @@ mod local {
 mod release;
 
 type Command = super::command::Command;
-type Outcome<T> = molten::error::Result<T>;
+type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn run(command: Command) -> Outcome<()> {
     match command {
@@ -27,15 +27,15 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 
 fn show(artifact: std::path::PathBuf) -> Outcome<()> {
     let value = super::io::read_preserves_file(&artifact)?;
-    println!("{}", molten::operator_dogfood::operator_dogfood_summary(&value)?);
+    println!("{}", molten::pilot::operator_dogfood_summary(&value)?);
     Ok(())
 }
 
 fn verify_decision(artifact: &std::path::Path, expect: &str) -> Outcome<()> {
     let value = super::io::read_preserves_file(artifact)?;
-    let readback = molten::operator_dogfood::operator_dogfood_decision(&value)?;
+    let readback = molten::pilot::operator_dogfood_decision(&value)?;
     if readback.decision != expect {
-        return Err(molten::error::Failure::invalid_harness(format!(
+        return Err(molten::failures::Failure::invalid_harness(format!(
             "dogfood {} {} records decision {}; expected {expect}",
             readback.kind, readback.receipt_ref, readback.decision
         )));
@@ -47,6 +47,6 @@ fn verify_decision(artifact: &std::path::Path, expect: &str) -> Outcome<()> {
     Ok(())
 }
 
-fn wrong_handler(name: &str) -> molten::error::Failure {
-    molten::error::Failure::invalid_harness(format!("dogfood {name} handler called with another command"))
+fn wrong_handler(name: &str) -> molten::failures::Failure {
+    molten::failures::Failure::invalid_harness(format!("dogfood {name} handler called with another command"))
 }

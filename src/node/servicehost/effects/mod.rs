@@ -18,7 +18,7 @@ pub(super) struct Observer {
 pub(super) struct InstallInput<'a> {
     pub root: &'a crate::node_state::DirectoryRoot,
     pub bundle_ref: &'a str,
-    pub gate: &'a crate::node_runtime::ValidatedNodeSourceGate,
+    pub gate: &'a crate::kernel::ValidatedNodeSourceGate,
     pub logical_tick: u64,
     pub runtime: &'a mut super::runtime::Native,
     pub observers: Option<&'a mut std::collections::BTreeMap<String, Observer>>,
@@ -26,7 +26,7 @@ pub(super) struct InstallInput<'a> {
 
 // r[impl molten.system_extension.native_effect_installation]
 // r[impl molten.system_extension.native_effect_lifetime]
-pub(super) fn install(input: InstallInput<'_>) -> crate::error::Result<()> {
+pub(super) fn install(input: InstallInput<'_>) -> crate::failures::Result<()> {
     let InstallInput {
         root,
         bundle_ref,
@@ -40,7 +40,7 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::error::Result<()> {
         return Ok(());
     }
     let bytes = root.read(&selector, config::MAX_CONFIG_BYTES as u64)?;
-    let reference = crate::preserves_rail::content_ref_from_bytes(&bytes);
+    let reference = crate::codec::content_ref_from_bytes(&bytes);
     let configuration = config::decode(&bytes, &reference)?;
     let mut authority = authority::Gate::open(root, bundle_ref, &reference)?;
     authority.admit_install(gate.validation_ref(), logical_tick)?;
@@ -51,7 +51,7 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::error::Result<()> {
         let recovery_group =
             service.host().manifest().manifest().recovery_group.as_ref().map(|group| group.group_id.clone());
         let bytes = root.read(&crate::node_state::RelativePath::parse(&binding.runtime_artifact)?, 16_777_216)?;
-        if crate::preserves_rail::content_ref_from_bytes(&bytes) != binding.runtime_ref {
+        if crate::codec::content_ref_from_bytes(&bytes) != binding.runtime_ref {
             return Err(super::invalid("scope runtime artifact differs from independently admitted configuration"));
         }
         let plan = crate::collaboration_scope::native_runtime::admit(&bytes, service.host())?;
@@ -86,7 +86,7 @@ pub(super) fn install(input: InstallInput<'_>) -> crate::error::Result<()> {
 fn validate_supervisor(
     service: &crate::system_extension::Supervisor<super::runtime::Port, crate::system_extension::Durable>,
     binding: &config::Binding,
-) -> crate::error::Result<()> {
+) -> crate::failures::Result<()> {
     let instance = service.instance().map_err(|_| super::invalid("native effect installation instance unavailable"))?;
     let manifest = service.host().manifest();
     let key = crate::fabric::FabricPortKey {

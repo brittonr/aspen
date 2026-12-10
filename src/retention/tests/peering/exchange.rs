@@ -3,7 +3,7 @@
 
 use super::super::scaffold::*;
 use super::super::support::*;
-use crate::retention::*;
+use crate::custody::*;
 
 #[test]
 fn remote_clearance_workflow_imports_peer_clearance_and_denies_wrong_request() {
@@ -49,9 +49,7 @@ fn remote_clearance_workflow_imports_peer_clearance_and_denies_wrong_request() {
     assert!(wrong_import.diagnostics.iter().any(|diagnostic| diagnostic == "remote-clearance-wrong-request"));
 
     let tampered_response =
-        crate::preserves_rail::record("not-a-remote-clearance-response", vec![crate::preserves_rail::string(
-            "tampered",
-        )]);
+        crate::codec::record("not-a-remote-clearance-response", vec![crate::codec::string("tampered")]);
     let tampered_import = import_remote_gc_clearance_response(RemoteGcClearanceImportInput {
         root: &root,
         request_value: &pair.request_value,
@@ -152,9 +150,7 @@ fn assert_tampered(
     live_refs: &[String],
 ) {
     let tampered_response =
-        crate::preserves_rail::record("not-a-remote-clearance-response", vec![crate::preserves_rail::string(
-            "tampered",
-        )]);
+        crate::codec::record("not-a-remote-clearance-response", vec![crate::codec::string("tampered")]);
     let tampered_import = import_remote_gc_clearance_response(RemoteGcClearanceImportInput {
         root,
         request_value: &request.value,

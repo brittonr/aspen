@@ -31,23 +31,24 @@ pub(super) struct RecordedStore {
 }
 
 impl super::store::Store for RecordedStore {
-    fn open(&self, output: &Path) -> crate::error::Result<cap_std::fs::Dir> {
+    fn open(&self, output: &Path) -> crate::failures::Result<cap_std::fs::Dir> {
         let directory = self.outputs.get(output).ok_or_else(|| super::invalid("output is not in the store"))?;
-        cap_std::fs::Dir::open_ambient_dir(directory, cap_std::ambient_authority()).map_err(crate::error::Failure::from)
+        cap_std::fs::Dir::open_ambient_dir(directory, cap_std::ambient_authority())
+            .map_err(crate::failures::Failure::from)
     }
 
-    fn authenticate(&self, output: &Path) -> crate::error::Result<Vec<String>> {
+    fn authenticate(&self, output: &Path) -> crate::failures::Result<Vec<String>> {
         self.closures
             .get(output)
             .cloned()
             .ok_or_else(|| super::invalid("output has no signature by the selected key"))
     }
 
-    fn nar_refs(&self, paths: &[PathBuf]) -> crate::error::Result<Vec<String>> {
+    fn nar_refs(&self, paths: &[PathBuf]) -> crate::failures::Result<Vec<String>> {
         Ok(paths.iter().filter_map(|path| self.nar.get(path.to_string_lossy().as_ref()).cloned()).collect())
     }
 
-    fn rebuild(&self, derivation: &str) -> crate::error::Result<()> {
+    fn rebuild(&self, derivation: &str) -> crate::failures::Result<()> {
         if derivation != DERIVATION || !self.rebuild_matches {
             return Err(super::invalid("rebuilt output differs from the registered output"));
         }
@@ -62,7 +63,7 @@ pub(super) struct Pair {
 }
 
 fn reference(bytes: &[u8]) -> String {
-    crate::preserves_rail::content_ref_from_bytes(bytes)
+    crate::codec::content_ref_from_bytes(bytes)
 }
 
 fn write(directory: &Path, name: &str, bytes: &[u8]) -> String {

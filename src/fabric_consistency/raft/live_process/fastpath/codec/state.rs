@@ -135,11 +135,11 @@ pub(super) fn state_path(run_directory: &std::path::Path, node_id: &str) -> std:
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().map(crate::preserves_rail::string).collect())
+    crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
 fn numbers(values: &[u64]) -> preserves::IOValue {
-    crate::preserves_rail::sequence(values.iter().copied().map(crate::preserves_rail::u64_value).collect())
+    crate::codec::sequence(values.iter().copied().map(crate::codec::u64_value).collect())
 }
 
 fn counter_values(counters: &Counters) -> [u64; COUNTER_COUNT] {
@@ -165,56 +165,56 @@ fn counter_values(counters: &Counters) -> [u64; COUNTER_COUNT] {
 }
 
 fn shell_value(shell: &ShellState) -> preserves::IOValue {
-    crate::preserves_rail::record("shell", vec![
-        crate::preserves_rail::bool_value(shell.is_active),
-        crate::preserves_rail::string(&shell.inactive),
-        crate::preserves_rail::string(&shell.supervision),
-        crate::preserves_rail::u64_value(shell.view),
-        crate::preserves_rail::string(&shell.phase),
-        crate::preserves_rail::bool_value(shell.is_leading),
-        crate::preserves_rail::bool_value(shell.is_every_replica_required),
-        crate::preserves_rail::bool_value(shell.is_order_broken),
-        crate::preserves_rail::string(&shell.fault),
-        crate::preserves_rail::u64_value(shell.inflight),
+    crate::codec::record("shell", vec![
+        crate::codec::bool_value(shell.is_active),
+        crate::codec::string(&shell.inactive),
+        crate::codec::string(&shell.supervision),
+        crate::codec::u64_value(shell.view),
+        crate::codec::string(&shell.phase),
+        crate::codec::bool_value(shell.is_leading),
+        crate::codec::bool_value(shell.is_every_replica_required),
+        crate::codec::bool_value(shell.is_order_broken),
+        crate::codec::string(&shell.fault),
+        crate::codec::u64_value(shell.inflight),
         numbers(&counter_values(&shell.counters)),
         strings(&shell.accepted),
-        crate::preserves_rail::bool_value(shell.has_table),
+        crate::codec::bool_value(shell.has_table),
     ])
 }
 
 fn entry_value(entry: &LogEntry) -> preserves::IOValue {
-    crate::preserves_rail::record("entry", vec![
-        crate::preserves_rail::u64_value(entry.index),
-        crate::preserves_rail::u64_value(entry.term),
-        crate::preserves_rail::string(entry.kind.as_str()),
-        crate::preserves_rail::string(&entry.request_ref),
-        crate::preserves_rail::bool_value(entry.is_committed),
+    crate::codec::record("entry", vec![
+        crate::codec::u64_value(entry.index),
+        crate::codec::u64_value(entry.term),
+        crate::codec::string(entry.kind.as_str()),
+        crate::codec::string(&entry.request_ref),
+        crate::codec::bool_value(entry.is_committed),
     ])
 }
 
 fn reply_value(reply: &Reply) -> preserves::IOValue {
-    crate::preserves_rail::record("reply", vec![
-        crate::preserves_rail::string(&reply.request_ref),
-        crate::preserves_rail::string(&reply.outcome),
-        crate::preserves_rail::bool_value(reply.is_before_base_commit),
+    crate::codec::record("reply", vec![
+        crate::codec::string(&reply.request_ref),
+        crate::codec::string(&reply.outcome),
+        crate::codec::bool_value(reply.is_before_base_commit),
     ])
 }
 
 pub(super) fn state_value(state: &NodeState) -> preserves::IOValue {
     let wire = [state.wire.sent, state.wire.received, state.wire.failed, state.wire.dropped];
-    crate::preserves_rail::record(STATE_SCHEMA, vec![
-        crate::preserves_rail::string(&state.node_id),
-        crate::preserves_rail::u64_value(state.process_id),
-        crate::preserves_rail::u64_value(state.commands_done),
-        crate::preserves_rail::string(state.role.as_str()),
-        crate::preserves_rail::u64_value(state.term),
-        crate::preserves_rail::u64_value(state.commit_index),
-        crate::preserves_rail::bool_value(state.is_recovering),
-        crate::preserves_rail::sequence(state.log.iter().map(entry_value).collect()),
+    crate::codec::record(STATE_SCHEMA, vec![
+        crate::codec::string(&state.node_id),
+        crate::codec::u64_value(state.process_id),
+        crate::codec::u64_value(state.commands_done),
+        crate::codec::string(state.role.as_str()),
+        crate::codec::u64_value(state.term),
+        crate::codec::u64_value(state.commit_index),
+        crate::codec::bool_value(state.is_recovering),
+        crate::codec::sequence(state.log.iter().map(entry_value).collect()),
         shell_value(&state.shell),
         numbers(&wire),
-        crate::preserves_rail::sequence(state.replies.iter().map(reply_value).collect()),
-        crate::preserves_rail::string(&state.evidence_ref),
-        crate::preserves_rail::string(&state.health_ref),
+        crate::codec::sequence(state.replies.iter().map(reply_value).collect()),
+        crate::codec::string(&state.evidence_ref),
+        crate::codec::string(&state.health_ref),
     ])
 }

@@ -3,43 +3,42 @@ pub(super) type IoValue = preserves::IOValue;
 pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type Record<T> = preserves::Record<T>;
 pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::error::Failure;
-pub(super) type Result<T> = crate::error::Result<T>;
+pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::preserves_rail::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
-pub(super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str =
-    crate::preserves_rail::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
-pub(super) const HARNESS_GATE_RECEIPT_SCHEMA: &str = crate::preserves_rail::HARNESS_GATE_RECEIPT_SCHEMA;
-pub(super) const HARNESS_OBSERVATION_SCHEMA: &str = crate::preserves_rail::HARNESS_OBSERVATION_SCHEMA;
-pub(super) const HARNESS_REPORT_SCHEMA: &str = crate::preserves_rail::HARNESS_REPORT_SCHEMA;
-pub(super) const HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA: &str = crate::preserves_rail::HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
+pub(super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str = crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
+pub(super) const HARNESS_GATE_RECEIPT_SCHEMA: &str = crate::codec::HARNESS_GATE_RECEIPT_SCHEMA;
+pub(super) const HARNESS_OBSERVATION_SCHEMA: &str = crate::codec::HARNESS_OBSERVATION_SCHEMA;
+pub(super) const HARNESS_REPORT_SCHEMA: &str = crate::codec::HARNESS_REPORT_SCHEMA;
+pub(super) const HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA: &str = crate::codec::HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::preserves_rail::canonical_hash(value)
+    crate::codec::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::record(label, fields)
+    crate::codec::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::preserves_rail::sequence(values)
+    crate::codec::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::preserves_rail::string(value)
+    crate::codec::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::preserves_rail::u64_value(value)
+    crate::codec::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::preserves_rail::validate_content_ref(value)
+    crate::codec::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::preserves_rail::value_to_iovalue(value)
+    crate::codec::value_to_iovalue(value)
 }
 
 pub(super) const PASS_CHECKS: &[&str] = &[

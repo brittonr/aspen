@@ -38,7 +38,7 @@ fn current(application: &Application) -> CurrentState {
 }
 
 fn text(value: &preserves::IOValue) -> String {
-    crate::preserves_rail::to_text(value).expect("rendered projection")
+    crate::codec::to_text(value).expect("rendered projection")
 }
 
 // r[verify molten.collaboration_scope.safe_projection]
@@ -99,11 +99,10 @@ fn mutated_snapshot(snapshot: &ScopeAdmissionSnapshot, edit: impl Fn(&mut Vec<pr
         .collect_simple_record("scope-admission-snapshot-v1", None)
         .expect("snapshot record")
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect();
     edit(&mut fields);
-    crate::preserves_rail::canonical_bytes(&crate::preserves_rail::record("scope-admission-snapshot-v1", fields))
-        .expect("snapshot bytes")
+    crate::codec::canonical_bytes(&crate::codec::record("scope-admission-snapshot-v1", fields)).expect("snapshot bytes")
 }
 
 fn with_raw_audience(fields: &mut [preserves::IOValue]) {
@@ -111,11 +110,10 @@ fn with_raw_audience(fields: &mut [preserves::IOValue]) {
         .collect_simple_record("scope-audience-request-v1", None)
         .expect("audience request")
         .fields_iter()
-        .map(crate::preserves_rail::value_to_iovalue)
+        .map(crate::codec::value_to_iovalue)
         .collect();
-    request[5] =
-        crate::preserves_rail::sequence(vec![crate::preserves_rail::string("did:key:z6MkRawIdentityDocument")]);
-    fields[0] = crate::preserves_rail::record("scope-audience-request-v1", request);
+    request[5] = crate::codec::sequence(vec![crate::codec::string("did:key:z6MkRawIdentityDocument")]);
+    fields[0] = crate::codec::record("scope-audience-request-v1", request);
 }
 
 // r[verify molten.collaboration_scope.safe_projection]
@@ -127,14 +125,14 @@ fn with_raw_audience(fields: &mut [preserves::IOValue]) {
 fn snapshot_decoding_rejects_payloads_raw_identities_and_bearer_reuse() {
     let admitted = admitted("collaboration-snapshot-leaks");
     let snapshot = &admitted.snapshot;
-    let exact = crate::preserves_rail::canonical_bytes(&snapshot_value(snapshot)).expect("snapshot bytes");
+    let exact = crate::codec::canonical_bytes(&snapshot_value(snapshot)).expect("snapshot bytes");
     assert_eq!(decode_snapshot(&exact).expect("closed projection"), *snapshot);
     let candidates = [
-        mutated_snapshot(snapshot, |fields| fields.push(crate::preserves_rail::string("raw-ucan-token-or-message"))),
-        mutated_snapshot(snapshot, |fields| fields[4] = crate::preserves_rail::string("reusable-bearer-capability")),
-        mutated_snapshot(snapshot, |fields| fields[4] = crate::preserves_rail::string("globally-fresh-revocation")),
-        mutated_snapshot(snapshot, |fields| fields[4] = crate::preserves_rail::string("confidential-release-eligible")),
-        mutated_snapshot(snapshot, |fields| fields[2] = crate::preserves_rail::string("did:key:z6MkRawState")),
+        mutated_snapshot(snapshot, |fields| fields.push(crate::codec::string("raw-ucan-token-or-message"))),
+        mutated_snapshot(snapshot, |fields| fields[4] = crate::codec::string("reusable-bearer-capability")),
+        mutated_snapshot(snapshot, |fields| fields[4] = crate::codec::string("globally-fresh-revocation")),
+        mutated_snapshot(snapshot, |fields| fields[4] = crate::codec::string("confidential-release-eligible")),
+        mutated_snapshot(snapshot, |fields| fields[2] = crate::codec::string("did:key:z6MkRawState")),
         mutated_snapshot(snapshot, |fields| with_raw_audience(fields)),
     ];
     for candidate in candidates {

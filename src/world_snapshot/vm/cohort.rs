@@ -9,8 +9,8 @@ use serde::Serialize;
 use vm_cohort_core as vm;
 
 use super::helpers::*;
-use crate::error::Failure;
-use crate::error::Result;
+use crate::failures::Failure;
+use crate::failures::Result;
 
 pub const VM_COHORT_PUBLICATION_REVISION: &str = "31f1696ba9391bfda8577a58af84f72361d5573e";
 pub(super) const VM_COHORT_PLAN_DOMAIN: &str = "onixresearch.molten.world-snapshot.vm-cohort-plan.v2";
@@ -171,7 +171,7 @@ pub fn realize_vm_cohort_clones<P: VmCohortRealizationPort>(
     port: &mut P,
 ) -> Result<VmCohortRealizationObservation> {
     let observation = port.realize(plan)?;
-    crate::preserves_rail::validate_content_ref(&observation.mechanism_receipt_ref)
+    crate::codec::validate_content_ref(&observation.mechanism_receipt_ref)
         .map_err(|_| Failure::invalid_harness("VM Cohort receipt reference is invalid"))?;
     if observation.plan_ref != plan.plan_ref
         || observation.cohort_ref != plan.cohort_ref

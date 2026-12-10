@@ -16,7 +16,7 @@ impl Authority {
         holder_path: &std::path::Path,
         policy_path: &std::path::Path,
         root: &molten::node_state::DirectoryRoot,
-    ) -> molten::error::Result<Self> {
+    ) -> molten::failures::Result<Self> {
         let mut issuer_seed = seed(issuer_path)?;
         let mut holder_seed = seed(holder_path)?;
         let issuer_key = basalt::ucan::derive_ed25519_public_key(&issuer_seed)
@@ -56,7 +56,7 @@ impl Authority {
         })
     }
 
-    pub fn bind_existing_trust(&mut self, root: &molten::node_state::DirectoryRoot) -> molten::error::Result<()> {
+    pub fn bind_existing_trust(&mut self, root: &molten::node_state::DirectoryRoot) -> molten::failures::Result<()> {
         let trust = molten::node_service_host::authority::wire::decode_trust(
             &root.read(&molten::node_state::RelativePath::parse("service-host-trust")?, 262_144)?,
         )?;
@@ -79,7 +79,7 @@ impl Authority {
         Ok(())
     }
 
-    pub fn issuer_did(&self) -> molten::error::Result<String> {
+    pub fn issuer_did(&self) -> molten::failures::Result<String> {
         Ok(basalt::ucan::TokenSigner::issuer(&self.issuer)
             .map_err(|_| super::invalid("issuer DID unavailable"))?
             .as_str()
@@ -92,20 +92,20 @@ impl Authority {
         resource: &str,
         ability: &str,
         subject_ref: &str,
-    ) -> molten::error::Result<String> {
+    ) -> molten::failures::Result<String> {
         let token = self.token(resource, ability)?;
         super::source::record(root, "experimental-operator-ucan-grant-v1", vec![
-            molten::preserves_rail::string(self.issuer_did()?),
-            molten::preserves_rail::string(self.audience.as_str()),
-            molten::preserves_rail::string(resource),
-            molten::preserves_rail::string(ability),
-            molten::preserves_rail::string(subject_ref),
-            molten::preserves_rail::string(token.as_str()),
-            molten::preserves_rail::string("experimental-only-not-production-admission"),
+            molten::codec::string(self.issuer_did()?),
+            molten::codec::string(self.audience.as_str()),
+            molten::codec::string(resource),
+            molten::codec::string(ability),
+            molten::codec::string(subject_ref),
+            molten::codec::string(token.as_str()),
+            molten::codec::string("experimental-only-not-production-admission"),
         ])
     }
 
-    fn token(&self, resource: &str, ability: &str) -> molten::error::Result<basalt::ucan::CompactToken> {
+    fn token(&self, resource: &str, ability: &str) -> molten::failures::Result<basalt::ucan::CompactToken> {
         let policy = basalt::parse_policy_json(&self.policy).map_err(|_| super::invalid("operator policy denied"))?;
         let request = basalt::EnforcementRequest::new("node-service-host", resource, ability)
             .with_capabilities(vec![basalt::CapabilityGrant::new(resource, ability)]);
@@ -139,8 +139,8 @@ impl Authority {
         &mut self,
         root: &molten::node_state::DirectoryRoot,
         bundle_ref: &str,
-        validation: &molten::node_daemon::SelectedNodeOutputValidation,
-    ) -> molten::error::Result<()> {
+        validation: &molten::daemon_core::SelectedNodeOutputValidation,
+    ) -> molten::failures::Result<()> {
         let trust = molten::node_service_host::authority::wire::Trust {
             issuer: self.issuer_did()?,
             issuer_key: self.issuer_key,
@@ -177,7 +177,7 @@ impl Authority {
         bundle_ref: &str,
         request: &molten::node_service_hosting::OperationRequest,
         nonce: [u8; 32],
-    ) -> molten::error::Result<()> {
+    ) -> molten::failures::Result<()> {
         let resource = molten::node_service_host::authority::resource(bundle_ref);
         let token = self.token(&resource, &request.operation)?;
         let credential = molten::node_service_host::authority::sign_credential(
@@ -198,7 +198,7 @@ impl Authority {
     }
 }
 
-fn seed(path: &std::path::Path) -> molten::error::Result<[u8; 32]> {
+fn seed(path: &std::path::Path) -> molten::failures::Result<[u8; 32]> {
     let mut bytes = super::source::read_input(path, 32)?;
     let result = bytes
         .as_slice()
@@ -209,7 +209,7 @@ fn seed(path: &std::path::Path) -> molten::error::Result<[u8; 32]> {
 }
 
 /// Operator verification time, observed only through the admitted fabric-time live wall clock.
-fn unix_now() -> molten::error::Result<u64> {
+fn unix_now() -> molten::failures::Result<u64> {
     molten::world_witness::WallClock::unix_seconds(&mut molten::world_witness::live_clock()?)
         .map_err(|_| super::invalid("operator verification clock unavailable"))
 }

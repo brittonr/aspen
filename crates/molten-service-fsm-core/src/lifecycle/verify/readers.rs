@@ -4,7 +4,7 @@
 
 use molten_preserves_core::model::*;
 
-use crate::error::*;
+use crate::denial::*;
 use crate::phases::values::*;
 use crate::phases::vocabulary::*;
 #[cfg(not(test))]

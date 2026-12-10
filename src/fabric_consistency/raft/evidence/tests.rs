@@ -88,7 +88,7 @@ fn assert_selected_quorum_reads(ledger: &ReplicaLedger, committed: &ReplicaState
     let health = ledger.aggregate_health(committed, false).expect("aggregate health");
     assert_eq!(health.status, "healthy");
     assert!(!health.production_admitted);
-    crate::preserves_rail::validate_content_ref(&health.evidence_ref).expect("health evidence ref");
+    crate::codec::validate_content_ref(&health.evidence_ref).expect("health evidence ref");
 }
 
 // r[verify molten.fabric_consistency.final_validation]

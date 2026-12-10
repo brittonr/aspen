@@ -13,6 +13,6 @@ pub(crate) type VatCommand = command::Top;
     any(feature = "profiler", feature = "profiler-disabled"),
     flux_profiler::timed("molten_cli_vat_command")
 )]
-pub(crate) fn run_vat_command(command: VatCommand) -> molten::error::Result<()> {
+pub(crate) fn run_vat_command(command: VatCommand) -> molten::failures::Result<()> {
     ops::run(command)
 }

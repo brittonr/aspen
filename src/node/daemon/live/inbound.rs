@@ -8,22 +8,22 @@ pub(super) async fn receive_first_live_ingress_event(
     receiver: &mut iroh_gossip::api::GossipTopic,
     topic: &str,
     receiver_node: &str,
-) -> crate::error::Result<super::transits::ControlLiveIngressReceive> {
+) -> crate::failures::Result<super::transits::ControlLiveIngressReceive> {
     for _ in 0..super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
         let Some(event) = receiver.next().await else {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "live Iroh receiver closed before node control envelope arrived",
             ));
         };
         let event = event
-            .map_err(|error| crate::error::Failure::invalid_harness(format!("live Iroh receive failed: {error}")))?;
+            .map_err(|error| crate::failures::Failure::invalid_harness(format!("live Iroh receive failed: {error}")))?;
         if let Some(received) =
             super::receiving::receive_control_live_ingress_event_with_root(state_root, &event, topic, receiver_node)?
         {
             return Ok(received);
         }
     }
-    Err(crate::error::Failure::invalid_harness(
+    Err(crate::failures::Failure::invalid_harness(
         "live Iroh receiver exceeded bounded event scan before node control envelope arrived",
     ))
 }
@@ -32,7 +32,7 @@ pub(super) fn denied_live_ingress_delivery(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::transits::ControlIngressEnvelope,
     diagnostics: &[String],
-) -> crate::error::Result<super::transits::ControlIngressDeliver> {
+) -> crate::failures::Result<super::transits::ControlIngressDeliver> {
     let receipt_value = super::ingresses::ingress_receipt_value(&super::ingresses::IngressReceiptValueInput {
         decision: "deny",
         phase: "live-receive-deny",
@@ -42,7 +42,7 @@ pub(super) fn denied_live_ingress_delivery(
         queue_receipt_ref: None,
         diagnostics,
     })?;
-    let ingress_receipt_ref = crate::preserves_rail::canonical_hash(&receipt_value)?;
+    let ingress_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     super::storage::write_preserves(
         state_root,
         &super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?,

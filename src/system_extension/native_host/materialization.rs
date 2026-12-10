@@ -75,7 +75,7 @@ impl InMemoryCallbackValuePort {
     pub fn from_values(values: impl IntoIterator<Item = Vec<u8>>) -> Self {
         let mut port = Self::default();
         for bytes in values {
-            let value_ref = crate::preserves_rail::content_ref_from_bytes(&bytes);
+            let value_ref = crate::codec::content_ref_from_bytes(&bytes);
             port.values.insert(value_ref, bytes);
         }
         port
@@ -165,7 +165,7 @@ pub fn admit_callback_value(value: &NativeCallbackValue, maximum_bytes: u64) -> 
             format!("native callback value exceeds {maximum_bytes} bytes"),
         ));
     }
-    let observed_ref = crate::preserves_rail::content_ref_from_bytes(&value.bytes);
+    let observed_ref = crate::codec::content_ref_from_bytes(&value.bytes);
     if observed_ref != value.value_ref {
         return Err(ValuePortFailure::new(
             ValuePortFailureKind::IdentityMismatch,

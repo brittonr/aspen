@@ -62,7 +62,7 @@ fn edited(mut grant: WorldPromotionGrant, edit: GrantEdit) -> WorldPromotionGran
     grant
 }
 
-fn assert_authority_denied<T: std::fmt::Debug>(result: crate::error::Result<T>, operation: &str, issue: &str) {
+fn assert_authority_denied<T: std::fmt::Debug>(result: crate::failures::Result<T>, operation: &str, issue: &str) {
     let error = result.expect_err("operator authority denied");
     assert!(error.to_string().contains(&format!("{operation} authority denied: [{issue}]")), "{error}");
 }

@@ -105,11 +105,11 @@ impl ChaosControlObservation {
     pub fn ingest(
         &mut self,
         observation: &super::ChaosControlChainObservation,
-    ) -> crate::error::Result<ChaosControlIngestStatus> {
-        crate::preserves_rail::validate_content_ref(&observation.prior_digest)?;
-        crate::preserves_rail::validate_content_ref(&observation.next_digest)?;
+    ) -> crate::failures::Result<ChaosControlIngestStatus> {
+        crate::codec::validate_content_ref(&observation.prior_digest)?;
+        crate::codec::validate_content_ref(&observation.next_digest)?;
         if !self.replicas.contains_key(&observation.replica_ref) && self.replicas.len() >= self.max_replicas {
-            return Err(crate::error::Failure::invalid_harness(
+            return Err(crate::failures::Failure::invalid_harness(
                 "ChaosControl observation ledger replica bound exceeded",
             ));
         }
@@ -158,7 +158,7 @@ impl ChaosControlObservation {
             let gap = observation.command_index - (highest + 1);
             let next_dropped = current_dropped.saturating_add(gap);
             if next_dropped > self.max_dropped_events {
-                return Err(crate::error::Failure::invalid_harness(
+                return Err(crate::failures::Failure::invalid_harness(
                     "ChaosControl dropped-event accounting bound exceeded",
                 ));
             }
