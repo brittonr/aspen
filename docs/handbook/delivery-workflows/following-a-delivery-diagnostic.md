@@ -8,7 +8,7 @@ The diagnostic in the [README](../../../README.md#delivery-idempotency-diagnosti
 
 ## 1. Fix the fixture boundary
 
-Open the [generated trace fixture](../../../src/delivery/idempotency/tests/core.rs). It creates an isolated temporary delivery root, derives the remote-topic scope for topic `services` and consumer `peer:b`, and builds seven trace steps. Producer `peer:a/producer` supplies most steps; the final stale step uses `peer:c/producer`.
+Open the [generated trace fixture](../../../src/dedupe/tests/core.rs). It creates an isolated temporary delivery root, derives the remote-topic scope for topic `services` and consumer `peer:b`, and builds seven trace steps. Producer `peer:a/producer` supplies most steps; the final stale step uses `peer:c/producer`.
 
 The fixture's `fake_ref` inputs are test material, not current payload provenance, policy authority, or evidence for deployment. Do not copy them into an operational request. Its side-effect counters count returned decisions; the fixture does not perform the external business effect those decisions might precede.
 
@@ -16,15 +16,15 @@ Observable boundary: each trace step contains a sequence, payload label, evidenc
 
 ## 2. Follow identity before storage
 
-The [identity constructor](../../../crates/molten-coordination-core/src/record/operation.rs) builds `operation-id-v1` from scope, producer, consumer, sequence, intent, payload reference, and policy references. Canonical Preserves and its BLAKE3 identity define the operation, not Rust struct layout or the temporary directory name.
+The [identity constructor](../../../crates/molten-coordination-core/src/dedup.rs) builds `operation-id-v1` from scope, producer, consumer, sequence, intent, payload reference, and policy references. Canonical Preserves and its BLAKE3 identity define the operation, not Rust struct layout or the temporary directory name.
 
-The deduplication key in the [store helpers](../../../src/delivery/idempotency/store.rs) contains scope, producer, consumer, sequence, and intent. Payload is deliberately absent from that lookup key: changing payload for the same lookup coordinates must discover the previous entry and produce a conflict, rather than silently becoming another first operation.
+The deduplication key in the [store helpers](../../../src/dedupe/store.rs) contains scope, producer, consumer, sequence, and intent. Payload is deliberately absent from that lookup key: changing payload for the same lookup coordinates must discover the previous entry and produce a conflict, rather than silently becoming another first operation.
 
 Observable boundary: distinguish the operation reference from the dedup key and scope reference. They identify different records and are not interchangeable lookup tokens.
 
 ## 3. Track the seven decisions
 
-The [decision law](../../../src/delivery/idempotency/check.rs) checks an existing entry before sequence-window comparisons. The fixture therefore expects:
+The [decision law](../../../src/dedupe/check.rs) checks an existing entry before sequence-window comparisons. The fixture therefore expects:
 
 | Stage | Supplied change | Expected decision meaning |
 |---|---|---|
@@ -40,7 +40,7 @@ The fixture asserts two permitted and five suppressed decisions. That is a sourc
 
 ## 4. Identify what becomes durable
 
-On a first decision, the [first-decision helper](../../../src/delivery/idempotency/decisions.rs) advances `next_sequence`, constructs the receipt and dedup entry, and calls the storage transaction. The transaction writes the window, entry, receipt, and retention pins in `delivery-idempotency.redb` before returning `should_commit_side_effect: true`.
+On a first decision, the [first-decision helper](../../../src/dedupe/decisions.rs) advances `next_sequence`, constructs the receipt and dedup entry, and calls the storage transaction. The transaction writes the window, entry, receipt, and retention pins in `delivery-idempotency.redb` before returning `should_commit_side_effect: true`.
 
 There is no external-effect callback in that transaction. A crash after this record is stored but before a caller's effect is completed is not resolved by calling the diagnostic again: the record can now classify the operation as duplicate. The caller needs its own effect and semantic-result evidence. Conversely, a `retry` decision is a sequence-gap classification, not proof that an uncertain external effect is safe to repeat.
 
@@ -61,6 +61,6 @@ The handler parses the file and prints a summary. Preserve the full artifact bec
 - [Handbook](../README.md)
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
-- [Seven-step diagnostic fixture](../../../src/delivery/idempotency/tests/core.rs)
-- [Diagnostic decision law and receipt parser](../../../src/delivery/idempotency/check.rs)
-- [First-decision persistence boundary](../../../src/delivery/idempotency/decisions.rs)
+- [Seven-step diagnostic fixture](../../../src/dedupe/tests/core.rs)
+- [Diagnostic decision law and receipt parser](../../../src/dedupe/check.rs)
+- [First-decision persistence boundary](../../../src/dedupe/decisions.rs)

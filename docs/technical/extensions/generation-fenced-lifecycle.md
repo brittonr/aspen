@@ -4,7 +4,7 @@ Generation fencing makes delayed work distinguishable from work belonging to the
 
 ## State, event, and admission are separate
 
-`LifecycleState` records generation, phase, restart attempts, health, and an optional checkpoint reference. `LifecycleEvent` names an event kind, its generation, and narrowly permitted supplementary fields. `plan_lifecycle_transition` accepts this state and event together with resource usage and a restart budget. It returns a proposed state or issues; it performs no process, timer, storage, or network work. See the [lifecycle implementation](../../../crates/molten-core/src/system_extension/lifecycle/).
+`LifecycleState` records generation, phase, restart attempts, health, and an optional checkpoint reference. `LifecycleEvent` names an event kind, its generation, and narrowly permitted supplementary fields. `plan_lifecycle_transition` accepts this state and event together with resource usage and a restart budget. It returns a proposed state or issues; it performs no process, timer, storage, or network work. See the [lifecycle implementation](../../../crates/molten-core/src/system_extension/).
 
 The initial absent state uses generation zero, while installation is checked against the designated initial generation. Other events must name the current generation. This prevents a delayed successful completion from advancing a newer incarnation merely because its event kind would otherwise be legal.
 
@@ -12,7 +12,7 @@ Event shape is checked before the phase/event relation. Only upgrade and rollbac
 
 ## The fence operates at multiple boundaries
 
-A legal lifecycle transition is not sufficient to invoke arbitrary callback code. `plan_callback_dispatch` checks declared callback kind, allowed phase, active generation, event and payload references, explicit deadline, cancellation, and resource admission. Ordinary requests, messages, streams, timers, and health callbacks run only in `Running`. Recovery also has explicit admission in recovery, upgrade, and rollback phases. The [dispatch implementation](../../../crates/molten-core/src/system_extension/callback/routing.rs) is the relevant second boundary.
+A legal lifecycle transition is not sufficient to invoke arbitrary callback code. `plan_callback_dispatch` checks declared callback kind, allowed phase, active generation, event and payload references, explicit deadline, cancellation, and resource admission. Ordinary requests, messages, streams, timers, and health callbacks run only in `Running`. Recovery also has explicit admission in recovery, upgrade, and rollback phases. The [dispatch implementation](../../../crates/molten-core/src/system_extension/routing.rs) is the relevant second boundary.
 
 Successful scheduling increments the invocation sequence with checked arithmetic. A non-scheduling resource decision carries no invocation. Thus a queue/backpressure decision is not a callback observation, and an event reference is not evidence that code ran. The shell records actual invocation only after receiving a dispatch plan containing an invocation.
 
@@ -20,7 +20,7 @@ Typed effects carry a generation independently of the callback event. Outcome va
 
 ## Draining is a state claim backed by counters
 
-A callback returning successfully does not alone establish drain completion. The lifecycle relation permits `DrainSucceeded` only when resource usage is idle, and applies the same condition to `ShutdownSucceeded`. Idleness covers concurrent callbacks, queued events, in-flight bytes, open streams, timers, and effect requests, not merely the number of executing callbacks. The counters and checked resource operations are defined in [supervision](../../../crates/molten-core/src/system_extension/supervision/).
+A callback returning successfully does not alone establish drain completion. The lifecycle relation permits `DrainSucceeded` only when resource usage is idle, and applies the same condition to `ShutdownSucceeded`. Idleness covers concurrent callbacks, queued events, in-flight bytes, open streams, timers, and effect requests, not merely the number of executing callbacks. The counters and checked resource operations are defined in [supervision](../../../crates/molten-core/src/system_extension/).
 
 This is a deterministic invariant over tracked usage. Whether an adapter has correctly reflected every live external operation into that usage is an integration question. In particular, native removal adds unresolved-operation and ingress checks; its stronger service-level gate should not be confused with the generic lifecycle's counter gate.
 
@@ -47,7 +47,7 @@ A generation fence is not global consensus, physical cancellation of an already-
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Native system-extension host](../../native-system-extension-host.md)
 - [Plugin lifecycle FSM](../../plugin-lifecycle-fsm.md)
-- [Lifecycle transition relation](../../../crates/molten-core/src/system_extension/lifecycle/stepper.rs)
-- [Callback and effect validation](../../../crates/molten-core/src/system_extension/callback/)
-- [Resource accounting and supervision](../../../crates/molten-core/src/system_extension/supervision/)
+- [Lifecycle transition relation](../../../crates/molten-core/src/system_extension/stepper.rs)
+- [Callback and effect validation](../../../crates/molten-core/src/system_extension/)
+- [Resource accounting and supervision](../../../crates/molten-core/src/system_extension/)
 - [Core regression cases](../../../crates/molten-core/src/system_extension/tests.rs)

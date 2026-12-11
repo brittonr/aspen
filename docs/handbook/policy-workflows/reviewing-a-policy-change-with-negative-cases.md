@@ -59,7 +59,7 @@ Close the review only when the positive behavior, meaningful negative boundaries
 - [Policy preflight companion](../../technical/capabilities/policy-preflight-composition.md)
 - [Nickel toolchain contract](../../nickel-toolchain.md)
 - [Nominal reference contract](../../nominal-authority-references.md)
-- [Policy and capability composition](../../../src/runtime/admission/mod.rs)
+- [Policy and capability composition](../../../src/engine/admission/mod.rs)
 - [Preflight and denial negative cases](../../../src/harness/tests/suite/screening.rs)
 - [Currentness negative cases](../../../src/authority/tests/currentness.rs)
 - [Effect manifest/profile contract](../../effect-manifest-profiles.md)

@@ -17,7 +17,7 @@ The distinction matters when naming a failure. A fixture parser error is not a f
 
 ## Summary and boundary fields
 
-The [summary implementation](../../../src/deterministic/replay/compare/summary.rs) owns these fields:
+The [summary implementation](../../../src/playback/summary.rs) owns these fields:
 
 | Carrier | Fields | Review use |
 |---|---|---|
@@ -44,7 +44,7 @@ Each input slice has a 1024-entry limit. Recorded sequences begin at zero and ad
 
 ## Freshness identity components
 
-`ReplayRunIdentity` contains `artifact_ref`, `dependency_closure_ref`, `initial_state_ref`, `schema_refs`, `policy_refs`, `capability_refs`, `revocation_refs`, `handler_profile_ref`, `seed_or_effect_log_ref`, `runtime_refs`, `tool_refs`, and `replay_profile`. The [freshness implementation](../../../src/deterministic/replay/evidence/freshness.rs) hashes supplied identity values and emits expected/evidence identity refs plus the first stale-component diagnostic. Its subject and evidence refs bind the intended reuse question; a pass remains evidence-only.
+`ReplayRunIdentity` contains `artifact_ref`, `dependency_closure_ref`, `initial_state_ref`, `schema_refs`, `policy_refs`, `capability_refs`, `revocation_refs`, `handler_profile_ref`, `seed_or_effect_log_ref`, `runtime_refs`, `tool_refs`, and `replay_profile`. The [freshness implementation](../../../src/playback/freshness.rs) hashes supplied identity values and emits expected/evidence identity refs plus the first stale-component diagnostic. Its subject and evidence refs bind the intended reuse question; a pass remains evidence-only.
 
 ## Output artifacts and availability
 
@@ -70,6 +70,6 @@ The current comparison selector has no standalone handler-profile mismatch branc
 - [Multi-turn compare/explain contract](../../replay-multiturn-explain.md)
 - [Effect-log hardening contract](../../replay-effect-log-hardening.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Effect types and validator](../../../src/deterministic/replay/evidence/effectlog.rs)
-- [Divergence selection and explain](../../../src/deterministic/replay/compare/explain.rs)
-- [Path record serialization](../../../src/deterministic/replay/compare/prefix.rs)
+- [Effect types and validator](../../../src/playback/effectlog.rs)
+- [Divergence selection and explain](../../../src/playback/explain.rs)
+- [Path record serialization](../../../src/playback/prefix.rs)

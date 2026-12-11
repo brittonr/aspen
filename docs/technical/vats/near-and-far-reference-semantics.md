@@ -12,9 +12,9 @@ These are capability semantics. Knowing an actor name or endpoint is not an ambi
 
 ## Descriptor identity versus call admission
 
-The [vat descriptor implementation](../../../src/runtime/vat/types.rs) defines `VatObjectRef` with `vat_id`, `object_id`, `kind`, and `authority_refs`. Its constructor sorts and deduplicates authority references. Its `value` method emits a `vat-object-ref-v1` record, and `object_ref` hashes that canonical value. Thus descriptor identity includes the represented authority list; it is not a Rust address or a hash of debug formatting.
+The [vat descriptor implementation](../../../src/engine/vat/types.rs) defines `VatObjectRef` with `vat_id`, `object_id`, `kind`, and `authority_refs`. Its constructor sorts and deduplicates authority references. Its `value` method emits a `vat-object-ref-v1` record, and `object_ref` hashes that canonical value. Thus descriptor identity includes the represented authority list; it is not a Rust address or a hash of debug formatting.
 
-That construction is not itself full admission. A content-addressed description can represent an invalid or unusable attempted call. The separate [near/far validator](../../../crates/molten-dataspace-core/src/predicates/vat/refs.rs) checks a canonical reference, nonempty caller and target vat identifiers, and `is_live`. It then examines reference kind and call mode:
+That construction is not itself full admission. A content-addressed description can represent an invalid or unusable attempted call. The separate [near/far validator](../../../crates/molten-dataspace-core/src/predicates/distance.rs) checks a canonical reference, nonempty caller and target vat identifiers, and `is_live`. It then examines reference kind and call mode:
 
 | Supplied reference situation | Local predicate behavior |
 |---|---|
@@ -30,7 +30,7 @@ Other input-shape checks still apply. In particular, “no locality violation”
 
 ## Lifetime is independent of descriptor stability
 
-A canonical descriptor can retain identical bytes after its session becomes unusable. The [distributed lifetime validator](../../../crates/molten-dataspace-core/src/predicates/vat/refs.rs) makes this explicit through session liveness, pending and failed call sets, attempted uses, and optional admitted handoff.
+A canonical descriptor can retain identical bytes after its session becomes unusable. The [distributed lifetime validator](../../../crates/molten-dataspace-core/src/predicates/distance.rs) makes this explicit through session liveness, pending and failed call sets, attempted uses, and optional admitted handoff.
 
 Without a live session or admitted handoff, every reported pending call must appear in the failed set. An attempt to use the stale far descriptor is denied whenever the session is not live. An admitted handoff requires a replacement reference, and attempted uses must be confined to that replacement. A live session combined with either handoff admission or a replacement is rejected by this model.
 
@@ -46,7 +46,7 @@ The [addressable actor wake rules](../../addressable-actor-runtime.md#wake-behav
 
 ## Verification and non-claims
 
-Suggested review separates three inputs: descriptor identity, call-mode/liveness evidence, and distributed-session evidence. Reviewers can inspect `near_far_calls` in the [vat fixture](../../../src/runtime/vat/fixtures.rs) and the distributed cases in [the lifetime fixture](../../../src/runtime/vat/distributed.rs). This article did not execute those fixtures.
+Suggested review separates three inputs: descriptor identity, call-mode/liveness evidence, and distributed-session evidence. Reviewers can inspect `near_far_calls` in the [vat fixture](../../../src/engine/vat/fixtures.rs) and the distributed cases in [the lifetime fixture](../../../src/engine/vat/distributed.rs). This article did not execute those fixtures.
 
 Neither same-vat admission nor a lifetime receipt grants general invocation authority, authenticates a transport peer, guarantees message delivery, or proves remote effects absent after disconnect. These finite checks do not establish whole-system liveness, failure-detector accuracy, or production readiness. Their value is a precise local refusal boundary whose inputs can be reviewed independently of transport behavior.
 
@@ -55,8 +55,8 @@ Neither same-vat admission nor a lifetime receipt grants general invocation auth
 - [Technical companion](../README.md)
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor runtime](../../addressable-actor-runtime.md)
-- [Canonical object descriptors](../../../src/runtime/vat/types.rs)
-- [Near/far admission validator](../../../crates/molten-dataspace-core/src/predicates/vat/refs.rs)
-- [Distributed reference lifetime validator](../../../crates/molten-dataspace-core/src/predicates/vat/refs.rs)
-- [Near/far fixture construction](../../../src/runtime/vat/fixtures.rs)
-- [Distributed reference fixture construction](../../../src/runtime/vat/distributed.rs)
+- [Canonical object descriptors](../../../src/engine/vat/types.rs)
+- [Near/far admission validator](../../../crates/molten-dataspace-core/src/predicates/distance.rs)
+- [Distributed reference lifetime validator](../../../crates/molten-dataspace-core/src/predicates/distance.rs)
+- [Near/far fixture construction](../../../src/engine/vat/fixtures.rs)
+- [Distributed reference fixture construction](../../../src/engine/vat/distributed.rs)

@@ -9,17 +9,16 @@
 use crate::no_std_prelude::*;
 mod aggregation;
 mod audit;
+mod ebpf;
 mod model;
-#[path = "ebpf/mod.rs"]
-mod probe;
 mod relay;
 mod validation;
 mod vitals;
 
 pub use aggregation::*;
 pub use audit::*;
+pub use ebpf::*;
 pub use model::*;
-pub use probe::*;
 pub use relay::*;
 pub use validation::*;
 pub use vitals::*;

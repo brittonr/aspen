@@ -4,7 +4,7 @@ This article explains what Molten identifies when it hashes a boundary value, an
 
 ## Identity is a projection, not a memory image
 
-The stable object is the explicitly constructed Preserves value. For runtime envelopes, `Envelope::to_value` constructs a `runtime-envelope-v1` record containing the version, sender, subject, body, blob-reference sequence, capability sequence, and evidence-reference sequence. `canonical_bytes` and `canonical_hash` operate on that projection, not on the Rust struct, its serializer metadata, pointer layout, or debug representation. See the [envelope implementation](../../../src/runtime/envelope/mod.rs).
+The stable object is the explicitly constructed Preserves value. For runtime envelopes, `Envelope::to_value` constructs a `runtime-envelope-v1` record containing the version, sender, subject, body, blob-reference sequence, capability sequence, and evidence-reference sequence. `canonical_bytes` and `canonical_hash` operate on that projection, not on the Rust struct, its serializer metadata, pointer layout, or debug representation. See the [envelope implementation](../../../src/engine/envelope/mod.rs).
 
 This distinction permits an internal refactor without necessarily changing wire identity. Conversely, changing a projected field can change identity even if the Rust type remains unchanged. “Same type” and “same boundary value” answer different questions. A DTO's JSON representation is likewise not the envelope's canonical representation: the DTO carries textual subject and body values that are parsed before constructing the envelope.
 
@@ -45,7 +45,7 @@ For an encoder change, identify the exact Preserves projection before looking at
 
 For a decoder change, determine whether the entry point imports human text, accepts arbitrary parsed values, or requires canonical packed bytes. Review whether a declared content reference is actually compared with a recomputed reference. For a schema-bearing boundary, follow the additional schema check rather than inferring it from successful parsing.
 
-Suggested verification is to compare canonical bytes before and after a DTO round trip, then independently exercise malformed packed input and a valid canonical value with the wrong expected reference. The [envelope tests](../../../src/runtime/envelope/tests.rs) already express the round-trip and equivalent-value cases. No tests were run for this article.
+Suggested verification is to compare canonical bytes before and after a DTO round trip, then independently exercise malformed packed input and a valid canonical value with the wrong expected reference. The [envelope tests](../../../src/engine/envelope/tests.rs) already express the round-trip and equivalent-value cases. No tests were run for this article.
 
 ## Limits and non-claims
 
@@ -55,7 +55,7 @@ Canonical identity is not authorization, a signature, a retention guarantee, or 
 
 - [Architecture and envelope spine](../../architecture.md#core-envelope-spine)
 - [Nominal reference boundary and non-claims](../../nominal-authority-references.md)
-- [Runtime envelope projection](../../../src/runtime/envelope/mod.rs)
+- [Runtime envelope projection](../../../src/engine/envelope/mod.rs)
 - [Canonical encoding and strict decoding](../../../src/preserves/parts/rail/p001/body.rs)
 - [Expected-reference checks and hashing](../../../src/preserves/parts/rail/p003/body.rs)
 - [Strict-decode regression cases](../../../src/preserves/parts/rail/tests/m000/p000/body.rs)

@@ -3,7 +3,7 @@ const REQUIRED_PRODUCTION_DEPENDENCIES: [&str; 3] = ["cap-fs-ext", "cap-std", "m
 /// (`crates/molten-node-host/src/error/convert.rs`): `molten-catalog-upgrades-core`
 /// (`crates/molten-catalog-upgrades-core/src/failure.rs`), `molten-preserves-core`
 /// (`crates/molten-preserves-core/src/fault/mod.rs`), `molten-dataspace-core`
-/// (`crates/molten-dataspace-core/src/error.rs`) and `molten-retention-core`
+/// (`crates/molten-dataspace-core/src/denial.rs`) and `molten-retention-core`
 /// (`crates/molten-retention-core/src/failure.rs`).
 const ADMITTED_KERNEL_DEPENDENCIES: [&str; 4] = [
     "molten-catalog-upgrades-core",

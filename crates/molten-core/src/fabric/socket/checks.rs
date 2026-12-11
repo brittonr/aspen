@@ -8,14 +8,14 @@ use crate::no_std_prelude::*;
 pub fn build_fabric_port_registry(
     descriptors: &[FabricPortDescriptor],
 ) -> Result<FabricPortRegistry, Vec<FabricPortIssue>> {
-    let mut issues = Vec::with_capacity(descriptors.len().min(crate::loom::MAX_FABRIC_PORTS));
+    let mut issues = Vec::with_capacity(descriptors.len().min(crate::fabric::MAX_FABRIC_PORTS));
     if descriptors.is_empty() {
         issues.push(FabricPortIssue::EmptyRegistry);
     }
-    if descriptors.len() > crate::loom::MAX_FABRIC_PORTS {
+    if descriptors.len() > crate::fabric::MAX_FABRIC_PORTS {
         issues.push(FabricPortIssue::TooManyPorts {
             actual: descriptors.len(),
-            maximum: crate::loom::MAX_FABRIC_PORTS,
+            maximum: crate::fabric::MAX_FABRIC_PORTS,
         });
     }
 
@@ -174,7 +174,7 @@ fn validate_token_field(field: &'static str, value: &str, issues: &mut impl VecS
         issues.push_item(FabricPortIssue::EmptyField(field));
         return;
     }
-    if !crate::loom::valid_fabric_token(value) {
+    if !crate::fabric::valid_fabric_token(value) {
         issues.push_item(FabricPortIssue::MalformedField {
             field,
             value: value.to_string(),
@@ -191,18 +191,18 @@ fn validate_token_list(
     if nonempty && values.is_empty() {
         issues.push_item(FabricPortIssue::EmptyField(field));
     }
-    if values.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if values.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(FabricPortIssue::TooManyFieldValues {
             field,
             actual: values.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if crate::loom::has_duplicates(values) {
+    if crate::fabric::has_duplicates(values) {
         issues.push_item(FabricPortIssue::DuplicateFieldValue(field));
     }
     for value in values {
-        if !crate::loom::valid_fabric_token(value) {
+        if !crate::fabric::valid_fabric_token(value) {
             issues.push_item(FabricPortIssue::MalformedField {
                 field,
                 value: value.clone(),
@@ -212,14 +212,14 @@ fn validate_token_list(
 }
 
 fn validate_enum_list<T: Ord>(field: &'static str, values: &[T], issues: &mut impl VecSink<FabricPortIssue>) {
-    if values.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if values.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(FabricPortIssue::TooManyFieldValues {
             field,
             actual: values.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if crate::loom::has_duplicates(values) {
+    if crate::fabric::has_duplicates(values) {
         issues.push_item(FabricPortIssue::DuplicateFieldValue(field));
     }
 }
@@ -228,29 +228,29 @@ fn validate_conformance_refs(refs: &[String], issues: &mut impl VecSink<FabricPo
     if refs.is_empty() {
         issues.push_item(FabricPortIssue::EmptyField("conformance-refs"));
     }
-    if refs.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if refs.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(FabricPortIssue::TooManyFieldValues {
             field: "conformance-refs",
             actual: refs.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if crate::loom::has_duplicates(refs) {
+    if crate::fabric::has_duplicates(refs) {
         issues.push_item(FabricPortIssue::DuplicateFieldValue("conformance-refs"));
     }
     for reference in refs {
-        if !crate::loom::valid_blake3_ref(reference) {
+        if !crate::fabric::valid_blake3_ref(reference) {
             issues.push_item(FabricPortIssue::MalformedConformanceRef(reference.clone()));
         }
     }
 }
 
 fn validate_descriptor_non_claims(
-    non_claims: &[crate::loom::FabricNonClaim],
+    non_claims: &[crate::fabric::FabricNonClaim],
     issues: &mut impl VecSink<FabricPortIssue>,
 ) {
     validate_enum_list("non-claims", non_claims, issues);
-    crate::loom::validate_required_non_claims(non_claims, |missing| {
+    crate::fabric::validate_required_non_claims(non_claims, |missing| {
         issues.push_item(FabricPortIssue::MissingNonClaim(missing));
     });
 }

@@ -7,42 +7,30 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[doc(hidden)]
-#[path = "receipt.rs"]
 pub mod attestation;
 #[doc(hidden)]
-#[path = "vat/authority.rs"]
 pub mod capability;
 #[doc(hidden)]
-#[path = "vat/snapshot.rs"]
 pub mod custody;
 #[doc(hidden)]
-#[path = "dataspace/transition.rs"]
 pub mod delta;
 #[doc(hidden)]
-#[path = "vat/refs.rs"]
 pub mod distance;
 #[doc(hidden)]
-#[path = "vat/promise.rs"]
 pub mod eventual;
 #[doc(hidden)]
-#[path = "vat/actormap.rs"]
 pub mod ledger;
 #[doc(hidden)]
-#[path = "dataspace/pattern.rs"]
 pub mod matcher;
 #[doc(hidden)]
-#[path = "dataspace/visibility.rs"]
 pub mod observation;
 pub mod services;
 mod sets;
 #[doc(hidden)]
-#[path = "vat/settle.rs"]
 pub mod settlement;
 #[doc(hidden)]
-#[path = "dataspace/record.rs"]
 pub mod shapes;
 #[doc(hidden)]
-#[path = "vat/cleanup.rs"]
 pub mod teardown;
 pub mod vocabulary;
 

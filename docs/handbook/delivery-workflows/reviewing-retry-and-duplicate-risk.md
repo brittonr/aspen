@@ -8,16 +8,16 @@ This checklist is source-checked, not an executed verification report. Ask for a
 
 ## Establish the operation being reviewed
 
-- [ ] Does the proposal say whether it changes diagnostic deduplication, coordination transitions, or worker effects? Record each owner explicitly. The [diagnostic library](../../../src/delivery/idempotency.rs) and [coordination shell](../../../src/coordination_delivery/service.rs) are not one atomic external-effect system.
+- [ ] Does the proposal say whether it changes diagnostic deduplication, coordination transitions, or worker effects? Record each owner explicitly. The [diagnostic library](../../../src/dedupe/mod.rs) and [coordination shell](../../../src/coordination_delivery/service.rs) are not one atomic external-effect system.
 - [ ] Are scope, producer, consumer, sequence, intent, payload reference, and ordered policy/evidence references preserved in the evidence packet? Require canonical records, not a screenshot of a short summary.
 - [ ] Is identity derived from canonical Preserves with BLAKE3 rather than Rust layout, host paths, wall time, or an informal payload label? If scope is supplied by name, show the exact name-derived binding; if explicit, show which reference won.
 - [ ] Does the proposed fix retain the original diagnostic coordinates? A new sequence or scope chosen only to obtain `first` should block approval until its business semantics are justified independently.
 
 ## Inspect the diagnostic-to-effect boundary
 
-- [ ] Where is the first diagnostic record committed relative to starting the business effect? The [first-decision implementation](../../../src/delivery/idempotency/decisions.rs) persists before returning. Require a caller-specific account of crashes before effect start, after possible effect, and before terminal evidence.
+- [ ] Where is the first diagnostic record committed relative to starting the business effect? The [first-decision implementation](../../../src/dedupe/decisions.rs) persists before returning. Require a caller-specific account of crashes before effect start, after possible effect, and before terminal evidence.
 - [ ] Does a duplicate reuse the prior recorded semantic result without claiming the result was newly measured? Require both the prior receipt binding and application-owned completion evidence when completion matters.
-- [ ] Are changed payload, policy, and evidence inputs treated as comparison changes rather than harmless retries? The [decision law](../../../src/delivery/idempotency/check.rs) compares operation identity, payload, and evidence vector before window arithmetic.
+- [ ] Are changed payload, policy, and evidence inputs treated as comparison changes rather than harmless retries? The [decision law](../../../src/dedupe/check.rs) compares operation identity, payload, and evidence vector before window arithmetic.
 - [ ] Is `retry` understood as a gap-policy decision with side effects suppressed? Require the missing sequence/window evidence; do not accept “retry receipt present” as authorization to repeat an uncertain external action.
 - [ ] If concurrency guarantees are claimed, is there consumer-visible evidence beyond a sequential fixture? Reads/classification and the first-decision write are separate source steps. This observation is a review boundary, not a reproduced concurrency bug or proof of an unsupported guarantee.
 
@@ -51,5 +51,5 @@ Worked rejection case: a proposal says “timer failed, so rerun the claim and w
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
 - [Addressable actor completion and uncertainty](../../addressable-actor-runtime.md)
-- [Diagnostic generated trace](../../../src/delivery/idempotency/tests/core.rs)
+- [Diagnostic generated trace](../../../src/dedupe/tests/core.rs)
 - [Coordination uncertainty fixtures](../../../src/coordination_delivery/tests/uncertain.rs)

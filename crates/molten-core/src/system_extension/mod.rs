@@ -9,40 +9,23 @@
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
-#[path = "supervision/budget.rs"]
 mod budget;
-#[path = "manifest/checks.rs"]
 mod checks;
-#[path = "recovery/cohort.rs"]
 mod cohort;
-#[path = "generation/mod.rs"]
-mod epoch;
-#[path = "manifest/intake.rs"]
+mod facade;
+mod generation;
 mod intake;
-#[path = "supervision/ledger.rs"]
 mod ledger;
 mod native_host;
-#[path = "recovery/planner.rs"]
 mod planner;
-#[path = "callback/ports.rs"]
 mod ports;
-#[path = "supervision/probe.rs"]
 mod probe;
-#[path = "recovery/redelivery.rs"]
 mod redelivery;
-#[path = "callback/results.rs"]
 mod results;
-#[path = "callback/routing.rs"]
 mod routing;
-#[path = "lifecycle/stages.rs"]
 mod stages;
-#[path = "lifecycle/stepper.rs"]
 mod stepper;
-#[path = "manifest/upgrade.rs"]
 mod upgrade;
-#[path = "facade/mod.rs"]
-mod veneer;
-#[path = "supervision/verdicts.rs"]
 mod verdicts;
 
 #[cfg(test)]
@@ -56,8 +39,9 @@ mod tests;
 
 pub use budget::*;
 pub use cohort::*;
-pub use epoch::Generation;
-pub use epoch::Incarnation;
+pub use facade::*;
+pub use generation::Generation;
+pub use generation::Incarnation;
 pub use intake::*;
 pub use ledger::*;
 pub use native_host::*;
@@ -70,7 +54,6 @@ pub use routing::*;
 pub use stages::*;
 pub use stepper::*;
 pub use upgrade::*;
-pub use veneer::*;
 pub use verdicts::*;
 
 pub const SYSTEM_EXTENSION_MANIFEST_SCHEMA: &str = "molten.system-extension.manifest.v1";

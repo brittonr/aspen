@@ -4,7 +4,7 @@ Capability admission is not one universal boolean attached to an identity. Molte
 
 ## Separate the representations
 
-The local runtime `CapabilityContext` contains `CapabilityGrant` values. A grant constrains four request dimensions: `actor`, `action`, `target`, and `value`. Each is optional. In `CapabilityGrant::matches`, an absent constraint matches any request value in that dimension; a present constraint requires equality. Authorization succeeds on the first matching grant and returns that grant as part of `CapabilityAuthorization`. This is a finite request-matching mechanism, not a delegation-chain verifier ([runtime admission implementation](../../../src/runtime/admission/mod.rs)).
+The local runtime `CapabilityContext` contains `CapabilityGrant` values. A grant constrains four request dimensions: `actor`, `action`, `target`, and `value`. Each is optional. In `CapabilityGrant::matches`, an absent constraint matches any request value in that dimension; a present constraint requires equality. Authorization succeeds on the first matching grant and returns that grant as part of `CapabilityAuthorization`. This is a finite request-matching mechanism, not a delegation-chain verifier ([runtime admission implementation](../../../src/engine/admission/mod.rs)).
 
 A canonical authority `Context` is richer and different. It carries a subject, scoped capabilities, delegation references, optional validity bounds, revocation references, keys, policy references, evidence references, and its Preserves value. `parse_context` computes the context reference from the canonical value. The `Capability` entries in this representation use name, scope, and attenuation strings rather than the runtime grant's four optional fields ([context structures](../../../crates/molten-capability-authority-core/src/delegation/types.rs), [encoding](../../../crates/molten-capability-authority-core/src/delegation/records/mod.rs)). A reader should therefore avoid describing a local grant as if it automatically includes the context's temporal or key constraints.
 
@@ -39,7 +39,7 @@ A local matching law is not cryptographic authentication. Nominal typing is not 
 - [Architecture](../../architecture.md)
 - [Nominal authority references](../../nominal-authority-references.md)
 - [Local filesystem authority](../../local-filesystem-authority.md)
-- [Runtime grant and policy implementation](../../../src/runtime/admission/mod.rs)
+- [Runtime grant and policy implementation](../../../src/engine/admission/mod.rs)
 - [Capability context and admission core](../../../crates/molten-runtime-admission-core/src/ingress.rs)
 - [Authority context representation](../../../crates/molten-capability-authority-core/src/delegation/types.rs)
 - [Authority context encoding](../../../crates/molten-capability-authority-core/src/delegation/records/mod.rs)

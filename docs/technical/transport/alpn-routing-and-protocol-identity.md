@@ -4,7 +4,7 @@ ALPN identifies a transport protocol route, not the authority of a caller or the
 
 ## A route has more identity than its wire label
 
-`IrohAlpnRegistryEntry` records a symbolic name, ALPN string, owner namespace, handler profile, lifecycle state, supported schema/profile names, limit references, required evidence references, and receipt schema references. Its `entry_ref` is computed from the canonical Preserves value. The [registry construction](../../../src/node/iroh/wire/catalog.rs) therefore binds a structured statement about a route, not merely the bytes negotiated on a connection.
+`IrohAlpnRegistryEntry` records a symbolic name, ALPN string, owner namespace, handler profile, lifecycle state, supported schema/profile names, limit references, required evidence references, and receipt schema references. Its `entry_ref` is computed from the canonical Preserves value. The [registry construction](../../../src/transport/catalog.rs) therefore binds a structured statement about a route, not merely the bytes negotiated on a connection.
 
 The registry validator tracks ALPN and symbolic-name uniqueness separately. Duplicate ALPN entries and duplicate symbols each add diagnostics. Valid-looking entries can still appear in the returned collection when the aggregate validation decision is `deny`; callers should inspect the decision rather than treating a nonempty entry list as approval. Canonical encoding supplies stable content identity for the statement. It does not make the statement an authority grant.
 
@@ -12,7 +12,7 @@ The inspected default registry input includes `molten/node-control/1`, with expl
 
 ## Router mutation is a guarded state change
 
-The [router evaluator](../../../src/node/iroh/core/sessions.rs) validates input formatting, generation range, evidence-reference collections, and membership in the reviewed ALPN registry. For a known ALPN it compares the requested owner namespace and handler profile to the reviewed entry, and checks that lifecycle is active. Ordinary mutation additionally requires nonempty authority, policy, resource, and evidence-reference groups.
+The [router evaluator](../../../src/transport/sessions.rs) validates input formatting, generation range, evidence-reference collections, and membership in the reviewed ALPN registry. For a known ALPN it compares the requested owner namespace and handler profile to the reviewed entry, and checks that lifecycle is active. Ordinary mutation additionally requires nonempty authority, policy, resource, and evidence-reference groups.
 
 Installation rejects an existing route. Replacement requires an existing route, exact prior generation, a strictly advancing new generation, and shutdown evidence. Removal also requires the exact prior generation and shutdown evidence. Denied mutations preserve the handler registry. An unsupported-ALPN observation has its own path and preserves the registry rather than manufacturing a handler for the unknown protocol.
 
@@ -36,7 +36,7 @@ For a fabric descriptor, an analogous generation advance must also preserve the 
 
 ## Verification and limits
 
-Suggested review should follow an entry from canonical construction through router admission and receipt binding, then examine stale replacement, duplicate registration, wrong owner, wrong profile, and unknown-ALPN paths. Existing [router tests](../../../src/node/iroh/tests/cases.rs) exercise installation, replacement, removal, unsupported ALPN, and stale mutation. These tests were inspected as source, not executed for this article.
+Suggested review should follow an entry from canonical construction through router admission and receipt binding, then examine stale replacement, duplicate registration, wrong owner, wrong profile, and unknown-ALPN paths. Existing [router tests](../../../src/transport/tests/cases.rs) exercise installation, replacement, removal, unsupported ALPN, and stale mutation. These tests were inspected as source, not executed for this article.
 
 An ALPN receipt is routing evidence only. It cannot stand in for provenance, source trust, retention clearance, resource authority, execution permission, or the peer admission relation described in the [peer session document](../../peer-session-transition-relation.md). No production interoperability or network availability qualification follows from a local evaluator pass.
 
@@ -46,7 +46,7 @@ An ALPN receipt is routing evidence only. It cannot stand in for provenance, sou
 - [Iroh ALPN routing registry](../../iroh-alpn-routing-registry.md)
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Peer session transition relation](../../peer-session-transition-relation.md)
-- [Canonical registry entries and validation](../../../src/node/iroh/wire/catalog.rs)
-- [Router admission and mutation](../../../src/node/iroh/core/sessions.rs)
+- [Canonical registry entries and validation](../../../src/transport/catalog.rs)
+- [Router admission and mutation](../../../src/transport/sessions.rs)
 - [Fabric registration and transfer](../../../crates/molten-core/src/fabric_transport/transition/registry.rs)
-- [Router behavioral tests](../../../src/node/iroh/tests/cases.rs)
+- [Router behavioral tests](../../../src/transport/tests/cases.rs)

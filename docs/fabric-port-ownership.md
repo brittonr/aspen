@@ -65,7 +65,7 @@ It does not prove type correctness, external behavior, or release eligibility.
 
 This change preserves the contracts used by active consistency, transport, durability, simulation, and system-extension changes.
 It does not complete those changes or transfer their authority.
-The product-owned live register adapter lives in `src/reliability/`; its pure profile, generator,
+The product-owned live register adapter lives in `src/live_reliability/`; its pure profile, generator,
 history projection, fault admission, and evidence import do not move service semantics into generic fabric adapters.
 `molten reliability generate --profile PROFILE.json --plan PLAN.json --metadata METADATA.json` emits the bounded
 product plan and its canonical profile/plan references; identities are measured, not guessed by an external JSON hasher.

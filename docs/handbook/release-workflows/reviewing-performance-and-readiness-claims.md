@@ -65,4 +65,4 @@ Record accepted claims, rejected or unsupported claims, evidence references, exe
 - [Feature and platform configuration](../../../Cargo.toml)
 - [Profiler role gate and allocator](../../../src/profiling.rs)
 - [Bounded probe implementation](../../../examples/profilerprobe.rs)
-- [Candidate binding and non-claims](../../../src/prod/readiness/candidate.rs)
+- [Candidate binding and non-claims](../../../src/launch/candidate.rs)

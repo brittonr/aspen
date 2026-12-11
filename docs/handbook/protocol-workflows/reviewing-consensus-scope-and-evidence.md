@@ -22,16 +22,16 @@ The governing [architecture](../../architecture.md#consensus-layer-in-tree-raft-
 
 ## Coordination evidence acceptance
 
-- [ ] **Was the actual runtime constructor reviewed?** The inspected [coordination constructor](../../../crates/molten-coordination-core/src/runtime.rs) uses a fixture manifest and `new_control_registry_model_runtime`. Evidence: the selected call path, not a manifest field that merely names a control group. Do not approve a live-cluster claim using this CLI model alone.
-- [ ] **Is replay scope stated accurately?** Exact duplicates emit a new `duplicate-replay` receipt linking prior output, preserve state, and create no new commit/assertions. Evidence: `prior_receipt_ref`, transition kind, preserved-state reference, and [duplicate handler](../../../crates/molten-coordination-core/src/apply/refusal.rs). Changed requests under the same operation identity must be reviewed as conflicts.
-- [ ] **Are report aggregation rules understood?** Evidence: the [CLI apply loop](../../../src/cli/workflow/coordination/ops.rs) versus the [fixture report constructor](../../../crates/molten-coordination-core/src/evidence/report.rs). Apply records a nonpassing aggregate when an operation denies; the mixed-case fixture constructs a passing fixture report despite intentional negative cases. Neither is a claim of atomic rollback of the entire batch.
+- [ ] **Was the actual runtime constructor reviewed?** The inspected [coordination constructor](../../../crates/molten-coordination-core/src/machine.rs) uses a fixture manifest and `new_control_registry_model_runtime`. Evidence: the selected call path, not a manifest field that merely names a control group. Do not approve a live-cluster claim using this CLI model alone.
+- [ ] **Is replay scope stated accurately?** Exact duplicates emit a new `duplicate-replay` receipt linking prior output, preserve state, and create no new commit/assertions. Evidence: `prior_receipt_ref`, transition kind, preserved-state reference, and [duplicate handler](../../../crates/molten-coordination-core/src/pipeline/refusal.rs). Changed requests under the same operation identity must be reviewed as conflicts.
+- [ ] **Are report aggregation rules understood?** Evidence: the [CLI apply loop](../../../src/cli/workflow/coordination/ops.rs) versus the [fixture report constructor](../../../crates/molten-coordination-core/src/tally.rs). Apply records a nonpassing aggregate when an operation denies; the mixed-case fixture constructs a passing fixture report despite intentional negative cases. Neither is a claim of atomic rollback of the entire batch.
 - [ ] **Is read consistency explicit?** Retain the requested mode and corresponding evidence. An observation-only status assertion must not silently become permission to act or a stronger freshness claim.
 
 ## Membership evidence acceptance
 
 - [ ] **Is connectivity separated from membership admission?** Evidence: `peer_session_scope` is `raft-membership`, and the requested role is one of `voter`, `non-voter`, or `learner`. A connected peer alone is insufficient; the [connectivity companion](../../technical/membership/connectivity-versus-membership.md) explains the broader distinction.
 - [ ] **Who resolves the ten evidence categories?** Preflight checks nonempty authority, policy, resource, source-gate, provenance, compatibility, snapshot, replay, quorum-safety, and operator-evidence collections. Evidence: their legitimate producers and the caller's validation path. The helper's presence checks are not independent verification of their content or currentness.
-- [ ] **Is preflight bound to the intended commit?** In [membership source](../../../src/raft/membership.rs), membership receipts carry `request-ref`, a canonical digest of every request field including all ten evidence categories. `commit` requires a passing preflight whose receipt digest matches its value and whose schema, group, target peer and session, role, configuration, quorum evidence, and `request-ref` equal a fresh preflight of the same request; a passing receipt for any other request, including one differing only in an evidence collection, denies with field-level diagnostics. Group, peer, session, and configuration references must be canonical BLAKE3 refs. Evidence content and currentness still come from the caller.
+- [ ] **Is preflight bound to the intended commit?** In [membership source](../../../src/raft_membership_core/mod.rs), membership receipts carry `request-ref`, a canonical digest of every request field including all ten evidence categories. `commit` requires a passing preflight whose receipt digest matches its value and whose schema, group, target peer and session, role, configuration, quorum evidence, and `request-ref` equal a fresh preflight of the same request; a passing receipt for any other request, including one differing only in an evidence collection, denies with field-level diagnostics. Group, peer, session, and configuration references must be canonical BLAKE3 refs. Evidence content and currentness still come from the caller.
 
 ## Worked review outcome
 
@@ -48,6 +48,6 @@ Final acceptance should state exactly what was executed, what was only inspected
 - [Typed choreography facade](../../choreography-typed-facade.md)
 - [Consistency and fast-path non-claims](../../technical/membership/consistency-and-fastpath-nonclaims.md)
 - [Connectivity versus membership](../../technical/membership/connectivity-versus-membership.md)
-- [Coordination model constructor](../../../crates/molten-coordination-core/src/runtime.rs)
-- [Duplicate evidence implementation](../../../crates/molten-coordination-core/src/apply/refusal.rs)
-- [Membership preflight, commit, and tests](../../../src/raft/membership.rs)
+- [Coordination model constructor](../../../crates/molten-coordination-core/src/machine.rs)
+- [Duplicate evidence implementation](../../../crates/molten-coordination-core/src/pipeline/refusal.rs)
+- [Membership preflight, commit, and tests](../../../src/raft_membership_core/mod.rs)

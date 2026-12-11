@@ -34,7 +34,7 @@ A second scenario is subtler. An evidence digest is deliberately supplied to `Po
 
 ## Scope boundaries that matter in review
 
-The reference guide describes selected migrated scopes, not every string-shaped type in the repository. In particular, the [runtime envelope module](../../../src/runtime/envelope/mod.rs) has its own `ActorId`, `Capability`, and `EvidenceRef` wrappers. Their names and constructors do not establish that they are the same types or have the same checks as the core nominal aliases. Review imports and physical definitions rather than matching names in isolation.
+The reference guide describes selected migrated scopes, not every string-shaped type in the repository. In particular, the [runtime envelope module](../../../src/engine/envelope/mod.rs) has its own `ActorId`, `Capability`, and `EvidenceRef` wrappers. Their names and constructors do not establish that they are the same types or have the same checks as the core nominal aliases. Review imports and physical definitions rather than matching names in isolation.
 
 Suggested verification follows the governing migration guidance: positive same-domain calls, negative cross-domain compile checks, malformed-input rejection, exact wire projection, and comparison of canonical bytes across the migration. Inspect the existing core tests and authority round-trip tests for those local claims. No tests were executed for this article.
 
@@ -48,5 +48,5 @@ A typed reference proves checked syntax and local category separation only. It d
 - [Architecture and canonical authority](../../architecture.md#fabric-ownership)
 - [Pure nominal families, constructors, and tests](../../../crates/molten-core/src/nominal.rs)
 - [Wire admission and projection](../../../crates/molten-capability-authority-core/src/delegation/nominal.rs)
-- [Distinct runtime envelope wrappers](../../../src/runtime/envelope/mod.rs)
+- [Distinct runtime envelope wrappers](../../../src/engine/envelope/mod.rs)
 - [Nominal-domain adoption declaration](../../../config/nominal-reference-domains.ncl)

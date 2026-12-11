@@ -5,7 +5,7 @@
 
 //! Pure runtime dataspace kernel for Aspen.
 //!
-//! The crate owns the runtime spine the `molten` shell (`src/runtime/`) re-exports:
+//! The crate owns the runtime spine the `molten` shell (`src/engine/`) re-exports:
 //!
 //! - `datum`: `RuntimeValue`, a canonical packed Preserves value with its bytes and identity;
 //! - `journal`: steps, staged turn actions, committed records, events and closed turn causes;
@@ -43,16 +43,12 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-#[path = "envelope/mod.rs"]
 pub mod carrier;
 pub mod dataspace;
 #[path = "value.rs"]
 pub mod datum;
-#[path = "error.rs"]
 pub mod denial;
-#[path = "boundary.rs"]
 pub mod fault;
-#[path = "admission.rs"]
 pub mod ingress;
 #[path = "turn/mod.rs"]
 pub mod journal;

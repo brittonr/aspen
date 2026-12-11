@@ -79,7 +79,7 @@ fn evidence_issues_keep_identity_rules_then_non_claim_order() {
         boundary: EvidenceBoundary::Trust,
         emission: EvidenceEmission::CanonicalBoundaryReceipt,
     });
-    profile.non_claims.push(crate::loom::FabricNonClaim::DatabaseCorrectness);
+    profile.non_claims.push(crate::fabric::FabricNonClaim::DatabaseCorrectness);
 
     assert_eq!(
         validate_fabric_evidence_profile(&profile),

@@ -18,7 +18,7 @@ The same root module exposes `core_api` by re-exporting `molten_core::*`. Its ro
 
 ## Following included source without losing context
 
-Some entrypoints are include lists rather than full semantic implementations. The [replay entrypoint](../../../src/deterministic/replay.rs), for example, includes numbered body files. These are compiled in the enclosing module's context. A declaration or helper may therefore live in a neighboring included file, and an ordinal filename conveys little about ownership.
+Some entrypoints are include lists rather than full semantic implementations. The [replay entrypoint](../../../src/playback/mod.rs), for example, includes numbered body files. These are compiled in the enclosing module's context. A declaration or helper may therefore live in a neighboring included file, and an ordinal filename conveys little about ownership.
 
 The modularity inventory describes remaining ordinal shards as staged compatibility artifacts. A reviewer should follow the actual includes, search for the relevant symbol within that known subtree, and inspect callers or tests before making a behavioral claim. The absence of logic in a short entrypoint does not mean the module is a stub. Conversely, finding a pure helper in one shard does not establish purity of the entire enclosing module.
 
@@ -47,5 +47,5 @@ This guide describes inspected mappings, not a guarantee that all public aliases
 - [Root module-to-file mappings and core façade](../../../src/lib.rs)
 - [Core modules and prelude exports](../../../crates/molten-core/src/lib.rs)
 - [Chunk-store module entrypoint](../../../src/chunk/store.rs)
-- [Replay include entrypoint](../../../src/deterministic/replay.rs)
+- [Replay include entrypoint](../../../src/playback/mod.rs)
 - [Current core Cargo manifest](../../../crates/molten-core/Cargo.toml)

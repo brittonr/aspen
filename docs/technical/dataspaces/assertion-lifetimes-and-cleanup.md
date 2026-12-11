@@ -8,7 +8,7 @@ An assertion is maintained state with an owner, not an unqualified historical ev
 
 That distinction prevents one owner's withdrawal from erasing another owner's contribution. The relevant unit for retraction is the actor/value pair, not only the value reference. Conversely, the same owner repeating the same assertion does not create a stack of independently retractable leases in this model. Applications requiring distinct lifetimes cannot infer them from repeated insertion of an identical pair.
 
-Visibility is a separate computation. `evaluate_assertion_visibility` receives a snapshot, a value, and an explicit set of live owner identifiers. It collects matching assertion references only when their actors appear in that set, sorts those references, and declares visibility when the collection is nonempty. It does not discover liveness through a clock, socket, process table, or remote failure detector. The [visibility predicate](../../../crates/molten-dataspace-core/src/predicates/dataspace/visibility.rs) makes that input dependency explicit.
+Visibility is a separate computation. `evaluate_assertion_visibility` receives a snapshot, a value, and an explicit set of live owner identifiers. It collects matching assertion references only when their actors appear in that set, sorts those references, and declares visibility when the collection is nonempty. It does not discover liveness through a clock, socket, process table, or remote failure detector. The [visibility predicate](../../../crates/molten-dataspace-core/src/predicates/observation.rs) makes that input dependency explicit.
 
 ## Explicit retraction versus scope cleanup
 
@@ -34,7 +34,7 @@ A dashboard that treats every owner-specific retraction as global loss of readin
 
 Suggested review cases include two owners with equal values, duplicate insertion by one owner, retraction by the wrong owner, and cleanup of messages in both directions. Inspect both the returned reference lists and the retained snapshot; a plausible summary alone is insufficient. Separately review how the caller supplies live owners and how lifecycle cleanup reaches observers.
 
-The [predicate tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs) include duplicate ownership until final retraction. The [dataspace tests](../../../src/runtime/dataspace/tests.rs) include reference-harness ownership cleanup. They are source references for review, not a report of tests executed during this documentation change.
+The [predicate tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs) include duplicate ownership until final retraction. The [dataspace tests](../../../src/engine/dataspace/tests.rs) include reference-harness ownership cleanup. They are source references for review, not a report of tests executed during this documentation change.
 
 ## Limits and non-claims
 
@@ -46,6 +46,6 @@ The local actor string is an ownership key, not independent capability proof. Ca
 - [Syndicate reference boundary](../../syndicate-reference-harness.md)
 - [Canonical assertion and value types](../../../crates/molten-dataspace-core/src/turn/records.rs)
 - [Actor-scope cleanup and retraction staging](../../../crates/molten-dataspace-core/src/dataspace/turns.rs)
-- [Live-owner visibility predicate](../../../crates/molten-dataspace-core/src/predicates/dataspace/visibility.rs)
+- [Live-owner visibility predicate](../../../crates/molten-dataspace-core/src/predicates/observation.rs)
 - [Ownership visibility tests](../../../crates/molten-dataspace-core/src/predicates/tests/p000.rs)
-- [Reference-harness cleanup tests](../../../src/runtime/dataspace/tests.rs)
+- [Reference-harness cleanup tests](../../../src/engine/dataspace/tests.rs)

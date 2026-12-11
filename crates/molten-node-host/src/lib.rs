@@ -9,7 +9,7 @@
 pub mod error;
 pub mod local_personal;
 pub mod local_store;
-#[path = "node/state.rs"]
+#[path = "node/state/mod.rs"]
 pub mod node_state;
 
 pub mod core_api {

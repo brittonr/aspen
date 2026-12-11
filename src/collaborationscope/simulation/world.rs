@@ -75,11 +75,11 @@ fn core_identity()
         concat!(
             include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/crates/molten-core/src/collaborationscope/admission.rs"
+                "/crates/molten-core/src/collaboration_scope/admission.rs"
             )),
             include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/crates/molten-core/src/collaborationscope/transition.rs"
+                "/crates/molten-core/src/collaboration_scope/transition.rs"
             ))
         ),
     )?;

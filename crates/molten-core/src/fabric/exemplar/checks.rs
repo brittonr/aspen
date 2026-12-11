@@ -49,19 +49,19 @@ fn reference_matrix(system: ReferenceSystemKind, semantics: &[ReferenceSemantic]
         schema: FABRIC_REFERENCE_MATRIX_SCHEMA.to_string(),
         system,
         capabilities: vec![
-            crate::loom::FabricPortClass::Authority,
-            crate::loom::FabricPortClass::Transport,
-            crate::loom::FabricPortClass::DurableState,
-            crate::loom::FabricPortClass::Time,
-            crate::loom::FabricPortClass::Scheduling,
-            crate::loom::FabricPortClass::Membership,
-            crate::loom::FabricPortClass::Placement,
-            crate::loom::FabricPortClass::Consistency,
-            crate::loom::FabricPortClass::Supervision,
-            crate::loom::FabricPortClass::Policy,
-            crate::loom::FabricPortClass::Resources,
-            crate::loom::FabricPortClass::Simulation,
-            crate::loom::FabricPortClass::Evidence,
+            crate::fabric::FabricPortClass::Authority,
+            crate::fabric::FabricPortClass::Transport,
+            crate::fabric::FabricPortClass::DurableState,
+            crate::fabric::FabricPortClass::Time,
+            crate::fabric::FabricPortClass::Scheduling,
+            crate::fabric::FabricPortClass::Membership,
+            crate::fabric::FabricPortClass::Placement,
+            crate::fabric::FabricPortClass::Consistency,
+            crate::fabric::FabricPortClass::Supervision,
+            crate::fabric::FabricPortClass::Policy,
+            crate::fabric::FabricPortClass::Resources,
+            crate::fabric::FabricPortClass::Simulation,
+            crate::fabric::FabricPortClass::Evidence,
         ],
         semantics: semantics
             .iter()
@@ -71,15 +71,15 @@ fn reference_matrix(system: ReferenceSystemKind, semantics: &[ReferenceSemantic]
             })
             .collect(),
         ambient_accesses: Vec::new(),
-        non_claims: crate::loom::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
     }
 }
 
 fn validate_matrix_set(matrices: &[ReferenceSystemMatrix], issues: &mut impl VecSink<ReferenceMatrixIssue>) {
-    if matrices.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if matrices.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(ReferenceMatrixIssue::TooManyMatrices {
             actual: matrices.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
     let systems = matrices.iter().map(|matrix| matrix.system).collect::<Vec<_>>();
@@ -113,14 +113,14 @@ fn validate_matrix(
 }
 
 fn validate_capabilities(matrix: &ReferenceSystemMatrix, issues: &mut impl VecSink<ReferenceMatrixIssue>) {
-    if matrix.capabilities.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if matrix.capabilities.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(ReferenceMatrixIssue::TooManyCapabilities {
             system: matrix.system,
             actual: matrix.capabilities.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
-    if crate::loom::has_duplicates(&matrix.capabilities) {
+    if crate::fabric::has_duplicates(&matrix.capabilities) {
         issues.push_item(ReferenceMatrixIssue::DuplicateCapability(matrix.system));
     }
     for capability in BASE_REFERENCE_CAPABILITIES {
@@ -138,11 +138,11 @@ fn validate_semantics(
     issues: &mut impl VecSink<ReferenceMatrixIssue>,
     reported_duplicates: &mut alloc::collections::BTreeSet<(ReferenceSystemKind, ReferenceSemantic)>,
 ) {
-    if matrix.semantics.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if matrix.semantics.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(ReferenceMatrixIssue::TooManySemantics {
             system: matrix.system,
             actual: matrix.semantics.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
     let semantics = matrix.semantics.iter().map(|ownership| ownership.semantic).collect::<Vec<_>>();
@@ -178,11 +178,11 @@ fn validate_semantics(
 }
 
 fn validate_ambient_access(matrix: &ReferenceSystemMatrix, issues: &mut impl VecSink<ReferenceMatrixIssue>) {
-    if matrix.ambient_accesses.len() > crate::loom::MAX_FABRIC_COLLECTION_ITEMS {
+    if matrix.ambient_accesses.len() > crate::fabric::MAX_FABRIC_COLLECTION_ITEMS {
         issues.push_item(ReferenceMatrixIssue::TooManyAmbientAccesses {
             system: matrix.system,
             actual: matrix.ambient_accesses.len(),
-            maximum: crate::loom::MAX_FABRIC_COLLECTION_ITEMS,
+            maximum: crate::fabric::MAX_FABRIC_COLLECTION_ITEMS,
         });
     }
     for access in &matrix.ambient_accesses {
@@ -194,10 +194,10 @@ fn validate_ambient_access(matrix: &ReferenceSystemMatrix, issues: &mut impl Vec
 }
 
 fn validate_matrix_non_claims(matrix: &ReferenceSystemMatrix, issues: &mut impl VecSink<ReferenceMatrixIssue>) {
-    if crate::loom::has_duplicates(&matrix.non_claims) {
+    if crate::fabric::has_duplicates(&matrix.non_claims) {
         issues.push_item(ReferenceMatrixIssue::DuplicateNonClaim(matrix.system));
     }
-    crate::loom::validate_required_non_claims(&matrix.non_claims, |missing| {
+    crate::fabric::validate_required_non_claims(&matrix.non_claims, |missing| {
         issues.push_item(ReferenceMatrixIssue::MissingNonClaim {
             system: matrix.system,
             non_claim: missing,

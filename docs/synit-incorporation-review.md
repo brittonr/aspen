@@ -22,27 +22,27 @@ Verified by reading the cited sources.
 
 | Mechanism | Molten surface | Evidence |
 |---|---|---|
-| Atomic turns with staged actions and rollback | `src/runtime/dataspace/state.rs` (`begin_turn`, `commit_turn_with_predicate_receipt`, `rollback_turn`) | Turn actions stay invisible until commit; Trellis predicate receipt gates the commit |
-| Assertions and retractions | `src/runtime/turn/mod.rs` `RuntimeAssertion` | Keyed by `(actor, value)`; a `value-ref` is bound to each record |
+| Atomic turns with staged actions and rollback | `src/engine/dataspace/state.rs` (`begin_turn`, `commit_turn_with_predicate_receipt`, `rollback_turn`) | Turn actions stay invisible until commit; Trellis predicate receipt gates the commit |
+| Assertions and retractions | `src/engine/turn/mod.rs` `RuntimeAssertion` | Keyed by `(actor, value)`; a `value-ref` is bound to each record |
 | Owner-scoped cleanup | `RuntimeState::cleanup_actor_scope`, `ReferenceHarness::cleanup_actor_scope` | Cleanup returns sorted assertion, observer, and message refs |
 | `Observe` subscriptions | `LocalAdapter::observe_pattern`, `stage_step` (`Step::Observe`) | An observer receives current matches and later matches |
-| Bounded pattern subset | `src/runtime/predicates/parts/mod/p000/body.rs` `RuntimePattern` | `Exact` and `Wildcard { binding }` only; unknown AST forms deny |
-| Capability-scoped admission | `src/runtime/admission/mod.rs`, `src/runtime/spine/parts/p001/body.rs` | Basalt/UCAN authority input must bind holder, session, context, request, and verified grants |
+| Bounded pattern subset | `src/engine/predicates/parts/mod/p000/body.rs` `RuntimePattern` | `Exact` and `Wildcard { binding }` only; unknown AST forms deny |
+| Capability-scoped admission | `src/engine/admission/mod.rs`, `src/engine/spine/parts/p001/body.rs` | Basalt/UCAN authority input must bind holder, session, context, request, and verified grants |
 | Gatekeeper resolver | `crates/molten-capability-authority-core/src/delegation/admission/liveness.rs` `gatekeeper_resolve_live_ref` | Credential resolves to a scoped live ref with expiry and evidence refs |
 | Revocation cleanup | `cleanup_for_revocation` | Assertions bound to a revoked authority ref are removed and receipted |
-| Service lifecycle FSM | `crates/molten-service-fsm-core/src/lifecycle/vocabulary.rs` `State` | `declared`, `spawning`, `starting`, `ready`, `degraded`, `stopping`, `stopped`, `failed`, `restarting`, `cleaned` |
-| Service dependency evidence | `src/runtime/predicates/parts/mod/p004/body.rs` | Demanded refs, force-run refs, readiness refs, and a dependency-subset check |
-| Coordination state as assertions | `crates/molten-coordination-core/src/evidence/assertion.rs`, `.cairn/specs/coordination/spec.md` | Status assertions follow committed coordination results |
+| Service lifecycle FSM | `crates/molten-service-fsm-core/src/phases/vocabulary.rs` `State` | `declared`, `spawning`, `starting`, `ready`, `degraded`, `stopping`, `stopped`, `failed`, `restarting`, `cleaned` |
+| Service dependency evidence | `src/engine/predicates/parts/mod/p004/body.rs` | Demanded refs, force-run refs, readiness refs, and a dependency-subset check |
+| Coordination state as assertions | `crates/molten-coordination-core/src/projection.rs`, `.cairn/specs/coordination/spec.md` | Status assertions follow committed coordination results |
 | Coordination retention records | `.cairn/specs/dataspace-access-cache/spec.md` | Bounded advisory cache with no authority change |
 
 Two facts matter for the rest of this document.
 
 1. The product runtime keeps assertions in an ordered set of `(actor, value)`
-   pairs (`src/runtime/dataspace/state.rs`), while the reference harness keeps
-   them in a `syndicate::bag::BTreeBag` (`src/runtime/dataspace/syndicate.rs`).
+   pairs (`src/engine/dataspace/state.rs`), while the reference harness keeps
+   them in a `syndicate::bag::BTreeBag` (`src/engine/dataspace/syndicate.rs`).
    The two disagree on duplicate values.
 2. The trace vocabulary has no causality field. `RuntimeEvent`
-   (`src/runtime/turn/chronicle.rs`) records what happened, not why the turn ran.
+   (`src/engine/turn/chronicle.rs`) records what happened, not why the turn ran.
 
 ## 2. Synit rules with a real Molten gap
 
@@ -61,7 +61,7 @@ subscribers only on the transition into and out of "one or more owners"
 per asserting owner for every match, and `RuntimeAssertion` includes `actor` in
 its identity. Two actors that assert an equal value therefore produce two
 observer notifications. The reference harness uses bag counting and does not.
-No test covers duplicate assertions (`src/runtime/dataspace/tests.rs`).
+No test covers duplicate assertions (`src/engine/dataspace/tests.rs`).
 
 **Why it matters.** A subscriber that treats each notification as a state change
 sees phantom churn, and a retraction by one owner can look like a full
@@ -216,7 +216,7 @@ implies `started`; `complete` reports a one-shot program that finished; the
 config layer derives an `up` alias from `ready` or `complete`
 (`19-operation__synit-config.md → Synthesis of service state "up"`).
 
-**Molten gap.** `crates/molten-service-fsm-core/src/lifecycle/vocabulary.rs` models one state value
+**Molten gap.** `crates/molten-service-fsm-core/src/phases/vocabulary.rs` models one state value
 from a ten-variant enum. System extensions use a separate phase vocabulary
 (`starting`, `ready`, `draining`, `failed`, `stopped`), and production readiness
 uses another. There is no `complete` state for a one-shot service, and no
@@ -243,7 +243,7 @@ service shuts down when the last `run-service` assertion is withdrawn
 assertion.
 
 **Molten gap.** `evaluate_service_dependencies`
-(`src/runtime/predicates/parts/mod/p004/body.rs`) already distinguishes demanded
+(`src/engine/predicates/parts/mod/p004/body.rs`) already distinguishes demanded
 refs from force-run refs and checks dependency subsets. Demand is an input list
 to a predicate, not a retractable assertion, so demand has no observable
 lifetime.
@@ -364,12 +364,12 @@ Keep these, and cite them rather than re-litigating them.
 
 | Candidate | Molten surface | Type | Blocked on |
 |---|---|---|---|
-| C1 equal-assertion coalescing | `src/runtime/dataspace/state.rs` | Behavior fix | None |
+| C1 equal-assertion coalescing | `src/engine/dataspace/state.rs` | Behavior fix | None |
 | C2 facet owner scopes | `src/runtime`, `src/lifecycle` | Design | Consumer choice |
 | C3 introduction-before-reference | `src/remote/parts/dataspace` | Rule and tests | None |
 | C4 caveat attenuation | `src/authority`, plugin grants | Design | UCAN review |
 | C5 bounded record patterns | `RuntimePattern` | Extension | Named consumer |
-| C6 turn causality | `src/runtime/turn/chronicle.rs` | Extension | Scope choice |
+| C6 turn causality | `src/engine/turn/chronicle.rs` | Extension | Scope choice |
 | C7 service-state union | `src/lifecycle`, `src/system_extension` | Design | Vocabulary owner |
 | C8 demand assertions | service dependency predicate | Design | None |
 | C9 digest-named records | node state, retention records | Design | Consumer |

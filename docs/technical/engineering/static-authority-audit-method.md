@@ -14,13 +14,13 @@ A no-finding result therefore means no configured pattern matched the supplied s
 
 The governing guide distinguishes hint-level inventory candidates from narrowly blocking converted scopes. An inventory finding directs review toward a potentially relevant call; it is not by itself a violation. A blocking finding indicates that a prohibited structural shape remains in a surface whose migration contract excludes that shape.
 
-The [profile model](../../../src/audit/ast/grep/profile.rs) represents `Inventory`, `Warning`, and `Blocking` as `RulePosture`. Profile validation requires positive and negative fixture references for warning or blocking rules. The positive fixture preserves the prohibited shape; the negative fixture records permitted shell or carried-authority structure. This pair protects against two different mistakes: a rule that misses the regression and a rule that rejects the intended replacement.
+The [profile model](../../../src/ast_grep_runtime_authority_core/profile.rs) represents `Inventory`, `Warning`, and `Blocking` as `RulePosture`. Profile validation requires positive and negative fixture references for warning or blocking rules. The positive fixture preserves the prohibited shape; the negative fixture records permitted shell or carried-authority structure. This pair protects against two different mistakes: a rule that misses the regression and a rule that rejects the intended replacement.
 
 The inspected validator checks that those fixture references are present. It does not read their files or execute ast-grep. Actual fixture execution remains a separate verification step. Likewise, a profile containing every required surface name does not prove that a scanner visited all files belonging to those surfaces.
 
 ## Binding an observation without overclaiming it
 
-`ast_grep_runtime_authority_core::ScanInput` carries the profile, tool-version string, rule-bundle hash, scan-scope hash, evidence-gate run reference, and findings. The [receipt-check implementation](../../../src/audit/ast/grep/catalog.rs) checks profile validity, tool-prefix shape, 64-digit BLAKE3 content-reference forms, known finding rule identifiers, absence of findings for declared blocking rules, finding shape (declared surface, repository-relative path, non-empty message), and required non-claims. Every check's `passed` value is derived from its own diagnostics: a check passes exactly when it produced none, and a failing check names the offending finding, reference, or missing non-claim.
+`ast_grep_runtime_authority_core::ScanInput` carries the profile, tool-version string, rule-bundle hash, scan-scope hash, evidence-gate run reference, and findings. The [receipt-check implementation](../../../src/ast_grep_runtime_authority_core/catalog.rs) checks profile validity, tool-prefix shape, 64-digit BLAKE3 content-reference forms, known finding rule identifiers, absence of findings for declared blocking rules, finding shape (declared surface, repository-relative path, non-empty message), and required non-claims. Every check's `passed` value is derived from its own diagnostics: a check passes exactly when it produced none, and a failing check names the offending finding, reference, or missing non-claim.
 
 Those are checks over supplied observations plus the bytes the audit shell measured. `build_audit_receipt` takes a `ScanMeasurement` with the rule YAML and scanned source bytes, recomputes both identities, and invalidates the receipt when a supplied identity differs from (or cannot be derived from) those bytes, or when a finding names a path outside the measured scan. It does not attest that a named executable actually ran. `requires_fresh_scan` compares the receipt's rule-bundle reference with a supplied current reference; it does not itself execute a fresh scan.
 
@@ -48,7 +48,7 @@ Structural hygiene is useful evidence, not runtime admission, UCAN authorization
 
 - [Runtime-authority audit guide](../../ast-grep-runtime-authority-audits.md)
 - [Modularity boundary inventory](../../modularity-boundaries.md)
-- [Profile, fixture validation, and identity helpers](../../../src/audit/ast/grep/profile.rs)
-- [Receipt checks and default rule list](../../../src/audit/ast/grep/catalog.rs)
+- [Profile, fixture validation, and identity helpers](../../../src/ast_grep_runtime_authority_core/profile.rs)
+- [Receipt checks and default rule list](../../../src/ast_grep_runtime_authority_core/catalog.rs)
 - [Node-state root-reacquisition YAML rule](../../../tools/ast-grep/runtime-authority/rules/node-state-root-reacquisition.yml)
 - [Technical companion](../README.md)

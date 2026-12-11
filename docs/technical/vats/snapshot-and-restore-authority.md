@@ -6,13 +6,13 @@ A vat snapshot is a representation of object state and authority relationships, 
 
 Snapshot content identity answers which represented bytes are under discussion. Snapshot admission answers whether the represented authority and visibility claims fit the supplied admitted set. Restore compatibility answers whether a selected representation can be interpreted under an explicit upgrade recipe. None of these alone proves durable storage, current authority, or successful runtime reconstruction.
 
-The [snapshot fixture](../../../src/runtime/vat/fixtures.rs) constructs a `vat-snapshot-body-v1` containing a vat identifier, root/helper object descriptions, and reference collections. It hashes that body into `snapshot_ref`. The surrounding `vat-snapshot-v1` fixture also includes descriptors, predicate receipts, and diagnostics and has its own `fixture_ref`. These references identify different values. Treating the enclosing fixture hash as interchangeable with the snapshot-body hash loses the distinction between represented state and evidence about that state.
+The [snapshot fixture](../../../src/engine/vat/fixtures.rs) constructs a `vat-snapshot-body-v1` containing a vat identifier, root/helper object descriptions, and reference collections. It hashes that body into `snapshot_ref`. The surrounding `vat-snapshot-v1` fixture also includes descriptors, predicate receipts, and diagnostics and has its own `fixture_ref`. These references identify different values. Treating the enclosing fixture hash as interchangeable with the snapshot-body hash loses the distinction between represented state and evidence about that state.
 
 The fixture includes a far-object descriptor in its enclosing value even though the passing snapshot claims only admitted local authority. Mere presence of a descriptor in an artifact is therefore not a grant or a statement that the corresponding reference is restored live.
 
 ## Authority and visibility set constraints
 
-The [snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) checks a canonical snapshot reference and canonical sorted collections for admitted authority, claimed authority, requested assertions, readable assertions, and redacted assertions. Its implemented relations are:
+The [snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/custody.rs) checks a canonical snapshot reference and canonical sorted collections for admitted authority, claimed authority, requested assertions, readable assertions, and redacted assertions. Its implemented relations are:
 
 - claimed authority is a subset of admitted authority;
 - readable assertions are a subset of admitted authority;
@@ -25,7 +25,7 @@ These are supplied-reference checks. The validator does not traverse the snapsho
 
 ## Receipt labels name the evaluated predicate
 
-The [snapshot evaluator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) emits one check label per relation the [validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) evaluates, so the readable-assertions check is labelled `readable-assertions-subset-admitted`: readable assertions are compared with the **admitted** references, not the claimed ones. Receipts with that label use the `molten.trellis-runtime.snapshot-authority.v2` predicate. Earlier `v1` receipts labelled the same check `readable-assertions-subset-claimed`; they keep their canonical identity, and [`parse_snapshot_authority_check`](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs) reads that label only in a `v1` receipt and only as an alias of the admitted-set check. Neither label is evidence that readable references are contained in the claimed set.
+The [snapshot evaluator](../../../crates/molten-dataspace-core/src/predicates/custody.rs) emits one check label per relation the [validator](../../../crates/molten-dataspace-core/src/predicates/custody.rs) evaluates, so the readable-assertions check is labelled `readable-assertions-subset-admitted`: readable assertions are compared with the **admitted** references, not the claimed ones. Receipts with that label use the `molten.trellis-runtime.snapshot-authority.v2` predicate. Earlier `v1` receipts labelled the same check `readable-assertions-subset-claimed`; they keep their canonical identity, and [`parse_snapshot_authority_check`](../../../crates/molten-dataspace-core/src/predicates/custody.rs) reads that label only in a `v1` receipt and only as an alias of the admitted-set check. Neither label is evidence that readable references are contained in the claimed set.
 
 ## Worked example: safe redaction, unsafe resurrection
 
@@ -35,7 +35,7 @@ Now imagine a reader attempting to revive the redacted remote object merely beca
 
 ## What the restore fixture actually demonstrates
 
-`run_vat_restore_fixture` in the [restore implementation](../../../src/runtime/vat/distributed.rs) constructs an old object under `schema:v1`, a corresponding object under `schema:v2`, and a `schema-rename` recipe. It constructs a passing receipt with a recipe and restored-object reference, plus a denial with `missing-compatible-upgrade-recipe` and neither of those optional references.
+`run_vat_restore_fixture` in the [restore implementation](../../../src/engine/vat/distributed.rs) constructs an old object under `schema:v1`, a corresponding object under `schema:v2`, and a `schema-rename` recipe. It constructs a passing receipt with a recipe and restored-object reference, plus a denial with `missing-compatible-upgrade-recipe` and neither of those optional references.
 
 This is explicit fixture construction, not an inspected general migration engine executing arbitrary transformers. It supports the architecture's description of schema-rename and missing-recipe evidence, but should not be promoted into a claim that all application state migrations preserve behavior or authority. A changed canonical object reference identifies the changed representation; it does not certify semantic equivalence.
 
@@ -50,8 +50,8 @@ For actual recovery, the [survival matrix](../../addressable-actor-runtime.md#su
 - [Technical companion](../README.md)
 - [Architecture: vat/object layer](../../architecture.md#vatobject-layer-goblins-inspired)
 - [Addressable actor recovery and survival](../../addressable-actor-runtime.md)
-- [Snapshot fixture representation](../../../src/runtime/vat/fixtures.rs)
-- [Snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
-- [Snapshot receipt labels](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
-- [Snapshot receipt check parsing](../../../crates/molten-dataspace-core/src/predicates/vat/snapshot.rs)
-- [Schema-rename restore fixture](../../../src/runtime/vat/distributed.rs)
+- [Snapshot fixture representation](../../../src/engine/vat/fixtures.rs)
+- [Snapshot-authority validator](../../../crates/molten-dataspace-core/src/predicates/custody.rs)
+- [Snapshot receipt labels](../../../crates/molten-dataspace-core/src/predicates/custody.rs)
+- [Snapshot receipt check parsing](../../../crates/molten-dataspace-core/src/predicates/custody.rs)
+- [Schema-rename restore fixture](../../../src/engine/vat/distributed.rs)

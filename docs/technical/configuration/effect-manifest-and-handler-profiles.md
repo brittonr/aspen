@@ -24,7 +24,7 @@ The governing prose calls these resource bounds and current context. The local m
 
 Consider an illustrative artifact declaring `storage.write` with operation `write`, schema references I and O, resource class `hostcall`, and required capability C. A matching supported-effect entry and current profile context can produce a passing profile admission receipt.
 
-A subsequent request can still omit C. Request admission first compares artifact identity and handler-profile name, then finds the declared effect/operation and checks membership of every required capability in the request's capability list. The omission therefore denies even though profile admission passed. The [existing test](../../../src/effects/tests/manifests.rs) exercises a `storage.write` request with an empty capability vector and checks denial.
+A subsequent request can still omit C. Request admission first compares artifact identity and handler-profile name, then finds the declared effect/operation and checks membership of every required capability in the request's capability list. The omission therefore denies even though profile admission passed. The [existing test](../../../src/actions/tests/manifests.rs) exercises a `storage.write` request with an empty capability vector and checks denial.
 
 Conversely, including C does not establish cryptographic authorization by itself. At this layer it satisfies a reference-membership condition. Capability proof verification, scoped handle use, and any live adapter obligations remain separate concerns. In particular, `admit_effect_request` receives the manifest, profile, request, and evidence references; it does not take a profile-admission receipt and re-run the whole profile gate. The caller's sequencing and evidence binding are significant parts of the overall boundary.
 
@@ -48,5 +48,5 @@ These mechanisms implement explicit declarations and in-memory admission evidenc
 - [Profile admission and request admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs)
 - [Profile replay binding](../../../crates/molten-capability-authority-core/src/actions/codec/replay.rs)
 - [Support matching and drift diagnostics](../../../crates/molten-capability-authority-core/src/actions/findings.rs)
-- [Effect `IOValue` shell](../../../src/effects/admission.rs)
-- [Profile and request regression cases](../../../src/effects/tests/manifests.rs)
+- [Effect `IOValue` shell](../../../src/actions/admission.rs)
+- [Profile and request regression cases](../../../src/actions/tests/manifests.rs)

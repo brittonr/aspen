@@ -11,13 +11,13 @@ A bounded map of the current Aspen runtime, storage, and networking boundaries. 
 Canonical envelopes, pure transitions, effect plans, and replay-visible observations.
 
 Components:
-- `runtime` — Runtime kernel: Pure transitions and typed effect plans with explicit replay state. (`src/runtime/`)
-- `dataspaces` — Dataspaces: Assertions, retractions, observe patterns, and service dependency facts. (`src/runtime/dataspace/`)
-- `effects` — Effect boundary: Capability-rooted adapters perform effects; authority and uncertainty stay explicit. (`src/effects/`)
+- `runtime` — Runtime kernel: Pure transitions and typed effect plans with explicit replay state. (`src/engine/`)
+- `dataspaces` — Dataspaces: Assertions, retractions, observe patterns, and service dependency facts. (`src/engine/dataspace/`)
+- `effects` — Effect boundary: Capability-rooted adapters perform effects; authority and uncertainty stay explicit. (`src/actions/`)
 
 Messages:
 - `runtime` → `effects`: typed effect request and terminal observation
-  - Payload: `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/types.rs`
+  - Payload: `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/actions/types.rs`
 - `dataspaces` → `runtime`: assertion or retraction turn plan
   - Payload: `PendingTurn` {actions, events, actor, cause} in `crates/molten-dataspace-core/src/turn/mod.rs`
 
@@ -84,9 +84,9 @@ Questions:
 
 | Component | Role | Source | Chapter |
 |---|---|---|---|
-| `runtime` | Runtime kernel: Pure transitions and typed effect plans with explicit replay state. | `src/runtime/` | Turn and dataspace runtime |
-| `dataspaces` | Dataspaces: Assertions, retractions, observe patterns, and service dependency facts. | `src/runtime/dataspace/` | Turn and dataspace runtime |
-| `effects` | Effect boundary: Capability-rooted adapters perform effects; authority and uncertainty stay explicit. | `src/effects/` | Turn and dataspace runtime |
+| `runtime` | Runtime kernel: Pure transitions and typed effect plans with explicit replay state. | `src/engine/` | Turn and dataspace runtime |
+| `dataspaces` | Dataspaces: Assertions, retractions, observe patterns, and service dependency facts. | `src/engine/dataspace/` | Turn and dataspace runtime |
+| `effects` | Effect boundary: Capability-rooted adapters perform effects; authority and uncertainty stay explicit. | `src/actions/` | Turn and dataspace runtime |
 | `prolly` | Prolly map: History-independent ordered state with a bounded incremental edit path and rebuild fallback. | `crates/molten-core/src/prolly_map/` | Storage and world state |
 | `redb` | Redb stores: Capability-rooted durable logs, snapshots, indexes, and partial-state records. | `src/chunk/store.rs` | Storage and world state |
 | `content-store` | Content store adapters: Canonical manifests and verified chunks across local, Redb, Iroh, optional object-storage and simulation profiles. | `src/content_store_adapter/` | Storage and world state |
@@ -100,7 +100,7 @@ Questions:
 
 | From | To | Message | Payload | Chapter |
 |---|---|---|---|---|
-| `runtime` | `effects` | typed effect request and terminal observation | `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/effects/types.rs` | Turn and dataspace runtime |
+| `runtime` | `effects` | typed effect request and terminal observation | `EffectRequest / EffectResponse` {request_ref, effect_id, operation, handler_profile, capability_refs, decision, output_ref} in `src/actions/types.rs` | Turn and dataspace runtime |
 | `dataspaces` | `runtime` | assertion or retraction turn plan | `PendingTurn` {actions, events, actor, cause} in `crates/molten-dataspace-core/src/turn/mod.rs` | Turn and dataspace runtime |
 | `runtime` | `content-store` | content operation and canonical manifest ref | `ContentCommand` {operation_ref, adapter_ref, operation, manifest_ref, range, deadline_tick} in `crates/molten-core/src/content_store_adapter/model.rs` | Storage and world state |
 | `prolly` | `redb` | immutable block publication and generation check | `ProllyPublicationReceipt` {map_id, prior_root_ref, next_root_ref, generation, staged_block_refs, status} in `src/prolly_map/records.rs` | Storage and world state |

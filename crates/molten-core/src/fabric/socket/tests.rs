@@ -1,4 +1,4 @@
-use crate::loom::*;
+use crate::fabric::*;
 #[cfg(not(any(feature = "std", test)))]
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;

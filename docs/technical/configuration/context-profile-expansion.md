@@ -4,7 +4,7 @@ Operator context profiles package explicit references for a named operation. Exp
 
 ## Profiles as structured inputs
 
-The [context core](../../../src/operator/context/profile/model.rs) defines `RefSet` with policy, capability, authority, resource, evidence, redaction, and retention reference vectors. `context_profile_core::Input` adds a profile identifier, tier, allowed operations, and caveats. Supported tiers are `local`, `pilot`, and `release`; recognition of a tier is not a release eligibility decision.
+The [context core](../../../src/context_profile_core/model.rs) defines `RefSet` with policy, capability, authority, resource, evidence, redaction, and retention reference vectors. `context_profile_core::Input` adds a profile identifier, tier, allowed operations, and caveats. Supported tiers are `local`, `pilot`, and `release`; recognition of a tier is not a release eligibility decision.
 
 `OperationRequirements` supplies the requested operation and booleans indicating whether policy, authority, resource, evidence, and retention references are required. There are no corresponding capability or redaction requirement booleans in this structure. Callers should not infer those additional checks from the fact that the profile can carry those categories.
 
@@ -12,7 +12,7 @@ Building the profile artifact validates text, collection bounds, reference synta
 
 ## Expansion mechanics
 
-`expand` first constructs the profile artifact and carries its diagnostics forward. It validates the operation and overrides, checks exact membership in `allowed_operations`, merges references, and checks required categories for emptiness. Diagnostics are sorted and deduplicated; their absence selects `pass`. The [serialized expansion](../../../src/operator/context/profile/codec.rs) binds the profile reference, operation, requirement booleans, supplied overrides, expanded references, diagnostics, and evidence-only caveat.
+`expand` first constructs the profile artifact and carries its diagnostics forward. It validates the operation and overrides, checks exact membership in `allowed_operations`, merges references, and checks required categories for emptiness. Diagnostics are sorted and deduplicated; their absence selects `pass`. The [serialized expansion](../../../src/context_profile_core/codec.rs) binds the profile reference, operation, requirement booleans, supplied overrides, expanded references, diagnostics, and evidence-only caveat.
 
 The override behavior is category-specific rather than a generic last-writer-wins merge:
 
@@ -24,7 +24,7 @@ For a conflicting policy, authority, resource, or retention override, the helper
 
 ## Resolved discrepancy: retention overrides
 
-The [proof workflow](../../proof-workflow.md) describes expansion denials for conflicting overrides in broad terms. The [`merge_refs` implementation](../../../src/operator/context/profile/model.rs) previously diagnosed policy, authority, and resource conflicts but selected a different retention vector without a diagnostic. Change `fix-authority-bypasses-and-sandbox-isolation` adds the retention conflict check, so a different nonempty retention override now denies expansion, while an identical one passes.
+The [proof workflow](../../proof-workflow.md) describes expansion denials for conflicting overrides in broad terms. The [`merge_refs` implementation](../../../src/context_profile_core/model.rs) previously diagnosed policy, authority, and resource conflicts but selected a different retention vector without a diagnostic. Change `fix-authority-bypasses-and-sandbox-isolation` adds the retention conflict check, so a different nonempty retention override now denies expansion, while an identical one passes.
 
 A similar distinction applies to diagnostic terminology. Reference validation can report `stale-ref`, but the inspected helper delegates to content-reference validation without retrieving external objects or checking their lifecycle. That diagnostic name is not proof that a remote revocation or freshness check occurred.
 
@@ -34,7 +34,7 @@ Consider an illustrative profile allowing `node.status` and `node.install`, carr
 
 Now replace authority A with a different authority reference B. The authority override is a different set, so expansion records `conflicting-authority-override` and denies. Even if B is syntactically valid and the expanded vector contains B, the expansion is not permission to install. Finally, requesting `retention.delete` from this profile is denied as unsupported scope, independently of whether retention references happen to be present. Category presence and operation scope solve different problems.
 
-These cases correspond to [existing context tests](../../../src/operator/context/profile/tests.rs), which cover additive evidence, conflicting authority, malformed references, unsupported operations, and attempts to use the profile itself as mutation authority.
+These cases correspond to [existing context tests](../../../src/context_profile_core/tests.rs), which cover additive evidence, conflicting authority, malformed references, unsupported operations, and attempts to use the profile itself as mutation authority.
 
 ## Verification and non-claims
 
@@ -46,6 +46,6 @@ Suggested verification, not executed here, is the existing `context_profile` lib
 
 - [Proof workflow and context-profile boundary](../../proof-workflow.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
-- [Context profile construction and override merge](../../../src/operator/context/profile/model.rs)
-- [Required references and canonical expansion representation](../../../src/operator/context/profile/codec.rs)
-- [Context expansion regression cases](../../../src/operator/context/profile/tests.rs)
+- [Context profile construction and override merge](../../../src/context_profile_core/model.rs)
+- [Required references and canonical expansion representation](../../../src/context_profile_core/codec.rs)
+- [Context expansion regression cases](../../../src/context_profile_core/tests.rs)

@@ -12,7 +12,7 @@
 //! and work queue, together with the canonical packed Preserves encodings of their records. It
 //! links no clock, entropy, filesystem, network, or `preserves` crate code: values are
 //! `molten-preserves-core` `PackedValue`s, and every refusal is a typed
-//! [`refusal::ResourceError`] that the `molten` shell (`src/resources/`) converts into its
+//! [`refusal::ResourceError`] that the `molten` shell (`src/supplies/`) converts into its
 //! `Failure` without changing class or text.
 // r[impl molten.resources.no_std_retention_and_resources_kernels]
 

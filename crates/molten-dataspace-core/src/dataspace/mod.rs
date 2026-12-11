@@ -6,15 +6,11 @@ use crate::prelude::*;
 pub mod effects;
 pub mod facets;
 #[doc(hidden)]
-#[path = "demand.rs"]
 pub mod liveness;
 #[doc(hidden)]
-#[path = "local.rs"]
 pub mod loopback;
 #[doc(hidden)]
-#[path = "snapshot/decode.rs"]
 pub mod parsing;
-#[path = "snapshot/restore.rs"]
 pub mod restore;
 pub mod staging;
 pub mod turns;

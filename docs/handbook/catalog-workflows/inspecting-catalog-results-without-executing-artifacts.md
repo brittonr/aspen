@@ -34,11 +34,11 @@ molten test catalog search \
 
 Filters intersect. This is not a request for every object that is either a receipt or passing. `--kind receipt` matches artifact-kind metadata; a ledger-only receipt can have a different kind, so this recipe is deliberately not a universal receipt search.
 
-For example, the [checked-in search fixture](../../../src/catalog/tests/discovery.rs) installs a receipt artifact representing an `apply` decision and then locates it with kind, dependency, decision, and text filters. Its represented `pass` remains fixture data. In real use, inspect the subject, producer, and applicable admission evidence before drawing a stronger conclusion.
+For example, the [checked-in search fixture](../../../src/inventory/tests/discovery.rs) installs a receipt artifact representing an `apply` decision and then locates it with kind, dependency, decision, and text filters. Its represented `pass` remains fixture data. In real use, inspect the subject, producer, and applicable admission evidence before drawing a stronger conclusion.
 
 ## 3. View a known registry artifact without requesting its payload
 
-Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../src/cli/core/catalog/command.rs), [view handler](../../../src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/catalog/walk/render.rs). Source-checked; not executed.
+Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../src/cli/core/catalog/command.rs), [view handler](../../../src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/inventory/walk/render.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog view \
@@ -67,4 +67,4 @@ Stop if the full reference is uncertain, the root is unauthorized, visibility po
 - [Catalog CLI declarations](../../../src/cli/core/catalog/command.rs)
 - [Catalog CLI handlers](../../../src/cli/core/catalog/ops.rs)
 - [Output and receipt file handling](../../../src/cli/core/catalog/io.rs)
-- [Catalog search and view implementation](../../../src/catalog/walk/mod.rs)
+- [Catalog search and view implementation](../../../src/inventory/walk/mod.rs)

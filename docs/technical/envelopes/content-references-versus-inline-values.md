@@ -4,7 +4,7 @@ An envelope can carry a value directly and identify other bytes indirectly. Unde
 
 ## What an envelope actually includes
 
-`Envelope` holds its subject and body as `RuntimeValue` instances. Its canonical projection embeds their Preserves values in `subject` and `body` records. By contrast, `blob_refs` is a sequence of content-reference strings; the referenced payload bytes are not embedded by `Envelope::to_value`. Capability and evidence lists have their own fields. See the [envelope implementation](../../../src/runtime/envelope/mod.rs).
+`Envelope` holds its subject and body as `RuntimeValue` instances. Its canonical projection embeds their Preserves values in `subject` and `body` records. By contrast, `blob_refs` is a sequence of content-reference strings; the referenced payload bytes are not embedded by `Envelope::to_value`. Capability and evidence lists have their own fields. See the [envelope implementation](../../../src/engine/envelope/mod.rs).
 
 The resulting envelope hash binds the inline values and the exact projected reference sequence. It does not hash fetched blob bytes at envelope-encoding time. A changed blob reference changes the envelope value, but unavailable bytes do not prevent this pure function from hashing a well-formed reference-bearing envelope.
 
@@ -16,7 +16,7 @@ The [architecture](../../architecture.md#core-envelope-spine) recommends Preserv
 
 `ContentRef::parse` accepts the `blake3:` prefix followed by exactly 64 lowercase hexadecimal characters. That constructor verifies syntax; it does not contact a store or verify an object. The [reference implementation](../../../src/preserves/parts/rail/p001/body.rs) makes this a deterministic local operation.
 
-`verify_blob_reference` adds a different check: given already available bytes and a declared reference, it calculates their content reference and compares the result. Success returns `BlobReferenceRecord` with the verified reference and byte length. It does not fetch the bytes, establish their retention period, or authorize a consumer to read them. These mechanics appear in the [runtime bridge](../../../src/runtime/bridge/mod.rs).
+`verify_blob_reference` adds a different check: given already available bytes and a declared reference, it calculates their content reference and compares the result. Success returns `BlobReferenceRecord` with the verified reference and byte length. It does not fetch the bytes, establish their retention period, or authorize a consumer to read them. These mechanics appear in the [runtime bridge](../../../src/engine/bridge/mod.rs).
 
 The hash input also matters. `canonical_hash` first encodes a Preserves value canonically; `verify_blob_reference` hashes the supplied raw bytes. A blob is not implicitly a Preserves value. If a subsystem promises that a referenced object contains canonical Preserves, that subsystem needs the corresponding canonical decode and schema checks in addition to byte integrity. A shared `blake3:` spelling does not identify the encoding contract by itself.
 
@@ -38,7 +38,7 @@ This separation explains why reference-bearing envelopes are useful but not suff
 
 Suggested review starts by classifying every payload field: inline canonical value, raw-byte content reference, evidence reference, or authority-bearing input interpreted elsewhere. Trace where referenced bytes are obtained and where the digest comparison occurs. Check whether a Preserves interpretation requires a further strict decode. Do not assume a transport topic or store key is a substitute for verified content identity.
 
-Useful verification scenarios include matching and mismatching blob bytes, unavailable referenced content, identical inline bodies with different blob lists, and metadata inconsistent with verified bytes. The inspected [bridge tests](../../../src/runtime/bridge/mod.rs) cover digest tampering and envelope-reference mismatch; they were not run for this article. The other scenarios are review suggestions, not claims of existing coverage.
+Useful verification scenarios include matching and mismatching blob bytes, unavailable referenced content, identical inline bodies with different blob lists, and metadata inconsistent with verified bytes. The inspected [bridge tests](../../../src/engine/bridge/mod.rs) cover digest tampering and envelope-reference mismatch; they were not run for this article. The other scenarios are review suggestions, not claims of existing coverage.
 
 ## Limits and non-claims
 
@@ -48,7 +48,7 @@ Content addressing establishes identity relationships, not confidentiality, publ
 
 - [Architecture: inline bodies, content references, and playback](../../architecture.md#core-envelope-spine)
 - [Nominal reference non-claims](../../nominal-authority-references.md#non-claims)
-- [Envelope and boundary projection](../../../src/runtime/envelope/mod.rs)
+- [Envelope and boundary projection](../../../src/engine/envelope/mod.rs)
 - [Content-reference grammar](../../../src/preserves/parts/rail/p001/body.rs)
 - [Canonical-value hash helpers](../../../src/preserves/parts/rail/p003/body.rs)
-- [Blob verification and bridge tests](../../../src/runtime/bridge/mod.rs)
+- [Blob verification and bridge tests](../../../src/engine/bridge/mod.rs)

@@ -8,7 +8,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Symptom: the diagnostic returned `first`, but completion is absent
 
-**Discriminating evidence.** The [first-decision helper](../../../src/delivery/idempotency/decisions.rs) stores its receipt, window, and dedup entry before returning permission to the caller. The diagnostic does not execute the business effect. A `semantic-result` reference supplied to it is a binding, not a measurement of what subsequently happened.
+**Discriminating evidence.** The [first-decision helper](../../../src/dedupe/decisions.rs) stores its receipt, window, and dedup entry before returning permission to the caller. The diagnostic does not execute the business effect. A `semantic-result` reference supplied to it is a binding, not a measurement of what subsequently happened.
 
 **Safe next action.** Inspect the caller's actual effect and durable semantic-result evidence separately. Record whether the effect was never started, was observed terminally, or may have happened without terminal evidence. Do not interpret a later `duplicate` as proof that the first external effect succeeded.
 
@@ -16,7 +16,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Symptom: an apparently identical request is `conflict` or `stale`
 
-**Discriminating evidence.** In the [decision law](../../../src/delivery/idempotency/check.rs), an existing dedup entry is compared first. Exact duplicate requires matching operation reference, payload reference, and evidence vector. Without a matching entry, a sequence below the scope window is stale. Evidence order participates in vector equality; “same collection” is not automatically the same input.
+**Discriminating evidence.** In the [decision law](../../../src/dedupe/check.rs), an existing dedup entry is compared first. Exact duplicate requires matching operation reference, payload reference, and evidence vector. Without a matching entry, a sequence below the scope window is stale. Evidence order participates in vector equality; “same collection” is not automatically the same input.
 
 **Safe next action.** Compare canonical operation and entry records, not only human summaries. Check producer, consumer, intent, policy references, scope resolution, and ordered evidence. Preserve the original decision. A changed payload on the same lookup coordinates is a conflict, while another producer at an old sequence can be stale against the shared scope window.
 
@@ -24,7 +24,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Symptom: a scope artifact disagrees with the name-derived scope
 
-**Discriminating evidence.** The [scope constructor](../../../crates/molten-coordination-core/src/record/operation.rs) hashes a scope profile with an empty retention list when resolving by name. The [scope CLI handler](../../../src/cli/workflow/delivery/ops.rs) can construct an artifact with supplied retention references. Those are different canonical values when the list differs. Explicit scope reference also wins over a supplied scope name.
+**Discriminating evidence.** The [scope constructor](../../../crates/molten-coordination-core/src/dedup.rs) hashes a scope profile with an empty retention list when resolving by name. The [scope CLI handler](../../../src/cli/workflow/delivery/ops.rs) can construct an artifact with supplied retention references. Those are different canonical values when the list differs. Explicit scope reference also wins over a supplied scope name.
 
 **Safe next action.** Record which canonical scope was actually used and keep subsequent analysis on that binding. This is a source-review observation relevant to the README's diagnostic examples, not a reproduced failure. The examples' abbreviated references are not current evidence to execute unchanged.
 

@@ -296,5 +296,4 @@ pub(super) fn validate_write_size(bytes: &[u8], max_bytes: u64) -> crate::error:
 }
 
 #[cfg(test)]
-#[path = "filesystem/tests.rs"]
 mod tests;

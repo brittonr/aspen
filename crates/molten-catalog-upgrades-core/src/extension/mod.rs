@@ -5,7 +5,7 @@
 //! or manifest-bound extension contracts with typed capability grants. This module owns manifest
 //! admission, every receipt's canonical record and parser, extension contract negotiation and
 //! compatibility, the plugin-hostcall-receipt and extension-contract boundary schemas, the
-//! lifecycle state machine, and the operator summaries. The `molten` shell (`src/plugin/`) owns
+//! lifecycle state machine, and the operator summaries. The `molten` shell (`src/extension/`) owns
 //! registry and ledger I/O: artifact presence for install, and the fixture that installs and
 //! imports artifacts.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]

@@ -31,7 +31,7 @@ committed events lack a cause field is superseded.
   insufficient for any query.
 - The trace is not yet a causal index. `TraceEvidence` still binds an ordered
   list of event refs and a replayability status
-  ([`syndicate/p000/body.rs`](../src/runtime/dataspace/syndicate/harness.rs)).
+  ([`syndicate/p000/body.rs`](../src/engine/dataspace/syndicate/harness.rs)).
   Turns started through `PendingTurn::new()` or `apply_step` record a generic
   `External` cause (`runtime-turn`, `runtime-step`), so they carry no prior-turn
   edge, and the committed record names an actor string with no incarnation

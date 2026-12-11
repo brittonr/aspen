@@ -35,7 +35,7 @@ An asterisk token scope additionally requires attenuation exactly `attenuated`. 
 
 ## Symptom: preflight passes but the action is refused
 
-**Discriminating evidence:** distinguish the policy/capability gate from the per-step result. [Runtime admission](../../../src/runtime/admission/mod.rs) first checks capability grants and then policy deny rules. `missing capability grant` means that the policy's apparent permissiveness is irrelevant. A matching grant plus a matching deny rule is also denied.
+**Discriminating evidence:** distinguish the policy/capability gate from the per-step result. [Runtime admission](../../../src/engine/admission/mod.rs) first checks capability grants and then policy deny rules. `missing capability grant` means that the policy's apparent permissiveness is irrelevant. A matching grant plus a matching deny rule is also denied.
 
 **Worked case:** the checked-in `deny-effect-validation` fixture gives `producer` a clock grant and then explicitly denies that clock action. The [test](../../../src/harness/tests/suite/screening.rs) expects validation to reject a forged effect request/response inserted after rollback. The right investigation is whether dispatch was suppressed, not how to make the policy gate fail earlier.
 

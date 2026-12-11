@@ -17,37 +17,21 @@
 #[cfg(not(test))]
 #[allow(unused_imports)]
 use crate::prelude::*;
-#[path = "consensus/mod.rs"]
 mod agreement;
-#[path = "engine/mod.rs"]
 mod backend;
-#[path = "value/manifest.rs"]
 mod charter;
-#[path = "value/snapshot.rs"]
 mod checkpoint;
-#[path = "value/fields.rs"]
 mod columns;
-#[path = "value/parse.rs"]
 mod decoding;
-#[path = "error.rs"]
 mod denial;
-#[path = "flow/command.rs"]
 mod directive;
-#[path = "flow/commit.rs"]
 mod finality;
-#[path = "runtime.rs"]
 mod instance;
-#[path = "flow/read.rs"]
 mod lookup;
-#[path = "value/receipts.rs"]
 mod receipts;
-#[path = "validate.rs"]
 mod screening;
-#[path = "state.rs"]
 mod standing;
-#[path = "flow/propose.rs"]
 mod submission;
-#[path = "profile.rs"]
 mod tuning;
 mod types;
 

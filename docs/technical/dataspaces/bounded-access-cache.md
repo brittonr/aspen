@@ -24,11 +24,11 @@ Take an illustrative policy with capacity 2, high watermark 2, and low watermark
 
 With threshold zero, a hit on `alpha` moves it to the back. Loading `gamma` at the high watermark retains one old entry, evicts `beta`, and inserts `gamma`. The resulting keys are `alpha` and `gamma`.
 
-With threshold 100, the same hit does not move `alpha`. Loading `gamma` instead evicts `alpha`, leaving `beta` and `gamma`. Both executions satisfy the same capacity constraint; they differ only in retention policy. The [shell tests](../../../src/runtime/dataspace/cache/tests.rs) contain this LRU/FIFO contrast.
+With threshold 100, the same hit does not move `alpha`. Loading `gamma` instead evicts `alpha`, leaving `beta` and `gamma`. Both executions satisfy the same capacity constraint; they differ only in retention policy. The [shell tests](../../../src/engine/dataspace/cache/tests.rs) contain this LRU/FIFO contrast.
 
 ## Synchronization and object lifetime
 
-The shell's `Store<Value>` owns a mutex-protected map and eviction deque. `lookup_or_load` projects the key, checks for a hit, and invokes the supplied loader only after the lookup guard is gone. Loader failures remain `LookupError::Load` with the original error value. On success it acquires the mutex again and either inserts the candidate or reuses an entry another caller already inserted. This is visible in the [shell implementation](../../../src/runtime/dataspace/cache/mod.rs).
+The shell's `Store<Value>` owns a mutex-protected map and eviction deque. `lookup_or_load` projects the key, checks for a hit, and invokes the supplied loader only after the lookup guard is gone. Loader failures remain `LookupError::Load` with the original error value. On success it acquires the mutex again and either inserts the candidate or reuses an entry another caller already inserted. This is visible in the [shell implementation](../../../src/engine/dataspace/cache/mod.rs).
 
 That second check is not single-flight loading. Two simultaneous misses can both run loaders, with only one value retained for the key. The losing candidate is placed in a deferred-release collection. Evicted cached values are likewise moved into that collection on the successful mutation path, and the collection is dropped after leaving the guard scope. Hits clone `Arc`, not user-defined value clone behavior.
 
@@ -45,5 +45,5 @@ A hit establishes only local presence under the projected key. It does not estab
 - [Bounded dataspace-access cache contract](../../dataspace-access-cache.md)
 - [Architecture and authority separation](../../architecture.md)
 - [Pure projection and retention laws](../../../crates/molten-core/src/fabric_durability/cache/mod.rs)
-- [Mutex-owning runtime shell](../../../src/runtime/dataspace/cache/mod.rs)
-- [Cache behavior and destructor tests](../../../src/runtime/dataspace/cache/tests.rs)
+- [Mutex-owning runtime shell](../../../src/engine/dataspace/cache/mod.rs)
+- [Cache behavior and destructor tests](../../../src/engine/dataspace/cache/tests.rs)

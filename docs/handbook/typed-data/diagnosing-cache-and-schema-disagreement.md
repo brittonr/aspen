@@ -19,7 +19,7 @@ Prefer existing evidence and source inspection first. Typed-storage get, verify,
 
 ## Symptom: stale archive unexpectedly produces deny, not rebuild
 
-**Discriminating evidence:** retain the complete diagnostics list. The [decision helper](../../../src/eval/cache/rkyv/admission.rs) currently classifies text containing `stale` or `byte digest` as rebuildable. Required validation failure, required validation-receipt mismatch, unsupported profile, and canonical-identity overclaim do not qualify.
+**Discriminating evidence:** retain the complete diagnostics list. The [decision helper](../../../src/memo/admission.rs) currently classifies text containing `stale` or `byte digest` as rebuildable. Required validation failure, required validation-receipt mismatch, unsupported profile, and canonical-identity overclaim do not qualify.
 
 **Safe next action:** inspect the manifest requirement and exact observed validation evidence. Correct the observation or producer integration through its owner; do not suppress validation, rewrite the decision, or silently change the identity claim to proceed.
 
@@ -43,7 +43,7 @@ Prefer existing evidence and source inspection first. Typed-storage get, verify,
 
 ## Symptom: the read fails with a payload or content-integrity error
 
-**Discriminating evidence:** separate missing inline data, recorded-length mismatch, chunk-store failure, canonical parse failure, and final value-hash mismatch. The [payload reader](../../../src/typed/storage/core/payload.rs) checks lengths; the [get path](../../../src/typed/storage/ops/get.rs) recomputes canonical value identity after parsing. Not every early error necessarily produces the same denial receipt.
+**Discriminating evidence:** separate missing inline data, recorded-length mismatch, chunk-store failure, canonical parse failure, and final value-hash mismatch. The [payload reader](../../../src/cells/payload.rs) checks lengths; the [get path](../../../src/cells/get.rs) recomputes canonical value identity after parsing. Not every early error necessarily produces the same denial receipt.
 
 **Safe next action:** preserve the binding and backend evidence, then involve the owning storage/recovery workflow. Rebuilding a derived archive cannot repair missing authoritative canonical data. Avoid unconditional retries after an uncertain write or migration outcome; first establish the indexed revision and captured operation evidence through an approved diagnostic path.
 
@@ -59,7 +59,7 @@ Suppose a replay-index manifest records source observation A, while the current 
 - [rkyv derived-cache boundary](../../rkyv-derived-cache-boundary.md)
 - [Derived-cache trust model](../../technical/storage/derived-cache-trust-model.md)
 - [Migration-core pilot limits](../../schema-migration-core-pilot.md)
-- [Cache admission diagnostics](../../../src/eval/cache/rkyv/admission.rs)
-- [Typed get checks](../../../src/typed/storage/ops/get.rs)
-- [Payload reads and transforms](../../../src/typed/storage/core/payload.rs)
-- [Lazy migration control flow](../../../src/typed/storage/ops/lazy.rs)
+- [Cache admission diagnostics](../../../src/memo/admission.rs)
+- [Typed get checks](../../../src/cells/get.rs)
+- [Payload reads and transforms](../../../src/cells/payload.rs)
+- [Lazy migration control flow](../../../src/cells/lazy.rs)

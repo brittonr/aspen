@@ -1,7 +1,7 @@
 //! The read-only agent (MCP) console over the catalog: request values and parsing, the
 //! read-only tool allow-list, argument parsing and tool routing to a catalog [`Route`], and the
 //! response and receipt of every answered, refused, or failed call. The `molten` shell
-//! (`src/catalog/mcp.rs`) runs each route against its stores.
+//! (`src/inventory_api/mod.rs`) runs each route against its stores.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
 #[cfg(not(test))]

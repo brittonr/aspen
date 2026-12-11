@@ -1,6 +1,5 @@
 use cap_fs_ext::DirExt;
 
-#[path = "authority/layout.rs"]
 mod layout;
 
 pub use layout::NamespaceKind;
@@ -295,5 +294,4 @@ mod open_seam {
 }
 
 #[cfg(all(test, unix))]
-#[path = "authority/tests.rs"]
 mod open_existing_tests;

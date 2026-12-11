@@ -74,5 +74,5 @@ Close the review with accepted claims, rejected claims, missing named evidence, 
 - [Native result admission](../../../src/system_extension/native_host/parts/executor/admit.rs)
 - [Native lifecycle and ingress integration cases](../../../tests/nativesystemextension/lifecycle.rs)
 - [Provider-output denial cases](../../../tests/nativesystemextension/outputgate.rs)
-- [Component execution and denial cases](../../../src/wasm/component/tests/shell.rs)
+- [Component execution and denial cases](../../../src/wasm_component/tests/shell.rs)
 - [Recovery and removal laws](../../../crates/molten-core/src/system_extension/native_host/recovery.rs)

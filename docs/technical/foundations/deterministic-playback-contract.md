@@ -6,7 +6,7 @@ Deterministic playback is a conditional relationship between a fully specified r
 
 The [architecture](../../architecture.md#core-envelope-spine) binds playback to artifacts, dependency closure, initial state, schemas, policies, handler profile, seed or recorded effects, and relevant runtime/tool versions. Holding only the executable constant is insufficient. A changed policy can legitimately deny a previously admitted action; a changed initial state can legitimately produce a different final hash. Neither observation, by itself, demonstrates nondeterminism.
 
-The inspected `ReplayRunIdentity` makes that context explicit. It includes artifact, dependency-closure, and initial-state refs; schema and policy ref vectors; capability and revocation ref vectors; handler profile; seed-or-effect-log ref; runtime and tool ref vectors; and replay profile. `validate_replay_freshness` constructs canonical identity values for the expected and evidence contexts, hashes them, and records the first freshness diagnostic in a receipt. This is an identity comparison over supplied facts, not a mechanism that discovers every dependency automatically. See the [freshness implementation](../../../src/deterministic/replay/evidence/freshness.rs).
+The inspected `ReplayRunIdentity` makes that context explicit. It includes artifact, dependency-closure, and initial-state refs; schema and policy ref vectors; capability and revocation ref vectors; handler profile; seed-or-effect-log ref; runtime and tool ref vectors; and replay profile. `validate_replay_freshness` constructs canonical identity values for the expected and evidence contexts, hashes them, and records the first freshness diagnostic in a receipt. This is an identity comparison over supplied facts, not a mechanism that discovers every dependency automatically. See the [freshness implementation](../../../src/playback/freshness.rs).
 
 It helps to separate three questions: is this the intended run context, were external observations consumed under the intended contract, and did the resulting trace match? A passing answer to one does not eliminate the other two.
 
@@ -14,9 +14,9 @@ It helps to separate three questions: is this the intended run context, were ext
 
 A replay cannot repair an absent recorded response by quietly reading today's clock or querying the network. That would introduce a different observation while retaining the appearance of the old execution context. The fabric therefore separates deterministic in-memory law from adapter effects; live and simulated substrates belong behind admitted boundaries, as the [fabric ownership rules](../../distributed-system-fabric.md#ownership-law) explain.
 
-The concrete effect-log validator accepts `EffectLogEntry` and `ConsumedEffect` slices. Each recorded entry binds a sequence, effect kind, run identity, handler profile, turn, boundary, request, and response. Consumption facts bind the sequence, kind, request, response, boundary, and whether live fallback was used. The validator first checks supported shapes and bounds, then evaluates mismatch diagnostics. Its current entry bound is 1024; that is a bound of this validator, not a system-wide throughput or retention limit. See [effect-log validation](../../../src/deterministic/replay/evidence/effectlog.rs).
+The concrete effect-log validator accepts `EffectLogEntry` and `ConsumedEffect` slices. Each recorded entry binds a sequence, effect kind, run identity, handler profile, turn, boundary, request, and response. Consumption facts bind the sequence, kind, request, response, boundary, and whether live fallback was used. The validator first checks supported shapes and bounds, then evaluates mismatch diagnostics. Its current entry bound is 1024; that is a bound of this validator, not a system-wide throughput or retention limit. See [effect-log validation](../../../src/playback/effectlog.rs).
 
-The [matching helpers](../../../src/deterministic/replay/evidence/diagnostics.rs) require recorded sequences to start at zero and advance contiguously, reject duplicate recorded request refs, compare matching consumption bindings, reject unconsumed recorded entries and missing recorded effects, and reject reported live fallback. Importantly, these are checks over supplied observations. The validator does not monitor every operating-system effect or prove that a caller faithfully reported its behavior. Its consumed-sequence set checks also should not be restated as a general exactly-once execution theorem.
+The [matching helpers](../../../src/playback/diagnostics.rs) require recorded sequences to start at zero and advance contiguously, reject duplicate recorded request refs, compare matching consumption bindings, reject unconsumed recorded entries and missing recorded effects, and reject reported live fallback. Importantly, these are checks over supplied observations. The validator does not monitor every operating-system effect or prove that a caller faithfully reported its behavior. Its consumed-sequence set checks also should not be restated as a general exactly-once execution theorem.
 
 ## Worked reasoning example: an equal final state can still fail
 
@@ -30,7 +30,7 @@ Now consider a separate variant where sequence one has no recorded entry and a s
 
 Start with context identity before investigating trace differences. Check that evidence refers to the intended policy, capability, revocation, and handler profile, not just the same artifact. Then examine recorded-effect completeness and bindings. Finally compare the relevant trace, output, receipt, and state references at the supported boundary granularity.
 
-The existing effect-log tests include ordered consumption, sequence gaps, duplicate or reordered entries, mismatched run/profile bindings, extra or missing effects, and live fallback. They are useful suggested verification targets in [the replay tests](../../../src/deterministic/replay/tests/freshness.rs). No replay command or test suite was executed to write this article; inspected code and tests establish the description, not a new run receipt.
+The existing effect-log tests include ordered consumption, sequence gaps, duplicate or reordered entries, mismatched run/profile bindings, extra or missing effects, and live fallback. They are useful suggested verification targets in [the replay tests](../../../src/playback/tests/freshness.rs). No replay command or test suite was executed to write this article; inspected code and tests establish the description, not a new run receipt.
 
 ## Limits and non-claims
 
@@ -41,7 +41,7 @@ A fixture's replay success is evidence for that fixture and comparison profile. 
 - [Architecture: deterministic run context](../../architecture.md)
 - [Fabric ownership and non-claims](../../distributed-system-fabric.md)
 - [Modularity and shell responsibilities](../../modularity-boundaries.md)
-- [Replay run identity and freshness](../../../src/deterministic/replay/evidence/freshness.rs)
-- [Effect-log validation](../../../src/deterministic/replay/evidence/effectlog.rs)
-- [Effect-log matching helpers](../../../src/deterministic/replay/evidence/diagnostics.rs)
-- [Effect-log behavioral tests](../../../src/deterministic/replay/tests/freshness.rs)
+- [Replay run identity and freshness](../../../src/playback/freshness.rs)
+- [Effect-log validation](../../../src/playback/effectlog.rs)
+- [Effect-log matching helpers](../../../src/playback/diagnostics.rs)
+- [Effect-log behavioral tests](../../../src/playback/tests/freshness.rs)

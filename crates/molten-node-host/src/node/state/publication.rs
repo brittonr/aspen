@@ -2,9 +2,7 @@ use std::io::Write;
 
 use cap_fs_ext::OpenOptionsFollowExt;
 
-#[path = "publication/exclusion.rs"]
 pub(super) mod exclusion;
-#[path = "publication/records.rs"]
 pub(super) mod records;
 
 pub use exclusion::LeafLock;
@@ -281,5 +279,4 @@ fn sync_directory(parent: &cap_std::fs::Dir) -> crate::error::Result<()> {
 }
 
 #[cfg(test)]
-#[path = "publication/tests.rs"]
 mod tests;

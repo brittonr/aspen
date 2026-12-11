@@ -13,9 +13,9 @@ A useful incident header records the entrypoint, input schema, canonical input r
 
 ## Symptom: no validation receipt was produced
 
-**Discriminating evidence:** Inspect the error boundary. [Input validation](../../../src/deterministic/replay/evidence/effectlog.rs) checks expected refs, slice bounds, and each entry's references and kind before constructing a receipt. Each slice is limited to 1024 items. [Kind validation](../../../src/deterministic/replay/evidence/diagnostics.rs) accepts only nonempty tokens containing lowercase ASCII letters, digits, `-`, or `_`.
+**Discriminating evidence:** Inspect the error boundary. [Input validation](../../../src/playback/effectlog.rs) checks expected refs, slice bounds, and each entry's references and kind before constructing a receipt. Each slice is limited to 1024 items. [Kind validation](../../../src/playback/diagnostics.rs) accepts only nonempty tokens containing lowercase ASCII letters, digits, `-`, or `_`.
 
-**Safe next action:** Ask the producer for the original typed input and serialization context. Distinguish malformed content refs from semantic mismatches. For fixture files, also inspect embedded identity/effect-log hash consistency and top-level output/state bindings in the [fixture parser](../../../src/deterministic/replay/compare/journal.rs).
+**Safe next action:** Ask the producer for the original typed input and serialization context. Distinguish malformed content refs from semantic mismatches. For fixture files, also inspect embedded identity/effect-log hash consistency and top-level output/state bindings in the [fixture parser](../../../src/playback/journal.rs).
 
 **Stop condition:** Do not manufacture a new hash around edited evidence and present it as the original recording. If the correct producer cannot recover the value, classify the original evidence as unusable for that validation question.
 
@@ -39,7 +39,7 @@ A useful incident header records the entrypoint, input schema, canonical input r
 
 **Discriminating evidence:** For a consumption observation whose sequence matches an entry, checks occur in order: kind, request, response, boundary. An equal response ref cannot repair a wrong request or boundary.
 
-**Worked failure case:** The checked-in [response-mismatch test](../../../src/deterministic/replay/tests/freshness.rs) supplies one sequence-zero entry and one consumption observation, with different response refs. It expects a denial and a response-mismatch diagnostic. This test demonstrates the relevant supplied-input relationship; it is not newly executed evidence and does not prove adapter instrumentation.
+**Worked failure case:** The checked-in [response-mismatch test](../../../src/playback/tests/freshness.rs) supplies one sequence-zero entry and one consumption observation, with different response refs. It expects a denial and a response-mismatch diagnostic. This test demonstrates the relevant supplied-input relationship; it is not newly executed evidence and does not prove adapter instrumentation.
 
 **Safe next action:** Retain both sides and identify which component reported consumption. Ask whether request identity, boundary association, or response selection changed. Trace the first differing binding before investigating later state hashes.
 
@@ -55,7 +55,7 @@ A useful incident header records the entrypoint, input schema, canonical input r
 
 ## Symptom: fixture verification appears stronger than its evidence
 
-The governing hardening page says fixture verification invokes effect validation before downstream comparison. The inspected [helper](../../../src/deterministic/replay/evidence/effectlog.rs) does call that validator, but constructs one matching clock entry and consumption observation from journal refs, uses a default profile, and sets live fallback false. The [caller](../../../src/deterministic/replay/core/fixture.rs) propagates errors but does not branch on a returned denial decision.
+The governing hardening page says fixture verification invokes effect validation before downstream comparison. The inspected [helper](../../../src/playback/effectlog.rs) does call that validator, but constructs one matching clock entry and consumption observation from journal refs, uses a default profile, and sets live fallback false. The [caller](../../../src/playback/fixture.rs) propagates errors but does not branch on a returned denial decision.
 
 This is a source-review discrepancy in enforcement scope, not a reproduced bug. A fixture verify receipt should not be reused as proof that arbitrary embedded effect-log entries were independently validated. Stop that stronger claim; obtain explicit entry/consumption validation evidence from the actual producer. Also keep harness validation separate: its [report validator](../../../src/harness/replay.rs) explicitly compares observation-derived effects to the report log.
 
@@ -64,6 +64,6 @@ This is a source-review discrepancy in enforcement scope, not a reproduced bug. 
 - [Handbook](../README.md)
 - [Effect-log hardening contract](../../replay-effect-log-hardening.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Validation precedence](../../../src/deterministic/replay/evidence/effectlog.rs)
-- [Sequence and binding diagnostics](../../../src/deterministic/replay/evidence/diagnostics.rs)
-- [Effect validation regression cases](../../../src/deterministic/replay/tests/freshness.rs)
+- [Validation precedence](../../../src/playback/effectlog.rs)
+- [Sequence and binding diagnostics](../../../src/playback/diagnostics.rs)
+- [Effect validation regression cases](../../../src/playback/tests/freshness.rs)

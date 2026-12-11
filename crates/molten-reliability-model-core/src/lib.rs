@@ -7,7 +7,7 @@
 //! serde vocabulary shared by mechanism profile DTOs. It has no filesystem, process, network,
 //! clock, Tokio, Iroh, Redb, Wasmtime, `serde_json`, or Preserves dependency: canonical
 //! identities and encoded sizes enter through explicit caller-supplied ports, and the `molten`
-//! shell (`src/reliability/`) keeps JSON file I/O and Preserves hashing.
+//! shell (`src/live_reliability/`) keeps JSON file I/O and Preserves hashing.
 // r[impl molten.consensus.no_std_raft_and_reliability_kernels]
 // r[impl molten.project.tier1_no_std_kernel_crates]
 

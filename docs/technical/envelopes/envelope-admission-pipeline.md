@@ -6,7 +6,7 @@
 
 A receiver can establish that input parses, that its bytes are canonical, that its envelope shape is acceptable, that its declared reference matches, and that an action is permitted. Those propositions are not interchangeable. The implementation exposes separate entry points precisely where a reviewer must avoid reading more into a result than the function computes.
 
-At the DTO boundary, `Envelope::from_dto` rejects an unsupported envelope version, parses `subject_preserves` and `body_preserves`, constructs `RuntimeValue` instances, and delegates construction to `Envelope::new`. Construction limits each of `blob_refs`, `capabilities`, and `evidence_refs` to 256 items. `ActorId::parse` and `Capability::parse` check nonempty bounded strings, with limits of 256 and 512 bytes respectively. These are envelope-local token checks, not the stronger nominal-domain grammar described elsewhere. See the [envelope source](../../../src/runtime/envelope/mod.rs).
+At the DTO boundary, `Envelope::from_dto` rejects an unsupported envelope version, parses `subject_preserves` and `body_preserves`, constructs `RuntimeValue` instances, and delegates construction to `Envelope::new`. Construction limits each of `blob_refs`, `capabilities`, and `evidence_refs` to 256 items. `ActorId::parse` and `Capability::parse` check nonempty bounded strings, with limits of 256 and 512 bytes respectively. These are envelope-local token checks, not the stronger nominal-domain grammar described elsewhere. See the [envelope source](../../../src/engine/envelope/mod.rs).
 
 Construction-path qualification, resolved by change `fix-authority-bypasses-and-sandbox-isolation`: the local actor, capability, and evidence wrappers now deserialize only through their checked `parse` constructors, like the shared `ContentRef`, so an empty or oversized actor or capability, or a malformed evidence reference, fails Serde decoding. `validate_core` revalidates the envelope version, reference-list lengths, sender, every capability, and every blob and evidence reference before calculating the boundary. Previously the wrappers derived transparent deserialization and `validate_core` checked only list lengths. These are still envelope-local token checks; they do not establish the nominal-domain grammar, canonical subject/body bytes, or authorization.
 
@@ -18,9 +18,9 @@ The schema report also has a subtle result convention. A noncanonical input prod
 
 ## Remote identity is not capability approval
 
-`admit_remote_envelope` validates the declared reference's syntax, recomputes the envelope's canonical hash, compares the two, and returns the envelope reference plus its listed blob references. It does not fetch blobs, check their bytes, authenticate the sender, or consult runtime policy. The [bridge implementation](../../../src/runtime/bridge/mod.rs) also provides `verify_blob_reference` as a separate byte-integrity operation.
+`admit_remote_envelope` validates the declared reference's syntax, recomputes the envelope's canonical hash, compares the two, and returns the envelope reference plus its listed blob references. It does not fetch blobs, check their bytes, authenticate the sender, or consult runtime policy. The [bridge implementation](../../../src/engine/bridge/mod.rs) also provides `verify_blob_reference` as a separate byte-integrity operation.
 
-Runtime action permission lives in a different model. `AdmissionPolicy::decide_with_capabilities` first calls `CapabilityContext::authorize`; absent a matching grant, it denies. With a grant, it evaluates policy deny rules. Both grants and rules can constrain actor, action, target, and value. `AdmissionRequest::from_step` derives those facts from a runtime step. The [admission implementation](../../../src/runtime/admission/mod.rs) does not turn envelope capability strings into grants merely because those strings are present.
+Runtime action permission lives in a different model. `AdmissionPolicy::decide_with_capabilities` first calls `CapabilityContext::authorize`; absent a matching grant, it denies. With a grant, it evaluates policy deny rules. Both grants and rules can constrain actor, action, target, and value. `AdmissionRequest::from_step` derives those facts from a runtime step. The [admission implementation](../../../src/engine/admission/mod.rs) does not turn envelope capability strings into grants merely because those strings are present.
 
 ## Worked failure: valid object, forbidden send
 
@@ -34,7 +34,7 @@ At the architectural level, pending actions undergo pure validation and policy a
 
 Review an ingress path as a sequence of named predicates. Locate its actual decoder, constructor, expected-reference comparison, schema selection, grant context, policy call, and effect-release boundary. Check decisions inside diagnostic reports, not merely successful report allocation. Confirm which inputs are trusted construction products and which can arrive through deserialization or public fields.
 
-Suggested checks include an unsupported DTO version, an oversized reference list, a canonical but schema-invalid record, a mismatched declared envelope reference, a missing capability grant, and a matching grant overridden by a deny rule. Existing [envelope tests](../../../src/runtime/envelope/tests.rs) and bridge tests provide several relevant cases. They were inspected, not run for this article.
+Suggested checks include an unsupported DTO version, an oversized reference list, a canonical but schema-invalid record, a mismatched declared envelope reference, a missing capability grant, and a matching grant overridden by a deny rule. Existing [envelope tests](../../../src/engine/envelope/tests.rs) and bridge tests provide several relevant cases. They were inspected, not run for this article.
 
 ## Limits and non-claims
 
@@ -44,7 +44,7 @@ This is a reasoning decomposition, not a newly mandated orchestration API. It do
 
 - [Architecture and pure admission model](../../architecture.md)
 - [Nominal reference admission guidance](../../nominal-authority-references.md#core-admission-and-wire-apis)
-- [Envelope construction and validation](../../../src/runtime/envelope/mod.rs)
-- [Remote envelope and blob identity checks](../../../src/runtime/bridge/mod.rs)
-- [Runtime grant and policy evaluation](../../../src/runtime/admission/mod.rs)
+- [Envelope construction and validation](../../../src/engine/envelope/mod.rs)
+- [Remote envelope and blob identity checks](../../../src/engine/bridge/mod.rs)
+- [Runtime grant and policy evaluation](../../../src/engine/admission/mod.rs)
 - [Boundary codec reports](../../../src/preserves/parts/rail/p005/body.rs)

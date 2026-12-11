@@ -46,15 +46,11 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-#[path = "node/bindings/mod.rs"]
 pub mod bindings;
 #[path = "error.rs"]
 pub mod denial;
-#[path = "node/fsm/mod.rs"]
 pub mod fsm;
-#[path = "lifecycle/mod.rs"]
 pub mod phases;
-#[path = "node/profile/mod.rs"]
 pub mod profile;
 #[path = "service/records/mod.rs"]
 pub mod roster;

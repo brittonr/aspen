@@ -13,7 +13,7 @@ Use this reference when classifying an artifact or locating its producer. It cov
 | Does supplied lifecycle evidence replay and terminate? | Session gate in parts p003–p005 | Completion of arbitrary external work |
 | How is a coordination batch materialized? | `run_apply` in CLI coordination `ops.rs` | A persisted remote cluster transaction |
 | Does a repeated operation preserve model state? | Coordination part p013 | Exactly-once effects across crashes |
-| What evidence categories are required for membership preflight? | `src/raft/membership.rs` | Resolution or current validity of every supplied reference |
+| What evidence categories are required for membership preflight? | `src/raft_membership_core/mod.rs` | Resolution or current validity of every supplied reference |
 
 The [typed facade](../../choreography-typed-facade.md) returns descriptors and non-effect evidence. It is not a second transport or admission system. The [transport session companion](../../technical/transport/session-admission-and-transitions.md) covers a different session domain; a transport handle must not be substituted for a protocol state.
 
@@ -93,7 +93,7 @@ The distinction explains why the README phrase “replay the prior receipt” sh
 - [Connectivity and membership theory](../../technical/membership/connectivity-versus-membership.md)
 - [Protocol types and bounds](../../../crates/molten-protocol-session-core/src/conversation/kinds.rs)
 - [Protocol operation wire fields](../../../crates/molten-protocol-session-core/src/conversation/steps/records.rs)
-- [Coordination types](../../../crates/molten-coordination-core/src/state.rs)
-- [Coordination receipt and runtime](../../../crates/molten-coordination-core/src/receipt/mod.rs)
+- [Coordination types](../../../crates/molten-coordination-core/src/committed.rs)
+- [Coordination receipt and runtime](../../../crates/molten-coordination-core/src/voucher/mod.rs)
 - [CLI output ownership](../../../src/cli/workflow/coordination/ops.rs)
-- [Membership helpers](../../../src/raft/membership.rs)
+- [Membership helpers](../../../src/raft_membership_core/mod.rs)

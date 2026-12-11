@@ -16,14 +16,11 @@ use crate::prelude::*;
 mod p000;
 mod p001;
 mod p002;
-#[path = "vat/p003.rs"]
 mod p003;
-#[path = "vat/p004.rs"]
 mod p004;
 mod p005;
 mod p006;
 mod p007;
-#[path = "vat/p008.rs"]
 mod p008;
 
 use p000::*;

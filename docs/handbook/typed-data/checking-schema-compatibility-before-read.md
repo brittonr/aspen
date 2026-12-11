@@ -19,13 +19,13 @@ Record the construction alongside each reference. If all you possess is a Rust t
 
 Treat expected and actual as directional roles. For equal references, the ordinary get binding check accepts the schema directly. This does not evaluate a separate compatibility policy record. The caller still needs admission and a valid payload; equality is not authority.
 
-For unequal references, do not remove `expected_schema_ref` merely to make a read succeed. The [storage binding implementation](../../../src/typed/storage/ops/get.rs) accepts absence of an expectation, but doing so abandons this consumer check. Instead, decide whether a reviewed compatibility artifact or an actual migration is appropriate.
+For unequal references, do not remove `expected_schema_ref` merely to make a read succeed. The [storage binding implementation](../../../src/cells/get.rs) accepts absence of an expectation, but doing so abandons this consumer check. Instead, decide whether a reviewed compatibility artifact or an actual migration is appropriate.
 
 ## 3. Inspect identity modes and decision precedence
 
-The [identity implementation](../../../src/schema/identity/artifacts.rs) supports `structural`, `unique`, and `branded-structural`. Identity parsing recomputes normalized shape references and structural fingerprints; mismatches are errors. Branded structural identities require a brand; other modes cannot carry one.
+The [identity implementation](../../../src/descriptor/artifacts.rs) supports `structural`, `unique`, and `branded-structural`. Identity parsing recomputes normalized shape references and structural fingerprints; mismatches are errors. Branded structural identities require a brand; other modes cannot carry one.
 
-The [decision function](../../../src/schema/identity/compatibility.rs) checks policy denial first, then exact schema equality, directional alias, structural match, branded structural match, migration availability, and finally mismatch. Structural matching requires both modes to be structural. Brand matching requires both branded modes, equal brands, and equal fingerprints. Equal shape does not make two unique schemas interchangeable.
+The [decision function](../../../src/descriptor/compatibility.rs) checks policy denial first, then exact schema equality, directional alias, structural match, branded structural match, migration availability, and finally mismatch. Structural matching requires both modes to be structural. Brand matching requires both branded modes, equal brands, and equal fingerprints. Equal shape does not make two unique schemas interchangeable.
 
 Capture the decision and inputs, not just a passing receipt. Policy/evidence references in an artifact do not by their presence demonstrate that an external policy authority approved its use.
 
@@ -43,7 +43,7 @@ There is an important trust boundary: parsing a supplied compatibility record ch
 
 ## Worked decision: the profile fixture
 
-The [integration fixture](../../../src/typed/storage/tests/roundtrip.rs) stores `<profile "alice" 7>` and constructs two structural identities with a `profile` shape containing `name` and `age`. Their schema references differ, but the matching structural shape yields a compatible read. The [alternate case](../../../src/typed/storage/tests/admission.rs) switches to unique identities: the mismatch is denied, then a directional storage alias permits the read.
+The [integration fixture](../../../src/cells/tests/roundtrip.rs) stores `<profile "alice" 7>` and constructs two structural identities with a `profile` shape containing `name` and `age`. Their schema references differ, but the matching structural shape yields a compatible read. The [alternate case](../../../src/cells/tests/admission.rs) switches to unique identities: the mismatch is denied, then a directional storage alias permits the read.
 
 Use this case to distinguish three results in a review: exact equality needs no compatibility path; structural agreement requires the proper modes; unique identity needs an admitted relationship rather than a matching shape. The fixture supplies local references and does not prove deployment policy, general migration safety, or successful execution in this batch.
 
@@ -52,8 +52,8 @@ Use this case to distinguish three results in a review: exact equality needs no 
 - [Handbook](../README.md)
 - [Canonical architecture](../../architecture.md)
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
-- [Identity artifacts and fingerprints](../../../src/schema/identity/artifacts.rs)
-- [Compatibility parsing and precedence](../../../src/schema/identity/compatibility.rs)
-- [Storage compatibility consumer](../../../src/typed/storage/ops/get.rs)
-- [Structural fixture](../../../src/typed/storage/tests/roundtrip.rs)
-- [Unique and alias fixture](../../../src/typed/storage/tests/admission.rs)
+- [Identity artifacts and fingerprints](../../../src/descriptor/artifacts.rs)
+- [Compatibility parsing and precedence](../../../src/descriptor/compatibility.rs)
+- [Storage compatibility consumer](../../../src/cells/get.rs)
+- [Structural fixture](../../../src/cells/tests/roundtrip.rs)
+- [Unique and alias fixture](../../../src/cells/tests/admission.rs)

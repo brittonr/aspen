@@ -16,15 +16,15 @@ Acceptance evidence should identify the actual wrapper or adapter enforcing thes
 
 ## 2. Check every output representation
 
-- [ ] **Are both registry and ledger views reviewed?** The [view implementation](../../../src/catalog/walk/render.rs) omits a registry payload when requested, but renders the ledger value in its fallback branch regardless of `include_payload`. A UI promising “metadata only” needs evidence specific to its chosen branch.
-- [ ] **Are summaries and search material reviewed separately?** [Search text construction](../../../src/catalog/walk/render.rs) combines summary text, artifact metadata, and redacted payload text. Do not assume redacting the last component proves confidentiality of the other components.
+- [ ] **Are both registry and ledger views reviewed?** The [view implementation](../../../src/inventory/walk/render.rs) omits a registry payload when requested, but renders the ledger value in its fallback branch regardless of `include_payload`. A UI promising “metadata only” needs evidence specific to its chosen branch.
+- [ ] **Are summaries and search material reviewed separately?** [Search text construction](../../../src/inventory/walk/render.rs) combines summary text, artifact metadata, and redacted payload text. Do not assume redacting the last component proves confidentiality of the other components.
 - [ ] **Are responses, receipts, diagnostics, and output files included?** A sensitive reference may appear outside an item body. The [CLI IO helper](../../../src/cli/core/catalog/io.rs) prints receipts and optionally writes files; review terminal capture and file destinations as well as the nominal response.
 
 Accept only a clearly stated exposure contract: for example, suppression of an artifact as a result item is a narrower promise than suppressing every mention of its reference.
 
 ## 3. Separate hidden items from hidden relationships
 
-- [ ] **What exactly does `hidden-ref` remove?** [Collection](../../../src/catalog/walk/summaries.rs) skips objects whose own references are hidden. [Registry summary construction](../../../src/catalog/walk/summaries.rs) separately carries dependency and dependent references. Require review evidence for relationships, names, evidence references, and classifications, not merely top-level result counts.
+- [ ] **What exactly does `hidden-ref` remove?** [Collection](../../../src/inventory/walk/summaries.rs) skips objects whose own references are hidden. [Registry summary construction](../../../src/inventory/walk/summaries.rs) separately carries dependency and dependent references. Require review evidence for relationships, names, evidence references, and classifications, not merely top-level result counts.
 - [ ] **Are direct lookup and graph paths covered?** A full hidden reference is rejected by resolution, but each operation has its own traversal and rendering path. Evidence for search alone does not establish the behavior of view, impact, receipts, or chunk discovery.
 - [ ] **Are candidate lists treated as potentially sensitive?** Short-ID ambiguity is relative to the visible registry/ledger corpus. Candidate lists and diagnostics should not be published to a broader audience than the underlying references.
 
@@ -36,7 +36,7 @@ Accept only a clearly stated exposure contract: for example, suppression of an a
 - [ ] **Are secret markers structurally present?** The [redaction implementation](../../../crates/molten-catalog-upgrades-core/src/vault/veil.rs) returns the value unchanged if no secret marker is found (a sensitive record label such as `secret` or `credential`, or `<secret`-style marker text inside a string or quoted symbol); otherwise it produces a redaction marker and associated transform evidence. It is not a universal detector for sensitive unlabelled strings.
 - [ ] **Does the review preserve identity distinctions?** The source value, transformed marker, summary, query result, and receipt have different canonical roles. A content commitment does not grant access to the committed content.
 
-The [MCP redaction fixture](../../../src/catalog/mcp_tests/trails.rs) checks a payload with a structural `secret` marker and default-redacted view. Cite that as fixture coverage, not comprehensive confidentiality or production isolation.
+The [MCP redaction fixture](../../../src/inventory_api/mcp_tests/trails.rs) checks a payload with a structural `secret` marker and default-redacted view. Cite that as fixture coverage, not comprehensive confidentiality or production isolation.
 
 ## 5. Prevent evidence from becoming admission
 
@@ -53,8 +53,8 @@ The final review record should list the exposed operations, audience, root-selec
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
 - [Catalog visibility validation](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs)
-- [Summary](../../../crates/molten-catalog-upgrades-core/src/inventory/records/cards.rs) and [search representations](../../../src/catalog/walk/render.rs)
+- [Summary](../../../crates/molten-catalog-upgrades-core/src/inventory/records/cards.rs) and [search representations](../../../src/inventory/walk/render.rs)
 - [MCP parsing](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs) and [check markers](../../../crates/molten-catalog-upgrades-core/src/inventory/fields.rs)
 - [MCP view argument handling](../../../crates/molten-catalog-upgrades-core/src/inventory/console/steer.rs)
 - [Structural redaction implementation](../../../crates/molten-catalog-upgrades-core/src/vault/veil.rs)
-- [MCP redaction and denial fixtures](../../../src/catalog/mcp_tests/trails.rs)
+- [MCP redaction and denial fixtures](../../../src/inventory_api/mcp_tests/trails.rs)

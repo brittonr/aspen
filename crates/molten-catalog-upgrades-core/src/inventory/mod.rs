@@ -4,7 +4,7 @@
 //! kernel-reachable; and the read-only agent console ([`console`]): request, response and receipt
 //! values, argument parsing, and tool routing.
 //!
-//! The `molten` shell (`src/catalog/`) owns the registry, ledger and chunk-store walks, payload
+//! The `molten` shell (`src/inventory/`) owns the registry, ledger and chunk-store walks, payload
 //! reads and redaction, rendered text scans, the classification table and its shell-only probes
 //! (artifact, transcript, release and operator dogfood records), and the `IOValue` bridges. Values
 //! that hold a canonical value are generic over it (`PackedValue` here, `IOValue` in the shell).

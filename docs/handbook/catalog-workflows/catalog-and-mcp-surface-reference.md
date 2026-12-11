@@ -8,8 +8,8 @@ This is a source-checked map for selecting a discovery surface and interpreting 
 
 | Surface | Owner | Boundary |
 | --- | --- | --- |
-| Catalog library | [Catalog entry file](../../../src/catalog/mod.rs), its submodules, and the [catalog kernel](../../../crates/molten-catalog-upgrades-core/src/inventory/mod.rs) | Reads supplied registry/ledger roots and constructs canonical query artifacts |
-| MCP-style library | [MCP entry file](../../../src/catalog/mcp.rs), its [dispatch module](../../../src/catalog/dispatch.rs), and the [kernel console](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs) | Parses Preserves requests, checks a tool allow-list, wraps catalog results |
+| Catalog library | [Catalog entry file](../../../src/inventory/mod.rs), its submodules, and the [catalog kernel](../../../crates/molten-catalog-upgrades-core/src/inventory/mod.rs) | Reads supplied registry/ledger roots and constructs canonical query artifacts |
+| MCP-style library | [MCP entry file](../../../src/inventory_api/mod.rs), its [dispatch module](../../../src/inventory_api/dispatch.rs), and the [kernel console](../../../crates/molten-catalog-upgrades-core/src/inventory/console/mod.rs) | Parses Preserves requests, checks a tool allow-list, wraps catalog results |
 | CLI | [Catalog arguments](../../../src/cli/core/catalog/command.rs) and [handlers](../../../src/cli/core/catalog/ops.rs) | Reads files, passes roots, prints values, optionally writes response/receipt files |
 | Export routing | [Library](../../../src/lib.rs) and [main](../../../src/main.rs) | Physical catalog files are also reached through inventory-named module aliases |
 | Root spelling | [Included root declarations](../../../src/main/root/command.rs) | Catalog belongs under `molten test catalog` |

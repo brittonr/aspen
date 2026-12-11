@@ -40,7 +40,7 @@ The local gate explicitly requires `fixture-authority-evidence-only`. Do not rel
 
 ## 5. Locate the request denial and suppressed effect
 
-The runner derives an admission request from the clock step and invokes `decide_with_capabilities`. In [runtime admission](../../../src/runtime/admission/mod.rs), grant authorization runs first; then policy deny rules are matched. This fixture reaches the explicit policy refusal because its grant matches.
+The runner derives an admission request from the clock step and invokes `decide_with_capabilities`. In [runtime admission](../../../src/engine/admission/mod.rs), grant authorization runs first; then policy deny rules are matched. This fixture reaches the explicit policy refusal because its grant matches.
 
 In [runtime step dispatch](../../../src/harness/runner/dispatch.rs), the denied branch rolls back the turn and returns before the allowed branch applies the step or processes replay effects. This is the critical operational boundary: merely attaching a denial annotation would be insufficient.
 

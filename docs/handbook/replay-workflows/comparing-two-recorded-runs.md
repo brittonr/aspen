@@ -22,7 +22,7 @@ Stop if the recording's producer or schema is unknown. A file that parses as Pre
 
 For a regression question, retain the intended run identity and the reason each input was selected. A changed artifact, policy, initial state, or handler profile can explain a difference without demonstrating nondeterminism. For evidence reuse against a new subject, use the separate [freshness contract](../../replay-identity-freshness.md): comparison success does not itself establish that evidence matches today's intended identity.
 
-Do not use `verify` as a substitute for pairwise comparison. [Fixture verification](../../../src/deterministic/replay/core/fixture.rs) constructs the built-in baseline and compares the supplied fixture against it. `compare` instead accepts an explicit expected/actual pair. Two identical non-baseline fixtures can match each other while not matching the built-in baseline; those are different questions, not contradictory results.
+Do not use `verify` as a substitute for pairwise comparison. [Fixture verification](../../../src/playback/fixture.rs) constructs the built-in baseline and compares the supplied fixture against it. `compare` instead accepts an explicit expected/actual pair. Two identical non-baseline fixtures can match each other while not matching the built-in baseline; those are different questions, not contradictory results.
 
 ## 3. Compare into a new output location
 
@@ -48,7 +48,7 @@ A completed shell operation is not synonymous with `decision=pass`. The operatio
 
 The comparison receipt binds expected and actual summary references, decision, first-divergence reference, redaction status, and checks. Comparison order is identity, ordered boundary vector, effect-log refs, output refs, final state, then aggregate turn refs. The earliest difference in that order wins.
 
-Worked case: the built-in response variant changes `logical-time:42` to `logical-time:43`. The [existing tests](../../../src/deterministic/replay/tests/multiturn.rs) expect an `effect-response` difference at `turns[0].effect-response-ref`, before the downstream output differences. This is a useful localization result; it is not evidence that a live clock was consulted.
+Worked case: the built-in response variant changes `logical-time:42` to `logical-time:43`. The [existing tests](../../../src/playback/tests/multiturn.rs) expect an `effect-response` difference at `turns[0].effect-response-ref`, before the downstream output differences. This is a useful localization result; it is not evidence that a live clock was consulted.
 
 If the CLI receipt names a divergence you cannot inspect, do not invent its payload. The core returns `first_divergence` separately, but the shell writes only `receipt.value`. `explain` links existing references; it is not a resolver for the omitted path record. Preserve the inputs for a core integration that retains that returned value.
 
@@ -61,6 +61,6 @@ For the built-in single-turn exercise, retain the original pair and both generat
 - [Handbook](../README.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
 - [Multi-turn comparison contract](../../replay-multiturn-explain.md)
-- [Fixture parser](../../../src/deterministic/replay/compare/journal.rs)
-- [Summary and comparison API](../../../src/deterministic/replay/compare/summary.rs)
-- [Explain and comparison ordering](../../../src/deterministic/replay/compare/explain.rs)
+- [Fixture parser](../../../src/playback/journal.rs)
+- [Summary and comparison API](../../../src/playback/summary.rs)
+- [Explain and comparison ordering](../../../src/playback/explain.rs)

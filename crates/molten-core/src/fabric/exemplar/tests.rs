@@ -26,7 +26,7 @@ fn three_reference_systems_use_ports_and_keep_semantics_extension_owned() {
 fn reference_matrix_reports_missing_port_ambient_bypass_and_semantic_leakage() {
     let mut matrices = default_reference_system_matrices();
     let matrix = matrices.first_mut().expect("transactional matrix");
-    matrix.capabilities.retain(|capability| *capability != crate::loom::FabricPortClass::Simulation);
+    matrix.capabilities.retain(|capability| *capability != crate::fabric::FabricPortClass::Simulation);
     matrix.ambient_accesses.push("std.fs.direct".to_string());
     let semantic = matrix.semantics.first_mut().expect("transaction semantic");
     semantic.owner = SemanticOwner::FabricCore;
@@ -35,7 +35,7 @@ fn reference_matrix_reports_missing_port_ambient_bypass_and_semantic_leakage() {
 
     assert!(issues.contains(&ReferenceMatrixIssue::MissingCapability {
         system: ReferenceSystemKind::TransactionalKeyValue,
-        capability: crate::loom::FabricPortClass::Simulation,
+        capability: crate::fabric::FabricPortClass::Simulation,
     }));
     assert!(issues.contains(&ReferenceMatrixIssue::AmbientAccessBypass {
         system: ReferenceSystemKind::TransactionalKeyValue,

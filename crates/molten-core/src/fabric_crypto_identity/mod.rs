@@ -7,7 +7,6 @@
 #[allow(unused_imports)]
 use crate::no_std_prelude::*;
 mod admission;
-#[path = "artifact/auth.rs"]
 mod crosscheck;
 mod model;
 mod platform;

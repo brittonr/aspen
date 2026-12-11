@@ -10,9 +10,9 @@
 //! redaction, encrypted references, and markers; and peer bootstrap negotiation, sessions,
 //! handoff, promotion, and subscriptions. Canonical values are `molten-preserves-core` packed
 //! values. It links no filesystem, clock, environment, or `preserves` crate code: the `molten`
-//! shells (`src/catalog/`, `src/upgrades/`, `src/plugin/`, `src/secrets/`, `src/peer/`) own the
-//! registry, ledger, and chunk walks, stores, `Path` roots, text syntax, and fixtures. Errors are
-//! the typed [`failure::KernelError`]; the shell maps each class to its `Failure`.
+//! shells (`src/inventory/`, `src/upgrades/`, `src/extension/`, `src/vault/`, `src/peering/`) own
+//! the registry, ledger, and chunk walks, stores, `Path` roots, text syntax, and fixtures. Errors
+//! are the typed [`failure::KernelError`]; the shell maps each class to its `Failure`.
 // r[impl molten.catalog.no_std_catalog_upgrades_and_policy_kernel]
 
 extern crate alloc;

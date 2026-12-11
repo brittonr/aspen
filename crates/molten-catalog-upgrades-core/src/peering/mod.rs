@@ -1,7 +1,7 @@
 //! Peer bootstrap negotiation, session lifecycle, bundle handoff, role promotion, and subscription
 //! projection kernels.
 //!
-//! Every decision and canonical value the `molten` peer shell (`src/peer/`) returned before the
+//! Every decision and canonical value the `molten` peer shell (`src/peering/`) returned before the
 //! extraction is built here over `PackedValue`; the shell keeps the `IOValue` bridge and text
 //! syntax. Records that carry their canonical value are generic over it (`V = PackedValue`) so the
 //! shell republishes them over `IOValue` with `try_map_value`.

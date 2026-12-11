@@ -5,7 +5,6 @@
 use crate::prelude::*;
 pub mod causality;
 #[doc(hidden)]
-#[path = "step.rs"]
 pub mod command;
 pub mod events;
 pub mod records;

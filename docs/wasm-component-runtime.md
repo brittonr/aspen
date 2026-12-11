@@ -16,7 +16,7 @@ are invalid.
 
 ## Execution boundary
 
-`src/wasm/component/mod.rs` exposes the component runtime shell. Its pure admission
+`src/wasm_component/mod.rs` exposes the component runtime shell. Its pure admission
 core validates:
 
 - exact profile, WIT, feature, and artifact-kind identity;
@@ -78,7 +78,7 @@ previous local identity; they are never mixed with shared receipts.
 tree alone carries 21. The local oracle source and that
 baseline are archived under
 [`evidence/2026-10-29-cutover/`](../.cairn/archive/1970-01-01-adopt-shared-wasm-component-runtime/evidence/2026-10-29-cutover/pre-cutover-parity-baseline.json).
-The frozen corpus in `src/wasm/component/tests/parity/` now asserts the exact
+The frozen corpus in `src/wasm_component/tests/parity/` now asserts the exact
 stages, stable classes, outputs, fuel and ledgers that baseline fixed:
 synchronous and sliced success, trap phases, guest denial, invalid and oversized
 output precedence, fuel exhaustion, failed growth, post-return cleanup failure,
@@ -406,7 +406,7 @@ malformed. The existing component profile is unchanged and keeps its identity,
 and a time-sliced request under the synchronous profile is denied with a typed
 profile mismatch, as is a synchronous request under the time-sliced profile.
 
-The pure contract around the binding lives in `src/wasm/component/slicing.rs`:
+The pure contract around the binding lives in `src/wasm_component/slicing.rs`:
 the slice ledger records the quantum boundaries and refuses to exceed the total
 budget, the pending turn publishes nothing before the callback completes and
 publishes exactly once, and the yielded continuation is re-enqueued as an
@@ -426,7 +426,7 @@ A quantum is a work-accounting bound, not elapsed CPU time or a latency
 guarantee. Yielded continuations do not prove fairness of the whole system, and
 time slicing adds no memory or authority isolation.
 
-Focused positive and negative tests live under `src/wasm/component/tests/`.
+Focused positive and negative tests live under `src/wasm_component/tests/`.
 Nickel rejection fixtures cover stale or incomplete cohorts, ambient WASI, and
 nondeterministic growth under
 `docs/wasm-component-runtime/fixtures/negative/`.

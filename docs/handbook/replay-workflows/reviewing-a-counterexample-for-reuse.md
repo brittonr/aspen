@@ -22,7 +22,7 @@ This review is source-backed, not runtime-verified. No command or test was execu
 - [ ] If the claim is multi-turn, does the producer materialize every required boundary rather than relying on the fixture parser's first-journal selection?
 - [ ] For partial manifest-backed inspection, is there actual range-read evidence, not merely the prefix receipt's `range-receipt-required` marker?
 
-The [fixture parser](../../../src/deterministic/replay/compare/journal.rs) and [summary API](../../../src/deterministic/replay/compare/summary.rs) define different scopes. An appended second journal is not proof that the fixture comparison consumed it. Likewise, the summary validator checks bounded shape and refs, not chronological completeness or contiguous event positions. Require producer evidence for ordering.
+The [fixture parser](../../../src/playback/journal.rs) and [summary API](../../../src/playback/summary.rs) define different scopes. An appended second journal is not proof that the fixture comparison consumed it. Likewise, the summary validator checks bounded shape and refs, not chronological completeness or contiguous event positions. Require producer evidence for ordering.
 
 ## 3. Is the divergence artifact really available?
 
@@ -31,7 +31,7 @@ The [fixture parser](../../../src/deterministic/replay/compare/journal.rs) and [
 - [ ] Does the quoted path come from the correct comparison direction and boundary order?
 - [ ] Are missing sides represented as `none`, without a fabricated content ref?
 
-The [core result](../../../src/deterministic/replay/compare/summary.rs) returns `first_divergence` separately. The [fixture shell](../../../src/cli/test/replayfixture/ops.rs) writes the receipt value, not that separate record. An explain receipt links the comparison and divergence refs but does not resolve the path. Withhold claims about an unavailable path payload; retain the input pair so an integration can recover and preserve the core result.
+The [core result](../../../src/playback/summary.rs) returns `first_divergence` separately. The [fixture shell](../../../src/cli/test/replayfixture/ops.rs) writes the receipt value, not that separate record. An explain receipt links the comparison and divergence refs but does not resolve the path. Withhold claims about an unavailable path payload; retain the input pair so an integration can recover and preserve the core result.
 
 ## 4. Does reuse preserve the intended identity?
 
@@ -40,7 +40,7 @@ The [core result](../../../src/deterministic/replay/compare/summary.rs) returns 
 - [ ] Does any freshness receipt bind that subject and evidence, rather than merely showing that an old record matches itself?
 - [ ] Has handler-profile equality been established separately when needed? The inspected comparison selector has no standalone profile-mismatch branch.
 
-**Required evidence:** a complete intended identity and the evidence identity, or a [freshness result](../../../src/deterministic/replay/evidence/freshness.rs) over those supplied values. A freshness pass means applicable evidence, not current admission, policy approval, release eligibility, or authority to execute.
+**Required evidence:** a complete intended identity and the evidence identity, or a [freshness result](../../../src/playback/freshness.rs) over those supplied values. A freshness pass means applicable evidence, not current admission, policy approval, release eligibility, or authority to execute.
 
 ## 5. Is effect integrity supported independently?
 
@@ -50,11 +50,11 @@ The [core result](../../../src/deterministic/replay/compare/summary.rs) returns 
 - [ ] Does the review avoid inferring exactly-once consumption or external delivery from sequence coverage?
 - [ ] Are live fallback and uncertain effect completion treated as stop conditions rather than reasons for unconditional retry?
 
-The [effect validator](../../../src/deterministic/replay/evidence/effectlog.rs) compares supplied observations. Its fixture helper synthesizes a matching entry/observation from journal refs; that is not independent instrumentation of arbitrary embedded logs. Record this limitation when reusing a fixture verify receipt.
+The [effect validator](../../../src/playback/effectlog.rs) compares supplied observations. Its fixture helper synthesizes a matching entry/observation from journal refs; that is not independent instrumentation of arbitrary embedded logs. Record this limitation when reusing a fixture verify receipt.
 
 ## 6. Worked acceptance decision
 
-Consider the checked-in `ChangedEffectResponse` case in the [comparison tests](../../../src/deterministic/replay/tests/multiturn.rs). A sound reusable example retains baseline and changed fixture values, identifies the built-in response change, and expects the first semantic divergence at `turns[0].effect-response-ref`. It describes a controlled single-turn comparison counterexample, not nondeterminism in a live clock adapter.
+Consider the checked-in `ChangedEffectResponse` case in the [comparison tests](../../../src/playback/tests/multiturn.rs). A sound reusable example retains baseline and changed fixture values, identifies the built-in response change, and expects the first semantic divergence at `turns[0].effect-response-ref`. It describes a controlled single-turn comparison counterexample, not nondeterminism in a live clock adapter.
 
 Accept it for that bounded regression purpose when inputs and path evidence are available. Do not accept a claim that `tamper` preserved an arbitrary supplied run: the shell parses the input and generates a selected built-in variant. Do not accept the same example as release evidence for an unrelated artifact without the separate subject/freshness checks. These decisions preserve useful evidence without upgrading its authority.
 
@@ -64,6 +64,6 @@ Accept it for that bounded regression purpose when inputs and path evidence are 
 - [Replay identity freshness contract](../../replay-identity-freshness.md)
 - [Multi-turn compare and explain contract](../../replay-multiturn-explain.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
-- [Fixture parser](../../../src/deterministic/replay/compare/journal.rs)
-- [First-divergence selection](../../../src/deterministic/replay/compare/explain.rs)
-- [Effect-log validation cases](../../../src/deterministic/replay/tests/freshness.rs)
+- [Fixture parser](../../../src/playback/journal.rs)
+- [First-divergence selection](../../../src/playback/explain.rs)
+- [Effect-log validation cases](../../../src/playback/tests/freshness.rs)

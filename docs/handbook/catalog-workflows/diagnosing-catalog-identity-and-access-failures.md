@@ -16,7 +16,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 ## Symptom: a full reference is accepted but viewing fails
 
-**Discriminating evidence:** [reference resolution](../../../crates/molten-catalog-upgrades-core/src/inventory/records/lookup.rs) accepts a well-formed, nonhidden full reference before proving its storage presence. The [view branch](../../../src/catalog/walk/render.rs) then tries the registry and, if supplied, a ledger. A format-valid reference therefore need not be locally available. When a ledger exists, registry-read failure enters the ledger fallback branch; the final error alone need not describe the original registry failure.
+**Discriminating evidence:** [reference resolution](../../../crates/molten-catalog-upgrades-core/src/inventory/records/lookup.rs) accepts a well-formed, nonhidden full reference before proving its storage presence. The [view branch](../../../src/inventory/walk/render.rs) then tries the registry and, if supplied, a ledger. A format-valid reference therefore need not be locally available. When a ledger exists, registry-read failure enters the ledger fallback branch; the final error alone need not describe the original registry failure.
 
 **Safe next action:** establish whether the expected object is a registry artifact, payload identity, ledger object, summary, or receipt. Confirm the root roles from the original acquisition record. A receipt's result reference is not the queried artifact's reference.
 
@@ -34,7 +34,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 **Discriminating evidence:** parsing happens before allow-list dispatch. A malformed request can return an error immediately. A parsed but unlisted tool produces a deny response. An allowed tool whose catalog operation errors also produces a deny response, carrying diagnostics. The [CLI handler](../../../src/cli/core/catalog/ops.rs) emits a successfully constructed call and returns success without converting its deny decision into a process error.
 
-**Worked failure case:** the [MCP negative fixture](../../../src/catalog/mcp_tests/trails.rs) asks for `catalog.install`. The tool is not allow-listed, and the fixture expects `deny` plus mutation-denial evidence. This is not a missing credential that should be repaired by adding an arbitrary capability reference. Installation belongs to a different admitted workflow.
+**Worked failure case:** the [MCP negative fixture](../../../src/inventory_api/mcp_tests/trails.rs) asks for `catalog.install`. The tool is not allow-listed, and the fixture expects `deny` plus mutation-denial evidence. This is not a missing credential that should be repaired by adding an arbitrary capability reference. Installation belongs to a different admitted workflow.
 
 **Safe next action:** classify parse failure, dispatch denial, or catalog failure using the response and request, not exit status alone. A chunk-store tool additionally needs a caller-supplied chunk root; it cannot infer one from request identity.
 
@@ -59,7 +59,7 @@ Preserve the original canonical artifact and report the exact producer/consumer 
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Catalog resolution](../../../src/catalog/walk/reach.rs) and [filtering](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs)
-- [Catalog view branches](../../../src/catalog/walk/render.rs)
-- [MCP dispatch](../../../src/catalog/mcp.rs) and [parsing](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs)
-- [MCP negative fixtures](../../../src/catalog/mcp_tests/trails.rs)
+- [Catalog resolution](../../../src/inventory/walk/reach.rs) and [filtering](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs)
+- [Catalog view branches](../../../src/inventory/walk/render.rs)
+- [MCP dispatch](../../../src/inventory_api/mod.rs) and [parsing](../../../crates/molten-catalog-upgrades-core/src/inventory/console/intake.rs)
+- [MCP negative fixtures](../../../src/inventory_api/mcp_tests/trails.rs)

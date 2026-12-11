@@ -85,7 +85,7 @@ An integrator supplies a native outcome containing an effect request reference b
 - [System-extension runtime](../../system-extension-runtime.md)
 - [Native host contract](../../native-system-extension-host.md)
 - [Fixture manifest fields](../../../src/system_extension/fixture/manifests.rs)
-- [Callback and effect model](../../../crates/molten-core/src/system_extension/callback/)
+- [Callback and effect model](../../../crates/molten-core/src/system_extension/)
 - [Native protocol fixture and tests](../../../src/system_extension/native_host/tests/mod.rs)
 - [Independent native producer](../../../src/bin/molten-native-extension-fixture.rs)
 - [Component profile template](../../wasm-component-runtime/profile-template.ncl)

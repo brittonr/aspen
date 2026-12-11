@@ -5,7 +5,6 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 #[doc(hidden)]
-#[path = "basalt.rs"]
 pub mod delegation;
 pub mod gates;
 pub mod records;

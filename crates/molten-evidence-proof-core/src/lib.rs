@@ -37,17 +37,14 @@ pub(crate) mod prelude {
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-#[path = "signed/mod.rs"]
 pub mod attestation;
 #[path = "traceability/mod.rs"]
 pub mod conformance;
-#[path = "error.rs"]
 pub mod denial;
 pub mod drift;
 pub mod hardening;
 #[path = "chain/mod.rs"]
 pub mod lineage;
-#[path = "provenance/mod.rs"]
 pub mod origin;
 mod packed;
 pub mod prooftrace;

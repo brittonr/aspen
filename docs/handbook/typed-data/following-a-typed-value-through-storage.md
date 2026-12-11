@@ -7,15 +7,15 @@ The [Handbook](../README.md) supplies adjacent workflows. For identity theory, u
 
 ## 1. Identify the fixture inputs
 
-Open the [roundtrip fixture](../../../src/typed/storage/tests/roundtrip.rs). It parses the concrete value `<profile "alice" 7>`, selects namespace `profiles` and key `alice`, and supplies no explicit schema reference. Producer, policy, and evidence references come from test helpers. `Admission::local_fixture("roundtrip")` creates fixture references; it does not obtain deployment authority.
+Open the [roundtrip fixture](../../../src/cells/tests/roundtrip.rs). It parses the concrete value `<profile "alice" 7>`, selects namespace `profiles` and key `alice`, and supplies no explicit schema reference. Producer, policy, and evidence references come from test helpers. `Admission::local_fixture("roundtrip")` creates fixture references; it does not obtain deployment authority.
 
 The observable input boundary is a `PutInput`, not a serialized Rust struct. Keep the original Preserves value, namespace/key, and provenance together when tracing an actual caller. Do not copy the fixture admission into an operational request and present it as authorization.
 
 ## 2. Follow schema selection before payload persistence
 
-The [put implementation](../../../src/typed/storage/ops/put.rs) creates directories, validates inputs and admission shape, rejects executable-authority markers, and computes an inferred schema. An explicit declared schema must equal that inferred reference or the put stores a denial receipt and returns an error.
+The [put implementation](../../../src/cells/put.rs) creates directories, validates inputs and admission shape, rejects executable-authority markers, and computes an inferred schema. An explicit declared schema must equal that inferred reference or the put stores a denial receipt and returns an error.
 
-The [inference helper](../../../src/typed/storage/core/receipts.rs) projects only the Preserves value class into `storage-schema-artifact-v1`. This example is a `record`. It does not infer a complete `profile` contract with a string name and integer age. An equal inferred schema therefore is not evidence that an application's field-level validation has happened.
+The [inference helper](../../../src/cells/receipts.rs) projects only the Preserves value class into `storage-schema-artifact-v1`. This example is a `record`. It does not infer a complete `profile` contract with a string name and integer age. An equal inferred schema therefore is not evidence that an application's field-level validation has happened.
 
 The useful checkpoint is the selected `schema_ref` and its inference mode. The fixture later checks `inferred-preserves-value-class`. If a consumer requires a richer schema, record that separate validation requirement rather than quietly attributing it to this inference step.
 
@@ -23,7 +23,7 @@ The useful checkpoint is the selected `schema_ref` and its inference mode. The f
 
 The put path computes canonical bytes and a canonical value hash. Canonical Preserves plus BLAKE3 defines this identity; Rust layout and any future archive layout do not.
 
-Payload selection compares canonical byte length with `INLINE_VALUE_LIMIT`, which is 4096 bytes. The short profile fixture follows the inline path. Larger values use a chunk-store object of kind `typed-storage-value`, represented by a manifest reference and length. The separate [large-value fixture](../../../src/typed/storage/tests/admission.rs) exercises that alternative and deliberately corrupts a chunk to require rejection; its corruption step is a test action, not an operator repair technique.
+Payload selection compares canonical byte length with `INLINE_VALUE_LIMIT`, which is 4096 bytes. The short profile fixture follows the inline path. Larger values use a chunk-store object of kind `typed-storage-value`, represented by a manifest reference and length. The separate [large-value fixture](../../../src/cells/tests/admission.rs) exercises that alternative and deliberately corrupts a chunk to require rejection; its corruption step is a test action, not an operator repair technique.
 
 The typed storage entry binds schema, value, payload description, revision, producer, and other references. Hashing that entry produces `storage_ref`. The value reference identifies the canonical value; the storage reference identifies this binding. Preserve both, since a schema rename can retain value identity while changing storage identity.
 
@@ -35,7 +35,7 @@ The backing database is `typed-storage.redb`; the chunk subtree is `chunks`. The
 
 ## 5. Trace the read and its independent checks
 
-The fixture calls `get_value` with the schema returned by put. The [get implementation](../../../src/typed/storage/ops/get.rs) loads the indexed binding, parses it, checks the expected schema, constructs effect evidence, reads the payload, parses canonical bytes, and compares the resulting value hash with the stored value reference.
+The fixture calls `get_value` with the schema returned by put. The [get implementation](../../../src/cells/get.rs) loads the indexed binding, parses it, checks the expected schema, constructs effect evidence, reads the payload, parses canonical bytes, and compares the resulting value hash with the stored value reference.
 
 Success returns the value and a get receipt. The fixture asserts value equality, storage-reference equality, the inferred identity mode, and the Redb handler profile. It also invokes `verify_ref` and lists receipts. These assertions describe intended observable boundaries, not measurements made during this documentation task.
 
@@ -51,7 +51,7 @@ No rkyv archive is created or admitted in this fixture. The [derived-cache contr
 - [Canonical architecture](../../architecture.md)
 - [Schema Identity and Evolution](../../technical/envelopes/schema-identity-and-evolution.md)
 - [rkyv derived-cache boundary](../../rkyv-derived-cache-boundary.md)
-- [Roundtrip and migration fixtures](../../../src/typed/storage/tests/roundtrip.rs)
-- [Typed put and transaction implementation](../../../src/typed/storage/ops/put.rs)
-- [Typed get checks](../../../src/typed/storage/ops/get.rs)
-- [Schema inference](../../../src/typed/storage/core/receipts.rs)
+- [Roundtrip and migration fixtures](../../../src/cells/tests/roundtrip.rs)
+- [Typed put and transaction implementation](../../../src/cells/put.rs)
+- [Typed get checks](../../../src/cells/get.rs)
+- [Schema inference](../../../src/cells/receipts.rs)
