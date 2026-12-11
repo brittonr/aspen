@@ -6,7 +6,7 @@ Schema identity binds an interpretation, but it does not authorize a migration. 
 
 A boundary value reference identifies the canonical Preserves value. A boundary schema reference identifies a canonical description of the expected representation. A typed-value reference binds a decoded value reference to a schema and family. The rail implements these as distinct computations rather than treating a schema's human-readable name as enough context.
 
-`boundary_schema_artifact_value` constructs `preserves-boundary-schema-artifact-v1` with family, version, Preserves schema specification version, record label, schema identifier, arity, and field contracts. `boundary_schema_ref` canonically hashes that artifact. `validate_boundary_claimed_schema_ref` compares a supplied, syntactically checked reference with the computed one and rejects a stale or different reference. See the [schema artifact implementation](../../../src/preserves/parts/rail/p005/body.rs).
+`boundary_schema_artifact_value` constructs `preserves-boundary-schema-artifact-v1` with family, version, Preserves schema specification version, record label, schema identifier, arity, and field contracts. `boundary_schema_ref` canonically hashes that artifact. `validate_boundary_claimed_schema_ref` compares a supplied, syntactically checked reference with the computed one and rejects a stale or different reference. See the [schema artifact implementation](../../../crates/molten-preserves-shell/src/schemas.rs).
 
 This mechanism makes the schema description itself identity-bearing. A change to a field contract is not hidden behind an unchanged display label: it changes the value that feeds schema-reference calculation. That statement concerns the explicit artifact projection, not arbitrary comments, Rust names, or unprojected implementation details.
 
@@ -16,7 +16,7 @@ The same source computes a typed-value reference from `preserves-boundary-typed-
 
 `validate_boundary_schema` expects the selected record label with exactly the specified arity, then validates fields against their contracts. It computes a value reference and schema reference and reports `pass` only after those checks succeed. An unknown extra field is not silently tolerated by this record-shape check.
 
-Consequently, “the producer added a field” does not automatically mean an older consumer can accept it. Compatibility must be established under the relevant selected schema and migration contract. The helper does not search a registry for a compatible interpretation, run a migration, or approve an upgrade. The existing [boundary tests](../../../src/preserves/parts/rail/tests/m000/p001/body.rs) include wrong labels, missing fields, extra fields, wrong schema identifiers, and stale schema references.
+Consequently, “the producer added a field” does not automatically mean an older consumer can accept it. Compatibility must be established under the relevant selected schema and migration contract. The helper does not search a registry for a compatible interpretation, run a migration, or approve an upgrade. The existing [boundary tests](../../../crates/molten-preserves-shell/src/tests/boundary.rs) include wrong labels, missing fields, extra fields, wrong schema identifiers, and stale schema references.
 
 Canonical decoding alone remains insufficient. It establishes a byte representation, while a schema check establishes conformity to one selected representation contract. Neither decides whether changing an application's durable meaning is acceptable.
 
@@ -45,6 +45,6 @@ The cited tests were inspected, not executed for this documentation task. Their 
 - [Schema identity core pilot and non-claims](../../schema-identity-core-pilot.md)
 - [Canonical architecture](../../architecture.md#core-envelope-spine)
 - [Nominal authority boundaries](../../nominal-authority-references.md)
-- [Schema artifacts, validators, and typed-value references](../../../src/preserves/parts/rail/p005/body.rs)
-- [Boundary schema negative cases](../../../src/preserves/parts/rail/tests/m000/p001/body.rs)
+- [Schema artifacts, validators, and typed-value references](../../../crates/molten-preserves-shell/src/schemas.rs)
+- [Boundary schema negative cases](../../../crates/molten-preserves-shell/src/tests/boundary.rs)
 - [Nominal graph pilot and owner-separation test](../../../src/schema_identity_core_pilot.rs)

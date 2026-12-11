@@ -7,8 +7,8 @@ const CONTEXT: &str = "gate";
 const MAX_ARITY: usize = 3;
 const MAX_BOUND: usize = 4;
 
-type Built = super::builder_parity::Built;
-type Failure = crate::failures::Failure;
+type Built = super::buildparity::Built;
+type Failure = crate::MoltenError;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type ViewError = molten_preserves_core::view::ViewError;
 
@@ -83,11 +83,11 @@ fn check_set_readers(built: &Built, maximum: u64) {
 // r[verify molten.preserves_rail_toolkit.check_sets]
 #[hegel::test(test_cases = 300)]
 fn hegel_rail_parsers_and_kernel_views_agree(tc: hegel::TestCase) {
-    let built = super::builder_parity::draw_built(&tc);
-    let labels = super::builder_parity::LABELS;
-    let label = labels[super::builder_parity::draw_index(&tc, labels.len() - 1)];
-    let arity = u64::try_from(super::builder_parity::draw_index(&tc, MAX_ARITY)).expect("small arity");
-    let maximum = u64::try_from(super::builder_parity::draw_index(&tc, MAX_BOUND)).expect("small bound");
+    let built = super::buildparity::draw_built(&tc);
+    let labels = super::buildparity::LABELS;
+    let label = labels[super::buildparity::draw_index(&tc, labels.len() - 1)];
+    let arity = u64::try_from(super::buildparity::draw_index(&tc, MAX_ARITY)).expect("small arity");
+    let maximum = u64::try_from(super::buildparity::draw_index(&tc, MAX_BOUND)).expect("small bound");
     check_record_readers(&built, label, arity);
     check_field_readers(&built, maximum);
     check_set_readers(&built, maximum);

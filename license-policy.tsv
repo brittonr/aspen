@@ -14,6 +14,7 @@ package	crates/molten-fastpath-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-job-dag-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-node-host/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-preserves-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-preserves-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-protocol-session-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-raft-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-release-policy/Cargo.toml	AGPL-3.0-or-later

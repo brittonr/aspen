@@ -3,12 +3,12 @@
 
 /// The shell diagnostic for a string the kernel rejected as a content reference: the kernel's
 /// reason followed by the rejected text.
-pub(super) fn ref_failure(value: &str, error: molten_preserves_core::identity::RefError) -> super::MoltenError {
+pub(crate) fn ref_failure(value: &str, error: molten_preserves_core::identity::RefError) -> super::MoltenError {
     super::MoltenError::invalid_harness(format!("{error}, got {value}"))
 }
 
 /// Why a value is not `<none>` or `<some "blake3:...">`.
-pub(super) enum OptionalRefIssue {
+pub(crate) enum OptionalRefIssue {
     Shape,
     NotString,
     /// The `<some ...>` string is not a canonical reference.
@@ -21,7 +21,7 @@ pub(super) enum OptionalRefIssue {
 
 /// Decodes the single canonical optional-reference encoding with the kernel rule.
 // r[impl molten.runtime_spine.canonical_preserves_identity_and_embedded_scan]
-pub(super) fn decode_optional_ref(value: &super::IoValue) -> Result<Option<super::ContentRef>, OptionalRefIssue> {
+pub(crate) fn decode_optional_ref(value: &super::IoValue) -> Result<Option<super::ContentRef>, OptionalRefIssue> {
     let packed = super::value_bridge::packed_from_iovalue(value).map_err(OptionalRefIssue::Conversion)?;
     match molten_preserves_core::identity::decode_optional_ref(&packed) {
         Ok(reference) => Ok(reference.map(super::ContentRef::from)),

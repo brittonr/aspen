@@ -38,7 +38,7 @@
       "implementation_path": "src/ledger/parts/mod/p001/body.rs",
       "requirement_id": "molten.runtime_spine.canonical_content_refs.filename_readback",
       "source_area": "runtime_spine",
-      "verification_path": "src/preserves/parts/rail/tests/m000/p002/body.rs"
+      "verification_path": "crates/molten-preserves-shell/src/tests/toolkit.rs"
     },
     {
       "evidence_scope": "local reads require materialization and recompute canonical identity before returning content",
@@ -56,7 +56,7 @@
     },
     {
       "evidence_scope": "malformed, wrong-length, unsupported-algorithm, missing-materialization, and tampered-byte paths fail closed",
-      "implementation_path": "src/preserves/parts/rail/p001/body.rs",
+      "implementation_path": "crates/molten-preserves-shell/src/encoding.rs",
       "requirement_id": "molten.runtime_spine.canonical_content_refs.negative_tests",
       "source_area": "runtime_spine",
       "verification_path": "src/ledger/parts/mod/tests/m000/p000/body.rs"
@@ -87,14 +87,14 @@
       "implementation_path": "src/octet/parts/gate/p009/body.rs",
       "requirement_id": "molten.runtime_spine.canonical_content_refs.scoped_aliases",
       "source_area": "runtime_spine",
-      "verification_path": "src/preserves/parts/rail/tests/m000/p002/body.rs"
+      "verification_path": "crates/molten-preserves-shell/src/tests/toolkit.rs"
     },
     {
       "evidence_scope": "the shared ContentRef parser accepts only blake3 followed by sixty-four lowercase hexadecimal characters",
-      "implementation_path": "src/preserves/parts/rail/p001/body.rs",
+      "implementation_path": "crates/molten-preserves-shell/src/encoding.rs",
       "requirement_id": "molten.runtime_spine.canonical_content_refs.shape",
       "source_area": "runtime_spine",
-      "verification_path": "src/preserves/parts/rail/tests/m000/p002/body.rs"
+      "verification_path": "crates/molten-preserves-shell/src/tests/toolkit.rs"
     }
   ],
   "runtime_spine_after": 396,

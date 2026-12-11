@@ -19,8 +19,7 @@ pub mod capability_qualification;
 pub mod cells;
 pub mod cluster;
 pub mod cluster_harness;
-#[path = "preserves/rail.rs"]
-pub mod codec;
+pub use molten_preserves_shell as codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
 pub mod compute_capacity;

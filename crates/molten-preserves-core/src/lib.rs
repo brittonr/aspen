@@ -18,7 +18,8 @@
 //! - `bounded`: deny-before-mutate collection growth and checked count conversions;
 //! - `fault`: the typed, class-preserving error convention every kernel on this crate follows.
 //!
-//! Text syntax and `preserves::IOValue` interop stay in the `molten` shell (`src/preserves/`).
+//! Text syntax and `preserves::IOValue` interop stay in the `molten-preserves-shell` crate
+//! (`crates/molten-preserves-shell/`).
 // r[impl molten.runtime_spine.no_std_preserves_packed_kernel]
 // r[impl molten.project.molten_preserves_core_no_std_gate]
 

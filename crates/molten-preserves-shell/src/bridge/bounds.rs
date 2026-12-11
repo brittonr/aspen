@@ -11,7 +11,7 @@ pub const MAX_VALUE_TOKENS: u64 = molten_preserves_core::bounds::MAX_VALUE_TOKEN
 
 /// Check one complete packed value without allocating its decoded tree.
 /// Callers separately bound input bytes and enforce canonical encoding.
-pub fn preflight(bytes: &[u8], maximum_tokens: u64) -> crate::failures::Result<()> {
+pub fn preflight(bytes: &[u8], maximum_tokens: u64) -> crate::Result<()> {
     molten_preserves_core::bounds::preflight(bytes, maximum_tokens)
-        .map_err(|denied| crate::failures::Failure::invalid_harness(denied.to_string()))
+        .map_err(|denied| crate::MoltenError::invalid_harness(denied.to_string()))
 }

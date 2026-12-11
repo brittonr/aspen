@@ -21,6 +21,15 @@ let
           features = (old.features or [ ]) ++ [ "test-seams" ];
         })
       );
+      isPreservesShell = dependency: dependency.crateName == "molten-preserves-shell";
+      preservesShellWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-preserves-shell".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-preserves-shell must depend on molten-node-host";
+            map (dependency: if isNodeHost dependency then nodeHostWithSeams else dependency) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -32,17 +41,22 @@ let
       (workspace.test.workspaceMembers."molten".build).override (old: {
         buildTests = true;
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
-        # molten is the only reverse dependency of molten-node-host and of molten-fastpath-core, so
-        # no second copy of either is linked.
+        # molten and molten-preserves-shell are the only reverse dependencies of molten-node-host,
+        # and molten is the only reverse dependency of molten-fastpath-core, so no second copy of
+        # either is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
+          assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+            "molten root tests must depend on molten-preserves-shell";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
             dependency:
             if isNodeHost dependency then
               nodeHostWithSeams
+            else if isPreservesShell dependency then
+              preservesShellWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

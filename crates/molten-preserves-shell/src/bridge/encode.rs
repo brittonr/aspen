@@ -125,7 +125,7 @@ impl preserves::Writer for KernelWriter {
 }
 
 /// Canonical packed bytes of `value`, written by the kernel encoder from the value's own walk.
-pub(super) fn encode_iovalue(value: &super::IoValue) -> super::Result<Vec<u8>> {
+pub(crate) fn encode_iovalue(value: &super::IoValue) -> super::Result<Vec<u8>> {
     let mut writer = KernelWriter(molten_preserves_core::incremental::CanonicalWriter::new());
     value
         .write(&mut writer, &mut preserves::IOValueDomainEncode)

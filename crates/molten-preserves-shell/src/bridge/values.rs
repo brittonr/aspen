@@ -67,7 +67,7 @@ impl<S, T> Assembly<S, T> {
 }
 
 /// The canonical model of `value`, without annotations.
-pub(super) fn packed_from_iovalue(value: &super::IoValue) -> super::Result<Packed> {
+pub(crate) fn packed_from_iovalue(value: &super::IoValue) -> super::Result<Packed> {
     let mut assembly = Assembly::new(value.clone());
     while let Some(step) = assembly.steps.pop() {
         match step {
@@ -153,7 +153,7 @@ fn pairs<T>(mut items: impl Iterator<Item = T>) -> impl Iterator<Item = (T, T)> 
 }
 
 /// The `IOValue` of a canonical model value.
-pub(super) fn iovalue_from_packed(value: &Packed) -> super::Result<super::IoValue> {
+pub(crate) fn iovalue_from_packed(value: &Packed) -> super::Result<super::IoValue> {
     let mut assembly = Assembly::new(value);
     while let Some(step) = assembly.steps.pop() {
         match step {

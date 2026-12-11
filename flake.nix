@@ -781,6 +781,7 @@
           "molten-job-dag-core"
           "molten-node-host"
           "molten-preserves-core"
+          "molten-preserves-shell"
           "molten-protocol-session-core"
           "molten-release-policy"
           "molten-raft-core"
@@ -956,6 +957,7 @@
         moltenPkg = ws.workspaceMembers."molten-cli".build;
         moltenNodeHostPkg = ws.workspaceMembers."molten-node-host".build;
         moltenExecutableExtentPkg = ws.workspaceMembers."molten-executable-extent".build;
+        moltenPreservesShellPkg = ws.workspaceMembers."molten-preserves-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1269,6 +1271,7 @@
           onixos-molten-readiness-verifier = moltenReadinessVerifier;
           molten-node-host = moltenNodeHostPkg;
           molten-executable-extent = moltenExecutableExtentPkg;
+          molten-preserves-shell = moltenPreservesShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

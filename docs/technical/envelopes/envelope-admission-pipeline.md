@@ -14,7 +14,7 @@ Construction-path qualification, resolved by change `fix-authority-bypasses-and-
 
 For packed input, the shared rail supplies `strict_canonical_decode`: parse, re-encode, compare bytes. `validate_boundary_bytes` uses strict decoding and then validates the value against a supplied `BoundarySchemaSpec`. These are generic boundary facilities; their existence does not establish that `Envelope::from_dto`, a textual DTO conversion, invokes them.
 
-The schema report also has a subtle result convention. A noncanonical input produces an error. A canonical input with a schema mismatch can produce an `Ok(BoundaryReport)` whose `decision` is `deny` and whose diagnostics explain the mismatch. A caller that checks only whether the function returned `Ok` would confuse report construction with admission. The [schema-validation implementation](../../../src/preserves/parts/rail/p005/body.rs) makes this distinction explicit.
+The schema report also has a subtle result convention. A noncanonical input produces an error. A canonical input with a schema mismatch can produce an `Ok(BoundaryReport)` whose `decision` is `deny` and whose diagnostics explain the mismatch. A caller that checks only whether the function returned `Ok` would confuse report construction with admission. The [schema-validation implementation](../../../crates/molten-preserves-shell/src/schemas.rs) makes this distinction explicit.
 
 ## Remote identity is not capability approval
 
@@ -47,4 +47,4 @@ This is a reasoning decomposition, not a newly mandated orchestration API. It do
 - [Envelope construction and validation](../../../src/engine/envelope/mod.rs)
 - [Remote envelope and blob identity checks](../../../src/engine/bridge/mod.rs)
 - [Runtime grant and policy evaluation](../../../src/engine/admission/mod.rs)
-- [Boundary codec reports](../../../src/preserves/parts/rail/p005/body.rs)
+- [Boundary codec reports](../../../crates/molten-preserves-shell/src/schemas.rs)

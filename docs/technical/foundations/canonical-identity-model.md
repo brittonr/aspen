@@ -6,7 +6,7 @@ Molten's identity boundary turns a semantic value into stable canonical bytes an
 
 The [architecture](../../architecture.md#core-envelope-spine) specifies canonical Preserves bytes with BLAKE3 identity. Preserves records carry boundary values such as envelopes, policy decisions, receipts, and identity-bearing durable records. Rust structures remain in-memory inputs and outputs; their field layout and debug formatting are not canonical definitions.
 
-Conceptually, identification follows `value -> canonical Preserves bytes -> BLAKE3 reference`. This is an explanatory composition, not a new API. The actual `canonical_bytes` helper calls `preserves::write_iovalue_packed(value, false)`. `canonical_hash` invokes that helper and passes its result to `content_ref_from_bytes`, which hashes the bytes with BLAKE3 and formats the reference. The [byte encoder](../../../src/preserves/parts/rail/p001/body.rs) and [hash helpers](../../../src/preserves/parts/rail/p003/body.rs) therefore distinguish canonical-value hashing from hashing an arbitrary byte buffer.
+Conceptually, identification follows `value -> canonical Preserves bytes -> BLAKE3 reference`. This is an explanatory composition, not a new API. The actual `canonical_bytes` helper calls `preserves::write_iovalue_packed(value, false)`. `canonical_hash` invokes that helper and passes its result to `content_ref_from_bytes`, which hashes the bytes with BLAKE3 and formats the reference. The [byte encoder](../../../crates/molten-preserves-shell/src/encoding.rs) and [hash helpers](../../../crates/molten-preserves-shell/src/builders.rs) therefore distinguish canonical-value hashing from hashing an arbitrary byte buffer.
 
 That distinction is important: `content_ref_from_bytes` is not itself a canonicality checker. A digest can identify arbitrary bytes perfectly well without making those bytes an accepted canonical envelope. Callers need the appropriate boundary operation rather than treating every BLAKE3-shaped string as equivalent evidence.
 
@@ -47,6 +47,6 @@ Content addressing does not prove provenance, authorization, durability, availab
 - [Architecture: canonical envelope spine](../../architecture.md)
 - [Fabric canonical identity boundary](../../distributed-system-fabric.md)
 - [Modularity: domain codec façade](../../modularity-boundaries.md)
-- [Reference parsing and strict canonical decoding](../../../src/preserves/parts/rail/p001/body.rs)
-- [Canonical hashing and expected-ref checks](../../../src/preserves/parts/rail/p003/body.rs)
+- [Reference parsing and strict canonical decoding](../../../crates/molten-preserves-shell/src/encoding.rs)
+- [Canonical hashing and expected-ref checks](../../../crates/molten-preserves-shell/src/builders.rs)
 - [Pure domain codec and tests](../../../crates/molten-core/src/codec.rs)

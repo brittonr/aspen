@@ -81,7 +81,7 @@ fn shell_result(
 }
 
 /// The first token in preorder that `predicate` selects, within the shell's scope and limits.
-pub(super) fn find_match<F>(
+pub(crate) fn find_match<F>(
     value: &super::IoValue,
     scope: super::StructuralInspectionScope,
     limits: super::StructuralInspectionLimits,
@@ -105,12 +105,12 @@ where
 }
 
 /// The first record label or symbol in `names`, under the kernel's default limits.
-pub(super) fn find_named(value: &super::IoValue, names: &[&str]) -> super::Result<Option<super::StructuralMatch>> {
+pub(crate) fn find_named(value: &super::IoValue, names: &[&str]) -> super::Result<Option<super::StructuralMatch>> {
     shell_result(molten_preserves_core::inspect::catalog::find_named(IoNode(value.clone()), names))
 }
 
 /// The first string equal to `target`, under the kernel's default limits.
-pub(super) fn find_content_ref(
+pub(crate) fn find_content_ref(
     value: &super::IoValue,
     target: &super::ContentRef,
 ) -> super::Result<Option<super::StructuralMatch>> {

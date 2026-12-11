@@ -4524,6 +4524,7 @@ dependencies = [
  "molten-job-dag-core",
  "molten-node-host",
  "molten-preserves-core",
+ "molten-preserves-shell",
  "molten-protocol-session-core",
  "molten-raft-core",
  "molten-reliability-model-core",
@@ -4537,7 +4538,6 @@ dependencies = [
  "n0-future",
  "nickel-eval",
  "nickel-lang",
- "num-bigint",
  "preserves",
  "preserves-schema",
  "quint-connect",
@@ -4735,6 +4735,21 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "hegeltest",
+]
+
+[[package]]
+name = "molten-preserves-shell"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "hegeltest",
+ "molten-node-host",
+ "molten-preserves-core",
+ "num-bigint",
+ "preserves",
+ "preserves-schema",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

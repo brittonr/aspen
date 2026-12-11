@@ -14,7 +14,7 @@ The [architecture](../../architecture.md#core-envelope-spine) recommends Preserv
 
 ## Syntax, integrity, and availability
 
-`ContentRef::parse` accepts the `blake3:` prefix followed by exactly 64 lowercase hexadecimal characters. That constructor verifies syntax; it does not contact a store or verify an object. The [reference implementation](../../../src/preserves/parts/rail/p001/body.rs) makes this a deterministic local operation.
+`ContentRef::parse` accepts the `blake3:` prefix followed by exactly 64 lowercase hexadecimal characters. That constructor verifies syntax; it does not contact a store or verify an object. The [reference implementation](../../../crates/molten-preserves-shell/src/encoding.rs) makes this a deterministic local operation.
 
 `verify_blob_reference` adds a different check: given already available bytes and a declared reference, it calculates their content reference and compares the result. Success returns `BlobReferenceRecord` with the verified reference and byte length. It does not fetch the bytes, establish their retention period, or authorize a consumer to read them. These mechanics appear in the [runtime bridge](../../../src/engine/bridge/mod.rs).
 
@@ -49,6 +49,6 @@ Content addressing establishes identity relationships, not confidentiality, publ
 - [Architecture: inline bodies, content references, and playback](../../architecture.md#core-envelope-spine)
 - [Nominal reference non-claims](../../nominal-authority-references.md#non-claims)
 - [Envelope and boundary projection](../../../src/engine/envelope/mod.rs)
-- [Content-reference grammar](../../../src/preserves/parts/rail/p001/body.rs)
-- [Canonical-value hash helpers](../../../src/preserves/parts/rail/p003/body.rs)
+- [Content-reference grammar](../../../crates/molten-preserves-shell/src/encoding.rs)
+- [Canonical-value hash helpers](../../../crates/molten-preserves-shell/src/builders.rs)
 - [Blob verification and bridge tests](../../../src/engine/bridge/mod.rs)

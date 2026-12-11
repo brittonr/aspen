@@ -8,7 +8,7 @@ The stable object is the explicitly constructed Preserves value. For runtime env
 
 This distinction permits an internal refactor without necessarily changing wire identity. Conversely, changing a projected field can change identity even if the Rust type remains unchanged. “Same type” and “same boundary value” answer different questions. A DTO's JSON representation is likewise not the envelope's canonical representation: the DTO carries textual subject and body values that are parsed before constructing the envelope.
 
-The shared rail's `canonical_bytes` calls `preserves::write_iovalue_packed(value, false)`. `canonical_hash` hashes those bytes through the content-reference helper. Thus the useful reasoning chain is explicit value construction, canonical packed encoding, then BLAKE3 reference—not arbitrary serialization followed by a hash. The [encoding implementation](../../../src/preserves/parts/rail/p001/body.rs) and [hash helpers](../../../src/preserves/parts/rail/p003/body.rs) are the concrete boundary.
+The shared rail's `canonical_bytes` calls `preserves::write_iovalue_packed(value, false)`. `canonical_hash` hashes those bytes through the content-reference helper. Thus the useful reasoning chain is explicit value construction, canonical packed encoding, then BLAKE3 reference—not arbitrary serialization followed by a hash. The [encoding implementation](../../../crates/molten-preserves-shell/src/encoding.rs) and [hash helpers](../../../crates/molten-preserves-shell/src/builders.rs) are the concrete boundary.
 
 ## Strict decoding preserves the byte-level claim
 
@@ -29,11 +29,11 @@ Consider an illustrative receiver expecting a canonical packed representation of
 
 Now consider a different attack: an envelope is changed and freshly encoded canonically, while its old declared reference is retained. Canonicality alone cannot reject a different well-formed value. The expected-reference comparison supplies the missing condition. These are different failures and deserve different review questions: “Were these bytes canonical?” versus “Were these the expected bytes?”
 
-The existing [strict-decode tests](../../../src/preserves/parts/rail/tests/m000/p000/body.rs) cover canonical acceptance, annotated input, trailing bytes, truncation, and tampering against an expected reference. They are source evidence for those cases, not a claim that this documentation change executed them.
+The existing [strict-decode tests](../../../crates/molten-preserves-shell/src/tests/core.rs) cover canonical acceptance, annotated input, trailing bytes, truncation, and tampering against an expected reference. They are source evidence for those cases, not a claim that this documentation change executed them.
 
 ## One logical value, one representation
 
-Canonical bytes only give one identity per logical value when the projection itself admits one shape. The rail therefore decodes an `Option<ContentRef>` only as `<none>` or `<some "blake3:...">`; a bare `"blake3:..."` string is rejected rather than read as a second encoding of `Some` (see [`optional_content_ref`](../../../src/preserves/parts/rail/p003/body.rs) and the `OptionalRefRecord` boundary check). Digest validators across `molten-core` and the actor ports accept lowercase hex only, matching `ContentRef::parse`, so an uppercase spelling of the same digest is a malformed reference rather than an alias.
+Canonical bytes only give one identity per logical value when the projection itself admits one shape. The rail therefore decodes an `Option<ContentRef>` only as `<none>` or `<some "blake3:...">`; a bare `"blake3:..."` string is rejected rather than read as a second encoding of `Some` (see [`optional_content_ref`](../../../crates/molten-preserves-shell/src/builders.rs) and the `OptionalRefRecord` boundary check). Digest validators across `molten-core` and the actor ports accept lowercase hex only, matching `ContentRef::parse`, so an uppercase spelling of the same digest is a malformed reference rather than an alias.
 
 Identity and receipt material is always an explicit Preserves projection. Foreign DTOs, such as the ChaosControl descriptor and the VM Cohort plan, are projected field by field into records (`chaoscontrol.rs`, `vm/helpers.rs`): every struct is destructured without `..` and every enum is matched without a wildcard, so an upstream field or variant change fails to compile instead of silently changing or escaping an identity, and every collection is an ordered sequence in its declared order. Neither JSON nor generic serde output is identity material. Issue lists in receipts carry closed kebab-case codes (`CaptureIssue::code`, `ClosureIssue::code`, `WorldHeadIssue::code`, with bounds named by the closed `WorldHeadBound` set) rather than Rust `Debug` text or Rust field names, so a derive or field rename cannot silently change a receipt reference.
 
@@ -56,6 +56,6 @@ Canonical identity is not authorization, a signature, a retention guarantee, or 
 - [Architecture and envelope spine](../../architecture.md#core-envelope-spine)
 - [Nominal reference boundary and non-claims](../../nominal-authority-references.md)
 - [Runtime envelope projection](../../../src/engine/envelope/mod.rs)
-- [Canonical encoding and strict decoding](../../../src/preserves/parts/rail/p001/body.rs)
-- [Expected-reference checks and hashing](../../../src/preserves/parts/rail/p003/body.rs)
-- [Strict-decode regression cases](../../../src/preserves/parts/rail/tests/m000/p000/body.rs)
+- [Canonical encoding and strict decoding](../../../crates/molten-preserves-shell/src/encoding.rs)
+- [Expected-reference checks and hashing](../../../crates/molten-preserves-shell/src/builders.rs)
+- [Strict-decode regression cases](../../../crates/molten-preserves-shell/src/tests/core.rs)
