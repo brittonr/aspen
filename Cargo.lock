@@ -4506,9 +4506,6 @@ dependencies = [
  "hegeltest",
  "hex",
  "hmac",
- "http-body-util",
- "hyper",
- "hyper-util",
  "iroh",
  "iroh-blobs",
  "iroh-gossip",
@@ -4535,6 +4532,7 @@ dependencies = [
  "molten-runtime-admission-core",
  "molten-service-fsm-core",
  "molten-vault-core",
+ "molten-vault-shell",
  "molten-wasm-policy-core",
  "n0-future",
  "nickel-eval",
@@ -4814,6 +4812,27 @@ dependencies = [
  "blake3",
  "serde",
  "serde_json",
+ "zeroize",
+]
+
+[[package]]
+name = "molten-vault-shell"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "clap 4.6.1",
+ "getrandom 0.3.4",
+ "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "iroh",
+ "molten-vault-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
  "zeroize",
 ]
 

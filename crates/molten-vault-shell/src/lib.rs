@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Native Aspen Vault Authority runtime: durable envelope-encrypted catalog store, wire-compatible
 //! HTTP `/v1/secrets/*` server & client (`hyper`), and direct-LAN Iroh ALPN `/onix/secrets/1`.
 //!
@@ -9,6 +10,7 @@
 //! - On Iroh ALPN `/onix/secrets/1`, peer Ed25519 `EndpointId` is verified against the configured
 //!   peer map; any machine-identity mismatch fails closed with `403 secret_machine_spoof`.
 
+pub mod cli;
 pub mod client;
 pub mod http;
 pub mod iroh;

@@ -30,8 +30,8 @@ impl VaultIrohServer {
     pub async fn bind(
         bind_addr: Option<std::net::SocketAddr>,
         secret_key: ::iroh::SecretKey,
-        peer_map: std::sync::Arc<crate::vault_authority::VaultPeerMap>,
-        service: crate::vault_authority::VaultAuthorityService,
+        peer_map: std::sync::Arc<crate::VaultPeerMap>,
+        service: crate::VaultAuthorityService,
     ) -> core::result::Result<Self, String> {
         let mut builder = ::iroh::Endpoint::builder(::iroh::endpoint::presets::Minimal)
             .relay_mode(::iroh::RelayMode::Disabled)
@@ -176,7 +176,7 @@ impl VaultIrohClient {
 /// # Errors
 /// Returns a diagnostic if the file is missing, a symlink, oversized, or malformed.
 pub fn load_iroh_secret_key(path: &std::path::Path) -> core::result::Result<::iroh::SecretKey, String> {
-    let mut raw = crate::vault_authority::persist::read_bounded_regular_file(path, MAX_IROH_KEY_FILE_BYTES)
+    let mut raw = crate::persist::read_bounded_regular_file(path, MAX_IROH_KEY_FILE_BYTES)
         .map_err(|err| format!("cannot read vault Iroh key file: {err}"))?;
     let parsed = parse_secret_key_bytes(&raw);
     zeroize::Zeroize::zeroize(&mut raw);
@@ -206,8 +206,8 @@ fn parse_secret_key_bytes(raw: &[u8]) -> core::result::Result<[u8; 32], String> 
 
 async fn handle_incoming_connection(
     incoming: ::iroh::endpoint::Incoming,
-    peer_map: std::sync::Arc<crate::vault_authority::VaultPeerMap>,
-    service: crate::vault_authority::VaultAuthorityService,
+    peer_map: std::sync::Arc<crate::VaultPeerMap>,
+    service: crate::VaultAuthorityService,
 ) {
     let Ok(conn) = incoming.await else {
         return;
@@ -223,7 +223,7 @@ async fn handle_incoming_connection(
             "unknown-iroh-peer",
             None,
             "unknown_iroh_endpoint_id",
-            crate::vault_authority::now_unix_ms(),
+            crate::now_unix_ms(),
         );
         conn.close(1_u32.into(), b"unauthorized peer");
         return;
@@ -238,7 +238,7 @@ async fn handle_incoming_connection(
 async fn handle_fetch_stream(
     mut send: ::iroh::endpoint::SendStream,
     mut recv: ::iroh::endpoint::RecvStream,
-    service: crate::vault_authority::VaultAuthorityService,
+    service: crate::VaultAuthorityService,
     verified_machine: &str,
     stream_timeout: std::time::Duration,
 ) {
@@ -255,7 +255,7 @@ async fn handle_fetch_stream(
         }
     };
 
-    let response = service.handle_fetch(&raw_request, Some(verified_machine), crate::vault_authority::now_unix_ms());
+    let response = service.handle_fetch(&raw_request, Some(verified_machine), crate::now_unix_ms());
     let mut body = response.body;
     if let Some(obj) = body.as_object_mut() {
         obj.insert(String::from("status"), serde_json::json!(response.status));

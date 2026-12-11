@@ -22,6 +22,7 @@ package	crates/molten-retention-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-runtime-admission-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-service-fsm-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-vault-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-vault-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-wasm-policy-core/Cargo.toml	AGPL-3.0-or-later
 artifact	LICENSE	GNU AFFERO GENERAL PUBLIC LICENSE
 artifact	THIRD_PARTY_LICENSES/Apache-2.0.txt	Apache License

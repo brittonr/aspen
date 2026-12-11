@@ -26,17 +26,13 @@ fn scan_dir_for_substring(dir: &std::path::Path, needle: &[u8]) -> bool {
 async fn spawn_http_vault(
     state_dir: &std::path::Path,
     kek_file: &std::path::Path,
-) -> (
-    crate::vault_authority::VaultHttpServer,
-    crate::vault_authority::VaultHttpClient,
-    std::sync::Arc<crate::vault_authority::VaultStore>,
-) {
-    let store = std::sync::Arc::new(crate::vault_authority::VaultStore::open(state_dir, kek_file).expect("open store"));
-    let service = crate::vault_authority::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+) -> (crate::VaultHttpServer, crate::VaultHttpClient, std::sync::Arc<crate::VaultStore>) {
+    let store = std::sync::Arc::new(crate::VaultStore::open(state_dir, kek_file).expect("open store"));
+    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
     let addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback addr");
-    let server = crate::vault_authority::VaultHttpServer::bind(addr, service).await.expect("bind http");
+    let server = crate::VaultHttpServer::bind(addr, service).await.expect("bind http");
     let url = format!("http://{}", server.local_addr());
-    let client = crate::vault_authority::VaultHttpClient::new(&url).expect("client");
+    let client = crate::VaultHttpClient::new(&url).expect("client");
     (server, client, store)
 }
 
@@ -276,7 +272,7 @@ async fn http_capability_token_and_deny_unknown_fields() {
             machine: String::from("aspen1"),
             unit: String::from("redis.service"),
             secret_id,
-            expires_ms: crate::vault_authority::now_unix_ms().saturating_add(60_000),
+            expires_ms: crate::now_unix_ms().saturating_add(60_000),
         })
         .expect("issue cap");
 
@@ -332,8 +328,8 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let state_dir = dir.path().join("state");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x3b; 32]);
-    let store = std::sync::Arc::new(crate::vault_authority::VaultStore::open_with_kek(&state_dir, kek).expect("store"));
-    let service = crate::vault_authority::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+    let store = std::sync::Arc::new(crate::VaultStore::open_with_kek(&state_dir, kek).expect("store"));
+    let service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
 
     let secret_bytes = b"IROH_LAN_SECRET_PAYLOAD";
     let put = service.handle_put(
@@ -350,7 +346,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
         .expect("json"),
         Some("operator"),
         false,
-        crate::vault_authority::now_unix_ms(),
+        crate::now_unix_ms(),
     );
     assert_eq!(put.status, 200);
 
@@ -358,20 +354,15 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let aspen3_key = ::iroh::SecretKey::from_bytes(&[0x30; 32]);
     let rogue_key = ::iroh::SecretKey::from_bytes(&[0x90; 32]);
 
-    let mut peers = crate::vault_authority::VaultPeerMap::new();
+    let mut peers = crate::VaultPeerMap::new();
     peers.insert(aspen3_key.public(), String::from("aspen3")).expect("insert peer");
     let bind_addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback");
-    let server = crate::vault_authority::VaultIrohServer::bind(
-        Some(bind_addr),
-        server_key,
-        std::sync::Arc::new(peers),
-        service.clone(),
-    )
-    .await
-    .expect("bind iroh server");
+    let server = crate::VaultIrohServer::bind(Some(bind_addr), server_key, std::sync::Arc::new(peers), service.clone())
+        .await
+        .expect("bind iroh server");
     let target = server.endpoint_addr();
 
-    let aspen3_client = crate::vault_authority::VaultIrohClient::bind(aspen3_key).await.expect("bind aspen3 client");
+    let aspen3_client = crate::VaultIrohClient::bind(aspen3_key).await.expect("bind aspen3 client");
 
     // 1. Authorized peer aspen3 fetches over /onix/secrets/1 -> succeeds.
     let ok_resp = aspen3_client
@@ -403,7 +394,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     assert_eq!(spoof_resp["error"]["code"], "secret_machine_spoof");
 
     // 3. Unknown peer EndpointId -> connection rejected!
-    let rogue_client = crate::vault_authority::VaultIrohClient::bind(rogue_key).await.expect("bind rogue client");
+    let rogue_client = crate::VaultIrohClient::bind(rogue_key).await.expect("bind rogue client");
     let rogue_res = rogue_client
         .fetch_secret_json(
             target.clone(),
@@ -419,7 +410,7 @@ async fn iroh_direct_lan_alpn_authenticates_peer_and_blocks_spoofing() {
     let revoke = service.handle_revoke_machine(
         br#"{"machine":"aspen3","reason":"iroh test revoke"}"#,
         Some("operator"),
-        crate::vault_authority::now_unix_ms(),
+        crate::now_unix_ms(),
     );
     assert_eq!(revoke.status, 200);
 

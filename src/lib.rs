@@ -136,7 +136,7 @@ pub mod trace_core;
 pub mod transforms;
 pub mod transport;
 pub mod vault;
-pub mod vault_authority;
+pub use molten_vault_shell as vault_authority;
 pub mod wasm_component;
 #[path = "wasm/performance/mod.rs"]
 pub mod wasm_performance;

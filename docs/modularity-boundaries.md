@@ -361,6 +361,18 @@ Wave 23 extracted the first vertical shell crate, `crates/molten-cli/` (`molten-
 
 Registration: `molten-cli` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `moltenPkg`, `buildCandidate`, `molten-kache`), and `license-policy.tsv`.
 
+## Phase 2 vertical shell crate extraction #2: `crates/molten-vault-shell` (Wave 24)
+
+Wave 24 extracted the second vertical shell crate, `crates/molten-vault-shell/` (`molten-vault-shell`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/vault_authority/mod.rs` | `crates/molten-vault-shell/src/lib.rs` | Moved into `#![forbid(unsafe_code)]` crate `molten-vault-shell` depending only on `molten-vault-core` + existing HTTP/Iroh/Tokio/Clap workspace deps; re-exported in `src/lib.rs` via `pub use molten_vault_shell as vault_authority;` so `molten-cli` (`molten vault ...`) keeps working unchanged |
+| `src/vault_authority/{client,http,iroh,persist,service,store,tests}.rs` | `crates/molten-vault-shell/src/{client,http,iroh,persist,service,store,tests}.rs` | Moved cleanly (`src/vault_authority/` removed); root `Cargo.toml` drops direct `hyper`, `hyper-util`, and `http-body-util` edges onto `molten-vault-shell` |
+| Standalone minimal-TCB `aspen-vault` daemon/CLI | `crates/molten-vault-shell/src/bin/aspen-vault.rs` + `crates/molten-vault-shell/src/cli/{mod,spec,runner}.rs` | New `[[bin]] name = "aspen-vault"` supporting `serve`, `put`, `list`, `rotate`, `revoke-machine`, `restore-machine`, and `audit` without compiling Wasmtime, Steel, Nickel, Redb, or root `molten` |
+
+Registration: `molten-vault-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-vault-shell`, `packages.aspen-vault`), and `license-policy.tsv`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

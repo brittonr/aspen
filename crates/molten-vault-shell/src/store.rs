@@ -36,7 +36,7 @@ impl VaultStore {
     /// # Errors
     /// Returns a diagnostic if the KEK file or existing catalog fails validation.
     pub fn open(state_dir: &std::path::Path, kek_file: &std::path::Path) -> core::result::Result<Self, String> {
-        let kek = crate::vault_authority::persist::load_kek_file(kek_file)?;
+        let kek = crate::persist::load_kek_file(kek_file)?;
         Self::open_with_kek(state_dir, kek)
     }
 
@@ -51,8 +51,8 @@ impl VaultStore {
     ) -> core::result::Result<Self, String> {
         std::fs::create_dir_all(state_dir)
             .map_err(|err| format!("cannot create vault state dir {}: {err}", state_dir.display()))?;
-        let file_path = state_dir.join(crate::vault_authority::persist::VAULT_CATALOG_FILENAME);
-        let catalog = crate::vault_authority::persist::load_catalog_if_present(&file_path)?;
+        let file_path = state_dir.join(crate::persist::VAULT_CATALOG_FILENAME);
+        let catalog = crate::persist::load_catalog_if_present(&file_path)?;
         let capability_key = molten_vault_core::CapabilityAuthorityKey::derive_from_kek(&kek);
         Ok(Self {
             file_path,
@@ -122,7 +122,7 @@ impl VaultStore {
         plaintext: &[u8],
         now_ms: u64,
     ) -> core::result::Result<molten_vault_core::EnvelopeCiphertext, molten_vault_core::SecretError> {
-        let entropy = crate::vault_authority::persist::generate_envelope_entropy()?;
+        let entropy = crate::persist::generate_envelope_entropy()?;
         molten_vault_core::seal_secret(molten_vault_core::SealRequest {
             kek: &self.kek,
             id,
@@ -148,7 +148,7 @@ impl VaultStore {
         let mut candidate = guard.catalog.clone();
         let notification = candidate.put_or_rotate(input)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
+        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
             .map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
         guard.catalog = candidate;
@@ -186,9 +186,7 @@ impl VaultStore {
                 now_ms,
             });
             let next_seq = guard.stage_seq.saturating_add(1);
-            if crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq)
-                .is_ok()
-            {
+            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
             }
             result
@@ -210,9 +208,7 @@ impl VaultStore {
         if let Ok(mut guard) = self.state.lock() {
             guard.catalog.record_external_fetch_denial(id, machine, unit, reason, now_ms);
             let next_seq = guard.stage_seq.saturating_add(1);
-            if crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq)
-                .is_ok()
-            {
+            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
                 guard.stage_seq = next_seq;
             }
         }
@@ -236,7 +232,7 @@ impl VaultStore {
         let mut candidate = guard.catalog.clone();
         let record = candidate.revoke_machine(machine, actor, reason, now_ms)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
+        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
             .map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
         guard.catalog = candidate;
@@ -260,7 +256,7 @@ impl VaultStore {
         let mut candidate = guard.catalog.clone();
         let was_revoked = candidate.restore_machine(machine, actor, now_ms)?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
+        crate::persist::persist_catalog_atomic(&self.file_path, &candidate, next_seq)
             .map_err(molten_vault_core::SecretError::validation)?;
         guard.stage_seq = next_seq;
         guard.catalog = candidate;
@@ -310,14 +306,14 @@ impl VaultStore {
     /// Returns a diagnostic if locking, encoding, or size bounds fail.
     pub fn snapshot_bytes(&self) -> core::result::Result<Vec<u8>, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        let wrapper = crate::vault_authority::persist::VaultCatalogFile::with_catalog(guard.catalog.clone());
+        let wrapper = crate::persist::VaultCatalogFile::with_catalog(guard.catalog.clone());
         let encoded =
             serde_json::to_vec(&wrapper).map_err(|err| format!("cannot encode vault catalog snapshot: {err}"))?;
-        if (encoded.len() as u64) > crate::vault_authority::persist::MAX_VAULT_CATALOG_BYTES {
+        if (encoded.len() as u64) > crate::persist::MAX_VAULT_CATALOG_BYTES {
             return Err(format!(
                 "vault catalog snapshot {} bytes exceeds {}-byte bound",
                 encoded.len(),
-                crate::vault_authority::persist::MAX_VAULT_CATALOG_BYTES
+                crate::persist::MAX_VAULT_CATALOG_BYTES
             ));
         }
         Ok(encoded)
@@ -328,18 +324,17 @@ impl VaultStore {
     /// # Errors
     /// Returns a diagnostic if decoding, validation, or persistence fails.
     pub fn restore_snapshot_bytes(&self, bytes: &[u8]) -> core::result::Result<(), String> {
-        if (bytes.len() as u64) > crate::vault_authority::persist::MAX_VAULT_CATALOG_BYTES {
+        if (bytes.len() as u64) > crate::persist::MAX_VAULT_CATALOG_BYTES {
             return Err(format!(
                 "vault catalog snapshot {} bytes exceeds {}-byte bound",
                 bytes.len(),
-                crate::vault_authority::persist::MAX_VAULT_CATALOG_BYTES
+                crate::persist::MAX_VAULT_CATALOG_BYTES
             ));
         }
-        let catalog =
-            crate::vault_authority::persist::decode_and_validate_catalog(bytes, std::path::Path::new("<snapshot>"))?;
+        let catalog = crate::persist::decode_and_validate_catalog(bytes, std::path::Path::new("<snapshot>"))?;
         let mut guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
         let next_seq = guard.stage_seq.saturating_add(1);
-        crate::vault_authority::persist::persist_catalog_atomic(&self.file_path, &catalog, next_seq)?;
+        crate::persist::persist_catalog_atomic(&self.file_path, &catalog, next_seq)?;
         guard.stage_seq = next_seq;
         guard.catalog = catalog;
         Ok(())

@@ -783,6 +783,7 @@
           "molten-runtime-admission-core"
           "molten-service-fsm-core"
           "molten-vault-core"
+          "molten-vault-shell"
           "molten-wasm-policy-core"
         ];
         overflowCheckedCrate = attrs: {
@@ -947,6 +948,7 @@
           };
         moltenPkg = ws.workspaceMembers."molten-cli".build;
         moltenNodeHostPkg = ws.workspaceMembers."molten-node-host".build;
+        moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
           inherit pkgs ws;
@@ -1258,6 +1260,8 @@
           molten-startup-source-attestation = startupSourceBinding.attestation;
           onixos-molten-readiness-verifier = moltenReadinessVerifier;
           molten-node-host = moltenNodeHostPkg;
+          molten-vault-shell = moltenVaultShellPkg;
+          aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;
           doltlite-oracle = doltliteOracle;
           molten-kache = kacheWs.workspaceMembers."molten-cli".build;

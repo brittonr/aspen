@@ -24,7 +24,7 @@ impl VaultHttpServer {
     /// Returns a diagnostic if binding the TCP listener fails.
     pub async fn bind(
         listen_addr: std::net::SocketAddr,
-        service: crate::vault_authority::VaultAuthorityService,
+        service: crate::VaultAuthorityService,
     ) -> core::result::Result<Self, String> {
         let listener = tokio::net::TcpListener::bind(listen_addr)
             .await
@@ -86,7 +86,7 @@ impl VaultHttpServer {
 }
 
 async fn dispatch_http_request(
-    service: crate::vault_authority::VaultAuthorityService,
+    service: crate::VaultAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let method = req.method().clone();
@@ -99,7 +99,7 @@ async fn dispatch_http_request(
     let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
         Ok(collected) => collected.to_bytes(),
         Err(_) => {
-            return into_hyper_response(crate::vault_authority::VaultResponse::error(
+            return into_hyper_response(crate::VaultResponse::error(
                 413,
                 "secret_payload_too_large",
                 format!("request body exceeds {MAX_HTTP_REQUEST_BYTES}-byte limit"),
@@ -107,7 +107,7 @@ async fn dispatch_http_request(
         }
     };
 
-    let now_ms = crate::vault_authority::now_unix_ms();
+    let now_ms = crate::now_unix_ms();
     let reply = match (method, path.as_str()) {
         (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
         (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
@@ -134,12 +134,8 @@ async fn dispatch_http_request(
             | "/v1/secrets/restore-machine"
             | "/v1/secrets/audit"
             | "/v1/secrets/health",
-        ) => crate::vault_authority::VaultResponse::error(
-            405,
-            "vault_method_not_allowed",
-            "method not allowed on this route",
-        ),
-        _ => crate::vault_authority::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
+        ) => crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route"),
+        _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };
 
     into_hyper_response(reply)
@@ -154,9 +150,7 @@ fn header_string(req: &hyper::Request<hyper::body::Incoming>, name: &str) -> Opt
         .map(ToOwned::to_owned)
 }
 
-fn into_hyper_response(
-    reply: crate::vault_authority::VaultResponse,
-) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+fn into_hyper_response(reply: crate::VaultResponse) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let status = hyper::StatusCode::from_u16(reply.status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
     let body_bytes = serde_json::to_vec(&reply.body).unwrap_or_else(|_| b"{}".to_vec());
     hyper::Response::builder()

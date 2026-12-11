@@ -34,6 +34,7 @@ default_scope = [
   "-p", "molten-runtime-admission-core",
   "-p", "molten-service-fsm-core",
   "-p", "molten-vault-core",
+  "-p", "molten-vault-shell",
   "-p", "molten-wasm-policy-core",
 ]
 cargo_check_args = ["--all-targets"]
@@ -203,13 +204,11 @@ molten-retention-core = { path = "crates/molten-retention-core" }
 molten-runtime-admission-core = { path = "crates/molten-runtime-admission-core" }
 molten-service-fsm-core = { path = "crates/molten-service-fsm-core" }
 molten-vault-core = { path = "crates/molten-vault-core" }
+molten-vault-shell = { path = "crates/molten-vault-shell" }
 molten-wasm-policy-core = { path = "crates/molten-wasm-policy-core" }
 base64 = "0.22"
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
-http-body-util = "0.1"
-hyper = { version = "1", features = ["client", "http1", "server"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
 iroh = "1.5.0"
 iroh-blobs = "0.105.0"
 iroh-gossip = "0.102.0"
@@ -311,6 +310,7 @@ molten-retention-core = { overflow-checks = true }
 molten-runtime-admission-core = { overflow-checks = true }
 molten-service-fsm-core = { overflow-checks = true }
 molten-vault-core = { overflow-checks = true }
+molten-vault-shell = { overflow-checks = true }
 molten-wasm-policy-core = { overflow-checks = true }
 
 # The live execution adapter measures each executable's full bytes before its first spawn; debug native
