@@ -781,6 +781,7 @@
           "molten-retention-core"
           "molten-runtime-admission-core"
           "molten-service-fsm-core"
+          "molten-vault-core"
           "molten-wasm-policy-core"
         ];
         overflowCheckedCrate = attrs: {

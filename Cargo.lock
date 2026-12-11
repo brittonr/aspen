@@ -4480,8 +4480,10 @@ dependencies = [
  "artifact-binding-core",
  "bao-tree",
  "basalt",
+ "base64 0.22.1",
  "blake3",
  "bounded-exec",
+ "bytes",
  "cap-fs-ext 3.4.5",
  "cap-std 3.4.5",
  "cap-tempfile",
@@ -4504,6 +4506,9 @@ dependencies = [
  "hegeltest",
  "hex",
  "hmac",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "iroh",
  "iroh-blobs",
  "iroh-gossip",
@@ -4529,6 +4534,7 @@ dependencies = [
  "molten-retention-core",
  "molten-runtime-admission-core",
  "molten-service-fsm-core",
+ "molten-vault-core",
  "molten-wasm-policy-core",
  "n0-future",
  "nickel-eval",
@@ -4569,6 +4575,7 @@ dependencies = [
  "wasmtime-wasi",
  "wat",
  "wit-bindgen 0.46.0",
+ "zeroize",
  "zstd",
 ]
 
@@ -4765,6 +4772,17 @@ dependencies = [
  "hegeltest",
  "molten-dataspace-core",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-vault-core"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "blake3",
+ "serde",
+ "serde_json",
+ "zeroize",
 ]
 
 [[package]]

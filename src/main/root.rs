@@ -82,6 +82,7 @@ pub(crate) fn run() -> molten::failures::Result<()> {
         Some(command::Top::FabricTime { command }) => crate::cli_fabric_time::run_command(command),
         Some(command::Top::FabricSimulation { command }) => crate::cli_fabric_simulation::run_command(command),
         Some(command::Top::SystemExtension { command }) => crate::cli_system_extension::run_command(command),
+        Some(command::Top::Vault { command }) => crate::cli_vault::run_vault_command(command),
         Some(command::Top::World { command }) => crate::cli_world_operator::run_world_command(command),
         Some(command::Top::WorldCommit { command }) => crate::cli_world_commit::run_world_commit_command(command),
         Some(command::Top::WorldSnapshot { command }) => crate::cli_world_snapshot::run_world_snapshot_command(command),

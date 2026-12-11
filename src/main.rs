@@ -183,6 +183,11 @@ mod vault_port;
 mod cli_secrets {
     pub(crate) use super::vault_port::*;
 }
+#[path = "cli/runtime/vault/mod.rs"]
+mod vault_authority_port;
+mod cli_vault {
+    pub(crate) use super::vault_authority_port::*;
+}
 #[path = "cli/runtime/service/mod.rs"]
 mod worker_port;
 mod cli_service {

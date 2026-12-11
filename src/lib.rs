@@ -181,6 +181,7 @@ pub mod transforms;
 pub mod transport;
 #[path = "secrets/mod.rs"]
 pub mod vault;
+pub mod vault_authority;
 #[path = "wasm/component/mod.rs"]
 pub mod wasm_component;
 #[path = "wasm/performance/mod.rs"]

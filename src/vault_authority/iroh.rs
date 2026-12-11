@@ -1,0 +1,279 @@
+//! Direct-LAN Iroh ALPN `/onix/secrets/1` server and client for the native Aspen Vault Authority.
+//!
+//! Security invariants:
+//! - Every connecting peer is cryptographically authenticated via its Iroh Ed25519 `EndpointId`.
+//! - Unknown `EndpointId`s are immediately rejected and audited; authenticated peers are mapped to
+//!   their enrolled logical machine name, preventing machine-identity spoofing.
+//! - Stream reads and writes are strictly bounded in both size and duration.
+
+/// Canonical ALPN protocol identifier for direct-LAN secret fetches.
+pub const ALPN_ONIX_SECRETS_V1: &[u8] = b"/onix/secrets/1";
+/// Maximum request payload size over `/onix/secrets/1` (64 KiB).
+pub const MAX_IROH_REQUEST_BYTES: u64 = 64 * 1024;
+/// Maximum response payload size over `/onix/secrets/1` (2 MiB).
+pub const MAX_IROH_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_IROH_KEY_FILE_BYTES: u64 = 128;
+const DEFAULT_STREAM_TIMEOUT_SECS: u64 = 10;
+
+/// Running direct-LAN Iroh Vault server bound to ALPN `/onix/secrets/1`.
+pub struct VaultIrohServer {
+    endpoint: ::iroh::Endpoint,
+    shutdown_tx: tokio::sync::watch::Sender<bool>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl VaultIrohServer {
+    /// Bind a direct-LAN Iroh endpoint (`RelayMode::Disabled`) serving ALPN `/onix/secrets/1`.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if binding the Iroh endpoint fails.
+    pub async fn bind(
+        bind_addr: Option<std::net::SocketAddr>,
+        secret_key: ::iroh::SecretKey,
+        peer_map: std::sync::Arc<crate::vault_authority::VaultPeerMap>,
+        service: crate::vault_authority::VaultAuthorityService,
+    ) -> core::result::Result<Self, String> {
+        let mut builder = ::iroh::Endpoint::builder(::iroh::endpoint::presets::Minimal)
+            .relay_mode(::iroh::RelayMode::Disabled)
+            .secret_key(secret_key)
+            .alpns(vec![ALPN_ONIX_SECRETS_V1.to_vec()]);
+        if let Some(addr) = bind_addr {
+            builder = builder
+                .clear_ip_transports()
+                .bind_addr(addr)
+                .map_err(|err| format!("cannot configure vault Iroh bind addr {addr}: {err}"))?;
+        }
+        let endpoint = builder.bind().await.map_err(|err| format!("cannot bind vault Iroh endpoint: {err}"))?;
+
+        let accept_endpoint = endpoint.clone();
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+        let task = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    changed = shutdown_rx.changed() => {
+                        if changed.is_err() || *shutdown_rx.borrow() {
+                            break;
+                        }
+                    }
+                    incoming = accept_endpoint.accept() => {
+                        let Some(incoming) = incoming else {
+                            break;
+                        };
+                        let peers = std::sync::Arc::clone(&peer_map);
+                        let svc = service.clone();
+                        tokio::spawn(async move {
+                            handle_incoming_connection(incoming, peers, svc).await;
+                        });
+                    }
+                }
+            }
+        });
+
+        Ok(Self {
+            endpoint,
+            shutdown_tx,
+            task,
+        })
+    }
+
+    /// Cryptographic Ed25519 `EndpointId` of this vault authority server.
+    #[must_use]
+    pub fn endpoint_id(&self) -> ::iroh::EndpointId {
+        self.endpoint.id()
+    }
+
+    /// Direct dialing address (`EndpointAddr`) for LAN clients.
+    #[must_use]
+    pub fn endpoint_addr(&self) -> ::iroh::EndpointAddr {
+        self.endpoint.addr()
+    }
+
+    /// Signal graceful shutdown, wait for accept loop exit, and close the Iroh endpoint.
+    pub async fn shutdown(self) {
+        let _ = self.shutdown_tx.send(true);
+        drop(self.task.await);
+        self.endpoint.close().await;
+    }
+}
+
+/// Direct-LAN Iroh client for ALPN `/onix/secrets/1`.
+pub struct VaultIrohClient {
+    endpoint: ::iroh::Endpoint,
+    timeout: std::time::Duration,
+}
+
+impl VaultIrohClient {
+    /// Bind an ephemeral direct-LAN Iroh client endpoint authenticated with `secret_key`.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if binding the client endpoint fails.
+    pub async fn bind(secret_key: ::iroh::SecretKey) -> core::result::Result<Self, String> {
+        let endpoint = ::iroh::Endpoint::builder(::iroh::endpoint::presets::Minimal)
+            .relay_mode(::iroh::RelayMode::Disabled)
+            .secret_key(secret_key)
+            .bind()
+            .await
+            .map_err(|err| format!("cannot bind vault Iroh client endpoint: {err}"))?;
+        Ok(Self {
+            endpoint,
+            timeout: std::time::Duration::from_secs(DEFAULT_STREAM_TIMEOUT_SECS),
+        })
+    }
+
+    /// Cryptographic Ed25519 `EndpointId` of this client.
+    #[must_use]
+    pub fn endpoint_id(&self) -> ::iroh::EndpointId {
+        self.endpoint.id()
+    }
+
+    /// Dial `target` over `/onix/secrets/1`, verify the server's Ed25519 `EndpointId`, send a JSON
+    /// fetch payload, and return the parsed JSON response.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if connecting, peer verification, streaming, or JSON decoding fails.
+    pub async fn fetch_secret_json(
+        &self,
+        target: ::iroh::EndpointAddr,
+        payload: &serde_json::Value,
+    ) -> core::result::Result<serde_json::Value, String> {
+        let raw_payload =
+            serde_json::to_vec(payload).map_err(|err| format!("cannot encode Iroh fetch payload: {err}"))?;
+        let expected_id = target.id;
+        let max_response = usize::try_from(MAX_IROH_RESPONSE_BYTES).map_err(|err| err.to_string())?;
+        let raw_response = tokio::time::timeout(self.timeout, async {
+            let conn = self
+                .endpoint
+                .connect(target, ALPN_ONIX_SECRETS_V1)
+                .await
+                .map_err(|err| format!("iroh secrets connect failed: {err}"))?;
+            if conn.remote_id() != expected_id {
+                conn.close(1_u32.into(), b"endpoint id mismatch");
+                return Err(String::from("iroh remote endpoint id mismatch"));
+            }
+            let (mut send, mut recv) =
+                conn.open_bi().await.map_err(|err| format!("iroh secrets open_bi failed: {err}"))?;
+            send.write_all(&raw_payload).await.map_err(|err| format!("iroh secrets write failed: {err}"))?;
+            send.finish().map_err(|err| format!("iroh secrets finish failed: {err}"))?;
+            let bytes =
+                recv.read_to_end(max_response).await.map_err(|err| format!("iroh secrets read failed: {err}"))?;
+            conn.close(0_u32.into(), b"done");
+            Ok::<Vec<u8>, String>(bytes)
+        })
+        .await
+        .map_err(|_| String::from("iroh secrets request timed out"))??;
+
+        serde_json::from_slice(&raw_response).map_err(|err| format!("iroh secrets response is not JSON: {err}"))
+    }
+
+    /// Close the underlying Iroh endpoint cleanly.
+    pub async fn close(self) {
+        self.endpoint.close().await;
+    }
+}
+
+/// Load a 32-byte raw or 64-character hex Ed25519 Iroh secret key from disk (refusing symlinks).
+///
+/// # Errors
+/// Returns a diagnostic if the file is missing, a symlink, oversized, or malformed.
+pub fn load_iroh_secret_key(path: &std::path::Path) -> core::result::Result<::iroh::SecretKey, String> {
+    let mut raw = crate::vault_authority::persist::read_bounded_regular_file(path, MAX_IROH_KEY_FILE_BYTES)
+        .map_err(|err| format!("cannot read vault Iroh key file: {err}"))?;
+    let parsed = parse_secret_key_bytes(&raw);
+    zeroize::Zeroize::zeroize(&mut raw);
+    let mut key_bytes = parsed?;
+    let key = ::iroh::SecretKey::from_bytes(&key_bytes);
+    zeroize::Zeroize::zeroize(&mut key_bytes);
+    Ok(key)
+}
+
+fn parse_secret_key_bytes(raw: &[u8]) -> core::result::Result<[u8; 32], String> {
+    if raw.len() == 32 {
+        let mut out = [0_u8; 32];
+        out.copy_from_slice(raw);
+        return Ok(out);
+    }
+    let text = core::str::from_utf8(raw)
+        .map_err(|_| String::from("iroh secret key must be 32 raw bytes or 64 hex characters"))?
+        .trim();
+    let decoded = hex::decode(text).map_err(|err| format!("invalid hex iroh secret key: {err}"))?;
+    let mut out = [0_u8; 32];
+    if decoded.len() != 32 {
+        return Err(String::from("hex iroh secret key must decode to exactly 32 bytes"));
+    }
+    out.copy_from_slice(&decoded);
+    Ok(out)
+}
+
+async fn handle_incoming_connection(
+    incoming: ::iroh::endpoint::Incoming,
+    peer_map: std::sync::Arc<crate::vault_authority::VaultPeerMap>,
+    service: crate::vault_authority::VaultAuthorityService,
+) {
+    let Ok(conn) = incoming.await else {
+        return;
+    };
+    if conn.alpn() != ALPN_ONIX_SECRETS_V1 {
+        conn.close(1_u32.into(), b"unsupported alpn");
+        return;
+    }
+    let peer_id = conn.remote_id();
+    let Some(verified_machine) = peer_map.machine_for(&peer_id).map(ToOwned::to_owned) else {
+        service.store().record_external_fetch_denial(
+            None,
+            "unknown-iroh-peer",
+            None,
+            "unknown_iroh_endpoint_id",
+            crate::vault_authority::now_unix_ms(),
+        );
+        conn.close(1_u32.into(), b"unauthorized peer");
+        return;
+    };
+
+    let stream_timeout = std::time::Duration::from_secs(DEFAULT_STREAM_TIMEOUT_SECS);
+    while let Ok(Ok((send, recv))) = tokio::time::timeout(stream_timeout, conn.accept_bi()).await {
+        handle_fetch_stream(send, recv, service.clone(), &verified_machine, stream_timeout).await;
+    }
+}
+
+async fn handle_fetch_stream(
+    mut send: ::iroh::endpoint::SendStream,
+    mut recv: ::iroh::endpoint::RecvStream,
+    service: crate::vault_authority::VaultAuthorityService,
+    verified_machine: &str,
+    stream_timeout: std::time::Duration,
+) {
+    let Ok(max_req) = usize::try_from(MAX_IROH_REQUEST_BYTES) else {
+        drop(send.reset(1_u32.into()));
+        return;
+    };
+    let raw_request = match tokio::time::timeout(stream_timeout, recv.read_to_end(max_req)).await {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(_)) | Err(_) => {
+            drop(send.reset(0_u32.into()));
+            drop(recv.stop(0_u32.into()));
+            return;
+        }
+    };
+
+    let response = service.handle_fetch(&raw_request, Some(verified_machine), crate::vault_authority::now_unix_ms());
+    let mut body = response.body;
+    if let Some(obj) = body.as_object_mut() {
+        obj.insert(String::from("status"), serde_json::json!(response.status));
+    }
+    let Ok(encoded) = serde_json::to_vec(&body) else {
+        drop(send.reset(1_u32.into()));
+        return;
+    };
+
+    let write_outcome = tokio::time::timeout(stream_timeout, async {
+        send.write_all(&encoded).await.map_err(|err| err.to_string())?;
+        send.finish().map_err(|err| err.to_string())?;
+        let _stopped = send.stopped().await;
+        Ok::<(), String>(())
+    })
+    .await;
+
+    if !matches!(write_outcome, Ok(Ok(()))) {
+        drop(send.reset(0_u32.into()));
+    }
+}

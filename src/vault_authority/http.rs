@@ -1,0 +1,167 @@
+//! `hyper` HTTP/1.1 server for the native Aspen Vault Authority (`/v1/secrets/*`).
+
+use http_body_util::BodyExt;
+
+/// Maximum accepted HTTP request body size (2 MiB — accommodates 1 MiB base64 secret + JSON).
+pub const MAX_HTTP_REQUEST_BYTES: u64 = 2 * 1024 * 1024;
+/// Optional transport-authenticated peer machine header set by trusted TLS/mTLS proxies.
+pub const VERIFIED_MACHINE_HEADER: &str = "x-aspen-verified-machine";
+/// Optional operator actor header.
+pub const ACTOR_HEADER: &str = "x-aspen-actor";
+
+/// Running native Aspen Vault Authority HTTP server handle.
+#[derive(Debug)]
+pub struct VaultHttpServer {
+    local_addr: std::net::SocketAddr,
+    shutdown_tx: tokio::sync::watch::Sender<bool>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl VaultHttpServer {
+    /// Bind `listen_addr` and start serving `/v1/secrets/*` over HTTP/1.1.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if binding the TCP listener fails.
+    pub async fn bind(
+        listen_addr: std::net::SocketAddr,
+        service: crate::vault_authority::VaultAuthorityService,
+    ) -> core::result::Result<Self, String> {
+        let listener = tokio::net::TcpListener::bind(listen_addr)
+            .await
+            .map_err(|err| format!("cannot bind vault HTTP listener on {listen_addr}: {err}"))?;
+        let local_addr =
+            listener.local_addr().map_err(|err| format!("cannot inspect bound vault HTTP address: {err}"))?;
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+
+        let task = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    changed = shutdown_rx.changed() => {
+                        if changed.is_err() || *shutdown_rx.borrow() {
+                            break;
+                        }
+                    }
+                    accepted = listener.accept() => {
+                        match accepted {
+                            Ok((stream, _peer_addr)) => {
+                                let svc = service.clone();
+                                tokio::spawn(async move {
+                                    let io = hyper_util::rt::TokioIo::new(stream);
+                                    let handler = hyper::service::service_fn(move |req| {
+                                        let svc = svc.clone();
+                                        async move {
+                                            Ok::<_, core::convert::Infallible>(dispatch_http_request(svc, req).await)
+                                        }
+                                    });
+                                    drop(hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await);
+                                });
+                            }
+                            Err(_) => {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        Ok(Self {
+            local_addr,
+            shutdown_tx,
+            task,
+        })
+    }
+
+    /// Actual bound socket address (useful when binding port `0` in tests).
+    #[must_use]
+    pub const fn local_addr(&self) -> std::net::SocketAddr {
+        self.local_addr
+    }
+
+    /// Signal graceful shutdown and wait for the listener task to exit.
+    pub async fn shutdown(self) {
+        let _ = self.shutdown_tx.send(true);
+        drop(self.task.await);
+    }
+}
+
+async fn dispatch_http_request(
+    service: crate::vault_authority::VaultAuthorityService,
+    req: hyper::Request<hyper::body::Incoming>,
+) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+    let method = req.method().clone();
+    let path = req.uri().path().trim_end_matches('/').to_owned();
+    let query = req.uri().query().map(ToOwned::to_owned);
+    let verified_machine = header_string(&req, VERIFIED_MACHINE_HEADER);
+    let actor = header_string(&req, ACTOR_HEADER);
+
+    let max_bytes = usize::try_from(MAX_HTTP_REQUEST_BYTES).map_or(2 * 1024 * 1024, |n| n);
+    let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
+        Ok(collected) => collected.to_bytes(),
+        Err(_) => {
+            return into_hyper_response(crate::vault_authority::VaultResponse::error(
+                413,
+                "secret_payload_too_large",
+                format!("request body exceeds {MAX_HTTP_REQUEST_BYTES}-byte limit"),
+            ));
+        }
+    };
+
+    let now_ms = crate::vault_authority::now_unix_ms();
+    let reply = match (method, path.as_str()) {
+        (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
+        (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
+        (hyper::Method::POST, "/v1/secrets/fetch") => {
+            service.handle_fetch(&collected, verified_machine.as_deref(), now_ms)
+        }
+        (hyper::Method::GET, "/v1/secrets/list" | "/v1/secrets") => service.handle_list(),
+        (hyper::Method::POST, "/v1/secrets/revoke-machine") => {
+            service.handle_revoke_machine(&collected, actor.as_deref(), now_ms)
+        }
+        (hyper::Method::POST, "/v1/secrets/restore-machine") => {
+            service.handle_restore_machine(&collected, actor.as_deref(), now_ms)
+        }
+        (hyper::Method::GET, "/v1/secrets/audit") => service.handle_audit(query.as_deref()),
+        (hyper::Method::GET, "/v1/secrets/health") => service.handle_health(),
+        (
+            _,
+            "/v1/secrets"
+            | "/v1/secrets/put"
+            | "/v1/secrets/rotate"
+            | "/v1/secrets/fetch"
+            | "/v1/secrets/list"
+            | "/v1/secrets/revoke-machine"
+            | "/v1/secrets/restore-machine"
+            | "/v1/secrets/audit"
+            | "/v1/secrets/health",
+        ) => crate::vault_authority::VaultResponse::error(
+            405,
+            "vault_method_not_allowed",
+            "method not allowed on this route",
+        ),
+        _ => crate::vault_authority::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
+    };
+
+    into_hyper_response(reply)
+}
+
+fn header_string(req: &hyper::Request<hyper::body::Incoming>, name: &str) -> Option<String> {
+    req.headers()
+        .get(name)
+        .and_then(|val| val.to_str().ok())
+        .map(str::trim)
+        .filter(|val| !val.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn into_hyper_response(
+    reply: crate::vault_authority::VaultResponse,
+) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
+    let status = hyper::StatusCode::from_u16(reply.status).unwrap_or(hyper::StatusCode::INTERNAL_SERVER_ERROR);
+    let body_bytes = serde_json::to_vec(&reply.body).unwrap_or_else(|_| b"{}".to_vec());
+    hyper::Response::builder()
+        .status(status)
+        .header(hyper::header::CONTENT_TYPE, "application/json")
+        .body(http_body_util::Full::new(bytes::Bytes::from(body_bytes)))
+        .unwrap_or_else(|_| hyper::Response::new(http_body_util::Full::new(bytes::Bytes::from_static(b"{}"))))
+}

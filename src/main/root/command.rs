@@ -73,6 +73,10 @@ pub(super) enum Top {
         #[command(subcommand)]
         command: crate::cli_system_extension::Command,
     },
+    Vault {
+        #[command(subcommand)]
+        command: crate::cli_vault::VaultCommand,
+    },
     World {
         #[command(subcommand)]
         command: crate::cli_world_operator::WorldCommand,
