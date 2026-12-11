@@ -73,20 +73,20 @@ fn durable(
 fn replay(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
-) -> crate::failures::Result<super::super::super::Database> {
+) -> crate::failures::Result<super::super::super::super::Database> {
     let adapter = durable(root, &input.replay_store)?;
     let domain = adapter.state().descriptor.atomicity_domain.clone();
-    super::super::super::Database::new(adapter, domain)
+    super::super::super::super::Database::new(adapter, domain)
 }
 
 fn application(
     root: &crate::node_state::DirectoryRoot,
     input: &super::Input,
     has_committed_history: bool,
-) -> crate::failures::Result<super::super::super::Application> {
+) -> crate::failures::Result<super::super::super::super::Application> {
     let adapter = durable(root, &input.scope_store)?;
     let domain = adapter.state().descriptor.atomicity_domain.clone();
-    let mut store = super::super::super::Database::new(adapter, domain)?;
+    let mut store = super::super::super::super::Database::new(adapter, domain)?;
     match store.load()? {
         None if !has_committed_history => store.initialize(&genesis(input)?)?,
         None => return Err(super::codec::invalid("Raft recovery requires genuine existing scope state")),
@@ -104,16 +104,16 @@ fn application(
     }
     let values = root.ledger()?.open_subdir(&crate::node_state::RelativePath::parse(&input.callback_namespace)?)?;
     let values = crate::system_extension::CapabilityCallbackValuePort::new(values)?;
-    super::super::super::Application::open(store, Box::new(values))
+    super::super::super::super::Application::open(store, Box::new(values))
 }
 
-fn genesis(input: &super::Input) -> crate::failures::Result<super::super::super::State> {
+fn genesis(input: &super::Input) -> crate::failures::Result<super::super::super::super::State> {
     let genesis = input.genesis.as_ref().ok_or_else(|| super::codec::invalid("missing explicit empty genesis"))?;
-    Ok(super::super::super::State {
+    Ok(super::super::super::super::State {
         scopes: std::collections::BTreeMap::new(),
         bindings: std::collections::BTreeMap::new(),
         operations: std::collections::BTreeMap::new(),
-        currentness: super::super::super::Currentness {
+        currentness: super::super::super::super::Currentness {
             service_generation: input.group.service_generation,
             consistency_epoch: genesis.consistency_epoch,
             committed_index: 0,

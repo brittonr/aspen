@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArtifactImpactQueryReceipt {
@@ -219,13 +219,16 @@ pub fn install_artifact_with_root(
     })
 }
 
-pub(super) struct InstallPayload {
-    pub(super) payload_bytes: Vec<u8>,
-    pub(super) payload_ref: ArtifactPayloadRef,
-    pub(super) chunk_receipt_ref: Option<String>,
+pub(in super::super) struct InstallPayload {
+    pub(in super::super) payload_bytes: Vec<u8>,
+    pub(in super::super) payload_ref: ArtifactPayloadRef,
+    pub(in super::super) chunk_receipt_ref: Option<String>,
 }
 
-pub(super) fn prepare_install_payload(root: &CapabilityArtifactRoot, payload: &IoValue) -> Result<InstallPayload> {
+pub(in super::super) fn prepare_install_payload(
+    root: &CapabilityArtifactRoot,
+    payload: &IoValue,
+) -> Result<InstallPayload> {
     let payload_bytes = canonical_bytes(payload)?;
     let payload_value_ref = canonical_hash(payload)?;
     let (payload_ref, chunk_receipt_ref) = if payload_bytes.len() <= INLINE_PAYLOAD_LIMIT {
@@ -253,7 +256,7 @@ pub(super) fn prepare_install_payload(root: &CapabilityArtifactRoot, payload: &I
     })
 }
 
-pub(super) fn build_install_artifact(
+pub(in super::super) fn build_install_artifact(
     input: &ArtifactInstallInput,
     payload_ref: &ArtifactPayloadRef,
 ) -> Result<ArtifactRecord> {
@@ -269,7 +272,7 @@ pub(super) fn build_install_artifact(
     parse_artifact_value(&value)
 }
 
-pub(super) fn install_decision(missing_dependencies: &[String]) -> &'static str {
+pub(in super::super) fn install_decision(missing_dependencies: &[String]) -> &'static str {
     if missing_dependencies.is_empty() {
         "pass"
     } else {

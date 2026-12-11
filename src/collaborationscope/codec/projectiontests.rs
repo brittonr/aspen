@@ -1,7 +1,7 @@
 //! Operator status and downstream consumer views stay metadata-only, and snapshot decoding rejects
 //! appended payloads, raw identities in reference positions and a missing non-bearer marker.
 
-use super::*;
+use super::super::*;
 use crate::fabric_consistency::raft::CommittedBatchHandler;
 
 struct Admitted {

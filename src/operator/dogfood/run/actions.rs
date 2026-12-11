@@ -1,28 +1,28 @@
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ObservedNixDogfoodOutput {
-    pub(super) output_path: String,
-    pub(super) output_path_ref: String,
-    pub(super) report_ref: String,
-    pub(super) release_gate_ref: String,
-    pub(super) replay_verify_ref: String,
-    pub(super) replay_index_ref: String,
-    pub(super) summary_ref: String,
-    pub(super) nextest_marker_ref: String,
-    pub(super) nextest_check_path: String,
-    pub(super) file_refs: Vec<(String, String)>,
+pub(in super::super) struct ObservedNixDogfoodOutput {
+    pub(in super::super) output_path: String,
+    pub(in super::super) output_path_ref: String,
+    pub(in super::super) report_ref: String,
+    pub(in super::super) release_gate_ref: String,
+    pub(in super::super) replay_verify_ref: String,
+    pub(in super::super) replay_index_ref: String,
+    pub(in super::super) summary_ref: String,
+    pub(in super::super) nextest_marker_ref: String,
+    pub(in super::super) nextest_check_path: String,
+    pub(in super::super) file_refs: Vec<(String, String)>,
 }
 
-pub(super) struct OutputBindingRefs<'a> {
-    pub(super) report: &'a DogfoodReport,
-    pub(super) release_gate: &'a ReleaseGateReceipt,
-    pub(super) replay_verify_ref: &'a str,
-    pub(super) replay_index_ref: &'a str,
-    pub(super) replay_index_receipt_refs: &'a [String],
+pub(in super::super) struct OutputBindingRefs<'a> {
+    pub(in super::super) report: &'a DogfoodReport,
+    pub(in super::super) release_gate: &'a ReleaseGateReceipt,
+    pub(in super::super) replay_verify_ref: &'a str,
+    pub(in super::super) replay_index_ref: &'a str,
+    pub(in super::super) replay_index_receipt_refs: &'a [String],
 }
 
-pub(super) fn require_observed_bindings(input: &OutputBindingRefs<'_>) -> Result<()> {
+pub(in super::super) fn require_observed_bindings(input: &OutputBindingRefs<'_>) -> Result<()> {
     if !input
         .replay_index_receipt_refs
         .iter()
@@ -65,7 +65,7 @@ pub(super) fn require_observed_bindings(input: &OutputBindingRefs<'_>) -> Result
     Ok(())
 }
 
-pub(super) fn observed_file_refs(entries: [(&str, &str); 6]) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn observed_file_refs(entries: [(&str, &str); 6]) -> Result<Vec<(String, String)>> {
     let mut file_refs = Vec::new();
     for (path, reference) in entries {
         file_refs.push_limited_value(
@@ -77,7 +77,7 @@ pub(super) fn observed_file_refs(entries: [(&str, &str); 6]) -> Result<Vec<(Stri
     Ok(file_refs)
 }
 
-pub(super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedNixDogfoodOutput> {
+pub(in super::super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedNixDogfoodOutput> {
     let output_path_string = output_path.display().to_string();
     let output_path_ref = raw_text_ref("molten.operator.nix-dogfood-output-path.v1", &output_path_string);
     let report_text = read_output_text(output_path, "dogfood-report.preserves")?;
@@ -131,22 +131,22 @@ pub(super) fn observe_nix_dogfood_output(output_path: &Path) -> Result<ObservedN
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ObservedReleaseBundleOutput {
-    pub(super) output_path: String,
-    pub(super) output_path_ref: String,
-    pub(super) report_ref: String,
-    pub(super) release_gate_ref: String,
-    pub(super) replay_verify_ref: String,
-    pub(super) replay_index_ref: String,
-    pub(super) nix_evidence_ref: String,
-    pub(super) nix_verify_ref: String,
-    pub(super) summary_ref: String,
-    pub(super) nextest_marker_ref: String,
-    pub(super) nextest_check_path: String,
-    pub(super) member_refs: Vec<(String, String)>,
+pub(in super::super) struct ObservedReleaseBundleOutput {
+    pub(in super::super) output_path: String,
+    pub(in super::super) output_path_ref: String,
+    pub(in super::super) report_ref: String,
+    pub(in super::super) release_gate_ref: String,
+    pub(in super::super) replay_verify_ref: String,
+    pub(in super::super) replay_index_ref: String,
+    pub(in super::super) nix_evidence_ref: String,
+    pub(in super::super) nix_verify_ref: String,
+    pub(in super::super) summary_ref: String,
+    pub(in super::super) nextest_marker_ref: String,
+    pub(in super::super) nextest_check_path: String,
+    pub(in super::super) member_refs: Vec<(String, String)>,
 }
 
-pub(super) fn parse_release_replay_verify(value: &IoValue) -> Result<String> {
+pub(in super::super) fn parse_release_replay_verify(value: &IoValue) -> Result<String> {
     let fields = value
         .collect_simple_record("deterministic-replay-verify-v1", Some(13))
         .ok_or_else(|| MoltenError::invalid_harness("expected <deterministic-replay-verify-v1 ...>"))?;
@@ -166,11 +166,11 @@ pub(super) fn parse_release_replay_verify(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) const REPLAY_INDEX_FIELD_COUNT: usize = 16;
-pub(super) const REPLAY_INDEX_RECEIPT_REFS_FIELD: usize = 7;
-pub(super) const REPLAY_INDEX_CHECKS_FIELD: usize = 15;
+pub(in super::super) const REPLAY_INDEX_FIELD_COUNT: usize = 16;
+pub(in super::super) const REPLAY_INDEX_RECEIPT_REFS_FIELD: usize = 7;
+pub(in super::super) const REPLAY_INDEX_CHECKS_FIELD: usize = 15;
 
-pub(super) fn parse_release_replay_index(value: &IoValue) -> Result<String> {
+pub(in super::super) fn parse_release_replay_index(value: &IoValue) -> Result<String> {
     let fields = value
         .collect_simple_record("deterministic-replay-index-v1", Some(REPLAY_INDEX_FIELD_COUNT))
         .ok_or_else(|| MoltenError::invalid_harness("expected <deterministic-replay-index-v1 ...>"))?;
@@ -187,14 +187,14 @@ pub(super) fn parse_release_replay_index(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn parse_release_replay_index_receipt_refs(value: &IoValue) -> Result<Vec<String>> {
+pub(in super::super) fn parse_release_replay_index_receipt_refs(value: &IoValue) -> Result<Vec<String>> {
     let fields = value
         .collect_simple_record("deterministic-replay-index-v1", Some(REPLAY_INDEX_FIELD_COUNT))
         .ok_or_else(|| MoltenError::invalid_harness("expected <deterministic-replay-index-v1 ...>"))?;
     record_ref_sequence(&fields[REPLAY_INDEX_RECEIPT_REFS_FIELD], "receipt-refs")
 }
 
-pub(super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
     let items = required_sequence(value, "release replay index checks")?;
     ensure_count_at_most(items.len(), MAX_OPERATOR_REFS, "release replay index checks")?;
     let mut checks = Vec::new();
@@ -208,7 +208,7 @@ pub(super) fn parse_replay_index_checks(value: &Value<IoValue>) -> Result<Vec<(S
     Ok(checks)
 }
 
-pub(super) fn observe_release_bundle_output(output_path: &Path) -> Result<ObservedReleaseBundleOutput> {
+pub(in super::super) fn observe_release_bundle_output(output_path: &Path) -> Result<ObservedReleaseBundleOutput> {
     let observed_nix = observe_nix_dogfood_output(output_path)?;
     let nix_evidence_value =
         crate::codec::parse_text(&read_output_text(output_path, "nix-dogfood-evidence.preserves")?)?;
@@ -243,7 +243,7 @@ pub(super) fn observe_release_bundle_output(output_path: &Path) -> Result<Observ
     })
 }
 
-pub(super) fn ensure_nix_release_artifacts_match(
+pub(in super::super) fn ensure_nix_release_artifacts_match(
     observed: &ObservedNixDogfoodOutput,
     evidence: &NixDogfoodEvidence,
     verify: &NixDogfoodVerifyReceipt,

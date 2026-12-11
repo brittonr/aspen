@@ -1,9 +1,9 @@
 //! Path convergence: each committed path result reaches the extension once, through the
 //! coordinator's session-keyed reply ledger, and both paths carry one canonical operation.
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// The original path committed the leader's proposal `request_ref`.
-    pub(super) fn original_committed(&mut self, node: usize, request_ref: &str) {
+    pub(in super::super) fn original_committed(&mut self, node: usize, request_ref: &str) {
         let Some(operation) = self.request_index(request_ref) else {
             return;
         };
@@ -19,7 +19,7 @@ impl super::cluster::FastPathWorld {
         self.converge_reply(node, &bound, &result);
     }
 
-    pub(super) fn converge_reply(
+    pub(in super::super) fn converge_reply(
         &mut self,
         node: usize,
         bound: &molten_fastpath_core::acceleration::tether::CanonicalOperation,
@@ -40,7 +40,7 @@ impl super::cluster::FastPathWorld {
         }
     }
 
-    pub(super) fn attempt_scope(
+    pub(in super::super) fn attempt_scope(
         &self,
         node: usize,
         operation: usize,
@@ -51,13 +51,13 @@ impl super::cluster::FastPathWorld {
             path,
             operation: molten_fastpath_core::acceleration::tether::CanonicalOperation {
                 identity: self.workload[operation].identity.clone(),
-                fencing_epoch: super::membership::GROUP_EPOCH,
+                fencing_epoch: super::super::membership::GROUP_EPOCH,
             },
             proposer_id: proposer.clone(),
             acceleration_view: view,
             base_view: view,
         };
-        let is_guarded = !self.has_defect(super::config::FastPathDefect::MissingProposerAcknowledgement);
+        let is_guarded = !self.has_defect(super::super::config::FastPathDefect::MissingProposerAcknowledgement);
         molten_fastpath_core::acceleration::muster::AttemptScope {
             fast: submission(molten_fastpath_core::acceleration::tether::PathKind::Fast),
             original: submission(molten_fastpath_core::acceleration::tether::PathKind::Original),

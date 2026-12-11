@@ -1,9 +1,9 @@
 use preserves::ValueImpl;
 
 pub fn validate_admission_evidence(
-    suite: &super::model::Suite,
-    observations: &[super::observed::Observation],
-    capability_gate: &super::observed::CapabilityGateEvidence,
+    suite: &super::super::model::Suite,
+    observations: &[super::super::observed::Observation],
+    capability_gate: &super::super::observed::CapabilityGateEvidence,
 ) -> crate::failures::Result<()> {
     if observations.len() != suite.steps.len() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -19,14 +19,16 @@ pub fn validate_admission_evidence(
                 "missing admission decision at observation {position}"
             )));
         }
-        if super::tape::event_boundary(&observation.events[0]) != super::observed::EventBoundary::PolicyDecision {
+        if super::super::tape::event_boundary(&observation.events[0])
+            != super::super::observed::EventBoundary::PolicyDecision
+        {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "missing admission decision at observation {position}; first event is not admission-decision-v1"
             )));
         }
         let mut decision_count = 0usize;
         for event in &observation.events {
-            if super::tape::event_boundary(event) == super::observed::EventBoundary::PolicyDecision {
+            if super::super::tape::event_boundary(event) == super::super::observed::EventBoundary::PolicyDecision {
                 decision_count += 1;
             }
         }
@@ -43,7 +45,8 @@ pub fn validate_admission_evidence(
                 "admission request mismatch at observation {position}"
             )));
         }
-        let expected_authority = super::proofs::admission_authority_evidence(&suite.capabilities, &expected_request)?;
+        let expected_authority =
+            super::super::proofs::admission_authority_evidence(&suite.capabilities, &expected_request)?;
         let recorded_authority = recorded.authority.as_ref().ok_or_else(|| {
             crate::failures::Failure::invalid_harness(format!(
                 "missing capability authority evidence at observation {position}"
@@ -72,8 +75,8 @@ pub fn validate_admission_evidence(
 /// grant, and UCAN verification ref it carries must be bound by the capability gate.
 fn validate_authority_binding(
     position: usize,
-    recorded_authority: &super::observed::AdmissionAuthorityEvidence,
-    capability_gate: &super::observed::CapabilityGateEvidence,
+    recorded_authority: &super::super::observed::AdmissionAuthorityEvidence,
+    capability_gate: &super::super::observed::CapabilityGateEvidence,
 ) -> crate::failures::Result<()> {
     if recorded_authority.capability_ref != capability_gate.capability_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -117,7 +120,7 @@ fn validate_authority_binding(
 
 pub fn parse_admission_decision_event(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::observed::AdmissionDecisionEvent> {
+) -> crate::failures::Result<super::super::observed::AdmissionDecisionEvent> {
     let admission = value
         .collect_simple_record("admission-decision-v1", None)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <admission-decision-v1 ...>"))?;
@@ -127,7 +130,7 @@ pub fn parse_admission_decision_event(
             "expected <admission-decision-v1 ...> with arity 3 or 4, got {arity}"
         )));
     }
-    let schema = super::fields::required_string(&admission[0], "admission decision schema")?;
+    let schema = super::super::fields::required_string(&admission[0], "admission decision schema")?;
     if schema != crate::codec::RUNTIME_ADMISSION_DECISION_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported admission decision schema {schema}; expected {}",
@@ -141,7 +144,7 @@ pub fn parse_admission_decision_event(
         (None, 2)
     };
     let decision = parse_admission_decision(&admission[decision_index])?;
-    Ok(super::observed::AdmissionDecisionEvent {
+    Ok(super::super::observed::AdmissionDecisionEvent {
         value: value.clone(),
         request,
         authority,
@@ -152,37 +155,38 @@ pub fn parse_admission_decision_event(
 fn validate_denied_observation_events(position: usize, events: &[preserves::IOValue]) -> crate::failures::Result<()> {
     let mut has_rollback_event = false;
     for event in events {
-        match super::tape::event_boundary(event) {
-            super::observed::EventBoundary::EffectRequest | super::observed::EventBoundary::EffectResponse => {
+        match super::super::tape::event_boundary(event) {
+            super::super::observed::EventBoundary::EffectRequest
+            | super::super::observed::EventBoundary::EffectResponse => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "denied effect emitted effect request/response at observation {position}"
                 )));
             }
-            super::observed::EventBoundary::SteelExecution => {
+            super::super::observed::EventBoundary::SteelExecution => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "denied turn emitted Steel execution evidence at observation {position}"
                 )));
             }
-            super::observed::EventBoundary::WasmExecution => {
+            super::super::observed::EventBoundary::WasmExecution => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "denied turn emitted Wasm execution evidence at observation {position}"
                 )));
             }
-            super::observed::EventBoundary::PolicyDecision => {
+            super::super::observed::EventBoundary::PolicyDecision => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "duplicate admission decision at observation {position}"
                 )));
             }
-            super::observed::EventBoundary::ActorInput
-            | super::observed::EventBoundary::HostcallRequest
-            | super::observed::EventBoundary::HostcallDecision
-            | super::observed::EventBoundary::RuntimePredicate
-            | super::observed::EventBoundary::ActorOutput => {}
-            super::observed::EventBoundary::Trace if is_turn_rolled_back(event) => {
+            super::super::observed::EventBoundary::ActorInput
+            | super::super::observed::EventBoundary::HostcallRequest
+            | super::super::observed::EventBoundary::HostcallDecision
+            | super::super::observed::EventBoundary::RuntimePredicate
+            | super::super::observed::EventBoundary::ActorOutput => {}
+            super::super::observed::EventBoundary::Trace if is_turn_rolled_back(event) => {
                 has_rollback_event = true;
             }
-            super::observed::EventBoundary::Trace if is_turn_journal(event) => {}
-            super::observed::EventBoundary::Trace => {
+            super::super::observed::EventBoundary::Trace if is_turn_journal(event) => {}
+            super::super::observed::EventBoundary::Trace => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "denied turn committed action or non-rollback trace at observation {position}"
                 )));
@@ -201,61 +205,64 @@ fn is_turn_rolled_back(value: &preserves::IOValue) -> bool {
     value.collect_simple_record("turn-rolled-back", Some(2)).is_some()
 }
 
-pub(super) fn is_turn_journal(value: &preserves::IOValue) -> bool {
+pub(in super::super) fn is_turn_journal(value: &preserves::IOValue) -> bool {
     value.collect_simple_record("turn-journal-v1", None).is_some()
 }
 
-pub(super) fn parse_admission_request(
+pub(in super::super) fn parse_admission_request(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<crate::testbed::nucleus::AdmissionRequest> {
     let request_value = crate::codec::value_to_iovalue(value);
-    let request = super::fields::simple_record(&request_value, "request", 5)?;
+    let request = super::super::fields::simple_record(&request_value, "request", 5)?;
     Ok(crate::testbed::nucleus::AdmissionRequest {
-        actor: super::fields::required_string(&request[0], "admission request actor")?,
-        action: super::roster::parse_admission_action(&super::fields::required_string(
+        actor: super::super::fields::required_string(&request[0], "admission request actor")?,
+        action: super::super::roster::parse_admission_action(&super::super::fields::required_string(
             &request[1],
             "admission request action",
         )?)?,
-        target: super::fields::optional_request_string(&request[2], "admission request target")?,
-        value: super::fields::optional_request_runtime_value(&request[3], "admission request value")?,
-        upper: super::fields::optional_request_u64(&request[4], "admission request upper")?,
+        target: super::super::fields::optional_request_string(&request[2], "admission request target")?,
+        value: super::super::fields::optional_request_runtime_value(&request[3], "admission request value")?,
+        upper: super::super::fields::optional_request_u64(&request[4], "admission request upper")?,
     })
 }
 
 fn parse_admission_authority(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<super::observed::AdmissionAuthorityEvidence> {
+) -> crate::failures::Result<super::super::observed::AdmissionAuthorityEvidence> {
     let authority_value = crate::codec::value_to_iovalue(value);
-    let authority = super::fields::simple_record(&authority_value, "authority", 10)?;
-    let source = super::fields::required_record_string(&authority[0], "source", "admission authority source")?;
-    let capability_ref =
-        super::fields::required_record_hash(&authority[1], "capability-ref", "admission authority capability ref")?;
+    let authority = super::super::fields::simple_record(&authority_value, "authority", 10)?;
+    let source = super::super::fields::required_record_string(&authority[0], "source", "admission authority source")?;
+    let capability_ref = super::super::fields::required_record_hash(
+        &authority[1],
+        "capability-ref",
+        "admission authority capability ref",
+    )?;
     let is_authorized =
-        super::fields::required_record_bool(&authority[2], "authorized", "admission authority authorized")?;
-    let grant_ref = super::fields::optional_request_string(&authority[3], "admission authority grant ref")?;
+        super::super::fields::required_record_bool(&authority[2], "authorized", "admission authority authorized")?;
+    let grant_ref = super::super::fields::optional_request_string(&authority[3], "admission authority grant ref")?;
     let request_ref =
-        super::fields::required_record_hash(&authority[4], "request-ref", "admission authority request ref")?;
-    let proofset_ref = super::fields::required_record_hash(
+        super::super::fields::required_record_hash(&authority[4], "request-ref", "admission authority request ref")?;
+    let proofset_ref = super::super::fields::required_record_hash(
         &authority[5],
         "ucan-proofset-ref",
         "admission authority UCAN proofset ref",
     )?;
-    let ucan_verification_receipt_refs = super::fields::required_record_hash_sequence(
+    let ucan_verification_receipt_refs = super::super::fields::required_record_hash_sequence(
         &authority[6],
         "ucan-verification-receipt-refs",
         "admission authority UCAN verification receipt refs",
     )?;
-    let derived_grant_refs = super::fields::required_record_hash_sequence(
+    let derived_grant_refs = super::super::fields::required_record_hash_sequence(
         &authority[7],
         "derived-grant-refs",
         "admission authority derived grant refs",
     )?;
-    let basalt_enforcement_receipt_ref = super::fields::required_record_hash(
+    let basalt_enforcement_receipt_ref = super::super::fields::required_record_hash(
         &authority[8],
         "basalt-enforcement-receipt-ref",
         "admission authority Basalt enforcement receipt ref",
     )?;
-    let basalt_enforcement_receipt_value = super::fields::required_record_iovalue(
+    let basalt_enforcement_receipt_value = super::super::fields::required_record_iovalue(
         &authority[9],
         "basalt-enforcement-receipt",
         "admission authority Basalt enforcement receipt",
@@ -266,7 +273,7 @@ fn parse_admission_authority(
             "admission authority Basalt enforcement receipt ref does not match embedded receipt",
         ));
     }
-    Ok(super::observed::AdmissionAuthorityEvidence {
+    Ok(super::super::observed::AdmissionAuthorityEvidence {
         source,
         capability_ref,
         authorized: is_authorized,
@@ -284,9 +291,9 @@ fn parse_admission_decision(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<crate::engine::AdmissionDecision> {
     let decision_value = crate::codec::value_to_iovalue(value);
-    let decision = super::fields::simple_record(&decision_value, "decision", 2)?;
-    let status = super::fields::required_string(&decision[0], "admission decision status")?;
-    let reason = super::fields::required_string(&decision[1], "admission decision reason")?;
+    let decision = super::super::fields::simple_record(&decision_value, "decision", 2)?;
+    let status = super::super::fields::required_string(&decision[0], "admission decision status")?;
+    let reason = super::super::fields::required_string(&decision[1], "admission decision reason")?;
     match status.as_str() {
         "allow" => Ok(crate::engine::AdmissionDecision::Allow { reason }),
         "deny" => Ok(crate::engine::AdmissionDecision::Deny { reason }),

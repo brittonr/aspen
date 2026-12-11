@@ -7,17 +7,17 @@
 //! listener, and creates no fast-acceptance table. The hashes are not constant: each moves with the
 //! workload.
 
-use super::*;
+use super::super::*;
 
-type Put = super::script::Put;
-type States = std::collections::BTreeMap<&'static str, super::state::NodeState>;
+type Put = super::super::script::Put;
+type States = std::collections::BTreeMap<&'static str, super::super::state::NodeState>;
 
 fn workload() -> [Put; 3] {
     [Put::new("equivalence-a", "k1"), Put::new("equivalence-b", "k2"), Put::new("equivalence-a2", "k1")]
 }
 
 /// Every running node's state once it reached the leader's commit index.
-fn synced(cluster: &super::cluster::Cluster, leader: &'static str) -> States {
+fn synced(cluster: &super::super::cluster::Cluster, leader: &'static str) -> States {
     let leading = cluster.wait(leader, "the leader's state", |_| true);
     cluster
         .live()
@@ -33,19 +33,19 @@ fn synced(cluster: &super::cluster::Cluster, leader: &'static str) -> States {
 
 /// Elect node A with every response handled canonically, commit each put followed by a
 /// heartbeat, and stop: the states after the second put and the final states.
-fn canonical_run(label: &str, shell: super::script::Shell) -> (States, States) {
+fn canonical_run(label: &str, shell: super::super::script::Shell) -> (States, States) {
     let a = VOTERS[0];
-    let mut cluster = super::cluster::Cluster::start(label, THREE_STATIC_VOTERS, shell);
+    let mut cluster = super::super::cluster::Cluster::start(label, THREE_STATIC_VOTERS, shell);
     for node_id in cluster.live() {
-        cluster.set(node_id, super::script::Switch::Canonical, true);
+        cluster.set(node_id, super::super::script::Switch::Canonical, true);
     }
     cluster.elect(a);
-    cluster.apply(a, &super::script::Command::Heartbeat);
+    cluster.apply(a, &super::super::script::Command::Heartbeat);
     let mut midway = States::new();
     for (count, put) in workload().iter().enumerate() {
         let reply = cluster.put(a, put);
         assert_eq!(reply.outcome, "committed", "{label} committed {}", put.session);
-        cluster.apply(a, &super::script::Command::Heartbeat);
+        cluster.apply(a, &super::super::script::Command::Heartbeat);
         let states = synced(&cluster, a);
         if count == 1 {
             midway = states;
@@ -60,9 +60,9 @@ fn canonical_run(label: &str, shell: super::script::Shell) -> (States, States) {
 // r[verify molten.consensus.fast_path_acceleration.validation]
 #[test]
 fn three_processes_with_a_disabled_descriptor_match_the_unshelled_base_run() {
-    let (base_midway, base) = canonical_run("fastpath-live-equivalence-base", super::script::Shell::Absent);
+    let (base_midway, base) = canonical_run("fastpath-live-equivalence-base", super::super::script::Shell::Absent);
     let (disabled_midway, disabled) =
-        canonical_run("fastpath-live-equivalence-disabled", super::script::Shell::Disabled);
+        canonical_run("fastpath-live-equivalence-disabled", super::super::script::Shell::Disabled);
     let expected = workload().iter().map(Put::request_ref).collect::<Vec<_>>();
     for node_id in &VOTERS[..THREE_STATIC_VOTERS] {
         let (reference, shelled) = (&base[node_id], &disabled[node_id]);
@@ -81,7 +81,7 @@ fn three_processes_with_a_disabled_descriptor_match_the_unshelled_base_run() {
         assert_eq!(shelled.shell.inactive, "NotAdmitted", "{node_id} inactive reason");
         assert_eq!(shelled.shell.supervision, "running");
         assert_eq!(shelled.shell.counters, crate::fabric_consistency::fastpath::shell::NodeCounters::default());
-        assert_eq!(shelled.wire, super::state::WireCounts::default(), "{node_id} fast-path frames");
+        assert_eq!(shelled.wire, super::super::state::WireCounts::default(), "{node_id} fast-path frames");
         assert!(!shelled.shell.has_table, "{node_id} created no fast-acceptance table");
         assert!(!reference.shell.has_table, "{node_id} base run has no table");
         assert_eq!(reference.shell.supervision, "", "{node_id} base run started no service");

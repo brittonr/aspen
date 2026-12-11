@@ -1,40 +1,44 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct EvidenceRefs {
-    pub(super) executor_preflights_ref: String,
-    pub(super) executor_execution_receipts_ref: String,
-    pub(super) runtime_predicate_receipts_ref: String,
-    pub(super) policy_ref: String,
-    pub(super) policy_gate_ref: String,
-    pub(super) policy_nickel_source_ref: String,
-    pub(super) policy_nickel_export_ref: String,
-    pub(super) policy_basalt_preflight_ref: String,
-    pub(super) budget_ref: String,
-    pub(super) budget_gate_ref: String,
-    pub(super) budget_nickel_source_ref: String,
-    pub(super) budget_nickel_export_ref: String,
-    pub(super) budget_basalt_preflight_ref: String,
-    pub(super) capability_ref: String,
-    pub(super) capability_gate_ref: String,
-    pub(super) capability_authority_preflight_ref: String,
-    pub(super) capability_proofset_ref: String,
-    pub(super) capability_ucan_verification_receipts_ref: String,
-    pub(super) capability_derived_grants_ref: String,
-    pub(super) capability_authority_receipts_ref: String,
-    pub(super) capability_request_refs_ref: String,
+pub(in super::super) struct EvidenceRefs {
+    pub(in super::super) executor_preflights_ref: String,
+    pub(in super::super) executor_execution_receipts_ref: String,
+    pub(in super::super) runtime_predicate_receipts_ref: String,
+    pub(in super::super) policy_ref: String,
+    pub(in super::super) policy_gate_ref: String,
+    pub(in super::super) policy_nickel_source_ref: String,
+    pub(in super::super) policy_nickel_export_ref: String,
+    pub(in super::super) policy_basalt_preflight_ref: String,
+    pub(in super::super) budget_ref: String,
+    pub(in super::super) budget_gate_ref: String,
+    pub(in super::super) budget_nickel_source_ref: String,
+    pub(in super::super) budget_nickel_export_ref: String,
+    pub(in super::super) budget_basalt_preflight_ref: String,
+    pub(in super::super) capability_ref: String,
+    pub(in super::super) capability_gate_ref: String,
+    pub(in super::super) capability_authority_preflight_ref: String,
+    pub(in super::super) capability_proofset_ref: String,
+    pub(in super::super) capability_ucan_verification_receipts_ref: String,
+    pub(in super::super) capability_derived_grants_ref: String,
+    pub(in super::super) capability_authority_receipts_ref: String,
+    pub(in super::super) capability_request_refs_ref: String,
 }
 
-pub(super) struct AuthorityAggregateRefs {
-    pub(super) ucan_verification_receipts_ref: String,
-    pub(super) derived_grants_ref: String,
-    pub(super) authority_receipts_ref: String,
-    pub(super) request_refs_ref: String,
+pub(in super::super) struct AuthorityAggregateRefs {
+    pub(in super::super) ucan_verification_receipts_ref: String,
+    pub(in super::super) derived_grants_ref: String,
+    pub(in super::super) authority_receipts_ref: String,
+    pub(in super::super) request_refs_ref: String,
 }
 
-pub(super) fn check_report(value: &IoValue, artifact_kind: String, artifact_ref: Option<String>) -> Result<Check> {
-    let validation = super::super::replay::validate_report_value(value)?;
-    let replay = super::super::replay::replay_report_value(value)?;
-    let report = super::super::schema::parse_report(value)?;
+pub(in super::super) fn check_report(
+    value: &IoValue,
+    artifact_kind: String,
+    artifact_ref: Option<String>,
+) -> Result<Check> {
+    let validation = super::super::super::replay::validate_report_value(value)?;
+    let replay = super::super::super::replay::replay_report_value(value)?;
+    let report = super::super::super::schema::parse_report(value)?;
     if validation.report_ref != replay.expected_report_ref || validation.report_ref != replay.actual_report_ref {
         return Err(MoltenError::invalid_harness("gate replay report refs do not match validation report ref"));
     }
@@ -93,7 +97,7 @@ pub(super) fn check_report(value: &IoValue, artifact_kind: String, artifact_ref:
     })
 }
 
-pub(super) fn evidence_refs(report: &super::super::schema::Report) -> Result<EvidenceRefs> {
+pub(in super::super) fn evidence_refs(report: &super::super::super::schema::Report) -> Result<EvidenceRefs> {
     let policy = report
         .policy_gate
         .as_ref()
@@ -136,17 +140,18 @@ pub(super) fn evidence_refs(report: &super::super::schema::Report) -> Result<Evi
     })
 }
 
-pub(super) fn authority_aggregate_refs(
-    observations: &[super::super::schema::Observation],
+pub(in super::super) fn authority_aggregate_refs(
+    observations: &[super::super::super::schema::Observation],
 ) -> Result<AuthorityAggregateRefs> {
     let authorities = observations
         .iter()
         .flat_map(|observation| observation.events.iter())
         .filter(|event| {
-            super::super::schema::event_boundary(event) == super::super::schema::EventBoundary::PolicyDecision
+            super::super::super::schema::event_boundary(event)
+                == super::super::super::schema::EventBoundary::PolicyDecision
         })
         .filter_map(|event| {
-            super::super::schema::parse_admission_decision_event(event)
+            super::super::super::schema::parse_admission_decision_event(event)
                 .map(|admission| admission.authority)
                 .transpose()
         })
@@ -175,15 +180,17 @@ pub(super) fn authority_aggregate_refs(
     })
 }
 
-pub(super) fn executor_execution_receipts_ref(observations: &[super::super::schema::Observation]) -> Result<String> {
+pub(in super::super) fn executor_execution_receipts_ref(
+    observations: &[super::super::super::schema::Observation],
+) -> Result<String> {
     let receipts = observations
         .iter()
         .flat_map(|observation| observation.events.iter())
         .filter(|event| {
             matches!(
-                super::super::schema::event_boundary(event),
-                super::super::schema::EventBoundary::SteelExecution
-                    | super::super::schema::EventBoundary::WasmExecution
+                super::super::super::schema::event_boundary(event),
+                super::super::super::schema::EventBoundary::SteelExecution
+                    | super::super::super::schema::EventBoundary::WasmExecution
             )
         })
         .cloned()
@@ -191,23 +198,26 @@ pub(super) fn executor_execution_receipts_ref(observations: &[super::super::sche
     canonical_hash(&record("executor-execution-receipts", vec![sequence(receipts)]))
 }
 
-pub(super) fn runtime_predicate_receipts_ref(observations: &[super::super::schema::Observation]) -> Result<String> {
+pub(in super::super) fn runtime_predicate_receipts_ref(
+    observations: &[super::super::super::schema::Observation],
+) -> Result<String> {
     let receipts = observations
         .iter()
         .flat_map(|observation| observation.events.iter())
         .filter(|event| {
-            super::super::schema::event_boundary(event) == super::super::schema::EventBoundary::RuntimePredicate
+            super::super::super::schema::event_boundary(event)
+                == super::super::super::schema::EventBoundary::RuntimePredicate
         })
         .cloned()
         .collect::<Vec<_>>();
     canonical_hash(&record("runtime-predicate-receipts", vec![sequence(receipts)]))
 }
 
-pub(super) fn tool_value() -> IoValue {
+pub(in super::super) fn tool_value() -> IoValue {
     record("tool", vec![string("molten"), string(env!("CARGO_PKG_VERSION"))])
 }
 
-pub(super) fn artifact_refs_value(refs: &[(&str, &str)]) -> IoValue {
+pub(in super::super) fn artifact_refs_value(refs: &[(&str, &str)]) -> IoValue {
     record("artifact-refs", vec![sequence(
         refs.iter()
             .map(|(kind, artifact_ref)| record("artifact-ref", vec![string(*kind), string(*artifact_ref)]))
@@ -215,19 +225,19 @@ pub(super) fn artifact_refs_value(refs: &[(&str, &str)]) -> IoValue {
     )])
 }
 
-pub(super) fn validation_value(check: &Check) -> IoValue {
+pub(in super::super) fn validation_value(check: &Check) -> IoValue {
     record("validation", vec![
         record("status", vec![string("pass")]),
         record("report", vec![string(&check.report_ref)]),
         record("suite", vec![string(&check.suite_ref)]),
         record("final-state", vec![string(&check.final_state_hash)]),
         record("observations", vec![u64_value(check.observations)]),
-        super::super::schema::actor_registry_value(&check.actors),
-        super::super::schema::budget_value(&check.budget.limits, &check.budget.usage),
+        super::super::super::schema::actor_registry_value(&check.actors),
+        super::super::super::schema::budget_value(&check.budget.limits, &check.budget.usage),
     ])
 }
 
-pub(super) fn harness_replay_verify_value(
+pub(in super::super) fn harness_replay_verify_value(
     expected_report_ref: &str,
     actual_report_ref: &str,
     final_state_hash: &str,
@@ -247,7 +257,7 @@ pub(super) fn harness_replay_verify_value(
     ])
 }
 
-pub(super) fn replay_value(check: &Check) -> IoValue {
+pub(in super::super) fn replay_value(check: &Check) -> IoValue {
     record("replay", vec![
         record("status", vec![string("pass")]),
         record("expected-report", vec![string(&check.report_ref)]),
@@ -258,35 +268,35 @@ pub(super) fn replay_value(check: &Check) -> IoValue {
     ])
 }
 
-pub(super) struct PassLink {
-    pub(super) chain: crate::lineage::ChainScope,
-    pub(super) producer: crate::lineage::ChainProducer,
-    pub(super) link_ref: String,
-    pub(super) link_value: IoValue,
-    pub(super) payload_refs: Vec<String>,
-    pub(super) subject_refs: Vec<String>,
-    pub(super) context_refs: Vec<String>,
+pub(in super::super) struct PassLink {
+    pub(in super::super) chain: crate::lineage::ChainScope,
+    pub(in super::super) producer: crate::lineage::ChainProducer,
+    pub(in super::super) link_ref: String,
+    pub(in super::super) link_value: IoValue,
+    pub(in super::super) payload_refs: Vec<String>,
+    pub(in super::super) subject_refs: Vec<String>,
+    pub(in super::super) context_refs: Vec<String>,
 }
 
-pub(super) struct PassPredicates {
-    pub(super) values: Vec<IoValue>,
-    pub(super) refs: Vec<String>,
-    pub(super) range_ref: String,
+pub(in super::super) struct PassPredicates {
+    pub(in super::super) values: Vec<IoValue>,
+    pub(in super::super) refs: Vec<String>,
+    pub(in super::super) range_ref: String,
 }
 
-pub(super) struct PassArtifacts {
-    pub(super) anchor_ref: String,
-    pub(super) anchor_value: IoValue,
-    pub(super) verify_ref: String,
-    pub(super) verify_value: IoValue,
-    pub(super) checkpoint_ref: String,
-    pub(super) checkpoint_value: IoValue,
+pub(in super::super) struct PassArtifacts {
+    pub(in super::super) anchor_ref: String,
+    pub(in super::super) anchor_value: IoValue,
+    pub(in super::super) verify_ref: String,
+    pub(in super::super) verify_value: IoValue,
+    pub(in super::super) checkpoint_ref: String,
+    pub(in super::super) checkpoint_value: IoValue,
 }
 
-pub(super) struct Pred<'a> {
-    pub(super) predicate: &'a str,
-    pub(super) subject_refs: &'a [String],
-    pub(super) input_refs: &'a [String],
-    pub(super) context_refs: &'a [String],
-    pub(super) checks: &'a [crate::lineage::ChainCheck],
+pub(in super::super) struct Pred<'a> {
+    pub(in super::super) predicate: &'a str,
+    pub(in super::super) subject_refs: &'a [String],
+    pub(in super::super) input_refs: &'a [String],
+    pub(in super::super) context_refs: &'a [String],
+    pub(in super::super) checks: &'a [crate::lineage::ChainCheck],
 }

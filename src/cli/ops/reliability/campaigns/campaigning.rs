@@ -3,7 +3,7 @@
 //! campaigns run `intake` and `import` on the retained files. Every run is in denial mode; a dry
 //! run says so in its summary and is never evidence.
 
-pub(super) struct Paths {
+pub(in super::super) struct Paths {
     pub config: std::path::PathBuf,
     pub out: std::path::PathBuf,
     pub dry_run: bool,
@@ -17,8 +17,8 @@ struct Finished {
     issues: Vec<String>,
 }
 
-pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
-    let config: molten::live_reliability::campaign::config::Selection = super::read(&paths.config)?;
+pub(in super::super) fn run(paths: Paths) -> molten::failures::Result<()> {
+    let config: molten::live_reliability::campaign::config::Selection = super::super::read(&paths.config)?;
     let admitted = molten::live_reliability::campaign::config::admit(config)?;
     let out = prepare(&paths.out)?;
     // The admitted selection, which the summary binds by digest: what an evidence bundle derives
@@ -28,8 +28,8 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     std::fs::write(out.join(molten::live_reliability::campaign::content::SELECTION_FILE), &selection)
         .map_err(molten::failures::Failure::from)?;
     let inputs = out.join("import-inputs");
-    super::write(&inputs.join("checker.json"), &admitted.config.checker)?;
-    super::write(&inputs.join("identities.json"), &admitted.config.identities)?;
+    super::super::write(&inputs.join("checker.json"), &admitted.config.checker)?;
+    super::super::write(&inputs.join("identities.json"), &admitted.config.identities)?;
     let checker = super::livecohort::Checker {
         config: inputs.join("checker.json"),
         work_root: directory(&out.join("check-work"))?,
@@ -56,10 +56,11 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     };
     std::fs::write(out.join("effects.jsonl"), &effects).map_err(molten::failures::Failure::from)?;
     let summary = summary(&admitted.config, paths.dry_run, &finished, (&effects, &selection));
-    super::write(&out.join("summary.json"), &summary)?;
+    super::super::write(&out.join("summary.json"), &summary)?;
     println!(
         "{}",
-        serde_json::to_string(&summary).map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?
+        serde_json::to_string(&summary)
+            .map_err(|error| molten::failures::Failure::invalid_harness(error.to_string()))?
     );
     // A dry run has no member readiness material, so it is never bounded-live evidence; it
     // succeeds once the driver completed and the summary states what a live run would lack.
@@ -161,7 +162,7 @@ fn transcribed<T: serde::Serialize>(
     transcript: &T,
     validated: Result<(), molten::live_reliability::campaign::Denial>,
 ) -> molten::failures::Result<Finished> {
-    super::write(&out.join(name), transcript)?;
+    super::super::write(&out.join(name), transcript)?;
     let issues: Vec<String> = validated.err().map(|denial| denial.0).into_iter().collect();
     Ok(Finished {
         classification: if issues.is_empty() {
@@ -176,5 +177,4 @@ fn transcribed<T: serde::Serialize>(
     })
 }
 
-#[path = "campaignworkload.rs"]
 mod workloads;

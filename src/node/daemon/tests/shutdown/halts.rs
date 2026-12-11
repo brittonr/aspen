@@ -1,6 +1,6 @@
 //! Shutdown admission and adapter close-order tests.
 
-pub(super) fn shutdown_request_with_refs(
+pub(in super::super) fn shutdown_request_with_refs(
     authority_refs: &[String],
     policy_refs: &[String],
     resource_refs: &[String],
@@ -19,9 +19,9 @@ pub(super) fn shutdown_request_with_refs(
 }
 
 fn lifecycle_evidence(root: &std::path::Path) -> (Vec<u8>, bool, bool, usize) {
-    let startup_bytes = std::fs::read(root.join(super::super::settings::STARTUP_FILE)).expect("startup bytes");
-    let has_lock = root.join(super::super::settings::CONTROL_LOCK_FILE).exists();
-    let has_shutdown = root.join(super::super::settings::SHUTDOWN_FILE).exists();
+    let startup_bytes = std::fs::read(root.join(super::super::super::settings::STARTUP_FILE)).expect("startup bytes");
+    let has_lock = root.join(super::super::super::settings::CONTROL_LOCK_FILE).exists();
+    let has_shutdown = root.join(super::super::super::settings::SHUTDOWN_FILE).exists();
     let adapter_shutdown_receipts = std::fs::read_dir(root.join("receipts"))
         .map(|entries| {
             entries
@@ -37,7 +37,8 @@ fn lifecycle_evidence(root: &std::path::Path) -> (Vec<u8>, bool, bool, usize) {
 fn shutdown_dispatch_without_authority_denies_before_effects() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
-    let root = super::mailbox::initialized_control_root("node-shutdown-denied-authority", "node:shutdown-denied");
+    let root =
+        super::super::mailbox::initialized_control_root("node-shutdown-denied-authority", "node:shutdown-denied");
     let before = lifecycle_evidence(&root);
     assert!(before.1, "running node holds the active lock");
     assert!(!before.2, "running node has no shutdown receipt");
@@ -45,10 +46,10 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 
     let request = shutdown_request_with_refs(
         &[],
-        &[super::super::storage::local_ref("node-control-policy", "shutdown").expect("policy ref")],
-        &[super::super::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
+        &[super::super::super::storage::local_ref("node-control-policy", "shutdown").expect("policy ref")],
+        &[super::super::super::storage::local_ref("node-control-resource", "shutdown").expect("resource ref")],
     );
-    let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
+    let dispatch = super::super::mailbox::submit_and_dispatch(&root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("deny receipt");
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.diagnostics.iter().any(|diagnostic| diagnostic.contains("authority refs missing")));
@@ -58,17 +59,18 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
     assert!(!after.2, "denied shutdown publishes no shutdown receipt");
     assert_eq!(after.3, 0, "denied shutdown writes no adapter shutdown receipts");
     assert_eq!(after.0, before.0, "denied shutdown leaves startup evidence unchanged");
-    let status = super::super::running::status_local(&super::super::requests::StatusInput { state_root: &root })
-        .expect("status after denial");
+    let status =
+        super::super::super::running::status_local(&super::super::super::requests::StatusInput { state_root: &root })
+            .expect("status after denial");
     assert_eq!(status.status, "running");
 
-    let valid = super::super::running::shutdown_request().expect("valid shutdown request");
-    let valid_dispatch = super::mailbox::submit_and_dispatch(&root, &valid.value);
+    let valid = super::super::super::running::shutdown_request().expect("valid shutdown request");
+    let valid_dispatch = super::super::mailbox::submit_and_dispatch(&root, &valid.value);
     let valid_receipt =
         crate::kernel::parse_control_receipt(&valid_dispatch.control_receipt_value).expect("valid shutdown receipt");
     assert_eq!(valid_receipt.decision, "pass");
     assert!(
-        !root.join(super::super::settings::CONTROL_LOCK_FILE).exists(),
+        !root.join(super::super::super::settings::CONTROL_LOCK_FILE).exists(),
         "admitted shutdown removes the active lock"
     );
 }
@@ -77,10 +79,11 @@ fn shutdown_dispatch_without_authority_denies_before_effects() {
 fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
     // r[verify molten.audit_f01.preserve_state]
     // r[verify molten.audit_f01.validation]
-    let root = super::mailbox::initialized_control_root("node-shutdown-denied-cases", "node:shutdown-cases");
-    let authority = super::super::storage::local_ref("node-control-authority", "shutdown").expect("authority ref");
-    let policy = super::super::storage::local_ref("node-control-policy", "shutdown").expect("policy ref");
-    let resource = super::super::storage::local_ref("node-control-resource", "shutdown").expect("resource ref");
+    let root = super::super::mailbox::initialized_control_root("node-shutdown-denied-cases", "node:shutdown-cases");
+    let authority =
+        super::super::super::storage::local_ref("node-control-authority", "shutdown").expect("authority ref");
+    let policy = super::super::super::storage::local_ref("node-control-policy", "shutdown").expect("policy ref");
+    let resource = super::super::super::storage::local_ref("node-control-resource", "shutdown").expect("resource ref");
     struct DenialCase {
         expected_diagnostic: &'static str,
         authority_refs: Vec<String>,
@@ -104,7 +107,7 @@ fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
     for case in cases {
         let before = lifecycle_evidence(&root);
         let request = shutdown_request_with_refs(&case.authority_refs, &case.policy_refs, &case.resource_refs);
-        let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
+        let dispatch = super::super::mailbox::submit_and_dispatch(&root, &request.value);
         let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("denied receipt");
         assert_eq!(receipt.decision, "deny", "case {}", case.expected_diagnostic);
         assert!(
@@ -119,37 +122,44 @@ fn shutdown_denials_preserve_lifecycle_state_across_rejection_cases() {
         assert_eq!(after.3, 0, "case {} writes no adapter receipts", case.expected_diagnostic);
         assert_eq!(after.0, before.0, "case {} preserves startup evidence", case.expected_diagnostic);
     }
-    let status = super::super::running::status_local(&super::super::requests::StatusInput { state_root: &root })
-        .expect("status after denials");
+    let status =
+        super::super::super::running::status_local(&super::super::super::requests::StatusInput { state_root: &root })
+            .expect("status after denials");
     assert_eq!(status.status, "running");
 }
 
 #[test]
 fn direct_stop_without_active_lock_denies_and_preserves_state() {
     // r[verify molten.audit_f01.preserve_state]
-    let root = super::fixtures::temp_dir("node-shutdown-direct-denied");
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+    let root = super::super::fixtures::temp_dir("node-shutdown-direct-denied");
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id: "node:direct-denied",
     })
     .expect("init node");
-    super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
-        .expect("run node");
-    let stopped = super::super::stopping::stop_local(&super::super::requests::StopInput { state_root: &root })
-        .expect("first stop");
-    let shutdown_bytes = std::fs::read(root.join(super::super::settings::SHUTDOWN_FILE)).expect("shutdown bytes");
+    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &root,
+    })
+    .expect("run node");
+    let stopped =
+        super::super::super::stopping::stop_local(&super::super::super::requests::StopInput { state_root: &root })
+            .expect("first stop");
+    let shutdown_bytes =
+        std::fs::read(root.join(super::super::super::settings::SHUTDOWN_FILE)).expect("shutdown bytes");
 
-    let denied = super::super::stopping::stop_local(&super::super::requests::StopInput { state_root: &root })
-        .expect_err("second stop denied");
+    let denied =
+        super::super::super::stopping::stop_local(&super::super::super::requests::StopInput { state_root: &root })
+            .expect_err("second stop denied");
     assert!(denied.to_string().contains("node shutdown denied"));
     assert!(denied.to_string().contains("active node lock"));
     assert_eq!(
-        std::fs::read(root.join(super::super::settings::SHUTDOWN_FILE)).expect("shutdown bytes after denial"),
+        std::fs::read(root.join(super::super::super::settings::SHUTDOWN_FILE)).expect("shutdown bytes after denial"),
         shutdown_bytes,
         "denied direct stop preserves existing successful shutdown evidence"
     );
     let denial_value = crate::codec::parse_text(
-        &std::fs::read_to_string(root.join(super::super::settings::CONTROL_STOP_FILE)).expect("denial receipt text"),
+        &std::fs::read_to_string(root.join(super::super::super::settings::CONTROL_STOP_FILE))
+            .expect("denial receipt text"),
     )
     .expect("parse denial receipt");
     let denial = crate::kernel::parse_control_receipt(&denial_value).expect("denial control receipt");
@@ -161,24 +171,28 @@ fn direct_stop_without_active_lock_denies_and_preserves_state() {
 fn shutdown_effect_error_cannot_become_success() {
     // r[verify molten.audit_f01.observed_effects]
     // r[verify molten.audit_f01.validation]
-    let root = super::fixtures::temp_dir("node-shutdown-effect-error");
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+    let root = super::super::fixtures::temp_dir("node-shutdown-effect-error");
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id: "node:effect-error",
     })
     .expect("init node");
-    super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
-        .expect("run node");
-    std::fs::create_dir_all(root.join(super::super::settings::SHUTDOWN_FILE)).expect("block shutdown receipt path");
-    let failed = super::super::stopping::stop_local(&super::super::requests::StopInput { state_root: &root })
-        .expect_err("effect error fails stop");
+    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &root,
+    })
+    .expect("run node");
+    std::fs::create_dir_all(root.join(super::super::super::settings::SHUTDOWN_FILE))
+        .expect("block shutdown receipt path");
+    let failed =
+        super::super::super::stopping::stop_local(&super::super::super::requests::StopInput { state_root: &root })
+            .expect_err("effect error fails stop");
     assert!(!failed.to_string().contains("pass"));
     assert!(
-        root.join(super::super::settings::CONTROL_LOCK_FILE).exists(),
+        root.join(super::super::super::settings::CONTROL_LOCK_FILE).exists(),
         "failed shutdown keeps the active lock"
     );
     assert!(
-        !root.join(super::super::settings::CONTROL_STOP_FILE).exists(),
+        !root.join(super::super::super::settings::CONTROL_STOP_FILE).exists(),
         "failed shutdown publishes no control stop receipt"
     );
 }
@@ -186,23 +200,24 @@ fn shutdown_effect_error_cannot_become_success() {
 #[test]
 fn admitted_shutdown_closes_adapters_in_reverse_start_order() {
     // r[verify molten.audit_f01.observed_effects]
-    let root = super::fixtures::temp_dir("node-shutdown-adapter-order");
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+    let root = super::super::fixtures::temp_dir("node-shutdown-adapter-order");
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id: "node:adapter-order",
     })
     .expect("init node");
-    let run =
-        super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
-            .expect("run node");
+    let run = super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &root,
+    })
+    .expect("run node");
     let startup = crate::kernel::parse_node_startup_receipt(&run.startup_value).expect("startup");
-    let request = super::super::running::shutdown_request().expect("shutdown request");
-    let dispatch = super::mailbox::submit_and_dispatch(&root, &request.value);
+    let request = super::super::super::running::shutdown_request().expect("shutdown request");
+    let dispatch = super::super::mailbox::submit_and_dispatch(&root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("receipt");
     assert_eq!(receipt.decision, "pass");
 
     let shutdown_value = crate::codec::parse_text(
-        &std::fs::read_to_string(root.join(super::super::settings::SHUTDOWN_FILE)).expect("shutdown text"),
+        &std::fs::read_to_string(root.join(super::super::super::settings::SHUTDOWN_FILE)).expect("shutdown text"),
     )
     .expect("parse shutdown receipt");
     let shutdown = crate::kernel::parse_node_shutdown_receipt(&shutdown_value).expect("parsed shutdown receipt");

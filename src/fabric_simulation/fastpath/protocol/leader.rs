@@ -12,7 +12,7 @@ struct Attempt {
 
 /// One leader's coordination of one view; lost with leadership or a crash.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Coordinator {
+pub(in super::super) struct Coordinator {
     pub view: u64,
     pub gate: molten_fastpath_core::acceleration::recover::RecoveryGate,
     pub marker: Option<molten_fastpath_core::acceleration::recover::RecoveryMarker>,
@@ -37,7 +37,7 @@ enum AcknowledgementOutcome {
 
 impl Coordinator {
     /// Whether new-view work may be proposed and fast attempts decided.
-    pub(super) fn admits_new_view_work(&self) -> bool {
+    pub(in super::super) fn admits_new_view_work(&self) -> bool {
         self.gate.admits_new_view_work() || self.is_resumed_early
     }
 
@@ -82,9 +82,9 @@ impl Coordinator {
     }
 }
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// Start or retire the coordinator as Raft leadership comes and goes.
-    pub(super) fn sync_leadership(&mut self, node: usize) {
+    pub(in super::super) fn sync_leadership(&mut self, node: usize) {
         let raft = &self.nodes[node].raft;
         let (is_leader, term) = (raft.role == molten_raft_core::model::ReplicaRole::Leader, raft.current_term);
         let current = self.nodes[node].coordinator.as_ref().map(|coordinator| coordinator.view);
@@ -113,14 +113,14 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Drop the coordinator, tallying how its undecided attempts stood.
-    pub(super) fn retire_coordinator(&mut self, node: usize) {
+    pub(in super::super) fn retire_coordinator(&mut self, node: usize) {
         if let Some(coordinator) = self.nodes[node].coordinator.take() {
             self.tally_attempts(&coordinator);
         }
     }
 
     /// Tally the undecided attempts of every coordinator still running when a run ends.
-    pub(super) fn tally_open_attempts(&mut self) {
+    pub(in super::super) fn tally_open_attempts(&mut self) {
         let coordinators: Vec<Coordinator> = self.nodes.iter().filter_map(|node| node.coordinator.clone()).collect();
         for coordinator in &coordinators {
             self.tally_attempts(coordinator);
@@ -140,7 +140,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Propose `operation` when `node` is the proposer of its normal view.
-    pub(super) fn propose_if_proposer(&mut self, node: usize, operation: usize) {
+    pub(in super::super) fn propose_if_proposer(&mut self, node: usize, operation: usize) {
         let replica = &self.nodes[node];
         let is_proposer = replica.raft.role == molten_raft_core::model::ReplicaRole::Leader
             && replica.raft.current_term == replica.log.scope().acceleration_view
@@ -159,7 +159,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Hand `operation` to Raft; the leader must append it at the next log index.
-    pub(super) fn propose(&mut self, node: usize, operation: usize) {
+    pub(in super::super) fn propose(&mut self, node: usize, operation: usize) {
         let workload = &self.workload[operation];
         let event = molten_raft_core::model::ReplicaEvent::Propose {
             request_ref: workload.request_ref.clone(),
@@ -169,14 +169,14 @@ impl super::cluster::FastPathWorld {
         self.propose_entry(node, event);
     }
 
-    pub(super) fn propose_marker(&mut self, node: usize) {
+    pub(in super::super) fn propose_marker(&mut self, node: usize) {
         let Some(marker) = self.nodes[node].coordinator.as_mut().and_then(|coordinator| {
             coordinator.is_marker_proposed = true;
             coordinator.marker
         }) else {
             return;
         };
-        let (request_ref, command_ref) = super::names::marker_refs(&marker);
+        let (request_ref, command_ref) = super::super::names::marker_refs(&marker);
         self.catalog.register_marker(command_ref.clone(), marker.base_view);
         self.evidence.sealed.insert(marker.base_view, marker.sealed_length);
         let event = molten_raft_core::model::ReplicaEvent::Propose {
@@ -196,7 +196,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// The coordinator observes one acknowledgement and decides the attempt it belongs to.
-    pub(super) fn observe_acknowledgement(
+    pub(in super::super) fn observe_acknowledgement(
         &mut self,
         node: usize,
         acknowledgement: molten_fastpath_core::acceleration::accept::PositionedAcknowledgement,
@@ -223,7 +223,7 @@ impl super::cluster::FastPathWorld {
                 result,
                 gate_issue,
             } => {
-                self.evidence.fast_decisions.push(super::cluster::FastDecision {
+                self.evidence.fast_decisions.push(super::super::cluster::FastDecision {
                     view,
                     position,
                     operation,

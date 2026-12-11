@@ -1,32 +1,32 @@
 //! Paced idle waits between control-service ticks behind an injectable monotonic clock port.
 
 /// Poll period of an idle wait: pending work or the stop marker is noticed within this bound.
-pub(super) const POLL_MS: u64 = 100;
+pub(in super::super) const POLL_MS: u64 = 100;
 
 /// Polls one wait may take: every interval fits, plus the first and last partial poll.
-const MAX_WAIT_POLLS: u64 = super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS / POLL_MS + 2;
+const MAX_WAIT_POLLS: u64 = super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS / POLL_MS + 2;
 
 const WAIT_CLOCK_PROFILE_ID: &str = "molten.node.control-service-wait";
 const NANOS_PER_MILLISECOND: u64 = 1_000_000;
 /// The wait clock arms no deadline longer than the largest tick interval.
-const WAIT_CLOCK_MAX_TICKS: u64 = super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS * NANOS_PER_MILLISECOND;
+const WAIT_CLOCK_MAX_TICKS: u64 = super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS * NANOS_PER_MILLISECOND;
 /// The wait clock admits no timers, runnables, entropy draws or scheduler work of its own.
 const WAIT_CLOCK_UNIT_BOUND: u64 = 1;
 
 /// Monotonic milliseconds and sleeping for paced control-service ticks. Production reads the
 /// fabric-time live monotonic clock; tests inject a clock that advances only when it sleeps.
-pub(super) trait ServiceWaitPort {
+pub(in super::super) trait ServiceWaitPort {
     fn now_ms(&self) -> u64;
     fn sleep_ms(&self, ms: u64);
 }
 
 /// The live wait port over an admitted fabric-time monotonic clock.
-pub(super) struct LiveServiceWait {
+pub(in super::super) struct LiveServiceWait {
     clock: std::cell::RefCell<crate::fabric_time::LiveClockAdapter>,
 }
 
 impl LiveServiceWait {
-    pub(super) fn open() -> crate::failures::Result<Self> {
+    pub(in super::super) fn open() -> crate::failures::Result<Self> {
         let profile = crate::fabric_time::admit_profile(&crate::fabric_time::TimeProfileDescriptor {
             schema: crate::fabric_time::FABRIC_TIME_PROFILE_SCHEMA.to_string(),
             profile_id: WAIT_CLOCK_PROFILE_ID.to_string(),
@@ -72,7 +72,7 @@ impl ServiceWaitPort for LiveServiceWait {
 
 /// Why an idle wait ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum WaitEnd {
+pub(in super::super) enum WaitEnd {
     Deadline,
     Work,
     Stop,
@@ -82,8 +82,8 @@ pub(super) enum WaitEnd {
 /// envelope or a pending control request, and returns early on any of them. Envelopes in
 /// `undelivered` failed delivery on the last tick and do not count as new work.
 // r[impl molten.node.control_service_pacing]
-pub(super) fn wait_for_work(
-    input: &super::serving::ServiceTickInput<'_>,
+pub(in super::super) fn wait_for_work(
+    input: &super::super::serving::ServiceTickInput<'_>,
     deadline_ms: u64,
     undelivered: &[String],
 ) -> crate::failures::Result<WaitEnd> {
@@ -91,7 +91,7 @@ pub(super) fn wait_for_work(
         if stop_marker_present(input)? {
             return Ok(WaitEnd::Stop);
         }
-        if super::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
+        if super::super::ticking::has_pending_service_work(input.state_root, input.topic, undelivered)? {
             return Ok(WaitEnd::Work);
         }
         let remaining_ms = deadline_ms.saturating_sub(input.wait.now_ms());
@@ -103,7 +103,9 @@ pub(super) fn wait_for_work(
     Ok(WaitEnd::Deadline)
 }
 
-pub(super) fn stop_marker_present(input: &super::serving::ServiceTickInput<'_>) -> crate::failures::Result<bool> {
+pub(in super::super) fn stop_marker_present(
+    input: &super::super::serving::ServiceTickInput<'_>,
+) -> crate::failures::Result<bool> {
     marker_present(input.state_root, input.stop_marker)
 }
 
@@ -123,7 +125,7 @@ fn marker_present(
 /// run at once. A marker that cannot be read counts as absent, so the run is still held to its
 /// interval.
 // r[impl molten.node.control_service_denied_run_pacing]
-pub(super) fn wait_for_stop(
+pub(in super::super) fn wait_for_stop(
     state_root: &crate::node_state::DirectoryRoot,
     stop_marker: Option<&crate::node_state::RelativePath>,
     wait: &dyn ServiceWaitPort,

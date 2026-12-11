@@ -1,8 +1,8 @@
 use preserves::ValueImpl;
 
 pub fn validate_actor_registry_evidence(
-    suite: &super::model::Suite,
-    observations: &[super::observed::Observation],
+    suite: &super::super::model::Suite,
+    observations: &[super::super::observed::Observation],
 ) -> crate::failures::Result<()> {
     if !suite.actors_explicit {
         return Err(crate::failures::Failure::invalid_harness(
@@ -54,12 +54,12 @@ fn actor_ids_for_event(event: &preserves::IOValue) -> crate::failures::Result<Ve
 fn message_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(message) = event.collect_simple_record("message-delivered", Some(3)) {
         return Ok(Some(vec![
-            super::fields::required_string(&message[0], "message sender")?,
-            super::fields::required_string(&message[1], "message recipient")?,
+            super::super::fields::required_string(&message[0], "message sender")?,
+            super::super::fields::required_string(&message[1], "message recipient")?,
         ]));
     }
     if let Some(observe) = event.collect_simple_record("observe-registered", Some(2)) {
-        return Ok(Some(vec![super::fields::required_string(&observe[0], "observer actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(&observe[0], "observer actor")?]));
     }
     Ok(None)
 }
@@ -67,20 +67,23 @@ fn message_participants(event: &preserves::IOValue) -> crate::failures::Result<O
 fn assertion_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(observed) = event.collect_simple_record("assertion-observed", Some(3)) {
         return Ok(Some(vec![
-            super::fields::required_string(&observed[0], "assertion observer")?,
-            super::fields::required_string(&observed[1], "assertion owner")?,
+            super::super::fields::required_string(&observed[0], "assertion observer")?,
+            super::super::fields::required_string(&observed[1], "assertion owner")?,
         ]));
     }
     if let Some(assertion) = event.collect_simple_record("assertion-committed", Some(2)) {
-        return Ok(Some(vec![super::fields::required_string(&assertion[0], "assertion actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(&assertion[0], "assertion actor")?]));
     }
     if let Some(retraction) = event.collect_simple_record("assertion-retracted", Some(2)) {
-        return Ok(Some(vec![super::fields::required_string(&retraction[0], "retraction actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(
+            &retraction[0],
+            "retraction actor",
+        )?]));
     }
     if let Some(observed) = event.collect_simple_record("assertion-retraction-observed", Some(3)) {
         return Ok(Some(vec![
-            super::fields::required_string(&observed[0], "assertion retraction observer")?,
-            super::fields::required_string(&observed[1], "assertion retraction owner")?,
+            super::super::fields::required_string(&observed[0], "assertion retraction observer")?,
+            super::super::fields::required_string(&observed[1], "assertion retraction owner")?,
         ]));
     }
     Ok(None)
@@ -94,7 +97,10 @@ fn effect_participants(event: &preserves::IOValue) -> crate::failures::Result<Op
                 "effect-request arity must be 3 or 4, got {arity}"
             )));
         }
-        return Ok(Some(vec![super::fields::required_string(&request[1], "effect request actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(
+            &request[1],
+            "effect request actor",
+        )?]));
     }
     if let Some(response) = event.collect_simple_record("effect-response", None) {
         let arity = response.fields_iter().count();
@@ -103,10 +109,13 @@ fn effect_participants(event: &preserves::IOValue) -> crate::failures::Result<Op
                 "effect-response arity must be 4 or 5, got {arity}"
             )));
         }
-        return Ok(Some(vec![super::fields::required_string(&response[1], "effect response actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(
+            &response[1],
+            "effect response actor",
+        )?]));
     }
     if let Some(rollback) = event.collect_simple_record("turn-rolled-back", Some(2)) {
-        return Ok(Some(vec![super::fields::required_string(&rollback[0], "rollback actor")?]));
+        return Ok(Some(vec![super::super::fields::required_string(&rollback[0], "rollback actor")?]));
     }
     Ok(None)
 }
@@ -115,7 +124,7 @@ fn decision_participants(event: &preserves::IOValue) -> crate::failures::Result<
     if event.collect_simple_record("admission-decision-v1", None).is_none() {
         return Ok(None);
     }
-    let decision = super::vetting::parse_admission_decision_event(event)?;
+    let decision = super::super::vetting::parse_admission_decision_event(event)?;
     let mut actors = vec![decision.request.actor];
     if matches!(&decision.request.action, crate::engine::AdmissionAction::Send)
         && let Some(target) = decision.request.target
@@ -128,8 +137,8 @@ fn decision_participants(event: &preserves::IOValue) -> crate::failures::Result<
 fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(input) = event.collect_simple_record("actor-input-v1", Some(9)) {
         let actor_value = crate::codec::value_to_iovalue(&input[1]);
-        let actor = super::fields::simple_record(&actor_value, "actor", 2)?;
-        return Ok(Some(vec![super::fields::required_string(&actor[0], "actor input actor")?]));
+        let actor = super::super::fields::simple_record(&actor_value, "actor", 2)?;
+        return Ok(Some(vec![super::super::fields::required_string(&actor[0], "actor input actor")?]));
     }
     if let Some(request) = event.collect_simple_record("hostcall-request-v1", None) {
         let arity = request.fields_iter().count();
@@ -138,7 +147,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
                 "hostcall-request arity must be 9, 11, or 15, got {arity}"
             )));
         }
-        let parsed_request = super::vetting::parse_admission_request(&request[4])?;
+        let parsed_request = super::super::vetting::parse_admission_request(&request[4])?;
         let mut actors = vec![parsed_request.actor];
         if matches!(&parsed_request.action, crate::engine::AdmissionAction::Send)
             && let Some(target) = parsed_request.target
@@ -148,7 +157,7 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
         return Ok(Some(actors));
     }
     if let Some(output) = event.collect_simple_record("actor-output-v1", Some(8)) {
-        return Ok(Some(vec![super::fields::required_record_string(
+        return Ok(Some(vec![super::super::fields::required_record_string(
             &output[1],
             "actor",
             "actor output actor",
@@ -159,14 +168,14 @@ fn boundary_participants(event: &preserves::IOValue) -> crate::failures::Result<
 
 fn receipt_participants(event: &preserves::IOValue) -> crate::failures::Result<Option<Vec<String>>> {
     if let Some(receipt) = event.collect_simple_record("steel-execution-receipt-v1", None) {
-        return Ok(Some(vec![super::fields::required_record_string(
+        return Ok(Some(vec![super::super::fields::required_record_string(
             &receipt[1],
             "actor",
             "Steel execution actor",
         )?]));
     }
     if let Some(receipt) = event.collect_simple_record("wasm-execution-receipt-v1", None) {
-        return Ok(Some(vec![super::fields::required_record_string(
+        return Ok(Some(vec![super::super::fields::required_record_string(
             &receipt[1],
             "actor",
             "Wasm execution actor",
@@ -190,7 +199,9 @@ fn require_declared_actor(
     )))
 }
 
-pub(super) fn infer_actor_registry(steps: &[crate::testbed::nucleus::CoreStep]) -> Vec<super::model::ActorDecl> {
+pub(in super::super) fn infer_actor_registry(
+    steps: &[crate::testbed::nucleus::CoreStep],
+) -> Vec<super::super::model::ActorDecl> {
     let mut ids = std::collections::BTreeSet::new();
     for step in steps {
         for actor in actor_ids_for_step(step) {
@@ -198,9 +209,9 @@ pub(super) fn infer_actor_registry(steps: &[crate::testbed::nucleus::CoreStep]) 
         }
     }
     ids.into_iter()
-        .map(|id| super::model::ActorDecl {
+        .map(|id| super::super::model::ActorDecl {
             id,
-            kind: super::model::ActorKind::Native,
+            kind: super::super::model::ActorKind::Native,
             executor: None,
         })
         .collect()

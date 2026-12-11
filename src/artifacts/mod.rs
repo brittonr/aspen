@@ -1,41 +1,18 @@
 #[path = "parts/mod/p017/body.rs"]
 mod bounds;
-#[path = "release/checks.rs"]
-mod checks;
-#[path = "core/codec.rs"]
-mod codec;
-#[path = "release/edges.rs"]
-mod edges;
-#[path = "registry/graph.rs"]
-mod graph;
-#[path = "core/identity.rs"]
-mod identity;
-#[path = "registry/impact.rs"]
-mod impact;
-#[path = "core/install.rs"]
-mod install;
-#[path = "core/install_receipts.rs"]
-mod install_receipts;
-#[path = "release/pointers.rs"]
-mod pointers;
-#[path = "registry/receipts.rs"]
-mod receipts;
-#[path = "registry/records.rs"]
-mod records;
-#[path = "release/snapshots.rs"]
-mod snapshots;
-#[path = "core/storage.rs"]
-mod storage;
-#[path = "core/types.rs"]
-mod types;
-#[path = "release/validation.rs"]
-mod validation;
-#[path = "registry/views.rs"]
-mod views;
+mod core;
+mod registry;
+mod release;
 
 use self::bounds::*;
 use self::checks::*;
 use self::codec::*;
+use self::core::codec;
+use self::core::identity;
+use self::core::install;
+use self::core::install_receipts;
+use self::core::storage;
+use self::core::types;
 use self::edges::*;
 pub use self::graph::*;
 use self::identity::*;
@@ -45,6 +22,16 @@ use self::install_receipts::*;
 pub use self::pointers::*;
 pub use self::receipts::*;
 pub use self::records::*;
+use self::registry::graph;
+use self::registry::impact;
+use self::registry::receipts;
+use self::registry::records;
+use self::registry::views;
+use self::release::checks;
+use self::release::edges;
+use self::release::pointers;
+use self::release::snapshots;
+use self::release::validation;
 pub use self::snapshots::*;
 use self::storage::*;
 pub use self::types::*;

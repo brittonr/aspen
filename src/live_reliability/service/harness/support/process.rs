@@ -10,27 +10,27 @@ const OUTCOME_STOPPED: &str = "stopped";
 
 /// How a host process ended: its exit status and the result its serve call returned.
 #[derive(Debug)]
-pub(super) struct Exit {
+pub(in super::super) struct Exit {
     pub success: bool,
     pub outcome: String,
 }
 
 impl Exit {
     /// A clean exit after `Host::serve` returned `Ok`, as on a local teardown.
-    pub(super) fn is_stopped(&self) -> bool {
+    pub(in super::super) fn is_stopped(&self) -> bool {
         self.success && self.outcome == OUTCOME_STOPPED
     }
 }
 
 /// An owned host process; dropping it kills and reaps the child.
-pub(super) struct Host {
+pub(in super::super) struct Host {
     child: Option<std::process::Child>,
     outcome: std::path::PathBuf,
 }
 
 impl Host {
     /// Start one host for `node_root`; its log and serve outcome go to `run` under `label`.
-    pub(super) fn spawn(
+    pub(in super::super) fn spawn(
         node_root: &std::path::Path,
         run: &std::path::Path,
         label: &str,
@@ -53,7 +53,7 @@ impl Host {
         })
     }
 
-    pub(super) fn is_running(&mut self) -> crate::failures::Result<bool> {
+    pub(in super::super) fn is_running(&mut self) -> crate::failures::Result<bool> {
         let Some(child) = self.child.as_mut() else {
             return Ok(false);
         };
@@ -62,8 +62,8 @@ impl Host {
 
     /// Wait for the host to exit on its own within `bound`; a host still running is killed and
     /// reported as an error.
-    pub(super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::failures::Result<Exit> {
-        let child = self.child.as_mut().ok_or_else(|| super::cohort::invalid("host process already reaped"))?;
+    pub(in super::super) fn wait_exit(&mut self, bound: std::time::Duration) -> crate::failures::Result<Exit> {
+        let child = self.child.as_mut().ok_or_else(|| super::super::cohort::invalid("host process already reaped"))?;
         let mut deadline = crate::fabric_time::SupervisionDeadline::after(bound)?;
         while !deadline.is_expired()? {
             if let Some(status) = child.try_wait().map_err(crate::failures::Failure::from)? {
@@ -77,7 +77,7 @@ impl Host {
             std::thread::sleep(EXIT_POLL);
         }
         self.kill();
-        Err(super::cohort::invalid("reliability host did not exit within its bound"))
+        Err(super::super::cohort::invalid("reliability host did not exit within its bound"))
     }
 
     fn kill(&mut self) {
@@ -116,10 +116,10 @@ fn serve(node_root: &std::path::Path) -> crate::failures::Result<()> {
     let root = crate::node_state::DirectoryRoot::open_existing(node_root)?;
     let source = crate::daemon_core::fixture_source_gate_for_tests()?;
     crate::live_reliability::readiness::current::fixture_source::install(source.clone());
-    let authorization = super::super::Authorization::load(&root)?;
+    let authorization = super::super::super::Authorization::load(&root)?;
     authorization.require("serve")?;
-    let (configuration, group) = super::super::Configuration::load(&authorization, &source)?;
-    super::super::control::check_bootstrap(&authorization)?;
+    let (configuration, group) = super::super::super::Configuration::load(&authorization, &source)?;
+    super::super::super::control::check_bootstrap(&authorization)?;
     // One thread, so every readiness read of the host sees the installed source.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

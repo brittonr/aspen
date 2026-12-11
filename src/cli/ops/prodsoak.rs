@@ -1,8 +1,5 @@
-#[path = "prodsoak/command.rs"]
 mod command;
-#[path = "prodsoak/io.rs"]
 mod io;
-#[path = "prodsoak/ops.rs"]
 mod ops;
 
 pub(crate) type ProdSoakCommand = command::Command;

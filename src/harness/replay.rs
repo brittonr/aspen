@@ -4,7 +4,6 @@ type Divergence = crate::failures::HarnessDivergence;
 type MoltenError = crate::failures::Failure;
 type Result<T> = crate::failures::Result<T>;
 
-#[path = "replay/compare.rs"]
 mod compare;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

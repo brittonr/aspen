@@ -4,32 +4,24 @@ use super::NIXOS_VM_SCOPE_DIAGNOSTIC_ONLY;
 use super::NIXOS_VM_SCOPE_EXECUTABLE_VM;
 use super::NIXOS_VM_SHARD_RUN_SCHEMA;
 
-#[path = "validation/shards/admission.rs"]
-mod admission;
+mod core;
+mod shards;
+
+use self::core::codec;
+use self::core::evidence;
+use self::core::fault_checks;
+use self::core::manifest;
+use self::core::parse;
+use self::core::types;
+use self::shards::admission;
+use self::shards::observations;
+use self::shards::state;
+use self::shards::storage_denial;
+use self::shards::transport;
 #[path = "parts/validation/p009/body.rs"]
 mod aggregate;
-#[path = "validation/core/codec.rs"]
-mod codec;
-#[path = "validation/core/evidence.rs"]
-mod evidence;
-#[path = "validation/core/fault_checks.rs"]
-mod fault_checks;
-#[path = "validation/core/manifest.rs"]
-mod manifest;
-#[path = "validation/shards/observations.rs"]
-mod observations;
-#[path = "validation/core/parse.rs"]
-mod parse;
 #[path = "parts/validation/p008/body.rs"]
 mod shard_run;
-#[path = "validation/shards/state.rs"]
-mod state;
-#[path = "validation/shards/storage_denial.rs"]
-mod storage_denial;
-#[path = "validation/shards/transport.rs"]
-mod transport;
-#[path = "validation/core/types.rs"]
-mod types;
 
 use self::admission::*;
 pub use self::aggregate::*;
@@ -46,5 +38,4 @@ use self::transport::*;
 pub use self::types::*;
 
 #[cfg(test)]
-#[path = "validation/tests/mod.rs"]
 mod tests;

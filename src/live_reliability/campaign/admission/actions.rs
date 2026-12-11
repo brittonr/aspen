@@ -70,7 +70,7 @@ impl Action {
         matches!(self, Self::VmKill | Self::VmStart | Self::VmActive)
     }
 
-    pub fn script(&self, config: &super::config::Selection, host: &super::config::Host) -> String {
+    pub fn script(&self, config: &super::super::config::Selection, host: &super::super::config::Host) -> String {
         let unit = &host.unit;
         match self {
             Self::MainPid => format!("systemctl show -p MainPID --value {unit}"),
@@ -137,7 +137,11 @@ fn partition(ports: &[u16], drops: &[String]) -> String {
     .join(" && ")
 }
 
-fn verify_readiness(config: &super::config::Selection, host: &super::config::Host, descriptor: &[u8]) -> String {
+fn verify_readiness(
+    config: &super::super::config::Selection,
+    host: &super::super::config::Host,
+    descriptor: &[u8],
+) -> String {
     let encoded: String = descriptor.iter().map(|byte| format!("{byte:02X}")).collect();
     let (root, user) = (&host.state_root, &host.service_user);
     format!(
@@ -153,8 +157,8 @@ fn verify_readiness(config: &super::config::Selection, host: &super::config::Hos
     )
 }
 
-fn sample(host: &super::config::Host, redb: &str) -> String {
-    let (unit, properties) = (&host.unit, super::soak::PROPERTIES);
+fn sample(host: &super::super::config::Host, redb: &str) -> String {
+    let (unit, properties) = (&host.unit, super::super::soak::PROPERTIES);
     format!(
         "systemctl show -p {properties} {unit} && pid=$(systemctl show -p MainPID --value {unit}) \
          && echo \"Fds=$(ls /proc/$pid/fd | wc -l)\" && echo \"RedbBytes=$(stat -c %s {redb})\""

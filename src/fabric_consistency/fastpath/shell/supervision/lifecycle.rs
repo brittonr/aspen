@@ -9,7 +9,9 @@
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Rollback = molten_fastpath_core::acceleration::ledger::RollbackEvidence;
 
-impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathService<T, R, B> {
+impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: super::super::ProposalBuffer>
+    super::super::FastPathService<T, R, B>
+{
     /// Whether no client waits on an answer from this service.
     pub fn is_quiescent(&self) -> bool {
         self.replies.is_empty()
@@ -17,7 +19,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
 
     /// Fall back to the original path for `reason`. Submissions the live shell owed an answer are
     /// answered uncertain; an already inactive service keeps its original-path submissions.
-    pub(super) fn deactivate(&mut self, reason: super::InactiveReason) {
+    pub(in super::super) fn deactivate(&mut self, reason: super::super::InactiveReason) {
         if self.active.take().is_some() {
             self.answer_pending(Outcome::Uncertain);
         }
@@ -27,10 +29,10 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     /// Reopen the live shell over fresh `ports` after a failure. The ports must carry the
     /// service's own descriptor, no original-path submission may still be pending, and the
     /// decision must still activate beside `replica`.
-    pub(super) fn reactivate<P: super::BaseReplica>(
+    pub(in super::super) fn reactivate<P: super::super::BaseReplica>(
         &mut self,
         replica: &P,
-        ports: super::FastPathPorts<T, R, B>,
+        ports: super::super::FastPathPorts<T, R, B>,
     ) -> crate::failures::Result<()> {
         if ports.descriptor != self.descriptor {
             return Err(crate::failures::Failure::invalid_harness("fast-path restart ports name another descriptor"));
@@ -41,11 +43,11 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             ));
         }
         let bound = (&ports.storage, ports.transport, ports.router, ports.buffer);
-        match super::activation::activate(&self.decision, &self.descriptor, replica.base_state(), bound)? {
+        match super::super::activation::activate(&self.decision, &self.descriptor, replica.base_state(), bound)? {
             Ok(active) => {
                 self.active = Some(active);
                 self.inactive = None;
-                self.aggregated = super::NodeCounters::default();
+                self.aggregated = super::super::NodeCounters::default();
                 Ok(())
             }
             Err(reason) => {
@@ -59,7 +61,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     /// its record, which is then an error naming that refusal.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
     pub fn disable(&mut self, rollback: &Rollback) -> crate::failures::Result<String> {
-        self.deactivate(super::InactiveReason::RolledBack);
+        self.deactivate(super::super::InactiveReason::RolledBack);
         self.descriptor.enablement = molten_fastpath_core::acceleration::blueprint::EnablementPosture::Disabled;
         self.ledger
             .append(molten_fastpath_core::acceleration::ledger::EvidencePayload::Rollback(rollback.clone()))?
@@ -80,13 +82,13 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
     pub fn stop(&mut self) {
         self.is_draining = true;
         self.submissions.close();
-        for _ in 0..super::MAX_FAST_PATH_SUBMISSIONS {
+        for _ in 0..super::super::MAX_FAST_PATH_SUBMISSIONS {
             let Ok(submission) = self.submissions.try_recv() else {
                 break;
             };
             let _cancelled = submission.reply.send(Outcome::Cancelled);
         }
-        self.deactivate(super::InactiveReason::Stopped);
+        self.deactivate(super::super::InactiveReason::Stopped);
         self.answer_pending(Outcome::Uncertain);
     }
 

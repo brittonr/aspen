@@ -1,6 +1,6 @@
 //! Collaboration-scope manifest admission through ordinary system-tier and exact port admission.
 
-use super::*;
+use super::super::*;
 
 const PROFILE: &str = "collaboration-scope-test-port-v1";
 const OPERATION: &str = "operate";
@@ -152,7 +152,7 @@ fn refused(input: &crate::system_extension::SystemExtensionManifestInput, ports:
 }
 
 /// The exact collaboration manifest admitted through ordinary tier and port admission.
-pub(super) fn admitted() -> crate::system_extension::AdmittedManifest {
+pub(in super::super) fn admitted() -> crate::system_extension::AdmittedManifest {
     let ports = ports();
     admit(&input(&ports), &ports).expect("exact collaboration manifest")
 }

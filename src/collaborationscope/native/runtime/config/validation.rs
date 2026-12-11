@@ -1,7 +1,7 @@
 pub(super) fn validate(
     input: &super::Input,
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
-    installation: &super::super::super::Installation,
+    installation: &super::super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
 ) -> crate::failures::Result<()> {
     identities(input, plan, installation, time)?;
@@ -11,7 +11,7 @@ pub(super) fn validate(
 fn identities(
     input: &super::Input,
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
-    installation: &super::super::super::Installation,
+    installation: &super::super::super::super::Installation,
     time: &crate::fabric_time::AdmittedTimeProfile,
 ) -> crate::failures::Result<()> {
     if !crate::fabric_consistency::raft::is_plan_production_denial(plan)?

@@ -37,41 +37,44 @@ struct Sent {
 // r[verify molten.consensus.raft_leader_quorum_contact]
 #[test]
 fn a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_followers_return() {
-    let [a, b, c] = super::cohort::NODES;
-    let slow = super::cohort::Tuning {
+    let [a, b, c] = super::super::cohort::NODES;
+    let slow = super::super::cohort::Tuning {
         tick_ms: FOLLOWER_TICK_MS,
         ..Default::default()
     };
-    let mut cluster = super::hosts::Cluster::start("leader-survivor", [Default::default(), slow, slow])
+    let mut cluster = super::super::hosts::Cluster::start("leader-survivor", [Default::default(), slow, slow])
         .expect("three reliability hosts");
     // The hosts start empty: the first commit counts once every member's rebuild is done.
-    let first = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    let first = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[1]));
     let first = cluster.expect(first, "node A leads and commits");
     assert_eq!(first.leader, a, "the fast-ticking voter leads");
     let leader = cluster.endpoint(a);
     let batches = cluster.expect(signed_batches(&cluster.client, leader, first.term), "sign the outage load");
     // A replayed write fenced to a later term: the write fence must judge it before the cut-off
     // check, or a stale replay would count as fenced without the fence running.
-    let stale = cluster.expect(cluster.client.write(leader, super::cohort::VALUES[0], first.term + 1), "sign");
+    let stale = cluster.expect(cluster.client.write(leader, super::super::cohort::VALUES[0], first.term + 1), "sign");
 
     for follower in [b, c] {
         let endpoint = cluster.endpoint(follower);
         let teardown = cluster.expect(cluster.client.teardown(endpoint), "sign teardown");
-        assert_eq!(super::client::send(&teardown, endpoint).outcome, crate::live_reliability::protocol::Outcome::Ok);
+        assert_eq!(
+            super::super::client::send(&teardown, endpoint).outcome,
+            crate::live_reliability::protocol::Outcome::Ok
+        );
         let exit = cluster.exit(follower);
         assert!(exit.is_stopped(), "{follower} stops: {exit:?}");
     }
     let sent = load(leader, batches);
-    let fenced = super::client::send(&stale, leader);
+    let fenced = super::super::client::send(&stale, leader);
     assert_fail_fast(&sent, &fenced);
 
     for follower in [b, c] {
         let launched = cluster.launch(follower);
         cluster.expect(launched, "restart a follower");
     }
-    let recovered = cluster.client.recovered(leader, super::hosts::CONVERGENCE);
+    let recovered = cluster.client.recovered(leader, super::super::hosts::CONVERGENCE);
     cluster.expect(recovered.map(drop), "recovery once the followers rejoin");
-    let read = cluster.client.answered_read(leader, leader, super::hosts::CONVERGENCE);
+    let read = cluster.client.answered_read(leader, leader, super::super::hosts::CONVERGENCE);
     cluster.expect(read.map(drop), "a linearizable read once the followers rejoin");
     assert_eq!(
         cluster.client.term(leader),
@@ -83,7 +86,7 @@ fn a_leader_left_without_a_quorum_refuses_work_at_once_and_recovers_when_its_fol
 /// Each client's signed operations for the whole outage, alternating writes and reads, fenced to
 /// node A's term. Signed up front: the session counts its operations and is not shared.
 fn signed_batches(
-    client: &super::client::Session,
+    client: &super::super::client::Session,
     leader: std::net::SocketAddr,
     term: u64,
 ) -> crate::failures::Result<Vec<Vec<crate::live_reliability::protocol::Request>>> {
@@ -92,7 +95,7 @@ fn signed_batches(
         .map(|_| {
             (0..per_client)
                 .map(|operation| match operation % 2 {
-                    0 => client.write(leader, super::cohort::VALUES[0], term),
+                    0 => client.write(leader, super::super::cohort::VALUES[0], term),
                     _ => client.read(leader),
                 })
                 .collect()
@@ -123,7 +126,7 @@ fn client_load(
         if at >= OUTAGE {
             break;
         }
-        let response = super::client::send(&request, leader);
+        let response = super::super::client::send(&request, leader);
         sent.push(Sent {
             at,
             latency: start.elapsed().saturating_sub(at),
@@ -145,15 +148,15 @@ fn assert_fail_fast(sent: &[Sent], fenced: &crate::live_reliability::protocol::R
     let refusal = crate::live_reliability::protocol::LEADER_WITHOUT_QUORUM;
     let detected = sent
         .iter()
-        .filter(|operation| super::client::is_denied_by(&operation.response, refusal))
+        .filter(|operation| super::super::client::is_denied_by(&operation.response, refusal))
         .map(|operation| operation.at + operation.latency)
         .min()
         .expect("node A refuses work once no quorum answers it");
     assert!(detected <= DETECTED, "node A noticed after {detected:?}");
     let refused_after = sent.iter().filter(|operation| operation.at >= detected).count();
     assert!(refused_after >= CLIENTS, "the load continued past detection: {} operations", sent.len());
-    assert!(super::client::is_denied_by(fenced, FENCED), "the fence judges a stale write: {fenced:?}");
-    assert!(!super::client::is_denied_by(fenced, refusal), "the fence runs first: {fenced:?}");
+    assert!(super::super::client::is_denied_by(fenced, FENCED), "the fence judges a stale write: {fenced:?}");
+    assert!(!super::super::client::is_denied_by(fenced, refusal), "the fence runs first: {fenced:?}");
     for operation in sent {
         let response = &operation.response;
         let summary = format!("sent at {:?}, answered in {:?}: {response:?}", operation.at, operation.latency);
@@ -165,7 +168,7 @@ fn assert_fail_fast(sent: &[Sent], fenced: &crate::live_reliability::protocol::R
             assert!(operation.at < detected, "only an early write is uncertain, {summary}");
         }
         if operation.at >= detected {
-            assert!(super::client::is_denied_by(response, refusal), "refused, {summary}");
+            assert!(super::super::client::is_denied_by(response, refusal), "refused, {summary}");
         }
     }
 }

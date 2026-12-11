@@ -1,23 +1,24 @@
-use super::*;
+use super::super::*;
 
 /// Octet source-gate consumer that release promotion validates its gate receipt against.
 pub const RELEASE_PROMOTION_OCTET_CONSUMER: &str = "release-promotion";
-pub(super) const CAIRN_MACHINE_OUTCOME_SCHEMA: &str = "cairn.cli-machine.v1";
-pub(super) const CAIRN_VALIDATE_COMMAND: &str = "validate";
-pub(super) const CAIRN_RECEIPT_HASH_FIELD: &str = "receipt_hash";
+pub(in super::super) const CAIRN_MACHINE_OUTCOME_SCHEMA: &str = "cairn.cli-machine.v1";
+pub(in super::super) const CAIRN_VALIDATE_COMMAND: &str = "validate";
+pub(in super::super) const CAIRN_RECEIPT_HASH_FIELD: &str = "receipt_hash";
 /// `cairn validate` attaches the store resolution after hashing, so it is outside `receipt_hash`.
-pub(super) const CAIRN_RESOLUTION_FIELD: &str = "resolution";
-pub(super) const CAIRN_REQUIRED_EMPTY_FIELDS: &[&str] = &["issues", "change_issues", "spec_issues", "findings"];
-pub(super) const CAIRN_OPTIONAL_EMPTY_FIELDS: &[&str] = &[
+pub(in super::super) const CAIRN_RESOLUTION_FIELD: &str = "resolution";
+pub(in super::super) const CAIRN_REQUIRED_EMPTY_FIELDS: &[&str] =
+    &["issues", "change_issues", "spec_issues", "findings"];
+pub(in super::super) const CAIRN_OPTIONAL_EMPTY_FIELDS: &[&str] = &[
     "spec_findings",
     "substance_issues",
     "substance_findings",
     "cross_repo_evidence_issues",
     "profile_issues",
 ];
-pub(super) const CAIRN_HASH_HEX_LENGTH: usize = 64;
-pub(super) const MAX_CAIRN_INVENTORY_DIAGNOSTICS: usize = 8;
-pub(super) const PROMOTION_RECEIPT_DIAGNOSTICS: &str = "release promotion receipt diagnostics";
+pub(in super::super) const CAIRN_HASH_HEX_LENGTH: usize = 64;
+pub(in super::super) const MAX_CAIRN_INVENTORY_DIAGNOSTICS: usize = 8;
+pub(in super::super) const PROMOTION_RECEIPT_DIAGNOSTICS: &str = "release promotion receipt diagnostics";
 
 /// Verified Octet gate evidence for one promotion candidate.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +54,7 @@ pub struct ReleasePromotionCandidate<'a> {
     pub spec_paths: &'a [String],
 }
 
-pub(super) fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, message: String) -> Result<()> {
+pub(in super::super) fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, message: String) -> Result<()> {
     ensure_count_at_most(
         diagnostics.item_count().saturating_add(1),
         MAX_OPERATOR_DIAGNOSTICS,
@@ -63,7 +64,7 @@ pub(super) fn note(diagnostics: &mut impl crate::bounded::VecSink<String>, messa
     Ok(())
 }
 
-pub(super) fn decode_octet_receipt(
+pub(in super::super) fn decode_octet_receipt(
     receipt_bytes: &[u8],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Option<IoValue>> {
@@ -174,7 +175,7 @@ pub fn verify_release_promotion_cairn_receipt(
     })
 }
 
-pub(super) fn cairn_receipt_diagnostics(
+pub(in super::super) fn cairn_receipt_diagnostics(
     document: &serde_json::Value,
     candidate_spec_paths: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -212,7 +213,7 @@ pub(super) fn cairn_receipt_diagnostics(
     cairn_receipt_hash_diagnostics(receipt, diagnostics)
 }
 
-pub(super) fn cairn_validation_receipt<'a>(
+pub(in super::super) fn cairn_validation_receipt<'a>(
     document: &'a serde_json::Value,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Option<&'a serde_json::Map<String, serde_json::Value>>> {
@@ -247,7 +248,7 @@ pub(super) fn cairn_validation_receipt<'a>(
 }
 
 /// The producer's `receipt_hash` is required and recomputed.
-pub(super) fn cairn_receipt_hash_diagnostics(
+pub(in super::super) fn cairn_receipt_hash_diagnostics(
     receipt: &serde_json::Map<String, serde_json::Value>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Option<String>> {

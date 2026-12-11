@@ -2,10 +2,10 @@
 //! once and never blocks base Raft, restarts from its durable table after the policy's backoff,
 //! and stays original-only once more failures land in the restart window than the budget allows.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
-use super::rig::Size;
+use super::super::cluster::Cluster;
+use super::super::cluster::Recording;
+use super::super::cluster::Storage;
+use super::super::rig::Size;
 
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
@@ -24,11 +24,12 @@ fn request_ref(operation: &crate::fabric_consistency::fastpath::shell::FastPathO
 async fn an_inactive_supervised_service_serves_the_original_path() {
     let mut cluster = Cluster::elected().await;
     let (storage, wire) = (Storage::new(), Recording::default());
-    let descriptor = super::rig::descriptor(Size::Three, Mode::DeterministicSimulation, "simulation-environment");
-    let mut supervisor = super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
-    let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+    let descriptor =
+        super::super::rig::descriptor(Size::Three, Mode::DeterministicSimulation, "simulation-environment");
+    let mut supervisor = super::super::rig::supervise(&Decision::BaseOnly, &descriptor, &cluster, (&storage, &wire));
+    let operation = super::super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
     let committed = request_ref(&operation);
-    assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
+    assert_eq!(super::super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
     assert!(cluster.committed().contains(&committed));
     let status = supervisor.status().expect("status");
     assert_eq!(status.phase, Phase::Running);
@@ -40,8 +41,8 @@ async fn an_inactive_supervised_service_serves_the_original_path() {
 molten_fastpath_core::with_loopback_harness! {
     fn loopback(cluster: &Cluster) -> (molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor, Decision) {
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
-        let descriptor = super::rig::descriptor(Size::Three, Mode::ExperimentalLoopbackHarness, environment);
-        let decision = super::rig::admit_descriptor(&descriptor, cluster.leader.state());
+        let descriptor = super::super::rig::descriptor(Size::Three, Mode::ExperimentalLoopbackHarness, environment);
+        let decision = super::super::rig::admit_descriptor(&descriptor, cluster.leader.state());
         assert!(matches!(decision, Decision::Admitted(_)), "{decision:?}");
         (descriptor, decision)
     }
@@ -53,10 +54,10 @@ molten_fastpath_core::with_loopback_harness! {
         let mut cluster = Cluster::elected().await;
         let (storage, wire) = (Storage::new(), Recording::default());
         let (descriptor, decision) = loopback(&cluster);
-        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         assert!(supervisor.status().expect("status").service.is_active);
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running, "the shell takes the leadership");
-        let held = super::rig::pend(&supervisor, super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
+        let held = super::super::rig::pend(&supervisor, super::super::rig::submission(cluster.leader.state(), "session-a", 1, "k1"));
         tokio::task::yield_now().await;
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
         assert!(!held.is_finished(), "the live shell holds work until its recovery resumes");
@@ -70,12 +71,12 @@ molten_fastpath_core::with_loopback_harness! {
         assert_eq!(status.service.inactive_reason, Some(Reason::ShellFailed));
         assert!(status.last_failure.as_deref().is_some_and(|failure| failure.contains("injected")));
         wire.set_failing(false);
-        let fallback = super::rig::submission(cluster.leader.state(), "session-a", 2, "k2");
+        let fallback = super::super::rig::submission(cluster.leader.state(), "session-a", 2, "k2");
         let committed = request_ref(&fallback);
-        assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, fallback).await, Outcome::Committed);
+        assert_eq!(super::super::rig::submit(&mut supervisor, &mut cluster, fallback).await, Outcome::Committed);
         assert!(cluster.committed().contains(&committed), "the base replica committed on the original path");
         assert_eq!(supervisor.phase(), Phase::BackingOff { restart_tick }, "no restart before the backoff");
-        super::rig::advance(super::rig::BACKOFF);
+        super::super::rig::advance(super::super::rig::BACKOFF);
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
         let restarted = supervisor.status().expect("status");
         assert!(restarted.service.is_active);
@@ -90,11 +91,11 @@ molten_fastpath_core::with_loopback_harness! {
         let mut cluster = Cluster::elected().await;
         let (storage, wire) = (Storage::new(), Recording::default());
         let (descriptor, decision) = loopback(&cluster);
-        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         wire.set_failing(true);
         let mut phases = vec![supervisor.tick(&mut cluster.leader).await];
-        for _ in 0..super::rig::MAX_RESTARTS {
-            super::rig::advance(super::rig::RESTART_WINDOW / 20);
+        for _ in 0..super::super::rig::MAX_RESTARTS {
+            super::super::rig::advance(super::super::rig::RESTART_WINDOW / 20);
             phases.push(supervisor.tick(&mut cluster.leader).await);
         }
         assert!(matches!(phases[..], [Phase::BackingOff { .. }, Phase::BackingOff { .. }, Phase::Exhausted]), "{phases:?}");
@@ -102,9 +103,9 @@ molten_fastpath_core::with_loopback_harness! {
         assert_eq!((status.restarts, status.failures), (2, 3));
         assert_eq!(status.service.inactive_reason, Some(Reason::RestartBudgetExhausted));
         wire.set_failing(false);
-        super::rig::advance(super::rig::RESTART_WINDOW * 2);
-        let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
-        assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
+        super::super::rig::advance(super::super::rig::RESTART_WINDOW * 2);
+        let operation = super::super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+        assert_eq!(super::super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
         let after = supervisor.status().expect("status");
         assert_eq!((after.phase, after.restarts), (Phase::Exhausted, 2), "an exhausted budget never restarts");
         assert!(!after.service.is_active);
@@ -116,16 +117,16 @@ molten_fastpath_core::with_loopback_harness! {
         let mut cluster = Cluster::elected().await;
         let (storage, wire) = (Storage::new(), Recording::default());
         let (descriptor, decision) = loopback(&cluster);
-        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
-        for _ in 0..=super::rig::MAX_RESTARTS + 1 {
+        let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        for _ in 0..=super::super::rig::MAX_RESTARTS + 1 {
             wire.set_failing(true);
             assert!(matches!(supervisor.tick(&mut cluster.leader).await, Phase::BackingOff { .. }));
             wire.set_failing(false);
-            super::rig::advance(super::rig::RESTART_WINDOW);
+            super::super::rig::advance(super::super::rig::RESTART_WINDOW);
             assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::Running);
         }
         let status = supervisor.status().expect("status");
-        assert_eq!(status.failures, u64::from(super::rig::MAX_RESTARTS) + 2);
+        assert_eq!(status.failures, u64::from(super::super::rig::MAX_RESTARTS) + 2);
         assert_eq!(status.failures_in_window, 1);
     }
 
@@ -141,13 +142,13 @@ molten_fastpath_core::with_loopback_harness! {
             if is_binding_failing.get() {
                 return Err(crate::failures::Failure::invalid_harness("injected port binding failure"));
             }
-            let clock = super::rig::scripted_clock;
-            Ok(super::cluster::ports(descriptor.clone(), (&storage, &wire), super::FixedRoute::fast(), clock))
+            let clock = super::super::rig::scripted_clock;
+            Ok(super::super::cluster::ports(descriptor.clone(), (&storage, &wire), super::super::FixedRoute::fast(), clock))
         };
         let mut supervisor = crate::fabric_consistency::fastpath::shell::FastPathSupervisor::start(
             &decision,
             &cluster.leader,
-            super::rig::policy(),
+            super::super::rig::policy(),
             factory,
         )
         .expect("supervised start");
@@ -155,8 +156,8 @@ molten_fastpath_core::with_loopback_harness! {
         assert!(matches!(supervisor.tick(&mut cluster.leader).await, Phase::BackingOff { .. }));
         wire.set_failing(false);
         is_binding_failing.set(true);
-        for _ in 0..super::rig::MAX_RESTARTS {
-            super::rig::advance(super::rig::RESTART_WINDOW / 20);
+        for _ in 0..super::super::rig::MAX_RESTARTS {
+            super::super::rig::advance(super::super::rig::RESTART_WINDOW / 20);
             let _phase = supervisor.tick(&mut cluster.leader).await;
         }
         let status = supervisor.status().expect("status");

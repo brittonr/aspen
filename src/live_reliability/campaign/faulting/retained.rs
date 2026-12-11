@@ -12,13 +12,13 @@ pub struct Static {
 }
 
 pub fn statics(
-    admitted: &super::config::Admitted,
+    admitted: &super::super::config::Admitted,
     plan: &crate::live_reliability::generator::OperationPlan,
-    selected: Option<&super::faults::Selected>,
-) -> Result<Static, super::Denial> {
+    selected: Option<&super::super::faults::Selected>,
+) -> Result<Static, super::super::Denial> {
     let config = &admitted.config;
     let encode = |value: &serde_json::Value| serde_json::to_vec_pretty(value).map_err(encoding);
-    let faults: Vec<serde_json::Value> = selected.map(super::faults::Selected::rail_fault).into_iter().collect();
+    let faults: Vec<serde_json::Value> = selected.map(super::super::faults::Selected::rail_fault).into_iter().collect();
     let checker = &config.checker;
     let profile = encode(&serde_json::json!({"schema":"onixos.live-reliability-profile.v2",
         "profile_id":"molten-live-cohort","authority":{"grant_ref":"operator-root-ssh",
@@ -33,10 +33,10 @@ pub fn statics(
     let source_artifact = encode(&serde_json::json!({"schema":"onixos.live-source-artifact.v1",
         "run_id":config.run_id,"build_ref":config.build_ref,
         "inventory_ref":format!("molten-raft-cohort:{}", config.environment),
-        "profile":super::digest(&profile),"product_profile":super::digest(&product_profile),
-        "product_executable":config.product_executable,"plan":super::digest(&plan),
+        "profile":super::super::digest(&profile),"product_profile":super::super::digest(&product_profile),
+        "product_executable":config.product_executable,"plan":super::super::digest(&plan),
         "checkers":[checker.executable_blake3]}))?;
-    let source_ref = super::digest(&source_artifact);
+    let source_ref = super::super::digest(&source_artifact);
     Ok(Static {
         profile,
         targets,
@@ -47,7 +47,7 @@ pub fn statics(
     })
 }
 
-fn targets(config: &super::config::Selection) -> serde_json::Value {
+fn targets(config: &super::super::config::Selection) -> serde_json::Value {
     let targets: Vec<serde_json::Value> = config
         .hosts
         .iter()
@@ -61,8 +61,8 @@ fn targets(config: &super::config::Selection) -> serde_json::Value {
     serde_json::json!({"controller_address":config.controller_address,"targets":targets})
 }
 
-fn encoding(error: serde_json::Error) -> super::Denial {
-    super::Denial::new(format!("encoding:{error}"))
+fn encoding(error: serde_json::Error) -> super::super::Denial {
+    super::super::Denial::new(format!("encoding:{error}"))
 }
 
 /// A member's `readiness-admission.json`, as `live-authority` writes it.
@@ -77,11 +77,11 @@ pub struct Admission {
 pub type Admissions = std::collections::BTreeMap<String, Admission>;
 
 /// The grant-derived readiness admission of each of `hosts` that answers.
-pub fn admissions(session: &super::effects::Session<'_>, hosts: &[super::config::Host]) -> Admissions {
+pub fn admissions(session: &super::super::effects::Session<'_>, hosts: &[super::super::config::Host]) -> Admissions {
     hosts
         .iter()
         .filter_map(|host| {
-            let output = session.run(host, &super::actions::Action::ReadinessAdmission);
+            let output = session.run(host, &super::super::actions::Action::ReadinessAdmission);
             let admission = serde_json::from_str(output.text()).ok().filter(|_| output.is_success())?;
             Some((host.node.clone(), admission))
         })
@@ -93,9 +93,9 @@ pub fn admissions(session: &super::effects::Session<'_>, hosts: &[super::config:
 /// at boot. A member whose admission no longer reads has none.
 // r[impl molten.testing.live_cohort_boot_cycle_readiness]
 pub fn readmitted(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     setup: &Admissions,
-    selected: Option<&super::faults::Selected>,
+    selected: Option<&super::super::faults::Selected>,
 ) -> Admissions {
     let Some(selected) = selected.filter(|selected| selected.is_boot_cycle()) else {
         return setup.clone();
@@ -109,7 +109,7 @@ pub fn readmitted(
 /// readiness verified after recovery against its post-recovery admission. Each also states the
 /// member's setup admission, so intake can bound what changed between the two.
 pub fn readiness(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     setup: &Admissions,
     admissions: &Admissions,
 ) -> std::collections::BTreeMap<String, Vec<u8>> {
@@ -126,15 +126,15 @@ pub fn readiness(
 
 /// One member's readiness observation, or `None` when it did not verify.
 fn verified_readiness(
-    session: &super::effects::Session<'_>,
-    host: &super::config::Host,
+    session: &super::super::effects::Session<'_>,
+    host: &super::super::config::Host,
     (setup, admission): (&Admission, &Admission),
 ) -> Option<Vec<u8>> {
     let config = session.config();
     let descriptor = serde_json::json!({"schema":"molten.coordination-endpoint.v1","node_id":host.node,
         "endpoint":host.endpoint,"run_id":config.cohort_run_id,"profile":config.profile});
     let descriptor = serde_json::to_vec(&descriptor).ok()?;
-    let output = session.run(host, &super::actions::Action::VerifyReadiness { descriptor });
+    let output = session.run(host, &super::super::actions::Action::VerifyReadiness { descriptor });
     let verified: crate::live_reliability::evidenceproof::ReadinessEvidence =
         serde_json::from_str(output.text()).ok().filter(|_| output.is_success())?;
     let document = serde_json::json!({"schema":"molten.live-readiness-observation.v2","node":host.node,
@@ -145,7 +145,10 @@ fn verified_readiness(
 
 /// `teardown.json` and `live-receipt.json`. A real-host campaign tears down only its own fault
 /// state; the cohort keeps serving.
-pub fn closing(config: &super::config::Selection, facts: &Closing) -> Result<(Vec<u8>, Vec<u8>), super::Denial> {
+pub fn closing(
+    config: &super::super::config::Selection,
+    facts: &Closing,
+) -> Result<(Vec<u8>, Vec<u8>), super::super::Denial> {
     let teardown = serde_json::json!({"complete":facts.residual_free,"plan":"real-host-fault-state-cleanup",
         "residual_fault_tables_removed":facts.residual_free});
     let receipt = serde_json::json!({"schema":"onixos.live-reliability-receipt.v2","run_id":config.run_id,

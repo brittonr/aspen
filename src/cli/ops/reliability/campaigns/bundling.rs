@@ -7,34 +7,33 @@ type Declaration = molten::live_reliability::campaign::bundle::Declaration;
 
 /// Digests the artifacts `input` lists beneath `root`, re-judges them against the environment
 /// declaration at `declaration`, writes the bundle to `out`, and prints the `evidence.<class>` ref.
-pub(super) fn assemble(
+pub(in super::super) fn assemble(
     input: std::path::PathBuf,
     declaration: std::path::PathBuf,
     root: std::path::PathBuf,
     out: std::path::PathBuf,
 ) -> molten::failures::Result<()> {
-    let request: molten::live_reliability::campaign::bundle::Input = super::read(&input)?;
+    let request: molten::live_reliability::campaign::bundle::Input = super::super::read(&input)?;
     let declaration = declared(&declaration)?;
     let root = open_root(&root)?;
     let mut failure = None;
-    let outcome =
-        molten::live_reliability::campaign::bundle::assemble(&request, &declaration, &mut |path: &str| {
-            artifact(&root, path, &mut failure)
-        });
+    let outcome = molten::live_reliability::campaign::bundle::assemble(&request, &declaration, &mut |path: &str| {
+        artifact(&root, path, &mut failure)
+    });
     let assembled = outcome.map_err(|issue| denied(issue, failure.take()))?;
-    super::write(&out, &assembled.bundle)?;
+    super::super::write(&out, &assembled.bundle)?;
     println!("evidence.{} = {}", assembled.bundle.class, assembled.evidence_ref);
     Ok(())
 }
 
 /// Re-reads every artifact of the bundle at `path` beneath `root`, re-runs every validation
 /// against the environment declaration at `declaration`, and prints the ref.
-pub(super) fn verify(
+pub(in super::super) fn verify(
     path: std::path::PathBuf,
     declaration: std::path::PathBuf,
     root: std::path::PathBuf,
 ) -> molten::failures::Result<()> {
-    let document: molten::live_reliability::campaign::bundle::Digested = super::read(&path)?;
+    let document: molten::live_reliability::campaign::bundle::Digested = super::super::read(&path)?;
     let evidence_ref = reverify(&document, &declared(&declaration)?, &open_root(&root)?)?;
     println!("evidence.{} = {evidence_ref}", document.class);
     Ok(())
@@ -47,14 +46,14 @@ pub(super) fn verify(
 // r[impl molten.fabric_consistency.production_evidence_binding]
 // r[impl molten.fabric_consistency.production_evidence_content]
 // r[impl molten.fabric_consistency.production_evidence_keys]
-pub(super) fn verify_policy_evidence(
+pub(in super::super) fn verify_policy_evidence(
     policy: std::path::PathBuf,
     declaration: std::path::PathBuf,
     bundles: Vec<std::path::PathBuf>,
     root: std::path::PathBuf,
 ) -> molten::failures::Result<()> {
     let value = molten::fabric_consistency::raft::source::canonical_value(
-        &super::deploying::bounded_input(&policy)?,
+        &super::super::deploying::bounded_input(&policy)?,
         "environment policy",
     )?;
     let policy = molten_coordination_core::roster::parse_consensus_engine_production_policy(&value)
@@ -62,14 +61,15 @@ pub(super) fn verify_policy_evidence(
     let declaration = declared(&declaration)?;
     // The keys every bundle is judged against must be the policy's own: a declaration that is not
     // its failure model is reported before any bundle is re-verified against it.
-    if let Some(diagnostic) = molten::live_reliability::campaign::coverage::declaration_diagnostic(&policy, &declaration)
+    if let Some(diagnostic) =
+        molten::live_reliability::campaign::coverage::declaration_diagnostic(&policy, &declaration)
     {
         return report(&policy, &declaration, Vec::new(), vec![diagnostic]);
     }
     let root = open_root(&root)?;
     let documents = bundles
         .iter()
-        .map(|path| super::read::<molten::live_reliability::campaign::bundle::Digested>(path))
+        .map(|path| super::super::read::<molten::live_reliability::campaign::bundle::Digested>(path))
         .collect::<molten::failures::Result<Vec<_>>>()?;
     let refs = documents
         .iter()
@@ -84,9 +84,11 @@ pub(super) fn verify_policy_evidence(
         })
         .collect::<Vec<_>>();
     let diagnostics = molten::live_reliability::campaign::coverage::diagnostics(&policy, &verified);
-    let bundles = documents.iter().zip(&refs).map(|(bundle, evidence_ref)| serde_json::json!({
-        "class": bundle.class, "evidence_ref": evidence_ref, "binding_ref": bundle.binding_ref,
-    }));
+    let bundles = documents.iter().zip(&refs).map(|(bundle, evidence_ref)| {
+        serde_json::json!({
+            "class": bundle.class, "evidence_ref": evidence_ref, "binding_ref": bundle.binding_ref,
+        })
+    });
     report(&policy, &declaration, bundles.collect(), diagnostics)
 }
 
@@ -97,7 +99,7 @@ fn report(
     bundles: Vec<serde_json::Value>,
     diagnostics: Vec<String>,
 ) -> molten::failures::Result<()> {
-    super::deploying::print_json(&serde_json::json!({
+    super::super::deploying::print_json(&serde_json::json!({
         "policy_ref": policy.policy_ref,
         "environment": policy.environment,
         "source_binding_ref": policy.source_binding_ref,
@@ -113,7 +115,7 @@ fn report(
 
 /// The exported environment declaration (`nickel export --format json`) and its ref.
 fn declared(path: &std::path::Path) -> molten::failures::Result<Declaration> {
-    let document: serde_json::Value = super::read(path)?;
+    let document: serde_json::Value = super::super::read(path)?;
     molten::fabric_consistency::raft::source::parse_declaration(&document)
 }
 

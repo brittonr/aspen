@@ -1,12 +1,12 @@
 use preserves::ValueImpl;
 
 pub fn actor_input_value(
-    suite: &super::model::Suite,
+    suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     let actor = step.primary_actor();
-    let kind = super::intake::actor_kind_for_primary_actor(suite, actor)?;
+    let kind = super::super::intake::actor_kind_for_primary_actor(suite, actor)?;
     Ok(crate::codec::record("actor-input-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_ACTOR_INPUT_SCHEMA),
         crate::codec::record("actor", vec![crate::codec::string(actor), crate::codec::string(kind.as_str())]),
@@ -15,19 +15,19 @@ pub fn actor_input_value(
         crate::codec::record("policy-ref", vec![crate::codec::string(context.policy_ref)]),
         crate::codec::record("capability-ref", vec![crate::codec::string(context.capability_ref)]),
         crate::codec::record("budget-ref", vec![crate::codec::string(context.budget_ref)]),
-        crate::codec::record("input", vec![super::events::step_value(step)?]),
+        crate::codec::record("input", vec![super::super::events::step_value(step)?]),
         hostcall_checks_value(&["canonical-preserves", "actor-registry-binding", "executor-boundary"]),
     ]))
 }
 
 pub fn hostcall_request_value(
-    suite: &super::model::Suite,
+    suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
     decision: &crate::engine::AdmissionDecision,
 ) -> crate::failures::Result<preserves::IOValue> {
     let request = crate::testbed::nucleus::AdmissionRequest::from_step(step);
-    let effect_refs = super::handles::hostcall_effect_refs(suite, step, context, decision.is_allowed())?;
+    let effect_refs = super::super::handles::hostcall_effect_refs(suite, step, context, decision.is_allowed())?;
     let checks = if decision.is_allowed() {
         vec![
             "no-ambient-executor-io",
@@ -52,7 +52,7 @@ pub fn hostcall_request_value(
         crate::codec::record("sequence", vec![crate::codec::u64_value(context.sequence)]),
         crate::codec::record("step-ref", vec![crate::codec::string(context.step_ref)]),
         crate::codec::record("operation", vec![crate::codec::string(request.action.as_str())]),
-        super::events::admission_request_value(&request)?,
+        super::super::events::admission_request_value(&request)?,
         crate::codec::record("policy-ref", vec![crate::codec::string(context.policy_ref)]),
         crate::codec::record("capability-ref", vec![crate::codec::string(context.capability_ref)]),
         crate::codec::record("budget-ref", vec![crate::codec::string(context.budget_ref)]),
@@ -85,7 +85,7 @@ pub fn validate_hostcall_effect_binding_request(
         crate::failures::Failure::invalid_harness("executor hostcall gate requires bound effect request evidence")
     })?;
     let request_operation =
-        super::fields::required_record_string(&request[3], "operation", "hostcall request operation")?;
+        super::super::fields::required_record_string(&request[3], "operation", "hostcall request operation")?;
     if request_operation != operation {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "executor hostcall gate operation mismatch: got {request_operation}, expected {operation}"
@@ -97,19 +97,19 @@ pub fn validate_hostcall_effect_binding_request(
         (&request[13], "effect-request-ref"),
         (&request[14], "effect-binding-receipt-ref"),
     ] {
-        let content_ref = super::fields::required_record_string(field, label, label)?;
+        let content_ref = super::super::fields::required_record_string(field, label, label)?;
         crate::codec::validate_content_ref(&content_ref)?;
     }
     Ok(())
 }
 
 pub fn hostcall_decision_value(
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
     admission_event: &preserves::IOValue,
-    authority: &super::observed::AdmissionAuthorityEvidence,
+    authority: &super::super::observed::AdmissionAuthorityEvidence,
     decision: &crate::engine::AdmissionDecision,
 ) -> crate::failures::Result<preserves::IOValue> {
-    let authority_value = super::events::admission_authority_value(authority);
+    let authority_value = super::super::events::admission_authority_value(authority);
     Ok(crate::codec::record("hostcall-decision-v1", vec![
         crate::codec::string(crate::codec::RUNTIME_HOSTCALL_DECISION_SCHEMA),
         crate::codec::record("sequence", vec![crate::codec::u64_value(context.sequence)]),
@@ -133,7 +133,7 @@ pub fn hostcall_decision_value(
 
 pub fn actor_output_value(
     step: &crate::testbed::nucleus::CoreStep,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
     decision: &crate::engine::AdmissionDecision,
     runtime_events: &[preserves::IOValue],
 ) -> crate::failures::Result<preserves::IOValue> {
@@ -152,7 +152,7 @@ pub fn actor_output_value(
     ]))
 }
 
-pub(super) fn hostcall_checks_value(checks: &[&str]) -> preserves::IOValue {
+pub(in super::super) fn hostcall_checks_value(checks: &[&str]) -> preserves::IOValue {
     crate::codec::record("checks", vec![crate::codec::sequence(
         checks
             .iter()

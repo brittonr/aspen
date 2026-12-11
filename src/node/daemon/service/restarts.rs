@@ -1,15 +1,15 @@
 //! Existing service lock handling, restart denials, and service start.
 
-pub(super) fn handle_existing_service_lock(
+pub(in super::super) fn handle_existing_service_lock(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::requests::ControlServeInput<'_>,
+    input: &super::super::requests::ControlServeInput<'_>,
     startup: &crate::kernel::NodeStartupReceipt,
-    supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
+    supervisor_policy: Option<&super::super::outcomes::ControlSupervisorPolicy>,
     mut supervisor_receipt_refs: Vec<String>,
-) -> crate::failures::Result<super::serving::ExistingServiceLock> {
-    let lock_path = crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?;
+) -> crate::failures::Result<super::super::serving::ExistingServiceLock> {
+    let lock_path = crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !state_root.try_exists(&lock_path)? {
-        return Ok(super::serving::ExistingServiceLock {
+        return Ok(super::super::serving::ExistingServiceLock {
             supervisor_receipt_refs,
             denied: None,
         });
@@ -17,11 +17,12 @@ pub(super) fn handle_existing_service_lock(
     if let Some(policy) = supervisor_policy
         && policy.stale_lock_recovery
     {
-        let lock_value = super::storage::read_preserves(state_root, &lock_path)?;
+        let lock_value = super::super::storage::read_preserves(state_root, &lock_path)?;
         let stale_lock_ref = crate::codec::canonical_hash(&lock_value)?;
         let diagnostics = vec!["node control stale service lock recovered by supervisor policy".to_string()];
-        let receipt_ref =
-            super::writers::write_supervisor_receipt(state_root, &super::services::SupervisorReceiptValueInput {
+        let receipt_ref = super::super::writers::write_supervisor_receipt(
+            state_root,
+            &super::super::services::SupervisorReceiptValueInput {
                 decision: "pass",
                 operation: "stale-lock-recover",
                 startup_receipt_ref: &startup.receipt_ref,
@@ -29,39 +30,40 @@ pub(super) fn handle_existing_service_lock(
                 supervisor_policy_ref: Some(&policy.policy_ref),
                 topic: input.topic,
                 diagnostics: &diagnostics,
-            })?;
+            },
+        )?;
         supervisor_receipt_refs.push(receipt_ref);
         state_root.remove_regular_file(&lock_path)?;
-        return Ok(super::serving::ExistingServiceLock {
+        return Ok(super::super::serving::ExistingServiceLock {
             supervisor_receipt_refs,
             denied: None,
         });
     }
-    let denied = super::draining::denied_duplicate_service_run(
+    let denied = super::super::draining::denied_duplicate_service_run(
         state_root,
         input,
         startup,
         supervisor_policy,
         &supervisor_receipt_refs,
     )?;
-    Ok(super::serving::ExistingServiceLock {
+    Ok(super::super::serving::ExistingServiceLock {
         supervisor_receipt_refs,
         denied: Some(denied),
     })
 }
 
-pub(super) struct RestartDenialInput<'a> {
-    pub(super) startup: &'a crate::kernel::NodeStartupReceipt,
-    pub(super) policy: &'a super::outcomes::ControlSupervisorPolicy,
-    pub(super) prior_runs: u64,
-    pub(super) inherited_supervisor_receipt_refs: &'a [String],
+pub(in super::super) struct RestartDenialInput<'a> {
+    pub(in super::super) startup: &'a crate::kernel::NodeStartupReceipt,
+    pub(in super::super) policy: &'a super::super::outcomes::ControlSupervisorPolicy,
+    pub(in super::super) prior_runs: u64,
+    pub(in super::super) inherited_supervisor_receipt_refs: &'a [String],
 }
 
-pub(super) fn denied_restart_attempt(
+pub(in super::super) fn denied_restart_attempt(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::requests::ControlServeInput<'_>,
+    input: &super::super::requests::ControlServeInput<'_>,
     restart: RestartDenialInput<'_>,
-) -> crate::failures::Result<super::outcomes::ControlServe> {
+) -> crate::failures::Result<super::super::outcomes::ControlServe> {
     let RestartDenialInput {
         startup,
         policy,
@@ -73,8 +75,9 @@ pub(super) fn denied_restart_attempt(
         policy.max_restarts
     )];
     let mut supervisor_receipt_refs = inherited_supervisor_receipt_refs.to_vec();
-    let receipt_ref =
-        super::writers::write_supervisor_receipt(state_root, &super::services::SupervisorReceiptValueInput {
+    let receipt_ref = super::super::writers::write_supervisor_receipt(
+        state_root,
+        &super::super::services::SupervisorReceiptValueInput {
             decision: "deny",
             operation: "restart-attempt-deny",
             startup_receipt_ref: &startup.receipt_ref,
@@ -82,34 +85,36 @@ pub(super) fn denied_restart_attempt(
             supervisor_policy_ref: Some(&policy.policy_ref),
             topic: input.topic,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     supervisor_receipt_refs.push(receipt_ref);
-    let receipt_value = super::services::service_run_receipt_value(&super::services::ServiceRunReceiptValueInput {
-        decision: "deny",
-        startup_receipt_ref: &startup.receipt_ref,
-        service_lock_ref: None,
-        topic: input.topic,
-        max_ticks: input.max_ticks,
-        tick_interval_ms: input.tick_interval_ms,
-        max_requests_per_tick: input.max_requests_per_tick,
-        ticks: 0,
-        heartbeat_receipt_refs: &[],
-        ingress_receipt_refs: &[],
-        loop_receipt_refs: &[],
-        processed_request_refs: &[],
-        has_stopped: false,
-        supervisor_policy_ref: Some(&policy.policy_ref),
-        supervisor_receipt_refs: &supervisor_receipt_refs,
-        diagnostics: &diagnostics,
-    })?;
+    let receipt_value =
+        super::super::services::service_run_receipt_value(&super::super::services::ServiceRunReceiptValueInput {
+            decision: "deny",
+            startup_receipt_ref: &startup.receipt_ref,
+            service_lock_ref: None,
+            topic: input.topic,
+            max_ticks: input.max_ticks,
+            tick_interval_ms: input.tick_interval_ms,
+            max_requests_per_tick: input.max_requests_per_tick,
+            ticks: 0,
+            heartbeat_receipt_refs: &[],
+            ingress_receipt_refs: &[],
+            loop_receipt_refs: &[],
+            processed_request_refs: &[],
+            has_stopped: false,
+            supervisor_policy_ref: Some(&policy.policy_ref),
+            supervisor_receipt_refs: &supervisor_receipt_refs,
+            diagnostics: &diagnostics,
+        })?;
     let service_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::storage::publish_preserves(
+    super::super::storage::publish_preserves(
         state_root,
-        &super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
+        &super::super::paths::control_service_run_receipt_path(&service_receipt_ref)?,
         &receipt_value,
     )?;
-    super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::outcomes::ControlServe {
+    super::super::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::outcomes::ControlServe {
         service_receipt_ref,
         service_receipt_value: receipt_value,
         service_lock_ref: None,
@@ -125,26 +130,26 @@ pub(super) fn denied_restart_attempt(
     })
 }
 
-pub(super) fn start_service_run(
+pub(in super::super) fn start_service_run(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::requests::ControlServeInput<'_>,
+    input: &super::super::requests::ControlServeInput<'_>,
     startup: &crate::kernel::NodeStartupReceipt,
-    supervisor_policy: Option<&super::outcomes::ControlSupervisorPolicy>,
+    supervisor_policy: Option<&super::super::outcomes::ControlSupervisorPolicy>,
     mut supervisor_receipt_refs: Vec<String>,
-) -> crate::failures::Result<super::serving::ServiceStart> {
-    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
+) -> crate::failures::Result<super::super::serving::ServiceStart> {
+    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
         state_root,
-        &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
     )?)?;
     // r[impl molten.node.control_service_pacing]
-    let service_run_id = super::storage::local_ref(
+    let service_run_id = super::super::storage::local_ref(
         "node-control-service-run",
         &format!(
             "{}:{}:{}:{}:{}",
             startup.receipt_ref, input.topic, input.max_ticks, input.tick_interval_ms, input.max_requests_per_tick
         ),
     )?;
-    let lock_value = super::services::service_lock_value(&super::services::ServiceLockValueInput {
+    let lock_value = super::super::services::service_lock_value(&super::super::services::ServiceLockValueInput {
         startup_receipt_ref: &startup.receipt_ref,
         node_id: &identity.node_id,
         topic: input.topic,
@@ -152,18 +157,19 @@ pub(super) fn start_service_run(
         max_requests_per_tick: input.max_requests_per_tick,
         service_run_ref: &service_run_id,
         is_native_hosting_selected: state_root
-            .try_exists(&crate::node_state::RelativePath::parse(super::settings::NATIVE_HOSTING_SELECTOR)?)?,
+            .try_exists(&crate::node_state::RelativePath::parse(super::super::settings::NATIVE_HOSTING_SELECTOR)?)?,
     })?;
     let service_lock_ref = crate::codec::canonical_hash(&lock_value)?;
-    super::storage::publish_new_preserves(
+    super::super::storage::publish_new_preserves(
         state_root,
-        &crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?,
         &lock_value,
     )?;
-    super::storage::import_artifact(state_root, &lock_value)?;
+    super::super::storage::import_artifact(state_root, &lock_value)?;
     if let Some(policy) = supervisor_policy {
-        let receipt_ref =
-            super::writers::write_supervisor_receipt(state_root, &super::services::SupervisorReceiptValueInput {
+        let receipt_ref = super::super::writers::write_supervisor_receipt(
+            state_root,
+            &super::super::services::SupervisorReceiptValueInput {
                 decision: "pass",
                 operation: "restart-attempt",
                 startup_receipt_ref: &startup.receipt_ref,
@@ -171,10 +177,11 @@ pub(super) fn start_service_run(
                 supervisor_policy_ref: Some(&policy.policy_ref),
                 topic: input.topic,
                 diagnostics: &[],
-            })?;
+            },
+        )?;
         supervisor_receipt_refs.push(receipt_ref);
     }
-    Ok(super::serving::ServiceStart {
+    Ok(super::super::serving::ServiceStart {
         service_lock_ref,
         supervisor_receipt_refs,
     })

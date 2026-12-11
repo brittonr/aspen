@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn parse_name_view_value(value: &IoValue) -> Result<ArtifactNameView> {
     let fields = value

@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn parse_mutation(value: &preserves::IOValue) -> crate::failures::Result<Mutation> {
     if value.collect_simple_record("scope-create-v1", Some(1)).is_some() {

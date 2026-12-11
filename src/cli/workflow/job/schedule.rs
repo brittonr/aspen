@@ -3,14 +3,8 @@ type Path = std::path::Path;
 type Result<T> = molten::failures::Result<T>;
 type ScheduleLocal = super::command::worker::ScheduleLocal;
 
-#[path = "schedule/output.rs"]
-mod writer;
-mod output {
-    pub(super) use super::writer::*;
-}
-#[path = "schedule/phase.rs"]
+mod output;
 mod phase;
-#[path = "schedule/run.rs"]
 mod run;
 
 type Apply = molten::orchestration::CoordinationApplyResult;

@@ -1,32 +1,32 @@
-use super::*;
+use super::super::*;
 
-pub(super) const NODE_IDENTITY_LABEL: &str = "node-identity-receipt-v1";
-pub(super) const NODE_IDENTITY_ARITY: usize = 12;
-pub(super) const NODE_IDENTITY_DECISION_INDEX: usize = 2;
-pub(super) const NODE_IDENTITY_NODE_INDEX: usize = 3;
-pub(super) const NODE_CONTROL_LOOP_LABEL: &str = "node-control-loop-receipt-v1";
-pub(super) const NODE_CONTROL_LOOP_ARITY: usize = 11;
-pub(super) const NODE_HEARTBEAT_LABEL: &str = "node-control-heartbeat-receipt-v1";
-pub(super) const NODE_HEARTBEAT_ARITY: usize = 9;
+pub(in super::super) const NODE_IDENTITY_LABEL: &str = "node-identity-receipt-v1";
+pub(in super::super) const NODE_IDENTITY_ARITY: usize = 12;
+pub(in super::super) const NODE_IDENTITY_DECISION_INDEX: usize = 2;
+pub(in super::super) const NODE_IDENTITY_NODE_INDEX: usize = 3;
+pub(in super::super) const NODE_CONTROL_LOOP_LABEL: &str = "node-control-loop-receipt-v1";
+pub(in super::super) const NODE_CONTROL_LOOP_ARITY: usize = 11;
+pub(in super::super) const NODE_HEARTBEAT_LABEL: &str = "node-control-heartbeat-receipt-v1";
+pub(in super::super) const NODE_HEARTBEAT_ARITY: usize = 9;
 /// Stands in for an identity that no canonical identity receipt established.
-pub(super) const UNOBSERVED_NODE_IDENTITY: &str = "unobserved";
+pub(in super::super) const UNOBSERVED_NODE_IDENTITY: &str = "unobserved";
 
 /// One node's identity bound to the lifecycle receipts that only it may contribute.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct NodeObservation {
-    pub(super) node: String,
-    pub(super) node_id: String,
-    pub(super) identity_ref: String,
-    pub(super) startup_ref: String,
-    pub(super) health_ref: String,
-    pub(super) control_loop_ref: String,
-    pub(super) heartbeat_ref: String,
+pub(in super::super) struct NodeObservation {
+    pub(in super::super) node: String,
+    pub(in super::super) node_id: String,
+    pub(in super::super) identity_ref: String,
+    pub(in super::super) startup_ref: String,
+    pub(in super::super) health_ref: String,
+    pub(in super::super) control_loop_ref: String,
+    pub(in super::super) heartbeat_ref: String,
 }
 
 // r[impl molten.evidence_gates.vm_shard_derived_decision_only]
 /// Verifies every node's identity-to-startup binding and lifecycle receipts, and denies any
 /// identity or lifecycle receipt that more than one node evidence record claims.
-pub(super) fn observe_nodes(
+pub(in super::super) fn observe_nodes(
     nodes: &[ParsedNodeEvidence],
     receipt_values: &[IoValue],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -61,7 +61,7 @@ pub(super) fn observe_nodes(
 }
 
 /// The node id a passing canonical identity receipt establishes, which the startup must bind.
-pub(super) fn node_identity_diagnostics(
+pub(in super::super) fn node_identity_diagnostics(
     node: &ParsedNodeEvidence,
     receipts: &OrderedMap<String, &IoValue>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -89,12 +89,12 @@ pub(super) fn node_identity_diagnostics(
     Ok(identity.node_id)
 }
 
-pub(super) struct ParsedIdentity {
-    pub(super) decision: String,
-    pub(super) node_id: String,
+pub(in super::super) struct ParsedIdentity {
+    pub(in super::super) decision: String,
+    pub(in super::super) node_id: String,
 }
 
-pub(super) fn parse_identity_receipt(value: &IoValue) -> Option<ParsedIdentity> {
+pub(in super::super) fn parse_identity_receipt(value: &IoValue) -> Option<ParsedIdentity> {
     let fields = simple_record(value, NODE_IDENTITY_LABEL, NODE_IDENTITY_ARITY).ok()?;
     require_schema(&fields[0], crate::codec::NODE_IDENTITY_RECEIPT_SCHEMA, "node identity receipt").ok()?;
     Some(ParsedIdentity {
@@ -104,7 +104,7 @@ pub(super) fn parse_identity_receipt(value: &IoValue) -> Option<ParsedIdentity> 
     })
 }
 
-pub(super) fn node_startup_diagnostics(
+pub(in super::super) fn node_startup_diagnostics(
     node: &ParsedNodeEvidence,
     receipts: &OrderedMap<String, &IoValue>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -132,7 +132,7 @@ pub(super) fn node_startup_diagnostics(
     Ok(())
 }
 
-pub(super) fn node_control_diagnostics(
+pub(in super::super) fn node_control_diagnostics(
     node: &ParsedNodeEvidence,
     receipts: &OrderedMap<String, &IoValue>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -163,7 +163,7 @@ pub(super) fn node_control_diagnostics(
 
 /// One node evidence record per node: a name, node id, identity or lifecycle receipt that two
 /// records share would count one node twice.
-pub(super) fn reused_observation_diagnostics(
+pub(in super::super) fn reused_observation_diagnostics(
     observations: &[NodeObservation],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
@@ -193,7 +193,7 @@ pub(super) fn reused_observation_diagnostics(
     Ok(())
 }
 
-pub(super) fn observation_receipts(observation: &NodeObservation) -> [(&'static str, &str); 5] {
+pub(in super::super) fn observation_receipts(observation: &NodeObservation) -> [(&'static str, &str); 5] {
     [
         ("identity", observation.identity_ref.as_str()),
         ("startup", observation.startup_ref.as_str()),
@@ -203,7 +203,7 @@ pub(super) fn observation_receipts(observation: &NodeObservation) -> [(&'static 
     ]
 }
 
-pub(super) fn push_if_named(
+pub(in super::super) fn push_if_named(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     condition: bool,
     diagnostic: &str,

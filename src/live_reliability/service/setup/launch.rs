@@ -1,6 +1,6 @@
 pub type Ports = crate::fabric_consistency::raft::ConcreteReplicaPortBundle<
     crate::fabric_time::OperatingSystemEntropySource,
-    super::registry::Registry,
+    super::super::registry::Registry,
 >;
 
 /// Effect authority is supplied by the node owner, never manufactured from references.
@@ -16,14 +16,14 @@ pub struct Startup {
     pub listener: crate::fabric_transport::Listener,
     pub ingress: crate::fabric_consistency::raft::ReplicaIngressConfig,
     pub timer: crate::fabric_consistency::raft::TokioReplicaConfig,
-    pub registry: super::registry::Registry,
+    pub registry: super::super::registry::Registry,
     pub handler_ref: String,
-    pub host: super::runtime::HostAdmission,
+    pub host: super::super::runtime::HostAdmission,
     pub is_recovery: bool,
     pub source_gate: crate::kernel::ValidatedNodeSourceGate,
-    pub authorization: super::access::Authorization,
+    pub authorization: super::super::access::Authorization,
     pub health_path: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::leader::PeerProbe>,
     pub transport_registration: crate::fabric_transport::IrohAdapter,
     /// The production admission this start pinned for its declared environment, if it selects one.
     pub production: Option<crate::fabric_consistency::raft::source::PinnedProductionAdmission>,
@@ -38,12 +38,12 @@ pub struct PortBinding {
     pub binding_ref: String,
 }
 
-pub async fn start(input: Startup) -> crate::failures::Result<super::runtime::Host> {
+pub async fn start(input: Startup) -> crate::failures::Result<super::super::runtime::Host> {
     input.host.validate()?;
     input.authorization.validate_start(&input)?;
-    super::snapshot::admit(&input.profile, input.listener.handoff().descriptor.resources.max_frame_bytes)?;
-    let native = super::super::readiness::current::read(&input.authorization.root, &input.health_path)?;
-    let instance_ref = super::control::instance_ref(&input.authorization.grant)?;
+    super::super::snapshot::admit(&input.profile, input.listener.handoff().descriptor.resources.max_frame_bytes)?;
+    let native = super::super::super::readiness::current::read(&input.authorization.root, &input.health_path)?;
+    let instance_ref = super::super::control::instance_ref(&input.authorization.grant)?;
     admit_cohort(&input)?;
     let mut plan =
         crate::fabric_consistency::raft::plan_live_replica_start(crate::fabric_consistency::raft::ReplicaStartInput {
@@ -86,12 +86,12 @@ pub async fn start(input: Startup) -> crate::failures::Result<super::runtime::Ho
     let (_unused_sender, unused_inbox) = tokio::sync::mpsc::channel(1);
     let replica = crate::fabric_consistency::raft::ScopedLiveReplica::start(plan, ports, unused_inbox).await?;
     let ingress = crate::fabric_consistency::raft::ReplicaIngressPump::spawn(input.listener, input.ingress)?;
-    Ok(super::runtime::Host::new(
+    Ok(super::super::runtime::Host::new(
         input.host,
         replica,
         ingress,
         (inbox, observations),
-        super::session::Context {
+        super::super::session::Context {
             authorization: input.authorization,
             source_gate: input.source_gate,
             health_path: input.health_path,
@@ -188,8 +188,8 @@ fn replica_bindings(bindings: Vec<PortBinding>) -> Vec<crate::fabric_consistency
 fn application_port(
     plan: &crate::fabric_consistency::raft::ReplicaStartPlan,
     handler_ref: String,
-    registry: super::registry::Registry,
-) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::registry::Registry>> {
+    registry: super::super::registry::Registry,
+) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::registry::Registry>> {
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
             group_binding_ref: plan.state.profile.group_binding_ref.clone(),

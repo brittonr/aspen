@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub struct AdmissionContext<'a> {
     pub descriptors: &'a [crate::fabric::FabricPortDescriptor],

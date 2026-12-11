@@ -1,16 +1,16 @@
 //! Ingress envelope construction, live publish, and Iroh loopback.
 
 pub async fn publish_control_live_ingress(
-    input: &super::requests::ControlLiveIngressPublishInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveIngressPublish> {
-    super::storage::validate_node_id(input.node_id)?;
-    let envelope = super::delivery::parse_control_ingress_envelope(input.envelope_value)?;
+    input: &super::super::requests::ControlLiveIngressPublishInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlLiveIngressPublish> {
+    super::super::storage::validate_node_id(input.node_id)?;
+    let envelope = super::super::delivery::parse_control_ingress_envelope(input.envelope_value)?;
     let mut diagnostics = Vec::new();
-    if envelope.transport != super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
+    if envelope.transport != super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
         diagnostics.push(format!(
             "node control live publish requires transport {LIVE_CONTROL_INGRESS_TRANSPORT}, got {}",
             envelope.transport,
-            LIVE_CONTROL_INGRESS_TRANSPORT = super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+            LIVE_CONTROL_INGRESS_TRANSPORT = super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
         ));
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
@@ -23,8 +23,8 @@ pub async fn publish_control_live_ingress(
                 crate::failures::Failure::invalid_harness(format!("live Iroh node control publish failed: {error}"))
             })?;
     }
-    let receipt_value =
-        super::transports::live_transport_receipt_value(&super::transports::LiveTransportReceiptValueInput {
+    let receipt_value = super::super::transports::live_transport_receipt_value(
+        &super::super::transports::LiveTransportReceiptValueInput {
             operation: "publish",
             decision,
             node_id: input.node_id,
@@ -36,9 +36,10 @@ pub async fn publish_control_live_ingress(
             effective_max_attempts: input.effective_max_attempts,
             effective_join_timeout_ms: input.effective_join_timeout_ms,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let transport_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    Ok(super::transits::ControlLiveIngressPublish {
+    Ok(super::super::transits::ControlLiveIngressPublish {
         envelope_ref: envelope.envelope_ref,
         transport_receipt_ref,
         transport_receipt_value: receipt_value,
@@ -46,9 +47,9 @@ pub async fn publish_control_live_ingress(
 }
 
 fn envelope_for_loopback(
-    input: &super::requests::ControlLiveLoopbackInput<'_>,
-) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
-    super::ingresses::control_live_ingress_envelope(&super::requests::ControlIngressEnvelopeInput {
+    input: &super::super::requests::ControlLiveLoopbackInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlIngressEnvelope> {
+    super::super::ingresses::control_live_ingress_envelope(&super::super::requests::ControlIngressEnvelopeInput {
         request_value: input.request_value,
         from_peer: input.from_peer,
         to_node: input.to_node,
@@ -63,16 +64,16 @@ fn envelope_for_loopback(
 }
 
 pub async fn control_live_iroh_loopback(
-    input: &super::requests::ControlLiveLoopbackInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveLoopback> {
+    input: &super::super::requests::ControlLiveLoopbackInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlLiveLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::storage::validate_state_root(input.state_root)?;
-    super::storage::ensure_state_layout(&state_root)?;
+    super::super::storage::validate_state_root(input.state_root)?;
+    super::super::storage::ensure_state_layout(&state_root)?;
     let envelope = envelope_for_loopback(input)?;
-    let topic_id = super::endpoints::control_live_topic_id(input.topic);
+    let topic_id = super::super::endpoints::control_live_topic_id(input.topic);
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
-    let receiver_endpoint = super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
-    let sender_endpoint = super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
+    let receiver_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
+    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
     lookup.add_endpoint_info(receiver_endpoint.addr());
     lookup.add_endpoint_info(sender_endpoint.addr());
     let receiver_id = receiver_endpoint.id();
@@ -96,7 +97,7 @@ pub async fn control_live_iroh_loopback(
     receiver_topic.joined().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh receiver join failed: {error}"))
     })?;
-    let published = publish_control_live_ingress(&super::requests::ControlLiveIngressPublishInput {
+    let published = publish_control_live_ingress(&super::super::requests::ControlLiveIngressPublishInput {
         sender: &sender,
         envelope_value: &envelope.value,
         node_id: input.from_peer,
@@ -108,7 +109,12 @@ pub async fn control_live_iroh_loopback(
     .await?;
     let received = tokio::time::timeout(
         std::time::Duration::from_secs(10),
-        super::inbound::receive_first_live_ingress_event(&state_root, &mut receiver_topic, input.topic, input.to_node),
+        super::super::inbound::receive_first_live_ingress_event(
+            &state_root,
+            &mut receiver_topic,
+            input.topic,
+            input.to_node,
+        ),
     )
     .await
     .map_err(|_| {
@@ -120,7 +126,7 @@ pub async fn control_live_iroh_loopback(
     sender_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh sender router shutdown failed: {error}"))
     })?;
-    Ok(super::transits::ControlLiveLoopback {
+    Ok(super::super::transits::ControlLiveLoopback {
         envelope_ref: envelope.envelope_ref,
         publish_receipt_ref: published.transport_receipt_ref,
         publish_receipt_value: published.transport_receipt_value,

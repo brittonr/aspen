@@ -14,31 +14,34 @@ const OUTAGE_RECOVERY_DEADLINE_MS: u64 = 2_000;
 // r[verify molten.consensus.reliability_recovery_read_refs]
 #[test]
 fn a_surviving_leader_answers_recovery_once_the_restarted_followers_rejoin_its_term() {
-    let [a, b, c] = super::cohort::NODES;
-    let slow = super::cohort::Tuning {
+    let [a, b, c] = super::super::cohort::NODES;
+    let slow = super::super::cohort::Tuning {
         tick_ms: FOLLOWER_TICK_MS,
         ..Default::default()
     };
-    let mut cluster = super::hosts::Cluster::start("recovery-reads", [Default::default(), slow, slow])
+    let mut cluster = super::super::hosts::Cluster::start("recovery-reads", [Default::default(), slow, slow])
         .expect("three reliability hosts");
     // The hosts start empty: the first commit counts once every member's rebuild is done.
-    let first = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    let first = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[1]));
     let first = cluster.expect(first, "node A leads and commits");
     assert_eq!(first.leader, a, "the fast-ticking voter leads");
     let leader = cluster.endpoint(a);
-    let before = cluster.client.recovered(leader, super::hosts::CONVERGENCE);
+    let before = cluster.client.recovered(leader, super::super::hosts::CONVERGENCE);
     cluster.expect(before.map(drop), "recovery with every voter up");
 
     for follower in [b, c] {
         let endpoint = cluster.endpoint(follower);
         let teardown = cluster.expect(cluster.client.teardown(endpoint), "sign teardown");
-        assert_eq!(super::client::send(&teardown, endpoint).outcome, crate::live_reliability::protocol::Outcome::Ok);
+        assert_eq!(
+            super::super::client::send(&teardown, endpoint).outcome,
+            crate::live_reliability::protocol::Outcome::Ok
+        );
         let exit = cluster.exit(follower);
         assert!(exit.is_stopped(), "{follower} stops: {exit:?}");
     }
     let outage = cluster.expect(cluster.client.recover(leader, OUTAGE_RECOVERY_DEADLINE_MS), "sign recovery");
     assert_ne!(
-        super::client::send(&outage, leader).outcome,
+        super::super::client::send(&outage, leader).outcome,
         crate::live_reliability::protocol::Outcome::Ok,
         "a leader without a quorum cannot recover"
     );
@@ -47,7 +50,7 @@ fn a_surviving_leader_answers_recovery_once_the_restarted_followers_rejoin_its_t
         let launched = cluster.launch(follower);
         cluster.expect(launched, "restart a follower");
     }
-    let after = cluster.client.recovered(leader, super::hosts::CONVERGENCE);
+    let after = cluster.client.recovered(leader, super::super::hosts::CONVERGENCE);
     cluster.expect(after.map(drop), "recovery once the followers rejoin");
     assert_eq!(
         cluster.client.term(leader),

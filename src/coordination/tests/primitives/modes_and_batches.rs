@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn local_stale_reads_are_labeled_and_cannot_authorize_mutations() {
@@ -57,7 +57,7 @@ fn local_stale_reads_are_labeled_and_cannot_authorize_mutations() {
     assert!(denied.receipt.diagnostics.join(";").contains("local-stale"));
 }
 
-pub(super) fn receipt_check(receipt: &PackedValue, name: &str) -> Option<String> {
+pub(in super::super) fn receipt_check(receipt: &PackedValue, name: &str) -> Option<String> {
     let fields = simple_record(receipt, "coordination-receipt-v2", COORDINATION_RECEIPT_FIELD_COUNT).expect("fields");
     parse_checks(&fields[12])
         .expect("receipt checks")
@@ -65,7 +65,13 @@ pub(super) fn receipt_check(receipt: &PackedValue, name: &str) -> Option<String>
         .find_map(|(check, status)| (check == name).then_some(status))
 }
 
-pub(super) fn mode_request(service: &str, operation: &str, key: &str, label: &str, mode: &str) -> PackedValue {
+pub(in super::super) fn mode_request(
+    service: &str,
+    operation: &str,
+    key: &str,
+    label: &str,
+    mode: &str,
+) -> PackedValue {
     let (auth, resources, policies) = refs();
     coordination_request_value(&CoordinationRequestInput {
         service: service.to_string(),

@@ -4,12 +4,12 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobSyncPlan {
     pub plan_ref: String,
-    pub request: super::JobSyncRequest,
+    pub request: super::super::JobSyncRequest,
     pub root_refs: Vec<String>,
     pub closure_refs: Vec<String>,
     pub missing_refs: Vec<String>,
-    pub value: super::IoValue,
-    pub receipt_value: super::IoValue,
+    pub value: super::super::IoValue,
+    pub receipt_value: super::super::IoValue,
 }
 
 const SYNC_PLAN_CHECKS: [(&str, &str); 3] = [
@@ -19,14 +19,17 @@ const SYNC_PLAN_CHECKS: [(&str, &str); 3] = [
 ];
 
 /// The closure refs `target_registry` cannot read, in closure order.
-fn target_missing_refs(target_registry: &super::FilePath, closure_refs: &[String]) -> super::Result<Vec<String>> {
+fn target_missing_refs(
+    target_registry: &super::super::FilePath,
+    closure_refs: &[String],
+) -> super::super::Result<Vec<String>> {
     let mut missing_refs = Vec::new();
     for artifact_ref in closure_refs {
         if crate::objects::read_artifact(target_registry, artifact_ref).is_err() {
-            super::fields::push_bounded(
+            super::super::fields::push_bounded(
                 &mut missing_refs,
                 artifact_ref.clone(),
-                super::fields::MAX_JOB_REFS,
+                super::super::fields::MAX_JOB_REFS,
                 "job sync missing refs",
             )?;
         }
@@ -35,7 +38,10 @@ fn target_missing_refs(target_registry: &super::FilePath, closure_refs: &[String
 }
 
 /// The analysis receipt binding the sync plan `plan_ref` to its request.
-fn plan_receipt_value(request: &super::JobSyncRequest, plan_ref: &str) -> super::Result<super::IoValue> {
+fn plan_receipt_value(
+    request: &super::super::JobSyncRequest,
+    plan_ref: &str,
+) -> super::super::Result<super::super::IoValue> {
     let receipt = molten_job_dag_core::estimates::analysis_receipt_value(
         molten_job_dag_core::estimates::AnalysisReceiptValueInput {
             label: "job-sync-receipt-v1",
@@ -48,27 +54,27 @@ fn plan_receipt_value(request: &super::JobSyncRequest, plan_ref: &str) -> super:
             checks: &SYNC_PLAN_CHECKS,
         },
     )
-    .map_err(super::convert::denied)?;
-    super::convert::shell(receipt)
+    .map_err(super::super::convert::denied)?;
+    super::super::convert::shell(receipt)
 }
 
 pub fn sync_plan_value(
-    source_registry: &super::FilePath,
-    target_registry: &super::FilePath,
-    request_value: &super::IoValue,
-) -> super::Result<JobSyncPlan> {
-    let request = super::parse_job_sync_request_value(request_value)?;
-    let dag = super::read_job_dag(source_registry, &request.job_ref)?;
+    source_registry: &super::super::FilePath,
+    target_registry: &super::super::FilePath,
+    request_value: &super::super::IoValue,
+) -> super::super::Result<JobSyncPlan> {
+    let request = super::super::parse_job_sync_request_value(request_value)?;
+    let dag = super::super::read_job_dag(source_registry, &request.job_ref)?;
     let roots = sync_roots(source_registry, &dag, &request)?;
     let closure = crate::objects::dependency_closure(source_registry, &roots)?;
     if !closure.missing_refs.is_empty() {
-        return Err(super::MoltenError::invalid_harness(format!(
+        return Err(super::super::MoltenError::invalid_harness(format!(
             "job sync source dependency closure missing refs: {}",
             closure.missing_refs.join(",")
         )));
     }
     let missing_refs = target_missing_refs(target_registry, &closure.closure_refs)?;
-    let value = super::convert::shell(molten_job_dag_core::outcomes::job_sync_plan_value(
+    let value = super::super::convert::shell(molten_job_dag_core::outcomes::job_sync_plan_value(
         molten_job_dag_core::outcomes::SyncPlanValueInput {
             request: &request,
             root_refs: &roots,
@@ -92,19 +98,19 @@ pub fn sync_plan_value(
 /// The job artifact and the stage artifacts of the requested stages (every stage when none is
 /// requested), sorted and distinct.
 fn sync_roots(
-    source_registry: &super::FilePath,
-    dag: &super::JobDag,
-    request: &super::JobSyncRequest,
-) -> super::Result<Vec<String>> {
-    let mut roots = vec![super::job_artifact_ref(source_registry, &dag.job_ref)?];
-    let selected = request.stage_ids.iter().cloned().collect::<super::OrderedSet<_>>();
+    source_registry: &super::super::FilePath,
+    dag: &super::super::JobDag,
+    request: &super::super::JobSyncRequest,
+) -> super::super::Result<Vec<String>> {
+    let mut roots = vec![super::super::job_artifact_ref(source_registry, &dag.job_ref)?];
+    let selected = request.stage_ids.iter().cloned().collect::<super::super::OrderedSet<_>>();
     for node in &dag.nodes {
         let is_selected = selected.is_empty() || selected.contains(&node.id);
         if is_selected && let Some(stage_artifact_ref) = node.stage_artifact_ref.as_ref() {
-            super::fields::push_bounded(
+            super::super::fields::push_bounded(
                 &mut roots,
                 stage_artifact_ref.clone(),
-                super::fields::MAX_JOB_REFS,
+                super::super::fields::MAX_JOB_REFS,
                 "job sync roots",
             )?;
         }
@@ -115,8 +121,11 @@ fn sync_roots(
 }
 
 /// The source closure of `roots` with every dependency before its dependents.
-pub(super) fn sync_install_order(source_registry: &super::FilePath, roots: &[String]) -> super::Result<Vec<String>> {
-    let mut visited = super::OrderedSet::new();
+pub(in super::super) fn sync_install_order(
+    source_registry: &super::super::FilePath,
+    roots: &[String],
+) -> super::super::Result<Vec<String>> {
+    let mut visited = super::super::OrderedSet::new();
     let mut order = Vec::new();
     for root in roots {
         visit_install_order(source_registry, root, &mut visited, &mut order)?;
@@ -127,17 +136,22 @@ pub(super) fn sync_install_order(source_registry: &super::FilePath, roots: &[Str
 /// Push an exit frame for `current_ref`, then its dependencies in reverse so the first dependency
 /// is visited first.
 fn push_install_frames(
-    source_registry: &super::FilePath,
+    source_registry: &super::super::FilePath,
     current_ref: String,
     pending: &mut impl crate::bounded::VecSink<(String, bool)>,
-) -> super::Result<()> {
+) -> super::super::Result<()> {
     let artifact = crate::objects::read_artifact(source_registry, &current_ref)?;
-    super::fields::push_bounded(pending, (current_ref, true), super::fields::MAX_JOB_REFS, INSTALL_FRAMES)?;
+    super::super::fields::push_bounded(
+        pending,
+        (current_ref, true),
+        super::super::fields::MAX_JOB_REFS,
+        INSTALL_FRAMES,
+    )?;
     for dependency_ref in artifact.dependency_refs.iter().rev() {
-        super::fields::push_bounded(
+        super::super::fields::push_bounded(
             pending,
             (dependency_ref.clone(), false),
-            super::fields::MAX_JOB_REFS,
+            super::super::fields::MAX_JOB_REFS,
             INSTALL_FRAMES,
         )?;
     }
@@ -148,23 +162,28 @@ const INSTALL_FRAMES: &str = "job sync install order frames";
 const ARTIFACT_REF_FIELD: &str = "job sync artifact ref";
 
 fn visit_install_order(
-    source_registry: &super::FilePath,
+    source_registry: &super::super::FilePath,
     artifact_ref: &str,
-    visited: &mut super::OrderedSet<String>,
+    visited: &mut super::super::OrderedSet<String>,
     order: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<()> {
-    super::fields::validate_ref(artifact_ref, ARTIFACT_REF_FIELD)?;
+) -> super::super::Result<()> {
+    super::super::fields::validate_ref(artifact_ref, ARTIFACT_REF_FIELD)?;
     let mut pending = Vec::with_capacity(1);
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut pending,
         (artifact_ref.to_string(), false),
-        super::fields::MAX_JOB_REFS,
+        super::super::fields::MAX_JOB_REFS,
         INSTALL_FRAMES,
     )?;
     while let Some((current_ref, is_exit_frame)) = pending.pop() {
-        super::fields::validate_ref(&current_ref, ARTIFACT_REF_FIELD)?;
+        super::super::fields::validate_ref(&current_ref, ARTIFACT_REF_FIELD)?;
         if is_exit_frame {
-            super::fields::push_bounded(order, current_ref, super::fields::MAX_JOB_REFS, "job sync install order")?;
+            super::super::fields::push_bounded(
+                order,
+                current_ref,
+                super::super::fields::MAX_JOB_REFS,
+                "job sync install order",
+            )?;
             continue;
         }
         if visited.insert(current_ref.clone()) {

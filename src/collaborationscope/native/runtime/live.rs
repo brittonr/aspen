@@ -1,6 +1,6 @@
 impl super::Driver {
     pub(super) fn new(parts: super::Parts) -> Self {
-        let port = super::super::native::CommitPort::new(parts.sender.clone(), &parts.installation);
+        let port = super::super::super::native::callback::CommitPort::new(parts.sender.clone(), &parts.installation);
         Self {
             service: parts.service,
             ingress: parts.ingress,
@@ -13,10 +13,10 @@ impl super::Driver {
             is_uncertain: false,
         }
     }
-    pub(super) fn application(&self) -> &super::super::Application {
+    pub(super) fn application(&self) -> &super::super::super::Application {
         self.service.ports().application.handler()
     }
-    pub(super) fn application_mut(&mut self) -> &mut super::super::Application {
+    pub(super) fn application_mut(&mut self) -> &mut super::super::super::Application {
         self.service.ports_mut().application.handler_mut()
     }
     pub(super) async fn apply(
@@ -28,7 +28,7 @@ impl super::Driver {
             crate::fabric_consistency::raft::ReplicaExecutionOutcome::Failed(_)
         ) {
             self.is_uncertain = true;
-            return Err(super::super::denied(super::super::Denial::Uncertain));
+            return Err(super::super::super::denied(super::super::super::Denial::Uncertain));
         }
         self.snapshot_if_due().await
     }
@@ -46,7 +46,7 @@ impl super::Driver {
             .await;
         if !matches!(outcome, crate::fabric_consistency::raft::ReplicaExecutionOutcome::Applied(_)) {
             self.is_uncertain = true;
-            return Err(super::super::denied(super::super::Denial::Uncertain));
+            return Err(super::super::super::denied(super::super::super::Denial::Uncertain));
         }
         Ok(())
     }
@@ -55,7 +55,7 @@ impl super::Driver {
         deadline: std::pin::Pin<&mut tokio::time::Sleep>,
     ) -> crate::failures::Result<bool> {
         if self.is_uncertain {
-            return Err(super::super::denied(super::super::Denial::Uncertain));
+            return Err(super::super::super::denied(super::super::super::Denial::Uncertain));
         }
         let event = tokio::select! {
             event = self.service.receive_event() => event?,
@@ -71,7 +71,7 @@ impl super::Driver {
         effect: &crate::system_extension::TypedEffectRequest,
     ) -> crate::failures::Result<crate::system_extension::PortEffectOutput> {
         if self.is_uncertain {
-            return Err(super::super::denied(super::super::Denial::Uncertain));
+            return Err(super::super::super::denied(super::super::super::Denial::Uncertain));
         }
         let command = super::authority::restage(self, binding, effect).await?;
         self.installation.validate_replica(self.service.state())?;
@@ -95,7 +95,7 @@ impl super::Driver {
                 return Ok(proof);
             }
             if !self.step(deadline.as_mut()).await? {
-                return Err(super::super::denied(super::super::Denial::Uncertain));
+                return Err(super::super::super::denied(super::super::super::Denial::Uncertain));
             }
         }
     }

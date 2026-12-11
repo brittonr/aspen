@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn reviewed_steel_executor_hostcall_suite_runs_with_preflight_receipt() {
@@ -19,7 +19,7 @@ fn reviewed_steel_executor_hostcall_suite_runs_with_preflight_receipt() {
     .expect("parse steel actor suite");
     let parsed = parse_suite(&suite).expect("parse suite");
     let executors = actor_executor_registry(&parsed.actors);
-    assert_eq!(executors[0].executor_kind, super::ActorExecutorKind::SteelReviewed);
+    assert_eq!(executors[0].executor_kind, super::super::ActorExecutorKind::SteelReviewed);
     assert!(executors[0].supported);
     let run = run_suite_value(&suite).expect("reviewed steel hostcall suite runs");
     let report_text = to_text(&run.report_value).expect("render report");
@@ -277,7 +277,7 @@ fn record_profile_captures_clock_random_effect_log() {
     let run = run_suite_value(&suite).expect("run suite");
     let report = parse_report(&run.report_value).expect("parse report");
     let observed_effect_log = effect_log_from_observations(&report.observations).expect("observed effect log");
-    let rendered_log = to_text(&super::schema::effect_log_value(&report.effect_log)).expect("render effect log");
+    let rendered_log = to_text(&super::super::schema::effect_log_value(&report.effect_log)).expect("render effect log");
 
     assert_eq!(report.effect_log, observed_effect_log);
     assert_eq!(report.effect_log.len(), 2);

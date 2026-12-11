@@ -1,8 +1,5 @@
-#[path = "command/ops.rs"]
 pub(crate) mod ops;
-#[path = "command/security.rs"]
 pub(crate) mod security;
-#[path = "command/soak.rs"]
 pub(crate) mod soak;
 
 #[derive(Debug, clap::Subcommand)]

@@ -8,7 +8,7 @@
 use molten_raft_core::identity::ReplicaIdentity;
 
 /// The service generation, configuration epoch, and fencing epoch of the one group.
-pub(super) const GROUP_EPOCH: u64 = 1;
+pub(in super::super) const GROUP_EPOCH: u64 = 1;
 const HEARTBEAT_TICKS: u64 = 2;
 const ELECTION_MIN_TICKS: u64 = 4;
 const ELECTION_MAX_TICKS: u64 = 8;
@@ -47,7 +47,7 @@ fn profile() -> molten_raft_core::model::ReplicaProfile {
 
 /// Admit and start every voter of a `voters`-voter group, in node-id order.
 // r[impl molten.consensus.live_raft_static_voter_counts]
-pub(super) fn start_group(
+pub(in super::super) fn start_group(
     voters: molten_raft_core::model::StaticVoterCount,
     ids: &[String],
 ) -> crate::failures::Result<Vec<molten_raft_core::model::ReplicaState>> {
@@ -84,7 +84,7 @@ fn raft_failure(error: molten_raft_core::denial::ReplicaError) -> crate::failure
 
 /// The follower a crashed replica restarts as: its durable term, vote, log, and commit index, with
 /// a fresh election timer and no volatile leadership or replication state.
-pub(super) fn restarted(
+pub(in super::super) fn restarted(
     durable: &molten_raft_core::model::ReplicaState,
 ) -> crate::failures::Result<molten_raft_core::model::ReplicaState> {
     let mut state = durable.clone();
@@ -120,7 +120,7 @@ pub(super) fn restarted(
 
 /// What one committed Raft entry carries for the fast path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum EntryRole {
+pub(in super::super) enum EntryRole {
     /// Workload operation `index`.
     Command(usize),
     /// The recovery marker of view `view`.
@@ -131,7 +131,7 @@ pub(super) enum EntryRole {
 
 /// Classifies Raft entries by their schema and command content refs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct EntryCatalog {
+pub(in super::super) struct EntryCatalog {
     command_schema: String,
     marker_schema: String,
     commands: std::collections::BTreeMap<String, usize>,
@@ -139,29 +139,29 @@ pub(super) struct EntryCatalog {
 }
 
 impl EntryCatalog {
-    pub(super) fn new(command_refs: impl Iterator<Item = String>) -> Self {
+    pub(in super::super) fn new(command_refs: impl Iterator<Item = String>) -> Self {
         Self {
-            command_schema: super::names::command_schema_ref(),
-            marker_schema: super::names::marker_schema_ref(),
+            command_schema: super::super::names::command_schema_ref(),
+            marker_schema: super::super::names::marker_schema_ref(),
             commands: command_refs.enumerate().map(|(index, reference)| (reference, index)).collect(),
             markers: std::collections::BTreeMap::new(),
         }
     }
 
-    pub(super) fn command_schema(&self) -> &str {
+    pub(in super::super) fn command_schema(&self) -> &str {
         &self.command_schema
     }
 
-    pub(super) fn marker_schema(&self) -> &str {
+    pub(in super::super) fn marker_schema(&self) -> &str {
         &self.marker_schema
     }
 
     /// Name the marker entry of `view`; a marker is registered before its entry is proposed.
-    pub(super) fn register_marker(&mut self, command_ref: String, view: u64) {
+    pub(in super::super) fn register_marker(&mut self, command_ref: String, view: u64) {
         self.markers.insert(command_ref, view);
     }
 
-    pub(super) fn role(&self, entry: &molten_raft_core::model::ReplicatedEntry) -> EntryRole {
+    pub(in super::super) fn role(&self, entry: &molten_raft_core::model::ReplicatedEntry) -> EntryRole {
         if entry.command_schema_ref == self.command_schema {
             return self.commands.get(&entry.command_ref).map_or(EntryRole::Other, |index| EntryRole::Command(*index));
         }
@@ -175,7 +175,7 @@ impl EntryCatalog {
     }
 
     /// The committed entries of `state` with their roles, in log order.
-    pub(super) fn committed<'a>(
+    pub(in super::super) fn committed<'a>(
         &'a self,
         state: &'a molten_raft_core::model::ReplicaState,
     ) -> impl Iterator<Item = (&'a molten_raft_core::model::ReplicatedEntry, EntryRole)> + 'a {
@@ -187,7 +187,7 @@ impl EntryCatalog {
     }
 
     /// The workload operations of `state`'s committed log by command position.
-    pub(super) fn command_projection(&self, state: &molten_raft_core::model::ReplicaState) -> Vec<usize> {
+    pub(in super::super) fn command_projection(&self, state: &molten_raft_core::model::ReplicaState) -> Vec<usize> {
         self.committed(state)
             .filter_map(|(_, role)| match role {
                 EntryRole::Command(index) => Some(index),

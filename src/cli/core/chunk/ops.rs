@@ -1,6 +1,4 @@
-#[path = "ops/metadata.rs"]
 mod metadata;
-#[path = "ops/object.rs"]
 mod object;
 
 type FilePath = std::path::PathBuf;

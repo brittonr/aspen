@@ -9,28 +9,31 @@ fn binding(label: &str) -> String {
     crate::codec::content_ref_from_bytes(label.as_bytes())
 }
 
-fn site(environment: &str, source_binding_ref: &str) -> super::contentfixtures::Site {
-    super::contentfixtures::Site {
+fn site(environment: &str, source_binding_ref: &str) -> super::super::contentfixtures::Site {
+    super::super::contentfixtures::Site {
         environment: environment.into(),
         binding: source_binding_ref.into(),
     }
 }
 
 /// One live process-restart run on `site`, and the `class` bundle input naming it.
-fn input(class: &str, site: &super::contentfixtures::Site) -> (super::bundle::Input, super::contentfixtures::Files) {
+fn input(
+    class: &str,
+    site: &super::super::contentfixtures::Site,
+) -> (super::super::bundle::Input, super::super::contentfixtures::Files) {
     let scenario = crate::live_reliability::intake::fixture::Scenario::restart();
-    let run = super::contentfixtures::workload(scenario, "run-a", site);
-    super::contentfixtures::bundled(class, site, vec![("run-a", run)])
+    let run = super::super::contentfixtures::workload(scenario, "run-a", site);
+    super::super::contentfixtures::bundled(class, site, vec![("run-a", run)])
 }
 
-fn assembled(class: &str, environment: &str, source_binding_ref: &str) -> super::bundle::Assembled {
+fn assembled(class: &str, environment: &str, source_binding_ref: &str) -> super::super::bundle::Assembled {
     let (input, files) = input(class, &site(environment, source_binding_ref));
-    super::contentfixtures::assemble(&input, &files).expect("assembled bundle")
+    super::super::contentfixtures::assemble(&input, &files).expect("assembled bundle")
 }
 
 /// The kernel's parse of a policy binding `evidence` on `source_binding_ref`.
 fn policy(
-    evidence: &[&super::bundle::Assembled],
+    evidence: &[&super::super::bundle::Assembled],
     source_binding_ref: &str,
 ) -> molten_coordination_core::roster::ConsensusEngineProductionPolicy {
     let bound = evidence
@@ -49,16 +52,16 @@ fn policy(
 
 fn check(
     policy: &molten_coordination_core::roster::ConsensusEngineProductionPolicy,
-    bundles: &[&super::bundle::Assembled],
+    bundles: &[&super::super::bundle::Assembled],
 ) -> Vec<String> {
     let verified = bundles
         .iter()
-        .map(|assembled| super::coverage::Verified {
+        .map(|assembled| super::super::coverage::Verified {
             bundle: &assembled.bundle,
             evidence_ref: &assembled.evidence_ref,
         })
         .collect::<Vec<_>>();
-    super::coverage::diagnostics(policy, &verified)
+    super::super::coverage::diagnostics(policy, &verified)
 }
 
 // r[verify molten.fabric_consistency.production_evidence_binding]
@@ -101,10 +104,10 @@ fn a_bundle_assembled_for_another_binding_or_environment_is_refused() {
 #[test]
 fn a_bundle_whose_summaries_ran_on_another_binding_does_not_assemble() {
     let (input, mut files) = input(CLASSES[0], &site(ENV, &binding("evidenced binding.json")));
-    super::contentfixtures::edit(&mut files, "run-a/summary.json", |summary| {
+    super::super::contentfixtures::edit(&mut files, "run-a/summary.json", |summary| {
         summary["source_binding_ref"] = binding("upgraded binding.json").into();
     });
-    let outcome = super::contentfixtures::assemble(&input, &files);
-    assert_eq!(outcome.err(), Some(super::bundle::Issue::SummaryBinding));
-    assert_eq!(super::bundle::Issue::SummaryBinding.as_str(), "summary-binding");
+    let outcome = super::super::contentfixtures::assemble(&input, &files);
+    assert_eq!(outcome.err(), Some(super::super::bundle::Issue::SummaryBinding));
+    assert_eq!(super::super::bundle::Issue::SummaryBinding.as_str(), "summary-binding");
 }

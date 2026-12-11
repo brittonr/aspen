@@ -9,7 +9,7 @@ pub fn golden_trace_update_receipt_value(
         crate::codec::validate_content_ref(previous_report_ref)?;
     }
     crate::codec::validate_content_ref(reviewer_ref)?;
-    let report = super::reading::parse_report(updated_report_value)?;
+    let report = super::super::reading::parse_report(updated_report_value)?;
     Ok(crate::codec::record("golden-trace-update-receipt-v1", vec![
         crate::codec::string(crate::codec::HARNESS_GOLDEN_TRACE_UPDATE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -29,7 +29,7 @@ pub fn golden_trace_update_receipt_value(
         )?)]),
         crate::codec::record("state-ref", vec![crate::codec::string(&report.final_state_hash)]),
         crate::codec::record("reviewer-ref", vec![crate::codec::string(reviewer_ref)]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "reviewed-update-receipt",
             "canonical-trace-ref",
             "canonical-receipt-ref",
@@ -43,17 +43,17 @@ pub fn validate_golden_trace_update_receipt(
     value: &preserves::IOValue,
     updated_report_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    let receipt = super::fields::simple_record(value, "golden-trace-update-receipt-v1", 11)?;
+    let receipt = super::super::fields::simple_record(value, "golden-trace-update-receipt-v1", 11)?;
     validate_golden_trace_update_header(&receipt)?;
-    let report = super::reading::parse_report(updated_report_value)?;
+    let report = super::super::reading::parse_report(updated_report_value)?;
     let updated_report_ref =
-        super::fields::required_record_hash(&receipt[4], "updated-report-ref", "updated golden report ref")?;
+        super::super::fields::required_record_hash(&receipt[4], "updated-report-ref", "updated golden report ref")?;
     if updated_report_ref != report.report_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "golden trace update report ref does not match updated report",
         ));
     }
-    let suite_ref = super::fields::required_record_hash(&receipt[5], "suite-ref", "golden trace suite ref")?;
+    let suite_ref = super::super::fields::required_record_hash(&receipt[5], "suite-ref", "golden trace suite ref")?;
     if suite_ref != report.suite_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "golden trace update suite ref does not match updated report",
@@ -62,7 +62,7 @@ pub fn validate_golden_trace_update_receipt(
     let expected_trace_ref = crate::codec::canonical_hash(&crate::codec::sequence(
         report.observations.iter().map(|observation| observation.value.clone()).collect(),
     ))?;
-    let trace_ref = super::fields::required_record_hash(&receipt[6], "trace-ref", "golden trace ref")?;
+    let trace_ref = super::super::fields::required_record_hash(&receipt[6], "trace-ref", "golden trace ref")?;
     if trace_ref != expected_trace_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "golden trace update trace ref does not match report observations",
@@ -74,19 +74,20 @@ pub fn validate_golden_trace_update_receipt(
             crate::codec::string(&report.suite_ref),
             crate::codec::string(&report.final_state_hash),
         ]))?;
-    let receipt_ref = super::fields::required_record_hash(&receipt[7], "receipt-ref", "golden receipt ref")?;
+    let receipt_ref = super::super::fields::required_record_hash(&receipt[7], "receipt-ref", "golden receipt ref")?;
     if receipt_ref != expected_receipt_ref {
         return Err(crate::failures::Failure::invalid_harness("golden trace update receipt ref does not match report"));
     }
-    let state_ref = super::fields::required_record_hash(&receipt[8], "state-ref", "golden state ref")?;
+    let state_ref = super::super::fields::required_record_hash(&receipt[8], "state-ref", "golden state ref")?;
     if state_ref != report.final_state_hash {
         return Err(crate::failures::Failure::invalid_harness(
             "golden trace update state ref does not match final state",
         ));
     }
-    let reviewer_ref = super::fields::required_record_hash(&receipt[9], "reviewer-ref", "golden trace reviewer ref")?;
+    let reviewer_ref =
+        super::super::fields::required_record_hash(&receipt[9], "reviewer-ref", "golden trace reviewer ref")?;
     crate::codec::validate_content_ref(&reviewer_ref)?;
-    let checks = super::clearance::parse_executor_preflight_checks(&receipt[10])?;
+    let checks = super::super::clearance::parse_executor_preflight_checks(&receipt[10])?;
     for expected in [
         "reviewed-update-receipt",
         "canonical-trace-ref",
@@ -94,7 +95,7 @@ pub fn validate_golden_trace_update_receipt(
         "canonical-state-ref",
         "reason-classification",
     ] {
-        super::clearance::require_executor_preflight_check(&checks, expected)?;
+        super::super::clearance::require_executor_preflight_check(&checks, expected)?;
     }
     Ok(())
 }
@@ -102,23 +103,24 @@ pub fn validate_golden_trace_update_receipt(
 fn validate_golden_trace_update_header(
     receipt: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<()> {
-    let schema = super::fields::required_string(&receipt[0], "golden trace update receipt schema")?;
+    let schema = super::super::fields::required_string(&receipt[0], "golden trace update receipt schema")?;
     if schema != crate::codec::HARNESS_GOLDEN_TRACE_UPDATE_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported golden trace update receipt schema {schema}; expected {}",
             crate::codec::HARNESS_GOLDEN_TRACE_UPDATE_RECEIPT_SCHEMA
         )));
     }
-    let decision = super::fields::required_record_string(&receipt[1], "decision", "golden trace update decision")?;
+    let decision =
+        super::super::fields::required_record_string(&receipt[1], "decision", "golden trace update decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported golden trace update decision {decision}"
         )));
     }
-    let reason = super::fields::required_record_string(&receipt[2], "reason", "golden trace update reason")?;
+    let reason = super::super::fields::required_record_string(&receipt[2], "reason", "golden trace update reason")?;
     validate_golden_trace_update_reason(&reason)?;
     let previous_report_ref =
-        super::fields::required_record_string(&receipt[3], "previous-report-ref", "previous golden report ref")?;
+        super::super::fields::required_record_string(&receipt[3], "previous-report-ref", "previous golden report ref")?;
     if previous_report_ref != "none" {
         crate::codec::validate_content_ref(&previous_report_ref)?;
     }

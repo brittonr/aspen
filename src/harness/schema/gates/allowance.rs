@@ -1,11 +1,14 @@
-pub fn budget_limits_value(budget: &super::model::Budget) -> preserves::IOValue {
+pub fn budget_limits_value(budget: &super::super::model::Budget) -> preserves::IOValue {
     crate::codec::record("budget-v1", vec![
         crate::codec::string(crate::codec::HARNESS_BUDGET_SCHEMA),
         limits_value(budget),
     ])
 }
 
-pub fn budget_value(budget: &super::model::Budget, usage: &super::model::BudgetUsage) -> preserves::IOValue {
+pub fn budget_value(
+    budget: &super::super::model::Budget,
+    usage: &super::super::model::BudgetUsage,
+) -> preserves::IOValue {
     crate::codec::record("budget-v1", vec![
         crate::codec::string(crate::codec::HARNESS_BUDGET_SCHEMA),
         limits_value(budget),
@@ -18,26 +21,28 @@ pub fn budget_value(budget: &super::model::Budget, usage: &super::model::BudgetU
     ])
 }
 
-pub fn parse_budget(value: &preserves::IOValue) -> crate::failures::Result<super::model::BudgetEvidence> {
-    let budget = super::fields::simple_record(value, "budget-v1", 3)?;
+pub fn parse_budget(value: &preserves::IOValue) -> crate::failures::Result<super::super::model::BudgetEvidence> {
+    let budget = super::super::fields::simple_record(value, "budget-v1", 3)?;
     let limits = parse_budget_limits_record(&budget)?;
     let usage_value = crate::codec::value_to_iovalue(&budget[2]);
-    let usage = super::fields::simple_record(&usage_value, "usage", 4)?;
-    let usage = super::model::BudgetUsage {
-        steps: super::fields::required_u64(&usage[0], "budget used steps")?,
-        effects: super::fields::required_u64(&usage[1], "budget used effects")?,
-        events: super::fields::required_u64(&usage[2], "budget used events")?,
-        report_bytes: super::fields::required_u64(&usage[3], "budget used report bytes")?,
+    let usage = super::super::fields::simple_record(&usage_value, "usage", 4)?;
+    let usage = super::super::model::BudgetUsage {
+        steps: super::super::fields::required_u64(&usage[0], "budget used steps")?,
+        effects: super::super::fields::required_u64(&usage[1], "budget used effects")?,
+        events: super::super::fields::required_u64(&usage[2], "budget used events")?,
+        report_bytes: super::super::fields::required_u64(&usage[3], "budget used report bytes")?,
     };
-    Ok(super::model::BudgetEvidence { limits, usage })
+    Ok(super::super::model::BudgetEvidence { limits, usage })
 }
 
-pub(super) fn parse_budget_limits(value: &preserves::IOValue) -> crate::failures::Result<super::model::Budget> {
-    let budget = super::fields::simple_record(value, "budget-v1", 2)?;
+pub(in super::super) fn parse_budget_limits(
+    value: &preserves::IOValue,
+) -> crate::failures::Result<super::super::model::Budget> {
+    let budget = super::super::fields::simple_record(value, "budget-v1", 2)?;
     parse_budget_limits_record(&budget)
 }
 
-fn limits_value(budget: &super::model::Budget) -> preserves::IOValue {
+fn limits_value(budget: &super::super::model::Budget) -> preserves::IOValue {
     crate::codec::record("limits", vec![
         crate::codec::u64_value(budget.max_steps),
         crate::codec::u64_value(budget.max_effects),
@@ -48,8 +53,8 @@ fn limits_value(budget: &super::model::Budget) -> preserves::IOValue {
 
 fn parse_budget_limits_record(
     budget: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::failures::Result<super::model::Budget> {
-    let schema = super::fields::required_string(&budget[0], "budget schema")?;
+) -> crate::failures::Result<super::super::model::Budget> {
+    let schema = super::super::fields::required_string(&budget[0], "budget schema")?;
     if schema != crate::codec::HARNESS_BUDGET_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported budget schema {schema}; expected {}",
@@ -57,11 +62,11 @@ fn parse_budget_limits_record(
         )));
     }
     let limits_value = crate::codec::value_to_iovalue(&budget[1]);
-    let limits = super::fields::simple_record(&limits_value, "limits", 4)?;
-    Ok(super::model::Budget {
-        max_steps: super::fields::required_u64(&limits[0], "budget max steps")?,
-        max_effects: super::fields::required_u64(&limits[1], "budget max effects")?,
-        max_events: super::fields::required_u64(&limits[2], "budget max events")?,
-        max_report_bytes: super::fields::required_u64(&limits[3], "budget max report bytes")?,
+    let limits = super::super::fields::simple_record(&limits_value, "limits", 4)?;
+    Ok(super::super::model::Budget {
+        max_steps: super::super::fields::required_u64(&limits[0], "budget max steps")?,
+        max_effects: super::super::fields::required_u64(&limits[1], "budget max effects")?,
+        max_events: super::super::fields::required_u64(&limits[2], "budget max events")?,
+        max_report_bytes: super::super::fields::required_u64(&limits[3], "budget max report bytes")?,
     })
 }

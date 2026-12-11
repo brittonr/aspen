@@ -2,30 +2,30 @@
 //! commits, across cascading view changes too, and a recovered command the base engine already
 //! committed is deduplicated by session operation instead of being proposed again.
 
-use super::solo::A;
-use super::solo::B;
+use super::super::solo::A;
+use super::super::solo::B;
 
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 
-fn request_ref(operation: &super::Operation) -> String {
+fn request_ref(operation: &super::super::Operation) -> String {
     crate::fabric_consistency::fastpath::shell::request_ref(operation).expect("request ref")
 }
 
 /// Whether `node` ever proposed `operation` to the base engine.
-fn is_proposed(trio: &super::solo::Trio, node: &str, operation: &super::Operation) -> bool {
+fn is_proposed(trio: &super::super::solo::Trio, node: &str, operation: &super::super::Operation) -> bool {
     let request_ref = request_ref(operation);
     trio.effects.iter().any(|(id, effect)| {
         id == node && matches!(effect, Effect::Propose(proposal) if proposal.request_ref == request_ref)
     })
 }
 
-fn index_of(trio: &super::solo::Trio, operation: &super::Operation) -> Option<u64> {
+fn index_of(trio: &super::super::solo::Trio, operation: &super::super::Operation) -> Option<u64> {
     let request_ref = request_ref(operation);
     trio.log.iter().find(|entry| entry.request_ref == request_ref).map(|entry| entry.index)
 }
 
-fn marker_indexes(trio: &super::solo::Trio) -> Vec<u64> {
+fn marker_indexes(trio: &super::super::solo::Trio) -> Vec<u64> {
     let marker = crate::fabric_consistency::fastpath::shell::marker_schema_ref().expect("marker schema");
     trio.log
         .iter()
@@ -37,9 +37,9 @@ fn marker_indexes(trio: &super::solo::Trio) -> Vec<u64> {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn client_work_is_held_until_the_recovery_marker_commits() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect(A);
-    let early = super::operation("session-a", 1);
+    let early = super::super::operation("session-a", 1);
     trio.submit(&early, "k1");
     assert!(!is_proposed(&trio, A, &early), "no client proposal before the leader's term commits");
     assert_eq!(trio.node(A).counters().held, 1);
@@ -67,12 +67,12 @@ fn client_work_is_held_until_the_recovery_marker_commits() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn a_new_leader_after_an_interrupted_recovery_still_holds_client_work() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect(A);
     trio.commit_all();
     trio.observe();
     trio.append_proposals();
-    let held_by_a = super::operation("session-a", 1);
+    let held_by_a = super::super::operation("session-a", 1);
     trio.submit(&held_by_a, "k1");
     // Node B wins the next term without node A's uncommitted marker.
     trio.log.truncate(usize::try_from(trio.commit).expect("commit index"));
@@ -82,7 +82,7 @@ fn a_new_leader_after_an_interrupted_recovery_still_holds_client_work() {
         Outcome::Uncertain,
         "a lost leader's held work is uncertain"
     );
-    let held_by_b = super::operation("session-b", 1);
+    let held_by_b = super::super::operation("session-b", 1);
     trio.submit(&held_by_b, "k2");
     trio.commit_all();
     trio.observe();
@@ -101,9 +101,9 @@ fn a_new_leader_after_an_interrupted_recovery_still_holds_client_work() {
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[test]
 fn cascading_recovery_carries_the_order_and_never_applies_a_command_twice() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect_and_resume(A);
-    let fast = super::operation("session-a", 1);
+    let fast = super::super::operation("session-a", 1);
     trio.submit(&fast, "k1");
     assert_eq!(trio.deliveries_of(&fast).len(), 1, "fast-committed before the base log holds it");
     assert_eq!(trio.node(A).counters().fast_commits, 1);
@@ -114,7 +114,7 @@ fn cascading_recovery_carries_the_order_and_never_applies_a_command_twice() {
     trio.observe();
     trio.append_proposals();
     assert!(index_of(&trio, &fast).is_some(), "recovery re-proposes the fast-committed command");
-    let held = super::operation("session-c", 1);
+    let held = super::super::operation("session-c", 1);
     trio.submit(&held, "k3");
     // Term three interrupts before the marker commits; its no-op commits the recovered command.
     trio.elect(A);
@@ -141,22 +141,22 @@ fn cascading_recovery_carries_the_order_and_never_applies_a_command_twice() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn new_view_work_committed_before_the_marker_fails_validation() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect(A);
     trio.commit_all();
     trio.observe();
-    let rogue = super::operation("session-rogue", 1);
+    let rogue = super::super::operation("session-rogue", 1);
     trio.append(&crate::fabric_consistency::fastpath::shell::BaseProposal {
         request_ref: request_ref(&rogue),
         command_ref: rogue.command_ref.clone(),
-        command_schema_ref: super::command_schema(),
+        command_schema_ref: super::super::command_schema(),
     });
     trio.append_proposals();
     trio.commit_all();
     let issue = molten_fastpath_core::succession::RecoveryIssue::NewViewWorkBeforeResume;
     let fault = crate::fabric_consistency::fastpath::shell::NodeFault::Recovery(issue);
     assert_eq!(trio.node(A).fault(), Some(&fault));
-    let later = super::operation("session-a", 1);
+    let later = super::super::operation("session-a", 1);
     trio.submit(&later, "k1");
     assert_eq!(trio.node(A).counters().fast_commits, 0, "no fast commit after the failed validation");
 }
@@ -166,9 +166,9 @@ fn new_view_work_committed_before_the_marker_fails_validation() {
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 #[test]
 fn a_recovered_command_the_base_log_lacks_is_proposed_once_and_delivered_once() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect_and_resume(A);
-    let fast = super::operation("session-a", 1);
+    let fast = super::super::operation("session-a", 1);
     trio.submit(&fast, "k1");
     assert_eq!(trio.node(A).counters().fast_commits, 1);
     trio.lose_proposals();

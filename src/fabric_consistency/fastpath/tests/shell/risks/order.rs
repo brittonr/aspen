@@ -2,8 +2,8 @@
 //! in exactly its durable acceptance order. A buffer that reorders breaks the proposer promise, and
 //! every attempt it releases falls back instead of committing fast.
 
-use super::solo::A;
-use super::solo::B;
+use super::super::solo::A;
+use super::super::solo::B;
 
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Queued = crate::fabric_consistency::fastpath::shell::QueuedProposal;
@@ -39,7 +39,7 @@ impl crate::fabric_consistency::fastpath::shell::ProposalBuffer for ReversingPai
 /// A batching buffer that honestly declares it does not preserve proposal order.
 #[derive(Debug, Default)]
 struct UnorderedBatch {
-    inner: super::Fifo,
+    inner: super::super::Fifo,
 }
 
 impl crate::fabric_consistency::fastpath::shell::ProposalBuffer for UnorderedBatch {
@@ -57,8 +57,8 @@ impl crate::fabric_consistency::fastpath::shell::ProposalBuffer for UnorderedBat
 }
 
 /// The client commands leader `A` proposed, in proposal order.
-fn client_proposals<P>(trio: &super::solo::Trio<P>) -> Vec<String> {
-    let schema = super::command_schema();
+fn client_proposals<P>(trio: &super::super::solo::Trio<P>) -> Vec<String> {
+    let schema = super::super::command_schema();
     let proposal_of = |(id, effect): &(String, Effect)| {
         let Effect::Propose(proposal) = effect else {
             return None;
@@ -68,15 +68,18 @@ fn client_proposals<P>(trio: &super::solo::Trio<P>) -> Vec<String> {
     trio.effects.iter().filter_map(proposal_of).collect()
 }
 
-fn command_refs(operations: &[super::Operation]) -> Vec<String> {
+fn command_refs(operations: &[super::super::Operation]) -> Vec<String> {
     operations.iter().map(|operation| operation.command_ref.clone()).collect()
 }
 
 /// Submit two independent operations through leader `A` of a resumed group.
-fn two_submissions<P>(trio: &mut super::solo::Trio<P>) -> [super::Operation; 2]
+fn two_submissions<P>(trio: &mut super::super::solo::Trio<P>) -> [super::super::Operation; 2]
 where P: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
     trio.elect_and_resume(A);
-    let operations = [super::operation("session-a", 1), super::operation("session-a", 2)];
+    let operations = [
+        super::super::operation("session-a", 1),
+        super::super::operation("session-a", 2),
+    ];
     for (operation, key) in operations.iter().zip(["k1", "k2"]) {
         trio.submit(operation, key);
     }
@@ -88,12 +91,12 @@ where P: crate::fabric_consistency::fastpath::shell::ProposalBuffer + Default {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[hegel::test(test_cases = 24)]
 fn hegel_the_leader_proposes_in_acceptance_order(tc: hegel::TestCase) {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     trio.elect_and_resume(A);
     let count = tc.draw(hegel::generators::integers::<usize>().min_value(1).max_value(MAX_WORKLOAD));
     for sequence in 1..=count {
         let key = tc.draw(hegel::generators::integers::<u8>().min_value(0).max_value(KEYS - 1));
-        let operation = super::operation("session-a", u64::try_from(sequence).expect("sequence"));
+        let operation = super::super::operation("session-a", u64::try_from(sequence).expect("sequence"));
         trio.submit(&operation, &format!("k{key}"));
         if tc.draw(hegel::generators::booleans()) {
             trio.append_proposals();
@@ -113,7 +116,7 @@ fn hegel_the_leader_proposes_in_acceptance_order(tc: hegel::TestCase) {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn an_order_preserving_buffer_commits_fast_in_acceptance_order() {
-    let mut trio = super::solo::Trio::new();
+    let mut trio = super::super::solo::Trio::new();
     let operations = two_submissions(&mut trio);
     assert_eq!(client_proposals(&trio), command_refs(&operations));
     assert_eq!(trio.node(A).counters().fast_commits, 2);
@@ -123,7 +126,7 @@ fn an_order_preserving_buffer_commits_fast_in_acceptance_order() {
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn a_buffer_that_reorders_breaks_the_proposer_promise_and_falls_back() {
-    let mut trio = super::solo::Trio::<ReversingPairs>::build(super::MAX_TRACKED, &[]);
+    let mut trio = super::super::solo::Trio::<ReversingPairs>::build(super::super::MAX_TRACKED, &[]);
     let operations = two_submissions(&mut trio);
     let mut reversed = command_refs(&operations);
     reversed.reverse();
@@ -134,17 +137,17 @@ fn a_buffer_that_reorders_breaks_the_proposer_promise_and_falls_back() {
     assert_eq!(leader.counters().fast_commits, 0, "no attempt behind a broken promise commits fast");
     assert_eq!(leader.counters().fallbacks, 2);
     trio.elect(B);
-    assert!(!super::closed_fallbacks(&trio).is_empty(), "the fallbacks are recorded when the view closes");
+    assert!(!super::super::closed_fallbacks(&trio).is_empty(), "the fallbacks are recorded when the view closes");
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
 #[test]
 fn a_buffer_without_an_order_promise_falls_back_as_a_reordering_proposer() {
-    let mut trio = super::solo::Trio::<UnorderedBatch>::build(super::MAX_TRACKED, &[]);
+    let mut trio = super::super::solo::Trio::<UnorderedBatch>::build(super::super::MAX_TRACKED, &[]);
     let operations = two_submissions(&mut trio);
     assert_eq!(client_proposals(&trio), command_refs(&operations));
     assert_eq!(trio.node(A).counters().fast_commits, 0);
     assert_eq!(trio.node(A).counters().fallbacks, 2);
     trio.elect(B);
-    assert_eq!(super::closed_fallbacks(&trio), vec![FallbackClass::Attempt(Reason::ReorderingProposer)]);
+    assert_eq!(super::super::closed_fallbacks(&trio), vec![FallbackClass::Attempt(Reason::ReorderingProposer)]);
 }

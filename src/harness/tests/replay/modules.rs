@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn wasm_preserves_abi_rejects_invalid_output_bytes() {

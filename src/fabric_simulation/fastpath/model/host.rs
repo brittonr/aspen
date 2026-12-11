@@ -4,7 +4,7 @@
 /// What the durable fast acceptance store holds: the normal view, its installed recovered order,
 /// every record persisted in that view, and the view the replica paused for, if any.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DurableAcceptance {
+pub(in super::super) struct DurableAcceptance {
     pub view: u64,
     pub installed: Vec<molten_fastpath_core::quorate::OperationIdentity>,
     pub records: Vec<molten_fastpath_core::acceleration::accept::PersistedAcceptance>,
@@ -23,7 +23,7 @@ impl DurableAcceptance {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Node {
+pub(in super::super) struct Node {
     pub id: String,
     pub raft: molten_raft_core::model::ReplicaState,
     pub is_up: bool,
@@ -50,11 +50,11 @@ pub(super) struct Node {
     /// Recovery reports for `reports_view`, by reporting replica.
     pub reports: std::collections::BTreeMap<String, molten_fastpath_core::acceleration::recover::RecoveryReport>,
     pub reports_view: u64,
-    pub coordinator: Option<super::leader::Coordinator>,
+    pub coordinator: Option<super::super::leader::Coordinator>,
 }
 
 impl Node {
-    pub(super) fn new(raft: molten_raft_core::model::ReplicaState, inflight_bound: u32) -> Self {
+    pub(in super::super) fn new(raft: molten_raft_core::model::ReplicaState, inflight_bound: u32) -> Self {
         let id = raft.node_id.clone();
         let durable = DurableAcceptance::initial();
         let log = molten_fastpath_core::acceleration::accept::AcceptanceLog::open(
@@ -85,7 +85,7 @@ impl Node {
     }
 
     /// Lose every volatile fast-path field, as a crash does.
-    pub(super) fn crash(&mut self) {
+    pub(in super::super) fn crash(&mut self) {
         self.is_up = false;
         self.inbox.clear();
         self.staged = None;
@@ -98,7 +98,9 @@ impl Node {
     }
 
     /// Rebuild the acceptance log from the durable store, paused again if it had paused.
-    pub(super) fn restore_log(&mut self) -> Result<(), molten_fastpath_core::acceleration::accept::AcceptanceIssue> {
+    pub(in super::super) fn restore_log(
+        &mut self,
+    ) -> Result<(), molten_fastpath_core::acceleration::accept::AcceptanceIssue> {
         let scope = scope(&self.id, self.durable.view, self.inflight_bound);
         let mut log = molten_fastpath_core::acceleration::accept::AcceptanceLog::restore(
             scope,
@@ -113,13 +115,13 @@ impl Node {
     }
 
     /// Whether the acceptance log is paused for a view change.
-    pub(super) fn is_paused(&self) -> bool {
+    pub(in super::super) fn is_paused(&self) -> bool {
         self.durable.paused_view.is_some()
     }
 }
 
 /// The acceptance scope of a replica's log in a normal view.
-pub(super) fn scope(
+pub(in super::super) fn scope(
     replica_id: &str,
     view: u64,
     inflight_bound: u32,
@@ -128,7 +130,7 @@ pub(super) fn scope(
         replica_id: replica_id.to_owned(),
         acceleration_view: view,
         base_view: view,
-        contract: super::names::classifier_contract(),
+        contract: super::super::names::classifier_contract(),
         inflight_bound,
     }
 }

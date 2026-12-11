@@ -6,20 +6,22 @@
 
 type Report = molten_fastpath_core::acceleration::recover::RecoveryReport;
 type Plan = molten_fastpath_core::acceleration::recover::RecoveryPlan;
-type Message = super::super::FastPathMessage;
+type Message = super::super::super::FastPathMessage;
 
 /// The most times a leader re-asks for missing recovery reports in one term.
 pub const MAX_REPORT_REQUESTS: u32 = 8;
 
 /// An agreed recovery: the plan, its marker proposal, and the view it recovers from.
-pub(super) struct Planned {
-    pub(super) plan: Plan,
-    pub(super) marker: super::super::BaseProposal,
-    pub(super) last_normal_view: u64,
+pub(in super::super) struct Planned {
+    pub(in super::super) plan: Plan,
+    pub(in super::super) marker: super::super::super::BaseProposal,
+    pub(in super::super) last_normal_view: u64,
 }
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
-    pub(super) fn request_reports(&mut self) {
+impl<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer, R: super::super::FastPathRouter>
+    super::super::FastPathNode<D, B, R>
+{
+    pub(in super::super) fn request_reports(&mut self) {
         let peers = self.peers();
         let Some(lead) = self.lead.as_mut() else {
             return;
@@ -37,7 +39,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Keep one report per admitted replica of this term, and learn the commands it names: a
     /// recovered command is proposed with the command its reporters accepted.
-    pub(super) fn on_report(&mut self, from: &str, report: Report, commands: Vec<super::Command>) {
+    pub(in super::super) fn on_report(&mut self, from: &str, report: Report, commands: Vec<super::super::Command>) {
         let is_wanted = self.lead.as_ref().is_some_and(|lead| lead.recovery.is_none());
         let is_aligned = commands.len() == report.accepted.len();
         if !is_wanted || !is_aligned || report.replica_id != from || report.base_view != self.term {
@@ -45,7 +47,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             return;
         }
         for (operation, command) in report.accepted.iter().zip(commands) {
-            if let Ok(request_ref) = super::super::request_ref(operation) {
+            if let Ok(request_ref) = super::super::super::request_ref(operation) {
                 self.track(request_ref, operation.clone(), command);
             }
         }
@@ -56,7 +58,10 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Plan once a quorum reported and the leader's own term entry committed every earlier entry;
     /// after the view resumes, release held work.
-    pub(super) fn advance_leader(&mut self, base: &super::super::BaseView) -> crate::failures::Result<()> {
+    pub(in super::super) fn advance_leader(
+        &mut self,
+        base: &super::super::super::BaseView,
+    ) -> crate::failures::Result<()> {
         let Some(lead) = self.lead.as_ref() else {
             return Ok(());
         };
@@ -76,22 +81,22 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// The anchored base log as operations: reported or known identities, and for any command no
     /// report names an identity that cannot match a report, which only shortens the recovery.
-    fn base_log(&self, reports: &[Report]) -> Vec<super::Operation> {
+    fn base_log(&self, reports: &[Report]) -> Vec<super::super::Operation> {
         let reported = reports.iter().flat_map(|report| report.accepted.iter());
-        let mut identities: std::collections::BTreeMap<String, super::Operation> = self
+        let mut identities: std::collections::BTreeMap<String, super::super::Operation> = self
             .known
             .iter()
             .map(|(request_ref, (operation, _))| (request_ref.clone(), operation.clone()))
             .collect();
         for operation in reported {
-            if let Ok(request_ref) = super::super::request_ref(operation) {
+            if let Ok(request_ref) = super::super::super::request_ref(operation) {
                 identities.entry(request_ref).or_insert_with(|| operation.clone());
             }
         }
         self.anchored
             .iter()
             .map(|entry| {
-                identities.get(&entry.request_ref).cloned().unwrap_or_else(|| super::Operation {
+                identities.get(&entry.request_ref).cloned().unwrap_or_else(|| super::super::Operation {
                     command_ref: entry.command_ref.clone(),
                     session_ref: entry.request_ref.clone(),
                     session_sequence: entry.index,
@@ -120,7 +125,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         let plan = match planned {
             Ok(plan) => plan,
             Err(issue) => {
-                self.set_fault(super::NodeFault::Recovery(issue));
+                self.set_fault(super::super::NodeFault::Recovery(issue));
                 return Ok(());
             }
         };
@@ -130,16 +135,16 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             quorums: &quorums,
         };
         if let Err(issue) = self.gate.agree(&plan, evidence) {
-            self.set_fault(super::NodeFault::Recovery(issue));
+            self.set_fault(super::super::NodeFault::Recovery(issue));
             return Ok(());
         }
         if !u32::try_from(plan.ordered.len()).is_ok_and(|len| len <= self.config.resources.max_recovery_set) {
-            self.set_fault(super::NodeFault::RecoverySetOverEnvelope);
+            self.set_fault(super::super::NodeFault::RecoverySetOverEnvelope);
         }
-        let marker = super::super::marker_proposal(&plan.marker, self.term)?;
+        let marker = super::super::super::marker_proposal(&plan.marker, self.term)?;
         let last_normal_view = self.gate.state().last_normal_view;
         self.propose_recovered(&plan);
-        self.effects.push(super::NodeEffect::Propose(marker.clone()));
+        self.effects.push(super::super::NodeEffect::Propose(marker.clone()));
         if let Some(lead) = self.lead.as_mut() {
             lead.recovery = Some(Planned {
                 plan,
@@ -156,21 +161,21 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// committed instead of being applied twice.
     // r[impl molten.consensus.fast_path_acceleration.dual_path]
     fn propose_recovered(&mut self, plan: &Plan) {
-        let proposals: Vec<super::NodeEffect> = plan
+        let proposals: Vec<super::super::NodeEffect> = plan
             .ordered
             .iter()
             .filter(|operation| self.committed.applied_session_operation(operation).is_none())
             .filter_map(|operation| self.recovered_proposal(operation))
-            .map(super::NodeEffect::Propose)
+            .map(super::super::NodeEffect::Propose)
             .collect();
         self.effects.extend(proposals);
     }
 
     /// The base proposal of a recovered operation, with the command its reporters accepted.
-    fn recovered_proposal(&self, operation: &super::Operation) -> Option<super::super::BaseProposal> {
-        let request_ref = super::super::request_ref(operation).ok()?;
+    fn recovered_proposal(&self, operation: &super::super::Operation) -> Option<super::super::super::BaseProposal> {
+        let request_ref = super::super::super::request_ref(operation).ok()?;
         let (_, command) = self.known.get(&request_ref)?;
-        Some(super::super::BaseProposal {
+        Some(super::super::super::BaseProposal {
             command_ref: operation.command_ref.clone(),
             command_schema_ref: command.command_schema_ref.clone(),
             request_ref,
@@ -178,13 +183,13 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     }
 
     /// Observe, in order, every next recovered command that is already committed by session.
-    pub(super) fn drain_recovered_duplicates(&mut self) {
+    pub(in super::super) fn drain_recovered_duplicates(&mut self) {
         while let Some(next) = self.gate.next_recovery_append().cloned() {
             if self.committed.applied_session_operation(&next).is_none() {
                 return;
             }
             if let Err(issue) = self.gate.observe_base_commit(&next) {
-                return self.set_fault(super::NodeFault::Recovery(issue));
+                return self.set_fault(super::super::NodeFault::Recovery(issue));
             }
             self.counters.recovered_duplicates = self.counters.recovered_duplicates.saturating_add(1);
         }
@@ -192,14 +197,14 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// The leader's own marker committed at `entry`: seal the recovery, resume the view, install it
     /// here and on every replica, and record the recovery evidence.
-    pub(super) fn resume(&mut self, entry: &super::Entry) -> crate::failures::Result<()> {
+    pub(in super::super) fn resume(&mut self, entry: &super::super::Entry) -> crate::failures::Result<()> {
         let Some(planned) = self.lead.as_mut().and_then(|lead| lead.recovery.take()) else {
             return Ok(());
         };
         self.drain_recovered_duplicates();
         let resumed = self.gate.commit_marker(&planned.plan.marker).and_then(|()| self.gate.resume(self.term));
         if let Err(issue) = resumed {
-            self.set_fault(super::NodeFault::Recovery(issue));
+            self.set_fault(super::super::NodeFault::Recovery(issue));
             return Ok(());
         }
         self.install_view(self.term);

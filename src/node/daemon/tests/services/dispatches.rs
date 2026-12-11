@@ -17,44 +17,53 @@ struct OpCase {
 }
 
 fn op_case() -> OpCase {
-    let root = super::fixtures::temp_dir("node-control-operations");
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+    let root = super::super::fixtures::temp_dir("node-control-operations");
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id: "node:ops",
     })
     .expect("init node");
-    super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
-        .expect("run node");
+    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &root,
+    })
+    .expect("run node");
     OpCase {
         root,
-        authority_refs: vec![super::super::storage::local_ref("node-control-authority", "ops").expect("authority ref")],
-        policy_refs: vec![super::super::storage::local_ref("node-control-policy", "ops").expect("policy ref")],
-        resource_refs: vec![super::super::storage::local_ref("node-control-resource", "ops").expect("resource ref")],
+        authority_refs: vec![
+            super::super::super::storage::local_ref("node-control-authority", "ops").expect("authority ref"),
+        ],
+        policy_refs: vec![super::super::super::storage::local_ref("node-control-policy", "ops").expect("policy ref")],
+        resource_refs: vec![
+            super::super::super::storage::local_ref("node-control-resource", "ops").expect("resource ref"),
+        ],
     }
 }
 
 fn dispatch_value(case: &OpCase, value: &preserves::IOValue) -> crate::kernel::ControlReceipt {
-    let submitted = super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {
-        state_root: &case.root,
-        request_value: value,
-    })
-    .expect("submit request");
-    let request_path = case.root.join(super::super::settings::CONTROL_INBOX_DIR).join(&submitted.inbox_entry);
-    let dispatched =
-        super::super::submission::dispatch_control_request(&super::super::requests::ControlDispatchInput {
+    let submitted =
+        super::super::super::submission::submit_control_request(&super::super::super::requests::ControlSubmitInput {
+            state_root: &case.root,
+            request_value: value,
+        })
+        .expect("submit request");
+    let request_path = case.root.join(super::super::super::settings::CONTROL_INBOX_DIR).join(&submitted.inbox_entry);
+    let dispatched = super::super::super::submission::dispatch_control_request(
+        &super::super::super::requests::ControlDispatchInput {
             state_root: &case.root,
             request_path: Some(&request_path),
-        })
-        .expect("dispatch request");
+        },
+    )
+    .expect("dispatch request");
     crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt")
 }
 
 fn assert_install(case: &OpCase) {
     let payload_value = crate::codec::record("node-control-install-payload", vec![crate::codec::string("payload")]);
-    let payload_ref = super::super::storage::import_artifact(&case.root, &payload_value).expect("import payload");
+    let payload_ref =
+        super::super::super::storage::import_artifact(&case.root, &payload_value).expect("import payload");
     let payload_provenance = crate::lineage_meta::synthetic_reviewed_record(&payload_ref).expect("payload provenance");
-    let payload_provenance_ref =
-        super::super::storage::import_artifact(&case.root, &payload_provenance).expect("import payload provenance");
+    let payload_provenance_ref = super::super::super::storage::import_artifact(&case.root, &payload_provenance)
+        .expect("import payload provenance");
     let install_evidence_refs = vec![payload_provenance_ref];
     let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
@@ -75,8 +84,8 @@ fn assert_install(case: &OpCase) {
 
 fn assert_gate(case: &OpCase) {
     let gate_value = crate::quality::synthetic_clean_octet_gate_receipt_for_tests().expect("gate receipt");
-    let gate_ref = super::super::storage::import_artifact(&case.root, &gate_value).expect("import gate");
-    let gate_target = super::super::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
+    let gate_ref = super::super::super::storage::import_artifact(&case.root, &gate_value).expect("import gate");
+    let gate_target = super::super::super::storage::local_ref("node-control-gate-target", "ops").expect("gate target");
     let gate_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "gate",
         target_ref: Some(&gate_target),
@@ -98,14 +107,15 @@ fn assert_gate(case: &OpCase) {
 }
 
 fn assert_run(case: &OpCase) {
-    let job_fixture = super::fixtures::install_job_fixture(&case.root);
-    let execution_request_ref = super::super::storage::import_artifact(&case.root, &job_fixture.execution_request)
-        .expect("import execution request");
-    let admission_ref = super::super::storage::import_artifact(&case.root, &job_fixture.admission_receipt)
+    let job_fixture = super::super::fixtures::install_job_fixture(&case.root);
+    let execution_request_ref =
+        super::super::super::storage::import_artifact(&case.root, &job_fixture.execution_request)
+            .expect("import execution request");
+    let admission_ref = super::super::super::storage::import_artifact(&case.root, &job_fixture.admission_receipt)
         .expect("import admission receipt");
     let job_provenance = crate::lineage_meta::synthetic_reviewed_record(&job_fixture.job_ref).expect("job provenance");
     let job_provenance_ref =
-        super::super::storage::import_artifact(&case.root, &job_provenance).expect("import job provenance");
+        super::super::super::storage::import_artifact(&case.root, &job_provenance).expect("import job provenance");
     let run_evidence_refs = vec![job_provenance_ref];
     let run_request = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "run",
@@ -135,22 +145,22 @@ fn assert_ledger(root: &std::path::Path) {
     assert!(kinds.iter().any(|kind| kind == "node-control-operation-receipt"));
 }
 
-pub(super) struct JobFixture {
-    pub(super) execution_request: preserves::IOValue,
-    pub(super) admission_receipt: preserves::IOValue,
-    pub(super) job_ref: String,
+pub(in super::super) struct JobFixture {
+    pub(in super::super) execution_request: preserves::IOValue,
+    pub(in super::super) admission_receipt: preserves::IOValue,
+    pub(in super::super) job_ref: String,
 }
 
-pub(super) struct StagePair {
-    pub(super) source_ref: String,
-    pub(super) map_ref: String,
+pub(in super::super) struct StagePair {
+    pub(in super::super) source_ref: String,
+    pub(in super::super) map_ref: String,
 }
 
-pub(super) struct AdmissionParts {
-    pub(super) receipt_value: preserves::IOValue,
-    pub(super) receipt_ref: String,
-    pub(super) stage_order: Vec<String>,
-    pub(super) policy_refs: Vec<String>,
-    pub(super) capability_refs: Vec<String>,
-    pub(super) resource_refs: Vec<String>,
+pub(in super::super) struct AdmissionParts {
+    pub(in super::super) receipt_value: preserves::IOValue,
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) stage_order: Vec<String>,
+    pub(in super::super) policy_refs: Vec<String>,
+    pub(in super::super) capability_refs: Vec<String>,
+    pub(in super::super) resource_refs: Vec<String>,
 }

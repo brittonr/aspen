@@ -16,38 +16,22 @@
 
 // Source files are grouped by responsibility under `model/`, `protocol/` and `scheduler/`; the
 // module paths stay flat.
-#[path = "scheduler/actions.rs"]
-mod actions;
-#[path = "scheduler/choices.rs"]
-mod choices;
-#[path = "model/cluster.rs"]
-mod cluster;
-#[path = "model/config.rs"]
-mod config;
-#[path = "protocol/convergence.rs"]
-mod convergence;
-#[path = "scheduler/driver.rs"]
-mod driver;
-#[path = "model/host.rs"]
-mod host;
-#[path = "scheduler/invariant.rs"]
-mod invariant;
-#[path = "protocol/leader.rs"]
-mod leader;
-#[path = "model/membership.rs"]
-mod membership;
-#[path = "model/names.rs"]
-mod names;
-#[path = "protocol/recovery.rs"]
-mod recovery;
-#[path = "protocol/replica.rs"]
-mod replica;
-#[path = "scheduler/search.rs"]
-mod search;
-#[path = "protocol/stepping.rs"]
-mod stepping;
-#[path = "model/wire.rs"]
-mod wire;
+mod model;
+mod protocol;
+mod scheduler;
+
+use self::model::cluster;
+use self::model::config;
+use self::model::host;
+use self::model::membership;
+use self::model::names;
+use self::model::wire;
+use self::protocol::leader;
+use self::protocol::replica;
+use self::scheduler::choices;
+use self::scheduler::driver;
+use self::scheduler::invariant;
+use self::scheduler::search;
 
 #[cfg(test)]
 mod tests;

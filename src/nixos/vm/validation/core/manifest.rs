@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<ParsedFaultReceipt>> {
+pub(in super::super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<ParsedFaultReceipt>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM fault receipt count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -14,7 +14,7 @@ pub(super) fn parse_fault_receipts(values: &[IoValue]) -> Result<Vec<ParsedFault
     Ok(output)
 }
 
-pub(super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFaultReceipt> {
+pub(in super::super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFaultReceipt> {
     let receipt = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY)?;
     require_schema(&receipt[FAULT_RECEIPT_SCHEMA_INDEX], VM_FAULT_RECEIPT_SCHEMA, "fault receipt")?;
     Ok(ParsedFaultReceipt {
@@ -52,7 +52,7 @@ pub(super) fn parse_fault_receipt(value: &IoValue) -> Result<ParsedFaultReceipt>
     })
 }
 
-pub(super) fn parse_prod_soaks(values: &[IoValue]) -> Result<Vec<ParsedProdSoakRun>> {
+pub(in super::super) fn parse_prod_soaks(values: &[IoValue]) -> Result<Vec<ParsedProdSoakRun>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM prod-soak count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -66,7 +66,7 @@ pub(super) fn parse_prod_soaks(values: &[IoValue]) -> Result<Vec<ParsedProdSoakR
     Ok(output)
 }
 
-pub(super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> {
+pub(in super::super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> {
     let run = value
         .collect_simple_record("prod-soak-run-v1", None)
         .ok_or_else(|| MoltenError::invalid_harness("expected prod-soak-run-v1 receipt"))?;
@@ -84,7 +84,7 @@ pub(super) fn parse_prod_soak_run(value: &IoValue) -> Result<ParsedProdSoakRun> 
     })
 }
 
-pub(super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoValue> {
+pub(in super::super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoValue> {
     crate::codec::validate_content_ref(input.topology_ref)?;
     crate::codec::validate_content_ref(input.test_run_ref)?;
     validate_ref_list("node evidence", input.node_evidence_refs)?;
@@ -111,7 +111,7 @@ pub(super) fn vm_evidence_value(input: ValueInput<'_>) -> Result<IoValue> {
     ]))
 }
 
-pub(super) fn vm_fault_value(
+pub(in super::super) fn vm_fault_value(
     decision: &str,
     topology_ref: &str,
     descriptor_refs: &[String],
@@ -141,7 +141,7 @@ pub(super) fn vm_fault_value(
     ]))
 }
 
-pub(super) fn canonical_refs(values: &[IoValue]) -> Result<Vec<String>> {
+pub(in super::super) fn canonical_refs(values: &[IoValue]) -> Result<Vec<String>> {
     let mut refs = Vec::with_capacity(values.len());
     for value in values {
         refs.push(crate::codec::canonical_hash(value)?);
@@ -149,7 +149,7 @@ pub(super) fn canonical_refs(values: &[IoValue]) -> Result<Vec<String>> {
     Ok(refs)
 }
 
-pub(super) fn validate_manifest_entries(entries: &[VmEvidenceManifestEntry]) -> Result<()> {
+pub(in super::super) fn validate_manifest_entries(entries: &[VmEvidenceManifestEntry]) -> Result<()> {
     if entries.is_empty() {
         return Err(MoltenError::invalid_harness("VM evidence manifest requires entries"));
     }
@@ -171,7 +171,9 @@ pub(super) fn validate_manifest_entries(entries: &[VmEvidenceManifestEntry]) -> 
     Ok(())
 }
 
-pub(super) fn validate_required_artifacts(required_artifacts: &[VmEvidenceManifestRequiredArtifact]) -> Result<()> {
+pub(in super::super) fn validate_required_artifacts(
+    required_artifacts: &[VmEvidenceManifestRequiredArtifact],
+) -> Result<()> {
     if required_artifacts.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM required artifact count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -185,7 +187,7 @@ pub(super) fn validate_required_artifacts(required_artifacts: &[VmEvidenceManife
     Ok(())
 }
 
-pub(super) fn manifest_closure_diagnostics(
+pub(in super::super) fn manifest_closure_diagnostics(
     entries: &[VmEvidenceManifestEntry],
     required_artifacts: &[VmEvidenceManifestRequiredArtifact],
 ) -> Result<Vec<String>> {
@@ -216,7 +218,7 @@ pub(super) fn manifest_closure_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn manifest_entry_values(entries: &[VmEvidenceManifestEntry]) -> Result<Vec<IoValue>> {
+pub(in super::super) fn manifest_entry_values(entries: &[VmEvidenceManifestEntry]) -> Result<Vec<IoValue>> {
     let mut values = Vec::with_capacity(entries.len());
     for entry in entries {
         values.push(record("artifact", vec![
@@ -229,7 +231,7 @@ pub(super) fn manifest_entry_values(entries: &[VmEvidenceManifestEntry]) -> Resu
     Ok(values)
 }
 
-pub(super) fn required_artifact_values(
+pub(in super::super) fn required_artifact_values(
     required_artifacts: &[VmEvidenceManifestRequiredArtifact],
 ) -> Result<Vec<IoValue>> {
     let mut values = Vec::with_capacity(required_artifacts.len());
@@ -244,15 +246,15 @@ pub(super) fn required_artifact_values(
     Ok(values)
 }
 
-pub(super) fn has_authoritative_entries(entries: &[VmEvidenceManifestEntry]) -> bool {
+pub(in super::super) fn has_authoritative_entries(entries: &[VmEvidenceManifestEntry]) -> bool {
     entries.iter().any(|entry| !entry.diagnostic_only)
 }
 
-pub(super) fn has_diagnostic_entries(entries: &[VmEvidenceManifestEntry]) -> bool {
+pub(in super::super) fn has_diagnostic_entries(entries: &[VmEvidenceManifestEntry]) -> bool {
     entries.iter().any(|entry| entry.diagnostic_only)
 }
 
-pub(super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>> {
+pub(in super::super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>> {
     let sequence = required_sequence_record(value, "nodes", "topology nodes")?;
     let mut nodes = Vec::with_capacity(sequence.len());
     for item in sequence.iter() {
@@ -264,13 +266,17 @@ pub(super) fn node_names(value: &Value<IoValue>) -> Result<Vec<String>> {
     Ok(nodes)
 }
 
-pub(super) fn required_ref_sequence_record(value: &Value<IoValue>, label: &str, context: &str) -> Result<Vec<String>> {
+pub(in super::super) fn required_ref_sequence_record(
+    value: &Value<IoValue>,
+    label: &str,
+    context: &str,
+) -> Result<Vec<String>> {
     let refs = required_string_sequence_record(value, label, context)?;
     validate_ref_list(context, &refs)?;
     Ok(refs)
 }
 
-pub(super) fn required_string_sequence_record(
+pub(in super::super) fn required_string_sequence_record(
     value: &Value<IoValue>,
     label: &str,
     context: &str,
@@ -283,7 +289,7 @@ pub(super) fn required_string_sequence_record(
     Ok(output)
 }
 
-pub(super) fn required_sequence_record(
+pub(in super::super) fn required_sequence_record(
     value: &Value<IoValue>,
     label: &str,
     context: &str,

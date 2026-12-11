@@ -38,13 +38,13 @@ pub struct SupervisionStatus {
     pub failures: u64,
     pub failures_in_window: usize,
     pub last_failure: Option<String>,
-    pub service: super::FastPathStatusSnapshot,
+    pub service: super::super::FastPathStatusSnapshot,
 }
 
 pub struct FastPathSupervisor<T, R, B, F> {
-    service: super::FastPathService<T, R, B>,
+    service: super::super::FastPathService<T, R, B>,
     factory: F,
-    policy: super::SupervisionPolicy,
+    policy: super::super::SupervisionPolicy,
     phase: SupervisionPhase,
     /// Ticks of the failures inside the restart window, oldest first; at most one past the budget.
     window: std::collections::VecDeque<u64>,
@@ -55,21 +55,21 @@ pub struct FastPathSupervisor<T, R, B, F> {
 
 impl<T, R, B, F> FastPathSupervisor<T, R, B, F>
 where
-    T: super::FastPathTransport,
-    R: super::FastPathRouter,
-    B: super::ProposalBuffer,
-    F: FnMut() -> crate::failures::Result<super::FastPathPorts<T, R, B>>,
+    T: super::super::FastPathTransport,
+    R: super::super::FastPathRouter,
+    B: super::super::ProposalBuffer,
+    F: FnMut() -> crate::failures::Result<super::super::FastPathPorts<T, R, B>>,
 {
     /// Validate `policy` and start the service beside `replica` over the ports `factory` binds;
     /// each restart binds fresh ports from the same factory.
-    pub fn start<P: super::BaseReplica>(
+    pub fn start<P: super::super::BaseReplica>(
         decision: &molten_fastpath_core::acceleration::compose::AccelerationDecision,
         replica: &P,
-        policy: super::SupervisionPolicy,
+        policy: super::super::SupervisionPolicy,
         mut factory: F,
     ) -> crate::failures::Result<Self> {
         policy.validate()?;
-        let service = super::FastPathService::start(decision, replica, factory()?)?;
+        let service = super::super::FastPathService::start(decision, replica, factory()?)?;
         Ok(Self {
             service,
             factory,
@@ -82,11 +82,11 @@ where
         })
     }
 
-    pub fn client(&self) -> super::FastPathClient {
+    pub fn client(&self) -> super::super::FastPathClient {
         self.service.client()
     }
 
-    pub fn service(&self) -> &super::FastPathService<T, R, B> {
+    pub fn service(&self) -> &super::super::FastPathService<T, R, B> {
         &self.service
     }
 
@@ -108,7 +108,7 @@ where
     /// One supervised turn beside `replica`: restart when the backoff has passed, step the service,
     /// and finish a drain once it settles. A failure is absorbed here, never returned.
     // r[impl molten.consensus.fast_path_acceleration.dual_path]
-    pub async fn tick<P: super::BaseReplica>(&mut self, replica: &mut P) -> SupervisionPhase {
+    pub async fn tick<P: super::super::BaseReplica>(&mut self, replica: &mut P) -> SupervisionPhase {
         let now = self.service.telemetry.tick();
         match self.phase {
             SupervisionPhase::Stopped => return self.phase,
@@ -134,7 +134,7 @@ where
         if self.phase == SupervisionPhase::Stopped {
             return;
         }
-        let timeout = super::clock::ticks(self.policy.drain_timeout);
+        let timeout = super::super::clock::ticks(self.policy.drain_timeout);
         self.service.begin_drain();
         self.phase = SupervisionPhase::Draining {
             deadline_tick: self.service.telemetry.tick().saturating_add(timeout),
@@ -155,7 +155,7 @@ where
         self.service.disable(rollback)
     }
 
-    fn restart<P: super::BaseReplica>(&mut self, replica: &P) {
+    fn restart<P: super::super::BaseReplica>(&mut self, replica: &P) {
         match (self.factory)().and_then(|ports| self.service.reactivate(replica, ports)) {
             Ok(()) => {
                 self.restarts = self.restarts.saturating_add(1);
@@ -179,18 +179,18 @@ where
             SupervisionPhase::Running | SupervisionPhase::BackingOff { .. } => {}
         }
         let now = self.service.telemetry.tick();
-        let window = super::clock::ticks(self.policy.restart_window);
+        let window = super::super::clock::ticks(self.policy.restart_window);
         while self.window.front().is_some_and(|tick| now.saturating_sub(*tick) >= window) {
             self.window.pop_front();
         }
         self.window.push_back(now);
         let is_exhausted = usize::try_from(self.policy.max_restarts).is_ok_and(|budget| self.window.len() > budget);
         if is_exhausted {
-            self.service.deactivate(super::InactiveReason::RestartBudgetExhausted);
+            self.service.deactivate(super::super::InactiveReason::RestartBudgetExhausted);
             self.phase = SupervisionPhase::Exhausted;
             return;
         }
-        self.service.deactivate(super::InactiveReason::ShellFailed);
+        self.service.deactivate(super::super::InactiveReason::ShellFailed);
         self.phase = SupervisionPhase::BackingOff {
             restart_tick: now.saturating_add(self.policy.backoff_ticks(self.window.len())),
         };

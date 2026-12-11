@@ -1,19 +1,11 @@
-#[path = "config/assembly.rs"]
 mod assembly;
-#[path = "config/codec.rs"]
 mod codec;
-#[path = "config/group.rs"]
 mod group;
-#[path = "config/startup.rs"]
 mod startup;
-#[path = "config/stores.rs"]
 mod stores;
 #[cfg(test)]
-#[path = "config/tests/mod.rs"]
 mod tests;
-#[path = "config/transport.rs"]
 mod transport;
-#[path = "config/validation.rs"]
 mod validation;
 
 /// Complete measured mechanism input. References name identities, never adapter substitutes.
@@ -60,7 +52,7 @@ pub struct Genesis {
 pub struct AdmittedPlan {
     input: Input,
     plan: crate::fabric_consistency::raft::ReplicaStartPlan,
-    installation: super::super::Installation,
+    installation: super::super::super::Installation,
     time: crate::fabric_time::AdmittedTimeProfile,
     authority: super::authority::config::Unbound,
 }
@@ -100,7 +92,7 @@ pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
         return Err(codec::invalid("runtime frame exceeds bound"));
     }
     let value = crate::codec::parse_canonical_bytes(bytes)?;
-    let fields = super::super::decode::fields(&value, "collaboration-native-runtime-v1", 2)?;
+    let fields = super::super::super::decode::fields(&value, "collaboration-native-runtime-v1", 2)?;
     let json = codec::parse(&fields[0], 0)?;
     let input: Input = serde_json::from_value(json).map_err(codec::invalid)?;
     if encode(&input, &fields[1])? != bytes {
@@ -108,7 +100,7 @@ pub fn admit<E: crate::system_extension::SystemExtensionExecutor>(
     }
     let authority = super::authority::config::parse(&fields[1])?;
     let group = group::activate(&input.group, &input.activation)?;
-    let installation = super::super::Installation::from_host(host, &group)?;
+    let installation = super::super::super::Installation::from_host(host, &group)?;
     let plan = crate::fabric_consistency::plan_replica_start_for_host(
         host,
         group,

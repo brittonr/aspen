@@ -5,9 +5,9 @@
 //! the fast-path wire, create no fast-acceptance table, commit every submission on the original
 //! path, and leave the base replica's state and evidence byte-identical to the run without it.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
+use super::super::cluster::Cluster;
+use super::super::cluster::Recording;
+use super::super::cluster::Storage;
 
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
@@ -43,8 +43,8 @@ fn workload(cluster: &Cluster) -> Vec<Operation> {
     WORKLOAD
         .iter()
         .map(|(session, sequence, key)| {
-            let operation = super::operation(session, *sequence);
-            let command = super::put(&operation, key);
+            let operation = super::super::operation(session, *sequence);
+            let command = super::super::put(&operation, key);
             Operation {
                 operation,
                 command,
@@ -94,10 +94,10 @@ async fn with_shell(decision: &Decision, descriptor: Descriptor) -> Shelled {
     let mut cluster = Cluster::elected().await;
     let storage = Storage::new();
     let wire = Recording::default();
-    let mut service = super::cluster::start(decision, descriptor, &cluster.leader, (&storage, &wire));
+    let mut service = super::super::cluster::start(decision, descriptor, &cluster.leader, (&storage, &wire));
     let mut outcomes: [Outcome; WORKLOAD.len()] = std::array::from_fn(|_| Outcome::Uncertain);
     for (outcome, operation) in outcomes.iter_mut().zip(workload(&cluster)) {
-        *outcome = super::cluster::submit(&mut service, &mut cluster, operation).await;
+        *outcome = super::super::cluster::submit(&mut service, &mut cluster, operation).await;
     }
     Shelled {
         run: finish(&cluster, Vec::from(outcomes)),
@@ -109,13 +109,14 @@ async fn with_shell(decision: &Decision, descriptor: Descriptor) -> Shelled {
 
 /// Every decision that runs no live fast path, each with the descriptor it was decided on.
 fn inactive_decisions() -> Vec<(Decision, Descriptor, Reason)> {
-    let simulation = super::cluster::descriptor(Mode::DeterministicSimulation, super::super::fixtures::ENVIRONMENT);
-    let production = super::cluster::descriptor(Mode::Production, super::super::fixtures::ENVIRONMENT);
+    let simulation =
+        super::super::cluster::descriptor(Mode::DeterministicSimulation, super::super::super::fixtures::ENVIRONMENT);
+    let production = super::super::cluster::descriptor(Mode::Production, super::super::super::fixtures::ENVIRONMENT);
     let mut disabled = simulation.clone();
     disabled.enablement = molten_fastpath_core::acceleration::blueprint::EnablementPosture::Disabled;
-    let denied = super::cluster::admit(&production);
-    let fallback = super::cluster::admit(&disabled);
-    let simulated = super::cluster::admit(&simulation);
+    let denied = super::super::cluster::admit(&production);
+    let fallback = super::super::cluster::admit(&disabled);
+    let simulated = super::super::cluster::admit(&simulation);
     assert!(matches!(denied, Decision::Denied(_)), "{denied:?}");
     assert!(matches!(fallback, Decision::FallbackToBase(_)), "{fallback:?}");
     assert!(matches!(simulated, Decision::Admitted(_)), "{simulated:?}");
@@ -166,13 +167,13 @@ molten_fastpath_core::with_loopback_harness! {
         let mut cluster = Cluster::elected().await;
         let storage = Storage::new();
         let wire = Recording::default();
-        let descriptor = super::cluster::descriptor(
+        let descriptor = super::super::cluster::descriptor(
             Mode::ExperimentalLoopbackHarness,
             molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT,
         );
-        let decision = super::cluster::admit(&descriptor);
+        let decision = super::super::cluster::admit(&descriptor);
         assert!(!storage.has_table());
-        let mut service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
+        let mut service = super::super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
         service.step(&mut cluster.leader).await.expect("service step");
         assert!(service.status().expect("status").is_active);
         assert!(storage.has_table());

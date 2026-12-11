@@ -1,10 +1,10 @@
 //! Live workflow bundle acknowledgement export and import.
 
 pub fn export_control_live_workflow_bundle_ack(
-    input: &super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
-) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAckExport> {
-    let reconciled = super::reconciling::reconcile_control_live_workflow_bundle(
-        &super::bundling::ControlLiveWorkflowBundleReconcileInput {
+    input: &super::super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
+) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleAckExport> {
+    let reconciled = super::super::reconciling::reconcile_control_live_workflow_bundle(
+        &super::super::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: input.apply_receipt_value,
             send_receipt_value: input.send_receipt_value,
             ingress_receipt_value: input.ingress_receipt_value,
@@ -16,11 +16,11 @@ pub fn export_control_live_workflow_bundle_ack(
         },
     )?;
     let reconcile =
-        super::receipts::parse_control_live_workflow_bundle_reconcile_receipt(input.reconcile_receipt_value)?;
+        super::super::receipts::parse_control_live_workflow_bundle_reconcile_receipt(input.reconcile_receipt_value)?;
     let mut diagnostics = live_workflow_bundle_ack_export_diagnostics(input, &reconciled, &reconcile)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let ack_value =
-        super::reconciles::live_workflow_bundle_ack_value(&super::reconciles::LiveWorkflowBundleAckValueInput {
+    let ack_value = super::super::reconciles::live_workflow_bundle_ack_value(
+        &super::super::reconciles::LiveWorkflowBundleAckValueInput {
             apply_receipt_value: input.apply_receipt_value,
             send_receipt_value: input.send_receipt_value,
             ingress_receipt_value: input.ingress_receipt_value,
@@ -40,10 +40,11 @@ pub fn export_control_live_workflow_bundle_ack(
             receiver_decision: &reconcile.decision,
             receiver_diagnostics: &reconcile.diagnostics,
             diagnostics: &diagnostics,
-        })?;
-    let ack = super::acknowledgements::parse_control_live_workflow_bundle_ack(&ack_value)?;
-    let receipt_value = super::acks::live_workflow_bundle_ack_export_receipt_value(
-        &super::acks::LiveWorkflowBundleAckExportReceiptValueInput {
+        },
+    )?;
+    let ack = super::super::acknowledgements::parse_control_live_workflow_bundle_ack(&ack_value)?;
+    let receipt_value = super::super::acks::live_workflow_bundle_ack_export_receipt_value(
+        &super::super::acks::LiveWorkflowBundleAckExportReceiptValueInput {
             decision,
             ack: &ack,
             diagnostics: &diagnostics,
@@ -51,7 +52,7 @@ pub fn export_control_live_workflow_bundle_ack(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
-    Ok(super::artifacts::ControlLiveWorkflowBundleAckExport {
+    Ok(super::super::artifacts::ControlLiveWorkflowBundleAckExport {
         receiver_decision: ack.receiver_decision.clone(),
         ack,
         receipt_ref,
@@ -62,20 +63,20 @@ pub fn export_control_live_workflow_bundle_ack(
 }
 
 pub fn import_control_live_workflow_bundle_ack(
-    input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
-) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAckImport> {
+    input: &super::super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
+) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleAckImport> {
     validate_live_workflow_bundle_ack_import_input(input)?;
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::storage::ensure_state_layout(&state_root)?;
-    let ack = super::acknowledgements::parse_control_live_workflow_bundle_ack(input.ack_value)?;
+    super::super::storage::ensure_state_layout(&state_root)?;
+    let ack = super::super::acknowledgements::parse_control_live_workflow_bundle_ack(input.ack_value)?;
     let mut diagnostics = live_workflow_bundle_ack_import_diagnostics(input, &ack)?;
     let mut imported_refs = Vec::with_capacity(8);
     if diagnostics.is_empty() {
         imported_refs.extend(import_live_workflow_bundle_ack_members(&state_root, &ack)?);
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    let receipt_value = super::acks::live_workflow_bundle_ack_import_receipt_value(
-        &super::acks::LiveWorkflowBundleAckImportReceiptValueInput {
+    let receipt_value = super::super::acks::live_workflow_bundle_ack_import_receipt_value(
+        &super::super::acks::LiveWorkflowBundleAckImportReceiptValueInput {
             decision,
             ack: &ack,
             imported_refs: &imported_refs,
@@ -83,9 +84,9 @@ pub fn import_control_live_workflow_bundle_ack(
         },
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::storage::import_artifact(&state_root, &receipt_value)?;
+    super::super::storage::import_artifact(&state_root, &receipt_value)?;
     diagnostics.shrink_to_fit();
-    Ok(super::artifacts::ControlLiveWorkflowBundleAckImport {
+    Ok(super::super::artifacts::ControlLiveWorkflowBundleAckImport {
         ack_ref: ack.ack_ref.clone(),
         bundle_ref: ack.bundle_ref.clone(),
         imported_refs,
@@ -98,9 +99,9 @@ pub fn import_control_live_workflow_bundle_ack(
 }
 
 fn live_workflow_bundle_ack_export_diagnostics(
-    input: &super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
-    reconciled: &super::artifacts::ControlLiveWorkflowBundleReconcile,
-    reconcile: &super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
+    input: &super::super::bundling::ControlLiveWorkflowBundleAckExportInput<'_>,
+    reconciled: &super::super::artifacts::ControlLiveWorkflowBundleReconcile,
+    reconcile: &super::super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
     if reconcile.receipt_ref != reconciled.receipt_ref {
@@ -112,7 +113,7 @@ fn live_workflow_bundle_ack_export_diagnostics(
     if input.ingress_receipt_value.is_none() {
         diagnostics.push("node control live workflow bundle ack requires receiver ingress receipt".to_string());
     }
-    let ingress = input.ingress_receipt_value.map(super::receipts::parse_control_ingress_receipt).transpose()?;
+    let ingress = input.ingress_receipt_value.map(super::super::receipts::parse_control_ingress_receipt).transpose()?;
     if let Some(ingress) = ingress.as_ref() {
         if ingress.decision == "pass" && input.queue_receipt_value.is_none() {
             diagnostics.push(format!(
@@ -132,29 +133,29 @@ fn live_workflow_bundle_ack_export_diagnostics(
 }
 
 fn validate_live_workflow_bundle_ack_import_input(
-    input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
+    input: &super::super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
 ) -> crate::failures::Result<()> {
-    super::storage::validate_state_root(input.state_root)?;
+    super::super::storage::validate_state_root(input.state_root)?;
     if let Some(reference) = input.expected_bundle_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle ack import expected bundle ref",
         )?;
     }
     if let Some(reference) = input.expected_envelope_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle ack import expected envelope ref",
         )?;
     }
     if let Some(reference) = input.expected_operation_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle ack import expected operation ref",
         )?;
     }
     if let Some(reference) = input.expected_request_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle ack import expected request ref",
         )?;
@@ -163,11 +164,11 @@ fn validate_live_workflow_bundle_ack_import_input(
 }
 
 fn live_workflow_bundle_ack_import_diagnostics(
-    input: &super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
-    ack: &super::artifacts::ControlLiveWorkflowBundleAck,
+    input: &super::super::bundling::ControlLiveWorkflowBundleAckImportInput<'_>,
+    ack: &super::super::artifacts::ControlLiveWorkflowBundleAck,
 ) -> crate::failures::Result<Vec<String>> {
-    let recomputed = super::reconciling::reconcile_control_live_workflow_bundle(
-        &super::bundling::ControlLiveWorkflowBundleReconcileInput {
+    let recomputed = super::super::reconciling::reconcile_control_live_workflow_bundle(
+        &super::super::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &ack.apply_receipt_value,
             send_receipt_value: ack.send_receipt_value.as_ref(),
             ingress_receipt_value: ack.ingress_receipt_value.as_ref(),
@@ -189,7 +190,7 @@ fn live_workflow_bundle_ack_import_diagnostics(
         diagnostics.push("node control live workflow bundle ack import requires receiver ingress receipt".to_string());
     }
     if let Some(ingress_value) = ack.ingress_receipt_value.as_ref() {
-        let ingress = super::receipts::parse_control_ingress_receipt(ingress_value)?;
+        let ingress = super::super::receipts::parse_control_ingress_receipt(ingress_value)?;
         if ingress.decision == "pass" && ack.queue_receipt_value.is_none() {
             diagnostics.push(format!(
                 "node control live workflow bundle ack import requires queue receipt {} from receiver ingress",
@@ -237,23 +238,23 @@ fn live_workflow_bundle_ack_import_diagnostics(
 
 fn import_live_workflow_bundle_ack_members(
     state_root: &crate::node_state::DirectoryRoot,
-    ack: &super::artifacts::ControlLiveWorkflowBundleAck,
+    ack: &super::super::artifacts::ControlLiveWorkflowBundleAck,
 ) -> crate::failures::Result<Vec<String>> {
     let mut imported_refs = Vec::with_capacity(8);
-    imported_refs.push(super::storage::import_artifact(state_root, &ack.apply_receipt_value)?);
+    imported_refs.push(super::super::storage::import_artifact(state_root, &ack.apply_receipt_value)?);
     if let Some(value) = ack.send_receipt_value.as_ref() {
-        imported_refs.push(super::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.ingress_receipt_value.as_ref() {
-        imported_refs.push(super::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.queue_receipt_value.as_ref() {
-        imported_refs.push(super::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::storage::import_artifact(state_root, value)?);
     }
     if let Some(value) = ack.control_receipt_value.as_ref() {
-        imported_refs.push(super::storage::import_artifact(state_root, value)?);
+        imported_refs.push(super::super::storage::import_artifact(state_root, value)?);
     }
-    imported_refs.push(super::storage::import_artifact(state_root, &ack.reconcile_receipt_value)?);
-    imported_refs.push(super::storage::import_artifact(state_root, &ack.ack_value)?);
+    imported_refs.push(super::super::storage::import_artifact(state_root, &ack.reconcile_receipt_value)?);
+    imported_refs.push(super::super::storage::import_artifact(state_root, &ack.ack_value)?);
     Ok(imported_refs)
 }

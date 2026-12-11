@@ -1,4 +1,4 @@
-pub fn executor_preflights_value(suite: &super::model::Suite) -> crate::failures::Result<preserves::IOValue> {
+pub fn executor_preflights_value(suite: &super::super::model::Suite) -> crate::failures::Result<preserves::IOValue> {
     validate_executor_preflight_inputs(suite)?;
     Ok(crate::codec::record("executor-preflights-v1", vec![
         crate::codec::string(crate::codec::HARNESS_EXECUTOR_PREFLIGHTS_SCHEMA),
@@ -12,54 +12,60 @@ pub fn executor_preflights_value(suite: &super::model::Suite) -> crate::failures
     ]))
 }
 
-pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate::failures::Result<()> {
+pub fn validate_executor_preflight_inputs(suite: &super::super::model::Suite) -> crate::failures::Result<()> {
     for actor in &suite.actors {
         match (&actor.kind, &actor.executor) {
-            (super::model::ActorKind::Native, None) => {}
-            (super::model::ActorKind::Native, Some(_)) => {
+            (super::super::model::ActorKind::Native, None) => {}
+            (super::super::model::ActorKind::Native, Some(_)) => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "native actor {} must not declare non-native executor preflight fixture",
                     actor.id
                 )));
             }
-            (super::model::ActorKind::Steel, Some(super::model::ActorExecutorConfig::Steel(config))) => {
-                super::sources::validate_steel_executor_config(&actor.id, config)?;
+            (super::super::model::ActorKind::Steel, Some(super::super::model::ActorExecutorConfig::Steel(config))) => {
+                super::super::sources::validate_steel_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "Steel")?;
             }
-            (super::model::ActorKind::Wasm, Some(super::model::ActorExecutorConfig::Wasm(config))) => {
-                super::introspect::validate_wasm_executor_config(&actor.id, config)?;
+            (super::super::model::ActorKind::Wasm, Some(super::super::model::ActorExecutorConfig::Wasm(config))) => {
+                super::super::introspect::validate_wasm_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "Wasm")?;
             }
-            (super::model::ActorKind::Adapter, Some(super::model::ActorExecutorConfig::Adapter(config))) => {
-                super::sources::validate_adapter_executor_config(&actor.id, config)?;
+            (
+                super::super::model::ActorKind::Adapter,
+                Some(super::super::model::ActorExecutorConfig::Adapter(config)),
+            ) => {
+                super::super::sources::validate_adapter_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "adapter")?;
             }
-            (super::model::ActorKind::RemoteProxy, Some(super::model::ActorExecutorConfig::RemoteProxy(config))) => {
-                super::sources::validate_remote_proxy_executor_config(&actor.id, config)?;
+            (
+                super::super::model::ActorKind::RemoteProxy,
+                Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)),
+            ) => {
+                super::super::sources::validate_remote_proxy_executor_config(&actor.id, config)?;
                 validate_required_hostcalls_allowed(suite, actor, &config.allowed_hostcalls, "remote-proxy")?;
             }
-            (super::model::ActorKind::Steel, None) => {
+            (super::super::model::ActorKind::Steel, None) => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "steel actor {} missing reviewed Steel executor preflight fixture",
                     actor.id
                 )));
             }
-            (super::model::ActorKind::Wasm, None) => {
+            (super::super::model::ActorKind::Wasm, None) => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "wasm actor {} missing Wasm executor preflight fixture",
                     actor.id
                 )));
             }
-            (super::model::ActorKind::Adapter, None) | (super::model::ActorKind::RemoteProxy, None) => {
+            (super::super::model::ActorKind::Adapter, None) | (super::super::model::ActorKind::RemoteProxy, None) => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "executor kind {} requires executor adapter preflight and remains disabled in local harness",
                     actor.kind.as_str()
                 )));
             }
-            (super::model::ActorKind::Steel, Some(_))
-            | (super::model::ActorKind::Wasm, Some(_))
-            | (super::model::ActorKind::Adapter, Some(_))
-            | (super::model::ActorKind::RemoteProxy, Some(_)) => {
+            (super::super::model::ActorKind::Steel, Some(_))
+            | (super::super::model::ActorKind::Wasm, Some(_))
+            | (super::super::model::ActorKind::Adapter, Some(_))
+            | (super::super::model::ActorKind::RemoteProxy, Some(_)) => {
                 return Err(crate::failures::Failure::invalid_harness(format!(
                     "actor {} kind {} has mismatched executor preflight fixture",
                     actor.id,
@@ -72,8 +78,8 @@ pub fn validate_executor_preflight_inputs(suite: &super::model::Suite) -> crate:
 }
 
 fn validate_required_hostcalls_allowed(
-    suite: &super::model::Suite,
-    actor: &super::model::ActorDecl,
+    suite: &super::super::model::Suite,
+    actor: &super::super::model::ActorDecl,
     allowed_hostcalls: &[String],
     executor_name: &str,
 ) -> crate::failures::Result<()> {
@@ -89,33 +95,38 @@ fn validate_required_hostcalls_allowed(
     Ok(())
 }
 
-pub(super) fn executor_preflight_value(
-    actor: &super::model::ActorDecl,
+pub(in super::super) fn executor_preflight_value(
+    actor: &super::super::model::ActorDecl,
     allowed_hostcalls: &[String],
 ) -> crate::failures::Result<preserves::IOValue> {
     let sandbox = executor_sandbox_value(&actor.kind);
     let sandbox_ref = crate::codec::canonical_hash(&sandbox)?;
     let conformance_refs: Vec<std::string::String> = executor_conformance_refs(allowed_hostcalls)?;
     let (artifact_ref, receipts, checks) = match (&actor.kind, &actor.executor) {
-        (super::model::ActorKind::Native, None) => (None, Vec::new(), executor_preflight_checks(&actor.kind).to_vec()),
-        (super::model::ActorKind::Steel, Some(super::model::ActorExecutorConfig::Steel(config))) => {
-            let source_ref = super::sources::steel_source_ref(config)?;
-            let receipt = super::sources::steel_review_receipt_value(config)?;
+        (super::super::model::ActorKind::Native, None) => {
+            (None, Vec::new(), executor_preflight_checks(&actor.kind).to_vec())
+        }
+        (super::super::model::ActorKind::Steel, Some(super::super::model::ActorExecutorConfig::Steel(config))) => {
+            let source_ref = super::super::sources::steel_source_ref(config)?;
+            let receipt = super::super::sources::steel_review_receipt_value(config)?;
             (Some(source_ref), vec![receipt], steel_executor_preflight_checks().to_vec())
         }
-        (super::model::ActorKind::Wasm, Some(super::model::ActorExecutorConfig::Wasm(config))) => {
-            let module_ref = super::introspect::wasm_module_ref(config)?;
-            let receipt = super::introspect::wasm_inspection_receipt_value(config)?;
+        (super::super::model::ActorKind::Wasm, Some(super::super::model::ActorExecutorConfig::Wasm(config))) => {
+            let module_ref = super::super::introspect::wasm_module_ref(config)?;
+            let receipt = super::super::introspect::wasm_inspection_receipt_value(config)?;
             (Some(module_ref), vec![receipt], wasm_executor_preflight_checks().to_vec())
         }
-        (super::model::ActorKind::Adapter, Some(super::model::ActorExecutorConfig::Adapter(config))) => {
-            let manifest_ref = super::sources::adapter_manifest_ref(config)?;
-            let receipt = super::sources::adapter_preflight_receipt_value(config)?;
+        (super::super::model::ActorKind::Adapter, Some(super::super::model::ActorExecutorConfig::Adapter(config))) => {
+            let manifest_ref = super::super::sources::adapter_manifest_ref(config)?;
+            let receipt = super::super::sources::adapter_preflight_receipt_value(config)?;
             (Some(manifest_ref), vec![receipt], adapter_executor_preflight_checks().to_vec())
         }
-        (super::model::ActorKind::RemoteProxy, Some(super::model::ActorExecutorConfig::RemoteProxy(config))) => {
-            let endpoint_ref = super::sources::remote_proxy_endpoint_ref(config)?;
-            let receipt = super::sources::remote_proxy_preflight_receipt_value(config)?;
+        (
+            super::super::model::ActorKind::RemoteProxy,
+            Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)),
+        ) => {
+            let endpoint_ref = super::super::sources::remote_proxy_endpoint_ref(config)?;
+            let receipt = super::super::sources::remote_proxy_preflight_receipt_value(config)?;
             (Some(endpoint_ref), vec![receipt], remote_proxy_executor_preflight_checks().to_vec())
         }
         _ => {
@@ -130,7 +141,9 @@ pub(super) fn executor_preflight_value(
         crate::codec::string(crate::codec::RUNTIME_EXECUTOR_PREFLIGHT_SCHEMA),
         crate::codec::record("actor", vec![crate::codec::string(&actor.id)]),
         crate::codec::record("kind", vec![crate::codec::string(actor.kind.as_str())]),
-        crate::codec::record("artifact-ref", vec![super::events::optional_string_value(artifact_ref.as_deref())]),
+        crate::codec::record("artifact-ref", vec![super::super::events::optional_string_value(
+            artifact_ref.as_deref(),
+        )]),
         crate::codec::record("sandbox-ref", vec![crate::codec::string(sandbox_ref)]),
         crate::codec::record("allowed-hostcalls", vec![crate::codec::sequence(
             allowed_hostcalls
@@ -142,11 +155,13 @@ pub(super) fn executor_preflight_value(
             &conformance_refs[0],
         )])]),
         crate::codec::record("executor-receipts", vec![crate::codec::sequence(receipts)]),
-        super::calls::hostcall_checks_value(&checks),
+        super::super::calls::hostcall_checks_value(&checks),
     ]))
 }
 
-pub(super) fn executor_conformance_refs(allowed_hostcalls: &[String]) -> crate::failures::Result<Vec<String>> {
+pub(in super::super) fn executor_conformance_refs(
+    allowed_hostcalls: &[String],
+) -> crate::failures::Result<Vec<String>> {
     Ok(vec![crate::codec::canonical_hash(&executor_conformance_suite_value(
         allowed_hostcalls,
     ))?])
@@ -167,7 +182,7 @@ fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::
             crate::codec::RUNTIME_HOSTCALL_DECISION_SCHEMA,
         )]),
         crate::codec::record("actor-output", vec![crate::codec::string(crate::codec::RUNTIME_ACTOR_OUTPUT_SCHEMA)]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "canonical-preserves",
             "hostcall-admission-binding",
             "deterministic-replay",
@@ -177,7 +192,7 @@ fn executor_conformance_suite_value(allowed_hostcalls: &[String]) -> preserves::
     ])
 }
 
-fn executor_sandbox_value(kind: &super::model::ActorKind) -> preserves::IOValue {
+fn executor_sandbox_value(kind: &super::super::model::ActorKind) -> preserves::IOValue {
     crate::codec::record("executor-sandbox-v1", vec![
         crate::codec::record("kind", vec![crate::codec::string(kind.as_str())]),
         crate::codec::record("ambient-io", vec![crate::codec::bool_value(false)]),
@@ -185,18 +200,18 @@ fn executor_sandbox_value(kind: &super::model::ActorKind) -> preserves::IOValue 
     ])
 }
 
-fn executor_preflight_checks(kind: &super::model::ActorKind) -> &'static [&'static str] {
+fn executor_preflight_checks(kind: &super::super::model::ActorKind) -> &'static [&'static str] {
     match kind {
-        super::model::ActorKind::Native => &[
+        super::super::model::ActorKind::Native => &[
             "actor-kind-binding",
             "allowed-hostcall-binding",
             "no-ambient-executor-io",
             "native-local-executor",
         ],
-        super::model::ActorKind::Steel
-        | super::model::ActorKind::Wasm
-        | super::model::ActorKind::Adapter
-        | super::model::ActorKind::RemoteProxy => &[
+        super::super::model::ActorKind::Steel
+        | super::super::model::ActorKind::Wasm
+        | super::super::model::ActorKind::Adapter
+        | super::super::model::ActorKind::RemoteProxy => &[
             "actor-kind-binding",
             "allowed-hostcall-binding",
             "no-ambient-executor-io",
@@ -251,17 +266,20 @@ fn remote_proxy_executor_preflight_checks() -> &'static [&'static str] {
     ]
 }
 
-pub(super) fn allowed_hostcalls_for_actor(suite: &super::model::Suite, actor: &super::model::ActorDecl) -> Vec<String> {
+pub(in super::super) fn allowed_hostcalls_for_actor(
+    suite: &super::super::model::Suite,
+    actor: &super::super::model::ActorDecl,
+) -> Vec<String> {
     match &actor.executor {
-        Some(super::model::ActorExecutorConfig::Steel(config)) => config.allowed_hostcalls.clone(),
-        Some(super::model::ActorExecutorConfig::Wasm(config)) => config.allowed_hostcalls.clone(),
-        Some(super::model::ActorExecutorConfig::Adapter(config)) => config.allowed_hostcalls.clone(),
-        Some(super::model::ActorExecutorConfig::RemoteProxy(config)) => config.allowed_hostcalls.clone(),
+        Some(super::super::model::ActorExecutorConfig::Steel(config)) => config.allowed_hostcalls.clone(),
+        Some(super::super::model::ActorExecutorConfig::Wasm(config)) => config.allowed_hostcalls.clone(),
+        Some(super::super::model::ActorExecutorConfig::Adapter(config)) => config.allowed_hostcalls.clone(),
+        Some(super::super::model::ActorExecutorConfig::RemoteProxy(config)) => config.allowed_hostcalls.clone(),
         None => hostcalls_required_by_steps(suite, &actor.id),
     }
 }
 
-fn hostcalls_required_by_steps(suite: &super::model::Suite, actor_id: &str) -> Vec<String> {
+fn hostcalls_required_by_steps(suite: &super::super::model::Suite, actor_id: &str) -> Vec<String> {
     let mut hostcalls = std::collections::BTreeSet::new();
     for step in &suite.steps {
         if step.primary_actor() == actor_id {

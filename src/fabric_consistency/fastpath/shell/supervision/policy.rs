@@ -49,7 +49,7 @@ impl std::fmt::Display for SupervisionIssue {
 impl SupervisionPolicy {
     /// Every issue of the policy, in order; empty for a usable policy.
     pub fn issues(&self) -> Vec<SupervisionIssue> {
-        let ticks = super::clock::ticks;
+        let ticks = super::super::clock::ticks;
         [
             (self.max_restarts > MAX_SUPERVISED_RESTARTS).then_some(SupervisionIssue::RestartBudgetUnbounded),
             (ticks(self.restart_window) == 0).then_some(SupervisionIssue::ZeroRestartWindow),
@@ -77,8 +77,8 @@ impl SupervisionPolicy {
 
     /// The backoff in ticks after the `failures`-th failure within the window.
     pub(crate) fn backoff_ticks(&self, failures: usize) -> u64 {
-        let max = super::clock::ticks(self.max_backoff);
-        (1..failures).fold(super::clock::ticks(self.initial_backoff).min(max), |backoff, _| {
+        let max = super::super::clock::ticks(self.max_backoff);
+        (1..failures).fold(super::super::clock::ticks(self.initial_backoff).min(max), |backoff, _| {
             backoff.saturating_mul(u64::from(self.backoff_multiplier)).min(max)
         })
     }

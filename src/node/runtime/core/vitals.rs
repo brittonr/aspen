@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn node_health_receipt_value(input: &HealthReceiptValueInput<'_>) -> Result<IoValue> {
     validate_decision(input.decision)?;

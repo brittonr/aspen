@@ -2,9 +2,7 @@
 
 use super::*;
 
-#[path = "tests/launchtests.rs"]
 mod launchtests;
-#[path = "tests/recordtests.rs"]
 mod recordtests;
 
 fn labelled(label: &'static str, value: &str) -> String {

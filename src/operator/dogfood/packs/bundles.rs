@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
+pub(in super::super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
     let policy = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_POLICY, "policy", &[])?;
     let authority = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_AUTHORITY, "authority", &[])?;
     let support = store_gc_fixture(seed, crate::custody::ADMISSION_KIND_SUPPORTING_EVIDENCE, "support", &[])?;
@@ -48,7 +48,7 @@ pub(super) fn gc_admissions(seed: GcSeed<'_>) -> Result<GcAdmissions> {
     })
 }
 
-pub(super) fn gc_flow(
+pub(in super::super) fn gc_flow(
     input: GcWorkflowInput<'_>,
     seed: GcSeed<'_>,
     evidence: &crate::custody::DestructiveEvidence,
@@ -112,7 +112,7 @@ pub(super) fn gc_flow(
     })
 }
 
-pub(super) fn import_gc_values(root: &Path, admissions: &GcAdmissions, flow: &GcFlow) -> Result<Vec<String>> {
+pub(in super::super) fn import_gc_values(root: &Path, admissions: &GcAdmissions, flow: &GcFlow) -> Result<Vec<String>> {
     let mut refs = Vec::new();
     for value in [
         &admissions.policy.value,
@@ -140,7 +140,7 @@ pub(super) fn import_gc_values(root: &Path, admissions: &GcAdmissions, flow: &Gc
     Ok(refs)
 }
 
-pub(super) fn gc_catalog(
+pub(in super::super) fn gc_catalog(
     registry_root: &Path,
     ledger_root: &Path,
     object_ref: &str,
@@ -155,7 +155,7 @@ pub(super) fn gc_catalog(
     Ok((mcp_call, catalog_receipt_ref))
 }
 
-pub(super) fn gc_bundle_diagnostics(flow: &GcFlow) -> Result<Vec<String>> {
+pub(in super::super) fn gc_bundle_diagnostics(flow: &GcFlow) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     append_dogfood_diagnostics(&mut diagnostics, "retention-bundle", &flow.bundle.diagnostics)?;
     append_dogfood_diagnostics(&mut diagnostics, "retention-bundle-profile", &flow.profile.diagnostics)?;
@@ -163,7 +163,7 @@ pub(super) fn gc_bundle_diagnostics(flow: &GcFlow) -> Result<Vec<String>> {
     Ok(diagnostics)
 }
 
-pub(super) fn gc_artifact_refs(
+pub(in super::super) fn gc_artifact_refs(
     admissions: &GcAdmissions,
     flow: &GcFlow,
     response_ref: &str,
@@ -190,7 +190,7 @@ pub(super) fn gc_artifact_refs(
     refs
 }
 
-pub(super) fn finish_gc_run(input: GcFinishInput) -> GcRun {
+pub(in super::super) fn finish_gc_run(input: GcFinishInput) -> GcRun {
     let GcFinishInput {
         object_ref,
         flow,
@@ -237,7 +237,7 @@ pub(super) fn finish_gc_run(input: GcFinishInput) -> GcRun {
     }
 }
 
-pub(super) fn store_retention_admission_fixture(
+pub(in super::super) fn store_retention_admission_fixture(
     input: RetentionAdmissionFixtureInput<'_>,
 ) -> Result<crate::custody::EvidenceAdmission> {
     let bound_refs = vec![dogfood_ref(&format!("retention-{}-bound", input.label))?];
@@ -259,7 +259,7 @@ pub(super) fn store_retention_admission_fixture(
     })
 }
 
-pub(super) fn append_dogfood_diagnostics(
+pub(in super::super) fn append_dogfood_diagnostics(
     sink: &mut impl PushLimited<String>,
     label: &str,
     diagnostics: &[String],

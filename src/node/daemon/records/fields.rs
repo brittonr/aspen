@@ -1,24 +1,24 @@
 //! Preserves record field readers.
 
-pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
+pub(in super::super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
     match value {
         Some(value) => crate::codec::record("some", vec![crate::codec::string(value)]),
         None => crate::codec::record("none", Vec::new()),
     }
 }
 
-pub(super) fn optional_value(value: Option<&preserves::IOValue>) -> preserves::IOValue {
+pub(in super::super) fn optional_value(value: Option<&preserves::IOValue>) -> preserves::IOValue {
     match value {
         Some(value) => crate::codec::record("some", vec![value.clone()]),
         None => crate::codec::record("none", Vec::new()),
     }
 }
 
-pub(super) fn diagnostics_include(diagnostics: &[String], needle: &str) -> bool {
+pub(in super::super) fn diagnostics_include(diagnostics: &[String], needle: &str) -> bool {
     diagnostics.iter().any(|diagnostic| diagnostic.contains(needle))
 }
 
-pub(super) fn record_strings(
+pub(in super::super) fn record_strings(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Vec<String>> {
@@ -41,7 +41,7 @@ pub(super) fn record_strings(
     Ok(values)
 }
 
-pub(super) fn record_optional_string(
+pub(in super::super) fn record_optional_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Option<String>> {
@@ -63,7 +63,7 @@ pub(super) fn record_optional_string(
     Ok(Some(value))
 }
 
-pub(super) fn record_optional_value(
+pub(in super::super) fn record_optional_value(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Option<preserves::IOValue>> {
@@ -81,18 +81,18 @@ pub(super) fn record_optional_value(
     Ok(Some(crate::codec::value_to_iovalue(&some[0])))
 }
 
-pub(super) fn record_optional_ref_string(
+pub(in super::super) fn record_optional_ref_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Option<String>> {
     let reference = record_optional_string(value, tag)?;
     if let Some(reference) = reference.as_ref() {
-        super::guards::validate_ingress_ref(reference, tag)?;
+        super::super::guards::validate_ingress_ref(reference, tag)?;
     }
     Ok(reference)
 }
 
-pub(super) fn record_optional_u64_string(
+pub(in super::super) fn record_optional_u64_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Option<u64>> {
@@ -106,7 +106,7 @@ pub(super) fn record_optional_u64_string(
     }
 }
 
-pub(super) fn record_string(
+pub(in super::super) fn record_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<String> {
@@ -120,7 +120,7 @@ pub(super) fn record_string(
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{tag} must contain a string")))
 }
 
-pub(super) fn record_sequence_len(
+pub(in super::super) fn record_sequence_len(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<usize> {
@@ -134,7 +134,7 @@ pub(super) fn record_sequence_len(
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{tag} must contain a sequence")))
 }
 
-pub(super) fn record_value(
+pub(in super::super) fn record_value(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<preserves::IOValue> {
@@ -145,7 +145,7 @@ pub(super) fn record_value(
     Ok(crate::codec::value_to_iovalue(&fields[0]))
 }
 
-pub(super) fn record_values(
+pub(in super::super) fn record_values(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Vec<preserves::IOValue>> {
@@ -159,16 +159,16 @@ pub(super) fn record_values(
     Ok(items.iter().map(crate::codec::value_to_iovalue).collect())
 }
 
-pub(super) fn record_ref_string(
+pub(in super::super) fn record_ref_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<String> {
     let reference = record_string(value, tag)?;
-    super::guards::validate_ingress_ref(&reference, tag)?;
+    super::super::guards::validate_ingress_ref(&reference, tag)?;
     Ok(reference)
 }
 
-pub(super) fn record_ref_strings(
+pub(in super::super) fn record_ref_strings(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<Vec<String>> {
@@ -185,13 +185,13 @@ pub(super) fn record_ref_strings(
             .as_string()
             .map(|value| value.into_owned())
             .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("{tag} entries must be strings")))?;
-        super::guards::validate_ingress_ref(&reference, tag)?;
+        super::super::guards::validate_ingress_ref(&reference, tag)?;
         refs.push(reference);
     }
     Ok(refs)
 }
 
-pub(super) fn record_u64_string(
+pub(in super::super) fn record_u64_string(
     value: &preserves::Value<preserves::IOValue>,
     tag: &str,
 ) -> crate::failures::Result<u64> {

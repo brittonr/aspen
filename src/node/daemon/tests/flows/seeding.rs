@@ -3,22 +3,22 @@
 struct FlowSeed {
     bundle_sender: std::path::PathBuf,
     operations: Vec<String>,
-    ticket: super::super::entitlements::ControlLiveTicket,
-    admission: super::super::entitlements::ControlLivePeerAdmission,
+    ticket: super::super::super::entitlements::ControlLiveTicket,
+    admission: super::super::super::entitlements::ControlLivePeerAdmission,
     authority_value: preserves::IOValue,
     receipt_values: Vec<preserves::IOValue>,
     authority_import_ref: String,
 }
 
-pub(super) struct FlowCase {
-    pub(super) bundle_sender: std::path::PathBuf,
-    pub(super) operations: Vec<String>,
-    pub(super) ticket: super::super::entitlements::ControlLiveTicket,
-    pub(super) admission: super::super::entitlements::ControlLivePeerAdmission,
-    pub(super) authority_import_ref: String,
-    pub(super) exported: super::super::artifacts::ControlLiveWorkflowBundleExport,
-    pub(super) verified: super::super::artifacts::ControlLiveWorkflowBundleVerify,
-    pub(super) gated: super::super::artifacts::ControlLiveWorkflowBundleGate,
+pub(in super::super) struct FlowCase {
+    pub(in super::super) bundle_sender: std::path::PathBuf,
+    pub(in super::super) operations: Vec<String>,
+    pub(in super::super) ticket: super::super::super::entitlements::ControlLiveTicket,
+    pub(in super::super) admission: super::super::super::entitlements::ControlLivePeerAdmission,
+    pub(in super::super) authority_import_ref: String,
+    pub(in super::super) exported: super::super::super::artifacts::ControlLiveWorkflowBundleExport,
+    pub(in super::super) verified: super::super::super::artifacts::ControlLiveWorkflowBundleVerify,
+    pub(in super::super) gated: super::super::super::artifacts::ControlLiveWorkflowBundleGate,
 }
 
 struct FlowImports {
@@ -26,18 +26,18 @@ struct FlowImports {
     authority_import_ref: String,
 }
 
-pub(super) struct FlowApplyInput<'a> {
-    pub(super) state_root: &'a std::path::Path,
-    pub(super) receipt_value: Option<&'a preserves::IOValue>,
-    pub(super) request_value: Option<&'a preserves::IOValue>,
-    pub(super) is_send_requested: bool,
-    pub(super) sequence: u64,
-    pub(super) expect_message: &'a str,
+pub(in super::super) struct FlowApplyInput<'a> {
+    pub(in super::super) state_root: &'a std::path::Path,
+    pub(in super::super) receipt_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) request_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) is_send_requested: bool,
+    pub(in super::super) sequence: u64,
+    pub(in super::super) expect_message: &'a str,
 }
 
-pub(super) fn init_flow_root(label: &str, node_id: &str) -> std::path::PathBuf {
-    let root = super::fixtures::temp_dir(label);
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+pub(in super::super) fn init_flow_root(label: &str, node_id: &str) -> std::path::PathBuf {
+    let root = super::super::fixtures::temp_dir(label);
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id,
     })
@@ -47,29 +47,33 @@ pub(super) fn init_flow_root(label: &str, node_id: &str) -> std::path::PathBuf {
 
 fn flow_roots() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
     let receiver = init_flow_root("node-control-live-workflow-bundle-receiver", "node:live-bundle");
-    super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &receiver })
-        .expect("run receiver");
+    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &receiver,
+    })
+    .expect("run receiver");
     let staging = init_flow_root("node-control-live-workflow-bundle-staging", "node:live-bundle-staging");
     let sender = init_flow_root("node-control-live-workflow-bundle-sender", "node:live-bundle-sender");
     (receiver, staging, sender)
 }
 
-fn flow_ticket(root: &std::path::Path, policy_refs: &[String]) -> super::super::entitlements::ControlLiveTicket {
-    super::super::issuance::export_control_live_ticket(&super::super::offers::ControlLiveTicketExportInput {
-        state_root: root,
-        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
-        policy_refs,
-        evidence_refs: &[],
-    })
+fn flow_ticket(root: &std::path::Path, policy_refs: &[String]) -> super::super::super::entitlements::ControlLiveTicket {
+    super::super::super::issuance::export_control_live_ticket(
+        &super::super::super::offers::ControlLiveTicketExportInput {
+            state_root: root,
+            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            policy_refs,
+            evidence_refs: &[],
+        },
+    )
     .expect("export ticket")
 }
 
 fn flow_admission(
     root: &std::path::Path,
-    ticket: &super::super::entitlements::ControlLiveTicket,
+    ticket: &super::super::super::entitlements::ControlLiveTicket,
     policy_refs: &[String],
-) -> super::super::entitlements::ControlLivePeerAdmission {
-    super::super::peering::admit_control_live_peer(&super::super::offers::ControlLivePeerAdmitInput {
+) -> super::super::super::entitlements::ControlLivePeerAdmission {
+    super::super::super::peering::admit_control_live_peer(&super::super::super::offers::ControlLivePeerAdmitInput {
         state_root: root,
         ticket_value: &ticket.value,
         peer_id: "peer:live-bundle",
@@ -82,42 +86,45 @@ fn flow_admission(
 }
 
 fn flow_authority_value(policy_refs: &[String], operations: &[String]) -> preserves::IOValue {
-    super::super::issuance::control_authority_grant_value(&super::super::offers::ControlAuthorityGrantInput {
-        peer_id: "peer:live-bundle",
-        node_id: "node:live-bundle",
-        operations,
-        target_scope: "*",
-        resource_scope: "*",
-        epoch: 1,
-        expires_at: Some(8),
-        policy_refs,
-        revocation_refs: &[],
-        evidence_refs: &[],
-    })
+    super::super::super::issuance::control_authority_grant_value(
+        &super::super::super::offers::ControlAuthorityGrantInput {
+            peer_id: "peer:live-bundle",
+            node_id: "node:live-bundle",
+            operations,
+            target_scope: "*",
+            resource_scope: "*",
+            epoch: 1,
+            expires_at: Some(8),
+            policy_refs,
+            revocation_refs: &[],
+            evidence_refs: &[],
+        },
+    )
     .expect("authority grant value")
 }
 
 fn flow_imports(
     staging: &std::path::Path,
-    ticket: &super::super::entitlements::ControlLiveTicket,
-    admission: &super::super::entitlements::ControlLivePeerAdmission,
+    ticket: &super::super::super::entitlements::ControlLiveTicket,
+    admission: &super::super::super::entitlements::ControlLivePeerAdmission,
     authority_value: &preserves::IOValue,
     operations: &[String],
 ) -> FlowImports {
-    let ticket_import =
-        super::super::importing::import_control_live_ticket(&super::super::offers::ControlLiveTicketImportInput {
+    let ticket_import = super::super::super::importing::import_control_live_ticket(
+        &super::super::super::offers::ControlLiveTicketImportInput {
             state_root: staging,
             ticket_value: &ticket.value,
             peer_admission_value: Some(&admission.value),
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             as_of_sequence: 2,
-        })
-        .expect("ticket import");
-    let authority_import = super::super::importing::import_control_authority_grant_checked(
-        &super::super::offers::ControlAuthorityGrantImportInput {
+        },
+    )
+    .expect("ticket import");
+    let authority_import = super::super::super::importing::import_control_authority_grant_checked(
+        &super::super::super::offers::ControlAuthorityGrantImportInput {
             state_root: staging,
             grant_value: authority_value,
             expected_peer: Some("peer:live-bundle"),
@@ -137,7 +144,8 @@ fn flow_imports(
 
 fn flow_seed() -> FlowSeed {
     let (receiver, staging, bundle_sender) = flow_roots();
-    let policy_refs = vec![super::super::storage::local_ref("node-control-policy", "live-bundle").expect("policy ref")];
+    let policy_refs =
+        vec![super::super::super::storage::local_ref("node-control-policy", "live-bundle").expect("policy ref")];
     let operations = vec!["status".to_string()];
     let ticket = flow_ticket(&receiver, &policy_refs);
     let admission = flow_admission(&receiver, &ticket, &policy_refs);
@@ -154,10 +162,10 @@ fn flow_seed() -> FlowSeed {
     }
 }
 
-fn export_flow(seed: &FlowSeed) -> super::super::artifacts::ControlLiveWorkflowBundleExport {
+fn export_flow(seed: &FlowSeed) -> super::super::super::artifacts::ControlLiveWorkflowBundleExport {
     let receipt_values = seed.receipt_values.iter().collect::<Vec<_>>();
-    super::super::exporting::export_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleExportInput {
+    super::super::super::exporting::export_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleExportInput {
             receiver_ticket_value: &seed.ticket.value,
             peer_admission_value: &seed.admission.value,
             authority_grant_value: &seed.authority_value,
@@ -169,13 +177,13 @@ fn export_flow(seed: &FlowSeed) -> super::super::artifacts::ControlLiveWorkflowB
 
 fn verify_flow(
     seed: &FlowSeed,
-    exported: &super::super::artifacts::ControlLiveWorkflowBundleExport,
-) -> super::super::artifacts::ControlLiveWorkflowBundleVerify {
-    super::super::verifying::verify_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    exported: &super::super::super::artifacts::ControlLiveWorkflowBundleExport,
+) -> super::super::super::artifacts::ControlLiveWorkflowBundleVerify {
+    super::super::super::verifying::verify_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&seed.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &seed.operations,
@@ -190,16 +198,16 @@ fn verify_flow(
 
 fn gate_flow(
     seed: &FlowSeed,
-    exported: &super::super::artifacts::ControlLiveWorkflowBundleExport,
-    verified: &super::super::artifacts::ControlLiveWorkflowBundleVerify,
-) -> super::super::artifacts::ControlLiveWorkflowBundleGate {
-    super::super::verifying::gate_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleGateInput {
+    exported: &super::super::super::artifacts::ControlLiveWorkflowBundleExport,
+    verified: &super::super::super::artifacts::ControlLiveWorkflowBundleVerify,
+) -> super::super::super::artifacts::ControlLiveWorkflowBundleGate {
+    super::super::super::verifying::gate_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &exported.bundle.bundle_value,
             verify_receipt_value: Some(&verified.receipt_value),
             require_verify_receipt: true,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&seed.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &seed.operations,
@@ -212,19 +220,19 @@ fn gate_flow(
     .expect("gate bundle")
 }
 
-pub(super) fn flow_case() -> FlowCase {
+pub(in super::super) fn flow_case() -> FlowCase {
     let seed = flow_seed();
     let exported = export_flow(&seed);
     assert_eq!(exported.decision, "pass");
     assert_eq!(crate::journal::artifact_kind(&exported.bundle.bundle_value), "node-control-live-workflow-bundle");
-    assert!(super::super::issuance::parse_control_authority_grant(&exported.bundle.bundle_value).is_err());
+    assert!(super::super::super::issuance::parse_control_authority_grant(&exported.bundle.bundle_value).is_err());
     let verified = verify_flow(&seed, &exported);
     assert_eq!(verified.decision, "pass");
     assert_eq!(
         crate::journal::artifact_kind(&verified.receipt_value),
         "node-control-live-workflow-bundle-verify-receipt"
     );
-    assert!(super::super::issuance::parse_control_authority_grant(&verified.receipt_value).is_err());
+    assert!(super::super::super::issuance::parse_control_authority_grant(&verified.receipt_value).is_err());
     assert!(
         crate::codec::to_text(&verified.receipt_value)
             .expect("verify receipt text")
@@ -237,7 +245,7 @@ pub(super) fn flow_case() -> FlowCase {
         "node-control-live-workflow-bundle-gate-receipt"
     );
     assert_eq!(gated.verify_receipt_ref.as_deref(), Some(verified.receipt_ref.as_str()));
-    assert!(super::super::issuance::parse_control_authority_grant(&gated.receipt_value).is_err());
+    assert!(super::super::super::issuance::parse_control_authority_grant(&gated.receipt_value).is_err());
     assert!(
         crate::codec::to_text(&gated.receipt_value)
             .expect("gate receipt text")

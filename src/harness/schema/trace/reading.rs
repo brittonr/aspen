@@ -9,17 +9,17 @@ struct ParsedHeader {
     initial_state_hash: String,
     final_state_hash: String,
     suite_value: preserves::IOValue,
-    suite: super::model::Suite,
+    suite: super::super::model::Suite,
 }
 
 struct GateSet {
     cursor: usize,
-    policy_gate: Option<super::observed::PolicyGateEvidence>,
-    capability_gate: Option<super::observed::CapabilityGateEvidence>,
-    budget_gate: Option<super::observed::BudgetGateEvidence>,
+    policy_gate: Option<super::super::observed::PolicyGateEvidence>,
+    capability_gate: Option<super::super::observed::CapabilityGateEvidence>,
+    budget_gate: Option<super::super::observed::BudgetGateEvidence>,
 }
 
-pub fn parse_report(report_value: &preserves::IOValue) -> crate::failures::Result<super::model::Report> {
+pub fn parse_report(report_value: &preserves::IOValue) -> crate::failures::Result<super::super::model::Report> {
     let report = report_value
         .collect_simple_record("harness-report-v1", None)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <harness-report-v1 ...>"))?;
@@ -31,7 +31,7 @@ pub fn parse_report(report_value: &preserves::IOValue) -> crate::failures::Resul
     let (cursor, observations) = observations_after(&report, cursor)?;
     let (effect_log, budget) = log_and_budget(&report, cursor, &header.suite)?;
 
-    Ok(super::model::Report {
+    Ok(super::super::model::Report {
         report_ref: crate::codec::canonical_hash(report_value)?,
         status: header.status,
         replay_status: header.replay_status,
@@ -67,36 +67,36 @@ fn valid_report_arity(
 fn parsed_header(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<ParsedHeader> {
-    let schema = super::fields::required_string(&report[0], "report schema")?;
+    let schema = super::super::fields::required_string(&report[0], "report schema")?;
     if schema != crate::codec::HARNESS_REPORT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported report schema {schema}; expected {}",
             crate::codec::HARNESS_REPORT_SCHEMA
         )));
     }
-    let status = super::fields::required_string(&report[1], "report status")?;
+    let status = super::super::fields::required_string(&report[1], "report status")?;
     if status != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "evidence-bearing report status must be pass, got {status}"
         )));
     }
-    let replay_status = super::fields::required_string(&report[2], "report replay status")?;
+    let replay_status = super::super::fields::required_string(&report[2], "report replay status")?;
     if !matches!(replay_status.as_str(), "deterministic" | "replay" | "record") {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported evidence replay status {replay_status}"
         )));
     }
-    let profile = super::fields::required_string(&report[3], "report profile")?;
-    let hash_algorithm = super::fields::required_string(&report[4], "report hash algorithm")?;
+    let profile = super::super::fields::required_string(&report[3], "report profile")?;
+    let hash_algorithm = super::super::fields::required_string(&report[4], "report hash algorithm")?;
     if hash_algorithm != crate::codec::HASH_ALGORITHM {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported hash algorithm {hash_algorithm}; expected {}",
             crate::codec::HASH_ALGORITHM
         )));
     }
-    let suite_ref = super::fields::required_string(&report[5], "report suite ref")?;
+    let suite_ref = super::super::fields::required_string(&report[5], "report suite ref")?;
     let suite_value = crate::codec::value_to_iovalue(&report[8]);
-    let suite = super::intake::parse_suite(&suite_value)?;
+    let suite = super::super::intake::parse_suite(&suite_value)?;
     let actual_suite_ref = crate::codec::canonical_hash(&suite_value)?;
     if suite_ref != actual_suite_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -109,8 +109,8 @@ fn parsed_header(
         profile,
         hash_algorithm,
         suite_ref,
-        initial_state_hash: super::fields::required_hash(&report[6], "report initial state hash")?,
-        final_state_hash: super::fields::required_hash(&report[7], "report final state hash")?,
+        initial_state_hash: super::super::fields::required_hash(&report[6], "report initial state hash")?,
+        final_state_hash: super::super::fields::required_hash(&report[7], "report final state hash")?,
         suite_value,
         suite,
     })
@@ -136,9 +136,9 @@ fn optional_policy_gate(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: &mut usize,
     arity: usize,
-) -> crate::failures::Result<Option<super::observed::PolicyGateEvidence>> {
-    if *cursor < arity && super::fields::value_has_record_label(&report[*cursor], "policy-gate-v1") {
-        let parsed = super::rules::parse_policy_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
+) -> crate::failures::Result<Option<super::super::observed::PolicyGateEvidence>> {
+    if *cursor < arity && super::super::fields::value_has_record_label(&report[*cursor], "policy-gate-v1") {
+        let parsed = super::super::rules::parse_policy_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
         *cursor += 1;
         return Ok(Some(parsed));
     }
@@ -149,9 +149,9 @@ fn optional_capability_gate(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: &mut usize,
     arity: usize,
-) -> crate::failures::Result<Option<super::observed::CapabilityGateEvidence>> {
-    if *cursor < arity && super::fields::value_has_record_label(&report[*cursor], "capability-gate-v1") {
-        let parsed = super::grants::parse_capability_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
+) -> crate::failures::Result<Option<super::super::observed::CapabilityGateEvidence>> {
+    if *cursor < arity && super::super::fields::value_has_record_label(&report[*cursor], "capability-gate-v1") {
+        let parsed = super::super::grants::parse_capability_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
         *cursor += 1;
         return Ok(Some(parsed));
     }
@@ -162,9 +162,9 @@ fn optional_budget_gate(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: &mut usize,
     arity: usize,
-) -> crate::failures::Result<Option<super::observed::BudgetGateEvidence>> {
-    if *cursor < arity && super::fields::value_has_record_label(&report[*cursor], "budget-gate-v1") {
-        let parsed = super::spend::parse_budget_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
+) -> crate::failures::Result<Option<super::super::observed::BudgetGateEvidence>> {
+    if *cursor < arity && super::super::fields::value_has_record_label(&report[*cursor], "budget-gate-v1") {
+        let parsed = super::super::spend::parse_budget_gate(&crate::codec::value_to_iovalue(&report[*cursor]))?;
         *cursor += 1;
         return Ok(Some(parsed));
     }
@@ -174,9 +174,9 @@ fn optional_budget_gate(
 fn registry_after_gates(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: usize,
-    suite: &super::model::Suite,
-) -> crate::failures::Result<(usize, Vec<super::model::ActorDecl>)> {
-    let actors = super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&report[cursor]))?;
+    suite: &super::super::model::Suite,
+) -> crate::failures::Result<(usize, Vec<super::super::model::ActorDecl>)> {
+    let actors = super::super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&report[cursor]))?;
     if actors != suite.actors {
         return Err(crate::failures::Failure::invalid_harness(
             "report actor registry does not match embedded suite actor registry",
@@ -189,9 +189,10 @@ fn preflights_after_registry(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: usize,
     arity: usize,
-) -> crate::failures::Result<(usize, Option<super::observed::ExecutorPreflightsEvidence>)> {
-    if cursor < arity && super::fields::value_has_record_label(&report[cursor], "executor-preflights-v1") {
-        let parsed = super::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(&report[cursor]))?;
+) -> crate::failures::Result<(usize, Option<super::super::observed::ExecutorPreflightsEvidence>)> {
+    if cursor < arity && super::super::fields::value_has_record_label(&report[cursor], "executor-preflights-v1") {
+        let parsed =
+            super::super::clearance::parse_executor_preflights(&crate::codec::value_to_iovalue(&report[cursor]))?;
         return Ok((cursor + 1, Some(parsed)));
     }
     Ok((cursor, None))
@@ -200,11 +201,11 @@ fn preflights_after_registry(
 fn observations_after(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: usize,
-) -> crate::failures::Result<(usize, Vec<super::observed::Observation>)> {
-    let observation_values = super::fields::required_sequence(&report[cursor], "report observations")?;
+) -> crate::failures::Result<(usize, Vec<super::super::observed::Observation>)> {
+    let observation_values = super::super::fields::required_sequence(&report[cursor], "report observations")?;
     let mut observations = Vec::with_capacity(observation_values.len());
     for (position, observation) in observation_values.iter().enumerate() {
-        let parsed = super::decode::parse_observation(&observation)?;
+        let parsed = super::super::decode::parse_observation(&observation)?;
         if parsed.index != position as u64 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "observation index mismatch at position {position}: got {}",
@@ -219,12 +220,12 @@ fn observations_after(
 fn log_and_budget(
     report: &preserves::Record<preserves::Value<preserves::IOValue>>,
     cursor: usize,
-    suite: &super::model::Suite,
-) -> crate::failures::Result<(Vec<super::observed::EffectLogEntry>, super::model::BudgetEvidence)> {
+    suite: &super::super::model::Suite,
+) -> crate::failures::Result<(Vec<super::super::observed::EffectLogEntry>, super::super::model::BudgetEvidence)> {
     let effect_log_value = crate::codec::value_to_iovalue(&report[cursor]);
-    let effect_log = super::tape::parse_effect_log(&effect_log_value)?;
+    let effect_log = super::super::tape::parse_effect_log(&effect_log_value)?;
     let budget_value = crate::codec::value_to_iovalue(&report[cursor + 1]);
-    let budget = super::allowance::parse_budget(&budget_value)?;
+    let budget = super::super::allowance::parse_budget(&budget_value)?;
     if budget.limits != suite.budget {
         return Err(crate::failures::Failure::invalid_harness(
             "report budget limits do not match embedded suite budget",

@@ -4,7 +4,7 @@ const MAX_HARNESS_EFFECT_LOG_ENTRIES: usize = 100_000;
 
 const _: () = assert!(MAX_HARNESS_EFFECT_LOG_ENTRIES <= 1_000_000);
 
-pub fn effect_log_value(entries: &[super::observed::EffectLogEntry]) -> preserves::IOValue {
+pub fn effect_log_value(entries: &[super::super::observed::EffectLogEntry]) -> preserves::IOValue {
     crate::codec::record("effect-log-v1", vec![
         crate::codec::string(crate::codec::HARNESS_EFFECT_LOG_SCHEMA),
         crate::codec::sequence(
@@ -22,23 +22,23 @@ pub fn effect_log_value(entries: &[super::observed::EffectLogEntry]) -> preserve
     ])
 }
 
-pub(super) fn parse_effect_log(
+pub(in super::super) fn parse_effect_log(
     value: &preserves::IOValue,
-) -> crate::failures::Result<Vec<super::observed::EffectLogEntry>> {
-    let effect_log = super::fields::simple_record(value, "effect-log-v1", 2)?;
-    let schema = super::fields::required_string(&effect_log[0], "effect log schema")?;
+) -> crate::failures::Result<Vec<super::super::observed::EffectLogEntry>> {
+    let effect_log = super::super::fields::simple_record(value, "effect-log-v1", 2)?;
+    let schema = super::super::fields::required_string(&effect_log[0], "effect log schema")?;
     if schema != crate::codec::HARNESS_EFFECT_LOG_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported effect log schema {schema}; expected {}",
             crate::codec::HARNESS_EFFECT_LOG_SCHEMA
         )));
     }
-    let entry_values = super::fields::required_sequence(&effect_log[1], "effect log entries")?;
+    let entry_values = super::super::fields::required_sequence(&effect_log[1], "effect log entries")?;
     let mut entries = Vec::with_capacity(entry_values.len());
     for (position, entry) in entry_values.iter().enumerate() {
         let entry_value = crate::codec::value_to_iovalue(&entry);
-        let entry_record = super::fields::simple_record(&entry_value, "effect-entry", 3)?;
-        let sequence = super::fields::required_u64(&entry_record[0], "effect entry sequence")?;
+        let entry_record = super::super::fields::simple_record(&entry_value, "effect-entry", 3)?;
+        let sequence = super::super::fields::required_u64(&entry_record[0], "effect entry sequence")?;
         if sequence != position as u64 {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "effect log sequence mismatch at position {position}: got {sequence}"
@@ -53,7 +53,7 @@ pub(super) fn parse_effect_log(
                 "effect entry {sequence} request/response sequence mismatch"
             )));
         }
-        entries.push(super::observed::EffectLogEntry {
+        entries.push(super::super::observed::EffectLogEntry {
             sequence,
             request,
             response,
@@ -63,14 +63,14 @@ pub(super) fn parse_effect_log(
 }
 
 pub fn effect_log_from_observations(
-    observations: &[super::observed::Observation],
-) -> crate::failures::Result<Vec<super::observed::EffectLogEntry>> {
+    observations: &[super::super::observed::Observation],
+) -> crate::failures::Result<Vec<super::super::observed::EffectLogEntry>> {
     let mut entries = Vec::new();
     let mut pending_request: Option<(u64, preserves::IOValue)> = None;
     for observation in observations {
         for event in &observation.events {
             match event_boundary(event) {
-                super::observed::EventBoundary::EffectRequest => {
+                super::super::observed::EventBoundary::EffectRequest => {
                     let sequence = effect_request_sequence(event)?;
                     if pending_request.is_some() {
                         return Err(crate::failures::Failure::invalid_harness(
@@ -79,7 +79,7 @@ pub fn effect_log_from_observations(
                     }
                     pending_request = Some((sequence, event.clone()));
                 }
-                super::observed::EventBoundary::EffectResponse => {
+                super::super::observed::EventBoundary::EffectResponse => {
                     let (sequence, _value) = effect_response_sequence_and_value(event)?;
                     let Some((request_sequence, request)) = pending_request.take() else {
                         return Err(crate::failures::Failure::invalid_harness("effect response without request"));
@@ -91,7 +91,7 @@ pub fn effect_log_from_observations(
                     }
                     push_bounded(
                         &mut entries,
-                        super::observed::EffectLogEntry {
+                        super::super::observed::EffectLogEntry {
                             sequence,
                             request,
                             response: event.clone(),
@@ -100,15 +100,15 @@ pub fn effect_log_from_observations(
                         "harness effect log entries",
                     )?;
                 }
-                super::observed::EventBoundary::PolicyDecision
-                | super::observed::EventBoundary::ActorInput
-                | super::observed::EventBoundary::HostcallRequest
-                | super::observed::EventBoundary::HostcallDecision
-                | super::observed::EventBoundary::ActorOutput
-                | super::observed::EventBoundary::SteelExecution
-                | super::observed::EventBoundary::WasmExecution
-                | super::observed::EventBoundary::RuntimePredicate
-                | super::observed::EventBoundary::Trace => {}
+                super::super::observed::EventBoundary::PolicyDecision
+                | super::super::observed::EventBoundary::ActorInput
+                | super::super::observed::EventBoundary::HostcallRequest
+                | super::super::observed::EventBoundary::HostcallDecision
+                | super::super::observed::EventBoundary::ActorOutput
+                | super::super::observed::EventBoundary::SteelExecution
+                | super::super::observed::EventBoundary::WasmExecution
+                | super::super::observed::EventBoundary::RuntimePredicate
+                | super::super::observed::EventBoundary::Trace => {}
             }
         }
     }
@@ -120,19 +120,19 @@ pub fn effect_log_from_observations(
 
 pub fn append_effect_entries_from_events(
     events: &[preserves::IOValue],
-    entries: &mut impl crate::bounded::VecSink<super::observed::EffectLogEntry>,
+    entries: &mut impl crate::bounded::VecSink<super::super::observed::EffectLogEntry>,
 ) -> crate::failures::Result<()> {
     let mut pending_request: Option<(u64, preserves::IOValue)> = None;
     for event in events {
         match event_boundary(event) {
-            super::observed::EventBoundary::EffectRequest => {
+            super::super::observed::EventBoundary::EffectRequest => {
                 let sequence = effect_request_sequence(event)?;
                 if pending_request.is_some() {
                     return Err(crate::failures::Failure::invalid_harness("nested effect request without response"));
                 }
                 pending_request = Some((sequence, event.clone()));
             }
-            super::observed::EventBoundary::EffectResponse => {
+            super::super::observed::EventBoundary::EffectResponse => {
                 let (sequence, _value) = effect_response_sequence_and_value(event)?;
                 let Some((request_sequence, request)) = pending_request.take() else {
                     return Err(crate::failures::Failure::invalid_harness("effect response without request"));
@@ -144,7 +144,7 @@ pub fn append_effect_entries_from_events(
                 }
                 push_bounded(
                     &mut *entries,
-                    super::observed::EffectLogEntry {
+                    super::super::observed::EffectLogEntry {
                         sequence,
                         request,
                         response: event.clone(),
@@ -153,15 +153,15 @@ pub fn append_effect_entries_from_events(
                     "harness effect log entries",
                 )?;
             }
-            super::observed::EventBoundary::PolicyDecision
-            | super::observed::EventBoundary::ActorInput
-            | super::observed::EventBoundary::HostcallRequest
-            | super::observed::EventBoundary::HostcallDecision
-            | super::observed::EventBoundary::ActorOutput
-            | super::observed::EventBoundary::SteelExecution
-            | super::observed::EventBoundary::WasmExecution
-            | super::observed::EventBoundary::RuntimePredicate
-            | super::observed::EventBoundary::Trace => {}
+            super::super::observed::EventBoundary::PolicyDecision
+            | super::super::observed::EventBoundary::ActorInput
+            | super::super::observed::EventBoundary::HostcallRequest
+            | super::super::observed::EventBoundary::HostcallDecision
+            | super::super::observed::EventBoundary::ActorOutput
+            | super::super::observed::EventBoundary::SteelExecution
+            | super::super::observed::EventBoundary::WasmExecution
+            | super::super::observed::EventBoundary::RuntimePredicate
+            | super::super::observed::EventBoundary::Trace => {}
         }
     }
     if pending_request.is_some() {
@@ -180,7 +180,7 @@ fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> crate::fai
     }
 }
 
-pub(super) fn push_bounded<T>(
+pub(in super::super) fn push_bounded<T>(
     values: &mut impl crate::bounded::VecSink<T>,
     value: T,
     maximum: usize,
@@ -205,9 +205,9 @@ pub fn effect_response_sequence_and_value(value: &preserves::IOValue) -> crate::
             "effect-response arity must be 4 or 5, got {arity}"
         )));
     }
-    let sequence = super::fields::required_u64(&response[2], "effect response sequence")?;
+    let sequence = super::super::fields::required_u64(&response[2], "effect response sequence")?;
     let value_index = arity - 1;
-    let value = super::fields::required_u64(&response[value_index], "effect response value")?;
+    let value = super::super::fields::required_u64(&response[value_index], "effect response value")?;
     Ok((sequence, value))
 }
 
@@ -221,39 +221,39 @@ pub fn effect_request_sequence(value: &preserves::IOValue) -> crate::failures::R
             "effect-request arity must be 3 or 4, got {arity}"
         )));
     }
-    super::fields::required_u64(&request[2], "effect request sequence")
+    super::super::fields::required_u64(&request[2], "effect request sequence")
 }
 
-pub fn event_boundary(value: &preserves::IOValue) -> super::observed::EventBoundary {
+pub fn event_boundary(value: &preserves::IOValue) -> super::super::observed::EventBoundary {
     if value.collect_simple_record("effect-request", None).is_some() {
-        return super::observed::EventBoundary::EffectRequest;
+        return super::super::observed::EventBoundary::EffectRequest;
     }
     if value.collect_simple_record("effect-response", None).is_some() {
-        return super::observed::EventBoundary::EffectResponse;
+        return super::super::observed::EventBoundary::EffectResponse;
     }
     if value.collect_simple_record("admission-decision-v1", None).is_some() {
-        return super::observed::EventBoundary::PolicyDecision;
+        return super::super::observed::EventBoundary::PolicyDecision;
     }
     if value.collect_simple_record("actor-input-v1", None).is_some() {
-        return super::observed::EventBoundary::ActorInput;
+        return super::super::observed::EventBoundary::ActorInput;
     }
     if value.collect_simple_record("hostcall-request-v1", None).is_some() {
-        return super::observed::EventBoundary::HostcallRequest;
+        return super::super::observed::EventBoundary::HostcallRequest;
     }
     if value.collect_simple_record("hostcall-decision-v1", None).is_some() {
-        return super::observed::EventBoundary::HostcallDecision;
+        return super::super::observed::EventBoundary::HostcallDecision;
     }
     if value.collect_simple_record("actor-output-v1", None).is_some() {
-        return super::observed::EventBoundary::ActorOutput;
+        return super::super::observed::EventBoundary::ActorOutput;
     }
     if value.collect_simple_record("steel-execution-receipt-v1", None).is_some() {
-        return super::observed::EventBoundary::SteelExecution;
+        return super::super::observed::EventBoundary::SteelExecution;
     }
     if value.collect_simple_record("wasm-execution-receipt-v1", None).is_some() {
-        return super::observed::EventBoundary::WasmExecution;
+        return super::super::observed::EventBoundary::WasmExecution;
     }
     if value.collect_simple_record("runtime-predicate-receipt-v1", None).is_some() {
-        return super::observed::EventBoundary::RuntimePredicate;
+        return super::super::observed::EventBoundary::RuntimePredicate;
     }
-    super::observed::EventBoundary::Trace
+    super::super::observed::EventBoundary::Trace
 }

@@ -1,45 +1,39 @@
 //! Retained native effects: fresh scope authority, real Raft, durable completion.
 
-#[path = "runtime/authority.rs"]
 mod authority;
-#[path = "runtime/config.rs"]
 mod config;
-#[path = "runtime/diagnostic.rs"]
 mod diagnostic;
-#[path = "runtime/live.rs"]
 mod live;
-#[path = "runtime/proof.rs"]
 mod proof;
-#[path = "runtime/worker.rs"]
 mod worker;
 pub use config::*;
 pub use diagnostic::Observation;
 pub use diagnostic::Observer;
 
-pub(super) type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<
+pub(in super::super) type Replica = crate::fabric_consistency::raft::ScopedLiveReplica<
     crate::fabric_consistency::raft::ConcreteReplicaPortBundle<
         crate::fabric_time::OperatingSystemEntropySource,
-        super::Application,
+        super::super::Application,
     >,
 >;
-pub(super) struct Parts {
+pub(in super::super) struct Parts {
     service: Replica,
     ingress: crate::fabric_consistency::raft::ReplicaIngressPump,
     sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
     control: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
-    installation: super::Installation,
+    installation: super::super::Installation,
     timeout: std::time::Duration,
     authority: authority::config::Bound,
 }
-pub(super) struct Driver {
+pub(in super::super) struct Driver {
     service: Replica,
     ingress: crate::fabric_consistency::raft::ReplicaIngressPump,
     sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
     control: tokio::sync::mpsc::Receiver<crate::fabric_consistency::raft::ReplicaObservation>,
-    installation: super::Installation,
+    installation: super::super::Installation,
     timeout: std::time::Duration,
     authority: authority::config::Bound,
-    port: super::native::CommitPort,
+    port: super::super::native::callback::CommitPort,
     is_uncertain: bool,
 }
 
@@ -49,7 +43,7 @@ enum Message {
         crate::system_extension::TypedEffectRequest,
         std::sync::mpsc::SyncSender<Result<crate::system_extension::PortEffectOutput, String>>,
     ),
-    Observe(super::RequestRef, std::sync::mpsc::SyncSender<Result<Observation, String>>),
+    Observe(super::super::RequestRef, std::sync::mpsc::SyncSender<Result<Observation, String>>),
 }
 
 /// Opening is an effect-shell operation. The public host checks the independent
@@ -71,11 +65,11 @@ impl Worker {
         let thread = std::thread::Builder::new()
             .name("collaboration-scope".to_string())
             .spawn(move || worker::run(root, plan, receiver, ready, stopped))
-            .map_err(|_| super::denied(super::Denial::Uncertain))?;
+            .map_err(|_| super::super::denied(super::super::Denial::Uncertain))?;
         let timeout = startup
             .recv_timeout(std::time::Duration::from_secs(120))
-            .map_err(|_| super::denied(super::Denial::Uncertain))?
-            .map_err(|_| super::denied(super::Denial::Uncertain))?;
+            .map_err(|_| super::super::denied(super::super::Denial::Uncertain))?
+            .map_err(|_| super::super::denied(super::super::Denial::Uncertain))?;
         Ok(Self {
             sender: Some(sender),
             stop,
@@ -87,10 +81,10 @@ impl Worker {
     /// Build a diagnostic client only when the installing owner requests one.
     pub fn observer(&self) -> crate::failures::Result<Observer> {
         if self.is_uncertain {
-            return Err(super::denied(super::Denial::Uncertain));
+            return Err(super::super::denied(super::super::Denial::Uncertain));
         }
         Ok(Observer {
-            sender: self.sender.as_ref().ok_or_else(|| super::denied(super::Denial::Uncertain))?.clone(),
+            sender: self.sender.as_ref().ok_or_else(|| super::super::denied(super::super::Denial::Uncertain))?.clone(),
             timeout: self.timeout,
         })
     }

@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn validate_turn_journal_verify_receipt(
+pub(in super::super) fn validate_turn_journal_verify_receipt(
     value: &IoValue,
     chain: &crate::lineage::ChainScope,
     link_refs: &[String],
@@ -48,7 +48,7 @@ pub(super) fn validate_turn_journal_verify_receipt(
     Ok(())
 }
 
-pub(super) fn require_context_ref(
+pub(in super::super) fn require_context_ref(
     context_refs: &[crate::lineage::ChainContextRef],
     label: &str,
     expected: &str,
@@ -60,7 +60,10 @@ pub(super) fn require_context_ref(
     }
 }
 
-pub(super) fn require_context_ref_kind(context_refs: &[crate::lineage::ChainContextRef], label: &str) -> Result<()> {
+pub(in super::super) fn require_context_ref_kind(
+    context_refs: &[crate::lineage::ChainContextRef],
+    label: &str,
+) -> Result<()> {
     if context_refs.iter().any(|context| context.label == label) {
         Ok(())
     } else {
@@ -68,7 +71,7 @@ pub(super) fn require_context_ref_kind(context_refs: &[crate::lineage::ChainCont
     }
 }
 
-pub(super) fn repro_verify_checks_value() -> IoValue {
+pub(in super::super) fn repro_verify_checks_value() -> IoValue {
     record("checks", vec![sequence(
         [
             "sealed-bundle",
@@ -84,36 +87,36 @@ pub(super) fn repro_verify_checks_value() -> IoValue {
     )])
 }
 
-pub(super) fn checks_value() -> IoValue {
+pub(in super::super) fn checks_value() -> IoValue {
     record("checks", vec![sequence(
         PASS_CHECKS.iter().map(|name| record("check", vec![string(*name), string("pass")])).collect(),
     )])
 }
 
-pub(super) struct CoreRefs<'a> {
-    pub(super) validation: &'a ValidationReceipt,
-    pub(super) replay: &'a ReplayReceipt,
-    pub(super) report: &'a str,
-    pub(super) suite: &'a str,
-    pub(super) final_state: &'a str,
+pub(in super::super) struct CoreRefs<'a> {
+    pub(in super::super) validation: &'a ValidationReceipt,
+    pub(in super::super) replay: &'a ReplayReceipt,
+    pub(in super::super) report: &'a str,
+    pub(in super::super) suite: &'a str,
+    pub(in super::super) final_state: &'a str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ValidationReceipt {
-    pub(super) report_ref: String,
-    pub(super) suite_ref: String,
-    pub(super) final_state_hash: String,
+pub(in super::super) struct ValidationReceipt {
+    pub(in super::super) report_ref: String,
+    pub(in super::super) suite_ref: String,
+    pub(in super::super) final_state_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ReplayReceipt {
-    pub(super) expected_report_ref: String,
-    pub(super) actual_report_ref: String,
-    pub(super) final_state_hash: String,
-    pub(super) verify_ref: String,
+pub(in super::super) struct ReplayReceipt {
+    pub(in super::super) expected_report_ref: String,
+    pub(in super::super) actual_report_ref: String,
+    pub(in super::super) final_state_hash: String,
+    pub(in super::super) verify_ref: String,
 }
 
-pub(super) fn parse_validation(value: &Value<IoValue>) -> Result<ValidationReceipt> {
+pub(in super::super) fn parse_validation(value: &Value<IoValue>) -> Result<ValidationReceipt> {
     let value = value_to_iovalue(value);
     let validation = simple_record(&value, "validation", 7)?;
     let status = required_record_string(&validation[0], "status", "gate validation status")?;
@@ -124,8 +127,8 @@ pub(super) fn parse_validation(value: &Value<IoValue>) -> Result<ValidationRecei
     let suite_ref = required_record_hash(&validation[2], "suite", "gate validation suite ref")?;
     let final_state_hash = required_record_hash(&validation[3], "final-state", "gate validation final state hash")?;
     let observations = required_record_u64(&validation[4], "observations", "gate validation observations")?;
-    super::super::schema::parse_actor_registry(&value_to_iovalue(&validation[5]))?;
-    let budget = super::super::schema::parse_budget(&value_to_iovalue(&validation[6]))?;
+    super::super::super::schema::parse_actor_registry(&value_to_iovalue(&validation[5]))?;
+    let budget = super::super::super::schema::parse_budget(&value_to_iovalue(&validation[6]))?;
     if observations != budget.usage.steps {
         return Err(MoltenError::invalid_harness(
             "gate receipt validation observation count does not match budget step usage",
@@ -138,7 +141,7 @@ pub(super) fn parse_validation(value: &Value<IoValue>) -> Result<ValidationRecei
     })
 }
 
-pub(super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayReceipt> {
+pub(in super::super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayReceipt> {
     let value = value_to_iovalue(value);
     let replay = simple_record(&value, "replay", 6)?;
     let status = required_record_string(&replay[0], "status", "gate replay status")?;
@@ -165,7 +168,7 @@ pub(super) fn parse_replay(value: &Value<IoValue>) -> Result<ReplayReceipt> {
     })
 }
 
-pub(super) fn validate_harness_replay_verify_value(
+pub(in super::super) fn validate_harness_replay_verify_value(
     value: &IoValue,
     expected_verify_ref: &str,
     expected_report_ref: &str,
@@ -213,7 +216,7 @@ pub(super) fn validate_harness_replay_verify_value(
     Ok(())
 }
 
-pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
+pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let checks_record = simple_record(&value, "checks", 1)?;
     let check_values = required_sequence(&checks_record[0], "gate checks")?;
@@ -231,7 +234,7 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     Ok(checks)
 }
 
-pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
+pub(in super::super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
@@ -239,14 +242,14 @@ pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
     }
 }
 
-pub(super) fn require_all_checks(checks: &[String]) -> Result<()> {
+pub(in super::super) fn require_all_checks(checks: &[String]) -> Result<()> {
     for expected in PASS_CHECKS.iter().copied() {
         require_check(checks, expected)?;
     }
     Ok(())
 }
 
-pub(super) fn require_core_refs(input: &CoreRefs<'_>) -> Result<()> {
+pub(in super::super) fn require_core_refs(input: &CoreRefs<'_>) -> Result<()> {
     if input.report != input.validation.report_ref
         || input.report != input.replay.expected_report_ref
         || input.report != input.replay.actual_report_ref
@@ -262,7 +265,7 @@ pub(super) fn require_core_refs(input: &CoreRefs<'_>) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn require_link_context(
+pub(in super::super) fn require_link_context(
     link: &crate::lineage::ChainLink,
     report_ref: &str,
     suite_ref: &str,

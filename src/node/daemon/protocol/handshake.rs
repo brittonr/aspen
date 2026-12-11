@@ -5,11 +5,11 @@
 type Packed = molten_preserves_core::model::PackedValue;
 
 pub fn gate_control_live_workflow_protocol(
-    input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
-) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowProtocolGate> {
-    super::transcript::validate_live_workflow_protocol_gate_input(input)?;
-    let (evidence, diagnostics) = super::transcript::live_workflow_protocol_evidence(input)?;
-    let manifest_value = super::transcript::live_workflow_protocol_manifest_value()?;
+    input: &super::super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
+) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowProtocolGate> {
+    super::super::transcript::validate_live_workflow_protocol_gate_input(input)?;
+    let (evidence, diagnostics) = super::super::transcript::live_workflow_protocol_evidence(input)?;
+    let manifest_value = super::super::transcript::live_workflow_protocol_manifest_value()?;
     let install = crate::conversation::install_protocol_manifest_value(&manifest_value)?;
     let authority_refs = vec![evidence.authority_ref.clone()];
     let resource_refs = vec![evidence.resource_ref.clone()];
@@ -24,7 +24,7 @@ pub fn gate_control_live_workflow_protocol(
         },
         diagnostics,
     )?;
-    Ok(super::artifacts::ControlLiveWorkflowProtocolGate {
+    Ok(super::super::artifacts::ControlLiveWorkflowProtocolGate {
         session_id: evidence.session_id,
         install_receipt_ref: gate.install_ref.clone(),
         protocol_ref: gate.protocol_ref.clone(),
@@ -138,9 +138,9 @@ fn step_leg(input: LegInput<'_>) -> crate::failures::Result<LegOutput> {
 }
 
 fn run_values(
-    input: &super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
+    input: &super::super::bundling::ControlLiveWorkflowProtocolGateInput<'_>,
     install: &crate::conversation::ProtocolInstallReceipt,
-    evidence: &super::transcript::LiveWorkflowProtocolEvidence,
+    evidence: &super::super::transcript::LiveWorkflowProtocolEvidence,
     authority_refs: &[String],
     resource_refs: &[String],
 ) -> crate::failures::Result<RunValues> {

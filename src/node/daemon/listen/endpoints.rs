@@ -1,45 +1,48 @@
 //! Stable live endpoint identity, tickets for bound endpoints, and gossip setup.
 
-pub(super) struct EndpointIdentityInput<'a> {
-    pub(super) node_id: &'a str,
-    pub(super) logical_endpoint_id: &'a str,
-    pub(super) bound_endpoint_id: &'a str,
+pub(in super::super) struct EndpointIdentityInput<'a> {
+    pub(in super::super) node_id: &'a str,
+    pub(in super::super) logical_endpoint_id: &'a str,
+    pub(in super::super) bound_endpoint_id: &'a str,
 }
 
-pub(super) async fn serve_node_control_live_listener_with_topic(
+pub(in super::super) async fn serve_node_control_live_listener_with_topic(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::requests::ControlLiveServeInput<'_>,
+    input: &super::super::requests::ControlLiveServeInput<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
     endpoint: EndpointIdentityInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveServe> {
+) -> crate::failures::Result<super::super::transits::ControlLiveServe> {
     let EndpointIdentityInput {
         node_id,
         logical_endpoint_id,
         bound_endpoint_id,
     } = endpoint;
-    super::guards::validate_listener_event_limit(input.max_events)?;
-    super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
-    let startup = super::leases::current_startup_receipt(state_root)?;
-    let mut scan = super::listening::scan_events(state_root, input, receiver, node_id).await?;
-    let service_input = super::requests::ControlServeInput {
+    super::super::guards::validate_listener_event_limit(input.max_events)?;
+    super::super::guards::validate_loop_request_limit(input.max_requests_per_tick)?;
+    let startup = super::super::leases::current_startup_receipt(state_root)?;
+    let mut scan = super::super::listening::scan_events(state_root, input, receiver, node_id).await?;
+    let service_input = super::super::requests::ControlServeInput {
         state_root: input.state_root,
         topic: input.topic,
         // One drain tick never waits, so the interval only binds the receipt.
         max_ticks: 1,
-        tick_interval_ms: super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        tick_interval_ms: super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
         max_requests_per_tick: input.max_requests_per_tick,
         supervisor_policy_value: input.supervisor_policy_value,
         stop_marker: None,
     };
-    let service =
-        super::serving::serve_control_with_root(state_root, &service_input, &super::pacing::LiveServiceWait::open()?)?;
+    let service = super::super::serving::serve_control_with_root(
+        state_root,
+        &service_input,
+        &super::super::pacing::LiveServiceWait::open()?,
+    )?;
     if service.decision != "pass" {
         scan.diagnostics
             .push(format!("node control live listener service drain decision {}", service.decision));
     }
     let decision = if scan.diagnostics.is_empty() { "pass" } else { "deny" };
     let receipt_value =
-        super::transports::live_listener_receipt_value(&super::transports::ListenerReceiptValueInput {
+        super::super::transports::live_listener_receipt_value(&super::super::transports::ListenerReceiptValueInput {
             decision,
             startup_receipt_ref: &startup.receipt_ref,
             node_id,
@@ -54,13 +57,13 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
             diagnostics: &scan.diagnostics,
         })?;
     let listener_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::storage::write_preserves(
+    super::super::storage::write_preserves(
         state_root,
-        &super::paths::control_live_listener_receipt_path(&listener_receipt_ref)?,
+        &super::super::paths::control_live_listener_receipt_path(&listener_receipt_ref)?,
         &receipt_value,
     )?;
-    super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::transits::ControlLiveServe {
+    super::super::storage::import_artifact(state_root, &receipt_value)?;
+    Ok(super::super::transits::ControlLiveServe {
         listener_receipt_ref,
         listener_receipt_value: receipt_value,
         service,
@@ -73,7 +76,7 @@ pub(super) async fn serve_node_control_live_listener_with_topic(
     })
 }
 
-pub(super) fn stable_live_endpoint_secret(
+pub(in super::super) fn stable_live_endpoint_secret(
     state_root: &crate::node_state::DirectoryRoot,
     identity: &crate::credential::Identity,
 ) -> crate::failures::Result<iroh::SecretKey> {
@@ -86,7 +89,7 @@ pub(super) fn stable_live_endpoint_secret(
     )
 }
 
-pub(super) fn stable_live_endpoint_id(identity: &crate::credential::Identity) -> String {
+pub(in super::super) fn stable_live_endpoint_id(identity: &crate::credential::Identity) -> String {
     identity.endpoint_id.clone()
 }
 
@@ -99,14 +102,14 @@ fn live_ticket_address_refs(addr: &iroh::EndpointAddr) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn live_ticket_for_bound_endpoint(
+pub(in super::super) fn live_ticket_for_bound_endpoint(
     state_root: &crate::node_state::DirectoryRoot,
     identity: &crate::credential::Identity,
     topic: &str,
     addr: &iroh::EndpointAddr,
-) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
+) -> crate::failures::Result<super::super::entitlements::ControlLiveTicket> {
     let address_refs = live_ticket_address_refs(addr);
-    let value = super::issuance::control_live_ticket_value(&super::offers::ControlLiveTicketInput {
+    let value = super::super::issuance::control_live_ticket_value(&super::super::offers::ControlLiveTicketInput {
         node_id: &identity.node_id,
         identity_ref: &identity.identity_ref,
         logical_endpoint_id: &identity.endpoint_id,
@@ -116,15 +119,15 @@ pub(super) fn live_ticket_for_bound_endpoint(
         policy_refs: &identity.policy_refs,
         evidence_refs: &identity.receipt_refs,
     })?;
-    let ticket = super::issuance::parse_control_live_ticket(&value)?;
-    super::storage::import_artifact(state_root, &value)?;
+    let ticket = super::super::issuance::parse_control_live_ticket(&value)?;
+    super::super::storage::import_artifact(state_root, &value)?;
     Ok(ticket)
 }
 
 /// Binds the live gossip endpoint. Without `bind_addr` it stays on `127.0.0.1` with an ephemeral
 /// port; an explicit address follows the direct-endpoint convention (one explicit unicast
 /// address, relays disabled) and must also name a fixed port, so the ticket advertises exactly it.
-pub(super) async fn live_gossip_endpoint(
+pub(in super::super) async fn live_gossip_endpoint(
     lookup: &iroh::address_lookup::memory::MemoryLookup,
     secret_key: Option<iroh::SecretKey>,
     bind_addr: Option<std::net::SocketAddr>,
@@ -172,7 +175,7 @@ pub fn parse_live_bind_address(text: &str) -> crate::failures::Result<std::net::
     validate_live_bind_address(address)
 }
 
-pub(super) fn control_live_topic_id(topic: &str) -> iroh_gossip::TopicId {
+pub(in super::super) fn control_live_topic_id(topic: &str) -> iroh_gossip::TopicId {
     let digest = blake3::hash(format!("molten.node-control.live.topic.v1:{topic}").as_bytes());
     iroh_gossip::TopicId::from_bytes(*digest.as_bytes())
 }

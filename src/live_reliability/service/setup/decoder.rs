@@ -3,43 +3,43 @@
 pub struct Configuration {
     pub schema: String,
     pub node_id: String,
-    pub group: super::consensus::Group,
-    pub membership: super::consensus::Membership,
-    pub replica: super::consensus::Replica,
-    pub bindings: Vec<super::launch::PortBinding>,
+    pub group: super::super::consensus::Group,
+    pub membership: super::super::consensus::Membership,
+    pub replica: super::super::consensus::Replica,
+    pub bindings: Vec<super::super::launch::PortBinding>,
     pub durability: Durability,
-    pub transport: super::network::Transport,
+    pub transport: super::super::network::Transport,
     pub time: Time,
-    pub registry: super::registry::RegistryAdmission,
-    pub admission: super::runtime::HostAdmission,
+    pub registry: super::super::registry::RegistryAdmission,
+    pub admission: super::super::runtime::HostAdmission,
     pub handler_ref: String,
     pub ingress_capacity: usize,
     /// Deliveries admitted per `ingress_delivery_window_ms`; a rate, not a lifetime total.
     pub ingress_delivery_limit: u64,
     pub ingress_delivery_window_ms: u64,
     pub health_path: String,
-    pub peer_probes: std::collections::BTreeMap<String, super::leader::PeerProbe>,
+    pub peer_probes: std::collections::BTreeMap<String, super::super::leader::PeerProbe>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Durability {
-    pub profile: super::profiles::DurableStateProfileDto,
-    pub namespace: super::profiles::DurableNamespaceDescriptorDto,
+    pub profile: super::super::profiles::DurableStateProfileDto,
+    pub namespace: super::super::profiles::DurableNamespaceDescriptorDto,
     pub storage_namespace: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Time {
-    pub profile: super::profiles::TimeProfileDescriptorDto,
+    pub profile: super::super::profiles::TimeProfileDescriptorDto,
     pub capability_ref: String,
     pub tick_ms: u64,
 }
 
 impl Configuration {
     pub fn load(
-        authority: &super::access::Authorization,
+        authority: &super::super::access::Authorization,
         source: &crate::kernel::ValidatedNodeSourceGate,
     ) -> crate::failures::Result<(Self, crate::fabric_consistency::Group)> {
         authority.grant.verify_current(&authority.root)?;
@@ -58,7 +58,7 @@ impl Configuration {
         }
         configuration.admission.validate()?;
         admit_failover(&configuration)?;
-        super::snapshot::admit_configuration(&configuration)?;
+        super::super::snapshot::admit_configuration(&configuration)?;
         crate::node_state::RelativePath::parse(&configuration.health_path)?;
         let group = configuration.group.open(authority.grant.grant_ref())?;
         let grant = authority.grant.grant();
@@ -83,12 +83,12 @@ impl Configuration {
 
     pub async fn assemble(
         self,
-        authority: super::access::Authorization,
+        authority: super::super::access::Authorization,
         source_gate: crate::kernel::ValidatedNodeSourceGate,
         group: crate::fabric_consistency::Group,
-    ) -> crate::failures::Result<super::runtime::Host> {
+    ) -> crate::failures::Result<super::super::runtime::Host> {
         authority.require("serve")?;
-        super::snapshot::admit_configuration(&self)?;
+        super::super::snapshot::admit_configuration(&self)?;
         let production = self.pin_production(&authority.root, &source_gate)?;
         let profile = self.durability.profile.into_profile()?;
         let namespace = self.durability.namespace.into_descriptor(&profile)?;
@@ -111,7 +111,7 @@ impl Configuration {
         };
         let transport = self.transport.open(&authority, &self.replica.protocol_ref).await?;
         let timer = self.time.profile.into_descriptor()?;
-        super::launch::start(super::launch::Startup {
+        super::super::launch::start(super::super::launch::Startup {
             group,
             node_id: self.node_id,
             membership: self.membership.decode(),
@@ -138,7 +138,7 @@ impl Configuration {
                 election_min_ticks: self.replica.election_min_ticks,
                 election_max_ticks: self.replica.election_max_ticks,
             },
-            registry: super::registry::Registry::new(self.registry)?,
+            registry: super::super::registry::Registry::new(self.registry)?,
             handler_ref: self.handler_ref,
             host: self.admission,
             is_recovery,
@@ -180,11 +180,11 @@ impl Configuration {
 
 /// Diagnostic code of a configuration whose peer exchange timeout is not below its minimum
 /// election timeout.
-pub(super) const TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION: &str = "transport-timeout-not-below-election-timeout";
+pub(in super::super) const TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION: &str = "transport-timeout-not-below-election-timeout";
 
 /// Diagnostic code of a configuration in which a follower skipped for its redial interval could
 /// miss its leader for its whole minimum election timeout.
-pub(super) const REDIAL_NOT_BELOW_ELECTION: &str = "redial-not-below-election-timeout";
+pub(in super::super) const REDIAL_NOT_BELOW_ELECTION: &str = "redial-not-below-election-timeout";
 
 /// A Raft step that sends to a stopped voter waits up to one exchange timeout, so a timeout at or
 /// above the minimum election timeout lets the survivors time out before they hear the leader:
@@ -193,7 +193,7 @@ pub(super) const REDIAL_NOT_BELOW_ELECTION: &str = "redial-not-below-election-ti
 /// below the minimum election timeout too, or a briefly unreachable follower deposes its leader.
 // r[impl molten.fabric_transport.raft_peer_auth_and_isolation]
 // r[impl molten.consensus.raft_unreachable_peer_send_bound]
-pub(super) fn admit_failover(configuration: &Configuration) -> crate::failures::Result<()> {
+pub(in super::super) fn admit_failover(configuration: &Configuration) -> crate::failures::Result<()> {
     let election_ms = configuration.replica.election_min_ticks.saturating_mul(configuration.time.tick_ms);
     if configuration.transport.timeout_ms >= election_ms {
         return Err(crate::failures::Failure::invalid_harness(format!(

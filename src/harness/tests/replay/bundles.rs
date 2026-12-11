@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn omitted_actor_registry_fixture_fails_closed() {
@@ -34,7 +34,7 @@ fn explicit_empty_actor_registry_keeps_unknown_actor_failure() {
 fn report_validation_rejects_legacy_inferred_actor_registry() {
     let suite = parse_text(TWO_ACTOR_SUITE).expect("parse suite");
     let run = run_suite_value(&suite).expect("run suite");
-    let report = super::schema::parse_report(&run.report_value).expect("parse report");
+    let report = super::super::schema::parse_report(&run.report_value).expect("parse report");
     let legacy_suite_value = parse_text(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "two-actor" 7
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -58,7 +58,7 @@ fn report_validation_rejects_legacy_inferred_actor_registry() {
     .expect("parse legacy inferred actor suite");
     let legacy_suite = parse_suite(&legacy_suite_value).expect("parse legacy inferred actor suite schema");
     assert!(!legacy_suite.actors_explicit);
-    let legacy_report = super::schema::report_value(super::schema::ReportValueInput {
+    let legacy_report = super::super::schema::report_value(super::super::schema::ReportValueInput {
         suite: &legacy_suite,
         suite_ref: canonical_hash(&legacy_suite_value).expect("legacy suite hash"),
         initial_state_hash: report.initial_state_hash,
@@ -79,7 +79,7 @@ fn report_validation_rejects_legacy_inferred_actor_registry() {
 fn report_validation_rejects_legacy_default_budget() {
     let suite = parse_text(TWO_ACTOR_SUITE).expect("parse suite");
     let run = run_suite_value(&suite).expect("run suite");
-    let report = super::schema::parse_report(&run.report_value).expect("parse report");
+    let report = super::super::schema::parse_report(&run.report_value).expect("parse report");
     let legacy_suite_value = parse_text(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "two-actor" 7
           <actor-registry-v1 "molten.harness.actor-registry.v1" [
@@ -108,7 +108,7 @@ fn report_validation_rejects_legacy_default_budget() {
     assert!(!legacy_suite.budget_explicit);
     assert!(legacy_suite.actors_explicit);
     assert!(legacy_suite.capabilities_explicit);
-    let legacy_report = super::schema::report_value(super::schema::ReportValueInput {
+    let legacy_report = super::super::schema::report_value(super::super::schema::ReportValueInput {
         suite: &legacy_suite,
         suite_ref: canonical_hash(&legacy_suite_value).expect("legacy suite hash"),
         initial_state_hash: report.initial_state_hash,

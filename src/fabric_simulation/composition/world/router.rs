@@ -1,7 +1,7 @@
-use super::*;
+use super::super::*;
 
 impl DeterministicPortRouter {
-    pub(super) fn new(world: &SimulatedWorld) -> Self {
+    pub(in super::super) fn new(world: &SimulatedWorld) -> Self {
         let profiles = world
             .admitted
             .manifest
@@ -27,35 +27,35 @@ impl DeterministicPortRouter {
         }
     }
 
-    pub(super) fn begin_choice(&mut self, position: u64, virtual_tick: u64) {
+    pub(in super::super) fn begin_choice(&mut self, position: u64, virtual_tick: u64) {
         self.current_choice_position = position;
         self.current_virtual_tick = virtual_tick;
     }
 
-    pub(super) fn set_dispatching(&mut self, node_id: &str, request_ref: &str) {
+    pub(in super::super) fn set_dispatching(&mut self, node_id: &str, request_ref: &str) {
         self.dispatching_node = node_id.to_string();
         self.dispatching_request_ref = request_ref.to_string();
     }
 
-    pub(super) fn events(&self) -> &[PortEvent] {
+    pub(in super::super) fn events(&self) -> &[PortEvent] {
         &self.events
     }
 
-    pub(super) fn resource_units(&self) -> u64 {
+    pub(in super::super) fn resource_units(&self) -> u64 {
         self.resource_units
     }
 
-    pub(super) fn transport(&self) -> &SimulatedTransportState {
+    pub(in super::super) fn transport(&self) -> &SimulatedTransportState {
         &self.transport
     }
 
-    pub(super) fn storage(&self) -> &SimulatedStorageState {
+    pub(in super::super) fn storage(&self) -> &SimulatedStorageState {
         &self.storage
     }
 
     // r[impl molten.fabric_simulation.stateful_transport]
     // r[impl molten.fabric_simulation.stateful_storage]
-    pub(super) fn step_boundary_faults(&mut self) {
+    pub(in super::super) fn step_boundary_faults(&mut self) {
         self.transport.heal_ready_partitions(self.current_virtual_tick);
         let position = self.current_choice_position;
         let tick = self.current_virtual_tick;
@@ -83,7 +83,7 @@ impl DeterministicPortRouter {
         }
     }
 
-    pub(super) fn fault_is_active(&self, fault: &SimulationFaultAction, position: u64) -> bool {
+    pub(in super::super) fn fault_is_active(&self, fault: &SimulationFaultAction, position: u64) -> bool {
         if position < fault.activate_at_choice {
             return false;
         }
@@ -93,7 +93,7 @@ impl DeterministicPortRouter {
         }
     }
 
-    pub(super) fn active_fault(&self, profile: &SimulatedPortProfile) -> Option<&SimulationFaultAction> {
+    pub(in super::super) fn active_fault(&self, profile: &SimulatedPortProfile) -> Option<&SimulationFaultAction> {
         self.faults.iter().find(|fault| {
             fault.boundary == profile.class
                 && fault.target == profile.port_id
@@ -101,7 +101,7 @@ impl DeterministicPortRouter {
         })
     }
 
-    pub(super) fn next_submission_ordinal(&mut self) -> Result<u64, FabricPortError> {
+    pub(in super::super) fn next_submission_ordinal(&mut self) -> Result<u64, FabricPortError> {
         let ordinal = self.next_submission_ordinal;
         self.next_submission_ordinal = self
             .next_submission_ordinal
@@ -111,7 +111,7 @@ impl DeterministicPortRouter {
     }
 
     // r[impl molten.fabric_simulation.stateful_transport]
-    pub(super) fn submit_transmission(
+    pub(in super::super) fn submit_transmission(
         &mut self,
         profile: &SimulatedPortProfile,
         effect: &crate::system_extension::TypedEffectRequest,
@@ -148,7 +148,7 @@ impl DeterministicPortRouter {
     }
 
     // r[impl molten.fabric_simulation.stateful_storage]
-    pub(super) fn submit_storage_operation(
+    pub(in super::super) fn submit_storage_operation(
         &mut self,
         profile: &SimulatedPortProfile,
         effect: &crate::system_extension::TypedEffectRequest,
@@ -182,14 +182,14 @@ impl DeterministicPortRouter {
         Ok(blake3_ref(format!("{operation_id}:{SUBMISSION_ACK_MATERIAL}").as_bytes()))
     }
 
-    pub(super) fn push_event(&mut self, input: PortEventInput<'_>) -> Result<(), FabricPortError> {
+    pub(in super::super) fn push_event(&mut self, input: PortEventInput<'_>) -> Result<(), FabricPortError> {
         let event = port_event(input).map_err(FabricPortError::from)?;
         self.events.push(event);
         Ok(())
     }
 
     // r[impl molten.fabric_simulation.stateful_storage]
-    pub(super) fn complete_storage_head(&mut self, operation_id: &str) -> Result<String, FabricPortError> {
+    pub(in super::super) fn complete_storage_head(&mut self, operation_id: &str) -> Result<String, FabricPortError> {
         let entry = self
             .storage
             .complete(operation_id, self.current_virtual_tick)
@@ -213,7 +213,7 @@ impl DeterministicPortRouter {
     }
 
     // r[impl molten.fabric_simulation.stateful_transport]
-    pub(super) fn deliver_transmission(&mut self, transmission_id: &str) -> Result<String, FabricPortError> {
+    pub(in super::super) fn deliver_transmission(&mut self, transmission_id: &str) -> Result<String, FabricPortError> {
         let transmission = self
             .transport
             .deliver(transmission_id, self.current_virtual_tick)
@@ -237,7 +237,7 @@ impl DeterministicPortRouter {
     }
 
     // r[impl molten.fabric_simulation.stateful_storage]
-    pub(super) fn apply_crash(
+    pub(in super::super) fn apply_crash(
         &mut self,
         fault: &SimulationFaultAction,
     ) -> Result<ReferenceCrashRecovery, FabricPortError> {

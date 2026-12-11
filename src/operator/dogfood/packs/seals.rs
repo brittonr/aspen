@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn install_job_execute_authority_context(
+pub(in super::super) fn install_job_execute_authority_context(
     registry: &Path,
     job_ref: &str,
     policy_refs: &[String],
@@ -41,19 +41,19 @@ pub(super) fn install_job_execute_authority_context(
 /// Octet source-gate consumer accepts. Nothing is installed into a registry as an Octet gate
 /// receipt.
 // r[impl molten.operator_dogfood_node_workflow.spec.unqualified_fixture_gate]
-pub(super) fn dogfood_fixture_gate() -> Result<crate::quality::UnqualifiedFixtureGate> {
+pub(in super::super) fn dogfood_fixture_gate() -> Result<crate::quality::UnqualifiedFixtureGate> {
     crate::quality::UnqualifiedFixtureGate::new(LOCAL_NODE_WORKFLOW_ID)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DogfoodRepro {
-    pub(super) report_ref: String,
-    pub(super) gate_ref: String,
-    pub(super) bundle_ref: String,
-    pub(super) verify_ref: String,
+pub(in super::super) struct DogfoodRepro {
+    pub(in super::super) report_ref: String,
+    pub(in super::super) gate_ref: String,
+    pub(in super::super) bundle_ref: String,
+    pub(in super::super) verify_ref: String,
 }
 
-pub(super) fn build_dogfood_repro() -> Result<DogfoodRepro> {
+pub(in super::super) fn build_dogfood_repro() -> Result<DogfoodRepro> {
     let suite = crate::codec::parse_text(DOGFOOD_HARNESS_SUITE)?;
     let run = crate::testbed::run_suite_value(&suite)?;
     let gate = crate::testbed::receipt_value(&crate::testbed::check_value(&run.report_value)?);
@@ -75,18 +75,18 @@ pub(super) fn build_dogfood_repro() -> Result<DogfoodRepro> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct DogfoodEvidenceImportInput<'a> {
-    pub(super) ledger_root: &'a Path,
-    pub(super) workflow_value: &'a IoValue,
-    pub(super) step_values: &'a [IoValue],
-    pub(super) checkpoint_values: &'a [IoValue],
-    pub(super) report_value: &'a IoValue,
-    pub(super) release_gate_value: Option<&'a IoValue>,
-    pub(super) replay_verify_value: &'a IoValue,
-    pub(super) replay_index_value: &'a IoValue,
+pub(in super::super) struct DogfoodEvidenceImportInput<'a> {
+    pub(in super::super) ledger_root: &'a Path,
+    pub(in super::super) workflow_value: &'a IoValue,
+    pub(in super::super) step_values: &'a [IoValue],
+    pub(in super::super) checkpoint_values: &'a [IoValue],
+    pub(in super::super) report_value: &'a IoValue,
+    pub(in super::super) release_gate_value: Option<&'a IoValue>,
+    pub(in super::super) replay_verify_value: &'a IoValue,
+    pub(in super::super) replay_index_value: &'a IoValue,
 }
 
-pub(super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInput<'_>) -> Result<Vec<String>> {
+pub(in super::super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInput<'_>) -> Result<Vec<String>> {
     let DogfoodEvidenceImportInput {
         ledger_root,
         workflow_value,
@@ -117,11 +117,11 @@ pub(super) fn import_dogfood_evidence(input: DogfoodEvidenceImportInput<'_>) -> 
     Ok(imports)
 }
 
-pub(super) fn service_lifecycle_pass(value: &IoValue) -> bool {
+pub(in super::super) fn service_lifecycle_pass(value: &IoValue) -> bool {
     crate::registry::parse_service_lifecycle_receipt(value).is_ok_and(|receipt| receipt.decision == "pass")
 }
 
-pub(super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {
+pub(in super::super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {
     if !path.exists() {
         return Ok(None);
     }
@@ -136,11 +136,11 @@ pub(super) fn dirty_state_reason(path: &Path) -> Result<Option<String>> {
     }
 }
 
-pub(super) fn dogfood_ref(label: &str) -> Result<String> {
+pub(in super::super) fn dogfood_ref(label: &str) -> Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("operator-dogfood-ref", vec![crate::codec::string(label)]))
 }
 
-pub(super) fn validate_workflow_id(value: &str) -> Result<()> {
+pub(in super::super) fn validate_workflow_id(value: &str) -> Result<()> {
     validate_non_empty(value, "operator workflow id")?;
     if !value.starts_with("dogfood:") {
         return Err(MoltenError::invalid_harness(format!("operator workflow id {value} must start with dogfood:")));
@@ -148,7 +148,7 @@ pub(super) fn validate_workflow_id(value: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_step_name(value: &str) -> Result<()> {
+pub(in super::super) fn validate_step_name(value: &str) -> Result<()> {
     validate_non_empty(value, "operator step name")?;
     if !value
         .chars()
@@ -159,21 +159,21 @@ pub(super) fn validate_step_name(value: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate_decision(value: &str) -> Result<()> {
+pub(in super::super) fn validate_decision(value: &str) -> Result<()> {
     match value {
         "pass" | "deny" | "diagnostic" => Ok(()),
         _ => Err(MoltenError::invalid_harness(format!("unsupported operator decision {value}"))),
     }
 }
 
-pub(super) fn validate_replay_status(value: &str) -> Result<()> {
+pub(in super::super) fn validate_replay_status(value: &str) -> Result<()> {
     match value {
         "deterministic" | "recorded" | "diagnostic" | "non-replayable" => Ok(()),
         _ => Err(MoltenError::invalid_harness(format!("unsupported operator replay status {value}"))),
     }
 }
 
-pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
     if value.trim().is_empty() {
         Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
     } else {
@@ -181,12 +181,12 @@ pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
     }
 }
 
-pub(super) fn validate_ref(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_ref(value: &str, field: &str) -> Result<()> {
     crate::codec::validate_content_ref(value)
         .map_err(|error| MoltenError::invalid_harness(format!("{field} must be a canonical content ref: {error}")))
 }
 
-pub(super) fn validate_optional_ref(value: Option<&str>, field: &str) -> Result<()> {
+pub(in super::super) fn validate_optional_ref(value: Option<&str>, field: &str) -> Result<()> {
     if let Some(value) = value {
         validate_ref(value, field)
     } else {
@@ -194,21 +194,21 @@ pub(super) fn validate_optional_ref(value: Option<&str>, field: &str) -> Result<
     }
 }
 
-pub(super) fn validate_refs(values: &[String], field: &str) -> Result<()> {
+pub(in super::super) fn validate_refs(values: &[String], field: &str) -> Result<()> {
     for value in values {
         validate_ref(value, field)?;
     }
     Ok(())
 }
 
-pub(super) fn require_non_empty_refs(values: &[String], field: &str) -> Result<()> {
+pub(in super::super) fn require_non_empty_refs(values: &[String], field: &str) -> Result<()> {
     if values.is_empty() {
         return Err(MoltenError::invalid_harness(format!("{field} must not be empty")));
     }
     validate_refs(values, field)
 }
 
-pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
+pub(in super::super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
     if count > maximum {
         Err(MoltenError::invalid_harness(format!("{label} count {count} exceeds {maximum}")))
     } else {
@@ -216,7 +216,7 @@ pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) ->
     }
 }
 
-pub(super) trait PushLimited<T> {
+pub(in super::super) trait PushLimited<T> {
     fn push_limited_value(&mut self, value: T, maximum: usize, label: &str) -> Result<()>;
 }
 
@@ -228,26 +228,26 @@ impl<T> PushLimited<T> for Vec<T> {
     }
 }
 
-pub(super) fn status(value: bool) -> &'static str {
+pub(in super::super) fn status(value: bool) -> &'static str {
     if value { "pass" } else { "fail" }
 }
 
-pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
+pub(in super::super) fn refs_sequence(refs: &[String]) -> IoValue {
     crate::codec::sequence(refs.iter().map(crate::codec::string).collect())
 }
 
-pub(super) fn strings_sequence(values: &[String]) -> IoValue {
+pub(in super::super) fn strings_sequence(values: &[String]) -> IoValue {
     crate::codec::sequence(values.iter().map(crate::codec::string).collect())
 }
 
-pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
+pub(in super::super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     value.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |value| crate::codec::record("some", vec![crate::codec::string(value)]),
     )
 }
 
-pub(super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
+pub(in super::super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
     crate::codec::record("checks", vec![crate::codec::sequence(
         checks
             .iter()
@@ -258,7 +258,7 @@ pub(super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
     )])
 }
 
-pub(super) fn step_receipts_sequence(receipts: &[(String, String)]) -> IoValue {
+pub(in super::super) fn step_receipts_sequence(receipts: &[(String, String)]) -> IoValue {
     crate::codec::sequence(
         receipts
             .iter()
@@ -269,7 +269,7 @@ pub(super) fn step_receipts_sequence(receipts: &[(String, String)]) -> IoValue {
     )
 }
 
-pub(super) fn file_refs_sequence(refs: &[(String, String)]) -> IoValue {
+pub(in super::super) fn file_refs_sequence(refs: &[(String, String)]) -> IoValue {
     crate::codec::sequence(
         refs.iter()
             .map(|(name, reference)| {

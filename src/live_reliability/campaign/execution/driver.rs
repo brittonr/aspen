@@ -3,7 +3,7 @@
 //! check before teardown. The result is the retained campaign `molten reliability intake` reads;
 //! anything short of bounded-live evidence is stated in `issues`, never hidden.
 
-const NS_PER_MS: u64 = super::effects::NS_PER_MS;
+const NS_PER_MS: u64 = super::super::effects::NS_PER_MS;
 
 /// One finished workload campaign.
 pub struct Outcome {
@@ -24,30 +24,30 @@ impl Outcome {
 }
 
 struct Run<'s, 'a> {
-    session: &'s super::effects::Session<'a>,
-    recorder: super::recorder::History,
+    session: &'s super::super::effects::Session<'a>,
+    recorder: super::super::recorder::History,
     issues: Vec<String>,
     violations: Vec<String>,
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn workload(session: &super::effects::Session<'_>) -> Result<Outcome, super::Denial> {
+pub fn workload(session: &super::super::effects::Session<'_>) -> Result<Outcome, super::super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::Workload { fault } = &admitted.config.scenario else {
-        return Err(super::Denial::new("scenario-is-not-a-workload"));
+    let super::super::config::Scenario::Workload { fault } = &admitted.config.scenario else {
+        return Err(super::super::Denial::new("scenario-is-not-a-workload"));
     };
     let plan = crate::live_reliability::generator::generate(&admitted.profile)
-        .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
+        .map_err(|issue| super::super::Denial::new(format!("plan:{}", issue.as_str())))?;
     crate::live_reliability::fault::admit_plan(&fault.fault, &plan).map_err(|issue| {
         let writes = crate::live_reliability::fault::catch_up_writes(&plan);
-        super::Denial::new(format!("fault:{}:{writes}", issue.as_str()))
+        super::super::Denial::new(format!("fault:{}:{writes}", issue.as_str()))
     })?;
-    let selected = super::faults::select(admitted, &fault.fault)?;
-    let statics = super::retained::statics(admitted, &plan, selected.as_ref())?;
-    super::verify::preflight(session)?;
+    let selected = super::super::faults::select(admitted, &fault.fault)?;
+    let statics = super::super::retained::statics(admitted, &plan, selected.as_ref())?;
+    super::super::verify::preflight(session)?;
     let mut run = Run {
         session,
-        recorder: super::recorder::History::new(statics.source_ref.clone()),
+        recorder: super::super::recorder::History::new(statics.source_ref.clone()),
         issues: Vec::new(),
         violations: Vec::new(),
     };
@@ -80,14 +80,14 @@ impl Run<'_, '_> {
         &mut self,
         plan: &crate::live_reliability::generator::OperationPlan,
         fault: &crate::live_reliability::fault::Profile,
-        selected: Option<&super::faults::Selected>,
-    ) -> Result<(Effects, close::Closed), super::Denial> {
+        selected: Option<&super::super::faults::Selected>,
+    ) -> Result<(Effects, close::Closed), super::super::Denial> {
         let profile = self.session.admitted.profile.profile();
         let control = usize::try_from(profile.control_operations)
-            .map_err(|_| super::Denial::new("control-operations-out-of-range"))?;
+            .map_err(|_| super::super::Denial::new("control-operations-out-of-range"))?;
         let finals = plan.operations.len() - profile.endpoints.len();
         self.lifecycle("setup");
-        let setup = super::retained::admissions(self.session, &self.session.config().hosts);
+        let setup = super::super::retained::admissions(self.session, &self.session.config().hosts);
         self.lifecycle("control");
         self.segment(plan, 0..control)?;
         let mut effects = Effects::new();
@@ -100,14 +100,14 @@ impl Run<'_, '_> {
         let is_ready = self.stabilize(fault);
         self.lifecycle("final-observation");
         self.final_reads(plan, finals)?;
-        let admissions = super::retained::readmitted(self.session, &setup, selected);
-        let readiness = super::retained::readiness(self.session, &setup, &admissions);
+        let admissions = super::super::retained::readmitted(self.session, &setup, selected);
+        let readiness = super::super::retained::readiness(self.session, &setup, &admissions);
         self.require(readiness.len() == self.session.config().hosts.len(), "readiness-incomplete");
         let is_residual_free = self.session.is_residual_free();
         self.require(is_residual_free, "residual-fault-table");
         self.lifecycle("teardown");
-        let effect_ref = effects.values().next().map(|record| super::digest(record));
-        let recorder = std::mem::replace(&mut self.recorder, super::recorder::History::new(String::new()));
+        let effect_ref = effects.values().next().map(|record| super::super::digest(record));
+        let recorder = std::mem::replace(&mut self.recorder, super::super::recorder::History::new(String::new()));
         let document = recorder.document(&self.session.admitted.profile, effect_ref.as_deref());
         let closed = self.close(plan, &document, readiness, (is_residual_free, is_ready))?;
         Ok((effects, closed))
@@ -127,11 +127,11 @@ impl Run<'_, '_> {
         &mut self,
         plan: &crate::live_reliability::generator::OperationPlan,
         range: core::ops::Range<usize>,
-    ) -> Result<(), super::Denial> {
+    ) -> Result<(), super::super::Denial> {
         let concurrency = usize::try_from(self.session.config().profile.concurrency)
-            .map_err(|_| super::Denial::new("concurrency-out-of-range"))?;
-        for operations in super::workload::waves(plan, range, concurrency) {
-            self.record(super::workload::wave(
+            .map_err(|_| super::super::Denial::new("concurrency-out-of-range"))?;
+        for operations in super::super::workload::waves(plan, range, concurrency) {
+            self.record(super::super::workload::wave(
                 self.session,
                 operations,
                 crate::live_reliability::protocol::Phase::Invoke,
@@ -140,7 +140,7 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    fn record(&mut self, wave: super::workload::Wave) -> Result<(), super::Denial> {
+    fn record(&mut self, wave: super::super::workload::Wave) -> Result<(), super::super::Denial> {
         self.violations.extend(wave.violations);
         self.recorder.wave(&self.session.admitted.profile, &wave.attempts)
     }
@@ -151,32 +151,33 @@ impl Run<'_, '_> {
         plan: &crate::live_reliability::generator::OperationPlan,
         range: core::ops::Range<usize>,
         profile: &crate::live_reliability::fault::Profile,
-        selected: &super::faults::Selected,
-    ) -> Result<Vec<u8>, super::Denial> {
+        selected: &super::super::faults::Selected,
+    ) -> Result<Vec<u8>, super::super::Denial> {
         self.lifecycle("fault");
         self.recorder.fault(selected.id, "selected", self.session.now_ns());
-        let (mut states, is_applied) = super::faults::apply(self.session, selected);
+        let (mut states, is_applied) = super::super::faults::apply(self.session, selected);
         let applied_ns = self.session.now_ns();
         self.recorder.fault(selected.id, "applied", applied_ns);
         let mut is_observed = selected.is_observed_at_apply()
-            && super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
+            && super::super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
         if is_observed {
             self.recorder.fault(selected.id, "observed", self.session.now_ns());
         }
         self.segment(plan, range)?;
         self.session.hold_until(applied_ns, selected.hold_ms);
         if !selected.is_observed_at_apply() {
-            is_observed = super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
+            is_observed = super::super::faults::observe(self.session, selected, &mut states, profile.heal_deadline_ms);
             if is_observed {
                 self.recorder.fault(selected.id, "observed", self.session.now_ns());
             }
         }
-        let is_healed = super::faults::heal(self.session, selected, &mut states);
+        let is_healed = super::super::faults::heal(self.session, selected, &mut states);
         self.lifecycle("heal");
-        let is_recovered = super::faults::recover(self.session, selected, &mut states, profile.recovery_deadline_ms);
+        let is_recovered =
+            super::super::faults::recover(self.session, selected, &mut states, profile.recovery_deadline_ms);
         self.lifecycle("recovery");
         // A disk loss is applied only once its member reported the rebuild it caused.
-        let is_applied = is_applied && super::faults::has_entered_rebuild(selected, &states);
+        let is_applied = is_applied && super::super::faults::has_entered_rebuild(selected, &states);
         for (holds, issue) in [
             (is_applied, "fault-not-applied"),
             (is_observed, "fault-not-observed"),
@@ -186,8 +187,8 @@ impl Run<'_, '_> {
         }
         self.require(is_recovered, "fault-not-recovered");
         let stages = [is_applied, is_observed, is_healed && is_recovered];
-        let record = super::faults::effect_record(self.session, selected, &states, stages);
-        serde_json::to_vec_pretty(&record).map_err(|error| super::Denial::new(format!("encoding:{error}")))
+        let record = super::super::faults::effect_record(self.session, selected, &states, stages);
+        serde_json::to_vec_pretty(&record).map_err(|error| super::super::Denial::new(format!("encoding:{error}")))
     }
 
     /// Consecutive probe rounds in which every endpoint reports one Raft term and one known cohort
@@ -198,13 +199,13 @@ impl Run<'_, '_> {
     fn stabilize(&mut self, fault: &crate::live_reliability::fault::Profile) -> bool {
         let session = self.session;
         let recovery = &session.config().profile.recovery;
-        let window_ns = super::verify::stable_window_ms(fault).saturating_mul(NS_PER_MS);
+        let window_ns = super::super::verify::stable_window_ms(fault).saturating_mul(NS_PER_MS);
         let start = session.now_ns();
         let mut streak = None;
         while session.now_ns().saturating_sub(start) <= recovery.timeout_ms.saturating_mul(NS_PER_MS) {
-            let agreed = super::verify::agreement(session);
+            let agreed = super::super::verify::agreement(session);
             let at = session.now_ns();
-            streak = agreed.map(|agreed| super::verify::Streak::extend(streak.take(), agreed, at));
+            streak = agreed.map(|agreed| super::super::verify::Streak::extend(streak.take(), agreed, at));
             if let Some(streak) = &streak {
                 self.recorder.lifecycle("stable-membership", at);
                 if streak.is_ready(recovery.stable_membership_observations, window_ns, at) {
@@ -224,9 +225,9 @@ impl Run<'_, '_> {
         &mut self,
         plan: &crate::live_reliability::generator::OperationPlan,
         start: usize,
-    ) -> Result<(), super::Denial> {
+    ) -> Result<(), super::super::Denial> {
         for operation in &plan.operations[start..] {
-            let wave = super::workload::wave(
+            let wave = super::super::workload::wave(
                 self.session,
                 std::slice::from_ref(operation),
                 crate::live_reliability::protocol::Phase::FinalRead,
@@ -241,5 +242,4 @@ impl Run<'_, '_> {
     }
 }
 
-#[path = "driverclose.rs"]
 mod close;

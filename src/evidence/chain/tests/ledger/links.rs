@@ -1,10 +1,10 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
+pub(in super::super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
     crate::codec::canonical_bytes(value)
 }
 
-pub(super) fn parse_text(source: &str) -> Result<IoValue> {
+pub(in super::super) fn parse_text(source: &str) -> Result<IoValue> {
     crate::codec::parse_text(source)
 }
 

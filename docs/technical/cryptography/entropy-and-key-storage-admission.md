@@ -16,7 +16,7 @@ The checked [production template](../../fabric-cryptographic-identity/profile-te
 
 A missing file is generated only when the caller explicitly permits first-boot generation. With that permission disabled, the adapter returns an error rather than inventing a replacement identity. A nonregular leaf is rejected. A regular file must have restricted permissions before bounded reading and record decoding. These decisions preserve the distinction between intentional enrollment and recovery from unexpected key loss: treating every missing key as first boot would change public identity while hiding the operational failure.
 
-The generated binary record contains the `MCKEY001` schema marker, a big-endian generation, and 32 secret bytes. The writer requests mode `0600`. Decoding requires the exact record length and schema and a positive generation; it is not generic deserialization of a debug or JSON object. See the [record layout](../../../src/fabric_crypto_identity/file/adapter/types.rs), [encoding](../../../src/fabric_crypto_identity/file/adapter/records.rs), and [decoding guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs).
+The generated binary record contains the `MCKEY001` schema marker, a big-endian generation, and 32 secret bytes. The writer requests mode `0600`. Decoding requires the exact record length and schema and a positive generation; it is not generic deserialization of a debug or JSON object. See the [record layout](../../../src/fabric_crypto_identity/file/adapter/types.rs), [encoding](../../../src/fabric_crypto_identity/file/adapter/records.rs), and [decoding guards](../../../src/fabric_crypto_identity/file/adapter/checks.rs).
 
 ## Permission observations have a scope
 
@@ -47,5 +47,5 @@ This boundary does not guarantee backend availability, secure erasure, host comp
 - [Production profile template](../../fabric-cryptographic-identity/profile-template.ncl)
 - [Pure generation admission](../../../crates/molten-core/src/fabric_crypto_identity/admission.rs)
 - [Capability-file resolution and generation](../../../src/fabric_crypto_identity/file/adapter/signing.rs)
-- [Permission and record guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs)
+- [Permission and record guards](../../../src/fabric_crypto_identity/file/adapter/checks.rs)
 - [Canonical public status](../../../src/fabric_crypto_identity/canonical/status.rs)

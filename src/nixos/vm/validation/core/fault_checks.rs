@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn receipt_diagnostics(
+pub(in super::super) fn receipt_diagnostics(
     receipts: &[ParsedFaultReceipt],
     descriptors: &FaultDescriptors<'_>,
     topology: &ParsedTopology,
@@ -62,7 +62,7 @@ pub(super) fn receipt_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn validate_fault_expected_outcome(
+pub(in super::super) fn validate_fault_expected_outcome(
     receipt: &ParsedFaultReceipt,
     descriptors: &FaultDescriptors<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,

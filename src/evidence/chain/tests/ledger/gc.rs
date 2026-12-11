@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn chain_append_replay_existing_current_head_is_idempotent() {

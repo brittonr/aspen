@@ -24,7 +24,7 @@ pub struct Selected {
     pub label: &'static str,
     pub hold_ms: u64,
     /// Affected members; for a partition, every member.
-    pub targets: Vec<super::config::Host>,
+    pub targets: Vec<super::super::config::Host>,
     /// Partition sides as node ids.
     pub sides: Option<(Vec<String>, Vec<String>)>,
 }
@@ -76,13 +76,15 @@ pub struct NodeState {
 
 /// The selected fault, or `None` for a no-fault campaign.
 pub fn select(
-    admitted: &super::config::Admitted,
+    admitted: &super::super::config::Admitted,
     mechanism: &crate::live_reliability::fault::Mechanism,
-) -> Result<Option<Selected>, super::Denial> {
-    let hosts = |endpoints: &[String]| -> Result<Vec<super::config::Host>, super::Denial> {
+) -> Result<Option<Selected>, super::super::Denial> {
+    let hosts = |endpoints: &[String]| -> Result<Vec<super::super::config::Host>, super::super::Denial> {
         endpoints
             .iter()
-            .map(|endpoint| admitted.serving(endpoint).cloned().ok_or_else(|| super::Denial::new("fault-endpoint")))
+            .map(|endpoint| {
+                admitted.serving(endpoint).cloned().ok_or_else(|| super::super::Denial::new("fault-endpoint"))
+            })
             .collect()
     };
     let crash = |id, class, capability, label, hold_ms, targets| Selected {
@@ -127,7 +129,8 @@ pub fn select(
             duration_ms,
         } => {
             let (left, right) = (hosts(left)?, hosts(right)?);
-            let nodes = |side: &[super::config::Host]| side.iter().map(|host| host.node.clone()).collect::<Vec<_>>();
+            let nodes =
+                |side: &[super::super::config::Host]| side.iter().map(|host| host.node.clone()).collect::<Vec<_>>();
             Selected {
                 id: "temporary-partition",
                 class: "network_partition",
@@ -142,7 +145,7 @@ pub fn select(
 }
 
 /// Applies the fault to every target; returns their states and whether every action succeeded.
-pub fn apply(session: &super::effects::Session<'_>, selected: &Selected) -> (Vec<NodeState>, bool) {
+pub fn apply(session: &super::super::effects::Session<'_>, selected: &Selected) -> (Vec<NodeState>, bool) {
     let mut is_applied = true;
     let states = selected
         .targets
@@ -152,26 +155,26 @@ pub fn apply(session: &super::effects::Session<'_>, selected: &Selected) -> (Vec
             if selected.class == "network_partition" {
                 state.drop_addresses = opposite(selected, host);
                 let drops = state.drop_addresses.clone();
-                is_applied &= session.run(host, &super::actions::Action::PartitionApply { drops }).is_success();
+                is_applied &= session.run(host, &super::super::actions::Action::PartitionApply { drops }).is_success();
                 return state;
             }
-            state.before_pid = session.run(host, &super::actions::Action::MainPid).text().parse().ok();
+            state.before_pid = session.run(host, &super::super::actions::Action::MainPid).text().parse().ok();
             if selected.is_boot_cycle() {
                 state.before_boot_id = boot_id(session, host);
             }
             is_applied &= match selected.class {
                 "vm_reboot" => {
-                    let reboot = session.run(host, &super::actions::Action::Reboot);
+                    let reboot = session.run(host, &super::super::actions::Action::Reboot);
                     reboot.is_success() || reboot.exit == SSH_DISCONNECTED
                 }
-                "vm_power_loss" => session.run(host, &super::actions::Action::VmKill).is_success(),
+                "vm_power_loss" => session.run(host, &super::super::actions::Action::VmKill).is_success(),
                 "disk_loss" => {
                     let wipe = diskloss::lose(session, host, state.before_pid);
                     let has_lost_state = wipe.has_lost_state();
                     state.wipe = Some(wipe);
                     has_lost_state
                 }
-                _ => session.run(host, &super::actions::Action::KillStop).is_success(),
+                _ => session.run(host, &super::super::actions::Action::KillStop).is_success(),
             };
             state
         })
@@ -187,7 +190,7 @@ pub fn has_entered_rebuild(selected: &Selected, states: &[NodeState]) -> bool {
 }
 
 /// Peer addresses on the other side of a partition from `host`.
-fn opposite(selected: &Selected, host: &super::config::Host) -> Vec<String> {
+fn opposite(selected: &Selected, host: &super::super::config::Host) -> Vec<String> {
     let Some((left, _)) = &selected.sides else {
         return Vec::new();
     };
@@ -203,18 +206,16 @@ fn opposite(selected: &Selected, host: &super::config::Host) -> Vec<String> {
 /// `ssh` exits 255 when the connection drops, as it does under `systemctl reboot`.
 pub const SSH_DISCONNECTED: i32 = 255;
 
-pub fn boot_id(session: &super::effects::Session<'_>, host: &super::config::Host) -> Option<String> {
-    let output = session.run(host, &super::actions::Action::BootId);
+pub fn boot_id(session: &super::super::effects::Session<'_>, host: &super::super::config::Host) -> Option<String> {
+    let output = session.run(host, &super::super::actions::Action::BootId);
     let id = output.text();
     (output.is_success() && !id.is_empty()).then(|| id.to_owned())
 }
 
-#[path = "diskloss.rs"]
 pub mod diskloss;
 
 pub use diskloss::raft_namespace;
 
-#[path = "faultphases.rs"]
 mod phases;
 
 pub use phases::effect_record;

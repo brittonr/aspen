@@ -14,7 +14,7 @@
 type KernelResult<T> = molten_job_dag_core::denial::Result<T>;
 
 /// The Trellis binding of [`molten_job_dag_core::ordering::DependencyOracle`].
-pub(super) struct Trellis;
+pub(in super::super) struct Trellis;
 
 fn host_edges(edges: &[(u64, u64)]) -> Option<Vec<(usize, usize)>> {
     edges
@@ -58,35 +58,35 @@ impl molten_job_dag_core::ordering::DependencyOracle for Trellis {
 }
 
 /// The shell registry binding of [`molten_job_dag_core::graph::SequenceAdmission`].
-pub(super) struct SelectedRegistry;
+pub(in super::super) struct SelectedRegistry;
 
-fn shell_node(node: &molten_job_dag_core::graph::JobNode) -> super::Result<super::JobNode> {
-    node.clone().map_values(&mut |config| super::convert::shell(config))
+fn shell_node(node: &molten_job_dag_core::graph::JobNode) -> super::super::Result<super::super::JobNode> {
+    node.clone().map_values(&mut |config| super::super::convert::shell(config))
 }
 
-fn admit_selected(input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> super::Result<()> {
-    let nodes = input.nodes.iter().map(shell_node).collect::<super::Result<Vec<_>>>()?;
-    super::validate_selected_graph(&nodes, input.edges, input.output_roots)?;
-    let nodes_field = super::convert::shell(input.nodes_field.clone())?;
-    super::validate_selected_port_metadata(&nodes_field)
+fn admit_selected(input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> super::super::Result<()> {
+    let nodes = input.nodes.iter().map(shell_node).collect::<super::super::Result<Vec<_>>>()?;
+    super::super::validate_selected_graph(&nodes, input.edges, input.output_roots)?;
+    let nodes_field = super::super::convert::shell(input.nodes_field.clone())?;
+    super::super::validate_selected_port_metadata(&nodes_field)
 }
 
 impl molten_job_dag_core::graph::SequenceAdmission for SelectedRegistry {
     fn admit(&self, input: molten_job_dag_core::graph::SequenceAdmissionInput<'_>) -> KernelResult<()> {
-        admit_selected(input).map_err(super::convert::refusal)
+        admit_selected(input).map_err(super::super::convert::refusal)
     }
 }
 
 /// The `IOValue` binding of [`molten_job_dag_core::graph::AmbientTokenOrder`].
-pub(super) struct ValueOrder;
+pub(in super::super) struct ValueOrder;
 
-fn first_ambient_token(value: &molten_preserves_core::model::PackedValue) -> super::Result<Option<String>> {
-    let value = super::convert::shell(value.clone())?;
+fn first_ambient_token(value: &molten_preserves_core::model::PackedValue) -> super::super::Result<Option<String>> {
+    let value = super::super::convert::shell(value.clone())?;
     Ok(crate::codec::find_ambient_job_token(&value)?.map(|marker| marker.token))
 }
 
 impl molten_job_dag_core::graph::AmbientTokenOrder for ValueOrder {
     fn first_ambient_token(&self, value: &molten_preserves_core::model::PackedValue) -> KernelResult<Option<String>> {
-        first_ambient_token(value).map_err(super::convert::refusal)
+        first_ambient_token(value).map_err(super::super::convert::refusal)
     }
 }

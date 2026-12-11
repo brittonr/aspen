@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn read_receipt_with_root(root: &CapabilityArtifactRoot, receipt_ref: &str) -> Result<ArtifactReceipt> {
     validate_ref(receipt_ref, "artifact receipt ref")?;
@@ -50,7 +50,7 @@ pub fn parse_artifact_receipt(value: &IoValue) -> Result<ArtifactReceipt> {
     })
 }
 
-pub(super) fn store_artifact_in_tx(
+pub(in super::super) fn store_artifact_in_tx(
     write_txn: &redb::WriteTransaction,
     artifact: &ArtifactRecord,
     payload_bytes: &[u8],
@@ -67,7 +67,10 @@ pub(super) fn store_artifact_in_tx(
     store_derived_indexes_in_tx(write_txn, artifact)
 }
 
-pub(super) fn store_derived_indexes_in_tx(write_txn: &redb::WriteTransaction, artifact: &ArtifactRecord) -> Result<()> {
+pub(in super::super) fn store_derived_indexes_in_tx(
+    write_txn: &redb::WriteTransaction,
+    artifact: &ArtifactRecord,
+) -> Result<()> {
     {
         let deps_value = refs_value(&artifact.dependency_refs);
         let mut deps = write_txn.open_table(INDEX_DEPS).map_err(index_error)?;
@@ -113,7 +116,7 @@ pub(super) fn store_derived_indexes_in_tx(write_txn: &redb::WriteTransaction, ar
     Ok(())
 }
 
-pub(super) fn insert_str_index(
+pub(in super::super) fn insert_str_index(
     write_txn: &redb::WriteTransaction,
     table_definition: TableDef<&str, &str>,
     index_name: &str,
@@ -130,7 +133,10 @@ pub(super) fn insert_str_index(
     Ok(())
 }
 
-pub(super) fn missing_dependencies(root: &CapabilityArtifactRoot, dependency_refs: &[String]) -> Result<Vec<String>> {
+pub(in super::super) fn missing_dependencies(
+    root: &CapabilityArtifactRoot,
+    dependency_refs: &[String],
+) -> Result<Vec<String>> {
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let artifacts = read_txn.open_table(INDEX_ARTIFACTS).map_err(index_error)?;
@@ -143,7 +149,7 @@ pub(super) fn missing_dependencies(root: &CapabilityArtifactRoot, dependency_ref
     Ok(missing)
 }
 
-pub(super) fn compute_closure_refs(
+pub(in super::super) fn compute_closure_refs(
     root: &CapabilityArtifactRoot,
     roots: &[String],
 ) -> Result<(Vec<String>, Vec<String>)> {
@@ -184,26 +190,26 @@ pub(super) fn compute_closure_refs(
     Ok((closure.into_iter().collect(), missing.into_iter().collect()))
 }
 
-pub(super) struct ArtifactReceiptValueInput<'a> {
-    pub(super) operation: &'a str,
-    pub(super) decision: &'a str,
-    pub(super) subject_ref: &'a str,
-    pub(super) name: Option<&'a str>,
-    pub(super) refs: &'a [String],
-    pub(super) diagnostics: &'a [String],
-    pub(super) checks: &'a [(&'a str, &'a str)],
+pub(in super::super) struct ArtifactReceiptValueInput<'a> {
+    pub(in super::super) operation: &'a str,
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) subject_ref: &'a str,
+    pub(in super::super) name: Option<&'a str>,
+    pub(in super::super) refs: &'a [String],
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) checks: &'a [(&'a str, &'a str)],
 }
 
-pub(super) struct NamePointerValueInput<'a> {
-    pub(super) pointer_kind: &'a str,
-    pub(super) name: &'a str,
-    pub(super) artifact_ref: &'a str,
-    pub(super) previous_ref: Option<&'a str>,
-    pub(super) policy_refs: &'a [String],
-    pub(super) receipt_ref: &'a str,
+pub(in super::super) struct NamePointerValueInput<'a> {
+    pub(in super::super) pointer_kind: &'a str,
+    pub(in super::super) name: &'a str,
+    pub(in super::super) artifact_ref: &'a str,
+    pub(in super::super) previous_ref: Option<&'a str>,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) receipt_ref: &'a str,
 }
 
-pub(super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> Result<IoValue> {
+pub(in super::super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> Result<IoValue> {
     validate_non_empty(input.operation, "artifact receipt operation")?;
     if !matches!(input.decision, "pass" | "deny") {
         return Err(MoltenError::invalid_harness(format!("unsupported artifact receipt decision {}", input.decision)));
@@ -222,20 +228,20 @@ pub(super) fn artifact_receipt_value(input: &ArtifactReceiptValueInput<'_>) -> R
     ]))
 }
 
-pub(super) struct NormalizedDependencyEdges {
-    pub(super) edges: Vec<ArtifactDependencyEdge>,
-    pub(super) duplicate_refs: Vec<String>,
+pub(in super::super) struct NormalizedDependencyEdges {
+    pub(in super::super) edges: Vec<ArtifactDependencyEdge>,
+    pub(in super::super) duplicate_refs: Vec<String>,
 }
 
-pub(super) struct DependencyTargetInput<'a> {
-    pub(super) target_ref: &'a str,
-    pub(super) target_kind: &'a str,
-    pub(super) relation: &'a str,
-    pub(super) required: bool,
-    pub(super) evidence_refs: &'a [String],
+pub(in super::super) struct DependencyTargetInput<'a> {
+    pub(in super::super) target_ref: &'a str,
+    pub(in super::super) target_kind: &'a str,
+    pub(in super::super) relation: &'a str,
+    pub(in super::super) required: bool,
+    pub(in super::super) evidence_refs: &'a [String],
 }
 
-pub(super) fn push_dependency_edge(
+pub(in super::super) fn push_dependency_edge(
     edges: &mut impl crate::bounded::VecSink<ArtifactDependencyEdge>,
     artifact: &ArtifactRecord,
     input: DependencyTargetInput<'_>,
@@ -259,7 +265,7 @@ pub(super) fn push_dependency_edge(
     push_bounded(edges, edge, MAX_ARTIFACT_RECORDS, "artifact dependency edges")
 }
 
-pub(super) fn dependency_edge(input: DependencyEdgeInput<'_>) -> Result<ArtifactDependencyEdge> {
+pub(in super::super) fn dependency_edge(input: DependencyEdgeInput<'_>) -> Result<ArtifactDependencyEdge> {
     let DependencyEdgeInput {
         source_ref,
         target_ref,
@@ -285,12 +291,12 @@ pub(super) fn dependency_edge(input: DependencyEdgeInput<'_>) -> Result<Artifact
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct DependencyEdgeInput<'a> {
-    pub(super) source_ref: &'a str,
-    pub(super) target_ref: &'a str,
-    pub(super) target_kind: &'a str,
-    pub(super) relation: &'a str,
-    pub(super) required: bool,
-    pub(super) scope: &'a str,
-    pub(super) evidence_refs: &'a [String],
+pub(in super::super) struct DependencyEdgeInput<'a> {
+    pub(in super::super) source_ref: &'a str,
+    pub(in super::super) target_ref: &'a str,
+    pub(in super::super) target_kind: &'a str,
+    pub(in super::super) relation: &'a str,
+    pub(in super::super) required: bool,
+    pub(in super::super) scope: &'a str,
+    pub(in super::super) evidence_refs: &'a [String],
 }

@@ -2,9 +2,9 @@
 //! three- and five-replica service profiles bound to the live Raft group they run beside, and
 //! service admission against that group.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
+use super::super::cluster::Cluster;
+use super::super::cluster::Recording;
+use super::super::cluster::Storage;
 
 type Descriptor = molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor;
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
@@ -15,15 +15,19 @@ type State = crate::fabric_consistency::raft::ReplicaState;
 type Mode = crate::fabric_consistency::fastpath::SelectionMode;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
-pub(super) type Ports =
-    crate::fabric_consistency::fastpath::shell::FastPathPorts<Recording, super::FixedRoute, super::Fifo>;
-pub(super) type Supervisor<F> =
-    crate::fabric_consistency::fastpath::shell::FastPathSupervisor<Recording, super::FixedRoute, super::Fifo, F>;
+pub(in super::super) type Ports =
+    crate::fabric_consistency::fastpath::shell::FastPathPorts<Recording, super::super::FixedRoute, super::super::Fifo>;
+pub(in super::super) type Supervisor<F> = crate::fabric_consistency::fastpath::shell::FastPathSupervisor<
+    Recording,
+    super::super::FixedRoute,
+    super::super::Fifo,
+    F,
+>;
 
-pub(super) const BACKOFF: std::time::Duration = std::time::Duration::from_millis(100);
-pub(super) const RESTART_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
-pub(super) const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
-pub(super) const MAX_RESTARTS: u32 = 2;
+pub(in super::super) const BACKOFF: std::time::Duration = std::time::Duration::from_millis(100);
+pub(in super::super) const RESTART_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
+pub(in super::super) const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
+pub(in super::super) const MAX_RESTARTS: u32 = 2;
 const MAX_BACKOFF: std::time::Duration = std::time::Duration::from_millis(400);
 const MAX_TICKS: usize = 16;
 
@@ -33,15 +37,15 @@ thread_local! {
 }
 
 /// This test thread's scripted time port: it moves only when the test advances it.
-pub(super) fn scripted_clock() -> std::time::Instant {
+pub(in super::super) fn scripted_clock() -> std::time::Instant {
     ORIGIN.with(|origin| *origin) + ELAPSED.with(std::cell::Cell::get)
 }
 
-pub(super) fn advance(by: std::time::Duration) {
+pub(in super::super) fn advance(by: std::time::Duration) {
     ELAPSED.with(|elapsed| elapsed.set(elapsed.get() + by));
 }
 
-pub(super) fn policy() -> crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
+pub(in super::super) fn policy() -> crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
     crate::fabric_consistency::fastpath::shell::SupervisionPolicy {
         max_restarts: MAX_RESTARTS,
         restart_window: RESTART_WINDOW,
@@ -54,13 +58,13 @@ pub(super) fn policy() -> crate::fabric_consistency::fastpath::shell::Supervisio
 
 /// The static voter count of a service profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Size {
+pub(in super::super) enum Size {
     Three,
     Five,
 }
 
 impl Size {
-    pub(super) fn group(self) -> Group {
+    pub(in super::super) fn group(self) -> Group {
         match self {
             Self::Three => crate::fabric_consistency::raft::tests::active_group(),
             Self::Five => crate::fabric_consistency::raft::tests::five_voter_group(),
@@ -68,8 +72,8 @@ impl Size {
     }
 
     /// The started state of the group's node A.
-    pub(super) fn state(self) -> State {
-        crate::fabric_consistency::raft::tests::started_state(&self.group(), super::cluster::LEADER)
+    pub(in super::super) fn state(self) -> State {
+        crate::fabric_consistency::raft::tests::started_state(&self.group(), super::super::cluster::LEADER)
     }
 
     fn model_profile(self) -> &'static str {
@@ -82,18 +86,18 @@ impl Size {
 
 /// The experimental descriptor of a `size` service over its group's live Raft engine, voters,
 /// and placement, with the shell tests' conflict contract.
-pub(super) fn descriptor(size: Size, selection: Mode, environment: &str) -> Descriptor {
+pub(in super::super) fn descriptor(size: Size, selection: Mode, environment: &str) -> Descriptor {
     let state = size.state();
     let voters = state.membership.voter_count().expect("an admitted static voter count");
     let decision = crate::fabric_consistency::raft::production_admission_decision_for(voters).expect("decision");
     let implementation = crate::fabric_consistency::raft::voter_count_implementation_profile(voters).to_owned();
     let replicas: std::collections::BTreeSet<String> = state.membership.voters.iter().cloned().collect();
-    let mut descriptor = super::super::fixtures::descriptor(&decision.descriptor_ref, selection);
+    let mut descriptor = super::super::super::fixtures::descriptor(&decision.descriptor_ref, selection);
     descriptor.base.implementation_profile.clone_from(&implementation);
     descriptor.fallback = molten_fastpath_core::acceleration::blueprint::FallbackPolicy::OriginalPath {
         base_implementation_profile: implementation,
     };
-    descriptor.conflict_contract = super::contract();
+    descriptor.conflict_contract = super::super::contract();
     descriptor.environment.environment_ref = environment.to_owned();
     descriptor.evidence.model_profile = size.model_profile().to_owned();
     descriptor.resources.max_fanout_per_attempt = u32::try_from(replicas.len()).expect("voter count");
@@ -105,7 +109,7 @@ pub(super) fn descriptor(size: Size, selection: Mode, environment: &str) -> Desc
 }
 
 /// The service profile of `descriptor`, declaring the replica that runs `state`.
-pub(super) fn service_profile(descriptor: &Descriptor, state: &State) -> Service {
+pub(in super::super) fn service_profile(descriptor: &Descriptor, state: &State) -> Service {
     Service {
         schema: molten_fastpath_core::acceleration::compose::berth::SERVICE_PROFILE_SCHEMA.to_owned(),
         profile_id: format!("molten-kv-fastpath-{}-replica-service-v1", state.membership.voters.len()),
@@ -121,12 +125,12 @@ pub(super) fn service_profile(descriptor: &Descriptor, state: &State) -> Service
 }
 
 /// The binding of the replica that runs `state`, as the shell reads it.
-pub(super) fn running(descriptor: &Descriptor, state: &State) -> Binding {
+pub(in super::super) fn running(descriptor: &Descriptor, state: &State) -> Binding {
     crate::fabric_consistency::fastpath::shell::replica_binding(descriptor, state)
 }
 
 /// Service admission of `profile` over `descriptor` against the replica that runs `state`.
-pub(super) fn admit(profile: &Service, descriptor: &Descriptor, state: &State) -> Decision {
+pub(in super::super) fn admit(profile: &Service, descriptor: &Descriptor, state: &State) -> Decision {
     let group = molten_fastpath_core::acceleration::compose::GroupObservation {
         base: molten_fastpath_core::acceleration::compose::BaseEngineObservation {
             identity: descriptor.base.clone(),
@@ -163,15 +167,15 @@ pub(super) fn admit(profile: &Service, descriptor: &Descriptor, state: &State) -
 }
 
 /// The service admission of the unmodified profile of `descriptor` beside `state`.
-pub(super) fn admit_descriptor(descriptor: &Descriptor, state: &State) -> Decision {
+pub(in super::super) fn admit_descriptor(descriptor: &Descriptor, state: &State) -> Decision {
     admit(&service_profile(descriptor, state), descriptor, state)
 }
 
 /// One client put of `key` under the replica's current fencing epoch.
-pub(super) fn submission(state: &State, session: &str, sequence: u64, key: &str) -> Operation {
-    let operation = super::operation(session, sequence);
+pub(in super::super) fn submission(state: &State, session: &str, sequence: u64, key: &str) -> Operation {
+    let operation = super::super::operation(session, sequence);
     Operation {
-        command: super::put(&operation, key),
+        command: super::super::put(&operation, key),
         operation,
         fencing_epoch: state.profile.fencing_epoch,
     }
@@ -179,21 +183,33 @@ pub(super) fn submission(state: &State, session: &str, sequence: u64, key: &str)
 
 /// Start a supervised service beside `cluster`'s leader; every restart binds fresh ports on the
 /// same storage and wire, read on the scripted time port.
-pub(super) fn supervise<'a>(
+pub(in super::super) fn supervise<'a>(
     decision: &Decision,
     descriptor: &'a Descriptor,
     cluster: &Cluster,
     bound: (&'a Storage, &'a Recording),
 ) -> Supervisor<impl FnMut() -> crate::failures::Result<Ports> + 'a> {
-    let factory =
-        move || Ok(super::cluster::ports(descriptor.clone(), bound, super::FixedRoute::fast(), scripted_clock));
+    let factory = move || {
+        Ok(super::super::cluster::ports(
+            descriptor.clone(),
+            bound,
+            super::super::FixedRoute::fast(),
+            scripted_clock,
+        ))
+    };
     crate::fabric_consistency::fastpath::shell::FastPathSupervisor::start(decision, &cluster.leader, policy(), factory)
         .expect("supervised fast-path start")
 }
 
 /// Submit `operation` through the supervisor and tick it beside the cluster until it resolves.
-pub(super) async fn submit<F>(supervisor: &mut Supervisor<F>, cluster: &mut Cluster, operation: Operation) -> Outcome
-where F: FnMut() -> crate::failures::Result<Ports> {
+pub(in super::super) async fn submit<F>(
+    supervisor: &mut Supervisor<F>,
+    cluster: &mut Cluster,
+    operation: Operation,
+) -> Outcome
+where
+    F: FnMut() -> crate::failures::Result<Ports>,
+{
     let pending = pend(supervisor, operation);
     for _ in 0..MAX_TICKS {
         tokio::task::yield_now().await;
@@ -208,7 +224,7 @@ where F: FnMut() -> crate::failures::Result<Ports> {
 }
 
 /// Hand `operation` to the supervisor's client without driving it.
-pub(super) fn pend<F>(supervisor: &Supervisor<F>, operation: Operation) -> tokio::task::JoinHandle<Outcome>
+pub(in super::super) fn pend<F>(supervisor: &Supervisor<F>, operation: Operation) -> tokio::task::JoinHandle<Outcome>
 where F: FnMut() -> crate::failures::Result<Ports> {
     let client = supervisor.client();
     tokio::spawn(async move { client.submit(operation).await })

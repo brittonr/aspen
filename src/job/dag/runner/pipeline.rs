@@ -3,12 +3,12 @@
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobRunOptions<'a> {
-    pub registry_root: &'a super::FilePath,
-    pub storage_root: &'a super::FilePath,
-    pub cache_root: &'a super::FilePath,
-    pub chunk_root: &'a super::FilePath,
-    pub ledger_root: Option<&'a super::FilePath>,
-    pub output_request: Option<super::IoValue>,
+    pub registry_root: &'a super::super::FilePath,
+    pub storage_root: &'a super::super::FilePath,
+    pub cache_root: &'a super::super::FilePath,
+    pub chunk_root: &'a super::super::FilePath,
+    pub ledger_root: Option<&'a super::super::FilePath>,
+    pub output_request: Option<super::super::IoValue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,75 +17,83 @@ pub struct JobRun {
     pub request_ref: String,
     pub stage_receipt_refs: Vec<String>,
     pub output_refs: Vec<String>,
-    pub output_value: super::IoValue,
-    pub receipt_value: super::IoValue,
+    pub output_value: super::super::IoValue,
+    pub receipt_value: super::super::IoValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobStageRun {
     pub node_id: String,
-    pub output_values: Vec<super::IoValue>,
+    pub output_values: Vec<super::super::IoValue>,
     pub output_refs: Vec<String>,
-    pub receipt_value: super::IoValue,
+    pub receipt_value: super::super::IoValue,
 }
 
 /// Options of a run under capability-rooted node state: chunks only, no cache or ledger.
-pub(super) struct CapabilityJobRunOptions<'a> {
-    pub(super) chunk_root: &'a crate::blocks::CapabilityChunkRoot,
+pub(in super::super) struct CapabilityJobRunOptions<'a> {
+    pub(in super::super) chunk_root: &'a crate::blocks::CapabilityChunkRoot,
 }
 
 /// The stage receipts and the outputs of every executed node, by node index.
 struct RunStages {
     receipt_refs: Vec<String>,
-    outputs_by_index: Vec<Option<Vec<super::IoValue>>>,
+    outputs_by_index: Vec<Option<Vec<super::super::IoValue>>>,
     output_refs_by_index: Vec<Option<Vec<String>>>,
     completed_indices: Vec<u64>,
 }
 
 /// How a run executes one stage and where it imports receipts.
 struct RunMode<'a, F> {
-    output_request: Option<&'a super::IoValue>,
-    ledger_root: Option<&'a super::FilePath>,
+    output_request: Option<&'a super::super::IoValue>,
+    ledger_root: Option<&'a super::super::FilePath>,
     stage: F,
 }
 
-pub fn run_job_dag_value(value: &super::IoValue, options: &JobRunOptions<'_>) -> super::Result<JobRun> {
-    let dag = super::parse_job_dag_value(value)?;
+pub fn run_job_dag_value(value: &super::super::IoValue, options: &JobRunOptions<'_>) -> super::super::Result<JobRun> {
+    let dag = super::super::parse_job_dag_value(value)?;
     run_job_dag(&dag, options)
 }
 
-pub fn run_job_dag(dag: &super::JobDag, options: &JobRunOptions<'_>) -> super::Result<JobRun> {
+pub fn run_job_dag(dag: &super::super::JobDag, options: &JobRunOptions<'_>) -> super::super::Result<JobRun> {
     run_with(dag, RunMode {
         output_request: options.output_request.as_ref(),
         ledger_root: options.ledger_root,
-        stage: |request: &super::JobOutputRequest, node: &super::JobNode, inputs: &[super::IoValue]| {
-            super::caching::run_stage_with_cache(dag, request, node, inputs, options)
+        stage: |request: &super::super::JobOutputRequest,
+                node: &super::super::JobNode,
+                inputs: &[super::super::IoValue]| {
+            super::super::caching::run_stage_with_cache(dag, request, node, inputs, options)
         },
     })
 }
 
-pub(super) fn run_job_dag_with_capabilities(
-    dag: &super::JobDag,
+pub(in super::super) fn run_job_dag_with_capabilities(
+    dag: &super::super::JobDag,
     options: &CapabilityJobRunOptions<'_>,
-) -> super::Result<JobRun> {
+) -> super::super::Result<JobRun> {
     run_with(dag, RunMode {
         output_request: None,
         ledger_root: None,
-        stage: |request: &super::JobOutputRequest, node: &super::JobNode, inputs: &[super::IoValue]| {
-            super::operators::execute_stage_with_capabilities(dag, request, node, inputs, options)
+        stage: |request: &super::super::JobOutputRequest,
+                node: &super::super::JobNode,
+                inputs: &[super::super::IoValue]| {
+            super::super::operators::execute_stage_with_capabilities(dag, request, node, inputs, options)
         },
     })
 }
 
-fn run_with<F>(dag: &super::JobDag, mut mode: RunMode<'_, F>) -> super::Result<JobRun>
-where F: FnMut(&super::JobOutputRequest, &super::JobNode, &[super::IoValue]) -> super::Result<JobStageRun> {
-    super::validate_selected_current(dag)?;
-    let request = super::framing::request_for_dag(dag, mode.output_request)?;
-    super::fields::ensure_count_at_most(dag.nodes.len(), super::fields::MAX_JOB_NODES, "job run nodes")?;
-    super::fields::ensure_count_at_most(dag.edges.len(), super::fields::MAX_JOB_EDGES, "job run edges")?;
-    let plan = super::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
+fn run_with<F>(dag: &super::super::JobDag, mut mode: RunMode<'_, F>) -> super::super::Result<JobRun>
+where F: FnMut(
+        &super::super::JobOutputRequest,
+        &super::super::JobNode,
+        &[super::super::IoValue],
+    ) -> super::super::Result<JobStageRun> {
+    super::super::validate_selected_current(dag)?;
+    let request = super::super::framing::request_for_dag(dag, mode.output_request)?;
+    super::super::fields::ensure_count_at_most(dag.nodes.len(), super::super::fields::MAX_JOB_NODES, "job run nodes")?;
+    super::super::fields::ensure_count_at_most(dag.edges.len(), super::super::fields::MAX_JOB_EDGES, "job run edges")?;
+    let plan = super::super::topology::trellis_execution_plan(&dag.nodes, &dag.edges)?;
     let stages = run_stages(dag, &request, &plan, &mut mode)?;
-    let finish = super::completion::complete_run(super::completion::CompleteInput {
+    let finish = super::super::completion::complete_run(super::super::completion::CompleteInput {
         dag,
         request: &request,
         plan: &plan,
@@ -107,13 +115,17 @@ where F: FnMut(&super::JobOutputRequest, &super::JobNode, &[super::IoValue]) -> 
 }
 
 fn run_stages<F>(
-    dag: &super::JobDag,
-    request: &super::JobOutputRequest,
-    plan: &super::topology::TrellisExecutionPlan,
+    dag: &super::super::JobDag,
+    request: &super::super::JobOutputRequest,
+    plan: &super::super::topology::TrellisExecutionPlan,
     mode: &mut RunMode<'_, F>,
-) -> super::Result<RunStages>
+) -> super::super::Result<RunStages>
 where
-    F: FnMut(&super::JobOutputRequest, &super::JobNode, &[super::IoValue]) -> super::Result<JobStageRun>,
+    F: FnMut(
+        &super::super::JobOutputRequest,
+        &super::super::JobNode,
+        &[super::super::IoValue],
+    ) -> super::super::Result<JobStageRun>,
 {
     let mut stages = RunStages {
         receipt_refs: Vec::with_capacity(plan.kernel.order_ids.len()),
@@ -122,12 +134,12 @@ where
         completed_indices: Vec::with_capacity(plan.kernel.order_ids.len()),
     };
     for node_id in &plan.kernel.order_ids {
-        if !super::topology::dependencies_ready(plan, node_id, &stages.completed_indices) {
-            return Err(super::MoltenError::invalid_harness(format!(
+        if !super::super::topology::dependencies_ready(plan, node_id, &stages.completed_indices) {
+            return Err(super::super::MoltenError::invalid_harness(format!(
                 "trellis dependency readiness failed for job node {node_id}"
             )));
         }
-        let node = super::fields::find_job_node(&dag.nodes, node_id)?;
+        let node = super::super::fields::find_job_node(&dag.nodes, node_id)?;
         let inputs = stage_inputs(dag, node, &stages.outputs_by_index, plan)?;
         let stage = (mode.stage)(request, node, &inputs)?;
         let receipt_ref = crate::codec::canonical_hash(&stage.receipt_value)?;
@@ -140,53 +152,56 @@ where
 }
 
 fn stage_inputs(
-    dag: &super::JobDag,
-    node: &super::JobNode,
-    outputs_by_index: &[Option<Vec<super::IoValue>>],
-    plan: &super::topology::TrellisExecutionPlan,
-) -> super::Result<Vec<super::IoValue>> {
-    if dag.version == super::SELECTED_SEQUENCE_PROFILE {
-        return super::gather_selected_inputs(node, &dag.edges, outputs_by_index, &plan.node_index);
+    dag: &super::super::JobDag,
+    node: &super::super::JobNode,
+    outputs_by_index: &[Option<Vec<super::super::IoValue>>],
+    plan: &super::super::topology::TrellisExecutionPlan,
+) -> super::super::Result<Vec<super::super::IoValue>> {
+    if dag.version == super::super::SELECTED_SEQUENCE_PROFILE {
+        return super::super::gather_selected_inputs(node, &dag.edges, outputs_by_index, &plan.node_index);
     }
-    super::topology::gather_inputs(node, &dag.edges, outputs_by_index, plan)
+    super::super::topology::gather_inputs(node, &dag.edges, outputs_by_index, plan)
 }
 
 /// Publish an executed stage's receipt and outputs under its node index and mark it complete.
 fn record_stage(
     stages: &mut RunStages,
-    plan: &super::topology::TrellisExecutionPlan,
+    plan: &super::super::topology::TrellisExecutionPlan,
     node_id: &str,
     receipt_ref: String,
     stage: JobStageRun,
-) -> super::Result<()> {
-    super::fields::ensure_count_at_most(stage.output_refs.len(), super::fields::MAX_JOB_REFS, "job stage output refs")?;
-    super::fields::ensure_count_at_most(
+) -> super::super::Result<()> {
+    super::super::fields::ensure_count_at_most(
+        stage.output_refs.len(),
+        super::super::fields::MAX_JOB_REFS,
+        "job stage output refs",
+    )?;
+    super::super::fields::ensure_count_at_most(
         stage.output_values.len(),
-        super::fields::MAX_JOB_STAGE_VALUES,
+        super::super::fields::MAX_JOB_STAGE_VALUES,
         "job stage output values",
     )?;
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut stages.receipt_refs,
         receipt_ref,
-        super::fields::MAX_JOB_NODES,
+        super::super::fields::MAX_JOB_NODES,
         "job stage receipt refs",
     )?;
-    let node_index = *plan
-        .node_index
-        .get(node_id)
-        .ok_or_else(|| super::MoltenError::invalid_harness(format!("trellis node index missing for {node_id}")))?;
+    let node_index = *plan.node_index.get(node_id).ok_or_else(|| {
+        super::super::MoltenError::invalid_harness(format!("trellis node index missing for {node_id}"))
+    })?;
     let output_refs_slot = stages.output_refs_by_index.get_mut(node_index).ok_or_else(|| {
-        super::MoltenError::invalid_harness(format!("job output refs index {node_index} outside node set"))
+        super::super::MoltenError::invalid_harness(format!("job output refs index {node_index} outside node set"))
     })?;
     *output_refs_slot = Some(stage.output_refs);
     let output_slot = stages.outputs_by_index.get_mut(node_index).ok_or_else(|| {
-        super::MoltenError::invalid_harness(format!("job output index {node_index} outside node set"))
+        super::super::MoltenError::invalid_harness(format!("job output index {node_index} outside node set"))
     })?;
     *output_slot = Some(stage.output_values);
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut stages.completed_indices,
-        super::fields::usize_to_u64(node_index, "trellis completed node index")?,
-        super::fields::MAX_JOB_NODES,
+        super::super::fields::usize_to_u64(node_index, "trellis completed node index")?,
+        super::super::fields::MAX_JOB_NODES,
         "trellis completed node indices",
     )
 }

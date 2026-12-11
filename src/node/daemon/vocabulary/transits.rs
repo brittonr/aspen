@@ -152,7 +152,7 @@ pub struct ControlQueueReceipt {
 pub struct ControlLiveServe {
     pub listener_receipt_ref: String,
     pub listener_receipt_value: preserves::IOValue,
-    pub service: super::outcomes::ControlServe,
+    pub service: super::super::outcomes::ControlServe,
     pub transport_receipt_refs: Vec<String>,
     pub neighbor_events: Vec<String>,
     pub observed_events: u64,

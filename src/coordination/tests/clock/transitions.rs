@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn resigned_or_expired_election_admits_a_successor_and_non_holder_resignation_is_denied() {
@@ -153,7 +153,7 @@ fn transient_clock_failure_is_unrecorded_and_a_retry_with_the_same_operation_id_
 
 /// Both bases' ticks at one modelled node-monotonic instant, for clocks whose origins sit on that
 /// source.
-pub(super) fn shared_reading(instant: u64, retiring_origin: u64, next_origin: u64) -> SharedClockReading {
+pub(in super::super) fn shared_reading(instant: u64, retiring_origin: u64, next_origin: u64) -> SharedClockReading {
     SharedClockReading {
         retiring_ticks: instant - retiring_origin,
         next_ticks: instant - next_origin,
@@ -236,7 +236,7 @@ fn clock_transition_translates_through_one_shared_reading_and_never_extends_leas
 /// Back-to-back recreations with a fabricated authority ref: 7 ticks pass during each validation
 /// and each new basis is opened 2 ticks before its reading. The remaining TTL shrinks by exactly
 /// the elapsed time and never grows.
-pub(super) fn recreate_clock_three_times_without_extending_leases(
+pub(in super::super) fn recreate_clock_three_times_without_extending_leases(
     runtime: &mut CoordinationRuntime,
     fabricated_authority: &[String],
 ) {
@@ -267,7 +267,7 @@ pub(super) fn recreate_clock_three_times_without_extending_leases(
 
 /// Mutations stay admitted on the final basis, the expired lease is expirable at once, and fencing
 /// tokens keep increasing; the original basis is now the mismatched one.
-pub(super) fn expired_lease_is_expirable_on_the_final_basis(
+pub(in super::super) fn expired_lease_is_expirable_on_the_final_basis(
     runtime: &mut CoordinationRuntime,
     expiring_token: &FencingToken,
 ) {

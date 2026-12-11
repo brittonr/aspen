@@ -37,25 +37,45 @@ pub(crate) enum Command {
 }
 
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
-pub(crate) enum StatusKind { Execution, AdmissionDenial, Replay }
+pub(crate) enum StatusKind {
+    Execution,
+    AdmissionDenial,
+    Replay,
+}
 
 pub(crate) fn run(command: Command) -> super::Outcome<()> {
     match command {
-        Command::RunFixture { root, configuration, output_root } => {
+        Command::RunFixture {
+            root,
+            configuration,
+            output_root,
+        } => {
             let root = super::directory(&root)?;
             let output = super::directory(&output_root)?;
             let value = molten::spacewasm::operator::run_configuration(&root, &configuration, &output)
                 .map_err(super::failure)?;
             super::emit(&value)
         }
-        Command::Replay { root, left, right, output_root } => {
+        Command::Replay {
+            root,
+            left,
+            right,
+            output_root,
+        } => {
             let root = super::directory(&root)?;
             let output = super::directory(&output_root)?;
             let value = molten::spacewasm::operator::replay_configuration(&root, &left, &right, &output)
                 .map_err(super::failure)?;
             super::emit(&value)
         }
-        Command::Show { root, status, kind, receipt, profile, replay_profile } => {
+        Command::Show {
+            root,
+            status,
+            kind,
+            receipt,
+            profile,
+            replay_profile,
+        } => {
             let root = super::directory(&root)?;
             let kind = match kind {
                 StatusKind::Execution => molten::spacewasm::status::Kind::Execution,
@@ -63,9 +83,12 @@ pub(crate) fn run(command: Command) -> super::Outcome<()> {
                 StatusKind::Replay => molten::spacewasm::status::Kind::Replay,
             };
             let display = |profiles: &[&str]| {
-                let value = molten::spacewasm::status::readback(&root, &status,
-                    molten::spacewasm::status::Expected { kind, receipt: &receipt, profiles })
-                    .map_err(super::failure)?;
+                let value = molten::spacewasm::status::readback(&root, &status, molten::spacewasm::status::Expected {
+                    kind,
+                    receipt: &receipt,
+                    profiles,
+                })
+                .map_err(super::failure)?;
                 println!("{}", value.render());
                 Ok(())
             };

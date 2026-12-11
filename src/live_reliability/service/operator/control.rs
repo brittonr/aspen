@@ -20,15 +20,17 @@ struct Active {
     state: String,
 }
 
-pub(super) fn instance_ref(grant: &super::super::authority::VerifiedGrant) -> crate::failures::Result<String> {
+pub(in super::super) fn instance_ref(
+    grant: &super::super::super::authority::VerifiedGrant,
+) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("coordination-process-instance-v1", vec![
         crate::codec::string(grant.grant_ref()),
         preserves::IOValue::bytes(iroh::SecretKey::generate().to_bytes()),
     ]))
 }
 
-pub(super) fn initialize(
-    authority: &super::access::Authorization,
+pub(in super::super) fn initialize(
+    authority: &super::super::access::Authorization,
     source: &crate::kernel::ValidatedNodeSourceGate,
     group: &crate::fabric_consistency::Group,
 ) -> crate::failures::Result<serde_json::Value> {
@@ -59,12 +61,14 @@ pub(super) fn initialize(
         "bootstrap_ref":crate::codec::canonical_hash(&value)?, "production_admitted":false}))
 }
 
-pub(super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<String> {
+pub(in super::super) fn bootstrap_ref(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<String> {
     let value = crate::codec::parse_canonical_bytes(&root.read(&path(BOOTSTRAP)?, MAX_CONTROL_BYTES)?)?;
     crate::codec::canonical_hash(&value)
 }
 
-pub(super) fn check_bootstrap(authority: &super::access::Authorization) -> crate::failures::Result<()> {
+pub(in super::super) fn check_bootstrap(
+    authority: &super::super::access::Authorization,
+) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     let actual = bootstrap_ref(&authority.root)?;
     let expected = bootstrap_reference(authority.grant.grant_ref(), authority.grant.grant())?;
@@ -74,7 +78,7 @@ pub(super) fn check_bootstrap(authority: &super::access::Authorization) -> crate
     Ok(())
 }
 
-pub fn bootstrap_value(grant_ref: &str, grant: &super::super::authority::Grant) -> preserves::IOValue {
+pub fn bootstrap_value(grant_ref: &str, grant: &super::super::super::authority::Grant) -> preserves::IOValue {
     crate::codec::record("live-coordination-bootstrap-v1", vec![
         crate::codec::string(grant_ref),
         crate::codec::string(&grant.source_binding_ref),
@@ -85,13 +89,16 @@ pub fn bootstrap_value(grant_ref: &str, grant: &super::super::authority::Grant) 
     ])
 }
 
-pub fn bootstrap_reference(grant_ref: &str, grant: &super::super::authority::Grant) -> crate::failures::Result<String> {
+pub fn bootstrap_reference(
+    grant_ref: &str,
+    grant: &super::super::super::authority::Grant,
+) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&bootstrap_value(grant_ref, grant))
 }
 
-pub(super) fn started(
-    context: &super::session::Context,
-    admission: &super::runtime::HostAdmission,
+pub(in super::super) fn started(
+    context: &super::super::session::Context,
+    admission: &super::super::runtime::HostAdmission,
 ) -> crate::failures::Result<()> {
     context.authorization.require("serve")?;
     publish(context, "running")?;
@@ -105,7 +112,7 @@ pub(super) fn started(
     )
 }
 
-pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn publish(context: &super::super::session::Context, state: &str) -> crate::failures::Result<()> {
     let active = Active {
         schema: "molten.coordination-active.v1".into(),
         instance_ref: context.instance_ref.clone(),
@@ -122,7 +129,7 @@ pub(super) fn publish(context: &super::session::Context, state: &str) -> crate::
 
 /// The serve loop's view of the operator stop request across its polls.
 #[derive(Debug, Default)]
-pub(super) struct StopPoll {
+pub(in super::super) struct StopPoll {
     unreadable_polls: u32,
 }
 
@@ -131,9 +138,9 @@ impl StopPoll {
     /// grant. A request that does not parse is no request for this poll, up to
     /// `MAX_UNREADABLE_STOP_POLLS` consecutive polls; after that it is reported.
     // r[impl molten.consensus.coordination_stop_publication]
-    pub(super) fn requested(
+    pub(in super::super) fn requested(
         &mut self,
-        authority: &super::access::Authorization,
+        authority: &super::super::access::Authorization,
         instance_ref: &str,
     ) -> crate::failures::Result<bool> {
         let Some(request) = self.observe(&authority.root)? else {
@@ -174,7 +181,9 @@ impl StopPoll {
     }
 }
 
-pub(super) fn stop(authority: &super::access::Authorization) -> crate::failures::Result<serde_json::Value> {
+pub(in super::super) fn stop(
+    authority: &super::super::access::Authorization,
+) -> crate::failures::Result<serde_json::Value> {
     authority.require("stop")?;
     let mut active = active(authority)?;
     if active.state == "stopped" {
@@ -202,14 +211,14 @@ pub(super) fn stop(authority: &super::access::Authorization) -> crate::failures:
     Err(crate::failures::Failure::invalid_harness("coordination host stop deadline exceeded"))
 }
 
-fn active(authority: &super::access::Authorization) -> crate::failures::Result<Active> {
+fn active(authority: &super::super::access::Authorization) -> crate::failures::Result<Active> {
     let value: Active = serde_json::from_slice(&authority.root.read(&path(ACTIVE)?, MAX_CONTROL_BYTES)?)
         .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
     validate(authority, &value)?;
     Ok(value)
 }
 
-fn validate(authority: &super::access::Authorization, value: &Active) -> crate::failures::Result<()> {
+fn validate(authority: &super::super::access::Authorization, value: &Active) -> crate::failures::Result<()> {
     authority.grant.verify_current(&authority.root)?;
     if value.schema != "molten.coordination-active.v1"
         || value.grant_ref != authority.grant.grant_ref()
@@ -228,5 +237,4 @@ fn path(name: &str) -> crate::failures::Result<crate::node_state::RelativePath> 
 }
 
 #[cfg(test)]
-#[path = "controltests.rs"]
 mod tests;

@@ -1,10 +1,10 @@
-use super::*;
+use super::super::*;
 
 pub struct Application {
-    pub(super) store: Database,
-    pub(super) state: State,
-    pub(super) reference: StateRef,
-    pub(super) values: Box<dyn crate::system_extension::NativeCallbackValuePort>,
+    pub(in super::super) store: Database,
+    pub(in super::super) state: State,
+    pub(in super::super) reference: StateRef,
+    pub(in super::super) values: Box<dyn crate::system_extension::NativeCallbackValuePort>,
 }
 
 impl Application {
@@ -55,7 +55,10 @@ impl Application {
         preview_mutation(&self.state, &self.reference, &request, &decisions).map_err(denied).map(|_| ())
     }
 
-    pub(super) fn materialize_command(&mut self, reference: &str) -> crate::failures::Result<preserves::IOValue> {
+    pub(in super::super) fn materialize_command(
+        &mut self,
+        reference: &str,
+    ) -> crate::failures::Result<preserves::IOValue> {
         if self.store.has_command(reference)? {
             return self.store.command(reference);
         }
@@ -71,7 +74,7 @@ impl Application {
         Ok(value)
     }
 
-    pub(super) fn publish_value(&mut self, value: &preserves::IOValue) -> crate::failures::Result<()> {
+    pub(in super::super) fn publish_value(&mut self, value: &preserves::IOValue) -> crate::failures::Result<()> {
         let bytes = crate::codec::canonical_bytes(value)?;
         let value_ref = crate::codec::content_ref_from_bytes(&bytes);
         self.values

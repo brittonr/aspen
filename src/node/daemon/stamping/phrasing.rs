@@ -1,13 +1,13 @@
 //! Receipt summaries for supervisors, control, and current runs.
 
-pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
-    if let Ok(policy) = super::supervision::parse_control_supervisor_policy(value) {
+pub(in super::super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
+    if let Ok(policy) = super::super::supervision::parse_control_supervisor_policy(value) {
         return Ok(Some(format!(
             "node control supervisor policy ref={} restarts={} stale_lock_recovery={}",
             policy.policy_ref, policy.max_restarts, policy.stale_lock_recovery
         )));
     }
-    if let Ok(receipt) = super::supervision::parse_control_supervisor_receipt(value) {
+    if let Ok(receipt) = super::super::supervision::parse_control_supervisor_receipt(value) {
         return Ok(Some(format!(
             "node control supervisor decision={} operation={} policy={}",
             receipt.decision,
@@ -18,11 +18,11 @@ pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures:
     if let Some(fields) = value.collect_simple_record("node-control-service-run-receipt-v1", Some(18)) {
         return Ok(Some(format!(
             "node control service run decision={} ticks={} tick_interval_ms={} heartbeats={} stopped={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[7], "ticks")?,
-            super::fields::record_string(&fields[15], "tick-interval-ms")?,
-            super::fields::record_sequence_len(&fields[8], "heartbeats")?,
-            super::fields::record_string(&fields[12], "stopped")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[7], "ticks")?,
+            super::super::fields::record_string(&fields[15], "tick-interval-ms")?,
+            super::super::fields::record_sequence_len(&fields[8], "heartbeats")?,
+            super::super::fields::record_string(&fields[12], "stopped")?
         )));
     }
     if let Some(fields) = value
@@ -31,60 +31,64 @@ pub(super) fn supervisor_summary(value: &preserves::IOValue) -> crate::failures:
     {
         return Ok(Some(format!(
             "node control service run decision={} ticks={} heartbeats={} stopped={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[7], "ticks")?,
-            super::fields::record_sequence_len(&fields[8], "heartbeats")?,
-            super::fields::record_string(&fields[12], "stopped")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[7], "ticks")?,
+            super::super::fields::record_sequence_len(&fields[8], "heartbeats")?,
+            super::super::fields::record_string(&fields[12], "stopped")?
         )));
     }
     Ok(None)
 }
 
-pub(super) fn control_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
+pub(in super::super) fn control_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-queue-receipt-v1", Some(9)) {
         return Ok(Some(format!(
             "node control queue decision={} phase={} request={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[2], "phase")?,
-            super::fields::record_string(&fields[4], "request")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[2], "phase")?,
+            super::super::fields::record_string(&fields[4], "request")?
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-operation-receipt-v1", Some(8)) {
         return Ok(Some(format!(
             "node control operation decision={} operation={} request={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[2], "operation")?,
-            super::fields::record_string(&fields[3], "request")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[2], "operation")?,
+            super::super::fields::record_string(&fields[3], "request")?
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-heartbeat-receipt-v1", Some(9)) {
         return Ok(Some(format!(
             "node control heartbeat decision={} startup={} processed={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[2], "startup")?,
-            super::fields::record_string(&fields[5], "processed-count")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[2], "startup")?,
+            super::super::fields::record_string(&fields[5], "processed-count")?
         )));
     }
     if let Some(fields) = value.collect_simple_record("node-control-loop-receipt-v1", Some(11)) {
         return Ok(Some(format!(
             "node control loop decision={} startup={} processed={} stopped={}",
-            super::fields::record_string(&fields[1], "decision")?,
-            super::fields::record_string(&fields[2], "startup")?,
-            super::fields::record_sequence_len(&fields[5], "processed-requests")?,
-            super::fields::record_string(&fields[7], "stopped")?
+            super::super::fields::record_string(&fields[1], "decision")?,
+            super::super::fields::record_string(&fields[2], "startup")?,
+            super::super::fields::record_sequence_len(&fields[5], "processed-requests")?,
+            super::super::fields::record_string(&fields[7], "stopped")?
         )));
     }
     Ok(None)
 }
 
-pub(super) fn run_state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
+pub(in super::super) fn run_state_summary(value: &preserves::IOValue) -> crate::failures::Result<Option<String>> {
     if let Some(fields) = value.collect_simple_record("node-control-lock-v2", Some(7)) {
-        super::guards::require_schema(&fields[0], crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2, "node control lock")?;
+        super::super::guards::require_schema(
+            &fields[0],
+            crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2,
+            "node control lock",
+        )?;
         return Ok(Some(format!(
             "node control lock startup={} owner={} run={}",
-            super::fields::record_string(&fields[2], "startup")?,
-            super::fields::record_string(&fields[3], "owner")?,
-            super::fields::record_string(&fields[6], "run")?
+            super::super::fields::record_string(&fields[2], "startup")?,
+            super::super::fields::record_string(&fields[3], "owner")?,
+            super::super::fields::record_string(&fields[6], "run")?
         )));
     }
     if let Ok(binding) = crate::kernel::parse_node_run_binding(value) {

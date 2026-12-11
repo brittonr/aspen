@@ -15,9 +15,7 @@
 
 use std::path::Path;
 
-#[path = "worldhead/advance.rs"]
 mod advance;
-#[path = "worldhead/ops.rs"]
 mod ops;
 
 use self::advance::*;

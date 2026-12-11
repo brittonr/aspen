@@ -8,27 +8,27 @@ type Preflight = molten_job_dag_core::outcomes::Preflight;
 const STATUS_VALUES_LABEL: &str = "job ref status values";
 const DIAGNOSTICS_LABEL: &str = "job ref diagnostics";
 const LOCAL_ECHO_PROFILE: &str = "local-echo-v1";
-const MAX_OUTPUT_BYTES: usize = super::fields::MAX_JOB_STAGE_VALUES * super::fields::MAX_JOB_STAGE_VALUES;
-const MAX_REFS: usize = super::fields::MAX_JOB_REFS;
+const MAX_OUTPUT_BYTES: usize = super::super::fields::MAX_JOB_STAGE_VALUES * super::super::fields::MAX_JOB_STAGE_VALUES;
+const MAX_REFS: usize = super::super::fields::MAX_JOB_REFS;
 const RESULT_KIND: &str = "job-ref-result";
 const CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlobRefJobExecution {
-    pub submission: super::BlobRefJobSubmission,
+    pub submission: super::super::BlobRefJobSubmission,
     pub decision: String,
-    pub status_values: Vec<super::IoValue>,
+    pub status_values: Vec<super::super::IoValue>,
     pub output_manifest_ref: Option<String>,
     pub receipt_ref: String,
-    pub receipt_value: super::IoValue,
+    pub receipt_value: super::super::IoValue,
     pub diagnostics: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct BlobRefJobExecuteInput<'a> {
-    pub chunk_root: &'a super::FilePath,
-    pub submission_value: &'a super::IoValue,
-    pub ledger_root: Option<&'a super::FilePath>,
+    pub chunk_root: &'a super::super::FilePath,
+    pub submission_value: &'a super::super::IoValue,
+    pub ledger_root: Option<&'a super::super::FilePath>,
 }
 
 /// The chunk-store receipt refs a run collects: verification, reads, and retention pins.
@@ -41,23 +41,23 @@ struct ContentReceipts {
 
 /// What a run has recorded so far: its statuses, content receipts and diagnostics.
 struct Progress {
-    submission: super::BlobRefJobSubmission,
-    status_values: Vec<super::IoValue>,
+    submission: super::super::BlobRefJobSubmission,
+    status_values: Vec<super::super::IoValue>,
     receipts: ContentReceipts,
     diagnostics: Vec<String>,
 }
 
 impl Progress {
-    fn record(&mut self, state: &str, output_refs: &[String], checks: &[(&str, &str)]) -> super::Result<()> {
+    fn record(&mut self, state: &str, output_refs: &[String], checks: &[(&str, &str)]) -> super::super::Result<()> {
         let value =
             molten_job_dag_core::outcomes::blob_ref_job_status_value(&self.submission, state, output_refs, checks)
-                .map_err(super::convert::denied)?;
-        push_ref(&mut self.status_values, super::convert::shell(value)?, STATUS_VALUES_LABEL)
+                .map_err(super::super::convert::denied)?;
+        push_ref(&mut self.status_values, super::super::convert::shell(value)?, STATUS_VALUES_LABEL)
     }
 }
 
 struct FetchOutcome {
-    content_refs: Vec<super::JobContentRef>,
+    content_refs: Vec<super::super::JobContentRef>,
     input_bytes: Vec<Vec<u8>>,
     diagnostics: Vec<String>,
     is_content_verified: bool,
@@ -69,7 +69,7 @@ struct StoredOutput {
 }
 
 struct FinishInput<'a> {
-    ledger_root: Option<&'a super::FilePath>,
+    ledger_root: Option<&'a super::super::FilePath>,
     output: Option<StoredOutput>,
     cleanup_refs: Vec<String>,
     preflight: Preflight,
@@ -81,10 +81,10 @@ struct FinishInput<'a> {
 // r[impl molten.blob_ref_jobs.retention_pins]
 // r[impl molten.blob_ref_jobs.local_tests]
 // r[impl molten.blob_ref_jobs.property_tests]
-pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::Result<BlobRefJobExecution> {
-    let submission = super::parse_job_ref_submission_value(input.submission_value)?;
+pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::super::Result<BlobRefJobExecution> {
+    let submission = super::super::parse_job_ref_submission_value(input.submission_value)?;
     let (preflight, diagnostics) =
-        molten_job_dag_core::outcomes::blob_ref_job_preflight(&submission).map_err(super::convert::denied)?;
+        molten_job_dag_core::outcomes::blob_ref_job_preflight(&submission).map_err(super::super::convert::denied)?;
     let mut progress = Progress {
         submission,
         status_values: Vec::new(),
@@ -114,8 +114,8 @@ pub fn execute_blob_ref_job(input: BlobRefJobExecuteInput<'_>) -> super::Result<
     })
 }
 
-fn push_ref<T>(values: &mut impl crate::bounded::VecSink<T>, value: T, label: &str) -> super::Result<()> {
-    super::fields::push_bounded(values, value, MAX_REFS, label)
+fn push_ref<T>(values: &mut impl crate::bounded::VecSink<T>, value: T, label: &str) -> super::super::Result<()> {
+    super::super::fields::push_bounded(values, value, MAX_REFS, label)
 }
 
 /// Whether the preflight admits policy, provenance, effect manifest, output mode and profile.
@@ -125,12 +125,17 @@ fn is_admitted(preflight: Preflight) -> bool {
 }
 
 fn fetch_content(
-    chunk_root: &super::FilePath,
-    submission: &super::BlobRefJobSubmission,
+    chunk_root: &super::super::FilePath,
+    submission: &super::super::BlobRefJobSubmission,
     receipts: &mut ContentReceipts,
-) -> super::Result<FetchOutcome> {
+) -> super::super::Result<FetchOutcome> {
     let mut content_refs = vec![submission.executable.clone()];
-    super::fields::extend_cloned_bounded(&mut content_refs, &submission.inputs, MAX_REFS, "job ref content refs")?;
+    super::super::fields::extend_cloned_bounded(
+        &mut content_refs,
+        &submission.inputs,
+        MAX_REFS,
+        "job ref content refs",
+    )?;
     let mut input_bytes = Vec::with_capacity(submission.inputs.len());
     let mut diagnostics = Vec::new();
     let mut is_content_verified = true;
@@ -154,13 +159,13 @@ fn fetch_content(
 
 // r[impl molten.blob_ref_jobs.content_verification]
 fn fetch_verified(
-    chunk_root: &super::FilePath,
-    content: &super::JobContentRef,
+    chunk_root: &super::super::FilePath,
+    content: &super::super::JobContentRef,
     receipts: &mut ContentReceipts,
-) -> super::Result<Vec<u8>> {
+) -> super::super::Result<Vec<u8>> {
     let manifest = crate::blocks::read_manifest(chunk_root, &content.content_ref)?;
     if manifest.total_len != content.size {
-        return Err(super::MoltenError::invalid_harness(format!(
+        return Err(super::super::MoltenError::invalid_harness(format!(
             "job content {} size hint {} does not match manifest length {}",
             content.content_ref, content.size, manifest.total_len
         )));
@@ -179,10 +184,10 @@ fn fetch_verified(
 
 /// Runs the profile, then stores, verifies and pins its output, recording both statuses.
 fn run_output(
-    chunk_root: &super::FilePath,
+    chunk_root: &super::super::FilePath,
     input_bytes: &[Vec<u8>],
     progress: &mut Progress,
-) -> super::Result<StoredOutput> {
+) -> super::super::Result<StoredOutput> {
     progress.record("running", &[], &[("content-verified-before-run", "pass")])?;
     let output_bytes = run_profile(&progress.submission, input_bytes)?;
     let put = crate::blocks::put_bytes(chunk_root, RESULT_KIND, &output_bytes, CHUNK_SIZE)?;
@@ -199,13 +204,18 @@ fn run_output(
 }
 
 /// The output bytes of the submission's profile over `input_bytes`.
-fn run_profile(submission: &super::BlobRefJobSubmission, input_bytes: &[Vec<u8>]) -> super::Result<Vec<u8>> {
+fn run_profile(
+    submission: &super::super::BlobRefJobSubmission,
+    input_bytes: &[Vec<u8>],
+) -> super::super::Result<Vec<u8>> {
     let profile = submission.handler_profile.as_str();
     if profile != LOCAL_ECHO_PROFILE {
-        return Err(super::MoltenError::invalid_harness(format!("unsupported job ref handler profile {profile}")));
+        return Err(super::super::MoltenError::invalid_harness(format!(
+            "unsupported job ref handler profile {profile}"
+        )));
     }
     let total_len = input_bytes.iter().try_fold(0usize, |sum, bytes| {
-        super::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")
+        super::super::fields::checked_count_sum(sum, bytes.len(), MAX_OUTPUT_BYTES, "job ref output bytes")
     })?;
     let mut output = Vec::with_capacity(total_len);
     for bytes in input_bytes {
@@ -214,7 +224,10 @@ fn run_profile(submission: &super::BlobRefJobSubmission, input_bytes: &[Vec<u8>]
     Ok(output)
 }
 
-fn cleanup_content(chunk_root: &super::FilePath, content_refs: &[super::JobContentRef]) -> super::Result<Vec<String>> {
+fn cleanup_content(
+    chunk_root: &super::super::FilePath,
+    content_refs: &[super::super::JobContentRef],
+) -> super::super::Result<Vec<String>> {
     let mut cleanup_refs = Vec::with_capacity(content_refs.len());
     for content in content_refs {
         let Ok(unpin) = crate::blocks::unpin_manifest(chunk_root, &content.content_ref) else {
@@ -225,7 +238,7 @@ fn cleanup_content(chunk_root: &super::FilePath, content_refs: &[super::JobConte
     Ok(cleanup_refs)
 }
 
-fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<BlobRefJobExecution> {
+fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::super::Result<BlobRefJobExecution> {
     let (decision, state) = if input.has_preliminary_pass {
         ("pass", "complete")
     } else {
@@ -236,8 +249,11 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<B
         None => &[],
     };
     progress.record(state, output_refs, &[("terminal-status", "pass")])?;
-    let status_refs =
-        progress.status_values.iter().map(crate::codec::canonical_hash).collect::<super::Result<Vec<_>>>()?;
+    let status_refs = progress
+        .status_values
+        .iter()
+        .map(crate::codec::canonical_hash)
+        .collect::<super::super::Result<Vec<_>>>()?;
     let checks = molten_job_dag_core::outcomes::blob_ref_job_final_checks(
         input.preflight,
         input.is_content_verified,
@@ -260,8 +276,8 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<B
             checks: &checks,
         },
     )
-    .map_err(super::convert::denied)?;
-    let receipt_value = super::convert::shell(receipt)?;
+    .map_err(super::super::convert::denied)?;
+    let receipt_value = super::super::convert::shell(receipt)?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     if let Some(ledger_root) = input.ledger_root {
         import_artifacts(ledger_root, &progress.status_values, &receipt_value)?;
@@ -279,10 +295,10 @@ fn finish_run(mut progress: Progress, input: FinishInput<'_>) -> super::Result<B
 
 /// Imports every status and then the receipt into the ledger.
 fn import_artifacts(
-    ledger_root: &super::FilePath,
-    statuses: &[super::IoValue],
-    receipt_value: &super::IoValue,
-) -> super::Result<()> {
+    ledger_root: &super::super::FilePath,
+    statuses: &[super::super::IoValue],
+    receipt_value: &super::super::IoValue,
+) -> super::super::Result<()> {
     for status_value in statuses {
         crate::journal::import_artifact(ledger_root, status_value)?;
     }

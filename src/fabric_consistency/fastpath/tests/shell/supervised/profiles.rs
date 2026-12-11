@@ -5,10 +5,10 @@
 //! on both profiles, as is a profile that leaves a denial undeclared. A denied service opens no
 //! table, sends no frame, records its denial as admission evidence, and serves the original path.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
-use super::rig::Size;
+use super::super::cluster::Cluster;
+use super::super::cluster::Recording;
+use super::super::cluster::Storage;
+use super::super::rig::Size;
 
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Issue = molten_fastpath_core::acceleration::compose::CompatibilityIssue;
@@ -52,7 +52,7 @@ fn claims() -> [(Capability, Claim); 7] {
 fn assert_denied_at_start(cluster: &Cluster, decision: &Decision, descriptor: &Descriptor, issue: Issue) {
     assert!(matches!(decision, Decision::Denied(_)), "{decision:?}");
     let (storage, wire) = (Storage::new(), Recording::default());
-    let service = super::cluster::start(decision, descriptor.clone(), &cluster.leader, (&storage, &wire));
+    let service = super::super::cluster::start(decision, descriptor.clone(), &cluster.leader, (&storage, &wire));
     let status = service.status().expect("status");
     assert_eq!(status.inactive_reason, Some(Reason::NotAdmitted));
     assert_eq!(status.admission, Admission::Denied);
@@ -78,18 +78,18 @@ async fn every_unsupported_capability_is_denied_at_start_on_both_service_profile
         let mut cluster = Cluster::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
         for (capability, claim) in claims() {
-            let mut descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
+            let mut descriptor = super::super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
             claim(&mut descriptor.capabilities);
-            let decision = super::rig::admit_descriptor(&descriptor, &state);
+            let decision = super::super::rig::admit_descriptor(&descriptor, &state);
             assert_denied_at_start(&cluster, &decision, &descriptor, Issue::UnsupportedCapability(capability));
         }
-        let mut descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
+        let mut descriptor = super::super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
         descriptor.capabilities.leadership_transfer = true;
-        let decision = super::rig::admit_descriptor(&descriptor, &state);
+        let decision = super::super::rig::admit_descriptor(&descriptor, &state);
         let (storage, wire) = (Storage::new(), Recording::default());
-        let mut service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
-        let operation = super::rig::submission(&state, "session-a", 1, "k1");
-        let outcome = super::cluster::submit(&mut service, &mut cluster, operation).await;
+        let mut service = super::super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
+        let operation = super::super::rig::submission(&state, "session-a", 1, "k1");
+        let outcome = super::super::cluster::submit(&mut service, &mut cluster, operation).await;
         assert_eq!(outcome, Outcome::Committed, "a denied {size:?} service still serves the original path");
     }
 }
@@ -101,11 +101,11 @@ async fn a_service_profile_that_leaves_a_denial_undeclared_is_denied() {
     for size in SIZES {
         let cluster = Cluster::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
-        let descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
+        let descriptor = super::super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
         for capability in molten_fastpath_core::acceleration::compose::berth::denied_capabilities() {
-            let mut profile = super::rig::service_profile(&descriptor, &state);
+            let mut profile = super::super::rig::service_profile(&descriptor, &state);
             profile.denied.remove(capability);
-            let decision = super::rig::admit(&profile, &descriptor, &state);
+            let decision = super::super::rig::admit(&profile, &descriptor, &state);
             let undeclared =
                 molten_fastpath_core::acceleration::compose::berth::BindingIssue::DenialUndeclared(*capability);
             assert_denied_at_start(&cluster, &decision, &descriptor, Issue::ServiceBinding(undeclared));
@@ -121,8 +121,8 @@ async fn each_service_profile_binds_a_group_of_its_own_voter_count() {
     for (size, superquorum, is_every_replica_required) in [(Size::Three, 3, true), (Size::Five, 4, false)] {
         let cluster = Cluster::elected_in(size.group()).await;
         let state = cluster.leader.state().clone();
-        let descriptor = super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
-        let Decision::Admitted(composite) = super::rig::admit_descriptor(&descriptor, &state) else {
+        let descriptor = super::super::rig::descriptor(size, Mode::DeterministicSimulation, ENVIRONMENT);
+        let Decision::Admitted(composite) = super::super::rig::admit_descriptor(&descriptor, &state) else {
             panic!("the unmodified {size:?} profile admits");
         };
         let voters: std::collections::BTreeSet<String> = state.membership.voters.iter().cloned().collect();
@@ -134,7 +134,7 @@ async fn each_service_profile_binds_a_group_of_its_own_voter_count() {
         assert_eq!(composite.base.implementation_profile, implementation);
         let (storage, wire) = (Storage::new(), Recording::default());
         let decision = Decision::Admitted(composite);
-        let service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
+        let service = super::super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
         let status = service.status().expect("status");
         assert_eq!(status.inactive_reason, Some(Reason::SelectionNotLiveHarness), "simulation never runs live");
         assert_eq!(status.is_every_replica_required, is_every_replica_required);
@@ -148,8 +148,8 @@ async fn a_profile_beside_the_other_voter_count_is_denied() {
     for (profile_size, group_size) in [(Size::Five, Size::Three), (Size::Three, Size::Five)] {
         let cluster = Cluster::elected_in(group_size.group()).await;
         let state = cluster.leader.state().clone();
-        let descriptor = super::rig::descriptor(profile_size, Mode::DeterministicSimulation, ENVIRONMENT);
-        let decision = super::rig::admit_descriptor(&descriptor, &state);
+        let descriptor = super::super::rig::descriptor(profile_size, Mode::DeterministicSimulation, ENVIRONMENT);
+        let decision = super::super::rig::admit_descriptor(&descriptor, &state);
         assert_denied_at_start(&cluster, &decision, &descriptor, Issue::WrongMembership);
     }
 }
@@ -164,11 +164,11 @@ molten_fastpath_core::with_loopback_harness! {
         let cluster = Cluster::elected_in(Size::Five.group()).await;
         let state = cluster.leader.state().clone();
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
-        let descriptor = super::rig::descriptor(Size::Five, Mode::ExperimentalLoopbackHarness, environment);
-        let decision = super::rig::admit_descriptor(&descriptor, &state);
+        let descriptor = super::super::rig::descriptor(Size::Five, Mode::ExperimentalLoopbackHarness, environment);
+        let decision = super::super::rig::admit_descriptor(&descriptor, &state);
         assert!(matches!(decision, Decision::Admitted(_)), "{decision:?}");
         let (storage, wire) = (Storage::new(), Recording::default());
-        let service = super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
+        let service = super::super::cluster::start(&decision, descriptor, &cluster.leader, (&storage, &wire));
         let status = service.status().expect("status");
         assert!(status.is_active, "{status:?}");
         assert!(!status.is_every_replica_required);

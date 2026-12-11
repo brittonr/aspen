@@ -263,8 +263,6 @@ fn the_campaign_snapshot_threshold_is_the_node_threshold() {
     assert_eq!(node, Some(crate::live_reliability::fault::SNAPSHOT_THRESHOLD_ENTRIES));
 }
 
-#[path = "snapshot/install.rs"]
 mod snapshot_install;
 
-#[path = "admission.rs"]
 mod admission;

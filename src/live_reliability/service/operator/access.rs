@@ -1,18 +1,18 @@
 /// Separately verified domain authority retained with its rooted currentness source.
 pub struct Authorization {
-    pub(super) root: crate::node_state::DirectoryRoot,
-    pub(super) grant: super::super::authority::VerifiedGrant,
+    pub(in super::super) root: crate::node_state::DirectoryRoot,
+    pub(in super::super) grant: super::super::super::authority::VerifiedGrant,
 }
 
 impl Authorization {
     pub fn load(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Self> {
-        let grant = super::super::authority::load(root)?;
+        let grant = super::super::super::authority::load(root)?;
         Ok(Self {
             root: root.clone(),
             grant,
         })
     }
-    pub fn grant(&self) -> &super::super::authority::VerifiedGrant {
+    pub fn grant(&self) -> &super::super::super::authority::VerifiedGrant {
         &self.grant
     }
     pub fn require(&self, operation: &str) -> crate::failures::Result<()> {
@@ -22,22 +22,25 @@ impl Authorization {
         }
         Ok(())
     }
-    pub(super) fn request(&self, request: &super::super::protocol::Request) -> crate::failures::Result<()> {
+    pub(in super::super) fn request(
+        &self,
+        request: &super::super::super::protocol::Request,
+    ) -> crate::failures::Result<()> {
         let operation = match request.phase {
-            super::super::protocol::Phase::Setup => "setup",
-            super::super::protocol::Phase::Invoke => request
+            super::super::super::protocol::Phase::Setup => "setup",
+            super::super::super::protocol::Phase::Invoke => request
                 .operation
                 .as_ref()
                 .and_then(|value| value.get("function"))
                 .and_then(|value| value.as_str())
                 .ok_or_else(|| crate::failures::Failure::invalid_harness("missing registry operation"))?,
-            super::super::protocol::Phase::Recover => "recover",
-            super::super::protocol::Phase::FinalRead => "final-read",
-            super::super::protocol::Phase::Teardown => "teardown",
-            super::super::protocol::Phase::Probe => "probe",
+            super::super::super::protocol::Phase::Recover => "recover",
+            super::super::super::protocol::Phase::FinalRead => "final-read",
+            super::super::super::protocol::Phase::Teardown => "teardown",
+            super::super::super::protocol::Phase::Probe => "probe",
         };
         self.require(operation)?;
-        if request.phase == super::super::protocol::Phase::Probe {
+        if request.phase == super::super::super::protocol::Phase::Probe {
             return Ok(());
         }
         let invocation = request
@@ -46,13 +49,16 @@ impl Authorization {
             .ok_or_else(|| crate::failures::Failure::invalid_harness("authenticated client invocation required"))?;
         let mut unsigned = request.clone();
         unsigned.authorization = None;
-        super::super::authority::verify_request(&self.grant, &unsigned, invocation)?;
+        super::super::super::authority::verify_request(&self.grant, &unsigned, invocation)?;
         // Every node that admits the request, the executing term leader included, records the
         // replay marker durably before any effect; see `require_write_fence` for writes.
-        super::super::authority::consume_nonce(&self.root, invocation)
+        super::super::super::authority::consume_nonce(&self.root, invocation)
     }
 
-    pub(super) fn validate_start(&self, input: &super::launch::Startup) -> crate::failures::Result<()> {
+    pub(in super::super) fn validate_start(
+        &self,
+        input: &super::super::launch::Startup,
+    ) -> crate::failures::Result<()> {
         self.require("serve")?;
         let grant = self.grant.grant();
         if grant.node_id != input.node_id

@@ -1,89 +1,89 @@
-use super::*;
+use super::super::*;
 
-pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Result<T> = crate::failures::Result<T>;
-pub(super) type Record<T> = preserves::Record<T>;
-pub(super) type Value<T> = preserves::Value<T>;
+pub(in super::super) type IoValue = preserves::IOValue;
+pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type Record<T> = preserves::Record<T>;
+pub(in super::super) type Value<T> = preserves::Value<T>;
 
-pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
-pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
+pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
+pub(in super::super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 
-pub(super) const VM_EVIDENCE_VALIDATION_SCHEMA: &str = "molten.testing.nixos-vm.evidence-validation.v1";
-pub(super) const VM_EVIDENCE_MANIFEST_SCHEMA: &str = "molten.testing.nixos-vm.evidence-manifest.v1";
-pub(super) const VM_FAULT_DESCRIPTOR_SCHEMA: &str = "molten.testing.nixos-vm.fault-descriptor.v1";
-pub(super) const VM_FAULT_RECEIPT_SCHEMA: &str = "molten.testing.nixos-vm.fault-receipt.v1";
-pub(super) const VM_FAULT_VALIDATION_SCHEMA: &str = "molten.testing.nixos-vm.fault-validation.v1";
-pub(super) const VM_FAULT_MIN_DURATION_MILLIS: u64 = 1;
-pub(super) const TOPOLOGY_ARITY: usize = 7;
-pub(super) const TOPOLOGY_SCHEMA_INDEX: usize = 0;
-pub(super) const TOPOLOGY_NODES_INDEX: usize = 1;
-pub(super) const TOPOLOGY_PACKAGE_INDEX: usize = 2;
-pub(super) const TOPOLOGY_NETWORK_INDEX: usize = 3;
-pub(super) const TOPOLOGY_CAVEATS_INDEX: usize = 5;
-pub(super) const NODE_EVIDENCE_ARITY: usize = 11;
-pub(super) const NODE_SCHEMA_INDEX: usize = 0;
-pub(super) const NODE_NAME_INDEX: usize = 1;
-pub(super) const NODE_STATE_ROOT_INDEX: usize = 2;
-pub(super) const NODE_STARTUP_INDEX: usize = 4;
-pub(super) const NODE_HEALTH_INDEX: usize = 5;
-pub(super) const NODE_CONTROL_LOOP_INDEX: usize = 6;
-pub(super) const NODE_HEARTBEAT_INDEX: usize = 7;
-pub(super) const NODE_LOGS_INDEX: usize = 9;
-pub(super) const TEST_RUN_ARITY: usize = 12;
-pub(super) const TEST_RUN_SCHEMA_INDEX: usize = 0;
-pub(super) const TEST_RUN_DECISION_INDEX: usize = 1;
-pub(super) const TEST_RUN_TOPOLOGY_INDEX: usize = 2;
-pub(super) const TEST_RUN_NODE_EVIDENCE_INDEX: usize = 5;
-pub(super) const TEST_RUN_CHILDREN_INDEX: usize = 6;
-pub(super) const TEST_RUN_REPLAY_INDEX: usize = 7;
-pub(super) const TEST_RUN_LOGS_INDEX: usize = 9;
-pub(super) const TEST_RUN_CAVEATS_INDEX: usize = 10;
-pub(super) const FAULT_DESCRIPTOR_ARITY: usize = 13;
-pub(super) const FAULT_DESCRIPTOR_SCHEMA_INDEX: usize = 0;
-pub(super) const FAULT_DESCRIPTOR_ID_INDEX: usize = 1;
-pub(super) const FAULT_DESCRIPTOR_TOPOLOGY_INDEX: usize = 2;
-pub(super) const FAULT_DESCRIPTOR_TARGET_NODE_INDEX: usize = 3;
-pub(super) const FAULT_DESCRIPTOR_KIND_INDEX: usize = 5;
-pub(super) const FAULT_DESCRIPTOR_EXPECTED_INDEX: usize = 7;
-pub(super) const FAULT_DESCRIPTOR_DURATION_INDEX: usize = 8;
-pub(super) const FAULT_DESCRIPTOR_CAVEATS_INDEX: usize = 11;
-pub(super) const FAULT_RECEIPT_ARITY: usize = 13;
-pub(super) const FAULT_RECEIPT_SCHEMA_INDEX: usize = 0;
-pub(super) const FAULT_RECEIPT_DECISION_INDEX: usize = 1;
-pub(super) const FAULT_RECEIPT_DESCRIPTOR_INDEX: usize = 2;
-pub(super) const FAULT_RECEIPT_HOST_SUPPORT_INDEX: usize = 3;
-pub(super) const FAULT_RECEIPT_PRE_INDEX: usize = 4;
-pub(super) const FAULT_RECEIPT_INJECTION_INDEX: usize = 5;
-pub(super) const FAULT_RECEIPT_CHILDREN_INDEX: usize = 6;
-pub(super) const FAULT_RECEIPT_POST_INDEX: usize = 7;
-pub(super) const FAULT_RECEIPT_REPLAY_INDEX: usize = 8;
-pub(super) const FAULT_RECEIPT_DIAGNOSTICS_INDEX: usize = 9;
-pub(super) const FAULT_RECEIPT_LOGS_INDEX: usize = 10;
-pub(super) const FAULT_RECEIPT_CAVEATS_INDEX: usize = 11;
-pub(super) const SOAK_RUN_DECISION_INDEX: usize = 1;
-pub(super) const SOAK_RUN_TOPOLOGY_INDEX: usize = 3;
-pub(super) const SOAK_RUN_NODE_EVIDENCE_INDEX: usize = 5;
-pub(super) const SOAK_RUN_REPLAY_INDEX: usize = 15;
-pub(super) const SOAK_RUN_CAVEATS_INDEX: usize = 18;
+pub(in super::super) const VM_EVIDENCE_VALIDATION_SCHEMA: &str = "molten.testing.nixos-vm.evidence-validation.v1";
+pub(in super::super) const VM_EVIDENCE_MANIFEST_SCHEMA: &str = "molten.testing.nixos-vm.evidence-manifest.v1";
+pub(in super::super) const VM_FAULT_DESCRIPTOR_SCHEMA: &str = "molten.testing.nixos-vm.fault-descriptor.v1";
+pub(in super::super) const VM_FAULT_RECEIPT_SCHEMA: &str = "molten.testing.nixos-vm.fault-receipt.v1";
+pub(in super::super) const VM_FAULT_VALIDATION_SCHEMA: &str = "molten.testing.nixos-vm.fault-validation.v1";
+pub(in super::super) const VM_FAULT_MIN_DURATION_MILLIS: u64 = 1;
+pub(in super::super) const TOPOLOGY_ARITY: usize = 7;
+pub(in super::super) const TOPOLOGY_SCHEMA_INDEX: usize = 0;
+pub(in super::super) const TOPOLOGY_NODES_INDEX: usize = 1;
+pub(in super::super) const TOPOLOGY_PACKAGE_INDEX: usize = 2;
+pub(in super::super) const TOPOLOGY_NETWORK_INDEX: usize = 3;
+pub(in super::super) const TOPOLOGY_CAVEATS_INDEX: usize = 5;
+pub(in super::super) const NODE_EVIDENCE_ARITY: usize = 11;
+pub(in super::super) const NODE_SCHEMA_INDEX: usize = 0;
+pub(in super::super) const NODE_NAME_INDEX: usize = 1;
+pub(in super::super) const NODE_STATE_ROOT_INDEX: usize = 2;
+pub(in super::super) const NODE_STARTUP_INDEX: usize = 4;
+pub(in super::super) const NODE_HEALTH_INDEX: usize = 5;
+pub(in super::super) const NODE_CONTROL_LOOP_INDEX: usize = 6;
+pub(in super::super) const NODE_HEARTBEAT_INDEX: usize = 7;
+pub(in super::super) const NODE_LOGS_INDEX: usize = 9;
+pub(in super::super) const TEST_RUN_ARITY: usize = 12;
+pub(in super::super) const TEST_RUN_SCHEMA_INDEX: usize = 0;
+pub(in super::super) const TEST_RUN_DECISION_INDEX: usize = 1;
+pub(in super::super) const TEST_RUN_TOPOLOGY_INDEX: usize = 2;
+pub(in super::super) const TEST_RUN_NODE_EVIDENCE_INDEX: usize = 5;
+pub(in super::super) const TEST_RUN_CHILDREN_INDEX: usize = 6;
+pub(in super::super) const TEST_RUN_REPLAY_INDEX: usize = 7;
+pub(in super::super) const TEST_RUN_LOGS_INDEX: usize = 9;
+pub(in super::super) const TEST_RUN_CAVEATS_INDEX: usize = 10;
+pub(in super::super) const FAULT_DESCRIPTOR_ARITY: usize = 13;
+pub(in super::super) const FAULT_DESCRIPTOR_SCHEMA_INDEX: usize = 0;
+pub(in super::super) const FAULT_DESCRIPTOR_ID_INDEX: usize = 1;
+pub(in super::super) const FAULT_DESCRIPTOR_TOPOLOGY_INDEX: usize = 2;
+pub(in super::super) const FAULT_DESCRIPTOR_TARGET_NODE_INDEX: usize = 3;
+pub(in super::super) const FAULT_DESCRIPTOR_KIND_INDEX: usize = 5;
+pub(in super::super) const FAULT_DESCRIPTOR_EXPECTED_INDEX: usize = 7;
+pub(in super::super) const FAULT_DESCRIPTOR_DURATION_INDEX: usize = 8;
+pub(in super::super) const FAULT_DESCRIPTOR_CAVEATS_INDEX: usize = 11;
+pub(in super::super) const FAULT_RECEIPT_ARITY: usize = 13;
+pub(in super::super) const FAULT_RECEIPT_SCHEMA_INDEX: usize = 0;
+pub(in super::super) const FAULT_RECEIPT_DECISION_INDEX: usize = 1;
+pub(in super::super) const FAULT_RECEIPT_DESCRIPTOR_INDEX: usize = 2;
+pub(in super::super) const FAULT_RECEIPT_HOST_SUPPORT_INDEX: usize = 3;
+pub(in super::super) const FAULT_RECEIPT_PRE_INDEX: usize = 4;
+pub(in super::super) const FAULT_RECEIPT_INJECTION_INDEX: usize = 5;
+pub(in super::super) const FAULT_RECEIPT_CHILDREN_INDEX: usize = 6;
+pub(in super::super) const FAULT_RECEIPT_POST_INDEX: usize = 7;
+pub(in super::super) const FAULT_RECEIPT_REPLAY_INDEX: usize = 8;
+pub(in super::super) const FAULT_RECEIPT_DIAGNOSTICS_INDEX: usize = 9;
+pub(in super::super) const FAULT_RECEIPT_LOGS_INDEX: usize = 10;
+pub(in super::super) const FAULT_RECEIPT_CAVEATS_INDEX: usize = 11;
+pub(in super::super) const SOAK_RUN_DECISION_INDEX: usize = 1;
+pub(in super::super) const SOAK_RUN_TOPOLOGY_INDEX: usize = 3;
+pub(in super::super) const SOAK_RUN_NODE_EVIDENCE_INDEX: usize = 5;
+pub(in super::super) const SOAK_RUN_REPLAY_INDEX: usize = 15;
+pub(in super::super) const SOAK_RUN_CAVEATS_INDEX: usize = 18;
 /// Derived shard layout (schema `shard-run.v2`); the label is unchanged so artifact kinds stay
 /// stable.
-pub(super) const SHARD_RUN_ARITY: usize = 18;
+pub(in super::super) const SHARD_RUN_ARITY: usize = 18;
 /// Obsolete claimed-pass layout (schema `shard-run.v1`); never admissible evidence.
-pub(super) const LEGACY_SHARD_RUN_ARITY: usize = 15;
-pub(super) const SHARD_RUN_DECISION_INDEX: usize = 1;
-pub(super) const NODE_IDENTITY_INDEX: usize = 3;
-pub(super) const AGGREGATE_ARITY: usize = 11;
-pub(super) const AGGREGATE_DECISION_INDEX: usize = 1;
-pub(super) const MAX_VM_VALIDATION_ITEMS: usize = 512;
-pub(super) const CHILD_RECEIPT_CLASSES: &[&str] = &[
+pub(in super::super) const LEGACY_SHARD_RUN_ARITY: usize = 15;
+pub(in super::super) const SHARD_RUN_DECISION_INDEX: usize = 1;
+pub(in super::super) const NODE_IDENTITY_INDEX: usize = 3;
+pub(in super::super) const AGGREGATE_ARITY: usize = 11;
+pub(in super::super) const AGGREGATE_DECISION_INDEX: usize = 1;
+pub(in super::super) const MAX_VM_VALIDATION_ITEMS: usize = 512;
+pub(in super::super) const CHILD_RECEIPT_CLASSES: &[&str] = &[
     "nixos-vm-fault-receipt-v1",
     "nixos-vm-network-control-probe-v1",
     "nixos-vm-test-run-v1",
     "nixos-vm-shard-run-v1",
     "nixos-vm-aggregate-receipt-v1",
 ];
-pub(super) const UNKNOWN_CHILD_DECISION: &str = "unknown";
+pub(in super::super) const UNKNOWN_CHILD_DECISION: &str = "unknown";
 const _: () = assert!(MAX_VM_VALIDATION_ITEMS > 0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,81 +172,81 @@ pub struct VmEvidenceManifest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedTopology {
-    pub(super) nodes: Vec<String>,
-    pub(super) package_ref: String,
-    pub(super) package_path: String,
-    pub(super) network: String,
-    pub(super) caveats: Vec<String>,
+pub(in super::super) struct ParsedTopology {
+    pub(in super::super) nodes: Vec<String>,
+    pub(in super::super) package_ref: String,
+    pub(in super::super) package_path: String,
+    pub(in super::super) network: String,
+    pub(in super::super) caveats: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedNodeEvidence {
-    pub(super) node: String,
-    pub(super) state_root: String,
-    pub(super) identity_ref: Option<String>,
-    pub(super) startup_ref: String,
-    pub(super) health_ref: String,
-    pub(super) control_loop_ref: String,
-    pub(super) heartbeat_ref: String,
-    pub(super) log_refs: Vec<String>,
+pub(in super::super) struct ParsedNodeEvidence {
+    pub(in super::super) node: String,
+    pub(in super::super) state_root: String,
+    pub(in super::super) identity_ref: Option<String>,
+    pub(in super::super) startup_ref: String,
+    pub(in super::super) health_ref: String,
+    pub(in super::super) control_loop_ref: String,
+    pub(in super::super) heartbeat_ref: String,
+    pub(in super::super) log_refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedTestRun {
-    pub(super) decision: String,
-    pub(super) topology_ref: String,
-    pub(super) node_evidence_refs: Vec<String>,
-    pub(super) child_refs: Vec<String>,
-    pub(super) replay_status: String,
-    pub(super) log_refs: Vec<String>,
-    pub(super) caveats: Vec<String>,
+pub(in super::super) struct ParsedTestRun {
+    pub(in super::super) decision: String,
+    pub(in super::super) topology_ref: String,
+    pub(in super::super) node_evidence_refs: Vec<String>,
+    pub(in super::super) child_refs: Vec<String>,
+    pub(in super::super) replay_status: String,
+    pub(in super::super) log_refs: Vec<String>,
+    pub(in super::super) caveats: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedChildReceipt {
-    pub(super) child_ref: String,
-    pub(super) receipt_class: String,
-    pub(super) decision: String,
-    pub(super) node_id: Option<String>,
-    pub(super) peer_id: Option<String>,
-    pub(super) operation_id: Option<String>,
+pub(in super::super) struct ParsedChildReceipt {
+    pub(in super::super) child_ref: String,
+    pub(in super::super) receipt_class: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) node_id: Option<String>,
+    pub(in super::super) peer_id: Option<String>,
+    pub(in super::super) operation_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedProdSoakRun {
-    pub(super) decision: String,
-    pub(super) topology_ref: String,
-    pub(super) node_evidence_refs: Vec<String>,
-    pub(super) replay_status: String,
-    pub(super) caveats: Vec<String>,
+pub(in super::super) struct ParsedProdSoakRun {
+    pub(in super::super) decision: String,
+    pub(in super::super) topology_ref: String,
+    pub(in super::super) node_evidence_refs: Vec<String>,
+    pub(in super::super) replay_status: String,
+    pub(in super::super) caveats: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedFaultDescriptor {
-    pub(super) id: String,
-    pub(super) topology_ref: String,
-    pub(super) target_node: String,
-    pub(super) fault_kind: String,
-    pub(super) command_profile: String,
-    pub(super) expected_outcome: String,
-    pub(super) duration_millis: u64,
-    pub(super) caveats: Vec<String>,
+pub(in super::super) struct ParsedFaultDescriptor {
+    pub(in super::super) id: String,
+    pub(in super::super) topology_ref: String,
+    pub(in super::super) target_node: String,
+    pub(in super::super) fault_kind: String,
+    pub(in super::super) command_profile: String,
+    pub(in super::super) expected_outcome: String,
+    pub(in super::super) duration_millis: u64,
+    pub(in super::super) caveats: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedFaultReceipt {
-    pub(super) decision: String,
-    pub(super) descriptor_ref: String,
-    pub(super) host_support: String,
-    pub(super) pre_fault_refs: Vec<String>,
-    pub(super) injection_refs: Vec<String>,
-    pub(super) child_refs: Vec<String>,
-    pub(super) post_fault_refs: Vec<String>,
-    pub(super) replay_status: String,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) log_refs: Vec<String>,
-    pub(super) caveats: Vec<String>,
+pub(in super::super) struct ParsedFaultReceipt {
+    pub(in super::super) decision: String,
+    pub(in super::super) descriptor_ref: String,
+    pub(in super::super) host_support: String,
+    pub(in super::super) pre_fault_refs: Vec<String>,
+    pub(in super::super) injection_refs: Vec<String>,
+    pub(in super::super) child_refs: Vec<String>,
+    pub(in super::super) post_fault_refs: Vec<String>,
+    pub(in super::super) replay_status: String,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) log_refs: Vec<String>,
+    pub(in super::super) caveats: Vec<String>,
 }
 
 pub fn validate_nixos_vm_evidence(input: &NixosVmEvidenceInput<'_>) -> Result<NixosVmEvidence> {

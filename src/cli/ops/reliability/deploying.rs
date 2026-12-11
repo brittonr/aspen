@@ -15,18 +15,26 @@ pub(super) struct Paths {
     pub out: std::path::PathBuf,
 }
 
-/// A node writes its own `{operator-key,policy,grant,probe-key,transport-key,readiness-admission}.json`
-/// from its own secrets; the controller writes one `<member>/{operator-key,policy,grant,probe-key}.json`
+/// A node writes its own
+/// `{operator-key,policy,grant,probe-key,transport-key,readiness-admission}.json` from its own
+/// secrets; the controller writes one `<member>/{operator-key,policy,grant,probe-key}.json`
 /// per member whose probe key is only that member's published probe public key.
 pub(super) fn live_authority(paths: Paths) -> molten::failures::Result<()> {
     let cohort: molten::live_reliability::service::recipe::cohort::Description = super::read(&paths.cohort)?;
     let manifest = super::read(&paths.keys.join(PUBLIC_MANIFEST))?;
     let keys = molten::live_reliability::service::recipe::cohort::published::admit(&manifest)?;
-    let operator =
-        held(&paths.keys, molten::live_reliability::service::recipe::cohort::published::OPERATOR_SLOT, &keys.operator)?;
+    let operator = held(
+        &paths.keys,
+        molten::live_reliability::service::recipe::cohort::published::OPERATOR_SLOT,
+        &keys.operator,
+    )?;
     let now = molten::live_reliability::authority::wall_clock_ms()?;
     let lowered = molten::live_reliability::service::recipe::cohort::lower(&cohort, &keys, now)?;
-    let material = Material { lowered: &lowered, keys: &keys, operator };
+    let material = Material {
+        lowered: &lowered,
+        keys: &keys,
+        operator,
+    };
     match (paths.node, paths.controller) {
         (Some(name), false) => node(&material, &paths.keys, &name, &paths.out),
         (None, true) => controller(&material, &cohort, &paths.keys, &paths.out),
@@ -46,11 +54,19 @@ struct Material<'a> {
     operator: [u8; 32],
 }
 
-fn node(material: &Material<'_>, keys: &std::path::Path, name: &str, out: &std::path::Path) -> molten::failures::Result<()> {
+fn node(
+    material: &Material<'_>,
+    keys: &std::path::Path,
+    name: &str,
+    out: &std::path::Path,
+) -> molten::failures::Result<()> {
     let published = material.keys.members.get(name).ok_or_else(|| denied("cohort has no such member"))?;
     let probe = held(keys, molten::live_reliability::service::recipe::cohort::published::PROBE_SLOT, &published.probe)?;
-    let transport =
-        held(keys, molten::live_reliability::service::recipe::cohort::published::TRANSPORT_SLOT, &published.transport)?;
+    let transport = held(
+        keys,
+        molten::live_reliability::service::recipe::cohort::published::TRANSPORT_SLOT,
+        &published.transport,
+    )?;
     authority(material, name, &probe, out)?;
     create(&out.join("transport-key.json"), &transport)?;
     let readiness = material.lowered.readiness.get(name).ok_or_else(|| denied("cohort has no such member"))?;
@@ -64,7 +80,11 @@ fn controller(
     out: &std::path::Path,
 ) -> molten::failures::Result<()> {
     // The adapter signs with the controller's client key; it must be the one every grant names.
-    held(keys, molten::live_reliability::service::recipe::cohort::published::CLIENT_SLOT, &material.keys.client)?;
+    held(
+        keys,
+        molten::live_reliability::service::recipe::cohort::published::CLIENT_SLOT,
+        &material.keys.client,
+    )?;
     cohort.members.iter().try_for_each(|member| {
         let published = material.keys.members.get(&member.name).ok_or_else(|| denied("cohort has no such member"))?;
         let probe = molten::live_reliability::authority::PublicProbeKey::new(&published.probe);
@@ -147,12 +167,13 @@ pub(super) fn export_policy(
 /// Verify a policy against its declaration for `environment`, then decide on the startup source
 /// binding a node would run. A denial is reported and is an error.
 pub(super) fn verify_policy(paths: VerifyPaths) -> molten::failures::Result<()> {
-    let verified =
-        molten::fabric_consistency::raft::source::VerifiedAdmission::verify(molten::fabric_consistency::raft::source::AdmissionFiles {
+    let verified = molten::fabric_consistency::raft::source::VerifiedAdmission::verify(
+        molten::fabric_consistency::raft::source::AdmissionFiles {
             environment: paths.environment,
             policy_hex: hex::encode(bounded_input(&paths.policy)?),
             declaration: super::read(&paths.declaration)?,
-        })?;
+        },
+    )?;
     let decision = verified.decide(&paths.source_binding_ref)?;
     print_json(&serde_json::json!({
         "environment": verified.environment(),

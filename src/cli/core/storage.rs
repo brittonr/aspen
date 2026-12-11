@@ -1,8 +1,5 @@
-#[path = "storage/command.rs"]
 pub(crate) mod command;
-#[path = "storage/io.rs"]
 mod io;
-#[path = "storage/ops.rs"]
 mod ops;
 
 pub(crate) type Command = command::Top;

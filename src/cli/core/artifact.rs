@@ -1,8 +1,5 @@
-#[path = "artifact/command.rs"]
 pub(crate) mod command;
-#[path = "artifact/io.rs"]
 mod io;
-#[path = "artifact/ops.rs"]
 mod ops;
 
 pub(crate) type Command = command::Top;

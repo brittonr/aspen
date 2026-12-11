@@ -1,63 +1,67 @@
 //! Receipt values for service locks, heartbeats, supervisors, and runs.
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct SupervisorReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) operation: &'a str,
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) service_lock_ref: Option<&'a str>,
-    pub(super) supervisor_policy_ref: Option<&'a str>,
-    pub(super) topic: &'a str,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct SupervisorReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) operation: &'a str,
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) service_lock_ref: Option<&'a str>,
+    pub(in super::super) supervisor_policy_ref: Option<&'a str>,
+    pub(in super::super) topic: &'a str,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ServiceLockValueInput<'a> {
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) node_id: &'a str,
-    pub(super) topic: &'a str,
-    pub(super) max_ticks: u64,
-    pub(super) max_requests_per_tick: u64,
-    pub(super) service_run_ref: &'a str,
+pub(in super::super) struct ServiceLockValueInput<'a> {
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) node_id: &'a str,
+    pub(in super::super) topic: &'a str,
+    pub(in super::super) max_ticks: u64,
+    pub(in super::super) max_requests_per_tick: u64,
+    pub(in super::super) service_run_ref: &'a str,
     /// Whether the root selected native service hosting when this serve run started.
-    pub(super) is_native_hosting_selected: bool,
+    pub(in super::super) is_native_hosting_selected: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ServiceHeartbeatValueInput<'a> {
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) service_lock_ref: &'a str,
-    pub(super) tick: u64,
-    pub(super) tick_interval_ms: u64,
-    pub(super) delivered_count: u64,
-    pub(super) processed_count: u64,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct ServiceHeartbeatValueInput<'a> {
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) service_lock_ref: &'a str,
+    pub(in super::super) tick: u64,
+    pub(in super::super) tick_interval_ms: u64,
+    pub(in super::super) delivered_count: u64,
+    pub(in super::super) processed_count: u64,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ServiceRunReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) service_lock_ref: Option<&'a str>,
-    pub(super) topic: &'a str,
-    pub(super) max_ticks: u64,
-    pub(super) tick_interval_ms: u64,
-    pub(super) max_requests_per_tick: u64,
-    pub(super) ticks: u64,
-    pub(super) heartbeat_receipt_refs: &'a [String],
-    pub(super) ingress_receipt_refs: &'a [String],
-    pub(super) loop_receipt_refs: &'a [String],
-    pub(super) processed_request_refs: &'a [String],
-    pub(super) has_stopped: bool,
-    pub(super) supervisor_policy_ref: Option<&'a str>,
-    pub(super) supervisor_receipt_refs: &'a [String],
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct ServiceRunReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) service_lock_ref: Option<&'a str>,
+    pub(in super::super) topic: &'a str,
+    pub(in super::super) max_ticks: u64,
+    pub(in super::super) tick_interval_ms: u64,
+    pub(in super::super) max_requests_per_tick: u64,
+    pub(in super::super) ticks: u64,
+    pub(in super::super) heartbeat_receipt_refs: &'a [String],
+    pub(in super::super) ingress_receipt_refs: &'a [String],
+    pub(in super::super) loop_receipt_refs: &'a [String],
+    pub(in super::super) processed_request_refs: &'a [String],
+    pub(in super::super) has_stopped: bool,
+    pub(in super::super) supervisor_policy_ref: Option<&'a str>,
+    pub(in super::super) supervisor_receipt_refs: &'a [String],
+    pub(in super::super) diagnostics: &'a [String],
 }
 
-pub(super) fn service_lock_value(input: &ServiceLockValueInput<'_>) -> crate::failures::Result<preserves::IOValue> {
+pub(in super::super) fn service_lock_value(
+    input: &ServiceLockValueInput<'_>,
+) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-service-lock-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SERVICE_LOCK_SCHEMA),
-        crate::codec::record("state-root", vec![crate::codec::string(&super::storage::state_root_profile_ref(&())?)]),
+        crate::codec::record("state-root", vec![crate::codec::string(&super::super::storage::state_root_profile_ref(
+            &(),
+        )?)]),
         crate::codec::record("startup", vec![crate::codec::string(input.startup_receipt_ref)]),
         crate::codec::record("node", vec![crate::codec::string(input.node_id)]),
         crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
@@ -88,7 +92,7 @@ pub(super) fn service_lock_value(input: &ServiceLockValueInput<'_>) -> crate::fa
     ]))
 }
 
-pub(super) fn service_heartbeat_receipt_value(
+pub(in super::super) fn service_heartbeat_receipt_value(
     input: &ServiceHeartbeatValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-service-heartbeat-receipt-v1", vec![
@@ -118,17 +122,17 @@ pub(super) fn service_heartbeat_receipt_value(
     ]))
 }
 
-pub(super) fn supervisor_receipt_value(
+pub(in super::super) fn supervisor_receipt_value(
     input: &SupervisorReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-supervisor-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SUPERVISOR_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("operation", vec![crate::codec::string(input.operation)]),
         crate::codec::record("startup", vec![crate::codec::string(input.startup_receipt_ref)]),
-        crate::codec::record("service-lock", vec![super::fields::optional_string(input.service_lock_ref)]),
-        crate::codec::record("policy", vec![super::fields::optional_string(input.supervisor_policy_ref)]),
+        crate::codec::record("service-lock", vec![super::super::fields::optional_string(input.service_lock_ref)]),
+        crate::codec::record("policy", vec![super::super::fields::optional_string(input.supervisor_policy_ref)]),
         crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
@@ -162,30 +166,30 @@ fn service_run_check_sequence(input: &ServiceRunReceiptValueInput<'_>) -> preser
     let has_supervisor_policy_binding =
         input.supervisor_policy_ref.is_none() || !input.supervisor_receipt_refs.is_empty();
     crate::codec::sequence(vec![
-        super::stamps::receipt_check_value(
+        super::super::stamps::receipt_check_value(
             "single-active-service",
-            super::stamps::pass_if(input.service_lock_ref.is_some()),
+            super::super::stamps::pass_if(input.service_lock_ref.is_some()),
         ),
-        super::stamps::receipt_check_value("ingress-before-loop", "pass"),
-        super::stamps::receipt_check_value("loop-reuse", "pass"),
-        super::stamps::receipt_check_value("shutdown-stop-semantics", "pass"),
-        super::stamps::receipt_check_value("bounded-ticks", "pass"),
-        super::stamps::receipt_check_value(
+        super::super::stamps::receipt_check_value("ingress-before-loop", "pass"),
+        super::super::stamps::receipt_check_value("loop-reuse", "pass"),
+        super::super::stamps::receipt_check_value("shutdown-stop-semantics", "pass"),
+        super::super::stamps::receipt_check_value("bounded-ticks", "pass"),
+        super::super::stamps::receipt_check_value(
             "supervisor-policy-bound",
-            super::stamps::pass_if(has_supervisor_policy_binding),
+            super::super::stamps::pass_if(has_supervisor_policy_binding),
         ),
     ])
 }
 
-pub(super) fn service_run_receipt_value(
+pub(in super::super) fn service_run_receipt_value(
     input: &ServiceRunReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-service-run-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SERVICE_RUN_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("startup", vec![crate::codec::string(input.startup_receipt_ref)]),
-        crate::codec::record("service-lock", vec![super::fields::optional_string(input.service_lock_ref)]),
+        crate::codec::record("service-lock", vec![super::super::fields::optional_string(input.service_lock_ref)]),
         crate::codec::record("topic", vec![crate::codec::string(input.topic)]),
         crate::codec::record("max-ticks", vec![crate::codec::string(input.max_ticks.to_string())]),
         crate::codec::record("max-requests-per-tick", vec![crate::codec::string(
@@ -205,7 +209,9 @@ pub(super) fn service_run_receipt_value(
             input.processed_request_refs.iter().map(crate::codec::string).collect(),
         )]),
         crate::codec::record("stopped", vec![crate::codec::string(if input.has_stopped { "true" } else { "false" })]),
-        crate::codec::record("supervisor-policy", vec![super::fields::optional_string(input.supervisor_policy_ref)]),
+        crate::codec::record("supervisor-policy", vec![super::super::fields::optional_string(
+            input.supervisor_policy_ref,
+        )]),
         crate::codec::record("supervisor-receipts", vec![crate::codec::sequence(
             input.supervisor_receipt_refs.iter().map(crate::codec::string).collect(),
         )]),

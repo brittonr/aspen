@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) -> Result<IoValue> {
+pub(in super::super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) -> Result<IoValue> {
     let DependencyEdgeInput {
         source_ref,
         target_ref,
@@ -29,7 +29,7 @@ pub(super) fn dependency_edge_value(input: DependencyEdgeInput<'_>) -> Result<Io
     ]))
 }
 
-pub(super) fn parse_dependency_edge_value(value: &IoValue) -> Result<ArtifactDependencyEdge> {
+pub(in super::super) fn parse_dependency_edge_value(value: &IoValue) -> Result<ArtifactDependencyEdge> {
     let fields = value
         .collect_simple_record("artifact-dependency-edge-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-dependency-edge-v1 ...>"))?;
@@ -54,7 +54,9 @@ pub(super) fn parse_dependency_edge_value(value: &IoValue) -> Result<ArtifactDep
     })
 }
 
-pub(super) fn normalize_dependency_edges(edges: &[ArtifactDependencyEdge]) -> Result<NormalizedDependencyEdges> {
+pub(in super::super) fn normalize_dependency_edges(
+    edges: &[ArtifactDependencyEdge],
+) -> Result<NormalizedDependencyEdges> {
     let mut by_ref = std::collections::BTreeMap::new();
     let mut duplicates = Vec::new();
     for edge in edges {
@@ -74,7 +76,7 @@ pub(super) fn normalize_dependency_edges(edges: &[ArtifactDependencyEdge]) -> Re
     })
 }
 
-pub(super) fn validate_dependency_label(value: &str, field: &str) -> Result<()> {
+pub(in super::super) fn validate_dependency_label(value: &str, field: &str) -> Result<()> {
     validate_non_empty(value, field)?;
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
@@ -85,7 +87,7 @@ pub(super) fn validate_dependency_label(value: &str, field: &str) -> Result<()> 
     }
 }
 
-pub(super) fn validate_relation_filters(filters: &[String]) -> Result<()> {
+pub(in super::super) fn validate_relation_filters(filters: &[String]) -> Result<()> {
     ensure_count_at_most(filters.len(), MAX_ARTIFACT_REF_LIST, "artifact impact query relation filters")?;
     for filter in filters {
         validate_dependency_label(filter, "artifact impact query relation filter")?;
@@ -93,11 +95,11 @@ pub(super) fn validate_relation_filters(filters: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn relation_allowed(edge: &ArtifactDependencyEdge, filters: &[String]) -> bool {
+pub(in super::super) fn relation_allowed(edge: &ArtifactDependencyEdge, filters: &[String]) -> bool {
     filters.is_empty() || filters.iter().any(|filter| filter == &edge.relation)
 }
 
-pub(super) fn dependents_from_edges(
+pub(in super::super) fn dependents_from_edges(
     edges: &[ArtifactDependencyEdge],
     subjects: &[String],
     filters: &[String],
@@ -112,7 +114,7 @@ pub(super) fn dependents_from_edges(
     Ok(dependents.into_iter().collect())
 }
 
-pub(super) fn transitive_dependents_from_edges(
+pub(in super::super) fn transitive_dependents_from_edges(
     edges: &[ArtifactDependencyEdge],
     subject_ref: &str,
     filters: &[String],
@@ -130,7 +132,10 @@ pub(super) fn transitive_dependents_from_edges(
     Ok(visited.into_iter().collect())
 }
 
-pub(super) fn redact_refs(refs: &[String], hidden: &std::collections::BTreeSet<String>) -> Result<Vec<String>> {
+pub(in super::super) fn redact_refs(
+    refs: &[String],
+    hidden: &std::collections::BTreeSet<String>,
+) -> Result<Vec<String>> {
     let mut visible = Vec::new();
     for value_ref in refs {
         if !hidden.contains(value_ref) {
@@ -140,7 +145,10 @@ pub(super) fn redact_refs(refs: &[String], hidden: &std::collections::BTreeSet<S
     Ok(visible)
 }
 
-pub(super) fn redacted_refs(refs: &[String], hidden: &std::collections::BTreeSet<String>) -> Result<Vec<String>> {
+pub(in super::super) fn redacted_refs(
+    refs: &[String],
+    hidden: &std::collections::BTreeSet<String>,
+) -> Result<Vec<String>> {
     let mut redacted = Vec::new();
     for value_ref in refs {
         if hidden.contains(value_ref) {
@@ -150,7 +158,7 @@ pub(super) fn redacted_refs(refs: &[String], hidden: &std::collections::BTreeSet
     Ok(redacted)
 }
 
-pub(super) fn impact_query_ref(input: &ArtifactImpactQueryInput, index_ref: &str) -> Result<String> {
+pub(in super::super) fn impact_query_ref(input: &ArtifactImpactQueryInput, index_ref: &str) -> Result<String> {
     canonical_hash(&record("artifact-impact-query-v1", vec![
         record("subject", vec![string(&input.subject_ref)]),
         record("relations", vec![sequence(input.relation_filters.iter().map(string).collect())]),

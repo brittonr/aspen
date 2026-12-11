@@ -1,8 +1,8 @@
 //! Authority delegation checks for ingress envelopes.
 
-pub(super) fn evaluate_live_authority_delegation(
+pub(in super::super) fn evaluate_live_authority_delegation(
     root: &crate::node_state::DirectoryRoot,
-    envelope: &super::transits::ControlIngressEnvelope,
+    envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.authority_refs.len().saturating_add(2));
     let mut admitted_grant_ref = None;
@@ -15,8 +15,8 @@ pub(super) fn evaluate_live_authority_delegation(
         diagnostics.push("node control live authority refs are not bound to the request".to_string());
     }
     for authority_ref in candidate_authority_refs {
-        match super::storage::read_ledger_artifact(root, authority_ref) {
-            Ok(value) => match super::issuance::parse_control_authority_grant(&value) {
+        match super::super::storage::read_ledger_artifact(root, authority_ref) {
+            Ok(value) => match super::super::issuance::parse_control_authority_grant(&value) {
                 Ok(grant) => {
                     let grant_diagnostics = authority_grant_diagnostics(envelope, &grant);
                     if grant_diagnostics.is_empty() {
@@ -26,7 +26,7 @@ pub(super) fn evaluate_live_authority_delegation(
                     diagnostics.extend(grant_diagnostics);
                 }
                 Err(error) => {
-                    if let Some(diagnostic) = super::newcomers::transport_evidence_not_authority_diagnostic(
+                    if let Some(diagnostic) = super::super::newcomers::transport_evidence_not_authority_diagnostic(
                         &value,
                         authority_ref,
                         "node control authority ref",
@@ -45,28 +45,28 @@ pub(super) fn evaluate_live_authority_delegation(
         diagnostics.push("node control live authority delegation missing admitted grant".to_string());
     }
     let decision = if admitted_grant_ref.is_some() { "pass" } else { "deny" };
-    let receipt_value = super::stamps::receipt_value(&super::stamps::AuthorityReceiptValueInput {
+    let receipt_value = super::super::stamps::receipt_value(&super::super::stamps::AuthorityReceiptValueInput {
         decision,
         envelope,
         grant_ref: admitted_grant_ref.as_deref(),
         diagnostics: &diagnostics,
     })?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::storage::write_preserves(
+    super::super::storage::write_preserves(
         root,
-        &super::paths::control_authority_receipt_path(&envelope.envelope_ref)?,
+        &super::super::paths::control_authority_receipt_path(&envelope.envelope_ref)?,
         &receipt_value,
     )?;
-    super::storage::import_artifact(root, &receipt_value)?;
+    super::super::storage::import_artifact(root, &receipt_value)?;
     if decision == "deny" {
         diagnostics.push(format!("node control authority receipt {receipt_ref} denied"));
     }
     Ok(diagnostics)
 }
 
-pub(super) fn authority_grant_diagnostics(
-    envelope: &super::transits::ControlIngressEnvelope,
-    grant: &super::entitlements::ControlAuthorityGrant,
+pub(in super::super) fn authority_grant_diagnostics(
+    envelope: &super::super::transits::ControlIngressEnvelope,
+    grant: &super::super::entitlements::ControlAuthorityGrant,
 ) -> Vec<String> {
     let mut diagnostics = Vec::with_capacity(8);
     if grant.peer_id != envelope.from_peer {
@@ -132,7 +132,9 @@ fn scope_matches_refs(scope: &str, envelope_refs: &[String], request_refs: &[Str
         || request_refs.iter().any(|reference| reference == scope)
 }
 
-pub(super) fn ingress_idempotency_evidence_refs(envelope: &super::transits::ControlIngressEnvelope) -> Vec<String> {
+pub(in super::super) fn ingress_idempotency_evidence_refs(
+    envelope: &super::super::transits::ControlIngressEnvelope,
+) -> Vec<String> {
     let mut refs = Vec::with_capacity(
         envelope.peer_bootstrap_refs.len()
             + envelope.authority_refs.len()

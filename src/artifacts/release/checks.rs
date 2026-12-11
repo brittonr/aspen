@@ -1,14 +1,14 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn strings_sequence(values: &[String]) -> IoValue {
+pub(in super::super) fn strings_sequence(values: &[String]) -> IoValue {
     sequence(values.iter().map(string).collect())
 }
 
-pub(super) fn pass_fail(is_pass: bool) -> &'static str {
+pub(in super::super) fn pass_fail(is_pass: bool) -> &'static str {
     if is_pass { "pass" } else { "fail" }
 }
 
-pub(super) fn release_snapshot_dependency_index_digest(
+pub(in super::super) fn release_snapshot_dependency_index_digest(
     root: &CapabilityArtifactRoot,
     artifact_refs: &[String],
 ) -> Result<String> {
@@ -25,7 +25,9 @@ pub(super) fn release_snapshot_dependency_index_digest(
     dependency_index_digest(&edges)
 }
 
-pub(super) fn release_snapshot_install_evidence_refs(input: &ReleaseSnapshotValueInput) -> Result<Vec<String>> {
+pub(in super::super) fn release_snapshot_install_evidence_refs(
+    input: &ReleaseSnapshotValueInput,
+) -> Result<Vec<String>> {
     let mut refs = Vec::new();
     extend_cloned_bounded(&mut refs, &input.doc_refs, MAX_ARTIFACT_REF_LIST, "release snapshot evidence refs")?;
     extend_cloned_bounded(&mut refs, &input.transcript_refs, MAX_ARTIFACT_REF_LIST, "release snapshot evidence refs")?;
@@ -92,7 +94,7 @@ pub(super) fn release_snapshot_install_evidence_refs(input: &ReleaseSnapshotValu
     Ok(sorted_unique(&refs))
 }
 
-pub(super) fn release_snapshot_verify_refs(
+pub(in super::super) fn release_snapshot_verify_refs(
     snapshot_artifact_ref: &str,
     snapshot: &ReleaseSnapshot,
 ) -> Result<Vec<String>> {
@@ -136,7 +138,7 @@ pub(super) fn release_snapshot_verify_refs(
     Ok(sorted_unique(&refs))
 }
 
-pub(super) fn set_difference(left: &[String], right: &[String]) -> Result<Vec<String>> {
+pub(in super::super) fn set_difference(left: &[String], right: &[String]) -> Result<Vec<String>> {
     let right_set = right.iter().collect::<std::collections::BTreeSet<_>>();
     let mut difference = Vec::new();
     for item in left {
@@ -147,7 +149,7 @@ pub(super) fn set_difference(left: &[String], right: &[String]) -> Result<Vec<St
     Ok(difference)
 }
 
-pub(super) fn release_snapshot_caveats_rendered(
+pub(in super::super) fn release_snapshot_caveats_rendered(
     snapshot: &ReleaseSnapshot,
     required_caveats: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -176,7 +178,7 @@ pub(super) fn release_snapshot_caveats_rendered(
     Ok(is_rendered)
 }
 
-pub(super) fn release_snapshot_fresh_evidence(
+pub(in super::super) fn release_snapshot_fresh_evidence(
     snapshot: &ReleaseSnapshot,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<bool> {
@@ -191,7 +193,7 @@ pub(super) fn release_snapshot_fresh_evidence(
     Ok(snapshot.stale_evidence_refs.is_empty())
 }
 
-pub(super) fn release_snapshot_redaction_bound(
+pub(in super::super) fn release_snapshot_redaction_bound(
     snapshot: &ReleaseSnapshot,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<bool> {
@@ -209,7 +211,7 @@ pub(super) fn release_snapshot_redaction_bound(
     Ok(true)
 }
 
-pub(super) fn release_snapshot_required_evidence_bound(
+pub(in super::super) fn release_snapshot_required_evidence_bound(
     snapshot: &ReleaseSnapshot,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<bool> {
@@ -229,7 +231,7 @@ pub(super) fn release_snapshot_required_evidence_bound(
     Ok(is_bound)
 }
 
-pub(super) fn require_non_empty_refs(
+pub(in super::super) fn require_non_empty_refs(
     refs: &[String],
     label: &str,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -247,7 +249,7 @@ pub(super) fn require_non_empty_refs(
     }
 }
 
-pub(super) fn release_channel_update_refs(
+pub(in super::super) fn release_channel_update_refs(
     input: &ReleaseChannelUpdateInput,
     pointer: &ArtifactNamePointer,
 ) -> Result<Vec<String>> {
@@ -264,7 +266,7 @@ pub(super) fn release_channel_update_refs(
     Ok(sorted_unique(&refs))
 }
 
-pub(super) fn release_channel_admission_refs(input: &ReleaseChannelAdmissionInput) -> Result<Vec<String>> {
+pub(in super::super) fn release_channel_admission_refs(input: &ReleaseChannelAdmissionInput) -> Result<Vec<String>> {
     let mut refs = vec![input.channel_pointer_ref.clone()];
     extend_cloned_bounded(
         &mut refs,

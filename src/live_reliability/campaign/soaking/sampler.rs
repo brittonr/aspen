@@ -9,25 +9,28 @@ pub const SCHEMA: &str = "molten.live-cohort-soak-run.v1";
 pub struct Soak {
     pub schema: String,
     pub run_id: String,
-    pub samples: Vec<super::soak::Sample>,
+    pub samples: Vec<super::super::soak::Sample>,
     /// Samples that failed or did not parse, by host.
     pub failures: std::collections::BTreeMap<String, u64>,
-    pub report: Option<super::soak::Report>,
+    pub report: Option<super::super::soak::Report>,
     pub issue: Option<String>,
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn run(session: &super::effects::Session<'_>) -> Result<Soak, super::Denial> {
+pub fn run(session: &super::super::effects::Session<'_>) -> Result<Soak, super::super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::ResourceSoak { declared, redb } = &admitted.config.scenario else {
-        return Err(super::Denial::new("scenario-is-not-a-soak"));
+    let super::super::config::Scenario::ResourceSoak { declared, redb } = &admitted.config.scenario else {
+        return Err(super::super::Denial::new("scenario-is-not-a-soak"));
     };
-    super::verify::preflight(session)?;
-    let action = super::actions::Action::Sample { redb: redb.clone() };
+    super::super::verify::preflight(session)?;
+    let action = super::super::actions::Action::Sample { redb: redb.clone() };
     let mut samples = Vec::new();
     let mut failures = std::collections::BTreeMap::new();
     let start = session.now_ns();
-    let span_ns = declared.duration_ms.saturating_add(declared.interval_ms).saturating_mul(super::effects::NS_PER_MS);
+    let span_ns = declared
+        .duration_ms
+        .saturating_add(declared.interval_ms)
+        .saturating_mul(super::super::effects::NS_PER_MS);
     while session.now_ns().saturating_sub(start) <= span_ns {
         let round = session.now_ns();
         // Each round adds at most one sample per member.
@@ -41,7 +44,7 @@ pub fn run(session: &super::effects::Session<'_>) -> Result<Soak, super::Denial>
         }
         session.hold_until(round, declared.interval_ms);
     }
-    let (report, issue) = match super::soak::evaluate(declared, &samples) {
+    let (report, issue) = match super::super::soak::evaluate(declared, &samples) {
         Ok(report) => (Some(report), None),
         Err(issue) => (None, Some(issue.as_str().to_owned())),
     };
@@ -56,7 +59,7 @@ pub fn run(session: &super::effects::Session<'_>) -> Result<Soak, super::Denial>
 }
 
 /// Splits the action's `Fds=` and `RedbBytes=` lines from the `systemctl show` properties.
-pub fn sample(host: &str, at_ns: u64, output: &super::ports::Output) -> Option<super::soak::Sample> {
+pub fn sample(host: &str, at_ns: u64, output: &super::super::ports::Output) -> Option<super::super::soak::Sample> {
     if !output.is_success() {
         return None;
     }
@@ -72,5 +75,5 @@ pub fn sample(host: &str, at_ns: u64, output: &super::ports::Output) -> Option<s
             show.push('\n');
         }
     }
-    super::soak::parse_sample(host, at_ns, &show, fds?, redb?).ok()
+    super::super::soak::parse_sample(host, at_ns, &show, fds?, redb?).ok()
 }

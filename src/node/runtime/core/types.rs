@@ -1,32 +1,32 @@
-pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Record<T> = preserves::Record<T>;
-pub(super) type Result<T> = crate::failures::Result<T>;
-pub(super) type Value<T> = preserves::Value<T>;
+pub(in super::super) type IoValue = preserves::IOValue;
+pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Record<T> = preserves::Record<T>;
+pub(in super::super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type Value<T> = preserves::Value<T>;
 
-pub(super) const NODE_ADAPTER_RECEIPT_SCHEMA: &str = crate::codec::NODE_ADAPTER_RECEIPT_SCHEMA;
-pub(super) const NODE_CONFIG_SCHEMA: &str = crate::codec::NODE_CONFIG_SCHEMA;
-pub(super) const NODE_CONTROL_RECEIPT_SCHEMA: &str = crate::codec::NODE_CONTROL_RECEIPT_SCHEMA;
-pub(super) const NODE_CONTROL_REQUEST_SCHEMA: &str = crate::codec::NODE_CONTROL_REQUEST_SCHEMA;
-pub(super) const NODE_STARTUP_RECEIPT_SCHEMA: &str = crate::codec::NODE_STARTUP_RECEIPT_SCHEMA;
+pub(in super::super) const NODE_ADAPTER_RECEIPT_SCHEMA: &str = crate::codec::NODE_ADAPTER_RECEIPT_SCHEMA;
+pub(in super::super) const NODE_CONFIG_SCHEMA: &str = crate::codec::NODE_CONFIG_SCHEMA;
+pub(in super::super) const NODE_CONTROL_RECEIPT_SCHEMA: &str = crate::codec::NODE_CONTROL_RECEIPT_SCHEMA;
+pub(in super::super) const NODE_CONTROL_REQUEST_SCHEMA: &str = crate::codec::NODE_CONTROL_REQUEST_SCHEMA;
+pub(in super::super) const NODE_STARTUP_RECEIPT_SCHEMA: &str = crate::codec::NODE_STARTUP_RECEIPT_SCHEMA;
 
-pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
+pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::codec::record(label, fields)
 }
 
-pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::codec::sequence(values)
 }
 
-pub(super) fn string(value: impl AsRef<str>) -> IoValue {
+pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
+pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 

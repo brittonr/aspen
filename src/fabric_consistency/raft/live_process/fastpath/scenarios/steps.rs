@@ -2,9 +2,9 @@
 //! their answers, and settle the cluster so every running follower holds the leader's committed
 //! log. Each step waits on published state, never on elapsed time.
 
-use super::*;
+use super::super::*;
 
-type State = super::state::NodeState;
+type State = super::super::state::NodeState;
 type States = std::collections::BTreeMap<&'static str, State>;
 
 /// Whether `state` leads with its view resumed: an active shell's recovery marker committed and its
@@ -16,17 +16,17 @@ fn is_resumed(state: &State) -> bool {
     state.log.iter().any(|entry| entry.term == state.term && entry.is_committed)
 }
 
-impl super::cluster::Cluster {
+impl super::super::cluster::Cluster {
     /// Campaign `leader` and wait until it leads a resumed view and every running follower
     /// follows that term (and, with a live fast path, installed its view). No timer fires on its
     /// own here, so the other running voters are first told that their minimum election timeout
     /// passed without leader contact: they then grant `leader`'s pre-vote even while an earlier
     /// leader still runs, as they would once its messages stopped reaching them in time.
-    pub(super) fn elect(&mut self, leader: &'static str) -> State {
+    pub(in super::super) fn elect(&mut self, leader: &'static str) -> State {
         for voter in self.live().into_iter().filter(|node_id| *node_id != leader) {
-            self.apply(voter, &super::script::Command::Lapse);
+            self.apply(voter, &super::super::script::Command::Lapse);
         }
-        self.apply(leader, &super::script::Command::Campaign);
+        self.apply(leader, &super::super::script::Command::Campaign);
         let elected =
             self.wait(leader, "leading a resumed view", |state| state.role == ReplicaRole::Leader && is_resumed(state));
         for follower in self.live().into_iter().filter(|node_id| *node_id != leader) {
@@ -38,33 +38,33 @@ impl super::cluster::Cluster {
         elected
     }
 
-    pub(super) fn set(&mut self, node_id: &'static str, switch: super::script::Switch, is_on: bool) {
-        self.apply(node_id, &super::script::Command::Set(switch, is_on));
+    pub(in super::super) fn set(&mut self, node_id: &'static str, switch: super::super::script::Switch, is_on: bool) {
+        self.apply(node_id, &super::super::script::Command::Set(switch, is_on));
     }
 
-    pub(super) fn submit(&mut self, node_id: &'static str, puts: &[super::script::Put], when: super::script::When) {
-        self.apply(node_id, &super::script::Command::Submit {
+    pub(in super::super) fn submit(&mut self, node_id: &'static str, puts: &[super::super::script::Put], when: super::super::script::When) {
+        self.apply(node_id, &super::super::script::Command::Submit {
             puts: puts.to_vec(),
             when,
         });
     }
 
     /// Wait for `node_id`'s answer to `put`.
-    pub(super) fn answer(&self, node_id: &'static str, put: &super::script::Put) -> super::state::Reply {
+    pub(in super::super) fn answer(&self, node_id: &'static str, put: &super::super::script::Put) -> super::super::state::Reply {
         let request_ref = put.request_ref();
         let state = self.wait(node_id, "a client answer", |state| state.reply(&request_ref).is_some());
         state.reply(&request_ref).cloned().expect("the awaited answer")
     }
 
     /// Submit `put` through `node_id` now and wait for its answer.
-    pub(super) fn put(&mut self, node_id: &'static str, put: &super::script::Put) -> super::state::Reply {
-        self.submit(node_id, std::slice::from_ref(put), super::script::When::Now);
+    pub(in super::super) fn put(&mut self, node_id: &'static str, put: &super::super::script::Put) -> super::super::state::Reply {
+        self.submit(node_id, std::slice::from_ref(put), super::super::script::When::Now);
         self.answer(node_id, put)
     }
 
     /// Wait until `leader` committed its whole log and every running follower holds exactly that
     /// committed log; the states of every running node.
-    pub(super) fn settle(&self, leader: &'static str) -> States {
+    pub(in super::super) fn settle(&self, leader: &'static str) -> States {
         let settled = self.wait(leader, "its whole log committed", |state| {
             state.role == ReplicaRole::Leader && state.commit_index == state.last_index()
         });
@@ -84,14 +84,14 @@ impl super::cluster::Cluster {
 }
 
 /// Every node in `states` committed exactly `expected`, in order, each once.
-pub(super) fn assert_converged(states: &States, expected: &[String]) {
+pub(in super::super) fn assert_converged(states: &States, expected: &[String]) {
     for (node_id, state) in states {
         assert_eq!(state.commands(), expected, "{node_id} committed the agreed commands in order");
     }
 }
 
 /// Every running service stayed up and fault-free.
-pub(super) fn assert_shells_healthy(states: &States) {
+pub(in super::super) fn assert_shells_healthy(states: &States) {
     for (node_id, state) in states {
         assert_eq!(state.shell.supervision, "running", "{node_id} supervision");
         assert!(state.shell.is_active, "{node_id} runs the fast path");
@@ -100,6 +100,6 @@ pub(super) fn assert_shells_healthy(states: &States) {
     }
 }
 
-pub(super) fn refs(puts: &[&super::script::Put]) -> Vec<String> {
+pub(in super::super) fn refs(puts: &[&super::super::script::Put]) -> Vec<String> {
     puts.iter().map(|put| put.request_ref()).collect()
 }

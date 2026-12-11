@@ -17,12 +17,12 @@ impl super::Host {
     pub async fn serve(mut self) -> crate::failures::Result<()> {
         self.context.authorization.require("serve")?;
         let listener = tokio::net::TcpListener::bind(self.admission.endpoint).await.map_err(super::io_error)?;
-        super::super::control::started(&self.context, &self.admission)?;
+        super::super::super::control::started(&self.context, &self.admission)?;
         let result = self.serve_bound(&listener).await;
         let stop_result = self.apply(crate::fabric_consistency::raft::ReplicaEvent::Stop).await;
         self.replica.ports_mut().time.cancel_all();
         let ingress_result = self.ingress.shutdown().await;
-        super::super::control::publish(
+        super::super::super::control::publish(
             &self.context,
             if result.is_ok() && stop_result.is_ok() && ingress_result.is_ok() {
                 "stopped"
@@ -43,7 +43,7 @@ impl super::Host {
         let mut control = tokio::time::interval(std::time::Duration::from_millis(100));
         // After a stall the next polls stay 100 ms apart, so the stop poll's bound keeps its duration.
         control.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        let mut stop = super::super::control::StopPoll::default();
+        let mut stop = super::super::super::control::StopPoll::default();
         loop {
             let incoming = tokio::select! {
                 event = self.timers.recv() => Incoming::Timer(event.ok_or_else(|| crate::failures::Failure::invalid_harness("timer queue closed"))?),
@@ -88,8 +88,8 @@ impl super::Host {
             Err(diagnostic) => super::denied(&request, diagnostic),
             Ok(()) => self.execute(&request).await,
         };
-        let should_stop = request.phase == super::super::super::protocol::Phase::Teardown
-            && response.outcome == super::super::super::protocol::Outcome::Ok;
+        let should_stop = request.phase == super::super::super::super::protocol::Phase::Teardown
+            && response.outcome == super::super::super::super::protocol::Outcome::Ok;
         let bytes = serde_json::to_vec(&response)
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         // Losing the response is uncertainty for the client, not a server-side rollback.

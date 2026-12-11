@@ -281,7 +281,6 @@ pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> 
     Ok(())
 }
 
-#[path = "ingress/deliver.rs"]
 mod deliver;
 
 pub(crate) use self::deliver::deliver;

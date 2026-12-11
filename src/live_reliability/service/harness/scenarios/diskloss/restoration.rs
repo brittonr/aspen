@@ -21,18 +21,18 @@ fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
     }
 }
 
-fn namespace(cluster: &super::super::hosts::Cluster, node_id: &str) -> std::path::PathBuf {
+fn namespace(cluster: &super::super::super::hosts::Cluster, node_id: &str) -> std::path::PathBuf {
     super::RAFT_NAMESPACE.iter().fold(cluster.root_path(node_id), |path, part| path.join(part))
 }
 
 // r[verify molten.consensus.disk_loss_rebuild_entry]
 #[test]
 fn a_host_restored_from_a_stale_backup_is_detected_by_its_leader_and_rebuilds() {
-    let mut cluster =
-        super::super::hosts::Cluster::start("stale-backup", Default::default()).expect("three reliability hosts");
-    let settled = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[0]));
+    let mut cluster = super::super::super::hosts::Cluster::start("stale-backup", Default::default())
+        .expect("three reliability hosts");
+    let settled = cluster.settled(|cluster| cluster.leader_write(super::super::super::cohort::VALUES[0]));
     let first = cluster.expect(settled, "the full cohort elects and commits once");
-    let mut followers = super::super::cohort::NODES.into_iter().filter(|node| *node != first.leader);
+    let mut followers = super::super::super::cohort::NODES.into_iter().filter(|node| *node != first.leader);
     let (restored, other) = (followers.next().expect("a follower"), followers.next().expect("a peer"));
 
     super::stop(&mut cluster, restored);
@@ -44,8 +44,8 @@ fn a_host_restored_from_a_stale_backup_is_detected_by_its_leader_and_rebuilds() 
     super::stop(&mut cluster, other);
     let acknowledged = cluster.client.committed_write(
         cluster.endpoint(&first.leader),
-        super::super::cohort::VALUES[1],
-        super::super::hosts::CONVERGENCE,
+        super::super::super::cohort::VALUES[1],
+        super::super::super::hosts::CONVERGENCE,
     );
     let (_write, term) = cluster.expect(acknowledged, "a commit the restored host acknowledges");
     assert_eq!(term, first.term, "the leader keeps its term");
@@ -57,11 +57,11 @@ fn a_host_restored_from_a_stale_backup_is_detected_by_its_leader_and_rebuilds() 
     // failed append exposes the loss.
     super::launch(&mut cluster, other);
     super::launch(&mut cluster, restored);
-    let rebuilt = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[0]));
+    let rebuilt = cluster.settled(|cluster| cluster.leader_write(super::super::super::cohort::VALUES[0]));
     cluster.expect(rebuilt, "the cohort commits again once the host has rebuilt");
-    let caught_up = serde_json::json!({"type": "integer", "value": super::super::cohort::VALUES[0]});
+    let caught_up = serde_json::json!({"type": "integer", "value": super::super::super::cohort::VALUES[0]});
     assert_eq!(super::read_through(&cluster, restored), caught_up, "the rebuilt host serves the latest commit");
-    for node_id in super::super::cohort::NODES {
+    for node_id in super::super::super::cohort::NODES {
         super::stop(&mut cluster, node_id);
     }
 

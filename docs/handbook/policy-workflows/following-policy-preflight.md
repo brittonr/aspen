@@ -32,7 +32,7 @@ The [Nickel cohort contract](../../nickel-toolchain.md) remains the governing to
 
 ## 4. Keep capability preflight independent
 
-The [capability gate implementation](../../../src/harness/schema/grants/grants.rs) hashes the capability snapshot and grants, builds its authority contract and preflight evidence, and emits an empty local UCAN proofset. Parsing binds capability, envelope, proofset, and grant references; validation against the suite recomputes the expected gate.
+The [capability gate implementation](../../../src/harness/schema/grants/caps.rs) hashes the capability snapshot and grants, builds its authority contract and preflight evidence, and emits an empty local UCAN proofset. Parsing binds capability, envelope, proofset, and grant references; validation against the suite recomputes the expected gate.
 
 The local gate explicitly requires `fixture-authority-evidence-only`. Do not relabel the fixture grant as a verified external token. A matching canonical reference proves identity of the encoded value, not possession of live authority outside this fixture.
 
@@ -61,4 +61,4 @@ Use the example as a review procedure: retain the original suite and report iden
 - [Preparation and request admission](../../../src/harness/runner/driver.rs)
 - [Denied-turn dispatch and report assembly](../../../src/harness/runner/dispatch.rs)
 - [Policy normalization](../../../src/harness/schema/gates/covenant.rs)
-- [Capability evidence binding](../../../src/harness/schema/grants/grants.rs)
+- [Capability evidence binding](../../../src/harness/schema/grants/caps.rs)

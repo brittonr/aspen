@@ -7,31 +7,31 @@ struct SealedRedaction {
     has_redaction: bool,
 }
 
-pub(super) fn parse_sealed_report_repro_bundle(
+pub(in super::super) fn parse_sealed_report_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::failures::Result<super::model::ReproBundle> {
-    let body = super::unpack::parse_report_body(bundle)?;
-    super::sealing::require_report_artifact_refs(&body.artifact_refs, &body.report)?;
+) -> crate::failures::Result<super::super::model::ReproBundle> {
+    let body = super::super::unpack::parse_report_body(bundle)?;
+    super::super::sealing::require_report_artifact_refs(&body.artifact_refs, &body.report)?;
     let arity = bundle.fields_iter().count();
     let redaction = parse_sealed_redaction(bundle, &body, arity)?;
-    let seal = super::sealing::parse_repro_seal(
+    let seal = super::super::sealing::parse_repro_seal(
         &bundle[redaction.seal_index],
         &body.report_ref,
         &body.suite_ref,
         &body.profile,
         &body.replay_status,
     )?;
-    super::manifest::require_artifact_ref(&body.artifact_refs, "gate-receipt", &seal.gate_receipt_ref)?;
+    super::super::manifest::require_artifact_ref(&body.artifact_refs, "gate-receipt", &seal.gate_receipt_ref)?;
     let receipt_value = embedded_gate_receipt(bundle, redaction.receipt_index, &seal.gate_receipt_ref)?;
-    let seal_checks = super::sealing::parse_seal_checks(&bundle[redaction.checks_index])?;
+    let seal_checks = super::super::sealing::parse_seal_checks(&bundle[redaction.checks_index])?;
     require_report_seal_checks(&seal_checks, redaction.has_redaction)?;
     sealed_report_bundle(bundle_value, body, seal, receipt_value, redaction)
 }
 
 fn parse_sealed_redaction(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-    body: &super::unpack::ReportBundleBody,
+    body: &super::super::unpack::ReportBundleBody,
     arity: usize,
 ) -> crate::failures::Result<SealedRedaction> {
     if arity != 21 {
@@ -46,14 +46,14 @@ fn parse_sealed_redaction(
     }
     let redaction_policy_value = crate::codec::value_to_iovalue(&bundle[16]);
     let redaction_gate_value = crate::codec::value_to_iovalue(&bundle[17]);
-    let (redaction_policy_ref, redaction_gate_ref) = super::disclosure::validate_redaction_evidence(
+    let (redaction_policy_ref, redaction_gate_ref) = super::super::disclosure::validate_redaction_evidence(
         &body.report_value,
         &body.report,
         &redaction_policy_value,
         &redaction_gate_value,
     )?;
-    super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-policy", &redaction_policy_ref)?;
-    super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-gate", &redaction_gate_ref)?;
+    super::super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-policy", &redaction_policy_ref)?;
+    super::super::manifest::require_artifact_ref(&body.artifact_refs, "redaction-gate", &redaction_gate_ref)?;
     Ok(SealedRedaction {
         redaction_policy_ref: Some(redaction_policy_ref),
         redaction_gate_ref: Some(redaction_gate_ref),
@@ -91,26 +91,26 @@ fn require_report_seal_checks(checks: &[String], has_redaction: bool) -> crate::
         "capability-gate-ref-binding",
         "budget-gate-ref-binding",
     ] {
-        super::sealing::require_seal_check(checks, expected)?;
+        super::super::sealing::require_seal_check(checks, expected)?;
     }
     if has_redaction {
-        super::sealing::require_seal_check(checks, "redaction-preflight")?;
-        super::sealing::require_seal_check(checks, "redaction-gate-ref-binding")?;
-        super::sealing::require_seal_check(checks, "no-sensitive-markers")?;
+        super::super::sealing::require_seal_check(checks, "redaction-preflight")?;
+        super::super::sealing::require_seal_check(checks, "redaction-gate-ref-binding")?;
+        super::super::sealing::require_seal_check(checks, "no-sensitive-markers")?;
     }
-    super::sealing::require_seal_check(checks, "replay-metadata-binding")
+    super::super::sealing::require_seal_check(checks, "replay-metadata-binding")
 }
 
 fn sealed_report_bundle(
     bundle_value: &preserves::IOValue,
-    body: super::unpack::ReportBundleBody,
-    seal: super::sealing::ReproSeal,
+    body: super::super::unpack::ReportBundleBody,
+    seal: super::super::sealing::ReproSeal,
     receipt_value: preserves::IOValue,
     redaction: SealedRedaction,
-) -> crate::failures::Result<super::model::ReproBundle> {
-    Ok(super::model::ReproBundle {
+) -> crate::failures::Result<super::super::model::ReproBundle> {
+    Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
-        kind: super::model::ReproBundleKind::Report,
+        kind: super::super::model::ReproBundleKind::Report,
         artifact_ref: body.report_ref,
         report_value: Some(body.report_value),
         failure_value: None,
@@ -118,7 +118,7 @@ fn sealed_report_bundle(
         receipt_value: Some(receipt_value),
         redaction_policy_ref: redaction.redaction_policy_ref,
         redaction_gate_ref: redaction.redaction_gate_ref,
-        export_profile: Some(super::model::ReproExportProfile::DenySensitive.as_str().to_string()),
+        export_profile: Some(super::super::model::ReproExportProfile::DenySensitive.as_str().to_string()),
         export_profile_ref: None,
         export_profile_value: None,
         source_report_ref: None,
@@ -129,7 +129,9 @@ fn sealed_report_bundle(
         redaction_transform_receipt_value: None,
         private_bundle_profile_ref: None,
         private_bundle_profile_value: None,
-        loss_classification: Some(super::model::ReproExportProfile::DenySensitive.loss_classification().to_string()),
+        loss_classification: Some(
+            super::super::model::ReproExportProfile::DenySensitive.loss_classification().to_string(),
+        ),
         encrypted_refs: Vec::new(),
     })
 }

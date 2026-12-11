@@ -49,7 +49,7 @@ impl History {
         &mut self,
         admitted: &crate::live_reliability::profile::Admitted,
         attempts: &[Attempt],
-    ) -> Result<(), super::Denial> {
+    ) -> Result<(), super::super::Denial> {
         let mut timed = Vec::with_capacity(attempts.len() * 2);
         for attempt in attempts {
             let observation = crate::live_reliability::history::AttemptObservation {
@@ -62,7 +62,7 @@ impl History {
             };
             let projected =
                 crate::live_reliability::history::project_attempt(admitted, &attempt.operation, &observation)
-                    .map_err(|issue| super::Denial::new(format!("attempt-projection:{}", issue.as_str())))?;
+                    .map_err(|issue| super::super::Denial::new(format!("attempt-projection:{}", issue.as_str())))?;
             timed.extend(projected.into_iter().map(|event| (clock(&event), is_complete(&event), event)));
         }
         timed.sort_by_key(|(time, completes, _)| (*time, *completes));

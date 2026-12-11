@@ -116,5 +116,5 @@ pub fn render_proof_readback(readback: &ProofReadback) -> Result<String> {
 }
 
 #[cfg(test)]
-#[path = "tests/traceability.rs"]
+#[path = "tests/traceability/mod.rs"]
 mod tests;

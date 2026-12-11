@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn reference_diagnostics(root: &Path, target_ref: &str) -> Result<Vec<String>> {
     let root = open_capability_artifact_root(root)?;

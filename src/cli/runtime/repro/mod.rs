@@ -1,10 +1,6 @@
-#[path = "bundle.rs"]
 mod bundle;
-#[path = "command.rs"]
 mod command;
-#[path = "io.rs"]
 mod io;
-#[path = "ops.rs"]
 mod ops;
 
 pub(crate) type ReproCommand = command::Top;

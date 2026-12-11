@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeRunLifecycle {
@@ -36,7 +36,7 @@ pub fn classify_node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) -> NodeRun
     }
 }
 
-pub(super) fn node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) -> NodeRunLifecycle {
+pub(in super::super) fn node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) -> NodeRunLifecycle {
     if !lifecycle_ref_is_canonical(input.current_run_ref)
         || !lifecycle_ref_is_canonical(input.current_startup_receipt_ref)
         || input.control_receipt.is_some_and(|control| !is_passing_lifecycle_control(control))
@@ -76,7 +76,7 @@ pub(super) fn node_run_lifecycle(input: &NodeRunLifecycleInput<'_>) -> NodeRunLi
     NodeRunLifecycle::Stopped
 }
 
-pub(super) fn is_passing_lifecycle_control(control: &ControlReceipt) -> bool {
+pub(in super::super) fn is_passing_lifecycle_control(control: &ControlReceipt) -> bool {
     lifecycle_ref_is_canonical(&control.receipt_ref)
         && lifecycle_ref_is_canonical(&control.request_ref)
         && lifecycle_ref_is_canonical(&control.startup_receipt_ref)
@@ -86,7 +86,7 @@ pub(super) fn is_passing_lifecycle_control(control: &ControlReceipt) -> bool {
 
 // The fallible rail validator formats errors. This predicate keeps even malformed
 // lifecycle inputs allocation-free while enforcing the same canonical ref shape.
-pub(super) fn lifecycle_ref_is_canonical(value: &str) -> bool {
+pub(in super::super) fn lifecycle_ref_is_canonical(value: &str) -> bool {
     value.strip_prefix("blake3:").is_some_and(|hex| {
         hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     })

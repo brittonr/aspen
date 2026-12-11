@@ -1,11 +1,11 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct FaultDescriptors<'a> {
-    pub(super) values: &'a [ParsedFaultDescriptor],
-    pub(super) refs: &'a [String],
+pub(in super::super) struct FaultDescriptors<'a> {
+    pub(in super::super) values: &'a [ParsedFaultDescriptor],
+    pub(in super::super) refs: &'a [String],
 }
 
-pub(super) fn fault_diagnostics(
+pub(in super::super) fn fault_diagnostics(
     topology: &ParsedTopology,
     topology_ref: &str,
     descriptors: &FaultDescriptors<'_>,
@@ -35,7 +35,7 @@ pub(super) fn fault_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology> {
+pub(in super::super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology> {
     let topology = simple_record(value, "nixos-vm-topology-v1", TOPOLOGY_ARITY)?;
     require_schema(&topology[TOPOLOGY_SCHEMA_INDEX], crate::codec::NIXOS_VM_TOPOLOGY_SCHEMA, "topology")?;
     let nodes = node_names(&topology[TOPOLOGY_NODES_INDEX])?;
@@ -55,7 +55,7 @@ pub(super) fn parse_topology(value: &IoValue) -> Result<ParsedTopology> {
     })
 }
 
-pub(super) fn parse_node_evidence_values(values: &[IoValue]) -> Result<Vec<ParsedNodeEvidence>> {
+pub(in super::super) fn parse_node_evidence_values(values: &[IoValue]) -> Result<Vec<ParsedNodeEvidence>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM node evidence count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -69,7 +69,7 @@ pub(super) fn parse_node_evidence_values(values: &[IoValue]) -> Result<Vec<Parse
     Ok(output)
 }
 
-pub(super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
+pub(in super::super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence> {
     let node = simple_record(value, "nixos-vm-node-evidence-v1", NODE_EVIDENCE_ARITY)?;
     require_schema(&node[NODE_SCHEMA_INDEX], crate::codec::NIXOS_VM_NODE_EVIDENCE_SCHEMA, "node evidence")?;
     Ok(ParsedNodeEvidence {
@@ -89,7 +89,11 @@ pub(super) fn parse_node_evidence(value: &IoValue) -> Result<ParsedNodeEvidence>
 }
 
 /// `<label <some "ref">>` or `<label <none>>`.
-pub(super) fn optional_record_ref(value: &Value<IoValue>, label: &str, context: &str) -> Result<Option<String>> {
+pub(in super::super) fn optional_record_ref(
+    value: &Value<IoValue>,
+    label: &str,
+    context: &str,
+) -> Result<Option<String>> {
     let record = simple_field_record(value, label, context)?;
     let inner = value_to_iovalue(&record[0]);
     if inner.collect_simple_record("none", Some(0)).is_some() {
@@ -100,7 +104,7 @@ pub(super) fn optional_record_ref(value: &Value<IoValue>, label: &str, context: 
     Ok(Some(reference))
 }
 
-pub(super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
+pub(in super::super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     let run = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY)?;
     require_schema(&run[TEST_RUN_SCHEMA_INDEX], crate::codec::NIXOS_VM_TEST_RUN_SCHEMA, "test run")?;
     Ok(ParsedTestRun {
@@ -122,7 +126,7 @@ pub(super) fn parse_test_run(value: &IoValue) -> Result<ParsedTestRun> {
     })
 }
 
-pub(super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<ParsedChildReceipt>> {
+pub(in super::super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<ParsedChildReceipt>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM child artifact count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -141,7 +145,7 @@ pub(super) fn parse_child_receipts(values: &[IoValue]) -> Result<Vec<ParsedChild
     Ok(receipts)
 }
 
-pub(super) fn parse_child_receipt(value: &IoValue) -> Result<ParsedChildReceipt> {
+pub(in super::super) fn parse_child_receipt(value: &IoValue) -> Result<ParsedChildReceipt> {
     let child_ref = crate::codec::canonical_hash(value)?;
     let receipt_class = child_receipt_class(value).to_string();
     let decision = child_receipt_decision(value).unwrap_or_else(|| UNKNOWN_CHILD_DECISION.to_string());
@@ -155,7 +159,7 @@ pub(super) fn parse_child_receipt(value: &IoValue) -> Result<ParsedChildReceipt>
     })
 }
 
-pub(super) fn child_receipt_class(value: &IoValue) -> &'static str {
+pub(in super::super) fn child_receipt_class(value: &IoValue) -> &'static str {
     for record_label in CHILD_RECEIPT_CLASSES {
         if value.collect_simple_record(record_label, None).is_some() {
             return record_label;
@@ -164,7 +168,7 @@ pub(super) fn child_receipt_class(value: &IoValue) -> &'static str {
     crate::journal::artifact_kind(value)
 }
 
-pub(super) fn child_receipt_decision(value: &IoValue) -> Option<String> {
+pub(in super::super) fn child_receipt_decision(value: &IoValue) -> Option<String> {
     if let Ok(run) = simple_record(value, "nixos-vm-test-run-v1", TEST_RUN_ARITY) {
         return required_record_string(&run[TEST_RUN_DECISION_INDEX], "decision", "test run decision").ok();
     }
@@ -181,14 +185,14 @@ pub(super) fn child_receipt_decision(value: &IoValue) -> Option<String> {
     None
 }
 
-pub(super) fn child_receipt_operation_id(value: &IoValue) -> Option<String> {
+pub(in super::super) fn child_receipt_operation_id(value: &IoValue) -> Option<String> {
     if let Ok(receipt) = simple_record(value, "nixos-vm-fault-receipt-v1", FAULT_RECEIPT_ARITY) {
         return required_record_string(&receipt[FAULT_RECEIPT_DESCRIPTOR_INDEX], "descriptor", "fault descriptor").ok();
     }
     None
 }
 
-pub(super) fn parse_fault_descriptors(values: &[IoValue]) -> Result<Vec<ParsedFaultDescriptor>> {
+pub(in super::super) fn parse_fault_descriptors(values: &[IoValue]) -> Result<Vec<ParsedFaultDescriptor>> {
     if values.len() > MAX_VM_VALIDATION_ITEMS {
         return Err(MoltenError::invalid_harness(format!(
             "VM fault descriptor count {} exceeds bound {MAX_VM_VALIDATION_ITEMS}",
@@ -202,7 +206,7 @@ pub(super) fn parse_fault_descriptors(values: &[IoValue]) -> Result<Vec<ParsedFa
     Ok(output)
 }
 
-pub(super) fn parse_fault_descriptor(value: &IoValue) -> Result<ParsedFaultDescriptor> {
+pub(in super::super) fn parse_fault_descriptor(value: &IoValue) -> Result<ParsedFaultDescriptor> {
     let descriptor = simple_record(value, "nixos-vm-fault-descriptor-v1", FAULT_DESCRIPTOR_ARITY)?;
     require_schema(&descriptor[FAULT_DESCRIPTOR_SCHEMA_INDEX], VM_FAULT_DESCRIPTOR_SCHEMA, "fault descriptor")?;
     Ok(ParsedFaultDescriptor {

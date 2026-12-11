@@ -6,7 +6,6 @@ mod child;
 #[path = "client/projection.rs"]
 mod client_projection;
 #[cfg(feature = "chaoscontrol-conformance")]
-#[path = "guest/mod.rs"]
 mod guest;
 mod process;
 mod receipt;

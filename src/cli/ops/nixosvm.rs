@@ -1,11 +1,5 @@
-#[path = "nixosvm/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
-#[path = "nixosvm/io.rs"]
+mod command;
 mod io;
-#[path = "nixosvm/ops.rs"]
 mod ops;
 
 pub(crate) type NixosVmCommand = command::Command;

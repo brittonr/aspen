@@ -6,23 +6,26 @@ pub struct PeerProbe {
     pub transport_session_ref: String,
 }
 
-impl super::runtime::Host {
-    pub(super) async fn forward_probe(
+impl super::super::runtime::Host {
+    pub(in super::super) async fn forward_probe(
         &mut self,
-        request: &super::super::protocol::Request,
-    ) -> super::super::protocol::Response {
+        request: &super::super::super::protocol::Request,
+    ) -> super::super::super::protocol::Response {
         match self.peer_currentness(request).await {
-            Ok(()) => super::super::protocol::response(
+            Ok(()) => super::super::super::protocol::response(
                 request,
-                super::super::protocol::Outcome::Ok,
+                super::super::super::protocol::Outcome::Ok,
                 serde_json::Value::Null,
                 None,
             ),
-            Err(error) => super::super::protocol::uncertain(request, error.to_string()),
+            Err(error) => super::super::super::protocol::uncertain(request, error.to_string()),
         }
     }
 
-    async fn peer_currentness(&mut self, request: &super::super::protocol::Request) -> crate::failures::Result<()> {
+    async fn peer_currentness(
+        &mut self,
+        request: &super::super::super::protocol::Request,
+    ) -> crate::failures::Result<()> {
         let node = self
             .replica
             .state()
@@ -49,10 +52,10 @@ impl super::runtime::Host {
         describe.operation = None;
         describe.probe = None;
         let response = self.exchange_at(&describe, endpoint).await;
-        if response.outcome != super::super::protocol::Outcome::Ok {
+        if response.outcome != super::super::super::protocol::Outcome::Ok {
             return Err(crate::failures::Failure::invalid_harness("leader readiness selectors unavailable"));
         }
-        let mut challenge: super::super::authority::Challenge = serde_json::from_value(response.value)
+        let mut challenge: super::super::super::authority::Challenge = serde_json::from_value(response.value)
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
         if challenge.node_id != node
             || challenge.endpoint != endpoint.to_string()
@@ -63,12 +66,12 @@ impl super::runtime::Host {
         challenge.nonce = iroh::SecretKey::generate().to_bytes();
         describe.probe = Some(challenge.clone());
         let response = self.exchange_at(&describe, endpoint).await;
-        if response.outcome != super::super::protocol::Outcome::Ok {
+        if response.outcome != super::super::super::protocol::Outcome::Ok {
             return Err(crate::failures::Failure::invalid_harness("leader signed quorum readiness unavailable"));
         }
-        let signed: super::super::authority::SignedProbe = serde_json::from_value(response.value)
+        let signed: super::super::super::authority::SignedProbe = serde_json::from_value(response.value)
             .map_err(|error| crate::failures::Failure::invalid_harness(error.to_string()))?;
-        let proof = super::super::authority::verify_peer_probe(&peer.public_key, &signed, &challenge)?;
+        let proof = super::super::super::authority::verify_peer_probe(&peer.public_key, &signed, &challenge)?;
         let state = self.replica.state();
         if !proof.ready
             || proof.group_ref != state.profile.group_binding_ref

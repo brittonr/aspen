@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn build_octet_warning_baseline(input: &OctetWarningBaselineInput) -> Result<OctetWarningBaselineArtifact> {
     let mut checks = Vec::new();

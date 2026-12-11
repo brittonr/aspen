@@ -255,35 +255,23 @@ fn digest(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
 
-#[path = "intake/effect.rs"]
 mod effect;
 pub use effect::is_disk_loss_record;
 
-#[path = "intake/identity.rs"]
 mod identity;
 
-#[path = "intake/rail.rs"]
 mod rail;
 
-#[path = "intake/recovery.rs"]
 mod recovery;
 
 #[cfg(test)]
-#[path = "intake/fixture.rs"]
 pub(crate) mod fixture;
 
 #[cfg(test)]
-#[path = "intake/faults/fixturefaults.rs"]
-mod fixturefaults;
+mod faults;
 
 #[cfg(test)]
-#[path = "intake/fixturehistory.rs"]
 mod fixturehistory;
 
 #[cfg(test)]
-#[path = "intake/tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "intake/faults/faulttests.rs"]
-mod faulttests;

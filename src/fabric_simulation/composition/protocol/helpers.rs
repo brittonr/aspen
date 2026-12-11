@@ -1,14 +1,14 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn workload_choice_id(sequence: u64) -> String {
+pub(in super::super) fn workload_choice_id(sequence: u64) -> String {
     format!("workload-{sequence:0width$}", width = REFERENCE_CHOICE_ID_WIDTH)
 }
 
-pub(super) fn reference_node_id(kind: crate::fabric::ReferenceSystemKind) -> String {
+pub(in super::super) fn reference_node_id(kind: crate::fabric::ReferenceSystemKind) -> String {
     format!("node-{}", kind.as_str())
 }
 
-pub(super) fn reference_invariants() -> Vec<SimulationInvariant> {
+pub(in super::super) fn reference_invariants() -> Vec<SimulationInvariant> {
     let mut invariants =
         REQUIRED_UNIVERSAL_INVARIANTS.into_iter().map(SimulationInvariant::Universal).collect::<Vec<_>>();
     invariants.extend([
@@ -40,14 +40,14 @@ pub(super) fn reference_invariants() -> Vec<SimulationInvariant> {
     invariants
 }
 
-pub(super) struct WorkloadObservationRefs {
-    pub(super) state_ref: String,
-    pub(super) history_ref: String,
-    pub(super) port_event_ref: String,
-    pub(super) projection_ref: String,
+pub(in super::super) struct WorkloadObservationRefs {
+    pub(in super::super) state_ref: String,
+    pub(in super::super) history_ref: String,
+    pub(in super::super) port_event_ref: String,
+    pub(in super::super) projection_ref: String,
 }
 
-pub(super) fn workload_observation(
+pub(in super::super) fn workload_observation(
     step: &SimulationWorkloadStep,
     generation: u64,
     refs: WorkloadObservationRefs,

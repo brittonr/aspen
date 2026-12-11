@@ -31,8 +31,8 @@ pub enum Directive {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FastPathRun {
     pub records: Vec<molten_core::fabric_simulation::SchedulerChoiceRecord>,
-    pub violations: Vec<super::invariant::OracleViolation>,
-    pub fast_decisions: Vec<super::cluster::FastDecision>,
+    pub violations: Vec<super::super::invariant::OracleViolation>,
+    pub fast_decisions: Vec<super::super::cluster::FastDecision>,
     /// Every replica's committed workload operations by command position.
     pub committed: Vec<Vec<usize>>,
     pub counters: std::collections::BTreeMap<String, u64>,
@@ -41,7 +41,7 @@ pub struct FastPathRun {
 
 impl FastPathRun {
     /// The oracles that failed, in order.
-    pub fn fingerprint(&self) -> Vec<super::invariant::FastPathOracle> {
+    pub fn fingerprint(&self) -> Vec<super::super::invariant::FastPathOracle> {
         self.violations.iter().map(|violation| violation.oracle).collect()
     }
 
@@ -61,18 +61,18 @@ impl FastPathRun {
 
 /// Run one world to its choice bound or until nothing is eligible.
 pub fn run_world(
-    input: super::config::FastPathWorldInput,
+    input: super::super::config::FastPathWorldInput,
     selection: Selection<'_>,
 ) -> crate::failures::Result<FastPathRun> {
-    let mut world = super::cluster::FastPathWorld::new(input)?;
+    let mut world = super::super::cluster::FastPathWorld::new(input)?;
     let mut cursor = Cursor::default();
     let record_bound = usize::try_from(world.input.max_choices).map_err(|_| {
         crate::failures::Failure::invalid_harness("the choice bound exceeds the platform's address space")
     })?;
     let mut records = Vec::with_capacity(record_bound);
     // At most one violation per oracle.
-    let mut violations: Vec<super::invariant::OracleViolation> =
-        Vec::with_capacity(super::invariant::FastPathOracle::ALL.len());
+    let mut violations: Vec<super::super::invariant::OracleViolation> =
+        Vec::with_capacity(super::super::invariant::FastPathOracle::ALL.len());
     let max_choices = u64::from(world.input.max_choices);
     for position in 0..max_choices {
         let candidates = world.candidates(position);
@@ -82,7 +82,7 @@ pub fn run_world(
         world.apply(selected.action)?;
         for (oracle, detail) in world.judge() {
             if violations.iter().all(|violation| violation.oracle != oracle) {
-                violations.push(super::invariant::OracleViolation {
+                violations.push(super::super::invariant::OracleViolation {
                     oracle,
                     position,
                     detail,
@@ -118,11 +118,11 @@ struct Cursor {
 impl Cursor {
     fn select(
         &mut self,
-        world: &super::cluster::FastPathWorld,
-        candidates: &[super::choices::Candidate],
+        world: &super::super::cluster::FastPathWorld,
+        candidates: &[super::super::choices::Candidate],
         selection: Selection<'_>,
         position: u64,
-    ) -> crate::failures::Result<Option<super::choices::Candidate>> {
+    ) -> crate::failures::Result<Option<super::super::choices::Candidate>> {
         if candidates.is_empty() {
             return Ok(None);
         }
@@ -162,9 +162,9 @@ impl Cursor {
 
     fn scripted(
         &mut self,
-        candidates: &[super::choices::Candidate],
+        candidates: &[super::super::choices::Candidate],
         script: &[Directive],
-    ) -> crate::failures::Result<Option<super::choices::Candidate>> {
+    ) -> crate::failures::Result<Option<super::super::choices::Candidate>> {
         while let Some(directive) = script.get(self.index) {
             match directive {
                 Directive::Choose(pattern) => {
@@ -196,7 +196,7 @@ impl Cursor {
     }
 }
 
-fn find(candidates: &[super::choices::Candidate], choice_id: &str) -> Option<super::choices::Candidate> {
+fn find(candidates: &[super::super::choices::Candidate], choice_id: &str) -> Option<super::super::choices::Candidate> {
     candidates.iter().find(|candidate| candidate.choice.choice_id == choice_id).cloned()
 }
 

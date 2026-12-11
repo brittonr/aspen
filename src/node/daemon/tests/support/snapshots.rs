@@ -1,6 +1,6 @@
 //! Whole-state-root file snapshots for byte-identity and write-volume checks.
 
-pub(super) type Files = std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>;
+pub(in super::super) type Files = std::collections::BTreeMap<std::path::PathBuf, Vec<u8>>;
 
 /// Regular files under `directory`, depth first; the state root is a shallow, test-owned tree.
 fn regular_files(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
@@ -21,7 +21,7 @@ fn regular_files(directory: &std::path::Path) -> Vec<std::path::PathBuf> {
 }
 
 /// Every regular file under `root`, keyed by its state-relative path, with its bytes.
-pub(super) fn root_files(root: &std::path::Path) -> Files {
+pub(in super::super) fn root_files(root: &std::path::Path) -> Files {
     regular_files(root)
         .into_iter()
         .map(|path| {
@@ -33,7 +33,7 @@ pub(super) fn root_files(root: &std::path::Path) -> Files {
 
 /// Bytes of the files in `current` that are new or changed since `previous`. A rewrite with
 /// identical bytes is not visible here.
-pub(super) fn changed_bytes(previous: &Files, current: &Files) -> u64 {
+pub(in super::super) fn changed_bytes(previous: &Files, current: &Files) -> u64 {
     current
         .iter()
         .filter(|(path, bytes)| previous.get(*path) != Some(*bytes))

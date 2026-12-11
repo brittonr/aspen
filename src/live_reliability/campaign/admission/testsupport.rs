@@ -1,31 +1,31 @@
 //! Shared campaign test material: a three-guest config on per-host routed subnets, the readiness
 //! hook that answers with independently signed fixture probes, and an in-memory checker report.
 
-pub(super) fn reference(label: &str) -> String {
+pub(in super::super) fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
 /// Guests on three per-host subnets; the controller on a host address reached by static routes.
-pub(super) const GUESTS: [(&str, &str, &str); 3] = [
+pub(in super::super) const GUESTS: [(&str, &str, &str); 3] = [
     ("172.16.0.10", "britton-desktop", "192.168.1.252"),
     ("172.16.1.10", "aspen1", "192.168.1.239"),
     ("172.16.2.10", "aspen3", "192.168.1.132"),
 ];
 
-pub(super) fn endpoint(address: &str) -> String {
+pub(in super::super) fn endpoint(address: &str) -> String {
     format!("{address}:7500")
 }
 
 /// The readiness fixture names each node `node-<endpoint>`.
-pub(super) fn node(address: &str) -> String {
+pub(in super::super) fn node(address: &str) -> String {
     format!("node-{}", endpoint(address))
 }
 
-pub(super) fn endpoints() -> Vec<String> {
+pub(in super::super) fn endpoints() -> Vec<String> {
     GUESTS.iter().map(|(address, ..)| endpoint(address)).collect()
 }
 
-pub(super) fn register() -> crate::live_reliability::profile::Register {
+pub(in super::super) fn register() -> crate::live_reliability::profile::Register {
     serde_json::from_value(serde_json::json!({"schema":"molten.live-register-profile.v1","group":"group",
         "service":"registry","keys":["key"],"initial_value":null,"values":[1,2,3],
         "generator_ref":reference("generator"),"adapter_ref":reference("adapter"),"model_ref":reference("model"),
@@ -39,7 +39,7 @@ pub(super) fn register() -> crate::live_reliability::profile::Register {
 
 /// A 3,072-operation plan; with `write_weight` 15 its fault phase writes more than the snapshot
 /// threshold.
-pub(super) fn long_register(write_weight: u32) -> crate::live_reliability::profile::Register {
+pub(in super::super) fn long_register(write_weight: u32) -> crate::live_reliability::profile::Register {
     let mut register = register();
     (register.operations, register.control_operations, register.read_weight, register.write_weight) =
         (3_072, 256, 1, write_weight);
@@ -48,7 +48,7 @@ pub(super) fn long_register(write_weight: u32) -> crate::live_reliability::profi
     register
 }
 
-pub(super) fn fault(
+pub(in super::super) fn fault(
     fault: crate::live_reliability::fault::Mechanism,
     heal_deadline_ms: u64,
 ) -> crate::live_reliability::fault::Profile {
@@ -61,10 +61,10 @@ pub(super) fn fault(
     }
 }
 
-pub(super) fn config(scenario: super::config::Scenario) -> super::config::Selection {
+pub(in super::super) fn config(scenario: super::super::config::Scenario) -> super::super::config::Selection {
     let hosts = GUESTS
         .iter()
-        .map(|(address, physical, host_address)| super::config::Host {
+        .map(|(address, physical, host_address)| super::super::config::Host {
             node: node(address),
             ssh: format!("root@{address}"),
             peer_address: (*address).into(),
@@ -74,7 +74,7 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
             state_root: "/var/lib/molten".into(),
             authority_root: format!("/run/molten-controller/authority/{physical}"),
             readiness_admission: "/run/molten-artifacts/authority/readiness-admission.json".into(),
-            vm: super::config::Vm {
+            vm: super::super::config::Vm {
                 host: (*physical).into(),
                 ssh: format!("root@{host_address}"),
                 unit: format!("cloud-hypervisor-molten-{physical}.service"),
@@ -94,12 +94,12 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
             )
         })
         .collect();
-    super::config::Selection {
-        schema: super::config::SCHEMA.into(),
+    super::super::config::Selection {
+        schema: super::super::config::SCHEMA.into(),
         run_id: "cohort-campaign-test".into(),
         environment: "onix-home-lan-3vm-v1".into(),
         aspen_rev: "7d1cbbb9f0000000000000000000000000000000".into(),
-        production_admission: super::DENIAL_MODE.into(),
+        production_admission: super::super::DENIAL_MODE.into(),
         cohort_run_id: "molten-raft-cohort-onix-home-lan-3vm-v1".into(),
         controller_address: "192.168.1.252".into(),
         source_binding_ref: reference("source-binding"),
@@ -119,7 +119,7 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
             max_bytes: 1_048_576,
         },
         identities,
-        timing: super::config::Timing {
+        timing: super::super::config::Timing {
             request_deadline_ms: 2_000,
             probe_interval_ms: 250,
             reboot_return_ms: 60_000,
@@ -128,29 +128,29 @@ pub(super) fn config(scenario: super::config::Scenario) -> super::config::Select
     }
 }
 
-pub(super) fn admitted(scenario: super::config::Scenario) -> super::config::Admitted {
-    super::config::admit(config(scenario)).expect("admitted campaign config")
+pub(in super::super) fn admitted(scenario: super::super::config::Scenario) -> super::super::config::Admitted {
+    super::super::config::admit(config(scenario)).expect("admitted campaign config")
 }
 
 /// Answers readiness actions with independently signed fixture probes; the model answers the rest.
-pub(super) fn readiness_hook() -> super::simulated::Hook {
+pub(in super::super) fn readiness_hook() -> super::super::simulated::Hook {
     Box::new(|host, action| {
         let (expected, verified) = crate::live_reliability::evidenceproof::tests::fixture(&host.endpoint);
         let document = match action {
-            super::actions::Action::ReadinessAdmission => {
+            super::super::actions::Action::ReadinessAdmission => {
                 serde_json::json!({"probe_public_key":expected.probe_public_key,"state":expected.state})
             }
-            super::actions::Action::VerifyReadiness { .. } => serde_json::to_value(&verified).expect("verified"),
+            super::super::actions::Action::VerifyReadiness { .. } => serde_json::to_value(&verified).expect("verified"),
             _ => return None,
         };
-        Some(super::simulated::output(0, &document.to_string(), ""))
+        Some(super::super::simulated::output(0, &document.to_string(), ""))
     })
 }
 
 /// The pinned checker's report for a valid history, computed in memory; no executable is mocked.
-pub(super) struct ValidChecker;
+pub(in super::super) struct ValidChecker;
 
-impl super::ports::Checker for ValidChecker {
+impl super::super::ports::Checker for ValidChecker {
     fn check(&self, history: &serde_json::Value) -> Result<serde_json::Value, String> {
         let typed: crate::live_reliability::history::Document =
             serde_json::from_value(history.clone()).map_err(|error| error.to_string())?;

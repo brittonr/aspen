@@ -43,30 +43,23 @@
 // time port and telemetry under `telemetry/`; the module paths stay flat.
 mod activation;
 mod base;
-#[path = "telemetry/clock.rs"]
-mod clock;
-#[path = "framing/codec.rs"]
-mod codec;
+mod framing;
+mod reporting;
+mod supervision;
+mod telemetry;
+
+use self::framing::codec;
+use self::framing::wire;
+use self::reporting::evidence;
+use self::reporting::status;
+use self::reporting::verify;
+use self::supervision::policy;
+use self::supervision::supervisor;
+use self::telemetry::clock;
 mod drive;
-#[path = "reporting/evidence.rs"]
-mod evidence;
-#[path = "supervision/lifecycle.rs"]
-mod lifecycle;
 mod node;
-#[path = "supervision/policy.rs"]
-mod policy;
 mod ports;
 mod service;
-#[path = "reporting/status.rs"]
-mod status;
-#[path = "supervision/supervisor.rs"]
-mod supervisor;
-#[path = "telemetry/rings.rs"]
-mod telemetry;
-#[path = "reporting/verify.rs"]
-mod verify;
-#[path = "framing/wire.rs"]
-mod wire;
 
 pub use activation::*;
 pub use base::*;

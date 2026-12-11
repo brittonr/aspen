@@ -1,11 +1,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostcallEffectRefs {
-    pub(super) handler_binding_ref: String,
-    pub(super) handle_ref: String,
-    pub(super) effect_manifest_ref: Option<String>,
-    pub(super) handler_profile_ref: Option<String>,
-    pub(super) effect_request_ref: Option<String>,
-    pub(super) effect_binding_receipt_ref: Option<String>,
+    pub(in super::super) handler_binding_ref: String,
+    pub(in super::super) handle_ref: String,
+    pub(in super::super) effect_manifest_ref: Option<String>,
+    pub(in super::super) handler_profile_ref: Option<String>,
+    pub(in super::super) effect_request_ref: Option<String>,
+    pub(in super::super) effect_binding_receipt_ref: Option<String>,
 }
 
 struct CallBase {
@@ -36,10 +36,10 @@ struct RequestRefs {
     effect_binding_receipt_ref: Option<String>,
 }
 
-pub(super) fn hostcall_effect_refs(
-    suite: &super::model::Suite,
+pub(in super::super) fn hostcall_effect_refs(
+    suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
     bind_effect_request: bool,
 ) -> crate::failures::Result<HostcallEffectRefs> {
     let base = call_base(suite, step, context)?;
@@ -61,11 +61,11 @@ pub(super) fn hostcall_effect_refs(
 }
 
 fn call_base(
-    suite: &super::model::Suite,
+    suite: &super::super::model::Suite,
     step: &crate::testbed::nucleus::CoreStep,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<CallBase> {
-    let actor = super::intake::actor_decl_for_primary_actor(suite, step.primary_actor())?;
+    let actor = super::super::intake::actor_decl_for_primary_actor(suite, step.primary_actor())?;
     let operation = crate::testbed::nucleus::AdmissionRequest::from_step(step).action.as_str();
     let actor_ref = actor_identity_ref(&actor.id)?;
     let session_ref = hostcall_session_ref(context)?;
@@ -75,8 +75,8 @@ fn call_base(
         actor_ref: Some(actor_ref.clone()),
         turn_ref: Some(context.step_ref.to_string()),
     };
-    let allowed_hostcalls = super::readiness::allowed_hostcalls_for_actor(suite, actor);
-    let executor_preflight = super::readiness::executor_preflight_value(actor, &allowed_hostcalls)?;
+    let allowed_hostcalls = super::super::readiness::allowed_hostcalls_for_actor(suite, actor);
+    let executor_preflight = super::super::readiness::executor_preflight_value(actor, &allowed_hostcalls)?;
     let preflight_ref = crate::codec::canonical_hash(&executor_preflight)?;
     Ok(CallBase {
         actor_id: actor.id.clone(),
@@ -94,7 +94,7 @@ fn call_base(
 
 fn call_binding(
     base: &CallBase,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<CallBinding> {
     let adapter_ref = crate::codec::canonical_hash(&crate::codec::record("hostcall-adapter-surface", vec![
         crate::codec::string(&base.actor_id),
@@ -142,7 +142,7 @@ fn call_binding(
 fn request_refs(
     base: &CallBase,
     binding: &CallBinding,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<RequestRefs> {
     let effect_id = format!("hostcall.{}", base.operation);
     let effect_manifest = call_effect_manifest(base, context)?;
@@ -163,7 +163,7 @@ fn request_refs(
 
 fn call_effect_manifest(
     base: &CallBase,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     crate::actions::effect_manifest_value(&crate::actions::EffectManifestInput {
         artifact_kind: base.actor_kind.to_string(),
@@ -191,7 +191,7 @@ fn call_effect_manifest(
 fn call_handler_profile(
     base: &CallBase,
     binding: &CallBinding,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     crate::actions::handler_profile_value(&crate::actions::HandlerProfileInput {
         profile: crate::actions::HANDLER_PROFILE_LOCAL.to_string(),
@@ -206,7 +206,7 @@ fn call_handler_profile(
 fn call_effect_request(
     base: &CallBase,
     binding: &CallBinding,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
     effect_id: String,
 ) -> crate::failures::Result<preserves::IOValue> {
     crate::actions::effect_request_value(&crate::actions::EffectRequestInput {
@@ -243,7 +243,7 @@ fn call_binding_receipt_ref(
 fn validate_call_handle(
     base: &CallBase,
     binding: &CallBinding,
-    context: super::observed::HostcallEvidenceContext<'_>,
+    context: super::super::observed::HostcallEvidenceContext<'_>,
 ) -> crate::failures::Result<()> {
     let validation = crate::actions::validate_handle_for_request(
         &binding.value,
@@ -274,7 +274,9 @@ fn actor_identity_ref(actor_id: &str) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("actor-identity-v1", vec![crate::codec::string(actor_id)]))
 }
 
-fn hostcall_session_ref(context: super::observed::HostcallEvidenceContext<'_>) -> crate::failures::Result<String> {
+fn hostcall_session_ref(
+    context: super::super::observed::HostcallEvidenceContext<'_>,
+) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("hostcall-session-v1", vec![
         crate::codec::string(context.suite_ref),
         crate::codec::string(context.policy_ref),

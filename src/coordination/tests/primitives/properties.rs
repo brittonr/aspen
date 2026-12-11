@@ -1,32 +1,32 @@
-use super::*;
+use super::super::*;
 
-pub(super) const GENERATED_COORDINATION_MAX_SALT: u64 = 1_000;
-pub(super) const GENERATED_COORDINATION_SEQUENCE_SPACING: u64 = 100;
-pub(super) const MIN_FENCING_TOKEN: u64 = 1;
-pub(super) const QUEUE_FRONT_INDEX: usize = 0;
-pub(super) const COORDINATION_DECISION_PASS: &str = "pass";
-pub(super) const COORDINATION_DECISION_DENY: &str = "deny";
-pub(super) const COORDINATION_TRACE_FIRST_ITEM: &str = "first";
-pub(super) const COORDINATION_TRACE_SECOND_ITEM: &str = "second";
+pub(in super::super) const GENERATED_COORDINATION_MAX_SALT: u64 = 1_000;
+pub(in super::super) const GENERATED_COORDINATION_SEQUENCE_SPACING: u64 = 100;
+pub(in super::super) const MIN_FENCING_TOKEN: u64 = 1;
+pub(in super::super) const QUEUE_FRONT_INDEX: usize = 0;
+pub(in super::super) const COORDINATION_DECISION_PASS: &str = "pass";
+pub(in super::super) const COORDINATION_DECISION_DENY: &str = "deny";
+pub(in super::super) const COORDINATION_TRACE_FIRST_ITEM: &str = "first";
+pub(in super::super) const COORDINATION_TRACE_SECOND_ITEM: &str = "second";
 
-pub(super) fn draw_coordination_trace_salt(tc: &TestCase) -> u64 {
+pub(in super::super) fn draw_coordination_trace_salt(tc: &TestCase) -> u64 {
     tc.draw(hegel::generators::integers::<u64>().min_value(1).max_value(GENERATED_COORDINATION_MAX_SALT))
 }
 
-pub(super) fn trace_sequence_start(salt: u64) -> u64 {
+pub(in super::super) fn trace_sequence_start(salt: u64) -> u64 {
     salt.saturating_mul(GENERATED_COORDINATION_SEQUENCE_SPACING)
 }
 
-pub(super) fn next_trace_sequence(sequence: &mut u64) -> u64 {
+pub(in super::super) fn next_trace_sequence(sequence: &mut u64) -> u64 {
     *sequence = sequence.saturating_add(MIN_FENCING_TOKEN);
     *sequence
 }
 
-pub(super) fn state_ref(runtime: &CoordinationRuntime) -> String {
+pub(in super::super) fn state_ref(runtime: &CoordinationRuntime) -> String {
     snapshot_from_state(&runtime.state).expect("coordination snapshot").state_ref
 }
 
-pub(super) fn assert_status_assertions_bind_result(result: &CoordinationApplyResult) {
+pub(in super::super) fn assert_status_assertions_bind_result(result: &CoordinationApplyResult) {
     assert_eq!(result.receipt.state_ref, result.state_snapshot.state_ref);
     crate::codec::validate_content_ref(&result.receipt.before_state_ref).expect("before state ref");
     match result.receipt.transition_kind.as_str() {
@@ -52,7 +52,7 @@ pub(super) fn assert_status_assertions_bind_result(result: &CoordinationApplyRes
     crate::codec::validate_content_ref(&result.receipt.request_ref).expect("request ref");
 }
 
-pub(super) fn assert_coordination_invariants(
+pub(in super::super) fn assert_coordination_invariants(
     runtime: &CoordinationRuntime,
     queue_key: &str,
     expected_queue: &[String],
@@ -82,7 +82,7 @@ pub(super) fn assert_coordination_invariants(
     }
 }
 
-pub(super) fn apply_generated_request(
+pub(in super::super) fn apply_generated_request(
     runtime: &mut CoordinationRuntime,
     request_value: &PackedValue,
     expected_decision: &str,
@@ -93,7 +93,11 @@ pub(super) fn apply_generated_request(
     result
 }
 
-pub(super) fn apply_generated_denial(runtime: &mut CoordinationRuntime, request_value: &PackedValue, diagnostic: &str) {
+pub(in super::super) fn apply_generated_denial(
+    runtime: &mut CoordinationRuntime,
+    request_value: &PackedValue,
+    diagnostic: &str,
+) {
     let before_state = runtime.state.clone();
     let before_ref = state_ref(runtime);
     let result = apply_generated_request(runtime, request_value, COORDINATION_DECISION_DENY);

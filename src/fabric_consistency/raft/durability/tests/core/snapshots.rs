@@ -1,14 +1,14 @@
-use super::*;
+use super::super::*;
 
 // r[verify molten.consensus.storage_fault_recovery]
 // r[verify molten.consensus.storage_fault_validation]
 #[test]
-pub(super) fn repeated_snapshot_recovery_replays_post_install_entries_without_old_snapshot_metadata() {
+pub(in super::super) fn repeated_snapshot_recovery_replays_post_install_entries_without_old_snapshot_metadata() {
     let root = crate::test_support::process_workspace("raft-repeated-snapshot-replay").expect("workspace");
-    let group = super::tests::active_group();
-    let initial = super::tests::started_state(&group, super::tests::NODE_A);
-    let log_ref = super::tests::test_ref("snapshot-replay-log");
-    let store_ref = super::tests::test_ref("snapshot-replay-store");
+    let group = super::super::tests::active_group();
+    let initial = super::super::tests::started_state(&group, super::super::tests::NODE_A);
+    let log_ref = super::super::tests::test_ref("snapshot-replay-log");
+    let store_ref = super::super::tests::test_ref("snapshot-replay-store");
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
         &root,
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb),
@@ -26,7 +26,7 @@ pub(super) fn repeated_snapshot_recovery_replays_post_install_entries_without_ol
         fencing_epoch: initial.profile.fencing_epoch,
         last_included_index: 1,
         last_included_term: TERM,
-        application_state_ref: super::tests::test_ref("installed-snapshot-application"),
+        application_state_ref: super::super::tests::test_ref("installed-snapshot-application"),
         completed_requests: std::collections::BTreeMap::from([(first.request_ref.clone(), 1)]),
     };
     snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("first snapshot identity");
@@ -34,7 +34,7 @@ pub(super) fn repeated_snapshot_recovery_replays_post_install_entries_without_ol
     let second = entry(2, "installed-snapshot-second");
     snapshot.last_included_index = 2;
     snapshot.completed_requests.insert(second.request_ref.clone(), 2);
-    snapshot.application_state_ref = super::tests::test_ref("second-checkpoint-application");
+    snapshot.application_state_ref = super::super::tests::test_ref("second-checkpoint-application");
     snapshot.snapshot_ref = snapshot_ref(&snapshot).expect("second snapshot identity");
     port.persist_snapshot(&snapshot, true, &UNCOMPACTED)
         .expect("newer peer checkpoint at identical durable coverage");

@@ -12,7 +12,7 @@ pub const MAX_SHRINK_RERUNS: u32 = 256;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeedFailure {
     pub seed: u64,
-    pub fingerprint: Vec<super::invariant::FastPathOracle>,
+    pub fingerprint: Vec<super::super::invariant::FastPathOracle>,
 }
 
 /// What a seed range explored.
@@ -31,17 +31,17 @@ pub struct ExplorationSummary {
 
 /// Run `template` under every seed in `seeds`.
 pub fn explore_seeds(
-    template: &super::config::FastPathWorldInput,
+    template: &super::super::config::FastPathWorldInput,
     seeds: std::ops::Range<u64>,
 ) -> crate::failures::Result<ExplorationSummary> {
     let mut summary = ExplorationSummary::default();
     for seed in seeds {
-        let run = super::driver::run_world(
-            super::config::FastPathWorldInput {
+        let run = super::super::driver::run_world(
+            super::super::config::FastPathWorldInput {
                 seed,
                 ..template.clone()
             },
-            super::driver::Selection::Seeded,
+            super::super::driver::Selection::Seeded,
         )?;
         summary.runs = summary.runs.saturating_add(1);
         summary.choices = run.records.iter().fold(summary.choices, |total, _| total.saturating_add(1));
@@ -71,11 +71,11 @@ pub fn explore_seeds(
 
 /// Replay `run`'s schedule strictly and compare the traces.
 pub fn replay_run(
-    input: &super::config::FastPathWorldInput,
-    run: &super::driver::FastPathRun,
-) -> crate::failures::Result<(super::driver::FastPathRun, molten_core::fabric_simulation::ReplayComparison)> {
+    input: &super::super::config::FastPathWorldInput,
+    run: &super::super::driver::FastPathRun,
+) -> crate::failures::Result<(super::super::driver::FastPathRun, molten_core::fabric_simulation::ReplayComparison)> {
     let schedule = run.schedule();
-    let replayed = super::driver::run_world(input.clone(), super::driver::Selection::Replay(&schedule))?;
+    let replayed = super::super::driver::run_world(input.clone(), super::super::driver::Selection::Replay(&schedule))?;
     let comparison = molten_core::fabric_simulation::compare_replay(&run.records, &replayed.records);
     Ok((replayed, comparison))
 }
@@ -86,14 +86,14 @@ pub struct ShrunkSchedule {
     pub schedule: Vec<String>,
     pub original_length: usize,
     pub reruns: u32,
-    pub fingerprint: Vec<super::invariant::FastPathOracle>,
+    pub fingerprint: Vec<super::super::invariant::FastPathOracle>,
 }
 
 /// Shrink `run`, which must have failed, by chunked removal within `rerun_bound` reruns (at most
 /// [`MAX_SHRINK_RERUNS`]).
 pub fn shrink_run(
-    input: &super::config::FastPathWorldInput,
-    run: &super::driver::FastPathRun,
+    input: &super::super::config::FastPathWorldInput,
+    run: &super::super::driver::FastPathRun,
     rerun_bound: u32,
 ) -> crate::failures::Result<ShrunkSchedule> {
     let fingerprint = run.fingerprint();
@@ -111,7 +111,8 @@ pub fn shrink_run(
             let end = start.saturating_add(chunk).min(schedule.len());
             let candidate: Vec<String> = schedule[..start].iter().chain(&schedule[end..]).cloned().collect();
             reruns = reruns.saturating_add(1);
-            let rerun = super::driver::run_world(input.clone(), super::driver::Selection::Lenient(&candidate))?;
+            let rerun =
+                super::super::driver::run_world(input.clone(), super::super::driver::Selection::Lenient(&candidate))?;
             if rerun.fingerprint() == fingerprint {
                 schedule = rerun.schedule();
             } else {

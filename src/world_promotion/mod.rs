@@ -34,7 +34,6 @@ pub use service::*;
 pub use store::*;
 
 #[cfg(test)]
-#[path = "currenttests.rs"]
 mod currenttests;
 
 #[cfg(test)]

@@ -47,7 +47,7 @@ pub struct ExecutorPreflightsEvidence {
 pub struct ExecutorPreflightEvidence {
     pub value: preserves::IOValue,
     pub actor_id: String,
-    pub kind: super::model::ActorKind,
+    pub kind: super::super::model::ActorKind,
     pub artifact_ref: Option<String>,
     pub sandbox_ref: String,
     pub allowed_hostcalls: Vec<String>,

@@ -2,7 +2,7 @@
 
 type Event = Box<dyn FnOnce()>;
 
-pub(super) struct ManualWait {
+pub(in super::super) struct ManualWait {
     now_ms: std::cell::Cell<u64>,
     slept_ms: std::cell::Cell<u64>,
     sleeps: std::cell::Cell<u64>,
@@ -11,7 +11,7 @@ pub(super) struct ManualWait {
 }
 
 impl ManualWait {
-    pub(super) fn new() -> Self {
+    pub(in super::super) fn new() -> Self {
         Self {
             now_ms: std::cell::Cell::new(0),
             slept_ms: std::cell::Cell::new(0),
@@ -22,24 +22,24 @@ impl ManualWait {
     }
 
     /// Runs `event` once, at the first sleep that reaches `at_ms`.
-    pub(super) fn at(&self, at_ms: u64, event: impl FnOnce() + 'static) {
+    pub(in super::super) fn at(&self, at_ms: u64, event: impl FnOnce() + 'static) {
         self.events.borrow_mut().push((at_ms, Box::new(event)));
     }
 
     /// Runs `hook` after every sleep.
-    pub(super) fn every_sleep(&self, hook: impl FnMut() + 'static) {
+    pub(in super::super) fn every_sleep(&self, hook: impl FnMut() + 'static) {
         *self.on_sleep.borrow_mut() = Some(Box::new(hook));
     }
 
-    pub(super) fn now(&self) -> u64 {
+    pub(in super::super) fn now(&self) -> u64 {
         self.now_ms.get()
     }
 
-    pub(super) fn slept(&self) -> u64 {
+    pub(in super::super) fn slept(&self) -> u64 {
         self.slept_ms.get()
     }
 
-    pub(super) fn sleep_count(&self) -> u64 {
+    pub(in super::super) fn sleep_count(&self) -> u64 {
         self.sleeps.get()
     }
 
@@ -52,7 +52,7 @@ impl ManualWait {
     }
 }
 
-impl super::super::pacing::ServiceWaitPort for ManualWait {
+impl super::super::super::pacing::ServiceWaitPort for ManualWait {
     fn now_ms(&self) -> u64 {
         self.now_ms.get()
     }
@@ -72,22 +72,22 @@ impl super::super::pacing::ServiceWaitPort for ManualWait {
 
 /// Serves through the injected clock instead of the live monotonic clock, by the entry
 /// `serve_control` calls with the live clock.
-pub(super) fn serve_paced(
-    input: &super::super::requests::ControlServeInput<'_>,
+pub(in super::super) fn serve_paced(
+    input: &super::super::super::requests::ControlServeInput<'_>,
     clock: &ManualWait,
-) -> crate::failures::Result<super::super::outcomes::ControlServe> {
-    super::super::serving::serve_control_with_wait(input, clock)
+) -> crate::failures::Result<super::super::super::outcomes::ControlServe> {
+    super::super::super::serving::serve_control_with_wait(input, clock)
 }
 
 /// An idle-service input with no supervisor policy.
-pub(super) fn serve_input(
+pub(in super::super) fn serve_input(
     state_root: &std::path::Path,
     max_ticks: u64,
     tick_interval_ms: u64,
-) -> super::super::requests::ControlServeInput<'_> {
-    super::super::requests::ControlServeInput {
+) -> super::super::super::requests::ControlServeInput<'_> {
+    super::super::super::requests::ControlServeInput {
         state_root,
-        topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+        topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
         max_ticks,
         tick_interval_ms,
         max_requests_per_tick: 1,

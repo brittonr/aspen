@@ -62,7 +62,7 @@ pub struct Recorded {
     pub kind: Kind,
     pub started_ns: u64,
     pub executed: Vec<Executed>,
-    pub after: super::verify::Cohort,
+    pub after: super::super::verify::Cohort,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -73,8 +73,8 @@ pub struct Transcript {
     pub steps: Vec<Recorded>,
 }
 
-pub fn admit(admitted: &super::config::Admitted, steps: &[Step]) -> Result<(), super::Denial> {
-    let deny = |reason: &str| Err(super::Denial::new(format!("runbook:{reason}")));
+pub fn admit(admitted: &super::super::config::Admitted, steps: &[Step]) -> Result<(), super::super::Denial> {
+    let deny = |reason: &str| Err(super::super::Denial::new(format!("runbook:{reason}")));
     let ids: std::collections::BTreeSet<&str> = steps.iter().map(|step| step.id.as_str()).collect();
     if ids.len() != steps.len() || steps.len() > 32 {
         return deny("ids");
@@ -89,7 +89,9 @@ pub fn admit(admitted: &super::config::Admitted, steps: &[Step]) -> Result<(), s
             && !action.script.contains('\0')
     };
     let is_step = |step: &Step| {
-        super::tokens::is_name(&step.id) && (1..=16).contains(&step.actions.len()) && step.actions.iter().all(is_action)
+        super::super::tokens::is_name(&step.id)
+            && (1..=16).contains(&step.actions.len())
+            && step.actions.iter().all(is_action)
     };
     match steps.iter().find(|step| !is_step(step)) {
         Some(step) => deny(&format!("step-{}", step.id)),
@@ -98,12 +100,12 @@ pub fn admit(admitted: &super::config::Admitted, steps: &[Step]) -> Result<(), s
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn run(session: &super::effects::Session<'_>) -> Result<Transcript, super::Denial> {
+pub fn run(session: &super::super::effects::Session<'_>) -> Result<Transcript, super::super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::OperatorRecovery { steps } = &admitted.config.scenario else {
-        return Err(super::Denial::new("scenario-is-not-a-runbook"));
+    let super::super::config::Scenario::OperatorRecovery { steps } = &admitted.config.scenario else {
+        return Err(super::super::Denial::new("scenario-is-not-a-runbook"));
     };
-    super::verify::preflight(session)?;
+    super::super::verify::preflight(session)?;
     let recorded = steps.iter().map(|step| record(session, step)).collect();
     Ok(Transcript {
         schema: SCHEMA.into(),
@@ -112,7 +114,7 @@ pub fn run(session: &super::effects::Session<'_>) -> Result<Transcript, super::D
     })
 }
 
-fn record(session: &super::effects::Session<'_>, step: &Step) -> Recorded {
+fn record(session: &super::super::effects::Session<'_>, step: &Step) -> Recorded {
     let started_ns = session.now_ns();
     let executed = step
         .actions
@@ -121,7 +123,7 @@ fn record(session: &super::effects::Session<'_>, step: &Step) -> Recorded {
             let hosts = session.config().hosts.iter();
             hosts.filter(move |host| action.host == ALL_HOSTS || host.node == action.host).map(move |host| {
                 let at_ns = session.now_ns();
-                let output = session.run(host, &super::actions::Action::Script {
+                let output = session.run(host, &super::super::actions::Action::Script {
                     script: action.script.clone(),
                 });
                 Executed {
@@ -129,7 +131,7 @@ fn record(session: &super::effects::Session<'_>, step: &Step) -> Recorded {
                     command: action.script.clone(),
                     at_ns,
                     exit: output.exit,
-                    stdout_b3: super::digest(&output.stdout),
+                    stdout_b3: super::super::digest(&output.stdout),
                 }
             })
         })
@@ -139,15 +141,18 @@ fn record(session: &super::effects::Session<'_>, step: &Step) -> Recorded {
         kind: step.kind,
         started_ns,
         executed,
-        after: super::verify::cohort(session, &format!("runbook-{}", step.id)),
+        after: super::super::verify::cohort(session, &format!("runbook-{}", step.id)),
     }
 }
 
 /// Every required step ran, every action succeeded, and the cohort served on every endpoint after
 /// each step.
 // r[impl molten.testing.live_cohort_campaign]
-pub fn validate(transcript: &Transcript, endpoints: &std::collections::BTreeSet<String>) -> Result<(), super::Denial> {
-    let deny = |reason: String| Err(super::Denial::new(format!("runbook:{reason}")));
+pub fn validate(
+    transcript: &Transcript,
+    endpoints: &std::collections::BTreeSet<String>,
+) -> Result<(), super::super::Denial> {
+    let deny = |reason: String| Err(super::super::Denial::new(format!("runbook:{reason}")));
     if transcript.schema != SCHEMA {
         return deny("schema".into());
     }

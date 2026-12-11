@@ -1,47 +1,49 @@
-pub(super) type Cow<'a, T> = std::borrow::Cow<'a, T>;
-pub(super) type IoValue = preserves::IOValue;
-pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
-pub(super) type Record<T> = preserves::Record<T>;
-pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type Cow<'a, T> = std::borrow::Cow<'a, T>;
+pub(in super::super) type IoValue = preserves::IOValue;
+pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
+pub(in super::super) type Record<T> = preserves::Record<T>;
+pub(in super::super) type Value<T> = preserves::Value<T>;
+pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
-pub(super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str = crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
-pub(super) const HARNESS_GATE_RECEIPT_SCHEMA: &str = crate::codec::HARNESS_GATE_RECEIPT_SCHEMA;
-pub(super) const HARNESS_OBSERVATION_SCHEMA: &str = crate::codec::HARNESS_OBSERVATION_SCHEMA;
-pub(super) const HARNESS_REPORT_SCHEMA: &str = crate::codec::HARNESS_REPORT_SCHEMA;
-pub(super) const HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA: &str = crate::codec::HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA;
+pub(in super::super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
+pub(in super::super) const EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA: &str =
+    crate::codec::EVIDENCE_CHAIN_VERIFY_RECEIPT_SCHEMA;
+pub(in super::super) const HARNESS_GATE_RECEIPT_SCHEMA: &str = crate::codec::HARNESS_GATE_RECEIPT_SCHEMA;
+pub(in super::super) const HARNESS_OBSERVATION_SCHEMA: &str = crate::codec::HARNESS_OBSERVATION_SCHEMA;
+pub(in super::super) const HARNESS_REPORT_SCHEMA: &str = crate::codec::HARNESS_REPORT_SCHEMA;
+pub(in super::super) const HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA: &str =
+    crate::codec::HARNESS_REPRO_VERIFY_RECEIPT_SCHEMA;
 
-pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
+pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::codec::record(label, fields)
 }
 
-pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::codec::sequence(values)
 }
 
-pub(super) fn string(value: impl AsRef<str>) -> IoValue {
+pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn u64_value(value: u64) -> IoValue {
+pub(in super::super) fn u64_value(value: u64) -> IoValue {
     crate::codec::u64_value(value)
 }
 
-pub(super) fn validate_content_ref(value: &str) -> Result<()> {
+pub(in super::super) fn validate_content_ref(value: &str) -> Result<()> {
     crate::codec::validate_content_ref(value)
 }
 
-pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
+pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub(super) const PASS_CHECKS: &[&str] = &[
+pub(in super::super) const PASS_CHECKS: &[&str] = &[
     "report-schema",
     "effect-log",
     "budget",
@@ -129,7 +131,7 @@ pub(super) const PASS_CHECKS: &[&str] = &[
     "deterministic-replay",
 ];
 
-pub(super) const REQUIRED_KINDS: &[&str] = &[
+pub(in super::super) const REQUIRED_KINDS: &[&str] = &[
     "executor-preflights",
     "executor-execution-receipts",
     "runtime-predicate-receipts",
@@ -153,7 +155,7 @@ pub(super) const REQUIRED_KINDS: &[&str] = &[
     "authority-requests",
 ];
 
-pub(super) const REDACTION_KINDS: &[&str] = &["redaction-policy", "redaction-gate"];
+pub(in super::super) const REDACTION_KINDS: &[&str] = &["redaction-policy", "redaction-gate"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
@@ -190,8 +192,8 @@ pub struct Check {
     pub redaction_policy_ref: Option<String>,
     pub redaction_gate_ref: Option<String>,
     pub observations: u64,
-    pub actors: Vec<super::super::schema::ActorDecl>,
-    pub budget: super::super::schema::BudgetEvidence,
+    pub actors: Vec<super::super::super::schema::ActorDecl>,
+    pub budget: super::super::super::schema::BudgetEvidence,
     pub chain_evidence: ChainEvidence,
     pub turn_journals: TurnJournalEvidence,
 }

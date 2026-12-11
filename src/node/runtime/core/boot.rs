@@ -1,18 +1,18 @@
-use super::*;
+use super::super::*;
 
 const _: () = assert!(MAX_NODE_DIAGNOSTICS > 0);
 
-pub(super) struct GateScan {
-    pub(super) validation_refs: Vec<String>,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct GateScan {
+    pub(in super::super) validation_refs: Vec<String>,
+    pub(in super::super) diagnostics: Vec<String>,
 }
 
-pub(super) struct AdapterStart {
-    pub(super) values: Vec<IoValue>,
-    pub(super) receipts: Vec<NodeAdapterReceiptRef>,
+pub(in super::super) struct AdapterStart {
+    pub(in super::super) values: Vec<IoValue>,
+    pub(in super::super) receipts: Vec<NodeAdapterReceiptRef>,
 }
 
-pub(super) fn validate_start_input(config: &NodeConfig, input: &NodeRuntimeStartInput) -> Result<()> {
+pub(in super::super) fn validate_start_input(config: &NodeConfig, input: &NodeRuntimeStartInput) -> Result<()> {
     validate_refs(&input.index_receipt_refs, "node runtime index receipt ref")?;
     validate_refs(&input.source_gate_receipt_refs, "node runtime source gate receipt ref")?;
     validate_refs(&input.profile_metadata_refs, "node runtime profile metadata ref")?;
@@ -33,7 +33,7 @@ pub(super) fn validate_start_input(config: &NodeConfig, input: &NodeRuntimeStart
     validate_ref(&input.identity_receipt_ref, "node runtime identity receipt ref")
 }
 
-pub(super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRuntimeStartInput) -> Result<Vec<String>> {
+pub(in super::super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRuntimeStartInput) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     let missing = missing_required_adapters(&config.adapters);
     if !missing.is_empty() {
@@ -87,7 +87,7 @@ pub(super) fn startup_diagnostics(config: &NodeConfig, input: &NodeRuntimeStartI
     Ok(diagnostics)
 }
 
-pub(super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInput) -> Result<GateScan> {
+pub(in super::super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInput) -> Result<GateScan> {
     let mut validation_refs = Vec::with_capacity(input.source_gate_receipt_values.len());
     let mut diagnostics = Vec::new();
     for (index, value) in input.source_gate_receipt_values.iter().enumerate() {
@@ -131,7 +131,7 @@ pub(super) fn scan_gates(config_ref: &str, input: &NodeRuntimeStartInput) -> Res
     })
 }
 
-pub(super) fn adapter_start(
+pub(in super::super) fn adapter_start(
     ordered: &[NodeAdapterBinding],
     input: &NodeRuntimeStartInput,
     decision: &str,
@@ -182,13 +182,13 @@ pub(crate) fn start_node_runtime_with_unqualified_fixture_gate(
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum StartGate<'a> {
+pub(in super::super) enum StartGate<'a> {
     Scan,
     Authenticated(&'a ValidatedNodeSourceGate),
     UnqualifiedFixture(&'a crate::quality::UnqualifiedFixtureGate),
 }
 
-pub(super) fn start_node_runtime_with_gate(
+pub(in super::super) fn start_node_runtime_with_gate(
     input: &NodeRuntimeStartInput,
     gate: StartGate<'_>,
 ) -> Result<NodeRuntimeStart> {

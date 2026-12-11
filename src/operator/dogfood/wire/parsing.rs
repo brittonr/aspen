@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn evidence_summary(value: &IoValue) -> Option<String> {
+pub(in super::super) fn evidence_summary(value: &IoValue) -> Option<String> {
     if let Ok(evidence) = parse_nix_dogfood_evidence(value) {
         return Some(format!(
             "operator Nix dogfood evidence ref={} output={} report={} release_gate={} nextest={} (summary is non-normative)",
@@ -48,7 +48,7 @@ pub(super) fn evidence_summary(value: &IoValue) -> Option<String> {
     None
 }
 
-pub(super) fn promotion_summary(value: &IoValue) -> Option<String> {
+pub(in super::super) fn promotion_summary(value: &IoValue) -> Option<String> {
     if let Ok(receipt) = parse_release_promotion_gate_receipt(value) {
         return Some(format!(
             "operator release promotion gate receipt ref={} decision={} bundle_verify={} key={} source={} octet={} cairn={} diagnostics={} (summary is non-normative)",
@@ -79,7 +79,7 @@ pub(super) fn promotion_summary(value: &IoValue) -> Option<String> {
     None
 }
 
-pub(super) fn export_summary(value: &IoValue) -> Option<String> {
+pub(in super::super) fn export_summary(value: &IoValue) -> Option<String> {
     if let Ok(manifest) = parse_release_export_manifest(value) {
         return Some(format!(
             "operator release export manifest ref={} promotion_summary={} members={} (summary is non-normative)",
@@ -101,26 +101,29 @@ pub(super) fn export_summary(value: &IoValue) -> Option<String> {
     None
 }
 
-pub(super) struct StepCheckpointInput<'a> {
-    pub(super) name: &'a str,
-    pub(super) request_ref: Option<&'a str>,
-    pub(super) receipt_ref: Option<&'a str>,
-    pub(super) result_ref: Option<&'a str>,
-    pub(super) decision: &'a str,
-    pub(super) replay_status: &'a str,
-    pub(super) mandatory: bool,
-    pub(super) artifact_refs: &'a [String],
-    pub(super) diagnostics: &'a [String],
-    pub(super) state_root_ref: &'a str,
+pub(in super::super) struct StepCheckpointInput<'a> {
+    pub(in super::super) name: &'a str,
+    pub(in super::super) request_ref: Option<&'a str>,
+    pub(in super::super) receipt_ref: Option<&'a str>,
+    pub(in super::super) result_ref: Option<&'a str>,
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) replay_status: &'a str,
+    pub(in super::super) mandatory: bool,
+    pub(in super::super) artifact_refs: &'a [String],
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) state_root_ref: &'a str,
 }
 
 #[derive(Debug, Default)]
-pub(super) struct StepCheckpointBuffers {
-    pub(super) steps: Vec<IoValue>,
-    pub(super) checkpoints: Vec<IoValue>,
+pub(in super::super) struct StepCheckpointBuffers {
+    pub(in super::super) steps: Vec<IoValue>,
+    pub(in super::super) checkpoints: Vec<IoValue>,
 }
 
-pub(super) fn push_step_checkpoint(buffers: &mut StepCheckpointBuffers, input: StepCheckpointInput<'_>) -> Result<()> {
+pub(in super::super) fn push_step_checkpoint(
+    buffers: &mut StepCheckpointBuffers,
+    input: StepCheckpointInput<'_>,
+) -> Result<()> {
     let step = operator_step_value(&OperatorStepInput {
         name: input.name,
         request_ref: input.request_ref,
@@ -146,7 +149,7 @@ pub(super) fn push_step_checkpoint(buffers: &mut StepCheckpointBuffers, input: S
     buffers.checkpoints.push_limited_value(checkpoint, MAX_OPERATOR_STEPS, "operator checkpoints")
 }
 
-pub(super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Result<LocalNodeDogfoodRun> {
+pub(in super::super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Result<LocalNodeDogfoodRun> {
     let diagnostics = vec![diagnostic];
     let mut step_checkpoints = StepCheckpointBuffers::default();
     push_step_checkpoint(&mut step_checkpoints, StepCheckpointInput {
@@ -200,13 +203,16 @@ pub(super) fn dirty_state_report(state_root_ref: &str, diagnostic: String) -> Re
     })
 }
 
-pub(super) fn resolve_identity(state_root: &Path, policy_refs: &[String]) -> Result<crate::credential::Resolution> {
+pub(in super::super) fn resolve_identity(
+    state_root: &Path,
+    policy_refs: &[String],
+) -> Result<crate::credential::Resolution> {
     let mut config = crate::credential::Config::new("node:dogfood-local", state_root.join("identity"));
     config.policy_refs = policy_refs.to_vec();
     crate::credential::resolve(&config)
 }
 
-pub(super) fn start_node(
+pub(in super::super) fn start_node(
     identity: &crate::credential::Identity,
     identity_receipt_ref: &str,
     policy_refs: &[String],
@@ -246,28 +252,28 @@ pub(super) fn start_node(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct JobStackInput<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) source: &'a Path,
-    pub(super) target: &'a Path,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
+pub(in super::super) struct JobStackInput<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) source: &'a Path,
+    pub(in super::super) target: &'a Path,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct JobRun {
-    pub(super) execution_request_ref: String,
-    pub(super) execution_receipt_ref: String,
-    pub(super) decision: String,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) artifact_refs: Vec<String>,
+pub(in super::super) struct JobRun {
+    pub(in super::super) execution_request_ref: String,
+    pub(in super::super) execution_receipt_ref: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) artifact_refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct GcWorkflowInput<'a> {
-    pub(super) root: &'a Path,
-    pub(super) bundle_dir: &'a Path,
-    pub(super) ledger_root: &'a Path,
-    pub(super) registry_root: &'a Path,
+pub(in super::super) struct GcWorkflowInput<'a> {
+    pub(in super::super) root: &'a Path,
+    pub(in super::super) bundle_dir: &'a Path,
+    pub(in super::super) ledger_root: &'a Path,
+    pub(in super::super) registry_root: &'a Path,
 }

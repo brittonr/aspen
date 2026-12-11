@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn node_adapter_lifecycle_receipt_value(input: &AdapterLifecycleReceiptInput<'_>) -> Result<IoValue> {
     validate_adapter_operation(input.operation)?;

@@ -2,10 +2,10 @@
 //! ordered recovery over the committed base log, propose it and its marker through Raft, and resume
 //! the view (installing the recovered order everywhere) only after the marker commits.
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// Agree recovery when the coordinator is paused, its no-op is committed, and a quorum
     /// reported.
-    pub(super) fn progress_recovery(&mut self, node: usize) {
+    pub(in super::super) fn progress_recovery(&mut self, node: usize) {
         let replica = &self.nodes[node];
         let Some(view) = replica
             .coordinator
@@ -69,7 +69,7 @@ impl super::cluster::FastPathWorld {
         for operation in ordered {
             self.propose(node, operation);
         }
-        if self.has_defect(super::config::FastPathDefect::ResumeBeforeMarker) {
+        if self.has_defect(super::super::config::FastPathDefect::ResumeBeforeMarker) {
             if let Some(coordinator) = self.nodes[node].coordinator.as_mut() {
                 coordinator.is_resumed_early = true;
             }
@@ -93,7 +93,7 @@ impl super::cluster::FastPathWorld {
     }
 
     fn install_everywhere(&mut self, node: usize, view: u64, recovered: &[usize]) {
-        self.broadcast(node, &super::wire::Payload::Install {
+        self.broadcast(node, &super::super::wire::Payload::Install {
             view,
             recovered: recovered.to_vec(),
         });
@@ -102,11 +102,11 @@ impl super::cluster::FastPathWorld {
 
     /// Apply one committed entry at `node`: the application ledger, the acceptance log's in-flight
     /// window, and the leader's recovery gate and marker.
-    pub(super) fn apply_committed(&mut self, node: usize, entry: &molten_raft_core::model::ReplicatedEntry) {
+    pub(in super::super) fn apply_committed(&mut self, node: usize, entry: &molten_raft_core::model::ReplicatedEntry) {
         match self.catalog.role(entry) {
-            super::membership::EntryRole::Command(operation) => self.apply_command(node, operation),
-            super::membership::EntryRole::Marker { view } => self.commit_marker(node, view),
-            super::membership::EntryRole::Other => {}
+            super::super::membership::EntryRole::Command(operation) => self.apply_command(node, operation),
+            super::super::membership::EntryRole::Marker { view } => self.commit_marker(node, view),
+            super::super::membership::EntryRole::Other => {}
         }
     }
 

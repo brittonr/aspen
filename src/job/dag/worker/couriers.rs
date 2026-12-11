@@ -2,46 +2,46 @@
 //! through loopback execution on its own state, and records the assignment, statuses, result and
 //! receipt of that run, importing them into its ledger when one is given.
 
-type DeliveryChecks = super::inspection::DeliveryChecks;
-type WorkerOutputs = super::inspection::WorkerOutputs;
+type DeliveryChecks = super::super::inspection::DeliveryChecks;
+type WorkerOutputs = super::super::inspection::WorkerOutputs;
 type DeliveryBinding<'a> = molten_job_dag_core::delegation::DeliveryBinding<'a>;
-type WorkerStatusInput<'a> = molten_job_dag_core::delegation::WorkerStatusValueInput<'a, super::IoValue>;
+type WorkerStatusInput<'a> = molten_job_dag_core::delegation::WorkerStatusValueInput<'a, super::super::IoValue>;
 
 const STATUSES_LABEL: &str = "job worker statuses";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobWorkerExecution {
-    pub request: Option<super::JobWorkerRequest>,
-    pub assignment_value: super::IoValue,
-    pub status_values: Vec<super::IoValue>,
-    pub result: super::JobWorkerResult,
+    pub request: Option<super::super::JobWorkerRequest>,
+    pub assignment_value: super::super::IoValue,
+    pub status_values: Vec<super::super::IoValue>,
+    pub result: super::super::JobWorkerResult,
     pub receipt_ref: String,
-    pub receipt_value: super::IoValue,
-    pub execution: Option<super::JobExecutionLoopback>,
+    pub receipt_value: super::super::IoValue,
+    pub execution: Option<super::super::JobExecutionLoopback>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct JobWorkerExecuteInput<'a> {
-    pub target_registry: &'a super::FilePath,
-    pub storage_root: &'a super::FilePath,
-    pub cache_root: &'a super::FilePath,
-    pub chunk_root: &'a super::FilePath,
+    pub target_registry: &'a super::super::FilePath,
+    pub storage_root: &'a super::super::FilePath,
+    pub cache_root: &'a super::super::FilePath,
+    pub chunk_root: &'a super::super::FilePath,
     pub delivery: &'a crate::meshspace::Delivery,
     pub delivery_log: Option<&'a crate::meshspace::DeliveryLog>,
-    pub admission_receipt_value: &'a super::IoValue,
-    pub execution_request_value: &'a super::IoValue,
-    pub ledger_root: Option<&'a super::FilePath>,
+    pub admission_receipt_value: &'a super::super::IoValue,
+    pub execution_request_value: &'a super::super::IoValue,
+    pub ledger_root: Option<&'a super::super::FilePath>,
 }
 
 struct WorkerRun {
-    status_values: Vec<super::IoValue>,
-    execution: Option<super::JobExecutionLoopback>,
+    status_values: Vec<super::super::IoValue>,
+    execution: Option<super::super::JobExecutionLoopback>,
 }
 
 struct FinishDeliveryInput<'a> {
     input: JobWorkerExecuteInput<'a>,
-    request: super::JobWorkerRequest,
-    assignment_value: super::IoValue,
+    request: super::super::JobWorkerRequest,
+    assignment_value: super::super::IoValue,
     assignment_ref: String,
     delivery: DeliveryChecks,
     run: WorkerRun,
@@ -55,14 +55,14 @@ struct Verdict<'a> {
     checks: &'a [(&'static str, &'static str)],
 }
 
-pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::Result<JobWorkerExecution> {
-    let request = super::parse_job_worker_request_value(&input.delivery.envelope.payload)?;
-    let assignment_value = super::convert::shell(molten_job_dag_core::delegation::job_worker_assignment_value(
+pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::super::Result<JobWorkerExecution> {
+    let request = super::super::parse_job_worker_request_value(&input.delivery.envelope.payload)?;
+    let assignment_value = super::super::convert::shell(molten_job_dag_core::delegation::job_worker_assignment_value(
         &request,
         binding(input.delivery),
     ))?;
     let assignment_ref = crate::codec::canonical_hash(&assignment_value)?;
-    let delivery = super::inspection::collect_delivery_checks(&input, &request)?;
+    let delivery = super::super::inspection::collect_delivery_checks(&input, &request)?;
     let run = run_delivery(&input, &request, &delivery)?;
     finish_delivery(FinishDeliveryInput {
         input,
@@ -74,7 +74,7 @@ pub fn execute_worker_delivery(input: JobWorkerExecuteInput<'_>) -> super::Resul
     })
 }
 
-pub fn live_unrecorded_worker_result(input: JobWorkerExecuteInput<'_>) -> super::Result<JobWorkerExecution> {
+pub fn live_unrecorded_worker_result(input: JobWorkerExecuteInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let without_log = JobWorkerExecuteInput {
         delivery_log: None,
         ..input
@@ -90,23 +90,24 @@ fn binding(delivery: &crate::meshspace::Delivery) -> DeliveryBinding<'_> {
     }
 }
 
-fn status_value(input: WorkerStatusInput<'_>) -> super::Result<super::IoValue> {
-    let value = molten_job_dag_core::delegation::job_worker_status_value(input).map_err(super::convert::denied)?;
-    super::convert::shell(value)
+fn status_value(input: WorkerStatusInput<'_>) -> super::super::Result<super::super::IoValue> {
+    let value =
+        molten_job_dag_core::delegation::job_worker_status_value(input).map_err(super::super::convert::denied)?;
+    super::super::convert::shell(value)
 }
 
 fn run_delivery(
     input: &JobWorkerExecuteInput<'_>,
-    request: &super::JobWorkerRequest,
+    request: &super::super::JobWorkerRequest,
     delivery: &DeliveryChecks,
-) -> super::Result<WorkerRun> {
+) -> super::super::Result<WorkerRun> {
     let mut status_values = vec![status_value(WorkerStatusInput {
         request,
         delivery: binding(input.delivery),
         state: "received",
         execution_receipt_ref: None,
         diagnostics: &delivery.diagnostics,
-        checks: &[("request-envelope-bound", super::fields::status(delivery.is_preliminary_pass))],
+        checks: &[("request-envelope-bound", super::super::fields::status(delivery.is_preliminary_pass))],
     })?];
     if !delivery.is_preliminary_pass {
         return Ok(WorkerRun {
@@ -122,8 +123,13 @@ fn run_delivery(
         diagnostics: &[],
         checks: &[("target-side-admission-verified", "pass")],
     })?;
-    super::fields::push_bounded(&mut status_values, running_status, super::fields::MAX_JOB_REFS, STATUSES_LABEL)?;
-    let execution = super::execution_loopback(super::ExecutionLoopbackInput {
+    super::super::fields::push_bounded(
+        &mut status_values,
+        running_status,
+        super::super::fields::MAX_JOB_REFS,
+        STATUSES_LABEL,
+    )?;
+    let execution = super::super::execution_loopback(super::super::ExecutionLoopbackInput {
         target_registry: input.target_registry,
         storage_root: input.storage_root,
         cache_root: input.cache_root,
@@ -137,26 +143,27 @@ fn run_delivery(
     })
 }
 
-fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::Result<JobWorkerExecution> {
+fn finish_delivery(mut input: FinishDeliveryInput<'_>) -> super::super::Result<JobWorkerExecution> {
     let mut diagnostics = input.delivery.diagnostics.clone();
-    let outputs = super::inspection::worker_outputs(&input.request, input.run.execution.as_ref(), &mut diagnostics)?;
+    let outputs =
+        super::super::inspection::worker_outputs(&input.request, input.run.execution.as_ref(), &mut diagnostics)?;
     let decision = input.delivery.final_decision(outputs.is_execution_pass);
     let final_status = final_status(&input, &outputs, &diagnostics, decision)?;
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut input.run.status_values,
         final_status,
-        super::fields::MAX_JOB_REFS,
+        super::super::fields::MAX_JOB_REFS,
         STATUSES_LABEL,
     )?;
-    let result_checks = super::fields::checks_with_extra(&input.delivery.checks, &[
-        ("loopback-execution-verifier", super::fields::status(input.run.execution.is_some())),
-        ("executed-on-target-state", super::fields::status(outputs.is_execution_pass)),
+    let result_checks = super::super::fields::checks_with_extra(&input.delivery.checks, &[
+        ("loopback-execution-verifier", super::super::fields::status(input.run.execution.is_some())),
+        ("executed-on-target-state", super::super::fields::status(outputs.is_execution_pass)),
         (
             "result-output-binding",
-            super::fields::status(decision != "pass" || !outputs.output_refs.is_empty()),
+            super::super::fields::status(decision != "pass" || !outputs.output_refs.is_empty()),
         ),
-        ("resource-accounting", super::fields::status(!input.request.resource_refs.is_empty())),
-        ("live-unrecorded-diagnostic", super::fields::status(decision != "non-replayable")),
+        ("resource-accounting", super::super::fields::status(!input.request.resource_refs.is_empty())),
+        ("live-unrecorded-diagnostic", super::super::fields::status(decision != "non-replayable")),
     ]);
     let verdict = Verdict {
         decision,
@@ -187,7 +194,7 @@ fn final_status(
     outputs: &WorkerOutputs,
     diagnostics: &[String],
     decision: &str,
-) -> super::Result<super::IoValue> {
+) -> super::super::Result<super::super::IoValue> {
     let state = match decision {
         "pass" => "completed",
         "non-replayable" => "non-replayable",
@@ -201,12 +208,15 @@ fn final_status(
         diagnostics,
         checks: &[(
             "no-stage-execution-on-deny",
-            super::fields::status(!input.delivery.is_preliminary_pass || outputs.is_execution_pass),
+            super::super::fields::status(!input.delivery.is_preliminary_pass || outputs.is_execution_pass),
         )],
     })
 }
 
-fn worker_result(input: &FinishDeliveryInput<'_>, verdict: &Verdict<'_>) -> super::Result<super::JobWorkerResult> {
+fn worker_result(
+    input: &FinishDeliveryInput<'_>,
+    verdict: &Verdict<'_>,
+) -> super::super::Result<super::super::JobWorkerResult> {
     let value = molten_job_dag_core::delegation::job_worker_result_value(
         molten_job_dag_core::delegation::WorkerResultValueInput {
             decision: verdict.decision,
@@ -220,22 +230,22 @@ fn worker_result(input: &FinishDeliveryInput<'_>, verdict: &Verdict<'_>) -> supe
             checks: verdict.checks,
         },
     )
-    .map_err(super::convert::denied)?;
-    super::parse_job_worker_result_value(&super::convert::shell(value)?)
+    .map_err(super::super::convert::denied)?;
+    super::super::parse_job_worker_result_value(&super::super::convert::shell(value)?)
 }
 
 fn worker_receipt(
     input: &FinishDeliveryInput<'_>,
     verdict: &Verdict<'_>,
-    result: &super::JobWorkerResult,
-) -> super::Result<super::IoValue> {
+    result: &super::super::JobWorkerResult,
+) -> super::super::Result<super::super::IoValue> {
     let status_refs = input
         .run
         .status_values
         .iter()
         .map(crate::codec::canonical_hash)
-        .collect::<super::Result<Vec<_>>>()?;
-    let receipt_checks = super::fields::checks_with_extra(verdict.checks, &[
+        .collect::<super::super::Result<Vec<_>>>()?;
+    let receipt_checks = super::super::fields::checks_with_extra(verdict.checks, &[
         ("assignment-bound", "pass"),
         ("status-log-bound", "pass"),
         ("worker-result-bound", "pass"),
@@ -254,12 +264,15 @@ fn worker_receipt(
             checks: &receipt_checks,
         },
     )
-    .map_err(super::convert::denied)?;
-    super::convert::shell(value)
+    .map_err(super::super::convert::denied)?;
+    super::super::convert::shell(value)
 }
 
 /// Imports the assignment, every status, the result and the receipt, in that order.
-fn import_worker_artifacts(ledger_root: &super::FilePath, execution: &JobWorkerExecution) -> super::Result<()> {
+fn import_worker_artifacts(
+    ledger_root: &super::super::FilePath,
+    execution: &JobWorkerExecution,
+) -> super::super::Result<()> {
     crate::journal::import_artifact(ledger_root, &execution.assignment_value)?;
     for status_value in &execution.status_values {
         crate::journal::import_artifact(ledger_root, status_value)?;

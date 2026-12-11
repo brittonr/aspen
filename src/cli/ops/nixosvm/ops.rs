@@ -1,8 +1,5 @@
-#[path = "ops/commands.rs"]
 mod commands;
-#[path = "ops/observe.rs"]
 mod observe;
-#[path = "ops/shards.rs"]
 mod shards;
 
 use self::commands::FilePath;
@@ -15,5 +12,4 @@ use super::command;
 use super::io;
 
 #[cfg(test)]
-#[path = "ops/tests.rs"]
 mod tests;

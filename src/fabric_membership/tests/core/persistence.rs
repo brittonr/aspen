@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn initialize_acknowledged(persistence: &mut dyn AssignmentPersistence) -> RoleAssignment {
+pub(in super::super) fn initialize_acknowledged(persistence: &mut dyn AssignmentPersistence) -> RoleAssignment {
     let mut current = persistence.initialize(&proposal()).expect("initialize Proposed").assignment;
     let mut lifecycle = RecordingLifecycle::default();
     for (kind, label) in [
@@ -25,7 +25,7 @@ pub(super) fn initialize_acknowledged(persistence: &mut dyn AssignmentPersistenc
     current
 }
 
-pub(super) fn initialized_memory() -> crate::fabric_membership::persistence::InMemory {
+pub(in super::super) fn initialized_memory() -> crate::fabric_membership::persistence::InMemory {
     let mut persistence = crate::fabric_membership::persistence::InMemory::default();
     assert_eq!(initialize_acknowledged(&mut persistence), acknowledged_assignment());
     persistence.intents.clear();
@@ -33,7 +33,7 @@ pub(super) fn initialized_memory() -> crate::fabric_membership::persistence::InM
     persistence
 }
 
-pub(super) fn assignment_store_root(
+pub(in super::super) fn assignment_store_root(
     label: &str,
 ) -> (crate::test_support::Workspace, crate::local_store::DurableStoreRoot) {
     let workspace = crate::test_support::Workspace::new(label).expect("owned test workspace");
@@ -180,7 +180,7 @@ fn durable_and_memory_owners_share_exact_intent_and_commit_contract() {
     );
 }
 
-pub(super) fn successor_proposal(predecessor: &CurrentAssignment) -> AssignmentProposal {
+pub(in super::super) fn successor_proposal(predecessor: &CurrentAssignment) -> AssignmentProposal {
     let mut next = proposal();
     next.assignment_id = "assignment-b".to_string();
     next.node_id = "node-b".to_string();

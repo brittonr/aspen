@@ -6,7 +6,7 @@
 
 /// What a selected choice does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Action {
+pub(in super::super) enum Action {
     Deliver(u64),
     Drop(u64),
     Duplicate(u64),
@@ -35,7 +35,7 @@ pub(super) enum Action {
 
 /// One eligible choice and the action it selects.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Candidate {
+pub(in super::super) struct Candidate {
     pub choice: molten_core::fabric_simulation::EligibleChoice,
     pub action: Action,
 }
@@ -43,10 +43,10 @@ pub(super) struct Candidate {
 /// Whether a replica option is eligible, its choice kind, its verb, and its action.
 type ReplicaOption = (bool, molten_core::fabric_simulation::SchedulerChoiceKind, &'static str, Action);
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// Every choice eligible at `position`, sorted, one per choice id. Between fault steps, a world
     /// with nothing else to do waits for its next fault or timer instead of ending.
-    pub(super) fn candidates(&self, position: u64) -> Vec<Candidate> {
+    pub(in super::super) fn candidates(&self, position: u64) -> Vec<Candidate> {
         let stride = u64::from(self.input.fault_stride);
         let is_fault_step = position.checked_rem(stride).is_none_or(|remainder| remainder == 0);
         let candidates = self.gated_candidates(is_fault_step);
@@ -139,7 +139,12 @@ impl super::cluster::FastPathWorld {
     /// the pre-vote a plain timeout's stickiness refuses. A follower's leader contact also
     /// lapses alone whenever its timer could fire, and spends nothing: it fires no timer
     /// itself.
-    fn replica_options(&self, index: usize, node: &super::host::Node, is_fault_step: bool) -> [ReplicaOption; 12] {
+    fn replica_options(
+        &self,
+        index: usize,
+        node: &super::super::host::Node,
+        is_fault_step: bool,
+    ) -> [ReplicaOption; 12] {
         let is_active = node.is_up && !node.is_draining;
         let is_leader = node.raft.role == molten_raft_core::model::ReplicaRole::Leader;
         let is_faultable = is_active && is_fault_step;
@@ -225,7 +230,7 @@ impl super::cluster::FastPathWorld {
         // Each operation offers at most a submission and a cancellation.
         let mut candidates = Vec::with_capacity(self.workload.len().saturating_mul(2));
         for operation in 0..self.workload.len() {
-            let name = super::names::operation_id(operation);
+            let name = super::super::names::operation_id(operation);
             if self.is_submittable(operation, is_fault_step) {
                 let submit = Action::Submit(operation);
                 candidates.push(self.candidate(
@@ -268,7 +273,7 @@ impl super::cluster::FastPathWorld {
         self.submitted.contains(&previous) && (is_previous_settled || is_fault_step)
     }
 
-    pub(super) fn has_request_in_flight(&self, operation: usize) -> bool {
-        self.frames.values().any(|frame| frame.payload == super::wire::Payload::Request(operation))
+    pub(in super::super) fn has_request_in_flight(&self, operation: usize) -> bool {
+        self.frames.values().any(|frame| frame.payload == super::super::wire::Payload::Request(operation))
     }
 }

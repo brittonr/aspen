@@ -1,28 +1,28 @@
 //! Authority delegation denial cases.
 
-pub(super) struct DenyCase<'a> {
-    pub(super) name: &'a str,
-    pub(super) grant_peer: Option<&'a str>,
-    pub(super) grant_node: &'a str,
-    pub(super) grant_operations: &'a [&'a str],
-    pub(super) target_ref: Option<&'a str>,
-    pub(super) target_scope: &'a str,
-    pub(super) resource_scope: &'a str,
-    pub(super) epoch: u64,
-    pub(super) expires_at: Option<u64>,
-    pub(super) is_revoked: bool,
-    pub(super) sequence: u64,
-    pub(super) expected: &'a str,
+pub(in super::super) struct DenyCase<'a> {
+    pub(in super::super) name: &'a str,
+    pub(in super::super) grant_peer: Option<&'a str>,
+    pub(in super::super) grant_node: &'a str,
+    pub(in super::super) grant_operations: &'a [&'a str],
+    pub(in super::super) target_ref: Option<&'a str>,
+    pub(in super::super) target_scope: &'a str,
+    pub(in super::super) resource_scope: &'a str,
+    pub(in super::super) epoch: u64,
+    pub(in super::super) expires_at: Option<u64>,
+    pub(in super::super) is_revoked: bool,
+    pub(in super::super) sequence: u64,
+    pub(in super::super) expected: &'a str,
 }
 
-pub(super) struct DenyCaseRefs {
-    pub(super) policy_refs: Vec<String>,
-    pub(super) resource_refs: Vec<String>,
-    pub(super) peer_bootstrap_refs: Vec<String>,
-    pub(super) authority_refs: Vec<String>,
+pub(in super::super) struct DenyCaseRefs {
+    pub(in super::super) policy_refs: Vec<String>,
+    pub(in super::super) resource_refs: Vec<String>,
+    pub(in super::super) peer_bootstrap_refs: Vec<String>,
+    pub(in super::super) authority_refs: Vec<String>,
 }
 
-pub(super) const DENY_CASES: &[DenyCase<'static>] = &[
+pub(in super::super) const DENY_CASES: &[DenyCase<'static>] = &[
     DenyCase {
         name: "unknown-grant",
         grant_peer: None,

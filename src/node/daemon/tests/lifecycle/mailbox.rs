@@ -10,27 +10,30 @@ fn control_inbox_dispatch_imports_receipts_and_denies_missing_operation_payloads
     assert_dispatch_requires_lock(&root);
 }
 
-pub(super) fn initialized_control_root(label: &str, node_id: &str) -> std::path::PathBuf {
-    let root = super::fixtures::temp_dir(label);
-    super::super::bootstrapping::init_local(&super::super::requests::InitInput {
+pub(in super::super) fn initialized_control_root(label: &str, node_id: &str) -> std::path::PathBuf {
+    let root = super::super::fixtures::temp_dir(label);
+    super::super::super::bootstrapping::init_local(&super::super::super::requests::InitInput {
         state_root: &root,
         node_id,
     })
     .expect("init node");
-    super::super::running::run_local_fixture_for_tests(&super::super::requests::RunInput { state_root: &root })
-        .expect("run node");
+    super::super::super::running::run_local_fixture_for_tests(&super::super::super::requests::RunInput {
+        state_root: &root,
+    })
+    .expect("run node");
     root
 }
 
-pub(super) fn submit_and_dispatch(
+pub(in super::super) fn submit_and_dispatch(
     root: &std::path::Path,
     request_value: &preserves::IOValue,
-) -> super::super::outcomes::ControlDispatch {
-    let submitted = super::super::submission::submit_control_request(&super::super::requests::ControlSubmitInput {
-        state_root: root,
-        request_value,
-    })
-    .expect("submit request");
+) -> super::super::super::outcomes::ControlDispatch {
+    let submitted =
+        super::super::super::submission::submit_control_request(&super::super::super::requests::ControlSubmitInput {
+            state_root: root,
+            request_value,
+        })
+        .expect("submit request");
     let state_root = crate::node_state::DirectoryRoot::open(root).expect("open node state root");
     let inbox = state_root.control_inbox().expect("open control inbox");
     assert!(
@@ -38,15 +41,17 @@ pub(super) fn submit_and_dispatch(
             .try_exists(&crate::node_state::RelativePath::parse(&submitted.inbox_entry).expect("inbox entry"))
             .expect("inspect inbox entry")
     );
-    super::super::submission::dispatch_control_request_entry(&super::super::requests::ControlDispatchEntryInput {
-        state_root: root,
-        request_entry: Some(&submitted.inbox_entry),
-    })
+    super::super::super::submission::dispatch_control_request_entry(
+        &super::super::super::requests::ControlDispatchEntryInput {
+            state_root: root,
+            request_entry: Some(&submitted.inbox_entry),
+        },
+    )
     .expect("dispatch request")
 }
 
 fn assert_status_dispatch(root: &std::path::Path) -> crate::kernel::ControlRequest {
-    let request = super::super::running::status_request().expect("status request");
+    let request = super::super::super::running::status_request().expect("status request");
     let dispatched = submit_and_dispatch(root, &request.value);
     assert_eq!(dispatched.operation, "status");
     let receipt = crate::kernel::parse_control_receipt(&dispatched.control_receipt_value).expect("control receipt");
@@ -73,7 +78,7 @@ fn assert_ledger_contains(root: &std::path::Path, expected: &[&str]) {
 }
 
 fn assert_missing_payload_denied(root: &std::path::Path, status: &crate::kernel::ControlRequest) {
-    let target_ref = super::super::storage::local_ref("install-target", "fixture").expect("target ref");
+    let target_ref = super::super::super::storage::local_ref("install-target", "fixture").expect("target ref");
     let install_value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation: "install",
         target_ref: Some(&target_ref),
@@ -108,19 +113,20 @@ fn assert_missing_authority_denied(root: &std::path::Path, status: &crate::kerne
 }
 
 fn assert_shutdown_dispatch(root: &std::path::Path) {
-    let request = super::super::running::shutdown_request().expect("shutdown request");
+    let request = super::super::super::running::shutdown_request().expect("shutdown request");
     let dispatch = submit_and_dispatch(root, &request.value);
     let receipt = crate::kernel::parse_control_receipt(&dispatch.control_receipt_value).expect("shutdown receipt");
     assert_eq!(receipt.decision, "pass");
-    assert!(!root.join(super::super::settings::CONTROL_LOCK_FILE).exists());
+    assert!(!root.join(super::super::super::settings::CONTROL_LOCK_FILE).exists());
 }
 
 fn assert_dispatch_requires_lock(root: &std::path::Path) {
-    let error =
-        super::super::submission::dispatch_control_request_entry(&super::super::requests::ControlDispatchEntryInput {
+    let error = super::super::super::submission::dispatch_control_request_entry(
+        &super::super::super::requests::ControlDispatchEntryInput {
             state_root: root,
             request_entry: None,
-        })
-        .expect_err("dispatch requires lock");
+        },
+    )
+    .expect_err("dispatch requires lock");
     assert!(error.to_string().contains("active node lock"));
 }

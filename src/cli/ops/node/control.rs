@@ -1,4 +1,3 @@
-#[path = "control/ingress.rs"]
 pub(crate) mod ingress;
 
 const CONTROL_INBOX_RELATIVE: &str = "control/inbox";

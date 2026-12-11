@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShutdownAdmissionInput<'a> {
@@ -21,7 +21,7 @@ pub struct ShutdownAdmission {
     pub plan: Option<ShutdownPlan>,
 }
 
-pub(super) const MAX_SHUTDOWN_ADMISSION_ADAPTERS: usize = MAX_NODE_ADAPTERS;
+pub(in super::super) const MAX_SHUTDOWN_ADMISSION_ADAPTERS: usize = MAX_NODE_ADAPTERS;
 
 const _: () = assert!(MAX_SHUTDOWN_ADMISSION_ADAPTERS >= REQUIRED_RUNTIME_ADAPTERS.len());
 
@@ -47,7 +47,7 @@ pub fn admit_node_shutdown(input: &ShutdownAdmissionInput<'_>) -> Result<Shutdow
     })
 }
 
-pub(super) fn push_request_findings(
+pub(in super::super) fn push_request_findings(
     input: &ShutdownAdmissionInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
@@ -72,7 +72,7 @@ pub(super) fn push_request_findings(
     push_diagnostic(diagnostics, "node shutdown admission requires an active node lock".to_string())
 }
 
-pub(super) fn push_adapter_findings(
+pub(in super::super) fn push_adapter_findings(
     input: &ShutdownAdmissionInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<()> {
@@ -93,7 +93,7 @@ pub(super) fn push_adapter_findings(
     Ok(())
 }
 
-pub(super) fn push_adapter_finding(
+pub(in super::super) fn push_adapter_finding(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     adapter: &NodeAdapterReceiptRef,
 ) -> Result<()> {
@@ -112,7 +112,7 @@ pub(super) fn push_adapter_finding(
     Ok(())
 }
 
-pub(super) fn push_diagnostic(
+pub(in super::super) fn push_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     diagnostic: String,
 ) -> Result<()> {

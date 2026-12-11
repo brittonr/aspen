@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn summary_record(
+pub(in super::super) fn summary_record(
     output_path_string: &str,
     output_path_ref: &str,
     facts: &SummaryFacts,
@@ -232,7 +232,7 @@ pub fn parse_release_export_verify_receipt(value: &IoValue) -> Result<ReleaseExp
     })
 }
 
-pub(super) fn select_release_promotion_key<'a>(
+pub(in super::super) fn select_release_promotion_key<'a>(
     input: &'a ReleasePromotionGateInput<'_>,
 ) -> Result<&'a SignedReceiptKey> {
     let mut matches = Vec::new();

@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn read_import_files(
+pub(in super::super) fn read_import_files(
     artifacts_dir: &Path,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -37,7 +37,7 @@ pub(super) fn read_import_files(
     }
 }
 
-pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
+pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     let mut values = Vec::with_capacity(MAX_OCTET_ARTIFACT_VALUES);
     if let Some(command) = files.command.as_ref() {
         values.push(octet_raw_artifact_value(
@@ -74,7 +74,7 @@ pub(super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     values
 }
 
-pub(super) fn add_structured_value(
+pub(in super::super) fn add_structured_value(
     values: &mut impl crate::bounded::VecSink<IoValue>,
     files: &InputFiles,
     checks: &mut impl crate::bounded::VecSink<Check>,
@@ -96,7 +96,7 @@ pub(super) fn add_structured_value(
     }
 }
 
-pub(super) fn add_fingerprint_value(
+pub(in super::super) fn add_fingerprint_value(
     values: &mut impl crate::bounded::VecSink<IoValue>,
     files: &InputFiles,
     checks: &mut impl crate::bounded::VecSink<Check>,
@@ -209,7 +209,7 @@ pub fn check_octet_warning_baseline(input: &OctetBaselineCheckInput) -> Result<O
     })
 }
 
-pub(super) fn push_baseline_checks(
+pub(in super::super) fn push_baseline_checks(
     checks: &mut impl crate::bounded::VecSink<Check>,
     facts: &BaselineFacts,
     new_findings: &[FindingEntry],
@@ -226,7 +226,7 @@ pub(super) fn push_baseline_checks(
     push_check(checks, "baseline-shrink-target", facts.is_within_shrink_target);
 }
 
-pub(super) fn push_baseline_diagnostics(
+pub(in super::super) fn push_baseline_diagnostics(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     context: DiagnosticInput<'_>,
 ) {

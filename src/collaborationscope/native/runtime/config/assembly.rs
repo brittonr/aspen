@@ -41,15 +41,17 @@ pub(super) fn control(
 
 pub(super) fn application(
     input: &super::Input,
-    application: super::super::super::Application,
-) -> crate::failures::Result<crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::super::Application>> {
+    application: super::super::super::super::Application,
+) -> crate::failures::Result<
+    crate::fabric_consistency::raft::AdmittedReplicaPort<super::super::super::super::Application>,
+> {
     let initial_applied_index = application.state().currentness.committed_index;
     crate::fabric_consistency::raft::AdmittedReplicaPort::new(
         crate::fabric_consistency::raft::ServiceReplicaConfig {
             group_binding_ref: input.replica.group_binding_ref.clone(),
             application_manifest_ref: input.group.application_manifest_ref.clone(),
             handler_ref: input.handler_ref.clone(),
-            command_schema_refs: [super::super::super::command_schema_ref()?].into(),
+            command_schema_refs: [super::super::super::super::command_schema_ref()?].into(),
             initial_applied_index,
         },
         application,

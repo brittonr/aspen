@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn run_local_node_dogfood(input: &LocalNodeDogfoodInput<'_>) -> Result<LocalNodeDogfoodRun> {
     let state_root_ref = dogfood_ref("state-root")?;
@@ -17,25 +17,25 @@ pub fn run_local_node_dogfood(input: &LocalNodeDogfoodInput<'_>) -> Result<Local
     run.finish(&start, &installed, &job, &retention_gc)
 }
 
-pub(super) struct LocalRunState<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) state_root_ref: String,
-    pub(super) registry_root: std::path::PathBuf,
-    pub(super) ledger_root: std::path::PathBuf,
-    pub(super) job_source_root: std::path::PathBuf,
-    pub(super) job_target_root: std::path::PathBuf,
-    pub(super) retention_root: std::path::PathBuf,
-    pub(super) bundle_root: std::path::PathBuf,
-    pub(super) policy_refs: Vec<String>,
-    pub(super) capability_refs: Vec<String>,
-    pub(super) resource_refs: Vec<String>,
-    pub(super) step_checkpoints: StepCheckpointBuffers,
-    pub(super) gate_receipt_refs: Vec<String>,
-    pub(super) repro_bundle_refs: Vec<String>,
-    pub(super) harness_gate_refs: Vec<String>,
-    pub(super) catalog_query_refs: Vec<String>,
-    pub(super) repro_verify_refs: Vec<String>,
-    pub(super) replay_index_refs: Vec<String>,
+pub(in super::super) struct LocalRunState<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) state_root_ref: String,
+    pub(in super::super) registry_root: std::path::PathBuf,
+    pub(in super::super) ledger_root: std::path::PathBuf,
+    pub(in super::super) job_source_root: std::path::PathBuf,
+    pub(in super::super) job_target_root: std::path::PathBuf,
+    pub(in super::super) retention_root: std::path::PathBuf,
+    pub(in super::super) bundle_root: std::path::PathBuf,
+    pub(in super::super) policy_refs: Vec<String>,
+    pub(in super::super) capability_refs: Vec<String>,
+    pub(in super::super) resource_refs: Vec<String>,
+    pub(in super::super) step_checkpoints: StepCheckpointBuffers,
+    pub(in super::super) gate_receipt_refs: Vec<String>,
+    pub(in super::super) repro_bundle_refs: Vec<String>,
+    pub(in super::super) harness_gate_refs: Vec<String>,
+    pub(in super::super) catalog_query_refs: Vec<String>,
+    pub(in super::super) repro_verify_refs: Vec<String>,
+    pub(in super::super) replay_index_refs: Vec<String>,
 }
 
 impl<'a> LocalRunState<'a> {
@@ -227,7 +227,7 @@ pub fn operator_dogfood_summary(value: &IoValue) -> Result<String> {
     Err(MoltenError::invalid_harness("unsupported operator dogfood artifact for summary"))
 }
 
-pub(super) fn base_summary(value: &IoValue) -> Option<String> {
+pub(in super::super) fn base_summary(value: &IoValue) -> Option<String> {
     if let Ok(report) = parse_dogfood_report(value) {
         return Some(format!(
             "operator dogfood report ref={} decision={} workflow={} final_state={} steps={} gates={} repro={} diagnostics={} (summary is non-normative)",

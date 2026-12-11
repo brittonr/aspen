@@ -20,9 +20,7 @@ use molten::failures::Result;
 use molten::world_operator::plan_world_operator_request;
 use molten_core::world_operator::*;
 
-#[path = "world/document.rs"]
 mod document;
-#[path = "world/output.rs"]
 mod output;
 
 use document::read_world_workflow_request;
@@ -144,5 +142,4 @@ fn require_one_operation(request: &WorldWorkflowRequest, expected: WorldOperatio
 }
 
 #[cfg(test)]
-#[path = "world/tests.rs"]
 mod tests;

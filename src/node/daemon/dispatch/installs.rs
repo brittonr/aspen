@@ -21,8 +21,8 @@ fn finish_install_dispatch(
     startup_receipt_ref: &str,
     subreceipt_refs: &[String],
     diagnostics: &[String],
-) -> crate::failures::Result<super::outcomes::ControlDispatch> {
-    super::gating::finalize_operation_dispatch(&super::gating::OperationFinalizeInput {
+) -> crate::failures::Result<super::super::outcomes::ControlDispatch> {
+    super::super::gating::finalize_operation_dispatch(&super::super::gating::OperationFinalizeInput {
         state_root,
         request,
         startup_receipt_ref,
@@ -38,7 +38,7 @@ fn install_refs(
 ) -> crate::failures::Result<InstallRefs> {
     let schema_refs = match request.target_ref.as_ref() {
         Some(target_ref) => vec![target_ref.clone()],
-        None => vec![super::storage::local_ref(
+        None => vec![super::super::storage::local_ref(
             "node-control-install-schema",
             &request.request_ref,
         )?],
@@ -59,7 +59,7 @@ fn install_refs(
     })
 }
 
-fn finish_install(input: InstallFinishInput<'_>) -> crate::failures::Result<super::outcomes::ControlDispatch> {
+fn finish_install(input: InstallFinishInput<'_>) -> crate::failures::Result<super::super::outcomes::ControlDispatch> {
     let mut diagnostics = input.diagnostics;
     let provenance_receipt_refs = [input.provenance.receipt_ref.clone()];
     let refs = install_refs(input.request, input.payload_ref, &provenance_receipt_refs[0])?;
@@ -89,14 +89,14 @@ fn finish_install(input: InstallFinishInput<'_>) -> crate::failures::Result<supe
             }
         };
     let install_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
-    super::storage::write_preserves(
+    super::super::storage::write_preserves(
         input.state_root,
-        &super::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
+        &super::super::paths::control_operation_subreceipt_path(&input.request.request_ref, "artifact-install")?,
         &install.receipt_value,
     )?;
-    super::storage::import_artifact(input.state_root, &install.receipt_value)?;
+    super::super::storage::import_artifact(input.state_root, &install.receipt_value)?;
     if install.decision == "pass" {
-        super::storage::import_artifact(input.state_root, &install.artifact.value)?;
+        super::super::storage::import_artifact(input.state_root, &install.artifact.value)?;
     } else if install.missing_dependencies.is_empty() {
         diagnostics.push("node control artifact install denied".to_string());
     } else {
@@ -107,12 +107,12 @@ fn finish_install(input: InstallFinishInput<'_>) -> crate::failures::Result<supe
     finish_install_dispatch(input.state_root, input.request, input.startup_receipt_ref, &subreceipt_refs, &diagnostics)
 }
 
-pub(super) fn dispatch_install_request(
+pub(in super::super) fn dispatch_install_request(
     state_root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
-) -> crate::failures::Result<super::outcomes::ControlDispatch> {
-    let startup = super::leases::current_startup_receipt(state_root)?;
-    let mut diagnostics = super::gating::side_effect_preflight_diagnostics(request);
+) -> crate::failures::Result<super::super::outcomes::ControlDispatch> {
+    let startup = super::super::leases::current_startup_receipt(state_root)?;
+    let mut diagnostics = super::super::gating::side_effect_preflight_diagnostics(request);
     let Some(payload_ref) = request.payload_ref.as_deref() else {
         diagnostics.push("node control install requires payload ref".to_string());
         return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
@@ -120,20 +120,21 @@ pub(super) fn dispatch_install_request(
     if !diagnostics.is_empty() {
         return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
     }
-    let payload_value = match super::storage::read_ledger_artifact(state_root, payload_ref) {
+    let payload_value = match super::super::storage::read_ledger_artifact(state_root, payload_ref) {
         Ok(value) => value,
         Err(error) => {
             diagnostics.push(format!("node control install payload not found in node ledger: {error}"));
             return finish_install_dispatch(state_root, request, &startup.receipt_ref, &[], &diagnostics);
         }
     };
-    let provenance = super::handlers::evaluate_control_provenance(&super::handlers::ControlProvenanceInput {
-        state_root,
-        request,
-        artifact_ref: payload_ref,
-        operation: "install",
-        subreceipt_kind: "artifact-provenance",
-    })?;
+    let provenance =
+        super::super::handlers::evaluate_control_provenance(&super::super::handlers::ControlProvenanceInput {
+            state_root,
+            request,
+            artifact_ref: payload_ref,
+            operation: "install",
+            subreceipt_kind: "artifact-provenance",
+        })?;
     let provenance_receipt_refs = [provenance.receipt_ref.clone()];
     diagnostics.extend(provenance.diagnostics.iter().cloned());
     if provenance.decision != "pass" {

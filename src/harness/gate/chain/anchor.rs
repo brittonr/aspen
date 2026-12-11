@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn build_gate_chain_evidence(
+pub(in super::super) fn build_gate_chain_evidence(
     report_ref: &str,
     suite_ref: &str,
     final_state_hash: &str,
@@ -24,7 +24,12 @@ pub(super) fn build_gate_chain_evidence(
     })
 }
 
-pub(super) fn pass_link(report_ref: &str, suite_ref: &str, final_state_hash: &str, profile: &str) -> Result<PassLink> {
+pub(in super::super) fn pass_link(
+    report_ref: &str,
+    suite_ref: &str,
+    final_state_hash: &str,
+    profile: &str,
+) -> Result<PassLink> {
     let chain = crate::lineage::ChainScope::new("harness-pass-evidence", report_ref, profile);
     let producer_key_ref = canonical_hash(&record("gate-chain-producer-key", vec![string("molten")]))?;
     let producer = crate::lineage::ChainProducer::new("molten-gate", producer_key_ref);
@@ -61,7 +66,7 @@ pub(super) fn pass_link(report_ref: &str, suite_ref: &str, final_state_hash: &st
     })
 }
 
-pub(super) fn pass_predicate(input: Pred<'_>) -> Result<IoValue> {
+pub(in super::super) fn pass_predicate(input: Pred<'_>) -> Result<IoValue> {
     crate::lineage::chain_predicate_receipt_value(&crate::lineage::ChainPredicateReceiptValueInput {
         predicate: input.predicate,
         decision: "pass",

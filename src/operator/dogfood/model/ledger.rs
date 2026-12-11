@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 impl ReportParts {
     fn collect(input: &DogfoodReportInput<'_>, workflow: &OperatorWorkflow) -> Result<Self> {
@@ -273,7 +273,7 @@ pub fn parse_nix_dogfood_evidence(value: &IoValue) -> Result<NixDogfoodEvidence>
     })
 }
 
-pub(super) struct NixObservation {
-    pub(super) observed: ObservedNixDogfoodOutput,
-    pub(super) is_output_observed: bool,
+pub(in super::super) struct NixObservation {
+    pub(in super::super) observed: ObservedNixDogfoodOutput,
+    pub(in super::super) is_output_observed: bool,
 }

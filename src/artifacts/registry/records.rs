@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn commit_install(
+pub(in super::super) fn commit_install(
     root: &CapabilityArtifactRoot,
     artifact: &ArtifactRecord,
     payload_bytes: &[u8],

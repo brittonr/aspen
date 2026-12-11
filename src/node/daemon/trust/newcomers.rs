@@ -1,14 +1,14 @@
 //! Live peer bootstrap checks and transport-evidence caveats.
 
-pub(super) fn evaluate_live_peer_bootstrap(
+pub(in super::super) fn evaluate_live_peer_bootstrap(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::transits::ControlIngressEnvelope,
+    envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(envelope.peer_bootstrap_refs.len().saturating_add(1));
     let mut admitted_peer_ref = None;
     for peer_ref in envelope.peer_bootstrap_refs.iter() {
-        match super::storage::read_ledger_artifact(state_root, peer_ref) {
-            Ok(value) => match super::peering::parse_control_live_peer_admission(&value) {
+        match super::super::storage::read_ledger_artifact(state_root, peer_ref) {
+            Ok(value) => match super::super::peering::parse_control_live_peer_admission(&value) {
                 Ok(admission) => {
                     let admission_diagnostics = live_peer_admission_diagnostics(state_root, envelope, &admission)?;
                     if admission_diagnostics.is_empty() {
@@ -43,8 +43,8 @@ pub(super) fn evaluate_live_peer_bootstrap(
 
 fn live_peer_admission_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::transits::ControlIngressEnvelope,
-    admission: &super::entitlements::ControlLivePeerAdmission,
+    envelope: &super::super::transits::ControlIngressEnvelope,
+    admission: &super::super::entitlements::ControlLivePeerAdmission,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(8);
     if admission.decision != "pass" {
@@ -71,8 +71,8 @@ fn live_peer_admission_diagnostics(
             admission.admission_ref, admission.topic, envelope.topic
         ));
     }
-    match super::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
-        Ok(value) => match super::issuance::parse_control_live_ticket(&value) {
+    match super::super::storage::read_ledger_artifact(state_root, &admission.ticket_ref) {
+        Ok(value) => match super::super::issuance::parse_control_live_ticket(&value) {
             Ok(ticket) => {
                 if ticket.node_id != admission.node_id || ticket.topic != admission.topic {
                     diagnostics.push(format!(
@@ -108,7 +108,7 @@ fn live_peer_admission_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn transport_evidence_not_authority_diagnostic(
+pub(in super::super) fn transport_evidence_not_authority_diagnostic(
     value: &preserves::IOValue,
     reference: &str,
     reference_label: &str,

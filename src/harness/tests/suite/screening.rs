@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn time_random_effects_use_deterministic_local_handler_receipts() {
@@ -50,7 +50,7 @@ fn turn_journal_refs_are_stable_under_replay() {
     assert!(rendered.contains("receipt-refs"));
 }
 
-fn turn_journal_refs(report: &super::schema::Report) -> Vec<String> {
+fn turn_journal_refs(report: &super::super::schema::Report) -> Vec<String> {
     report
         .observations
         .iter()

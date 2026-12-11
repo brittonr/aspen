@@ -1,31 +1,31 @@
-use super::*;
+use super::super::*;
 
-pub(super) type IoValue = preserves::IOValue;
+pub(in super::super) type IoValue = preserves::IOValue;
 
-pub(super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
-pub(super) type Path = std::path::Path;
-pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type Value<T> = preserves::Value<T>;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
+pub(in super::super) type Path = std::path::Path;
+pub(in super::super) type PathBuf = std::path::PathBuf;
+pub(in super::super) type Value<T> = preserves::Value<T>;
+pub(in super::super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type Result<T> = crate::failures::Result<T>;
 
-pub(super) mod fs {
+pub(in super::super) mod fs {
     #[cfg(test)]
-    pub(in super::super) fn create_dir_all(path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
+    pub(in super::super::super) fn create_dir_all(path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
         std::fs::create_dir_all(path)
     }
 
-    pub(in super::super) fn read(path: impl AsRef<std::path::Path>) -> std::io::Result<Vec<u8>> {
+    pub(in super::super::super) fn read(path: impl AsRef<std::path::Path>) -> std::io::Result<Vec<u8>> {
         std::fs::read(path)
     }
 
     #[cfg(test)]
-    pub(in super::super) fn remove_dir_all(path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
+    pub(in super::super::super) fn remove_dir_all(path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
         std::fs::remove_dir_all(path)
     }
 
     #[cfg(test)]
-    pub(in super::super) fn write(
+    pub(in super::super::super) fn write(
         path: impl AsRef<std::path::Path>,
         contents: impl AsRef<[u8]>,
     ) -> std::io::Result<()> {
@@ -33,73 +33,73 @@ pub(super) mod fs {
     }
 }
 
-pub(super) const OCTET_GATE_RECEIPT_SCHEMA: &str = crate::codec::OCTET_GATE_RECEIPT_SCHEMA;
-pub(super) const OCTET_REVIEW_MANIFEST_SCHEMA: &str = crate::codec::OCTET_REVIEW_MANIFEST_SCHEMA;
-pub(super) const OCTET_WARNING_BASELINE_SCHEMA: &str = crate::codec::OCTET_WARNING_BASELINE_SCHEMA;
+pub(in super::super) const OCTET_GATE_RECEIPT_SCHEMA: &str = crate::codec::OCTET_GATE_RECEIPT_SCHEMA;
+pub(in super::super) const OCTET_REVIEW_MANIFEST_SCHEMA: &str = crate::codec::OCTET_REVIEW_MANIFEST_SCHEMA;
+pub(in super::super) const OCTET_WARNING_BASELINE_SCHEMA: &str = crate::codec::OCTET_WARNING_BASELINE_SCHEMA;
 
-pub(super) fn bool_value(value: bool) -> IoValue {
+pub(in super::super) fn bool_value(value: bool) -> IoValue {
     crate::codec::bool_value(value)
 }
 
-pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
+pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
+pub(in super::super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
     crate::codec::content_ref_from_bytes(bytes)
 }
 
-pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
+pub(in super::super) fn content_ref_hex(value: &str) -> Result<&str> {
     crate::codec::content_ref_hex(value)
 }
 
-pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::codec::record(label, fields)
 }
 
-pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::codec::sequence(values)
 }
 
-pub(super) fn string(value: impl AsRef<str>) -> IoValue {
+pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn u64_value(value: u64) -> IoValue {
+pub(in super::super) fn u64_value(value: u64) -> IoValue {
     crate::codec::u64_value(value)
 }
 
-pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
+pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub(super) const STRICT_PROFILE: &str = "strict-ci";
-pub(super) const QUARANTINE_PROFILE: &str = "quarantine-ci";
-pub(super) const OBJECT_CORPUS_RECEIPT_NAME: &str = "object-corpus-receipt.json";
-pub(super) const COMMAND_NAME: &str = "command.txt";
-pub(super) const STATUS_NAME: &str = "status.json";
-pub(super) const SUMMARY_NAME: &str = "summary.txt";
-pub(super) const OCTET_OBJECT_CORPUS_SCHEMA: &str = "octet.function-object-corpus-receipt.v1";
-pub(super) const BLAKE3_REF_PREFIX: &str = "blake3:";
-pub(super) const B3_REF_PREFIX: &str = "b3:";
-pub(super) const BLAKE3_HEX_LENGTH: usize = 64;
-pub(super) const MAX_DIAGNOSTICS: usize = 64;
-pub(super) const MAX_OCTET_ARTIFACT_VALUES: usize = 8;
-pub(super) const MAX_OCTET_IMPORTED_REFS: usize = MAX_OCTET_ARTIFACT_VALUES;
-pub(super) const MAX_OCTET_SUMMARY_LINTS: usize = 128;
-pub(super) const MAX_OCTET_COMMAND_TOKENS: usize = 256;
-pub(super) const MAX_OCTET_FINDING_ENTRIES: usize = 100_000;
-pub(super) const MAX_OCTET_STRING_SEQUENCE: usize = 100_000;
-pub(super) const SUPPORTED_OCTET_TOOL_VERSION: &str = "0.1.0";
-pub(super) const RUST_SOURCE_EXTENSION: &str = ".rs";
-pub(super) const SOURCE_SCOPE_OBJECT_CORPUS_CHECK: &str = "object-corpus-source-scope";
+pub(in super::super) const STRICT_PROFILE: &str = "strict-ci";
+pub(in super::super) const QUARANTINE_PROFILE: &str = "quarantine-ci";
+pub(in super::super) const OBJECT_CORPUS_RECEIPT_NAME: &str = "object-corpus-receipt.json";
+pub(in super::super) const COMMAND_NAME: &str = "command.txt";
+pub(in super::super) const STATUS_NAME: &str = "status.json";
+pub(in super::super) const SUMMARY_NAME: &str = "summary.txt";
+pub(in super::super) const OCTET_OBJECT_CORPUS_SCHEMA: &str = "octet.function-object-corpus-receipt.v1";
+pub(in super::super) const BLAKE3_REF_PREFIX: &str = "blake3:";
+pub(in super::super) const B3_REF_PREFIX: &str = "b3:";
+pub(in super::super) const BLAKE3_HEX_LENGTH: usize = 64;
+pub(in super::super) const MAX_DIAGNOSTICS: usize = 64;
+pub(in super::super) const MAX_OCTET_ARTIFACT_VALUES: usize = 8;
+pub(in super::super) const MAX_OCTET_IMPORTED_REFS: usize = MAX_OCTET_ARTIFACT_VALUES;
+pub(in super::super) const MAX_OCTET_SUMMARY_LINTS: usize = 128;
+pub(in super::super) const MAX_OCTET_COMMAND_TOKENS: usize = 256;
+pub(in super::super) const MAX_OCTET_FINDING_ENTRIES: usize = 100_000;
+pub(in super::super) const MAX_OCTET_STRING_SEQUENCE: usize = 100_000;
+pub(in super::super) const SUPPORTED_OCTET_TOOL_VERSION: &str = "0.1.0";
+pub(in super::super) const RUST_SOURCE_EXTENSION: &str = ".rs";
+pub(in super::super) const SOURCE_SCOPE_OBJECT_CORPUS_CHECK: &str = "object-corpus-source-scope";
 
 const _: () = assert!(MAX_OCTET_IMPORTED_REFS <= MAX_OCTET_ARTIFACT_VALUES);
 const _: () = assert!(MAX_OCTET_SUMMARY_LINTS > 0);
 const _: () = assert!(MAX_OCTET_COMMAND_TOKENS > 0);
-pub(super) const REQUIRED_OBJECT_CORPUS_SOURCE_PATHS: &[&str] =
+pub(in super::super) const REQUIRED_OBJECT_CORPUS_SOURCE_PATHS: &[&str] =
     &["src/job/dag.rs", "src/main.rs", "src/node/runtime.rs"];
-pub(super) const SOURCE_GATE_SOURCE_SCOPE_PATHS: &[&str] = &[
+pub(in super::super) const SOURCE_GATE_SOURCE_SCOPE_PATHS: &[&str] = &[
     "src/job/dag.rs",
     "src/main.rs",
     "src/node/daemon.rs",
@@ -107,8 +107,8 @@ pub(super) const SOURCE_GATE_SOURCE_SCOPE_PATHS: &[&str] = &[
     "src/octet/gate.rs",
     "src/upgrades/mod.rs",
 ];
-pub(super) const DEFAULT_GATE_COMMAND: &str = "cargo octet check --artifact-dir target/octet";
-pub(super) const SOURCE_GATE_CONSUMERS: &[&str] = &[
+pub(in super::super) const DEFAULT_GATE_COMMAND: &str = "cargo octet check --artifact-dir target/octet";
+pub(in super::super) const SOURCE_GATE_CONSUMERS: &[&str] = &[
     "node-startup",
     "job-remote-admission",
     "upgrade-plan",
@@ -116,7 +116,7 @@ pub(super) const SOURCE_GATE_CONSUMERS: &[&str] = &[
     "release-promotion",
 ];
 
-pub(super) const CRITICAL_LINTS: &[&str] = &[
+pub(in super::super) const CRITICAL_LINTS: &[&str] = &[
     "no_panic",
     "no_unwrap",
     "ambient_clock",
@@ -223,49 +223,49 @@ pub struct OctetSourceGateValidation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedOctetGateReceipt {
-    pub(super) receipt_ref: String,
-    pub(super) decision: String,
-    pub(super) policy_ref: String,
-    pub(super) command_ref: Option<String>,
-    pub(super) status_ref: Option<String>,
-    pub(super) summary_ref: Option<String>,
-    pub(super) findings_ref: Option<String>,
-    pub(super) object_corpus_ref: Option<String>,
-    pub(super) fingerprint_ref: Option<String>,
-    pub(super) config_hash: Option<String>,
-    pub(super) profile_hash: Option<String>,
-    pub(super) toolchain: Option<String>,
-    pub(super) counts: FindingCounts,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) checks: Vec<(String, String)>,
+pub(in super::super) struct ParsedOctetGateReceipt {
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) policy_ref: String,
+    pub(in super::super) command_ref: Option<String>,
+    pub(in super::super) status_ref: Option<String>,
+    pub(in super::super) summary_ref: Option<String>,
+    pub(in super::super) findings_ref: Option<String>,
+    pub(in super::super) object_corpus_ref: Option<String>,
+    pub(in super::super) fingerprint_ref: Option<String>,
+    pub(in super::super) config_hash: Option<String>,
+    pub(in super::super) profile_hash: Option<String>,
+    pub(in super::super) toolchain: Option<String>,
+    pub(in super::super) counts: FindingCounts,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) checks: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ValidationRefs {
-    pub(super) counts: FindingCounts,
-    pub(super) receipt_ref: Option<String>,
-    pub(super) policy_ref: Option<String>,
-    pub(super) status_ref: Option<String>,
-    pub(super) summary_ref: Option<String>,
-    pub(super) findings_ref: Option<String>,
-    pub(super) object_corpus_ref: Option<String>,
-    pub(super) fingerprint_ref: Option<String>,
+pub(in super::super) struct ValidationRefs {
+    pub(in super::super) counts: FindingCounts,
+    pub(in super::super) receipt_ref: Option<String>,
+    pub(in super::super) policy_ref: Option<String>,
+    pub(in super::super) status_ref: Option<String>,
+    pub(in super::super) summary_ref: Option<String>,
+    pub(in super::super) findings_ref: Option<String>,
+    pub(in super::super) object_corpus_ref: Option<String>,
+    pub(in super::super) fingerprint_ref: Option<String>,
 }
 
-pub(super) struct ReceiptCheckInput<'a> {
-    pub(super) parsed: Option<&'a ParsedOctetGateReceipt>,
-    pub(super) expected: Option<&'a ExpectedMetadata>,
-    pub(super) source_scope: &'a [String],
+pub(in super::super) struct ReceiptCheckInput<'a> {
+    pub(in super::super) parsed: Option<&'a ParsedOctetGateReceipt>,
+    pub(in super::super) expected: Option<&'a ExpectedMetadata>,
+    pub(in super::super) source_scope: &'a [String],
 }
 
-pub(super) struct SourceSetup {
-    pub(super) source_scope: Vec<String>,
-    pub(super) expected: Option<ExpectedMetadata>,
+pub(in super::super) struct SourceSetup {
+    pub(in super::super) source_scope: Vec<String>,
+    pub(in super::super) expected: Option<ExpectedMetadata>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Check {
-    pub(super) name: &'static str,
-    pub(super) status: &'static str,
+pub(in super::super) struct Check {
+    pub(in super::super) name: &'static str,
+    pub(in super::super) status: &'static str,
 }

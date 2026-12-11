@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn parse_node_health_receipt(value: &IoValue) -> Result<NodeHealthReceipt> {
     let fields = value
@@ -78,24 +78,24 @@ pub fn parse_node_startup_receipt(value: &IoValue) -> Result<NodeStartupReceipt>
     })
 }
 
-pub(super) fn deterministic_adapter_order(adapters: &[NodeAdapterBinding]) -> Vec<String> {
+pub(in super::super) fn deterministic_adapter_order(adapters: &[NodeAdapterBinding]) -> Vec<String> {
     deterministic_adapter_bindings(adapters).into_iter().map(|adapter| adapter.name).collect()
 }
 
-pub(super) fn deterministic_adapter_bindings(adapters: &[NodeAdapterBinding]) -> Vec<NodeAdapterBinding> {
+pub(in super::super) fn deterministic_adapter_bindings(adapters: &[NodeAdapterBinding]) -> Vec<NodeAdapterBinding> {
     let mut adapters = adapters.to_vec();
     adapters.sort_by(|left, right| adapter_sort_key(&left.name).cmp(&adapter_sort_key(&right.name)));
     adapters
 }
 
-pub(super) fn adapter_sort_key(name: &str) -> (bool, usize, &str) {
+pub(in super::super) fn adapter_sort_key(name: &str) -> (bool, usize, &str) {
     match REQUIRED_RUNTIME_ADAPTERS.iter().position(|required| required == &name) {
         Some(rank) => (false, rank, name),
         None => (true, 0, name),
     }
 }
 
-pub(super) fn missing_required_adapters(adapters: &[NodeAdapterBinding]) -> Vec<String> {
+pub(in super::super) fn missing_required_adapters(adapters: &[NodeAdapterBinding]) -> Vec<String> {
     REQUIRED_RUNTIME_ADAPTERS
         .iter()
         .filter(|required| !adapters.iter().any(|adapter| adapter.name == **required))
@@ -103,7 +103,7 @@ pub(super) fn missing_required_adapters(adapters: &[NodeAdapterBinding]) -> Vec<
         .collect()
 }
 
-pub(super) fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Result<()> {
+pub(in super::super) fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Result<()> {
     for (index, adapter) in adapters.iter().enumerate() {
         if adapters.iter().skip(index + 1).any(|other| other.name == adapter.name) {
             return Err(MoltenError::invalid_harness(format!("duplicate node adapter name {}", adapter.name)));
@@ -112,11 +112,11 @@ pub(super) fn ensure_unique_adapter_names(adapters: &[NodeAdapterBinding]) -> Re
     Ok(())
 }
 
-pub(super) fn adapter_receipt_ref_value(receipt: &NodeAdapterReceiptRef) -> IoValue {
+pub(in super::super) fn adapter_receipt_ref_value(receipt: &NodeAdapterReceiptRef) -> IoValue {
     record("adapter", vec![string(&receipt.name), string(&receipt.receipt_ref)])
 }
 
-pub(super) fn parse_adapter_bindings(value: &Value<IoValue>) -> Result<Vec<NodeAdapterBinding>> {
+pub(in super::super) fn parse_adapter_bindings(value: &Value<IoValue>) -> Result<Vec<NodeAdapterBinding>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "adapters", 1)?;
     let items = required_sequence(&record[0], "node adapters")?;
@@ -134,7 +134,7 @@ pub(super) fn parse_adapter_bindings(value: &Value<IoValue>) -> Result<Vec<NodeA
     Ok(adapters)
 }
 
-pub(super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Result<Vec<NodeAdapterReceiptRef>> {
+pub(in super::super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Result<Vec<NodeAdapterReceiptRef>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, "adapters", 1)?;
     let items = required_sequence(&record[0], "node adapter receipt refs")?;
@@ -153,25 +153,25 @@ pub(super) fn parse_adapter_receipt_refs(value: &Value<IoValue>) -> Result<Vec<N
     Ok(adapters)
 }
 
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     required_string(&record[0], label)
 }
 
-pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     required_ref(&record[0], label)
 }
 
-pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     parse_optional_ref_value(&record[0])
 }
 
-pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
@@ -182,7 +182,7 @@ pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result
     Ok(refs)
 }
 
-pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
@@ -193,7 +193,7 @@ pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Res
     Ok(strings)
 }
 
-pub(super) fn simple_record<'a>(
+pub(in super::super) fn simple_record<'a>(
     value: &'a IoValue,
     label: &str,
     arity: usize,
@@ -204,7 +204,7 @@ pub(super) fn simple_record<'a>(
 }
 
 #[allow(clippy::owned_cow)]
-pub(super) fn required_sequence<'a>(
+pub(in super::super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
 ) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
@@ -213,28 +213,28 @@ pub(super) fn required_sequence<'a>(
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))
 }
 
-pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
 }
 
-pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
     validate_ref(&value, field)?;
     Ok(value)
 }
 
-pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
+pub(in super::super) fn refs_sequence(refs: &[String]) -> IoValue {
     sequence(refs.iter().map(string).collect())
 }
 
-pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
+pub(in super::super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
+pub(in super::super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -244,13 +244,13 @@ pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<
     required_ref(value, "optional ref").map(Some)
 }
 
-pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
+pub(in super::super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
     record("checks", vec![sequence(
         checks.iter().map(|(name, status)| record("check", vec![string(name), string(status)])).collect(),
     )])
 }
 
-pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
+pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let checks = simple_record(&value, "checks", 1)?;
     let items = required_sequence(&checks[0], "checks")?;
@@ -268,7 +268,7 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
     Ok(parsed)
 }
 
-pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
@@ -276,7 +276,7 @@ pub(super) fn require_check(checks: &[String], expected: &str, context: &str) ->
     }
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
     let actual = required_string(value, context)?;
     if actual == expected {
         Ok(())
@@ -285,6 +285,6 @@ pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &s
     }
 }
 
-pub(super) fn validate_adapter_name(name: &str) -> Result<()> {
+pub(in super::super) fn validate_adapter_name(name: &str) -> Result<()> {
     molten_service_fsm_core::bindings::validate_adapter_name(name).map_err(MoltenError::from_kernel)
 }

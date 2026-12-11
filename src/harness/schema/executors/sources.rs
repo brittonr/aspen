@@ -1,5 +1,5 @@
-pub(super) fn steel_review_receipt_value(
-    config: &super::model::SteelExecutorConfig,
+pub(in super::super) fn steel_review_receipt_value(
+    config: &super::super::model::SteelExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
     let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("steel-review-receipt-v1", vec![
@@ -13,7 +13,7 @@ pub(super) fn steel_review_receipt_value(
                 .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
                 .collect::<Vec<_>>(),
         )]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "source-ref-binding",
             "reviewed-callable",
             "allowed-hostcall-contract",
@@ -22,8 +22,8 @@ pub(super) fn steel_review_receipt_value(
     ]))
 }
 
-pub(super) fn adapter_preflight_receipt_value(
-    config: &super::model::AdapterExecutorConfig,
+pub(in super::super) fn adapter_preflight_receipt_value(
+    config: &super::super::model::AdapterExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
     let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("adapter-preflight-receipt-v1", vec![
@@ -40,7 +40,7 @@ pub(super) fn adapter_preflight_receipt_value(
                 .collect::<Vec<_>>(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "manifest-ref-binding",
             "permission-binding",
             "deterministic-transcript",
@@ -49,8 +49,8 @@ pub(super) fn adapter_preflight_receipt_value(
     ]))
 }
 
-pub(super) fn remote_proxy_preflight_receipt_value(
-    config: &super::model::RemoteProxyExecutorConfig,
+pub(in super::super) fn remote_proxy_preflight_receipt_value(
+    config: &super::super::model::RemoteProxyExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
     let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
     Ok(crate::codec::record("remote-proxy-preflight-receipt-v1", vec![
@@ -70,7 +70,7 @@ pub(super) fn remote_proxy_preflight_receipt_value(
                 .collect::<Vec<_>>(),
         )]),
         crate::codec::record("transcript", vec![crate::codec::string(&config.transcript)]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "peer-identity-binding",
             "endpoint-contract-binding",
             "verified-transcript",
@@ -79,9 +79,9 @@ pub(super) fn remote_proxy_preflight_receipt_value(
     ]))
 }
 
-pub(super) fn validate_steel_executor_config(
+pub(in super::super) fn validate_steel_executor_config(
     actor_id: &str,
-    config: &super::model::SteelExecutorConfig,
+    config: &super::super::model::SteelExecutorConfig,
 ) -> crate::failures::Result<()> {
     if config.source.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -122,13 +122,13 @@ const FORBIDDEN_STEEL_SOURCE_TOKENS: &[&str] = &[
     "ffi",
 ];
 
-pub fn steel_source_ref(config: &super::model::SteelExecutorConfig) -> crate::failures::Result<String> {
+pub fn steel_source_ref(config: &super::super::model::SteelExecutorConfig) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::string(&config.source))
 }
 
-pub(super) fn validate_adapter_executor_config(
+pub(in super::super) fn validate_adapter_executor_config(
     actor_id: &str,
-    config: &super::model::AdapterExecutorConfig,
+    config: &super::super::model::AdapterExecutorConfig,
 ) -> crate::failures::Result<()> {
     if config.manifest.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -158,9 +158,9 @@ pub(super) fn validate_adapter_executor_config(
 const FORBIDDEN_ADAPTER_MANIFEST_TOKENS: &[&str] =
     &["ambient-network", "ambient-fs", "process", "socket", "stale-signature"];
 
-pub(super) fn validate_remote_proxy_executor_config(
+pub(in super::super) fn validate_remote_proxy_executor_config(
     actor_id: &str,
-    config: &super::model::RemoteProxyExecutorConfig,
+    config: &super::super::model::RemoteProxyExecutorConfig,
 ) -> crate::failures::Result<()> {
     if config.peer.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -200,15 +200,17 @@ pub(super) fn validate_remote_proxy_executor_config(
     Ok(())
 }
 
-pub(super) fn adapter_manifest_ref(config: &super::model::AdapterExecutorConfig) -> crate::failures::Result<String> {
+pub(in super::super) fn adapter_manifest_ref(
+    config: &super::super::model::AdapterExecutorConfig,
+) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("adapter-manifest-v1", vec![
         crate::codec::string(&config.manifest),
         crate::codec::string(&config.abi),
     ]))
 }
 
-pub(super) fn remote_proxy_endpoint_ref(
-    config: &super::model::RemoteProxyExecutorConfig,
+pub(in super::super) fn remote_proxy_endpoint_ref(
+    config: &super::super::model::RemoteProxyExecutorConfig,
 ) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("remote-proxy-endpoint-v1", vec![
         crate::codec::string(&config.peer),

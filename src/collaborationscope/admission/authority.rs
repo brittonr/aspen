@@ -1,7 +1,7 @@
 //! The only live minting boundary for collaboration authority decisions.
 //! Tokens, policy bodies, DIDs and signatures are borrowed and never projected.
 
-use super::*;
+use super::super::*;
 
 pub const AUTHORITY_CONTRACT: &str = "collaboration-scope";
 pub const AUTHORITY_COHORT: &str = "89675cd4f585f837323c049e4a25f7b94c903038";

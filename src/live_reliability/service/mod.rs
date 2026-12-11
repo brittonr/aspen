@@ -1,40 +1,25 @@
 //! Bounded public registry over the existing scoped live replica.
-#[path = "operator/access.rs"]
-mod access;
-#[path = "setup/consensus.rs"]
-mod consensus;
-#[path = "operator/control.rs"]
-mod control;
-#[path = "setup/decoder.rs"]
-mod decoder;
-#[path = "host/diagnostics.rs"]
-mod diagnostics;
-#[path = "host/forwarding.rs"]
-mod forwarding;
-#[path = "setup/launch.rs"]
-mod launch;
-#[path = "host/leader.rs"]
-mod leader;
-#[path = "operator/lifecycle.rs"]
-mod lifecycle;
-#[path = "setup/network.rs"]
-mod network;
-#[path = "host/probe.rs"]
-mod probe;
+mod host;
+mod operator;
+mod setup;
+
+use self::host::diagnostics;
+use self::host::leader;
+use self::host::probe;
+use self::host::runtime;
+use self::host::session;
+use self::operator::access;
+use self::operator::control;
+use self::operator::lifecycle;
+use self::operator::transportkey;
+use self::setup::consensus;
+use self::setup::decoder;
+use self::setup::launch;
+use self::setup::network;
+use self::setup::registry;
+use self::setup::snapshot;
 pub mod profiles;
 pub mod recipe;
-#[path = "host/recovery.rs"]
-mod recovery;
-#[path = "setup/registry.rs"]
-mod registry;
-#[path = "host/runtime.rs"]
-mod runtime;
-#[path = "host/session.rs"]
-mod session;
-#[path = "setup/snapshot.rs"]
-mod snapshot;
-#[path = "operator/transport.rs"]
-mod transportkey;
 
 pub use access::Authorization;
 pub use consensus::Group;

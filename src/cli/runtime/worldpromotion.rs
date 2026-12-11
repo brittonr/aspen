@@ -32,13 +32,9 @@ use molten_node_host::node_state::DirectoryRoot;
 use molten_node_host::node_state::NamespaceKind;
 use serde::Deserialize;
 
-#[path = "worldpromotion/execute.rs"]
 mod execute;
-#[path = "worldpromotion/material.rs"]
 mod material;
-#[path = "worldpromotion/mutations.rs"]
 mod mutations;
-#[path = "worldpromotion/retry.rs"]
 mod retry;
 
 #[derive(Debug, clap::Subcommand)]

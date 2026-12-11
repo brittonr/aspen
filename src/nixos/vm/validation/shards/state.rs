@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 /// Actual node-status health-file open failure, serialized only after the syscall
 /// reports permission denied. No caller-supplied decision or failure classification.
@@ -113,22 +113,22 @@ pub fn vm_state_observation_value(input: &VmStateObservationInput<'_>) -> Result
 }
 
 #[derive(Debug)]
-pub(super) struct ParsedStateAttempt {
-    pub(super) state_root: String,
-    pub(super) target: String,
-    pub(super) startup_ref: String,
-    pub(super) config_ref: String,
-    pub(super) binding_ref: String,
-    pub(super) executable_path: String,
-    pub(super) executable_ref: String,
-    pub(super) uid: u32,
-    pub(super) gid: u32,
-    pub(super) groups: Vec<u32>,
-    pub(super) cap_eff: u64,
-    pub(super) errno: i32,
+pub(in super::super) struct ParsedStateAttempt {
+    pub(in super::super) state_root: String,
+    pub(in super::super) target: String,
+    pub(in super::super) startup_ref: String,
+    pub(in super::super) config_ref: String,
+    pub(in super::super) binding_ref: String,
+    pub(in super::super) executable_path: String,
+    pub(in super::super) executable_ref: String,
+    pub(in super::super) uid: u32,
+    pub(in super::super) gid: u32,
+    pub(in super::super) groups: Vec<u32>,
+    pub(in super::super) cap_eff: u64,
+    pub(in super::super) errno: i32,
 }
 
-pub(super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedStateAttempt> {
+pub(in super::super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedStateAttempt> {
     let fields = simple_record(value, "node-state-operation-attempt-v1", 16)?;
     require_schema(&fields[0], "molten.node.state-operation-attempt.v1", "node state attempt")?;
     if required_record_string(&fields[1], "operation", "attempt operation")? != "node-status-health-write"
@@ -176,24 +176,24 @@ pub(super) fn parse_state_attempt(value: &IoValue) -> Result<ParsedStateAttempt>
 }
 
 #[derive(Debug)]
-pub(super) struct ParsedStateObservation {
-    pub(super) phase: String,
-    pub(super) target_node: String,
-    pub(super) state_root: String,
-    pub(super) target: String,
-    pub(super) tree_ref: String,
-    pub(super) root_uid: u32,
-    pub(super) root_gid: u32,
-    pub(super) root_mode: u32,
-    pub(super) target_absent: bool,
-    pub(super) package_path: String,
-    pub(super) executable_ref: String,
-    pub(super) startup_ref: String,
-    pub(super) config_ref: String,
-    pub(super) binding_ref: String,
+pub(in super::super) struct ParsedStateObservation {
+    pub(in super::super) phase: String,
+    pub(in super::super) target_node: String,
+    pub(in super::super) state_root: String,
+    pub(in super::super) target: String,
+    pub(in super::super) tree_ref: String,
+    pub(in super::super) root_uid: u32,
+    pub(in super::super) root_gid: u32,
+    pub(in super::super) root_mode: u32,
+    pub(in super::super) target_absent: bool,
+    pub(in super::super) package_path: String,
+    pub(in super::super) executable_ref: String,
+    pub(in super::super) startup_ref: String,
+    pub(in super::super) config_ref: String,
+    pub(in super::super) binding_ref: String,
 }
 
-pub(super) fn parse_state_observation(value: &IoValue) -> Result<ParsedStateObservation> {
+pub(in super::super) fn parse_state_observation(value: &IoValue) -> Result<ParsedStateObservation> {
     let fields = simple_record(value, "nixos-vm-state-observation-v1", 15)?;
     require_schema(&fields[0], "molten.testing.nixos-vm.state-observation.v1", "VM state observation")?;
     let field = |index, label, context| -> Result<String> { required_record_string(&fields[index], label, context) };

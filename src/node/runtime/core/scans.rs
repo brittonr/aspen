@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 /// Constructed only by the authenticated startup shell, never from an evidence-carried key.
 #[derive(Debug, Clone)]
@@ -22,7 +22,10 @@ impl ValidatedNodeSourceGate {
     }
 }
 
-pub(super) fn admitted_gate_scan(input: &NodeRuntimeStartInput, gate: &ValidatedNodeSourceGate) -> Result<GateScan> {
+pub(in super::super) fn admitted_gate_scan(
+    input: &NodeRuntimeStartInput,
+    gate: &ValidatedNodeSourceGate,
+) -> Result<GateScan> {
     if input.source_gate_receipt_refs.len() != 1
         || input.source_gate_receipt_refs[0] != gate.gate_ref
         || input.source_gate_receipt_values.len() != 1
@@ -36,7 +39,7 @@ pub(super) fn admitted_gate_scan(input: &NodeRuntimeStartInput, gate: &Validated
     })
 }
 
-pub(super) fn fixture_gate_scan(
+pub(in super::super) fn fixture_gate_scan(
     input: &NodeRuntimeStartInput,
     fixture: &crate::quality::UnqualifiedFixtureGate,
 ) -> Result<GateScan> {

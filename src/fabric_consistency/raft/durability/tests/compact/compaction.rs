@@ -1,12 +1,12 @@
-use super::*;
+use super::super::*;
 
 // Durable compaction under explicit retention authority. Included by `durability/tests.rs`.
 
-pub(super) const COMPACTION_LOG_ENTRIES: usize = 4;
-pub(super) const COMPACTION_SNAPSHOT_THRESHOLD: usize = 2;
-pub(super) const COMPACTION_WINDOW: u64 = 3;
+pub(in super::super) const COMPACTION_LOG_ENTRIES: usize = 4;
+pub(in super::super) const COMPACTION_SNAPSHOT_THRESHOLD: usize = 2;
+pub(in super::super) const COMPACTION_WINDOW: u64 = 3;
 
-pub(super) fn compaction_bounded(mut state: ReplicaState) -> ReplicaState {
+pub(in super::super) fn compaction_bounded(mut state: ReplicaState) -> ReplicaState {
     state.profile.max_log_entries = COMPACTION_LOG_ENTRIES;
     state.profile.snapshot_threshold_entries = COMPACTION_SNAPSHOT_THRESHOLD;
     state.profile.request_retention_entries = COMPACTION_WINDOW;
@@ -15,7 +15,7 @@ pub(super) fn compaction_bounded(mut state: ReplicaState) -> ReplicaState {
 
 /// Persist a leader transition's durable effects the way the executor orders them, ending a guarded
 /// batch with the cleared recovery marker.
-pub(super) fn persist_durable_effects(port: &mut RedbReplicaPort, transition: &ReplicaTransition) {
+pub(in super::super) fn persist_durable_effects(port: &mut RedbReplicaPort, transition: &ReplicaTransition) {
     let mut is_guarded = false;
     for effect in &transition.effects {
         is_guarded |= match effect {
@@ -53,17 +53,17 @@ pub(super) fn persist_durable_effects(port: &mut RedbReplicaPort, transition: &R
     }
 }
 
-pub(super) struct DurableLeader {
-    pub(super) leader: ReplicaState,
-    pub(super) follower: ReplicaState,
-    pub(super) port: RedbReplicaPort,
+pub(in super::super) struct DurableLeader {
+    pub(in super::super) leader: ReplicaState,
+    pub(in super::super) follower: ReplicaState,
+    pub(in super::super) port: RedbReplicaPort,
 }
 
 impl DurableLeader {
-    pub(super) fn elected(port: RedbReplicaPort) -> Self {
-        let group = super::tests::active_group();
-        let node_a = compaction_bounded(super::tests::started_state(&group, super::tests::NODE_A));
-        let node_b = compaction_bounded(super::tests::started_state(&group, super::tests::NODE_B));
+    pub(in super::super) fn elected(port: RedbReplicaPort) -> Self {
+        let group = super::super::tests::active_group();
+        let node_a = compaction_bounded(super::super::tests::started_state(&group, super::super::tests::NODE_A));
+        let node_b = compaction_bounded(super::super::tests::started_state(&group, super::super::tests::NODE_B));
         let mut durable = Self {
             leader: node_a.clone(),
             follower: node_b,
@@ -74,25 +74,25 @@ impl DurableLeader {
             timer_ref: node_a.active_election_timer_ref.clone(),
         });
         let answer = apply_replica_event(&durable.follower, ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&round, super::tests::NODE_B),
+            envelope: super::super::tests::sent_envelope_to(&round, super::super::tests::NODE_B),
         })
         .expect("pre-vote");
         let election = durable.step(ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&answer, super::tests::NODE_A),
+            envelope: super::super::tests::sent_envelope_to(&answer, super::super::tests::NODE_A),
         });
         let vote = apply_replica_event(&durable.follower, ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&election, super::tests::NODE_B),
+            envelope: super::super::tests::sent_envelope_to(&election, super::super::tests::NODE_B),
         })
         .expect("vote");
         durable.follower = vote.next.clone();
         durable.step(ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&vote, super::tests::NODE_A),
+            envelope: super::super::tests::sent_envelope_to(&vote, super::super::tests::NODE_A),
         });
         assert_eq!(durable.leader.role, ReplicaRole::Leader);
         durable
     }
 
-    pub(super) fn step(&mut self, event: ReplicaEvent) -> ReplicaTransition {
+    pub(in super::super) fn step(&mut self, event: ReplicaEvent) -> ReplicaTransition {
         let transition = apply_replica_event(&self.leader, event).expect("leader transition");
         persist_durable_effects(&mut self.port, &transition);
         self.leader = transition.next.clone();
@@ -100,29 +100,29 @@ impl DurableLeader {
     }
 
     /// Commit one write; returns the snapshot event when the threshold is due afterwards.
-    pub(super) fn commit(&mut self, label: &str) -> Option<ReplicaEvent> {
+    pub(in super::super) fn commit(&mut self, label: &str) -> Option<ReplicaEvent> {
         let proposal = self.step(ReplicaEvent::Propose {
-            request_ref: super::tests::test_ref(label),
-            command_ref: super::tests::test_ref(&format!("{label}-command")),
-            command_schema_ref: super::tests::test_ref("compaction-schema"),
+            request_ref: super::super::tests::test_ref(label),
+            command_ref: super::super::tests::test_ref(&format!("{label}-command")),
+            command_schema_ref: super::super::tests::test_ref("compaction-schema"),
         });
         let replicated = apply_replica_event(&self.follower, ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&proposal, super::tests::NODE_B),
+            envelope: super::super::tests::sent_envelope_to(&proposal, super::super::tests::NODE_B),
         })
         .expect("follower append");
         self.follower = replicated.next.clone();
         if is_snapshot_due(&self.follower) {
             self.follower = apply_replica_event(&self.follower, ReplicaEvent::CreateSnapshot {
-                application_state_ref: super::tests::test_ref("compaction-follower-application"),
+                application_state_ref: super::super::tests::test_ref("compaction-follower-application"),
             })
             .expect("follower threshold snapshot")
             .next;
         }
         self.step(ReplicaEvent::Message {
-            envelope: super::tests::sent_envelope_to(&replicated, super::tests::NODE_A),
+            envelope: super::super::tests::sent_envelope_to(&replicated, super::super::tests::NODE_A),
         });
         is_snapshot_due(&self.leader).then(|| ReplicaEvent::CreateSnapshot {
-            application_state_ref: super::tests::test_ref(&format!(
+            application_state_ref: super::super::tests::test_ref(&format!(
                 "compaction-application-{}",
                 self.leader.last_applied
             )),
@@ -130,7 +130,7 @@ impl DurableLeader {
     }
 }
 
-pub(super) fn open_compacting_port(root: &std::path::Path) -> RedbReplicaPort {
+pub(in super::super) fn open_compacting_port(root: &std::path::Path) -> RedbReplicaPort {
     let adapter = crate::fabric_durability::RedbDurableStateAdapter::open(
         root,
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb),
@@ -140,21 +140,21 @@ pub(super) fn open_compacting_port(root: &std::path::Path) -> RedbReplicaPort {
     let authority = adapter.state().descriptor.retention_authority_ref.clone().expect("namespace retention authority");
     RedbReplicaPort::new(
         adapter,
-        super::tests::test_ref("compaction-log"),
-        super::tests::test_ref("compaction-snapshots"),
+        super::super::tests::test_ref("compaction-log"),
+        super::super::tests::test_ref("compaction-snapshots"),
     )
     .expect("port")
     .with_retention_authority(authority)
     .expect("explicit retention authority")
 }
 
-pub(super) fn recovered_state(port: &RedbReplicaPort) -> ReplicaState {
-    let group = super::tests::active_group();
-    let initial = compaction_bounded(super::tests::started_state(&group, super::tests::NODE_A));
+pub(in super::super) fn recovered_state(port: &RedbReplicaPort) -> ReplicaState {
+    let group = super::super::tests::active_group();
+    let initial = compaction_bounded(super::super::tests::started_state(&group, super::super::tests::NODE_A));
     port.plan_recovery(recovery_start_plan(&group, initial)).expect("recovery").start_plan.state
 }
 
-pub(super) fn assert_recovers(recovered: &ReplicaState, compacted: &ReplicaState) {
+pub(in super::super) fn assert_recovers(recovered: &ReplicaState, compacted: &ReplicaState) {
     assert_eq!(recovered.snapshot, compacted.snapshot);
     assert_eq!(recovered.log, compacted.log);
     assert_eq!(recovered.commit_index, compacted.commit_index);
@@ -166,7 +166,7 @@ pub(super) fn assert_recovers(recovered: &ReplicaState, compacted: &ReplicaState
 // r[verify molten.consensus.durable_log_compaction]
 // r[verify molten.fabric_durability.snapshot_compaction]
 #[test]
-pub(super) fn compaction_keeps_records_and_snapshots_bounded_beyond_the_snapshot_limit() {
+pub(in super::super) fn compaction_keeps_records_and_snapshots_bounded_beyond_the_snapshot_limit() {
     let root = crate::test_support::process_workspace("live-raft-bounded-compaction").expect("workspace");
     let mut durable = DurableLeader::elected(open_compacting_port(&root));
     let snapshot_limit = durable.port.adapter().profile().profile.max_snapshots;
@@ -194,7 +194,7 @@ pub(super) fn compaction_keeps_records_and_snapshots_bounded_beyond_the_snapshot
 
 // r[verify molten.consensus.durable_log_compaction]
 #[test]
-pub(super) fn a_crash_after_any_compaction_step_recovers_the_compacted_state() {
+pub(in super::super) fn a_crash_after_any_compaction_step_recovers_the_compacted_state() {
     for (label, last_step) in [
         ("snapshot", None),
         ("base", Some(CompactionStep::BaseWritten)),
@@ -244,7 +244,7 @@ pub(super) fn a_crash_after_any_compaction_step_recovers_the_compacted_state() {
 
 // r[verify molten.consensus.durable_log_compaction]
 #[test]
-pub(super) fn recovery_rejects_retained_records_that_no_snapshot_covers() {
+pub(in super::super) fn recovery_rejects_retained_records_that_no_snapshot_covers() {
     let root = crate::test_support::process_workspace("live-raft-compaction-gap").expect("workspace");
     let mut durable = DurableLeader::elected(open_compacting_port(&root));
     let mut write = 0;
@@ -258,9 +258,13 @@ pub(super) fn recovery_rejects_retained_records_that_no_snapshot_covers() {
     let snapshot = durable.leader.snapshot.clone().expect("snapshot");
     let coverage = state.snapshots[&snapshot.snapshot_ref].covered_log_sequence;
     let bytes = crate::codec::canonical_bytes(&snapshot_value(&snapshot)).expect("snapshot bytes");
-    let group = super::tests::active_group();
-    let start =
-        || recovery_start_plan(&group, compaction_bounded(super::tests::started_state(&group, super::tests::NODE_A)));
+    let group = super::super::tests::active_group();
+    let start = || {
+        recovery_start_plan(
+            &group,
+            compaction_bounded(super::super::tests::started_state(&group, super::super::tests::NODE_A)),
+        )
+    };
     assert!(plan_replica(start(), &state.durable_log, Some(&bytes), coverage).is_ok());
     // Losing the compaction base leaves a gap between the snapshot and the first retained record.
     assert!(plan_replica(start(), &state.durable_log[1..], Some(&bytes), coverage).is_err());
@@ -271,4 +275,4 @@ pub(super) fn recovery_rejects_retained_records_that_no_snapshot_covers() {
 #[path = "largesuffix.rs"]
 mod big;
 
-pub(super) use self::big::*;
+pub(in super::super) use self::big::*;

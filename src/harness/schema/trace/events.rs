@@ -129,7 +129,7 @@ fn admission_decision_event_value(
 
 pub fn admission_decision_event_value_with_authority(
     request: &crate::testbed::nucleus::AdmissionRequest,
-    authority: &super::observed::AdmissionAuthorityEvidence,
+    authority: &super::super::observed::AdmissionAuthorityEvidence,
     decision: &crate::engine::AdmissionDecision,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("admission-decision-v1", vec![
@@ -143,7 +143,9 @@ pub fn admission_decision_event_value_with_authority(
     ]))
 }
 
-pub(super) fn admission_authority_value(authority: &super::observed::AdmissionAuthorityEvidence) -> preserves::IOValue {
+pub(in super::super) fn admission_authority_value(
+    authority: &super::super::observed::AdmissionAuthorityEvidence,
+) -> preserves::IOValue {
     crate::codec::record("authority", vec![
         crate::codec::record("source", vec![crate::codec::string(&authority.source)]),
         crate::codec::record("capability-ref", vec![crate::codec::string(&authority.capability_ref)]),
@@ -164,7 +166,7 @@ fn authority_ref_sequence(label: &'static str, refs: &[String]) -> preserves::IO
     crate::codec::record(label, vec![crate::codec::sequence(refs.iter().map(crate::codec::string).collect())])
 }
 
-pub(super) fn admission_request_value(
+pub(in super::super) fn admission_request_value(
     request: &crate::testbed::nucleus::AdmissionRequest,
 ) -> Result<preserves::IOValue> {
     Ok(crate::codec::record("request", vec![
@@ -176,7 +178,7 @@ pub(super) fn admission_request_value(
     ]))
 }
 
-pub(super) fn optional_string_value(value: Option<&str>) -> preserves::IOValue {
+pub(in super::super) fn optional_string_value(value: Option<&str>) -> preserves::IOValue {
     value.map_or_else(
         || crate::codec::record("none", Vec::new()),
         |value| crate::codec::record("some", vec![crate::codec::string(value)]),

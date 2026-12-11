@@ -1,60 +1,60 @@
 //! Receipt values for bundle reconcile and acknowledgements.
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct LiveWorkflowBundleReconcileReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) apply_receipt_ref: &'a str,
-    pub(super) bundle_ref: &'a str,
-    pub(super) send_receipt_ref: Option<&'a str>,
-    pub(super) ingress_receipt_ref: Option<&'a str>,
-    pub(super) queue_receipt_ref: Option<&'a str>,
-    pub(super) control_receipt_ref: Option<&'a str>,
-    pub(super) envelope_ref: Option<&'a str>,
-    pub(super) operation_ref: Option<&'a str>,
-    pub(super) request_ref: Option<&'a str>,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct LiveWorkflowBundleReconcileReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) apply_receipt_ref: &'a str,
+    pub(in super::super) bundle_ref: &'a str,
+    pub(in super::super) send_receipt_ref: Option<&'a str>,
+    pub(in super::super) ingress_receipt_ref: Option<&'a str>,
+    pub(in super::super) queue_receipt_ref: Option<&'a str>,
+    pub(in super::super) control_receipt_ref: Option<&'a str>,
+    pub(in super::super) envelope_ref: Option<&'a str>,
+    pub(in super::super) operation_ref: Option<&'a str>,
+    pub(in super::super) request_ref: Option<&'a str>,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct LiveWorkflowBundleAckValueInput<'a> {
-    pub(super) apply_receipt_value: &'a preserves::IOValue,
-    pub(super) send_receipt_value: Option<&'a preserves::IOValue>,
-    pub(super) ingress_receipt_value: Option<&'a preserves::IOValue>,
-    pub(super) queue_receipt_value: Option<&'a preserves::IOValue>,
-    pub(super) control_receipt_value: Option<&'a preserves::IOValue>,
-    pub(super) reconcile_receipt_value: &'a preserves::IOValue,
-    pub(super) apply_receipt_ref: &'a str,
-    pub(super) send_receipt_ref: Option<&'a str>,
-    pub(super) ingress_receipt_ref: Option<&'a str>,
-    pub(super) queue_receipt_ref: Option<&'a str>,
-    pub(super) control_receipt_ref: Option<&'a str>,
-    pub(super) reconcile_receipt_ref: &'a str,
-    pub(super) bundle_ref: &'a str,
-    pub(super) envelope_ref: Option<&'a str>,
-    pub(super) operation_ref: Option<&'a str>,
-    pub(super) request_ref: Option<&'a str>,
-    pub(super) receiver_decision: &'a str,
-    pub(super) receiver_diagnostics: &'a [String],
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct LiveWorkflowBundleAckValueInput<'a> {
+    pub(in super::super) apply_receipt_value: &'a preserves::IOValue,
+    pub(in super::super) send_receipt_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) ingress_receipt_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) queue_receipt_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) control_receipt_value: Option<&'a preserves::IOValue>,
+    pub(in super::super) reconcile_receipt_value: &'a preserves::IOValue,
+    pub(in super::super) apply_receipt_ref: &'a str,
+    pub(in super::super) send_receipt_ref: Option<&'a str>,
+    pub(in super::super) ingress_receipt_ref: Option<&'a str>,
+    pub(in super::super) queue_receipt_ref: Option<&'a str>,
+    pub(in super::super) control_receipt_ref: Option<&'a str>,
+    pub(in super::super) reconcile_receipt_ref: &'a str,
+    pub(in super::super) bundle_ref: &'a str,
+    pub(in super::super) envelope_ref: Option<&'a str>,
+    pub(in super::super) operation_ref: Option<&'a str>,
+    pub(in super::super) request_ref: Option<&'a str>,
+    pub(in super::super) receiver_decision: &'a str,
+    pub(in super::super) receiver_diagnostics: &'a [String],
+    pub(in super::super) diagnostics: &'a [String],
 }
 
-pub(super) fn live_workflow_bundle_reconcile_receipt_value(
+pub(in super::super) fn live_workflow_bundle_reconcile_receipt_value(
     input: &LiveWorkflowBundleReconcileReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+    super::super::guards::validate_decision(input.decision)?;
     let reconcile_status = if input.decision == "pass" { "pass" } else { "fail" };
     Ok(crate::codec::record("node-control-live-workflow-bundle-reconcile-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_RECONCILE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("apply-receipt", vec![crate::codec::string(input.apply_receipt_ref)]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
-        crate::codec::record("send-receipt", vec![super::fields::optional_string(input.send_receipt_ref)]),
-        crate::codec::record("ingress-receipt", vec![super::fields::optional_string(input.ingress_receipt_ref)]),
-        crate::codec::record("queue-receipt", vec![super::fields::optional_string(input.queue_receipt_ref)]),
-        crate::codec::record("control-receipt", vec![super::fields::optional_string(input.control_receipt_ref)]),
-        crate::codec::record("envelope", vec![super::fields::optional_string(input.envelope_ref)]),
-        crate::codec::record("operation", vec![super::fields::optional_string(input.operation_ref)]),
-        crate::codec::record("request", vec![super::fields::optional_string(input.request_ref)]),
+        crate::codec::record("send-receipt", vec![super::super::fields::optional_string(input.send_receipt_ref)]),
+        crate::codec::record("ingress-receipt", vec![super::super::fields::optional_string(input.ingress_receipt_ref)]),
+        crate::codec::record("queue-receipt", vec![super::super::fields::optional_string(input.queue_receipt_ref)]),
+        crate::codec::record("control-receipt", vec![super::super::fields::optional_string(input.control_receipt_ref)]),
+        crate::codec::record("envelope", vec![super::super::fields::optional_string(input.envelope_ref)]),
+        crate::codec::record("operation", vec![super::super::fields::optional_string(input.operation_ref)]),
+        crate::codec::record("request", vec![super::super::fields::optional_string(input.request_ref)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -91,28 +91,32 @@ pub(super) fn live_workflow_bundle_reconcile_receipt_value(
     ]))
 }
 
-pub(super) fn live_workflow_bundle_ack_value(
+pub(in super::super) fn live_workflow_bundle_ack_value(
     input: &LiveWorkflowBundleAckValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.receiver_decision)?;
+    super::super::guards::validate_decision(input.receiver_decision)?;
     Ok(crate::codec::record("node-control-live-workflow-bundle-ack-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA),
         crate::codec::record("apply-receipt", vec![input.apply_receipt_value.clone()]),
-        crate::codec::record("send-receipt", vec![super::fields::optional_value(input.send_receipt_value)]),
-        crate::codec::record("ingress-receipt", vec![super::fields::optional_value(input.ingress_receipt_value)]),
-        crate::codec::record("queue-receipt", vec![super::fields::optional_value(input.queue_receipt_value)]),
-        crate::codec::record("control-receipt", vec![super::fields::optional_value(input.control_receipt_value)]),
+        crate::codec::record("send-receipt", vec![super::super::fields::optional_value(input.send_receipt_value)]),
+        crate::codec::record("ingress-receipt", vec![super::super::fields::optional_value(
+            input.ingress_receipt_value,
+        )]),
+        crate::codec::record("queue-receipt", vec![super::super::fields::optional_value(input.queue_receipt_value)]),
+        crate::codec::record("control-receipt", vec![super::super::fields::optional_value(
+            input.control_receipt_value,
+        )]),
         crate::codec::record("reconcile-receipt", vec![input.reconcile_receipt_value.clone()]),
         crate::codec::record("apply-ref", vec![crate::codec::string(input.apply_receipt_ref)]),
-        crate::codec::record("send-ref", vec![super::fields::optional_string(input.send_receipt_ref)]),
-        crate::codec::record("ingress-ref", vec![super::fields::optional_string(input.ingress_receipt_ref)]),
-        crate::codec::record("queue-ref", vec![super::fields::optional_string(input.queue_receipt_ref)]),
-        crate::codec::record("control-ref", vec![super::fields::optional_string(input.control_receipt_ref)]),
+        crate::codec::record("send-ref", vec![super::super::fields::optional_string(input.send_receipt_ref)]),
+        crate::codec::record("ingress-ref", vec![super::super::fields::optional_string(input.ingress_receipt_ref)]),
+        crate::codec::record("queue-ref", vec![super::super::fields::optional_string(input.queue_receipt_ref)]),
+        crate::codec::record("control-ref", vec![super::super::fields::optional_string(input.control_receipt_ref)]),
         crate::codec::record("reconcile-ref", vec![crate::codec::string(input.reconcile_receipt_ref)]),
         crate::codec::record("bundle", vec![crate::codec::string(input.bundle_ref)]),
-        crate::codec::record("envelope", vec![super::fields::optional_string(input.envelope_ref)]),
-        crate::codec::record("operation", vec![super::fields::optional_string(input.operation_ref)]),
-        crate::codec::record("request", vec![super::fields::optional_string(input.request_ref)]),
+        crate::codec::record("envelope", vec![super::super::fields::optional_string(input.envelope_ref)]),
+        crate::codec::record("operation", vec![super::super::fields::optional_string(input.operation_ref)]),
+        crate::codec::record("request", vec![super::super::fields::optional_string(input.request_ref)]),
         crate::codec::record("receiver-decision", vec![crate::codec::string(input.receiver_decision)]),
         crate::codec::record("receiver-diagnostics", vec![crate::codec::sequence(
             input.receiver_diagnostics.iter().map(crate::codec::string).collect(),

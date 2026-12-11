@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn signed_promotion_diagnostics(
+pub(in super::super) fn signed_promotion_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     promotion_complete: bool,
 ) -> Vec<String> {
@@ -17,7 +17,7 @@ pub(super) fn signed_promotion_diagnostics(
     diagnostics
 }
 
-pub(super) fn summary_stage_diagnostics(
+pub(in super::super) fn summary_stage_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     signed_promotion_complete: bool,
 ) -> Vec<String> {
@@ -37,7 +37,10 @@ pub(super) fn summary_stage_diagnostics(
     diagnostics
 }
 
-pub(super) fn archive_export_diagnostics(input: &ReleaseWorkflowStateInput<'_>, summary_complete: bool) -> Vec<String> {
+pub(in super::super) fn archive_export_diagnostics(
+    input: &ReleaseWorkflowStateInput<'_>,
+    summary_complete: bool,
+) -> Vec<String> {
     let mut diagnostics = Vec::new();
     if !summary_complete {
         diagnostics.push("release archive export requires passing release summary".to_string());
@@ -51,7 +54,7 @@ pub(super) fn archive_export_diagnostics(input: &ReleaseWorkflowStateInput<'_>, 
     diagnostics
 }
 
-pub(super) fn archive_verify_diagnostics(
+pub(in super::super) fn archive_verify_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     archive_export_complete: bool,
 ) -> Vec<String> {
@@ -112,7 +115,7 @@ pub fn evaluate_release_evidence_only_boundary(
     Ok(ReleaseEvidenceBoundaryDecision { decision, diagnostics })
 }
 
-pub(super) fn push_release_boundary_diagnostic(
+pub(in super::super) fn push_release_boundary_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     operation: &str,
     refs: &[String],

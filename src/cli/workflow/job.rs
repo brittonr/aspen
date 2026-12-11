@@ -1,26 +1,10 @@
-#[path = "job/command.rs"]
 pub(crate) mod command;
-#[path = "job/core.rs"]
 mod core;
-#[path = "job/io.rs"]
-pub(crate) mod transfer;
-pub(crate) mod io {
-    pub(crate) use super::transfer::*;
-}
-#[path = "job/refs.rs"]
+pub(crate) mod io;
 mod refs;
-#[path = "job/schedule.rs"]
-mod timeline;
-mod schedule {
-    pub(crate) use super::timeline::*;
-}
-#[path = "job/worker.rs"]
-mod agent;
-#[path = "job/sync.rs"]
+mod schedule;
 mod sync;
-mod worker {
-    pub(crate) use super::agent::*;
-}
+mod worker;
 
 const COORDINATION_CLI_BATCH_REF_LIMIT: usize = 4096;
 const COORDINATION_CLI_BATCH_EVIDENCE_LIMIT: usize = 16384;

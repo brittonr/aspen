@@ -39,32 +39,18 @@ mod child;
 #[path = "../../../fastpath/bench/mod.rs"]
 mod bench;
 mod cluster;
-#[path = "codec/decode.rs"]
-mod decode;
-#[path = "codec/observe.rs"]
-mod observe;
+mod codec;
+mod scenarios;
+
+use self::codec::decode;
+
+use self::codec::script;
+use self::codec::state;
+use self::scenarios::steps;
 mod profile;
-#[path = "codec/script.rs"]
-mod script;
-#[path = "codec/state.rs"]
-mod state;
 mod turn;
 mod wire;
 
-#[path = "scenarios/availability.rs"]
-mod availability;
-#[path = "scenarios/converge.rs"]
-mod converge;
-#[path = "scenarios/equivalence.rs"]
-mod equivalence;
-#[path = "scenarios/faults.rs"]
-mod faults;
-#[path = "scenarios/fencing.rs"]
-mod fencing;
-#[path = "scenarios/restart.rs"]
-mod restart;
-#[path = "scenarios/steps.rs"]
-mod steps;
 
 const REPLICA_CHILD_TEST_FILTER: &str = "fabric_consistency::raft::live_process::fastpath::replica_child";
 /// The static voters of a five-voter run; a three-voter run takes the first three.

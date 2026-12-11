@@ -35,7 +35,7 @@ struct Evidence {
     run_ref: Option<String>,
     service_lock_ref: Option<String>,
     evidence_refs: Vec<String>,
-    adapters: Vec<(String, super::crashes::AdapterCrashClass)>,
+    adapters: Vec<(String, super::super::crashes::AdapterCrashClass)>,
     checks: Vec<(&'static str, bool)>,
     diagnostics: Vec<String>,
 }
@@ -56,26 +56,27 @@ impl Evidence {
 /// Classifies the interrupted previous run. Returns the recovery receipt ref, or the unchanged
 /// restart denial naming the denial receipt.
 // r[impl molten.node.unclean_run_classification]
-pub(super) fn classify_unclean_run(
+pub(in super::super) fn classify_unclean_run(
     root: &crate::node_state::DirectoryRoot,
     classifier_binding_ref: &str,
 ) -> crate::failures::Result<String> {
     let evidence = gather(root);
-    let value = super::crashes::unclean_run_classification_value(&super::crashes::ClassificationValueInput {
-        is_recovered: evidence.is_recovered(),
-        startup_receipt_ref: evidence.startup.as_ref().map(|startup| startup.receipt_ref.as_str()),
-        run_ref: evidence.run_ref.as_deref(),
-        classifier_binding_ref,
-        evidence_refs: &evidence.evidence_refs,
-        adapters: &evidence.adapters,
-        checks: &evidence.checks,
-        diagnostics: &evidence.diagnostics,
-    });
+    let value =
+        super::super::crashes::unclean_run_classification_value(&super::super::crashes::ClassificationValueInput {
+            is_recovered: evidence.is_recovered(),
+            startup_receipt_ref: evidence.startup.as_ref().map(|startup| startup.receipt_ref.as_str()),
+            run_ref: evidence.run_ref.as_deref(),
+            classifier_binding_ref,
+            evidence_refs: &evidence.evidence_refs,
+            adapters: &evidence.adapters,
+            checks: &evidence.checks,
+            diagnostics: &evidence.diagnostics,
+        });
     let reference = crate::codec::canonical_hash(&value)?;
     let Some(startup) = evidence.startup.as_ref().filter(|_| evidence.is_recovered()) else {
-        super::storage::write_preserves(
+        super::super::storage::write_preserves(
             root,
-            &super::storage::fixed_node_path(super::settings::UNCLEAN_RUN_DENIAL_FILE)?,
+            &super::super::storage::fixed_node_path(super::super::settings::UNCLEAN_RUN_DENIAL_FILE)?,
             &value,
         )?;
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -83,23 +84,23 @@ pub(super) fn classify_unclean_run(
             evidence.diagnostics.join("; ")
         )));
     };
-    super::tracking::write_node_run_classification_observation(root, &value)?;
+    super::super::tracking::write_node_run_classification_observation(root, &value)?;
     if let Some(lock_ref) = evidence.service_lock_ref.as_deref() {
-        super::draining::remove_service_lock(root, lock_ref)?;
+        super::super::draining::remove_service_lock(root, lock_ref)?;
     }
     write_classified_restart_health(root, startup, &reference)?;
     Ok(reference)
 }
 
 /// The refusal `deny` keeps: today's error, with no write.
-pub(super) fn unclean_restart_denial() -> crate::failures::Failure {
+pub(in super::super) fn unclean_restart_denial() -> crate::failures::Failure {
     crate::failures::Failure::invalid_harness(RESTART_DENIED)
 }
 
 fn gather(root: &crate::node_state::DirectoryRoot) -> Evidence {
     let mut evidence = Evidence::default();
-    match super::storage::fixed_node_path(super::settings::STARTUP_FILE)
-        .and_then(|path| super::storage::read_preserves(root, &path))
+    match super::super::storage::fixed_node_path(super::super::settings::STARTUP_FILE)
+        .and_then(|path| super::super::storage::read_preserves(root, &path))
         .and_then(|value| crate::kernel::parse_node_startup_receipt(&value))
     {
         Ok(startup) => evidence.startup = Some(startup),
@@ -129,12 +130,14 @@ fn interrupted_run(
     let Some(startup) = startup else {
         return Ok(Check::fails("previous startup receipt is unreadable"));
     };
-    let observations = super::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
+    let observations = super::super::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
     if observations.classify("shutdown", None, false).lifecycle != crate::kernel::NodeRunLifecycle::Active {
         return Ok(Check::fails("previous run is not an active run interrupted before shutdown"));
     }
-    let lock =
-        super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::CONTROL_LOCK_FILE)?)?;
+    let lock = super::super::storage::read_preserves(
+        root,
+        &super::super::storage::fixed_node_path(super::super::settings::CONTROL_LOCK_FILE)?,
+    )?;
     Ok(Check::holds(vec![
         startup.receipt_ref.clone(),
         observations.run_ref().to_string(),
@@ -145,7 +148,7 @@ fn interrupted_run(
 /// No control request is pending. An inbox entry stays until its dispatch is archived, so this also
 /// covers a request a killed serve run processed but never archived.
 fn pending_requests(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Check> {
-    let pending = super::leases::pending_control_requests(root)?;
+    let pending = super::super::leases::pending_control_requests(root)?;
     if pending.is_empty() {
         return Ok(Check::holds(Vec::new()));
     }
@@ -155,11 +158,11 @@ fn pending_requests(root: &crate::node_state::DirectoryRoot) -> crate::failures:
 
 /// A control-service lock left by a killed serve run must bind the previous startup.
 fn service_lock(root: &crate::node_state::DirectoryRoot, startup_ref: Option<&str>) -> crate::failures::Result<Check> {
-    let path = crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?;
+    let path = crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !root.try_exists(&path)? {
         return Ok(Check::holds(Vec::new()));
     }
-    let value = super::storage::read_preserves(root, &path)?;
+    let value = super::super::storage::read_preserves(root, &path)?;
     let (lock_startup_ref, _) = parse_service_lock(&value)?;
     if Some(lock_startup_ref.as_str()) != startup_ref {
         return Ok(Check::fails("control-service lock binds another startup"));
@@ -169,11 +172,11 @@ fn service_lock(root: &crate::node_state::DirectoryRoot, startup_ref: Option<&st
 
 /// The last health receipt, when one exists, records no open job.
 fn open_jobs(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<Check> {
-    let path = super::storage::fixed_node_path(super::settings::HEALTH_FILE)?;
+    let path = super::super::storage::fixed_node_path(super::super::settings::HEALTH_FILE)?;
     if !root.try_exists(&path)? {
         return Ok(Check::holds(Vec::new()));
     }
-    let health = crate::kernel::parse_node_health_receipt(&super::storage::read_preserves(root, &path)?)?;
+    let health = crate::kernel::parse_node_health_receipt(&super::super::storage::read_preserves(root, &path)?)?;
     if !health.open_job_refs.is_empty() {
         return Ok(Check::fails(format!(
             "health {} records open jobs {}",
@@ -191,24 +194,25 @@ fn parse_service_lock(value: &preserves::IOValue) -> crate::failures::Result<(St
         .collect_simple_record("node-control-service-lock-v1", Some(11))
         .or_else(|| value.collect_simple_record("node-control-service-lock-v1", Some(10)))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-service-lock-v1 ...>"))?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SERVICE_LOCK_SCHEMA,
         "node control service lock",
     )?;
-    let startup_ref = super::fields::record_string(&fields[2], "startup")?;
+    let startup_ref = super::super::fields::record_string(&fields[2], "startup")?;
     let has_hosting_record = value.collect_simple_record("node-control-service-lock-v1", Some(11)).is_some();
-    let is_hosting = has_hosting_record && super::fields::record_string(&fields[10], "native-hosting")? == "true";
+    let is_hosting =
+        has_hosting_record && super::super::fields::record_string(&fields[10], "native-hosting")? == "true";
     Ok((startup_ref, is_hosting))
 }
 
 /// Whether the interrupted serve run recorded native hosting in its service lock.
 fn run_recorded_hosting(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<bool> {
-    let path = crate::node_state::RelativePath::parse(super::settings::CONTROL_SERVICE_LOCK_FILE)?;
+    let path = crate::node_state::RelativePath::parse(super::super::settings::CONTROL_SERVICE_LOCK_FILE)?;
     if !root.try_exists(&path)? {
         return Ok(false);
     }
-    Ok(parse_service_lock(&super::storage::read_preserves(root, &path)?)?.1)
+    Ok(parse_service_lock(&super::super::storage::read_preserves(root, &path)?)?.1)
 }
 
 /// Native hosting counts as selected when the interrupted serve run recorded it in its lock, or
@@ -216,20 +220,21 @@ fn run_recorded_hosting(root: &crate::node_state::DirectoryRoot) -> crate::failu
 fn adapter_classes(
     root: &crate::node_state::DirectoryRoot,
     startup: Option<&crate::kernel::NodeStartupReceipt>,
-) -> crate::failures::Result<Vec<(String, super::crashes::AdapterCrashClass)>> {
+) -> crate::failures::Result<Vec<(String, super::super::crashes::AdapterCrashClass)>> {
     let startup =
         startup.ok_or_else(|| crate::failures::Failure::invalid_harness("previous startup receipt is unreadable"))?;
     let is_hosting = run_recorded_hosting(root)?
-        || root.try_exists(&crate::node_state::RelativePath::parse(super::settings::NATIVE_HOSTING_SELECTOR)?)?;
+        || root
+            .try_exists(&crate::node_state::RelativePath::parse(super::super::settings::NATIVE_HOSTING_SELECTOR)?)?;
     Ok(startup
         .adapters
         .iter()
-        .map(|adapter| (adapter.name.clone(), super::crashes::adapter_crash_class(&adapter.name, is_hosting)))
+        .map(|adapter| (adapter.name.clone(), super::super::crashes::adapter_crash_class(&adapter.name, is_hosting)))
         .collect())
 }
 
 /// Every adapter the previous startup started has a stateless or durable-local crash class.
-fn adapter_check(classes: &[(String, super::crashes::AdapterCrashClass)]) -> crate::failures::Result<Check> {
+fn adapter_check(classes: &[(String, super::super::crashes::AdapterCrashClass)]) -> crate::failures::Result<Check> {
     let unknown = classes
         .iter()
         .filter(|(_, class)| !class.is_recoverable())
@@ -257,12 +262,16 @@ fn write_classified_restart_health(
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: None,
         adapter_receipts: &startup.adapters,
-        index_receipt_refs: &super::storage::index_receipt_refs(root)?,
+        index_receipt_refs: &super::super::storage::index_receipt_refs(root)?,
         head_refs: &head_refs,
         open_job_refs: &[],
         // No shutdown receipt bounds the interrupted run's effects, so it is not replay-eligible.
         replay_is_eligible: false,
         diagnostics: &[],
     })?;
-    super::storage::publish_preserves(root, &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?, &value)
+    super::super::storage::publish_preserves(
+        root,
+        &super::super::storage::fixed_node_path(super::super::settings::HEALTH_FILE)?,
+        &value,
+    )
 }

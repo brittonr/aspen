@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn delete_evidence_for(
+pub(in super::super) fn delete_evidence_for(
     root: &Path,
     label: &str,
     object_ref: &str,
@@ -55,7 +55,7 @@ pub(super) fn delete_evidence_for(
     }
 }
 
-pub(super) fn store_delete_admission(
+pub(in super::super) fn store_delete_admission(
     root: &Path,
     kind: &str,
     label: &str,
@@ -86,7 +86,7 @@ pub(super) fn store_delete_admission(
     .admission_ref
 }
 
-pub(super) fn delete_apply_ref_for(
+pub(in super::super) fn delete_apply_ref_for(
     root: &Path,
     object_ref: &str,
     object_kind: &str,

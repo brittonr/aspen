@@ -38,9 +38,11 @@ impl Cohort {
 
 /// Waits (within the profile's recovery timeout) for one agreed term and leader, then reads every
 /// endpoint.
-pub fn cohort(session: &super::effects::Session<'_>, label: &str) -> Cohort {
-    let has_active_units =
-        session.run_all(&super::actions::Action::ActivePid).iter().all(super::ports::Output::is_success);
+pub fn cohort(session: &super::super::effects::Session<'_>, label: &str) -> Cohort {
+    let has_active_units = session
+        .run_all(&super::super::actions::Action::ActivePid)
+        .iter()
+        .all(super::super::ports::Output::is_success);
     let mut agreed_term = None;
     session.wait_until(session.config().profile.recovery.timeout_ms, |session| {
         agreed_term = agreed(session);
@@ -55,7 +57,7 @@ pub fn cohort(session: &super::effects::Session<'_>, label: &str) -> Cohort {
     }
 }
 
-fn agreed(session: &super::effects::Session<'_>) -> Option<u64> {
+fn agreed(session: &super::super::effects::Session<'_>) -> Option<u64> {
     agreement(session).map(|agreed| agreed.term)
 }
 
@@ -73,10 +75,10 @@ pub struct Agreed {
 /// The term and leader every endpoint reports to an unchallenged probe, when they all agree and the
 /// leader is a cohort member; an agreed term without a known leader is no agreement.
 // r[impl molten.testing.live_cohort_leader_stability]
-pub fn agreement(session: &super::effects::Session<'_>) -> Option<Agreed> {
+pub fn agreement(session: &super::super::effects::Session<'_>) -> Option<Agreed> {
     let hosts = &session.config().hosts;
     let views: Vec<Option<(u64, Option<String>)>> =
-        hosts.iter().map(|host| super::workload::probe_view(session, &host.endpoint)).collect();
+        hosts.iter().map(|host| super::super::workload::probe_view(session, &host.endpoint)).collect();
     let (term, leader) = views.first().cloned().flatten()?;
     let leader = leader.filter(|leader| hosts.iter().any(|host| host.node == *leader))?;
     let is_agreed = views
@@ -122,13 +124,17 @@ impl Streak {
     }
 }
 
-fn read(session: &super::effects::Session<'_>, label: &str, endpoint: &str) -> Read {
+fn read(session: &super::super::effects::Session<'_>, label: &str, endpoint: &str) -> Read {
     let profile = &session.config().profile;
     let body = serde_json::json!({"id":format!("{label}:read:{endpoint}"),"process":profile.clients[0],
         "object_key":profile.keys[0],"function":"read"});
-    let request =
-        super::workload::unsigned(session, crate::live_reliability::protocol::Phase::Invoke, endpoint, Some(body));
-    let (_, response) = super::workload::exchange(session, &request, false);
+    let request = super::super::workload::unsigned(
+        session,
+        crate::live_reliability::protocol::Phase::Invoke,
+        endpoint,
+        Some(body),
+    );
+    let (_, response) = super::super::workload::exchange(session, &request, false);
     Read {
         endpoint: endpoint.into(),
         outcome: response.outcome,
@@ -137,13 +143,13 @@ fn read(session: &super::effects::Session<'_>, label: &str, endpoint: &str) -> R
 }
 
 /// The preflight every phase shares: no residual fault table and every unit active.
-pub fn preflight(session: &super::effects::Session<'_>) -> Result<(), super::Denial> {
+pub fn preflight(session: &super::super::effects::Session<'_>) -> Result<(), super::super::Denial> {
     if !session.is_residual_free() {
-        return Err(super::Denial::new("preflight-residual-fault-table"));
+        return Err(super::super::Denial::new("preflight-residual-fault-table"));
     }
-    let outputs = session.run_all(&super::actions::Action::ActivePid);
-    if !outputs.iter().all(super::ports::Output::is_success) {
-        return Err(super::Denial::new("preflight-unit-inactive"));
+    let outputs = session.run_all(&super::super::actions::Action::ActivePid);
+    if !outputs.iter().all(super::super::ports::Output::is_success) {
+        return Err(super::super::Denial::new("preflight-unit-inactive"));
     }
     Ok(())
 }

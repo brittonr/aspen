@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn validate_nixos_vm_fault_evidence(input: &NixosVmFaultEvidenceInput<'_>) -> Result<NixosVmFaultEvidence> {
     let topology = parse_topology(input.topology_value)?;
@@ -54,7 +54,7 @@ pub fn vm_evidence_manifest_value(entries: &[VmEvidenceManifestEntry], caveats: 
     vm_evidence_manifest_value_inner(entries, &[], "pass", &[], caveats)
 }
 
-pub(super) fn vm_evidence_manifest_value_inner(
+pub(in super::super) fn vm_evidence_manifest_value_inner(
     entries: &[VmEvidenceManifestEntry],
     required_artifacts: &[VmEvidenceManifestRequiredArtifact],
     decision: &str,
@@ -82,31 +82,31 @@ pub(super) fn vm_evidence_manifest_value_inner(
     ]))
 }
 
-pub(super) struct Context<'a> {
-    pub(super) topology: &'a ParsedTopology,
-    pub(super) topology_ref: &'a str,
-    pub(super) nodes: &'a [ParsedNodeEvidence],
-    pub(super) node_refs: &'a [String],
-    pub(super) test_run: &'a ParsedTestRun,
-    pub(super) prod_soaks: &'a [ParsedProdSoakRun],
-    pub(super) child_artifacts: &'a [ParsedChildReceipt],
-    pub(super) expected_nodes: &'a [String],
-    pub(super) expected_package_ref: Option<&'a str>,
-    pub(super) expected_child_refs: &'a [String],
-    pub(super) expected_child_receipts: &'a [NixosVmExpectedChildReceipt],
+pub(in super::super) struct Context<'a> {
+    pub(in super::super) topology: &'a ParsedTopology,
+    pub(in super::super) topology_ref: &'a str,
+    pub(in super::super) nodes: &'a [ParsedNodeEvidence],
+    pub(in super::super) node_refs: &'a [String],
+    pub(in super::super) test_run: &'a ParsedTestRun,
+    pub(in super::super) prod_soaks: &'a [ParsedProdSoakRun],
+    pub(in super::super) child_artifacts: &'a [ParsedChildReceipt],
+    pub(in super::super) expected_nodes: &'a [String],
+    pub(in super::super) expected_package_ref: Option<&'a str>,
+    pub(in super::super) expected_child_refs: &'a [String],
+    pub(in super::super) expected_child_receipts: &'a [NixosVmExpectedChildReceipt],
 }
 
-pub(super) struct ValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) diagnostics: &'a [String],
-    pub(super) topology_ref: &'a str,
-    pub(super) node_evidence_refs: &'a [String],
-    pub(super) test_run_ref: &'a str,
-    pub(super) prod_soak_refs: &'a [String],
-    pub(super) child_artifact_refs: &'a [String],
+pub(in super::super) struct ValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) topology_ref: &'a str,
+    pub(in super::super) node_evidence_refs: &'a [String],
+    pub(in super::super) test_run_ref: &'a str,
+    pub(in super::super) prod_soak_refs: &'a [String],
+    pub(in super::super) child_artifact_refs: &'a [String],
 }
 
-pub(super) fn diagnostics(input: Context<'_>) -> Result<Vec<String>> {
+pub(in super::super) fn diagnostics(input: Context<'_>) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     push_if(&mut diagnostics, input.test_run.decision != "pass", "vm-test-run-not-pass")?;
     push_if(
@@ -131,7 +131,7 @@ pub(super) fn diagnostics(input: Context<'_>) -> Result<Vec<String>> {
     Ok(diagnostics)
 }
 
-pub(super) fn validate_topology_expectations(
+pub(in super::super) fn validate_topology_expectations(
     topology: &ParsedTopology,
     expected_nodes: &[String],
     expected_package_ref: Option<&str>,
@@ -150,7 +150,7 @@ pub(super) fn validate_topology_expectations(
     Ok(())
 }
 
-pub(super) fn validate_node_evidence(
+pub(in super::super) fn validate_node_evidence(
     topology: &ParsedTopology,
     nodes: &[ParsedNodeEvidence],
     node_refs: &[String],
@@ -178,7 +178,7 @@ pub(super) fn validate_node_evidence(
     Ok(())
 }
 
-pub(super) fn validate_child_expectations(
+pub(in super::super) fn validate_child_expectations(
     expected_child_refs: &[String],
     actual_child_refs: &[String],
     child_artifacts: &[ParsedChildReceipt],
@@ -242,7 +242,7 @@ pub(super) fn validate_child_expectations(
     Ok(())
 }
 
-pub(super) fn validate_expected_child_receipt(expectation: &NixosVmExpectedChildReceipt) -> Result<()> {
+pub(in super::super) fn validate_expected_child_receipt(expectation: &NixosVmExpectedChildReceipt) -> Result<()> {
     crate::codec::validate_content_ref(&expectation.child_ref)?;
     validate_text("expected child receipt class", &expectation.receipt_class)?;
     validate_text("expected child decision", &expectation.decision)?;
@@ -258,7 +258,7 @@ pub(super) fn validate_expected_child_receipt(expectation: &NixosVmExpectedChild
     Ok(())
 }
 
-pub(super) fn validate_optional_child_binding(
+pub(in super::super) fn validate_optional_child_binding(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     actual: &Option<String>,
     expected: Option<&str>,
@@ -270,7 +270,7 @@ pub(super) fn validate_optional_child_binding(
     Ok(())
 }
 
-pub(super) fn validate_prod_soak_runs(
+pub(in super::super) fn validate_prod_soak_runs(
     topology_ref: &str,
     node_refs: &[String],
     prod_soaks: &[ParsedProdSoakRun],

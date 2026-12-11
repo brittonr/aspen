@@ -44,7 +44,7 @@ pub struct TelemetrySummary {
 
 #[derive(Debug)]
 pub struct FastPathTelemetry {
-    clock: super::FastPathClock,
+    clock: super::super::FastPathClock,
     sample_interval: u64,
     last_sample: Option<u64>,
     submitted: std::collections::BTreeMap<String, u64>,
@@ -56,8 +56,11 @@ pub struct FastPathTelemetry {
 
 impl FastPathTelemetry {
     /// Telemetry over `clock`, sampling health and resources at most once per `sample_interval`.
-    pub fn new(clock: super::FastPathClock, sample_interval: std::time::Duration) -> crate::failures::Result<Self> {
-        let sample_interval = super::clock::ticks(sample_interval);
+    pub fn new(
+        clock: super::super::FastPathClock,
+        sample_interval: std::time::Duration,
+    ) -> crate::failures::Result<Self> {
+        let sample_interval = super::super::clock::ticks(sample_interval);
         if sample_interval == 0 {
             return Err(crate::failures::Failure::invalid_harness(
                 "fast-path telemetry sample interval must be at least one tick",
@@ -118,8 +121,8 @@ impl FastPathTelemetry {
 
     /// Measure one path observation of the leader and return what the routing port observes.
     // r[impl molten.consensus.fast_path_acceleration.adaptive_policy]
-    pub fn observe_path(&mut self, observation: &super::PathObservation) -> Option<Observation> {
-        let super::PathOutcome::Fast { outcome, purpose } = observation.outcome else {
+    pub fn observe_path(&mut self, observation: &super::super::PathObservation) -> Option<Observation> {
+        let super::super::PathOutcome::Fast { outcome, purpose } = observation.outcome else {
             return self.committed_original(&observation.request_ref);
         };
         let latency_ticks = self.latency(&observation.request_ref, false)?;

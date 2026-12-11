@@ -1,28 +1,31 @@
 //! Reconcile export, gate, apply, and pass assertions.
 
 fn export_reconcile_bundle(
-    delivery: &super::seeds::ReconcileDelivery,
-) -> super::super::artifacts::ControlLiveWorkflowBundleExport {
-    let ticket =
-        super::super::issuance::export_control_live_ticket(&super::super::offers::ControlLiveTicketExportInput {
+    delivery: &super::super::seeds::ReconcileDelivery,
+) -> super::super::super::artifacts::ControlLiveWorkflowBundleExport {
+    let ticket = super::super::super::issuance::export_control_live_ticket(
+        &super::super::super::offers::ControlLiveTicketExportInput {
             state_root: &delivery.root,
-            topic: super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
+            topic: super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC,
             policy_refs: &delivery.policy_refs,
             evidence_refs: &[],
-        })
-        .expect("export reconcile ticket");
-    let admission = super::super::peering::admit_control_live_peer(&super::super::offers::ControlLivePeerAdmitInput {
-        state_root: &delivery.root,
-        ticket_value: &ticket.value,
-        peer_id: "peer:reconcile",
-        sequence: 1,
-        expires_at: None,
-        policy_refs: &delivery.policy_refs,
-        evidence_refs: &[],
-    })
+        },
+    )
+    .expect("export reconcile ticket");
+    let admission = super::super::super::peering::admit_control_live_peer(
+        &super::super::super::offers::ControlLivePeerAdmitInput {
+            state_root: &delivery.root,
+            ticket_value: &ticket.value,
+            peer_id: "peer:reconcile",
+            sequence: 1,
+            expires_at: None,
+            policy_refs: &delivery.policy_refs,
+            evidence_refs: &[],
+        },
+    )
     .expect("admit reconcile peer");
-    let authority_value =
-        super::super::issuance::control_authority_grant_value(&super::super::offers::ControlAuthorityGrantInput {
+    let authority_value = super::super::super::issuance::control_authority_grant_value(
+        &super::super::super::offers::ControlAuthorityGrantInput {
             peer_id: "peer:reconcile",
             node_id: "node:reconcile",
             operations: &delivery.operations,
@@ -33,11 +36,12 @@ fn export_reconcile_bundle(
             policy_refs: &delivery.policy_refs,
             revocation_refs: &[],
             evidence_refs: &[],
-        })
-        .expect("reconcile authority value");
+        },
+    )
+    .expect("reconcile authority value");
     let receipt_values: Vec<&preserves::IOValue> = Vec::new();
-    let exported = super::super::exporting::export_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleExportInput {
+    let exported = super::super::super::exporting::export_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleExportInput {
             receiver_ticket_value: &ticket.value,
             peer_admission_value: &admission.value,
             authority_grant_value: &authority_value,
@@ -50,14 +54,14 @@ fn export_reconcile_bundle(
 }
 
 fn gate_reconcile_bundle(
-    exported: &super::super::artifacts::ControlLiveWorkflowBundleExport,
-    expected: &super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
+    exported: &super::super::super::artifacts::ControlLiveWorkflowBundleExport,
+    expected: &super::super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
 ) -> (
-    super::super::artifacts::ControlLiveWorkflowBundleVerify,
-    super::super::artifacts::ControlLiveWorkflowBundleGate,
+    super::super::super::artifacts::ControlLiveWorkflowBundleVerify,
+    super::super::super::artifacts::ControlLiveWorkflowBundleGate,
 ) {
-    let verified = super::super::verifying::verify_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    let verified = super::super::super::verifying::verify_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &exported.bundle.bundle_value,
             expected_node: expected.expected_node,
             expected_topic: expected.expected_topic,
@@ -72,8 +76,8 @@ fn gate_reconcile_bundle(
     )
     .expect("verify reconcile workflow bundle");
     assert_eq!(verified.decision, "pass");
-    let gated = super::super::verifying::gate_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleGateInput {
+    let gated = super::super::super::verifying::gate_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &exported.bundle.bundle_value,
             verify_receipt_value: Some(&verified.receipt_value),
             require_verify_receipt: true,
@@ -94,16 +98,16 @@ fn gate_reconcile_bundle(
 }
 
 fn apply_reconcile_value(
-    delivery: &super::seeds::ReconcileDelivery,
-    exported: &super::super::artifacts::ControlLiveWorkflowBundleExport,
-    verified: &super::super::artifacts::ControlLiveWorkflowBundleVerify,
-    gated: &super::super::artifacts::ControlLiveWorkflowBundleGate,
-    expected: &super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
+    delivery: &super::super::seeds::ReconcileDelivery,
+    exported: &super::super::super::artifacts::ControlLiveWorkflowBundleExport,
+    verified: &super::super::super::artifacts::ControlLiveWorkflowBundleVerify,
+    gated: &super::super::super::artifacts::ControlLiveWorkflowBundleGate,
+    expected: &super::super::super::intake::LiveWorkflowBundleExpectedInput<'_>,
 ) -> preserves::IOValue {
     let imported_refs = Vec::new();
     let diagnostics = Vec::new();
-    super::super::gates::live_workflow_bundle_apply_receipt_value(
-        &super::super::gates::LiveWorkflowBundleApplyReceiptValueInput {
+    super::super::super::gates::live_workflow_bundle_apply_receipt_value(
+        &super::super::super::gates::LiveWorkflowBundleApplyReceiptValueInput {
             decision: "pass",
             bundle_ref: &exported.bundle.bundle_ref,
             gate_receipt_ref: Some(&gated.receipt_ref),
@@ -116,8 +120,8 @@ fn apply_reconcile_value(
             send_receipt_ref: None,
             topology_profile_ref: None,
             transport_profile_ref: None,
-            effective_max_attempts: super::super::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
-            effective_join_timeout_ms: super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS,
+            effective_max_attempts: super::super::super::settings::DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS,
+            effective_join_timeout_ms: super::super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS,
             expected,
             diagnostics: &diagnostics,
         },
@@ -125,13 +129,13 @@ fn apply_reconcile_value(
     .expect("apply receipt")
 }
 
-pub(super) fn reconcile_case() -> super::seeds::ReconcileCase {
-    let delivery = super::seeds::reconcile_delivery();
-    let expected = super::seeds::reconcile_expected(&delivery.operations);
+pub(in super::super) fn reconcile_case() -> super::super::seeds::ReconcileCase {
+    let delivery = super::super::seeds::reconcile_delivery();
+    let expected = super::super::seeds::reconcile_expected(&delivery.operations);
     let exported = export_reconcile_bundle(&delivery);
     let (verified, gated) = gate_reconcile_bundle(&exported, &expected);
     let apply_receipt_value = apply_reconcile_value(&delivery, &exported, &verified, &gated, &expected);
-    super::seeds::ReconcileCase {
+    super::super::seeds::ReconcileCase {
         delivery,
         exported,
         gated,
@@ -139,12 +143,12 @@ pub(super) fn reconcile_case() -> super::seeds::ReconcileCase {
     }
 }
 
-pub(super) fn assert_reconcile_pass(
-    case: &super::seeds::ReconcileCase,
-) -> super::super::artifacts::ControlLiveWorkflowBundleReconcile {
+pub(in super::super) fn assert_reconcile_pass(
+    case: &super::super::seeds::ReconcileCase,
+) -> super::super::super::artifacts::ControlLiveWorkflowBundleReconcile {
     let delivery = &case.delivery;
-    let reconciled = super::super::reconciling::reconcile_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleReconcileInput {
+    let reconciled = super::super::super::reconciling::reconcile_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleReconcileInput {
             apply_receipt_value: &case.apply_receipt_value,
             send_receipt_value: None,
             ingress_receipt_value: Some(&delivery.delivered.ingress_receipt_value),
@@ -163,14 +167,14 @@ pub(super) fn assert_reconcile_pass(
     );
     assert_eq!(reconciled.ingress_receipt_ref.as_deref(), Some(delivery.delivered.ingress_receipt_ref.as_str()));
     assert_eq!(reconciled.control_receipt_ref.as_deref(), Some(delivery.control_receipt_ref.as_str()));
-    assert!(super::super::issuance::parse_control_authority_grant(&reconciled.receipt_value).is_err());
+    assert!(super::super::super::issuance::parse_control_authority_grant(&reconciled.receipt_value).is_err());
     assert!(
         crate::codec::to_text(&reconciled.receipt_value)
             .expect("reconcile text")
             .contains("reconcile-receipt-is-not-authority")
     );
-    super::super::storage::import_artifact(&delivery.root, &reconciled.receipt_value)
+    super::super::super::storage::import_artifact(&delivery.root, &reconciled.receipt_value)
         .expect("import reconcile receipt");
-    super::rejections::assert_reconcile_not_authority(case, &reconciled);
+    super::super::rejections::assert_reconcile_not_authority(case, &reconciled);
     reconciled
 }

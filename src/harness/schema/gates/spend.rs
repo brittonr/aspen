@@ -1,6 +1,6 @@
 use preserves::ValueImpl;
 
-pub fn validate_budget_fixture_evidence(suite: &super::model::Suite) -> crate::failures::Result<()> {
+pub fn validate_budget_fixture_evidence(suite: &super::super::model::Suite) -> crate::failures::Result<()> {
     if suite.budget_explicit {
         Ok(())
     } else {
@@ -10,8 +10,8 @@ pub fn validate_budget_fixture_evidence(suite: &super::model::Suite) -> crate::f
     }
 }
 
-pub fn budget_gate_value(budget: &super::model::Budget) -> crate::failures::Result<preserves::IOValue> {
-    let preflight = super::allotment::budget_preflight_material(budget)?;
+pub fn budget_gate_value(budget: &super::super::model::Budget) -> crate::failures::Result<preserves::IOValue> {
+    let preflight = super::super::allotment::budget_preflight_material(budget)?;
     Ok(crate::codec::record("budget-gate-v1", vec![
         crate::codec::string(crate::codec::HARNESS_BUDGET_GATE_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -23,23 +23,25 @@ pub fn budget_gate_value(budget: &super::model::Budget) -> crate::failures::Resu
     ]))
 }
 
-pub fn parse_budget_gate(value: &preserves::IOValue) -> crate::failures::Result<super::observed::BudgetGateEvidence> {
-    let gate = super::fields::simple_record(value, "budget-gate-v1", 7)?;
-    let schema = super::fields::required_string(&gate[0], "budget gate schema")?;
+pub fn parse_budget_gate(
+    value: &preserves::IOValue,
+) -> crate::failures::Result<super::super::observed::BudgetGateEvidence> {
+    let gate = super::super::fields::simple_record(value, "budget-gate-v1", 7)?;
+    let schema = super::super::fields::required_string(&gate[0], "budget gate schema")?;
     if schema != crate::codec::HARNESS_BUDGET_GATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported budget gate schema {schema}; expected {}",
             crate::codec::HARNESS_BUDGET_GATE_SCHEMA
         )));
     }
-    let decision = super::fields::required_record_string(&gate[1], "decision", "budget gate decision")?;
+    let decision = super::super::fields::required_record_string(&gate[1], "decision", "budget gate decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported budget gate decision {decision}")));
     }
-    let budget_ref = super::fields::required_record_hash(&gate[2], "budget-ref", "budget gate budget ref")?;
-    let nickel_source = super::allotment::parse_budget_nickel_source_evidence(&gate[3])?;
-    let resource_contract = super::allotment::parse_resource_contract_evidence(&gate[4])?;
-    let resource_preflight = super::allotment::parse_basalt_resource_preflight_evidence(&gate[5])?;
+    let budget_ref = super::super::fields::required_record_hash(&gate[2], "budget-ref", "budget gate budget ref")?;
+    let nickel_source = super::super::allotment::parse_budget_nickel_source_evidence(&gate[3])?;
+    let resource_contract = super::super::allotment::parse_resource_contract_evidence(&gate[4])?;
+    let resource_preflight = super::super::allotment::parse_basalt_resource_preflight_evidence(&gate[5])?;
     if nickel_source.budget_ref != budget_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel resource policy budget ref does not match budget gate ref",
@@ -75,7 +77,7 @@ pub fn parse_budget_gate(value: &preserves::IOValue) -> crate::failures::Result<
     require_budget_gate_check(&checks, "nickel-resource-export")?;
     require_budget_gate_check(&checks, "basalt-resource-receipt")?;
     require_budget_gate_check(&checks, "budget-usage-binding")?;
-    Ok(super::observed::BudgetGateEvidence {
+    Ok(super::super::observed::BudgetGateEvidence {
         value: value.clone(),
         budget_ref,
         nickel_source_ref: nickel_source.source_ref,
@@ -86,8 +88,8 @@ pub fn parse_budget_gate(value: &preserves::IOValue) -> crate::failures::Result<
 }
 
 pub fn validate_budget_gate_evidence(
-    suite: &super::model::Suite,
-    budget_gate: Option<&super::observed::BudgetGateEvidence>,
+    suite: &super::super::model::Suite,
+    budget_gate: Option<&super::super::observed::BudgetGateEvidence>,
 ) -> crate::failures::Result<()> {
     if !suite.budget_explicit {
         return Err(crate::failures::Failure::invalid_harness(
@@ -99,7 +101,7 @@ pub fn validate_budget_gate_evidence(
             "missing budget gate evidence; resource policy must pass preflight before side effects",
         )
     })?;
-    let expected_ref = crate::codec::canonical_hash(&super::allowance::budget_limits_value(&suite.budget))?;
+    let expected_ref = crate::codec::canonical_hash(&super::super::allowance::budget_limits_value(&suite.budget))?;
     if budget_gate.budget_ref != expected_ref {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "budget gate ref mismatch: gate has {}, embedded budget hashes to {expected_ref}",
@@ -117,12 +119,12 @@ pub fn validate_budget_gate_evidence(
     Ok(())
 }
 
-pub(super) fn nickel_budget_source(budget: &super::model::Budget, budget_ref: &str) -> String {
+pub(in super::super) fn nickel_budget_source(budget: &super::super::model::Budget, budget_ref: &str) -> String {
     format!(
         "{{\n  schema_version = {},\n  budget_schema = {},\n  budget_ref = {},\n  limits = {{\n    max_steps = {},\n    max_effects = {},\n    max_events = {},\n    max_report_bytes = {},\n  }},\n}}",
-        super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA),
-        super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_SCHEMA),
-        super::evaluator::nickel_string(budget_ref),
+        super::super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_NICKEL_STATIC_SCHEMA),
+        super::super::evaluator::nickel_string(crate::codec::HARNESS_BUDGET_SCHEMA),
+        super::super::evaluator::nickel_string(budget_ref),
         budget.max_steps,
         budget.max_effects,
         budget.max_events,
@@ -152,14 +154,14 @@ fn budget_gate_checks_value() -> preserves::IOValue {
 
 fn parse_budget_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
     let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::fields::required_sequence(&checks_record[0], "budget gate checks")?;
+    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
+    let check_values = super::super::fields::required_sequence(&checks_record[0], "budget gate checks")?;
     let mut checks = Vec::with_capacity(check_values.len());
     for check_value in check_values.iter() {
         let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::fields::required_string(&check[0], "budget gate check name")?;
-        let status = super::fields::required_string(&check[1], "budget gate check status")?;
+        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
+        let name = super::super::fields::required_string(&check[0], "budget gate check name")?;
+        let status = super::super::fields::required_string(&check[1], "budget gate check status")?;
         if status != "pass" {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "budget gate check {name} status is {status}"

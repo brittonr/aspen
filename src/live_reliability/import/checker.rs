@@ -1,7 +1,6 @@
 //! Effect shell for the immutable semantic-history-contract executable.
 
 #[cfg(target_os = "linux")]
-#[path = "checker/image.rs"]
 mod image;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

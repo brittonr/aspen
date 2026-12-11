@@ -16,97 +16,43 @@
 
 // Source files are grouped by responsibility under `admission/`, `execution/`, `faulting/`,
 // `probes/`, `soaking/`, `evidence/`, `content/` and `simulation/`; the module paths stay flat.
-#[path = "admission/actions.rs"]
-pub mod actions;
-#[path = "evidence/bundle.rs"]
-pub mod bundle;
-#[path = "evidence/classes.rs"]
-pub mod classes;
-#[path = "admission/config.rs"]
-pub mod config;
-#[path = "content/content.rs"]
+mod admission;
 pub mod content;
-#[path = "evidence/coverage.rs"]
-pub mod coverage;
-#[path = "execution/driver.rs"]
-pub mod driver;
-#[path = "execution/effects.rs"]
-pub mod effects;
-#[path = "faulting/faults.rs"]
-pub mod faults;
-#[path = "probes/membership.rs"]
-pub mod membership;
-#[path = "execution/ports.rs"]
-pub mod ports;
-#[path = "execution/recorder.rs"]
-pub mod recorder;
-#[path = "probes/replay.rs"]
-pub mod replay;
-#[path = "faulting/retained.rs"]
-pub mod retained;
-#[path = "probes/runbook.rs"]
-pub mod runbook;
-#[path = "soaking/sampler.rs"]
-pub mod sampler;
-#[path = "simulation/simulated.rs"]
-pub mod simulated;
-#[path = "soaking/soak.rs"]
-pub mod soak;
-#[path = "admission/tokens.rs"]
-pub mod tokens;
-#[path = "faulting/verify.rs"]
-pub mod verify;
-#[path = "execution/workload.rs"]
-pub mod workload;
+mod evidence;
+mod execution;
+mod faulting;
+mod probes;
+mod simulation;
+mod soaking;
 
+pub use self::admission::actions;
+pub use self::admission::config;
 #[cfg(test)]
-#[path = "evidence/bundletests.rs"]
-mod bundletests;
+pub(crate) use self::admission::contentselections;
 #[cfg(test)]
-#[path = "admission/configtests.rs"]
-mod configtests;
+use self::admission::testsupport;
+pub use self::admission::tokens;
 #[cfg(test)]
-#[path = "content/contentauthtests.rs"]
-mod contentauthtests;
+pub(crate) use self::content::contentfixtures;
+pub use self::evidence::bundle;
+pub use self::evidence::classes;
+pub use self::evidence::coverage;
+pub use self::execution::driver;
 #[cfg(test)]
-#[path = "content/contentfixtures.rs"]
-pub(crate) mod contentfixtures;
-#[cfg(test)]
-#[path = "admission/selectionfixtures.rs"]
-pub(crate) mod contentselections;
-#[cfg(test)]
-#[path = "content/contenttests.rs"]
-mod contenttests;
-#[cfg(test)]
-#[path = "evidence/coveragetests.rs"]
-mod coveragetests;
-#[cfg(test)]
-#[path = "simulation/disklossbindtests.rs"]
-mod disklossbindtests;
-#[cfg(test)]
-#[path = "faulting/disklosstests.rs"]
-mod disklosstests;
-#[cfg(test)]
-#[path = "execution/drivertests.rs"]
-mod drivertests;
-#[cfg(test)]
-#[path = "simulation/leadertests.rs"]
-mod leadertests;
-#[cfg(test)]
-#[path = "faulting/phasetests.rs"]
-mod phasetests;
-#[cfg(test)]
-#[path = "simulation/readinesstests.rs"]
-mod readinesstests;
-#[cfg(test)]
-#[path = "simulation/retrytests.rs"]
-mod retrytests;
-#[cfg(test)]
-#[path = "soaking/soaktests.rs"]
-mod soaktests;
-#[cfg(test)]
-#[path = "admission/testsupport.rs"]
-mod testsupport;
+use self::execution::drivertests;
+pub use self::execution::effects;
+pub use self::execution::ports;
+pub use self::execution::recorder;
+pub use self::execution::workload;
+pub use self::faulting::faults;
+pub use self::faulting::retained;
+pub use self::faulting::verify;
+pub use self::probes::membership;
+pub use self::probes::replay;
+pub use self::probes::runbook;
+pub use self::simulation::simulated;
+pub use self::soaking::sampler;
+pub use self::soaking::soak;
 
 /// The campaign summary schema; [`bundle`] admits only `mode = "live"` summaries.
 pub const SUMMARY_SCHEMA: &str = "molten.live-cohort-campaign-summary.v1";

@@ -1,45 +1,45 @@
-use super::*;
+use super::super::*;
 
-pub(super) type MoltenError = crate::failures::Failure;
+pub(in super::super) type MoltenError = crate::failures::Failure;
 
-pub(super) fn canonical_bytes(value: &preserves::IOValue) -> crate::failures::Result<Vec<u8>> {
+pub(in super::super) fn canonical_bytes(value: &preserves::IOValue) -> crate::failures::Result<Vec<u8>> {
     crate::codec::canonical_bytes(value)
 }
 
-pub(super) fn canonical_hash(value: &preserves::IOValue) -> crate::failures::Result<String> {
+pub(in super::super) fn canonical_hash(value: &preserves::IOValue) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn effect_log_from_observations(
+pub(in super::super) fn effect_log_from_observations(
     observations: &[schema::Observation],
 ) -> crate::failures::Result<Vec<schema::EffectLogEntry>> {
     schema::effect_log_from_observations(observations)
 }
 
-pub(super) fn parse_report(value: &preserves::IOValue) -> crate::failures::Result<schema::Report> {
+pub(in super::super) fn parse_report(value: &preserves::IOValue) -> crate::failures::Result<schema::Report> {
     schema::parse_report(value)
 }
 
-pub(super) fn parse_text(source: &str) -> crate::failures::Result<preserves::IOValue> {
+pub(in super::super) fn parse_text(source: &str) -> crate::failures::Result<preserves::IOValue> {
     crate::codec::parse_text(source)
 }
 
-pub(super) fn run_suite_with_effect_log(
+pub(in super::super) fn run_suite_with_effect_log(
     suite: &schema::Suite,
     effect_log: &[schema::EffectLogEntry],
 ) -> crate::failures::Result<runner::HarnessRun> {
     runner::run_suite_with_effect_log(suite, effect_log)
 }
 
-pub(super) fn snapshot_value(snapshot: &core::RuntimeSnapshot) -> preserves::IOValue {
+pub(in super::super) fn snapshot_value(snapshot: &core::RuntimeSnapshot) -> preserves::IOValue {
     schema::snapshot_value(snapshot).expect("snapshot value")
 }
 
-pub(super) fn to_text(value: &preserves::IOValue) -> crate::failures::Result<String> {
+pub(in super::super) fn to_text(value: &preserves::IOValue) -> crate::failures::Result<String> {
     crate::codec::to_text(value)
 }
 
-pub(super) const TWO_ACTOR_SUITE: &str = r#"
+pub(in super::super) const TWO_ACTOR_SUITE: &str = r#"
 <harness-suite-v1 "molten.harness.suite.v1" "two-actor" 7
   <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
   <actor-registry-v1 "molten.harness.actor-registry.v1" [
@@ -64,29 +64,34 @@ pub(super) const TWO_ACTOR_SUITE: &str = r#"
   ]>
 "#;
 
-pub(super) const WASM_ASSERT_IMPORT_MODULE_HEX: &str = "0061736d01000000010401600000021a010f6d6f6c74656e3a686f737463616c6c06617373657274000003020100071a01166d6f6c74656e5f686f737463616c6c5f61737365727400010a0601040010000b";
-pub(super) const WASM_ASSERT_SEND_IMPORT_MODULE_HEX: &str = "0061736d010000000104016000000231020f6d6f6c74656e3a686f737463616c6c0661737365727400000f6d6f6c74656e3a686f737463616c6c0473656e6400000303020000073102166d6f6c74656e5f686f737463616c6c5f6173736572740002146d6f6c74656e5f686f737463616c6c5f73656e6400030a0b02040010000b040010010b";
-pub(super) const WASM_WASI_FD_WRITE_IMPORT_MODULE_HEX: &str =
+pub(in super::super) const WASM_ASSERT_IMPORT_MODULE_HEX: &str = "0061736d01000000010401600000021a010f6d6f6c74656e3a686f737463616c6c06617373657274000003020100071a01166d6f6c74656e5f686f737463616c6c5f61737365727400010a0601040010000b";
+pub(in super::super) const WASM_ASSERT_SEND_IMPORT_MODULE_HEX: &str = "0061736d010000000104016000000231020f6d6f6c74656e3a686f737463616c6c0661737365727400000f6d6f6c74656e3a686f737463616c6c0473656e6400000303020000073102166d6f6c74656e5f686f737463616c6c5f6173736572740002146d6f6c74656e5f686f737463616c6c5f73656e6400030a0b02040010000b040010010b";
+pub(in super::super) const WASM_WASI_FD_WRITE_IMPORT_MODULE_HEX: &str =
     "0061736d0100000001040160000002230116776173695f736e617073686f745f70726576696577310866645f77726974650000";
-pub(super) const WASM_ENV_READ_IMPORT_MODULE_HEX: &str = "0061736d01000000010401600000020c0103656e7604726561640000";
+pub(in super::super) const WASM_ENV_READ_IMPORT_MODULE_HEX: &str =
+    "0061736d01000000010401600000020c0103656e7604726561640000";
 
-pub(super) fn error_contains_any(error: &MoltenError, needles: &[&str]) -> bool {
+pub(in super::super) fn error_contains_any(error: &MoltenError, needles: &[&str]) -> bool {
     let message = error.to_string();
     needles.iter().any(|needle| message.contains(needle))
 }
 
-pub(super) fn wasm_abi_module_hex(operations: &[&str]) -> String {
+pub(in super::super) fn wasm_abi_module_hex(operations: &[&str]) -> String {
     let output = parse_text("<wasm-output \"ok\">").expect("parse wasm output");
     let output_bytes = canonical_bytes(&output).expect("encode wasm output");
     wasm_abi_module_hex_with_output_bytes(operations, &output_bytes)
 }
 
-pub(super) fn wasm_abi_module_hex_with_output_bytes(operations: &[&str], output_bytes: &[u8]) -> String {
+pub(in super::super) fn wasm_abi_module_hex_with_output_bytes(operations: &[&str], output_bytes: &[u8]) -> String {
     let descriptor = (2048u64 << 32) | output_bytes.len() as u64;
     wasm_abi_module_hex_with_descriptor(operations, output_bytes, descriptor)
 }
 
-pub(super) fn wasm_abi_module_hex_with_descriptor(operations: &[&str], output_bytes: &[u8], descriptor: u64) -> String {
+pub(in super::super) fn wasm_abi_module_hex_with_descriptor(
+    operations: &[&str],
+    output_bytes: &[u8],
+    descriptor: u64,
+) -> String {
     let output_data = wat_data(output_bytes);
     let imports = operations
         .iter()
@@ -122,7 +127,7 @@ i32.const 4096)
     bytes_to_hex(&wat::parse_str(wat).expect("compile wat"))
 }
 
-pub(super) fn wasm_abi_invalid_hostcall_bytes_hex() -> String {
+pub(in super::super) fn wasm_abi_invalid_hostcall_bytes_hex() -> String {
     let output = parse_text("<wasm-output \"ok\">").expect("parse wasm output");
     let output_bytes = canonical_bytes(&output).expect("encode wasm output");
     let output_data = wat_data(&output_bytes);
@@ -146,7 +151,7 @@ i64.const {descriptor}))"#
     bytes_to_hex(&wat::parse_str(wat).expect("compile invalid hostcall wat"))
 }
 
-pub(super) fn wasm_abi_fuel_exhaustion_hex() -> String {
+pub(in super::super) fn wasm_abi_fuel_exhaustion_hex() -> String {
     let wat = r#"(module
   (import "molten:hostcall" "assert" (func $assert (param i32 i32) (result i64)))
   (memory (export "memory") 1)
@@ -160,7 +165,7 @@ i64.const 0))"#;
     bytes_to_hex(&wat::parse_str(wat).expect("compile fuel wat"))
 }
 
-pub(super) fn wasm_abi_missing_memory_hex() -> String {
+pub(in super::super) fn wasm_abi_missing_memory_hex() -> String {
     let wat = r#"(module
   (import "molten:hostcall" "assert" (func $assert (param i32 i32) (result i64)))
   (func (export "molten_alloc") (param $len i32) (result i32)
@@ -175,15 +180,15 @@ i64.const 0))"#;
     bytes_to_hex(&wat::parse_str(wat).expect("compile missing-memory wat"))
 }
 
-pub(super) fn wat_data(bytes: &[u8]) -> String {
+pub(in super::super) fn wat_data(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("\\{byte:02x}")).collect::<String>()
 }
 
-pub(super) fn bytes_to_hex(bytes: &[u8]) -> String {
+pub(in super::super) fn bytes_to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>()
 }
 
-pub(super) const OLD_SHAPE_TWO_ACTOR_SUITE: &str = r#"
+pub(in super::super) const OLD_SHAPE_TWO_ACTOR_SUITE: &str = r#"
 <harness-suite-v1 "molten.harness.suite.v1" "two-actor-old-shape" 7
   <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
   <actor-registry-v1 "molten.harness.actor-registry.v1" [
@@ -202,7 +207,7 @@ pub(super) const OLD_SHAPE_TWO_ACTOR_SUITE: &str = r#"
   ]>
 "#;
 
-pub(super) fn conformance_suite_for_subject(actor_entry: &str) -> String {
+pub(in super::super) fn conformance_suite_for_subject(actor_entry: &str) -> String {
     format!(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "executor-conformance" 11
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -221,7 +226,7 @@ pub(super) fn conformance_suite_for_subject(actor_entry: &str) -> String {
     )
 }
 
-pub(super) fn cross_kind_conformance_suite() -> String {
+pub(in super::super) fn cross_kind_conformance_suite() -> String {
     format!(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "executor-conformance-cross-kind" 11
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -269,5 +274,5 @@ fn two_actor_suite_replays_identically() {
     assert_eq!(validation.observations, 6);
     let parsed_suite = parse_suite(&suite).expect("parse suite structure");
     assert_eq!(parsed_suite.actors.len(), 2);
-    assert!(parsed_suite.actors.iter().all(|actor| actor.kind == super::ActorKind::Native));
+    assert!(parsed_suite.actors.iter().all(|actor| actor.kind == super::super::ActorKind::Native));
 }

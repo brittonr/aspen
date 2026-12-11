@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePromotionGateReceipt> {
     let fields = value
@@ -48,39 +48,39 @@ pub fn parse_release_promotion_gate_receipt(value: &IoValue) -> Result<ReleasePr
     })
 }
 
-pub(super) struct GateReadback {
-    pub(super) promotion: Option<ReleasePromotionGateReceipt>,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct GateReadback {
+    pub(in super::super) promotion: Option<ReleasePromotionGateReceipt>,
+    pub(in super::super) diagnostics: Vec<String>,
 }
 
-pub(super) struct SummarySigned {
-    pub(super) envelope_ref: String,
-    pub(super) subject_ref: String,
-    pub(super) key_ref: String,
+pub(in super::super) struct SummarySigned {
+    pub(in super::super) envelope_ref: String,
+    pub(in super::super) subject_ref: String,
+    pub(in super::super) key_ref: String,
 }
 
-pub(super) struct SignedReadback {
-    pub(super) signed: Option<SummarySigned>,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct SignedReadback {
+    pub(in super::super) signed: Option<SummarySigned>,
+    pub(in super::super) diagnostics: Vec<String>,
 }
 
-pub(super) struct SummaryFacts {
-    pub(super) promotion: Option<ReleasePromotionGateReceipt>,
-    pub(super) signed: Option<SummarySigned>,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct SummaryFacts {
+    pub(in super::super) promotion: Option<ReleasePromotionGateReceipt>,
+    pub(in super::super) signed: Option<SummarySigned>,
+    pub(in super::super) diagnostics: Vec<String>,
 }
 
-pub(super) struct SummaryRefs {
-    pub(super) promotion_ref: String,
-    pub(super) promotion_decision: String,
-    pub(super) bundle_verify_ref: String,
-    pub(super) bundle_ref: String,
-    pub(super) source_ref: String,
-    pub(super) octet_ref: String,
-    pub(super) cairn_ref: String,
-    pub(super) signed_envelope_ref: String,
-    pub(super) signed_subject_ref: String,
-    pub(super) signed_key_ref: String,
+pub(in super::super) struct SummaryRefs {
+    pub(in super::super) promotion_ref: String,
+    pub(in super::super) promotion_decision: String,
+    pub(in super::super) bundle_verify_ref: String,
+    pub(in super::super) bundle_ref: String,
+    pub(in super::super) source_ref: String,
+    pub(in super::super) octet_ref: String,
+    pub(in super::super) cairn_ref: String,
+    pub(in super::super) signed_envelope_ref: String,
+    pub(in super::super) signed_subject_ref: String,
+    pub(in super::super) signed_key_ref: String,
 }
 
 pub fn release_promotion_summary_value(input: &ReleasePromotionSummaryInput<'_>) -> Result<ReleasePromotionSummary> {
@@ -92,7 +92,10 @@ pub fn release_promotion_summary_value(input: &ReleasePromotionSummaryInput<'_>)
     parse_release_promotion_summary(&value)
 }
 
-pub(super) fn summary_facts(input: &ReleasePromotionSummaryInput<'_>, output_path_ref: &str) -> Result<SummaryFacts> {
+pub(in super::super) fn summary_facts(
+    input: &ReleasePromotionSummaryInput<'_>,
+    output_path_ref: &str,
+) -> Result<SummaryFacts> {
     let gate = read_summary_gate(input, output_path_ref)?;
     let expected_subject_ref = gate.promotion.as_ref().map(|promotion| promotion.receipt_ref.as_str());
     let signed = read_signed_summary(input, expected_subject_ref)?;
@@ -111,7 +114,7 @@ pub(super) fn summary_facts(input: &ReleasePromotionSummaryInput<'_>, output_pat
     })
 }
 
-pub(super) fn read_summary_gate(
+pub(in super::super) fn read_summary_gate(
     input: &ReleasePromotionSummaryInput<'_>,
     output_path_ref: &str,
 ) -> Result<GateReadback> {
@@ -142,7 +145,7 @@ pub(super) fn read_summary_gate(
     Ok(GateReadback { promotion, diagnostics })
 }
 
-pub(super) fn summary_gate_diagnostics(
+pub(in super::super) fn summary_gate_diagnostics(
     promotion: &ReleasePromotionGateReceipt,
     output_path_ref: &str,
 ) -> Result<Vec<String>> {
@@ -167,7 +170,7 @@ pub(super) fn summary_gate_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn read_signed_summary(
+pub(in super::super) fn read_signed_summary(
     input: &ReleasePromotionSummaryInput<'_>,
     expected_subject_ref: Option<&str>,
 ) -> Result<SignedReadback> {
@@ -201,7 +204,7 @@ pub(super) fn read_signed_summary(
     }
 }
 
-pub(super) fn summary_refs(facts: &SummaryFacts) -> Result<SummaryRefs> {
+pub(in super::super) fn summary_refs(facts: &SummaryFacts) -> Result<SummaryRefs> {
     let promotion_ref = facts
         .promotion
         .as_ref()

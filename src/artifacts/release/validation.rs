@@ -1,6 +1,8 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn active_resolution_candidates(input: &ArtifactNameResolutionInput) -> Result<Vec<ArtifactNameView>> {
+pub(in super::super) fn active_resolution_candidates(
+    input: &ArtifactNameResolutionInput,
+) -> Result<Vec<ArtifactNameView>> {
     let stale = input.stale_view_refs.iter().cloned().collect::<std::collections::BTreeSet<_>>();
     let mut candidates = Vec::new();
     for view in &input.candidate_views {
@@ -19,7 +21,7 @@ pub(super) fn active_resolution_candidates(input: &ArtifactNameResolutionInput) 
     Ok(candidates)
 }
 
-pub(super) fn name_resolution_diagnostics(
+pub(in super::super) fn name_resolution_diagnostics(
     input: &ArtifactNameResolutionInput,
     candidates: &[ArtifactNameView],
 ) -> Result<Vec<String>> {
@@ -71,7 +73,7 @@ pub(super) fn name_resolution_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn name_use_diagnostics(input: &ArtifactNameUseInput) -> Result<Vec<String>> {
+pub(in super::super) fn name_use_diagnostics(input: &ArtifactNameUseInput) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if input.exact_artifact_ref.is_none() {
         push_bounded(
@@ -100,7 +102,7 @@ pub(super) fn name_use_diagnostics(input: &ArtifactNameUseInput) -> Result<Vec<S
     Ok(diagnostics)
 }
 
-pub(super) fn name_use_refs(input: &ArtifactNameUseInput) -> Result<Vec<String>> {
+pub(in super::super) fn name_use_refs(input: &ArtifactNameUseInput) -> Result<Vec<String>> {
     let mut refs = Vec::new();
     if let Some(exact_artifact_ref) = input.exact_artifact_ref.as_ref() {
         push_bounded(&mut refs, exact_artifact_ref.clone(), MAX_ARTIFACT_REF_LIST, "artifact name use refs")?;
@@ -122,7 +124,7 @@ pub(super) fn name_use_refs(input: &ArtifactNameUseInput) -> Result<Vec<String>>
     Ok(sorted_unique(&refs))
 }
 
-pub(super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotDraftInput) -> Result<()> {
+pub(in super::super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotDraftInput) -> Result<()> {
     validate_non_empty(&input.namespace_scope, "release snapshot namespace")?;
     validate_non_empty(&input.snapshot_id, "release snapshot id")?;
     validate_release_snapshot_refs(
@@ -156,13 +158,13 @@ pub(super) fn validate_release_snapshot_draft(input: &ReleaseSnapshotDraftInput)
     )
 }
 
-pub(super) fn validate_release_snapshot_value_input(input: &ReleaseSnapshotValueInput) -> Result<()> {
+pub(in super::super) fn validate_release_snapshot_value_input(input: &ReleaseSnapshotValueInput) -> Result<()> {
     validate_non_empty(&input.namespace_scope, "release snapshot namespace")?;
     validate_non_empty(&input.snapshot_id, "release snapshot id")?;
     validate_release_snapshot_refs(input, "release snapshot")
 }
 
-pub(super) fn validate_release_snapshot_subject_input(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<()> {
+pub(in super::super) fn validate_release_snapshot_subject_input(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<()> {
     validate_non_empty(input.namespace_scope, "release snapshot subject namespace")?;
     validate_non_empty(input.snapshot_id, "release snapshot subject id")?;
     validate_refs(input.artifact_refs, "release snapshot subject artifact ref")?;
@@ -192,7 +194,7 @@ pub(super) fn validate_release_snapshot_subject_input(input: &ReleaseSnapshotSub
     validate_refs(input.stale_evidence_refs, "release snapshot subject stale evidence ref")
 }
 
-pub(super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotValueInput, label: &str) -> Result<()> {
+pub(in super::super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotValueInput, label: &str) -> Result<()> {
     validate_refs(&input.artifact_refs, "release snapshot artifact ref")?;
     ensure_non_empty(input.artifact_refs.len(), "release snapshot artifacts")?;
     if let Some(artifact_set_ref) = input.artifact_set_ref.as_ref() {
@@ -225,7 +227,7 @@ pub(super) fn validate_release_snapshot_refs(input: &ReleaseSnapshotValueInput, 
     ensure_count_at_most(input.non_claims.len(), MAX_ARTIFACT_DIAGNOSTICS, label)
 }
 
-pub(super) fn validate_release_channel_update_input(input: &ReleaseChannelUpdateInput) -> Result<()> {
+pub(in super::super) fn validate_release_channel_update_input(input: &ReleaseChannelUpdateInput) -> Result<()> {
     validate_non_empty(&input.channel, "release channel name")?;
     validate_ref(&input.snapshot_ref, "release channel snapshot ref")?;
     validate_refs(&input.policy_refs, "release channel policy ref")?;
@@ -235,7 +237,7 @@ pub(super) fn validate_release_channel_update_input(input: &ReleaseChannelUpdate
     ensure_non_empty(input.capability_refs.len(), "release channel capability refs")
 }
 
-pub(super) fn validate_release_channel_admission_input(input: &ReleaseChannelAdmissionInput) -> Result<()> {
+pub(in super::super) fn validate_release_channel_admission_input(input: &ReleaseChannelAdmissionInput) -> Result<()> {
     validate_ref(&input.channel_pointer_ref, "release channel pointer ref")?;
     validate_refs(&input.release_evidence_refs, "release channel release evidence ref")?;
     validate_refs(&input.policy_refs, "release channel policy ref")?;
@@ -245,7 +247,7 @@ pub(super) fn validate_release_channel_admission_input(input: &ReleaseChannelAdm
     validate_refs(&input.resource_refs, "release channel resource ref")
 }
 
-pub(super) fn validate_strings(values: &[String], field: &str) -> Result<()> {
+pub(in super::super) fn validate_strings(values: &[String], field: &str) -> Result<()> {
     ensure_count_at_most(values.len(), MAX_ARTIFACT_REF_LIST, field)?;
     for value in values {
         validate_non_empty(value, field)?;
@@ -253,7 +255,7 @@ pub(super) fn validate_strings(values: &[String], field: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
+pub(in super::super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
     if count == 0 {
         Err(MoltenError::invalid_harness(format!("{label} cannot be empty")))
     } else {
@@ -261,11 +263,11 @@ pub(super) fn ensure_non_empty(count: usize, label: &str) -> Result<()> {
     }
 }
 
-pub(super) fn testable_placeholder_ref(label: &'static str) -> Result<String> {
+pub(in super::super) fn testable_placeholder_ref(label: &'static str) -> Result<String> {
     canonical_hash(&record("artifact-placeholder-ref", vec![string(label)]))
 }
 
-pub(super) fn validate_install_input(input: &ArtifactInstallInput) -> Result<()> {
+pub(in super::super) fn validate_install_input(input: &ArtifactInstallInput) -> Result<()> {
     validate_kind(&input.kind)?;
     validate_refs(&input.schema_refs, "artifact schema ref")?;
     validate_refs(&input.dependency_refs, "artifact dependency ref")?;

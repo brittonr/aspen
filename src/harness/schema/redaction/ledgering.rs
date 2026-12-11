@@ -1,33 +1,33 @@
-pub(super) struct RedactionTransformReceiptInput<'a> {
-    pub(super) source_report_ref: &'a str,
-    pub(super) source_suite_ref: &'a str,
-    pub(super) policy_ref: &'a str,
-    pub(super) profile: super::model::ReproExportProfile,
-    pub(super) manifest_ref: &'a str,
-    pub(super) output_bundle_ref: &'a str,
-    pub(super) marker_refs: &'a [String],
-    pub(super) encrypted_refs: &'a [String],
+pub(in super::super) struct RedactionTransformReceiptInput<'a> {
+    pub(in super::super) source_report_ref: &'a str,
+    pub(in super::super) source_suite_ref: &'a str,
+    pub(in super::super) policy_ref: &'a str,
+    pub(in super::super) profile: super::super::model::ReproExportProfile,
+    pub(in super::super) manifest_ref: &'a str,
+    pub(in super::super) output_bundle_ref: &'a str,
+    pub(in super::super) marker_refs: &'a [String],
+    pub(in super::super) encrypted_refs: &'a [String],
 }
 
-pub(super) struct RedactionTransformReceiptEvidence {
-    pub(super) receipt_ref: String,
-    pub(super) source_report_ref: String,
-    pub(super) source_suite_ref: String,
-    pub(super) policy_ref: String,
-    pub(super) profile: super::model::ReproExportProfile,
-    pub(super) manifest_ref: String,
-    pub(super) output_bundle_ref: String,
-    pub(super) loss_classification: String,
-    pub(super) marker_refs: Vec<String>,
-    pub(super) encrypted_refs: Vec<String>,
-    pub(super) value: preserves::IOValue,
+pub(in super::super) struct RedactionTransformReceiptEvidence {
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) source_report_ref: String,
+    pub(in super::super) source_suite_ref: String,
+    pub(in super::super) policy_ref: String,
+    pub(in super::super) profile: super::super::model::ReproExportProfile,
+    pub(in super::super) manifest_ref: String,
+    pub(in super::super) output_bundle_ref: String,
+    pub(in super::super) loss_classification: String,
+    pub(in super::super) marker_refs: Vec<String>,
+    pub(in super::super) encrypted_refs: Vec<String>,
+    pub(in super::super) value: preserves::IOValue,
 }
 
-pub(super) fn redaction_transform_manifest_value(
-    source_report: &super::model::Report,
-    output_report: &super::model::Report,
-    profile: super::model::ReproExportProfile,
-    entries: &[super::masking::RedactionManifestEntry],
+pub(in super::super) fn redaction_transform_manifest_value(
+    source_report: &super::super::model::Report,
+    output_report: &super::super::model::Report,
+    profile: super::super::model::ReproExportProfile,
+    entries: &[super::super::masking::RedactionManifestEntry],
     encrypted_refs: &[String],
 ) -> preserves::IOValue {
     crate::codec::record("redaction-transform-manifest-v1", vec![
@@ -62,7 +62,7 @@ pub(super) fn redaction_transform_manifest_value(
     ])
 }
 
-pub(super) fn redaction_transform_receipt_value(
+pub(in super::super) fn redaction_transform_receipt_value(
     input: &RedactionTransformReceiptInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("redaction-transform-receipt-v1", vec![
@@ -81,46 +81,55 @@ pub(super) fn redaction_transform_receipt_value(
     ]))
 }
 
-pub(super) fn parse_redaction_transform_receipt(
+pub(in super::super) fn parse_redaction_transform_receipt(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<RedactionTransformReceiptEvidence> {
-    let receipt = super::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
-    let schema = super::fields::required_string(&receipt[0], "redaction transform schema")?;
+    let receipt = super::super::fields::simple_record(value, "redaction-transform-receipt-v1", 12)?;
+    let schema = super::super::fields::required_string(&receipt[0], "redaction transform schema")?;
     if schema != crate::codec::HARNESS_REDACTION_TRANSFORM_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_TRANSFORM_RECEIPT_SCHEMA
         )));
     }
-    let decision = super::fields::required_record_string(&receipt[1], "decision", "redaction transform decision")?;
+    let decision =
+        super::super::fields::required_record_string(&receipt[1], "decision", "redaction transform decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction transform decision {decision}"
         )));
     }
     let source_report_ref =
-        super::fields::required_record_hash(&receipt[2], "source-report", "redaction source report")?;
-    let source_suite_ref = super::fields::required_record_hash(&receipt[3], "source-suite", "redaction source suite")?;
-    let policy_ref = super::fields::required_record_hash(&receipt[4], "policy", "redaction policy")?;
-    let profile_name = super::fields::required_record_string(&receipt[5], "profile", "redaction profile")?;
-    let profile = super::model::ReproExportProfile::parse(&profile_name)?;
+        super::super::fields::required_record_hash(&receipt[2], "source-report", "redaction source report")?;
+    let source_suite_ref =
+        super::super::fields::required_record_hash(&receipt[3], "source-suite", "redaction source suite")?;
+    let policy_ref = super::super::fields::required_record_hash(&receipt[4], "policy", "redaction policy")?;
+    let profile_name = super::super::fields::required_record_string(&receipt[5], "profile", "redaction profile")?;
+    let profile = super::super::model::ReproExportProfile::parse(&profile_name)?;
     let manifest_ref =
-        super::fields::required_record_hash(&receipt[6], "transform-manifest", "redaction transform manifest")?;
+        super::super::fields::required_record_hash(&receipt[6], "transform-manifest", "redaction transform manifest")?;
     let output_bundle_ref =
-        super::fields::required_record_hash(&receipt[7], "output-bundle", "redaction output bundle")?;
-    let loss_classification =
-        super::fields::required_record_string(&receipt[8], "loss-classification", "redaction loss classification")?;
+        super::super::fields::required_record_hash(&receipt[7], "output-bundle", "redaction output bundle")?;
+    let loss_classification = super::super::fields::required_record_string(
+        &receipt[8],
+        "loss-classification",
+        "redaction loss classification",
+    )?;
     if loss_classification != profile.loss_classification() {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction transform loss classification is not canonical",
         ));
     }
-    let marker_refs = super::fields::required_record_hash_sequence(&receipt[9], "markers", "redaction marker refs")?;
-    let encrypted_refs =
-        super::fields::required_record_hash_sequence(&receipt[10], "encrypted-refs", "redaction encrypted refs")?;
-    let checks = super::disclosure::parse_redaction_gate_checks(&receipt[11])?;
+    let marker_refs =
+        super::super::fields::required_record_hash_sequence(&receipt[9], "markers", "redaction marker refs")?;
+    let encrypted_refs = super::super::fields::required_record_hash_sequence(
+        &receipt[10],
+        "encrypted-refs",
+        "redaction encrypted refs",
+    )?;
+    let checks = super::super::disclosure::parse_redaction_gate_checks(&receipt[11])?;
     for check in redaction_transform_check_names(profile) {
-        super::disclosure::require_redaction_check(&checks, check)?;
+        super::super::disclosure::require_redaction_check(&checks, check)?;
     }
     Ok(RedactionTransformReceiptEvidence {
         receipt_ref: crate::codec::canonical_hash(value)?,
@@ -148,7 +157,7 @@ fn optional_ref_value(reference: Option<&str>) -> preserves::IOValue {
     }
 }
 
-pub(super) fn checks_value_for_names(names: &[&str]) -> preserves::IOValue {
+pub(in super::super) fn checks_value_for_names(names: &[&str]) -> preserves::IOValue {
     crate::codec::record("checks", vec![crate::codec::sequence(
         names
             .iter()
@@ -157,7 +166,7 @@ pub(super) fn checks_value_for_names(names: &[&str]) -> preserves::IOValue {
     )])
 }
 
-fn redaction_transform_check_names(profile: super::model::ReproExportProfile) -> Vec<&'static str> {
+fn redaction_transform_check_names(profile: super::super::model::ReproExportProfile) -> Vec<&'static str> {
     let mut checks = vec![
         "source-report-ref-bound",
         "source-suite-ref-bound",
@@ -170,9 +179,9 @@ fn redaction_transform_check_names(profile: super::model::ReproExportProfile) ->
         "forbidden-cleartext-absent",
     ];
     match profile {
-        super::model::ReproExportProfile::DenySensitive => checks.push("gate-preserving"),
-        super::model::ReproExportProfile::RedactedDiagnostic => checks.push("diagnostic-only"),
-        super::model::ReproExportProfile::EncryptedPrivate => {
+        super::super::model::ReproExportProfile::DenySensitive => checks.push("gate-preserving"),
+        super::super::model::ReproExportProfile::RedactedDiagnostic => checks.push("diagnostic-only"),
+        super::super::model::ReproExportProfile::EncryptedPrivate => {
             checks.push("requires-reveal");
             checks.push("encrypted-ref-validation");
         }

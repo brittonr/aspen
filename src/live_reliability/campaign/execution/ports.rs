@@ -25,9 +25,9 @@ impl Output {
 pub trait Remote: Sync {
     fn run(
         &self,
-        config: &super::config::Selection,
-        host: &super::config::Host,
-        action: &super::actions::Action,
+        config: &super::super::config::Selection,
+        host: &super::super::config::Host,
+        action: &super::super::actions::Action,
     ) -> Output;
 }
 

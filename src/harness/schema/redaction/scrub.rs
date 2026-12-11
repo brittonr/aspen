@@ -24,7 +24,11 @@ enum RedactionTraversalFrame {
     },
 }
 
-pub(super) fn ensure_redaction_bound(count: usize, limit: usize, context: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn ensure_redaction_bound(
+    count: usize,
+    limit: usize,
+    context: &str,
+) -> crate::failures::Result<()> {
     if count > limit {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "{context} exceeds redaction transform bound {limit}"
@@ -123,14 +127,14 @@ fn redaction_child_entries(
     Ok(entries)
 }
 
-pub(super) struct RedactionTraversal<'a> {
+pub(in super::super) struct RedactionTraversal<'a> {
     stack: RedactionFrameStack,
     outputs: RedactionOutputStack,
-    state: &'a mut super::masking::RedactionTransformState,
+    state: &'a mut super::super::masking::RedactionTransformState,
 }
 
 impl<'a> RedactionTraversal<'a> {
-    pub(super) fn new(state: &'a mut super::masking::RedactionTransformState) -> Self {
+    pub(in super::super) fn new(state: &'a mut super::super::masking::RedactionTransformState) -> Self {
         Self {
             stack: RedactionFrameStack::new(),
             outputs: RedactionOutputStack::new(),
@@ -138,7 +142,11 @@ impl<'a> RedactionTraversal<'a> {
         }
     }
 
-    pub(super) fn run(mut self, value: &preserves::IOValue, path: &str) -> crate::failures::Result<preserves::IOValue> {
+    pub(in super::super) fn run(
+        mut self,
+        value: &preserves::IOValue,
+        path: &str,
+    ) -> crate::failures::Result<preserves::IOValue> {
         self.stack.push(RedactionTraversalFrame::Enter {
             value: value.clone(),
             path: path.to_string(),
@@ -165,10 +173,10 @@ impl<'a> RedactionTraversal<'a> {
     }
 
     fn enter(&mut self, value: preserves::IOValue, path: String) -> crate::failures::Result<()> {
-        if let Some(label) = super::masking::record_label_string(&value)
-            && super::disclosure::is_sensitive_record_label(&label)
+        if let Some(label) = super::super::masking::record_label_string(&value)
+            && super::super::disclosure::is_sensitive_record_label(&label)
         {
-            let redacted = super::masking::transform_sensitive_record(&value, &label, &path, self.state)?;
+            let redacted = super::super::masking::transform_sensitive_record(&value, &label, &path, self.state)?;
             return self.outputs.push(redacted);
         }
         match value.value_class() {

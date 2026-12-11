@@ -1,21 +1,21 @@
 //! Authority grant and live ticket encoding, parsing, import, and export.
 
 pub fn control_authority_grant_value(
-    input: &super::offers::ControlAuthorityGrantInput<'_>,
+    input: &super::super::offers::ControlAuthorityGrantInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::storage::validate_node_id(input.peer_id)?;
-    super::storage::validate_node_id(input.node_id)?;
-    super::storage::validate_node_id(input.target_scope)?;
-    super::storage::validate_node_id(input.resource_scope)?;
+    super::super::storage::validate_node_id(input.peer_id)?;
+    super::super::storage::validate_node_id(input.node_id)?;
+    super::super::storage::validate_node_id(input.target_scope)?;
+    super::super::storage::validate_node_id(input.resource_scope)?;
     if input.operations.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
     for operation in input.operations {
-        super::storage::validate_node_id(operation)?;
+        super::super::storage::validate_node_id(operation)?;
     }
-    super::guards::validate_ingress_refs(input.policy_refs, "node control authority grant policy ref")?;
-    super::guards::validate_ingress_refs(input.revocation_refs, "node control authority grant revocation ref")?;
-    super::guards::validate_ingress_refs(input.evidence_refs, "node control authority grant evidence ref")?;
+    super::super::guards::validate_ingress_refs(input.policy_refs, "node control authority grant policy ref")?;
+    super::super::guards::validate_ingress_refs(input.revocation_refs, "node control authority grant revocation ref")?;
+    super::super::guards::validate_ingress_refs(input.evidence_refs, "node control authority grant evidence ref")?;
     Ok(crate::codec::record("node-control-authority-grant-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA),
         crate::codec::record("peer", vec![crate::codec::string(input.peer_id)]),
@@ -26,7 +26,7 @@ pub fn control_authority_grant_value(
         crate::codec::record("target-scope", vec![crate::codec::string(input.target_scope)]),
         crate::codec::record("resource-scope", vec![crate::codec::string(input.resource_scope)]),
         crate::codec::record("epoch", vec![crate::codec::string(input.epoch.to_string())]),
-        crate::codec::record("expires-at", vec![super::fields::optional_string(
+        crate::codec::record("expires-at", vec![super::super::fields::optional_string(
             input.expires_at.map(|value| value.to_string()).as_deref(),
         )]),
         crate::codec::record("policy", vec![crate::codec::sequence(
@@ -58,31 +58,31 @@ pub fn control_authority_grant_value(
 
 pub fn parse_control_authority_grant(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::entitlements::ControlAuthorityGrant> {
+) -> crate::failures::Result<super::super::entitlements::ControlAuthorityGrant> {
     let fields = value
         .collect_simple_record("node-control-authority-grant-v1", Some(12))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-authority-grant-v1 ...>"))?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_AUTHORITY_GRANT_SCHEMA,
         "node control authority grant",
     )?;
-    let operations = super::fields::record_strings(&fields[3], "operations")?;
+    let operations = super::super::fields::record_strings(&fields[3], "operations")?;
     if operations.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("node control authority grant operations missing"));
     }
-    Ok(super::entitlements::ControlAuthorityGrant {
+    Ok(super::super::entitlements::ControlAuthorityGrant {
         grant_ref: crate::codec::canonical_hash(value)?,
-        peer_id: super::fields::record_string(&fields[1], "peer")?,
-        node_id: super::fields::record_string(&fields[2], "node")?,
+        peer_id: super::super::fields::record_string(&fields[1], "peer")?,
+        node_id: super::super::fields::record_string(&fields[2], "node")?,
         operations,
-        target_scope: super::fields::record_string(&fields[4], "target-scope")?,
-        resource_scope: super::fields::record_string(&fields[5], "resource-scope")?,
-        epoch: super::fields::record_u64_string(&fields[6], "epoch")?,
-        expires_at: super::fields::record_optional_u64_string(&fields[7], "expires-at")?,
-        policy_refs: super::fields::record_ref_strings(&fields[8], "policy")?,
-        revocation_refs: super::fields::record_ref_strings(&fields[9], "revocations")?,
-        evidence_refs: super::fields::record_ref_strings(&fields[10], "evidence")?,
+        target_scope: super::super::fields::record_string(&fields[4], "target-scope")?,
+        resource_scope: super::super::fields::record_string(&fields[5], "resource-scope")?,
+        epoch: super::super::fields::record_u64_string(&fields[6], "epoch")?,
+        expires_at: super::super::fields::record_optional_u64_string(&fields[7], "expires-at")?,
+        policy_refs: super::super::fields::record_ref_strings(&fields[8], "policy")?,
+        revocation_refs: super::super::fields::record_ref_strings(&fields[9], "revocations")?,
+        evidence_refs: super::super::fields::record_ref_strings(&fields[10], "evidence")?,
         value: value.clone(),
     })
 }
@@ -90,25 +90,25 @@ pub fn parse_control_authority_grant(
 pub fn import_control_authority_grant(
     state_root: &std::path::Path,
     grant_value: &preserves::IOValue,
-) -> crate::failures::Result<super::entitlements::ControlAuthorityGrant> {
-    super::storage::validate_state_root(state_root)?;
+) -> crate::failures::Result<super::super::entitlements::ControlAuthorityGrant> {
+    super::super::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open(state_root)?;
-    super::storage::ensure_state_layout(&root)?;
+    super::super::storage::ensure_state_layout(&root)?;
     let grant = parse_control_authority_grant(grant_value)?;
-    super::storage::import_artifact(&root, grant_value)?;
+    super::super::storage::import_artifact(&root, grant_value)?;
     Ok(grant)
 }
 
 pub fn control_live_ticket_value(
-    input: &super::offers::ControlLiveTicketInput<'_>,
+    input: &super::super::offers::ControlLiveTicketInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::storage::validate_node_id(input.node_id)?;
-    super::guards::validate_ingress_ref(input.identity_ref, "node control live ticket identity ref")?;
-    super::storage::validate_node_id(input.logical_endpoint_id)?;
-    super::storage::validate_node_id(input.live_endpoint_id)?;
-    super::storage::validate_node_id(input.topic)?;
-    super::guards::validate_ingress_refs(input.policy_refs, "node control live ticket policy ref")?;
-    super::guards::validate_ingress_refs(input.evidence_refs, "node control live ticket evidence ref")?;
+    super::super::storage::validate_node_id(input.node_id)?;
+    super::super::guards::validate_ingress_ref(input.identity_ref, "node control live ticket identity ref")?;
+    super::super::storage::validate_node_id(input.logical_endpoint_id)?;
+    super::super::storage::validate_node_id(input.live_endpoint_id)?;
+    super::super::storage::validate_node_id(input.topic)?;
+    super::super::guards::validate_ingress_refs(input.policy_refs, "node control live ticket policy ref")?;
+    super::super::guards::validate_ingress_refs(input.evidence_refs, "node control live ticket evidence ref")?;
     Ok(crate::codec::record("node-control-live-ticket-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA),
         crate::codec::record("node", vec![
@@ -152,11 +152,11 @@ pub fn control_live_ticket_value(
 
 pub fn parse_control_live_ticket(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
+) -> crate::failures::Result<super::super::entitlements::ControlLiveTicket> {
     let fields = value
         .collect_simple_record("node-control-live-ticket-v1", Some(6))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-live-ticket-v1 ...>"))?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_TICKET_SCHEMA,
         "node control live ticket",
@@ -169,43 +169,43 @@ pub fn parse_control_live_ticket(
     let live_fields = live
         .collect_simple_record("live", Some(3))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("node control live ticket missing live endpoint"))?;
-    Ok(super::entitlements::ControlLiveTicket {
+    Ok(super::super::entitlements::ControlLiveTicket {
         ticket_ref: crate::codec::canonical_hash(value)?,
-        node_id: super::fields::record_string(&node_fields[0], "id")?,
-        identity_ref: super::fields::record_ref_string(&node_fields[1], "identity")?,
-        logical_endpoint_id: super::fields::record_string(&node_fields[2], "logical-endpoint")?,
-        live_endpoint_id: super::fields::record_string(&live_fields[0], "endpoint-id")?,
-        topic: super::fields::record_string(&live_fields[1], "topic")?,
-        address_refs: super::fields::record_strings(&live_fields[2], "addresses")?,
-        policy_refs: super::fields::record_ref_strings(&fields[3], "policy")?,
-        evidence_refs: super::fields::record_ref_strings(&fields[4], "evidence")?,
+        node_id: super::super::fields::record_string(&node_fields[0], "id")?,
+        identity_ref: super::super::fields::record_ref_string(&node_fields[1], "identity")?,
+        logical_endpoint_id: super::super::fields::record_string(&node_fields[2], "logical-endpoint")?,
+        live_endpoint_id: super::super::fields::record_string(&live_fields[0], "endpoint-id")?,
+        topic: super::super::fields::record_string(&live_fields[1], "topic")?,
+        address_refs: super::super::fields::record_strings(&live_fields[2], "addresses")?,
+        policy_refs: super::super::fields::record_ref_strings(&fields[3], "policy")?,
+        evidence_refs: super::super::fields::record_ref_strings(&fields[4], "evidence")?,
         value: value.clone(),
     })
 }
 
 pub fn export_control_live_ticket(
-    input: &super::offers::ControlLiveTicketExportInput<'_>,
-) -> crate::failures::Result<super::entitlements::ControlLiveTicket> {
+    input: &super::super::offers::ControlLiveTicketExportInput<'_>,
+) -> crate::failures::Result<super::super::entitlements::ControlLiveTicket> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::storage::validate_state_root(input.state_root)?;
-    super::storage::validate_node_id(input.topic)?;
-    super::storage::ensure_state_layout(&state_root)?;
-    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
+    super::super::storage::validate_state_root(input.state_root)?;
+    super::super::storage::validate_node_id(input.topic)?;
+    super::super::storage::ensure_state_layout(&state_root)?;
+    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
         &state_root,
-        &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
     )?)?;
     let address_refs = Vec::new();
-    let value = control_live_ticket_value(&super::offers::ControlLiveTicketInput {
+    let value = control_live_ticket_value(&super::super::offers::ControlLiveTicketInput {
         node_id: &identity.node_id,
         identity_ref: &identity.identity_ref,
         logical_endpoint_id: &identity.endpoint_id,
-        live_endpoint_id: &super::endpoints::stable_live_endpoint_id(&identity),
+        live_endpoint_id: &super::super::endpoints::stable_live_endpoint_id(&identity),
         topic: input.topic,
         address_refs: &address_refs,
         policy_refs: input.policy_refs,
         evidence_refs: input.evidence_refs,
     })?;
     let ticket = parse_control_live_ticket(&value)?;
-    super::storage::import_artifact(&state_root, &value)?;
+    super::super::storage::import_artifact(&state_root, &value)?;
     Ok(ticket)
 }

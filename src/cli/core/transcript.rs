@@ -1,8 +1,5 @@
-#[path = "transcript/command.rs"]
 pub(crate) mod command;
-#[path = "transcript/io.rs"]
 mod io;
-#[path = "transcript/ops.rs"]
 mod ops;
 
 pub(crate) type Command = command::Top;

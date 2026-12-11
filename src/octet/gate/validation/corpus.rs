@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_status(
+pub(in super::super) fn parse_status(
     status_file: Option<&GateFile>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -49,7 +49,7 @@ pub(super) fn parse_status(
     }
 }
 
-pub(super) fn parse_summary_lints(
+pub(in super::super) fn parse_summary_lints(
     summary: Option<&GateFile>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -89,7 +89,7 @@ pub(super) fn parse_summary_lints(
     lints
 }
 
-pub(super) fn validate_object_corpus(
+pub(in super::super) fn validate_object_corpus(
     object_corpus: Option<&GateFile>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -162,7 +162,7 @@ pub(super) fn validate_object_corpus(
 }
 
 /// `source_closure_ref` binds the gated workspace bytes of every covered source path.
-pub(super) fn octet_fingerprint_evidence_value(
+pub(in super::super) fn octet_fingerprint_evidence_value(
     object_corpus: &GateFile,
     receipt: &ObjectCorpusReceipt,
     source_closure_ref: &str,
@@ -198,7 +198,7 @@ pub(super) fn octet_fingerprint_evidence_value(
     ]))
 }
 
-pub(super) fn object_corpus_coverage_paths(receipt: &ObjectCorpusReceipt) -> Option<Vec<String>> {
+pub(in super::super) fn object_corpus_coverage_paths(receipt: &ObjectCorpusReceipt) -> Option<Vec<String>> {
     let mut paths = receipt.source_paths.clone()?;
     if let Some(command) = receipt.replay.as_ref().and_then(|replay| replay.command.as_deref()) {
         for token in command.split_whitespace().filter(|token| token.ends_with(RUST_SOURCE_EXTENSION)) {
@@ -210,11 +210,11 @@ pub(super) fn object_corpus_coverage_paths(receipt: &ObjectCorpusReceipt) -> Opt
     Some(paths)
 }
 
-pub(super) fn is_b3_ref(value: &str) -> bool {
+pub(in super::super) fn is_b3_ref(value: &str) -> bool {
     is_prefixed_blake3_hex_ref(value, B3_REF_PREFIX)
 }
 
-pub(super) fn validate_command(
+pub(in super::super) fn validate_command(
     command: Option<&GateFile>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -233,7 +233,7 @@ pub(super) fn validate_command(
     has_canonical_command_shape
 }
 
-pub(super) fn validate_metadata_binding(
+pub(in super::super) fn validate_metadata_binding(
     command: Option<&GateFile>,
     status: Option<&StatusArtifact>,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
@@ -281,7 +281,7 @@ pub(super) fn validate_metadata_binding(
     is_status_config_current && is_status_profile_current
 }
 
-pub(super) fn expected_metadata_for_command(
+pub(in super::super) fn expected_metadata_for_command(
     command: &str,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
 ) -> std::result::Result<ExpectedMetadata, String> {

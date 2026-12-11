@@ -1,27 +1,27 @@
 //! Current-run bindings and observations.
 
-pub(super) const CURRENT_RUN_FILE: &str = "control/current-run.preserves";
+pub(in super::super) const CURRENT_RUN_FILE: &str = "control/current-run.preserves";
 
-pub(super) const CURRENT_RUN_SHUTDOWN_FILE: &str = "control/current-run-shutdown.preserves";
+pub(in super::super) const CURRENT_RUN_SHUTDOWN_FILE: &str = "control/current-run-shutdown.preserves";
 
 /// Terminal observation of a run recovered by an unclean-run classification instead of a shutdown.
-pub(super) const CURRENT_RUN_CLASSIFICATION_FILE: &str = "control/current-run-classification.preserves";
+pub(in super::super) const CURRENT_RUN_CLASSIFICATION_FILE: &str = "control/current-run-classification.preserves";
 
 #[derive(Debug)]
-pub(super) struct ObservedControlDispatch {
-    pub(super) dispatch: super::outcomes::ControlDispatch,
-    pub(super) is_duplicate: bool,
+pub(in super::super) struct ObservedControlDispatch {
+    pub(in super::super) dispatch: super::super::outcomes::ControlDispatch,
+    pub(in super::super) is_duplicate: bool,
 }
 
-pub(super) struct NodeRunObservations {
+pub(in super::super) struct NodeRunObservations {
     binding: crate::kernel::NodeRunBinding,
     active_run_ref: Option<String>,
-    pub(super) shutdown_observation: Option<crate::kernel::NodeRunShutdownObservation>,
-    pub(super) shutdown_receipt: Option<crate::kernel::NodeShutdownReceipt>,
+    pub(in super::super) shutdown_observation: Option<crate::kernel::NodeRunShutdownObservation>,
+    pub(in super::super) shutdown_receipt: Option<crate::kernel::NodeShutdownReceipt>,
 }
 
 impl NodeRunObservations {
-    pub(super) fn classify(
+    pub(in super::super) fn classify(
         &self,
         operation: &str,
         control_receipt: Option<&crate::kernel::ControlReceipt>,
@@ -39,7 +39,7 @@ impl NodeRunObservations {
         })
     }
 
-    pub(super) fn run_ref(&self) -> &str {
+    pub(in super::super) fn run_ref(&self) -> &str {
         &self.binding.run_ref
     }
 }
@@ -48,29 +48,30 @@ fn read_optional_node_artifact(
     root: &crate::node_state::DirectoryRoot,
     name: &str,
 ) -> crate::failures::Result<Option<preserves::IOValue>> {
-    let path = super::storage::fixed_node_path(name)?;
+    let path = super::super::storage::fixed_node_path(name)?;
     if root.try_exists(&path)? {
-        Ok(Some(super::storage::read_preserves(root, &path)?))
+        Ok(Some(super::super::storage::read_preserves(root, &path)?))
     } else {
         Ok(None)
     }
 }
 
 // r[impl molten.audit_f14.current_binding]
-pub(super) fn current_node_run_binding(
+pub(in super::super) fn current_node_run_binding(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<crate::kernel::NodeRunBinding> {
-    let value = super::storage::read_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_FILE)?)?;
+    let value =
+        super::super::storage::read_preserves(root, &super::super::storage::fixed_node_path(CURRENT_RUN_FILE)?)?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
-    super::guards::validate_member_ref(
+    super::super::guards::validate_member_ref(
         &binding.state_root_ref,
-        &super::storage::state_root_profile_ref(root)?,
+        &super::super::storage::state_root_profile_ref(root)?,
         "node run state root",
     )?;
     Ok(binding)
 }
 
-pub(super) fn begin_node_run_binding(
+pub(in super::super) fn begin_node_run_binding(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<crate::kernel::NodeRunBinding> {
@@ -78,9 +79,13 @@ pub(super) fn begin_node_run_binding(
         .as_ref()
         .map(crate::kernel::parse_node_run_binding)
         .transpose()?;
-    let state_root_ref = super::storage::state_root_profile_ref(root)?;
+    let state_root_ref = super::super::storage::state_root_profile_ref(root)?;
     if let Some(previous) = &previous {
-        super::guards::validate_member_ref(&previous.state_root_ref, &state_root_ref, "previous node run state root")?;
+        super::super::guards::validate_member_ref(
+            &previous.state_root_ref,
+            &state_root_ref,
+            "previous node run state root",
+        )?;
     }
     let value = crate::kernel::node_run_binding_value(&crate::kernel::NodeRunBindingValueInput {
         state_root_ref: &state_root_ref,
@@ -88,10 +93,10 @@ pub(super) fn begin_node_run_binding(
         previous_run_ref: previous.as_ref().map(|binding| binding.run_ref.as_str()),
     })?;
     let binding = crate::kernel::parse_node_run_binding(&value)?;
-    super::storage::publish_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_FILE)?, &value)?;
-    super::storage::import_artifact(root, &value)?;
+    super::super::storage::publish_preserves(root, &super::super::storage::fixed_node_path(CURRENT_RUN_FILE)?, &value)?;
+    super::super::storage::import_artifact(root, &value)?;
     for terminal in [CURRENT_RUN_SHUTDOWN_FILE, CURRENT_RUN_CLASSIFICATION_FILE] {
-        let terminal_path = super::storage::fixed_node_path(terminal)?;
+        let terminal_path = super::super::storage::fixed_node_path(terminal)?;
         if root.try_exists(&terminal_path)? {
             root.remove_regular_file(&terminal_path)?;
         }
@@ -99,37 +104,41 @@ pub(super) fn begin_node_run_binding(
     Ok(binding)
 }
 
-pub(super) fn active_lock_run_ref(
+pub(in super::super) fn active_lock_run_ref(
     value: &preserves::IOValue,
     binding: &crate::kernel::NodeRunBinding,
 ) -> crate::failures::Result<String> {
     let fields = value
         .collect_simple_record("node-control-lock-v2", Some(7))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-lock-v2 ...>"))?;
-    super::guards::require_schema(&fields[0], crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2, "node control lock")?;
-    super::guards::validate_member_ref(
-        &super::fields::record_string(&fields[1], "state-root")?,
+    super::super::guards::require_schema(&fields[0], crate::codec::NODE_CONTROL_LOCK_SCHEMA_V2, "node control lock")?;
+    super::super::guards::validate_member_ref(
+        &super::super::fields::record_string(&fields[1], "state-root")?,
         &binding.state_root_ref,
         "node lock state root",
     )?;
-    super::guards::validate_member_ref(
-        &super::fields::record_string(&fields[2], "startup")?,
+    super::super::guards::validate_member_ref(
+        &super::super::fields::record_string(&fields[2], "startup")?,
         &binding.startup_receipt_ref,
         "node lock startup",
     )?;
-    let run_ref = super::fields::record_string(&fields[6], "run")?;
-    super::guards::validate_ingress_ref(&run_ref, "node lock run ref")?;
+    let run_ref = super::super::fields::record_string(&fields[6], "run")?;
+    super::super::guards::validate_ingress_ref(&run_ref, "node lock run ref")?;
     Ok(run_ref)
 }
 
 // r[impl molten.audit_f14.preserve_state]
-pub(super) fn read_node_run_observations(
+pub(in super::super) fn read_node_run_observations(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<NodeRunObservations> {
     let binding = current_node_run_binding(root)?;
-    super::guards::validate_member_ref(&binding.startup_receipt_ref, startup_receipt_ref, "current node run startup")?;
-    let active_run_ref = read_optional_node_artifact(root, super::settings::CONTROL_LOCK_FILE)?
+    super::super::guards::validate_member_ref(
+        &binding.startup_receipt_ref,
+        startup_receipt_ref,
+        "current node run startup",
+    )?;
+    let active_run_ref = read_optional_node_artifact(root, super::super::settings::CONTROL_LOCK_FILE)?
         .as_ref()
         .map(|value| active_lock_run_ref(value, &binding))
         .transpose()?;
@@ -137,7 +146,7 @@ pub(super) fn read_node_run_observations(
         .as_ref()
         .map(crate::kernel::parse_node_run_shutdown_observation)
         .transpose()?;
-    let shutdown_receipt = read_optional_node_artifact(root, super::settings::SHUTDOWN_FILE)?
+    let shutdown_receipt = read_optional_node_artifact(root, super::super::settings::SHUTDOWN_FILE)?
         .as_ref()
         .map(crate::kernel::parse_node_shutdown_receipt)
         .transpose()?;
@@ -149,7 +158,7 @@ pub(super) fn read_node_run_observations(
     })
 }
 
-pub(super) fn completed_node_run_is_stopped(
+pub(in super::super) fn completed_node_run_is_stopped(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<bool> {
@@ -161,32 +170,36 @@ pub(super) fn completed_node_run_is_stopped(
     )
 }
 
-pub(super) fn write_node_run_shutdown_observation(
+pub(in super::super) fn write_node_run_shutdown_observation(
     root: &crate::node_state::DirectoryRoot,
     input: &crate::kernel::NodeRunShutdownObservationValueInput<'_>,
 ) -> crate::failures::Result<()> {
     let value = crate::kernel::node_run_shutdown_observation_value(input)?;
-    super::storage::publish_preserves(root, &super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?, &value)?;
-    super::storage::import_artifact(root, &value)?;
+    super::super::storage::publish_preserves(
+        root,
+        &super::super::storage::fixed_node_path(CURRENT_RUN_SHUTDOWN_FILE)?,
+        &value,
+    )?;
+    super::super::storage::import_artifact(root, &value)?;
     Ok(())
 }
 
 /// Records a receipted unclean-run classification as the interrupted run's terminal observation.
 // r[impl molten.node.unclean_run_classification]
-pub(super) fn write_node_run_classification_observation(
+pub(in super::super) fn write_node_run_classification_observation(
     root: &crate::node_state::DirectoryRoot,
     classification_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    super::storage::publish_preserves(
+    super::super::storage::publish_preserves(
         root,
-        &super::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
+        &super::super::storage::fixed_node_path(CURRENT_RUN_CLASSIFICATION_FILE)?,
         classification_value,
     )?;
-    super::storage::import_artifact(root, classification_value)?;
+    super::super::storage::import_artifact(root, classification_value)?;
     Ok(())
 }
 
-pub(super) fn admit_current_run_shutdown_observations(
+pub(in super::super) fn admit_current_run_shutdown_observations(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
 ) -> crate::failures::Result<crate::kernel::NodeRunBinding> {
@@ -202,9 +215,9 @@ pub(super) fn admit_current_run_shutdown_observations(
     Ok(observations.binding)
 }
 
-pub(super) fn note_service_shutdown_observation(
-    input: &super::serving::ServiceTickInput<'_>,
-    run: &mut super::serving::ServiceRunParts,
+pub(in super::super) fn note_service_shutdown_observation(
+    input: &super::super::serving::ServiceTickInput<'_>,
+    run: &mut super::super::serving::ServiceRunParts,
 ) {
     match completed_node_run_is_stopped(input.state_root, input.startup_receipt_ref) {
         Ok(true) => run.has_stopped = true,
@@ -215,7 +228,7 @@ pub(super) fn note_service_shutdown_observation(
     }
 }
 
-pub(super) fn completed_node_run_control(
+pub(in super::super) fn completed_node_run_control(
     root: &crate::node_state::DirectoryRoot,
     observations: &NodeRunObservations,
 ) -> crate::failures::Result<Option<crate::kernel::ControlReceipt>> {
@@ -227,25 +240,30 @@ pub(super) fn completed_node_run_control(
     crate::kernel::parse_control_receipt(&value).map(Some)
 }
 
-pub(super) fn write_control_loop_heartbeat(
+pub(in super::super) fn write_control_loop_heartbeat(
     root: &crate::node_state::DirectoryRoot,
     startup_receipt_ref: &str,
     lock_ref: &str,
 ) -> crate::failures::Result<(String, preserves::IOValue)> {
-    let value = super::operations::heartbeat_receipt_value(&super::operations::HeartbeatReceiptValueInput {
-        startup_receipt_ref,
-        lock_ref,
-        loop_sequence: 0,
-        processed_count: 0,
-        diagnostics: &[],
-    })?;
+    let value =
+        super::super::operations::heartbeat_receipt_value(&super::super::operations::HeartbeatReceiptValueInput {
+            startup_receipt_ref,
+            lock_ref,
+            loop_sequence: 0,
+            processed_count: 0,
+            diagnostics: &[],
+        })?;
     let reference = crate::codec::canonical_hash(&value)?;
-    super::storage::write_preserves(root, &super::paths::control_heartbeat_receipt_path(&reference)?, &value)?;
-    super::storage::import_artifact(root, &value)?;
+    super::super::storage::write_preserves(
+        root,
+        &super::super::paths::control_heartbeat_receipt_path(&reference)?,
+        &value,
+    )?;
+    super::super::storage::import_artifact(root, &value)?;
     Ok((reference, value))
 }
 
-pub(super) fn classify_control_dispatch_run(
+pub(in super::super) fn classify_control_dispatch_run(
     root: &crate::node_state::DirectoryRoot,
     binding: &crate::kernel::NodeRunBinding,
     observed: &ObservedControlDispatch,
@@ -256,6 +274,10 @@ pub(super) fn classify_control_dispatch_run(
         return Ok(crate::kernel::NodeRunLifecycle::Active);
     }
     let observations = read_node_run_observations(root, &binding.startup_receipt_ref)?;
-    super::guards::validate_member_ref(&observations.binding.run_ref, &binding.run_ref, "control loop current run")?;
+    super::super::guards::validate_member_ref(
+        &observations.binding.run_ref,
+        &binding.run_ref,
+        "control loop current run",
+    )?;
     Ok(observations.classify(&dispatched.operation, Some(&control), observed.is_duplicate).lifecycle)
 }

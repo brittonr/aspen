@@ -1,11 +1,11 @@
-use super::*;
+use super::super::*;
 
 const STATE_KEY: &[u8] = b"collaboration/current";
 
 /// Uses the existing capability-rooted, admitted Redb durability adapter. No
 /// ambient path, second database implementation, or visibility-only write.
 pub struct Database {
-    adapter: super::storage::Backend,
+    adapter: super::super::storage::Backend,
     domain: crate::fabric_durability::AtomicityDomain,
 }
 
@@ -14,7 +14,7 @@ impl Database {
         adapter: crate::fabric_durability::RedbDurableStateAdapter,
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
-        Self::from_storage(super::storage::Backend::Live(Box::new(adapter)), domain)
+        Self::from_storage(super::super::storage::Backend::Live(Box::new(adapter)), domain)
     }
 
     pub fn simulated(
@@ -22,7 +22,7 @@ impl Database {
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
         Self::from_storage(
-            super::storage::Backend::Simulation {
+            super::super::storage::Backend::Simulation {
                 adapter: Box::new(adapter),
                 next_fault: None,
                 is_uncertain: false,
@@ -32,7 +32,7 @@ impl Database {
     }
 
     fn from_storage(
-        adapter: super::storage::Backend,
+        adapter: super::super::storage::Backend,
         domain: crate::fabric_durability::AtomicityDomain,
     ) -> crate::failures::Result<Self> {
         let descriptor = &adapter.state().descriptor;

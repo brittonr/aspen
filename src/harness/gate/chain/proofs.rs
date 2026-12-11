@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn pass_predicates(link: &PassLink) -> Result<PassPredicates> {
+pub(in super::super) fn pass_predicates(link: &PassLink) -> Result<PassPredicates> {
     let genesis_checks = vec![
         crate::lineage::ChainCheck::pass("trellis-bounded-predicate"),
         crate::lineage::ChainCheck::pass("predicate-decision-binding"),
@@ -66,7 +66,7 @@ pub(super) fn pass_predicates(link: &PassLink) -> Result<PassPredicates> {
     })
 }
 
-pub(super) fn pass_predicate_refs(values: &[IoValue]) -> Result<(Vec<String>, String)> {
+pub(in super::super) fn pass_predicate_refs(values: &[IoValue]) -> Result<(Vec<String>, String)> {
     let mut refs = Vec::with_capacity(values.len());
     let mut range_ref = None;
     for value in values {
@@ -84,7 +84,7 @@ pub(super) fn pass_predicate_refs(values: &[IoValue]) -> Result<(Vec<String>, St
     ))
 }
 
-pub(super) fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) -> Result<IoValue> {
+pub(in super::super) fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) -> Result<IoValue> {
     let diagnostics = Vec::new();
     let receipt = crate::lineage::ChainVerifyReceiptValueInput {
         decision: "pass",
@@ -103,7 +103,11 @@ pub(super) fn pass_verify_value(link: &PassLink, predicates: &PassPredicates) ->
     })
 }
 
-pub(super) fn pass_artifacts(link: &PassLink, predicates: &PassPredicates, suite_ref: &str) -> Result<PassArtifacts> {
+pub(in super::super) fn pass_artifacts(
+    link: &PassLink,
+    predicates: &PassPredicates,
+    suite_ref: &str,
+) -> Result<PassArtifacts> {
     let policy_refs = vec![suite_ref.to_string()];
     let anchor_value = crate::lineage::chain_anchor_value(&link.chain, &link.link_ref, &policy_refs, &link.producer)?;
     let anchor_ref = canonical_hash(&anchor_value)?;
@@ -136,7 +140,7 @@ pub(super) fn pass_artifacts(link: &PassLink, predicates: &PassPredicates, suite
     })
 }
 
-pub(super) fn chain_evidence_value(evidence: &ChainEvidence) -> IoValue {
+pub(in super::super) fn chain_evidence_value(evidence: &ChainEvidence) -> IoValue {
     record("chain-evidence", vec![
         record("profile", vec![string("local-pass-evidence-chain")]),
         record("link", vec![evidence.link_value.clone()]),
@@ -158,20 +162,20 @@ pub(super) fn chain_evidence_value(evidence: &ChainEvidence) -> IoValue {
     ])
 }
 
-pub(super) struct EvidenceParts {
-    pub(super) link_value: IoValue,
-    pub(super) anchor_value: IoValue,
-    pub(super) verify_receipt_value: IoValue,
-    pub(super) checkpoint_value: IoValue,
-    pub(super) predicate_values: Vec<IoValue>,
+pub(in super::super) struct EvidenceParts {
+    pub(in super::super) link_value: IoValue,
+    pub(in super::super) anchor_value: IoValue,
+    pub(in super::super) verify_receipt_value: IoValue,
+    pub(in super::super) checkpoint_value: IoValue,
+    pub(in super::super) predicate_values: Vec<IoValue>,
 }
 
-pub(super) struct ParsedPredicates {
-    pub(super) receipts: Vec<crate::lineage::ChainPredicateReceipt>,
-    pub(super) refs: Vec<String>,
+pub(in super::super) struct ParsedPredicates {
+    pub(in super::super) receipts: Vec<crate::lineage::ChainPredicateReceipt>,
+    pub(in super::super) refs: Vec<String>,
 }
 
-pub(super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<ChainEvidence> {
+pub(in super::super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<ChainEvidence> {
     let parts = evidence_parts(value)?;
     let link = crate::lineage::parse_chain_link(&parts.link_value)?;
     let link_ref = link.link_ref.clone();
@@ -212,7 +216,7 @@ pub(super) fn parse_chain_evidence(value: &Value<IoValue>) -> Result<ChainEviden
     })
 }
 
-pub(super) fn evidence_parts(value: &Value<IoValue>) -> Result<EvidenceParts> {
+pub(in super::super) fn evidence_parts(value: &Value<IoValue>) -> Result<EvidenceParts> {
     let value = value_to_iovalue(value);
     let evidence = simple_record(&value, "chain-evidence", 7)?;
     let profile = required_record_string(&evidence[0], "profile", "chain evidence profile")?;
@@ -233,7 +237,7 @@ pub(super) fn evidence_parts(value: &Value<IoValue>) -> Result<EvidenceParts> {
     })
 }
 
-pub(super) fn parsed_predicates(values: &[IoValue]) -> Result<ParsedPredicates> {
+pub(in super::super) fn parsed_predicates(values: &[IoValue]) -> Result<ParsedPredicates> {
     let mut receipts = Vec::with_capacity(values.len());
     let mut refs = Vec::with_capacity(values.len());
     for value in values {
@@ -244,7 +248,7 @@ pub(super) fn parsed_predicates(values: &[IoValue]) -> Result<ParsedPredicates> 
     Ok(ParsedPredicates { receipts, refs })
 }
 
-pub(super) fn require_predicates(
+pub(in super::super) fn require_predicates(
     predicates: &ParsedPredicates,
     range_ref: &str,
     link_ref: &str,

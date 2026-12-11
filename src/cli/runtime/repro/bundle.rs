@@ -1,4 +1,3 @@
-#[path = "bundle/unpack.rs"]
 mod unpack;
 
 pub(crate) fn export_report(

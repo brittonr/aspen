@@ -1,15 +1,15 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct GcStepInput<'a> {
-    pub(super) root: &'a Path,
-    pub(super) bundle_dir: &'a Path,
-    pub(super) ledger_root: &'a Path,
-    pub(super) registry_root: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct GcStepInput<'a> {
+    pub(in super::super) root: &'a Path,
+    pub(in super::super) bundle_dir: &'a Path,
+    pub(in super::super) ledger_root: &'a Path,
+    pub(in super::super) registry_root: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_gc_steps(input: GcStepInput<'_>) -> Result<GcRun> {
+pub(in super::super) fn record_gc_steps(input: GcStepInput<'_>) -> Result<GcRun> {
     let GcStepInput {
         root,
         bundle_dir,
@@ -29,7 +29,7 @@ pub(super) fn record_gc_steps(input: GcStepInput<'_>) -> Result<GcRun> {
     Ok(retention_gc)
 }
 
-pub(super) fn record_gc_plan_steps(
+pub(in super::super) fn record_gc_plan_steps(
     checkpoints: &mut StepCheckpointBuffers,
     state_root_ref: &str,
     retention_gc: &GcRun,
@@ -72,7 +72,7 @@ pub(super) fn record_gc_plan_steps(
     })
 }
 
-pub(super) fn record_gc_review_steps(
+pub(in super::super) fn record_gc_review_steps(
     checkpoints: &mut StepCheckpointBuffers,
     state_root_ref: &str,
     retention_gc: &GcRun,
@@ -119,66 +119,66 @@ pub(super) fn record_gc_review_steps(
     })
 }
 
-pub(super) struct FinishInput<'a> {
-    pub(super) ledger_root: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
-    pub(super) installed: &'a crate::objects::ArtifactInstall,
-    pub(super) job: &'a JobRun,
-    pub(super) retention_gc: &'a GcRun,
-    pub(super) step_checkpoints: StepCheckpointBuffers,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) gate_receipt_refs: Vec<String>,
-    pub(super) repro_bundle_refs: Vec<String>,
-    pub(super) harness_gate_refs: Vec<String>,
-    pub(super) catalog_query_refs: Vec<String>,
-    pub(super) repro_verify_refs: Vec<String>,
-    pub(super) replay_index_refs: Vec<String>,
+pub(in super::super) struct FinishInput<'a> {
+    pub(in super::super) ledger_root: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) startup_ref: &'a str,
+    pub(in super::super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(in super::super) installed: &'a crate::objects::ArtifactInstall,
+    pub(in super::super) job: &'a JobRun,
+    pub(in super::super) retention_gc: &'a GcRun,
+    pub(in super::super) step_checkpoints: StepCheckpointBuffers,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) gate_receipt_refs: Vec<String>,
+    pub(in super::super) repro_bundle_refs: Vec<String>,
+    pub(in super::super) harness_gate_refs: Vec<String>,
+    pub(in super::super) catalog_query_refs: Vec<String>,
+    pub(in super::super) repro_verify_refs: Vec<String>,
+    pub(in super::super) replay_index_refs: Vec<String>,
 }
 
-pub(super) struct ReplayShutdownInput<'a> {
-    pub(super) state_root_ref: &'a str,
-    pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
-    pub(super) installed: &'a crate::objects::ArtifactInstall,
-    pub(super) job: &'a JobRun,
-    pub(super) step_checkpoints: StepCheckpointBuffers,
-    pub(super) replay_index_refs: Vec<String>,
+pub(in super::super) struct ReplayShutdownInput<'a> {
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) startup_ref: &'a str,
+    pub(in super::super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(in super::super) installed: &'a crate::objects::ArtifactInstall,
+    pub(in super::super) job: &'a JobRun,
+    pub(in super::super) step_checkpoints: StepCheckpointBuffers,
+    pub(in super::super) replay_index_refs: Vec<String>,
 }
 
-pub(super) struct ReplayShutdown {
-    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
-    pub(super) shutdown_ref: String,
-    pub(super) health_ref: String,
-    pub(super) step_checkpoints: StepCheckpointBuffers,
-    pub(super) replay_index_refs: Vec<String>,
+pub(in super::super) struct ReplayShutdown {
+    pub(in super::super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(in super::super) replay_index: crate::playback::ReplayIndexReceipt,
+    pub(in super::super) shutdown_ref: String,
+    pub(in super::super) health_ref: String,
+    pub(in super::super) step_checkpoints: StepCheckpointBuffers,
+    pub(in super::super) replay_index_refs: Vec<String>,
 }
 
-pub(super) struct ReplayStep {
-    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
-    pub(super) replay_index_refs: Vec<String>,
+pub(in super::super) struct ReplayStep {
+    pub(in super::super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(in super::super) replay_index: crate::playback::ReplayIndexReceipt,
+    pub(in super::super) replay_index_refs: Vec<String>,
 }
 
-pub(super) struct ShutdownStepInput<'a> {
-    pub(super) state_root_ref: &'a str,
-    pub(super) startup_ref: &'a str,
-    pub(super) node_started: &'a crate::kernel::NodeRuntimeStart,
-    pub(super) installed: &'a crate::objects::ArtifactInstall,
-    pub(super) job: &'a JobRun,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct ShutdownStepInput<'a> {
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) startup_ref: &'a str,
+    pub(in super::super) node_started: &'a crate::kernel::NodeRuntimeStart,
+    pub(in super::super) installed: &'a crate::objects::ArtifactInstall,
+    pub(in super::super) job: &'a JobRun,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) struct ShutdownStep {
-    pub(super) shutdown_ref: String,
-    pub(super) health_ref: String,
+pub(in super::super) struct ShutdownStep {
+    pub(in super::super) shutdown_ref: String,
+    pub(in super::super) health_ref: String,
 }
 
-pub(super) fn record_replay_shutdown(input: ReplayShutdownInput<'_>) -> Result<ReplayShutdown> {
+pub(in super::super) fn record_replay_shutdown(input: ReplayShutdownInput<'_>) -> Result<ReplayShutdown> {
     let ReplayShutdownInput {
         state_root_ref,
         startup_ref,
@@ -207,7 +207,7 @@ pub(super) fn record_replay_shutdown(input: ReplayShutdownInput<'_>) -> Result<R
     })
 }
 
-pub(super) fn record_replay_step(
+pub(in super::super) fn record_replay_step(
     state_root_ref: &str,
     checkpoints: &mut StepCheckpointBuffers,
     mut replay_index_refs: Vec<String>,
@@ -241,7 +241,7 @@ pub(super) fn record_replay_step(
     })
 }
 
-pub(super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<ShutdownStep> {
+pub(in super::super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<ShutdownStep> {
     let shutdown = crate::kernel::node_shutdown_receipt_value(&crate::kernel::ShutdownReceiptValueInput {
         decision: "pass",
         startup_receipt_ref: input.startup_ref,
@@ -281,14 +281,14 @@ pub(super) fn record_shutdown_step(input: ShutdownStepInput<'_>) -> Result<Shutd
     })
 }
 
-pub(super) struct FinishReportInput<'a> {
-    pub(super) state_root_ref: &'a str,
-    pub(super) shutdown_ref: &'a str,
-    pub(super) health_ref: &'a str,
-    pub(super) checkpoints: &'a StepCheckpointBuffers,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) gate_receipt_refs: &'a [String],
-    pub(super) repro_bundle_refs: &'a [String],
+pub(in super::super) struct FinishReportInput<'a> {
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) shutdown_ref: &'a str,
+    pub(in super::super) health_ref: &'a str,
+    pub(in super::super) checkpoints: &'a StepCheckpointBuffers,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) gate_receipt_refs: &'a [String],
+    pub(in super::super) repro_bundle_refs: &'a [String],
 }

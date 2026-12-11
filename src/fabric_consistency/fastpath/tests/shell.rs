@@ -36,35 +36,16 @@
 mod alpn;
 mod caps;
 mod cluster;
-#[path = "shell/risks/disabled.rs"]
-mod disabled;
-#[path = "shell/supervised/drain.rs"]
-mod drain;
-#[path = "shell/risks/durable.rs"]
-mod durable;
+mod risks;
+mod supervised;
+
+use self::risks::durable;
+use self::supervised::gauges;
+use self::supervised::mesh;
+use self::supervised::rig;
 mod evidence;
-#[path = "shell/supervised/gauges.rs"]
-mod gauges;
 mod harness;
-#[path = "shell/risks/limits.rs"]
-mod limits;
-#[path = "shell/supervised/mesh.rs"]
-mod mesh;
-#[path = "shell/risks/order.rs"]
-mod order;
-#[path = "shell/supervised/profiles.rs"]
-mod profiles;
-#[path = "shell/risks/recovery.rs"]
-mod recovery;
-#[path = "shell/supervised/restart.rs"]
-mod restart;
-#[path = "shell/supervised/rig.rs"]
-mod rig;
-#[path = "shell/supervised/rollback.rs"]
-mod rollback;
 mod solo;
-#[path = "shell/risks/views.rs"]
-mod views;
 mod wire;
 
 type Operation = molten_fastpath_core::quorate::OperationIdentity;

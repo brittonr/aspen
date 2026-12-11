@@ -1,15 +1,6 @@
-#[path = "report/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
-#[path = "report/ops.rs"]
-mod actions;
-#[path = "report/io.rs"]
+mod command;
 mod io;
-mod ops {
-    pub(super) use super::actions::*;
-}
+mod ops;
 
 pub(crate) type ReportCommand = command::Command;
 

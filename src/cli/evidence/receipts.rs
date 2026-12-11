@@ -1,14 +1,8 @@
-#[path = "receipts/command.rs"]
 mod command;
-#[path = "receipts/io.rs"]
 mod io;
-#[path = "receipts/keyring.rs"]
 mod keyring;
-#[path = "receipts/keys.rs"]
 mod keys;
-#[path = "receipts/operator.rs"]
 mod operator;
-#[path = "receipts/signing.rs"]
 mod signing;
 
 pub(crate) type ReceiptsCommand = command::Top;

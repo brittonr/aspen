@@ -16,13 +16,13 @@ pub struct Entry {
 
 /// One campaign's admitted config, ports and effect log.
 pub struct Session<'a> {
-    pub admitted: &'a super::config::Admitted,
-    pub ports: super::ports::Bindings<'a>,
+    pub admitted: &'a super::super::config::Admitted,
+    pub ports: super::super::ports::Bindings<'a>,
     log: std::sync::Mutex<Vec<Entry>>,
 }
 
 impl<'a> Session<'a> {
-    pub fn new(admitted: &'a super::config::Admitted, ports: super::ports::Bindings<'a>) -> Self {
+    pub fn new(admitted: &'a super::super::config::Admitted, ports: super::super::ports::Bindings<'a>) -> Self {
         Self {
             admitted,
             ports,
@@ -30,7 +30,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    pub fn config(&self) -> &super::config::Selection {
+    pub fn config(&self) -> &super::super::config::Selection {
         &self.admitted.config
     }
 
@@ -39,7 +39,11 @@ impl<'a> Session<'a> {
     }
 
     /// Runs `action` on `host` and records it.
-    pub fn run(&self, host: &super::config::Host, action: &super::actions::Action) -> super::ports::Output {
+    pub fn run(
+        &self,
+        host: &super::super::config::Host,
+        action: &super::super::actions::Action,
+    ) -> super::super::ports::Output {
         let at_ns = self.now_ns();
         let output = self.ports.remote.run(self.config(), host, action);
         let entry = Entry {
@@ -52,20 +56,22 @@ impl<'a> Session<'a> {
             },
             command: action.script(self.config(), host),
             exit: output.exit,
-            stdout_b3: super::digest(&output.stdout),
+            stdout_b3: super::super::digest(&output.stdout),
         };
         self.log.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(entry);
         output
     }
 
     /// Runs `action` on every member in config order.
-    pub fn run_all(&self, action: &super::actions::Action) -> Vec<super::ports::Output> {
+    pub fn run_all(&self, action: &super::super::actions::Action) -> Vec<super::super::ports::Output> {
         self.config().hosts.iter().map(|host| self.run(host, action)).collect()
     }
 
     /// Whether no member holds a residual fault table.
     pub fn is_residual_free(&self) -> bool {
-        self.run_all(&super::actions::Action::Residual).iter().all(super::ports::Output::is_success)
+        self.run_all(&super::super::actions::Action::Residual)
+            .iter()
+            .all(super::super::ports::Output::is_success)
     }
 
     /// Polls `condition` every probe interval until it holds or `bound_ms` elapses.

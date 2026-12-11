@@ -239,17 +239,13 @@ pub fn binding_ref(binding: &ApplyBinding) -> Result<String, Issue> {
     crate::codec::canonical_hash(&value).map_err(|_| Issue::CanonicalBinding)
 }
 
-#[path = "wire/checks.rs"]
 mod checks;
 #[cfg(test)]
-#[path = "wire/fixtures.rs"]
 mod fixtures;
 #[cfg(test)]
-#[path = "wire/intaketests.rs"]
 mod intaketests;
 #[cfg(test)]
 #[path = "wiretests.rs"]
 mod tests;
 #[cfg(test)]
-#[path = "wire/validationtests.rs"]
 mod validationtests;

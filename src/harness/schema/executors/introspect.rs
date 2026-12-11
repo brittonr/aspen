@@ -5,11 +5,11 @@ const _: () = assert!(MAX_WASM_IMPORT_EVIDENCE <= 16_384);
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WasmInspection {
     module_kind: String,
-    imports: Vec<super::observed::WasmImportEvidence>,
+    imports: Vec<super::super::observed::WasmImportEvidence>,
 }
 
-pub(super) fn wasm_inspection_receipt_value(
-    config: &super::model::WasmExecutorConfig,
+pub(in super::super) fn wasm_inspection_receipt_value(
+    config: &super::super::model::WasmExecutorConfig,
 ) -> crate::failures::Result<preserves::IOValue> {
     let inspection = inspect_wasm_module(config)?;
     let allowed_hostcalls: &[String] = config.allowed_hostcalls.as_slice();
@@ -28,7 +28,7 @@ pub(super) fn wasm_inspection_receipt_value(
                 .map(|hostcall: &String| crate::codec::string(hostcall.as_str()))
                 .collect::<Vec<_>>(),
         )]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "module-ref-binding",
             "wasmparser-validated",
             "deny-by-default-wasi",
@@ -38,9 +38,9 @@ pub(super) fn wasm_inspection_receipt_value(
     ]))
 }
 
-pub(super) fn validate_wasm_executor_config(
+pub(in super::super) fn validate_wasm_executor_config(
     actor_id: &str,
-    config: &super::model::WasmExecutorConfig,
+    config: &super::super::model::WasmExecutorConfig,
 ) -> crate::failures::Result<()> {
     if config.wit.trim().is_empty() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -55,7 +55,7 @@ pub(super) fn validate_wasm_executor_config(
     validate_wasm_imports(actor_id, &inspection.imports, &config.allowed_hostcalls)
 }
 
-fn inspect_wasm_module(config: &super::model::WasmExecutorConfig) -> crate::failures::Result<WasmInspection> {
+fn inspect_wasm_module(config: &super::super::model::WasmExecutorConfig) -> crate::failures::Result<WasmInspection> {
     let bytes = wasm_module_bytes(config)?;
     wasmparser::Validator::new()
         .validate_all(&bytes)
@@ -77,9 +77,9 @@ fn inspect_wasm_module(config: &super::model::WasmExecutorConfig) -> crate::fail
                     let import = import.map_err(|error| {
                         crate::failures::Failure::invalid_harness(format!("wasm import parse failed: {error}"))
                     })?;
-                    super::tape::push_bounded(
+                    super::super::tape::push_bounded(
                         &mut imports,
-                        super::observed::WasmImportEvidence {
+                        super::super::observed::WasmImportEvidence {
                             module: import.module.to_string(),
                             name: import.name.to_string(),
                             kind: wasm_type_ref_kind(&import.ty).to_string(),
@@ -96,9 +96,9 @@ fn inspect_wasm_module(config: &super::model::WasmExecutorConfig) -> crate::fail
                             "wasm component import parse failed: {error}"
                         ))
                     })?;
-                    super::tape::push_bounded(
+                    super::super::tape::push_bounded(
                         &mut imports,
-                        super::observed::WasmImportEvidence {
+                        super::super::observed::WasmImportEvidence {
                             module: "component".to_string(),
                             name: import.name.0.to_string(),
                             kind: format!("component:{:?}", import.ty.kind()),
@@ -117,9 +117,9 @@ fn inspect_wasm_module(config: &super::model::WasmExecutorConfig) -> crate::fail
     })
 }
 
-pub(super) fn validate_wasm_imports(
+pub(in super::super) fn validate_wasm_imports(
     actor_id: &str,
-    imports: &[super::observed::WasmImportEvidence],
+    imports: &[super::super::observed::WasmImportEvidence],
     allowed_hostcalls: &[String],
 ) -> crate::failures::Result<()> {
     for import in imports {
@@ -159,7 +159,7 @@ fn wasm_type_ref_kind(ty: &wasmparser::TypeRef) -> &'static str {
     }
 }
 
-fn wasm_import_value(import: &super::observed::WasmImportEvidence) -> preserves::IOValue {
+fn wasm_import_value(import: &super::super::observed::WasmImportEvidence) -> preserves::IOValue {
     crate::codec::record("import", vec![
         crate::codec::string(&import.module),
         crate::codec::string(&import.name),
@@ -167,7 +167,7 @@ fn wasm_import_value(import: &super::observed::WasmImportEvidence) -> preserves:
     ])
 }
 
-pub fn wasm_module_ref(config: &super::model::WasmExecutorConfig) -> crate::failures::Result<String> {
+pub fn wasm_module_ref(config: &super::super::model::WasmExecutorConfig) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::record("wasm-module-bytes-v1", vec![crate::codec::string(
         &config.module_hex,
     )]))
@@ -177,15 +177,17 @@ pub fn wasm_executor_export_name(operation: &str) -> String {
     format!("molten_hostcall_{operation}")
 }
 
-pub(super) fn wasm_wit_ref(config: &super::model::WasmExecutorConfig) -> crate::failures::Result<String> {
+pub(in super::super) fn wasm_wit_ref(
+    config: &super::super::model::WasmExecutorConfig,
+) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&crate::codec::string(&config.wit))
 }
 
-pub fn wasm_module_bytes(config: &super::model::WasmExecutorConfig) -> crate::failures::Result<Vec<u8>> {
+pub fn wasm_module_bytes(config: &super::super::model::WasmExecutorConfig) -> crate::failures::Result<Vec<u8>> {
     decode_hex_bytes(&config.module_hex, "Wasm executor module hex")
 }
 
-pub(super) fn normalize_hex(input: &str, field: &str) -> crate::failures::Result<String> {
+pub(in super::super) fn normalize_hex(input: &str, field: &str) -> crate::failures::Result<String> {
     let mut normalized = String::new();
     for character in input.chars() {
         if character.is_ascii_whitespace() || character == '_' {

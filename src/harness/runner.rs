@@ -1,8 +1,5 @@
-#[path = "runner/dispatch.rs"]
 mod dispatch;
-#[path = "runner/driver.rs"]
 mod driver;
-#[path = "runner/ledger.rs"]
 mod ledger;
 
 use self::dispatch::*;

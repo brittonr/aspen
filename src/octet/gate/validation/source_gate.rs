@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 /// Validates receipt content only. The caller must separately authenticate its exact producer
 /// binding. Unlike workspace validation, this does not inspect the startup machine's current
@@ -32,7 +32,7 @@ pub fn validate_octet_candidate_source_gate(
     validate_source_gate_against(input, &capture_workspace_in(candidate_root))
 }
 
-pub(super) fn validate_source_gate_against(
+pub(in super::super) fn validate_source_gate_against(
     input: &OctetSourceGateValidationInput,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
 ) -> Result<OctetSourceGateValidation> {
@@ -88,7 +88,7 @@ pub(super) fn validate_source_gate_against(
     })
 }
 
-pub(super) fn normalized_source_scope(input: &OctetSourceGateValidationInput) -> Result<Vec<String>> {
+pub(in super::super) fn normalized_source_scope(input: &OctetSourceGateValidationInput) -> Result<Vec<String>> {
     if input.source_scope.is_empty() {
         return default_source_scope(&input.consumer);
     }
@@ -98,7 +98,7 @@ pub(super) fn normalized_source_scope(input: &OctetSourceGateValidationInput) ->
     Ok(scope)
 }
 
-pub(super) fn prepare_source_validation(
+pub(in super::super) fn prepare_source_validation(
     input: &OctetSourceGateValidationInput,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
     checks: &mut impl crate::bounded::VecSink<Check>,
@@ -131,7 +131,7 @@ pub(super) fn prepare_source_validation(
     Ok(SourceSetup { source_scope, expected })
 }
 
-pub(super) fn parse_source_receipt(
+pub(in super::super) fn parse_source_receipt(
     value: Option<&IoValue>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -157,7 +157,7 @@ pub(super) fn parse_source_receipt(
     }
 }
 
-pub(super) fn validate_source_receipt(
+pub(in super::super) fn validate_source_receipt(
     input: ReceiptCheckInput<'_>,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -172,7 +172,7 @@ pub(super) fn validate_source_receipt(
     refs
 }
 
-pub(super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> ValidationRefs {
+pub(in super::super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> ValidationRefs {
     ValidationRefs {
         counts: parsed.counts.clone(),
         receipt_ref: Some(parsed.receipt_ref.clone()),
@@ -185,7 +185,7 @@ pub(super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> ValidationRefs {
     }
 }
 
-pub(super) fn check_receipt_basics(
+pub(in super::super) fn check_receipt_basics(
     parsed: &ParsedOctetGateReceipt,
     checks: &mut impl crate::bounded::VecSink<Check>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -244,7 +244,7 @@ pub(super) fn check_receipt_basics(
     }
 }
 
-pub(super) fn check_receipt_freshness(
+pub(in super::super) fn check_receipt_freshness(
     parsed: &ParsedOctetGateReceipt,
     expected: Option<&ExpectedMetadata>,
     source_scope: &[String],
@@ -286,7 +286,7 @@ pub(super) fn check_receipt_freshness(
     }
 }
 
-pub(super) fn push_missing_receipt_checks(checks: &mut impl crate::bounded::VecSink<Check>) {
+pub(in super::super) fn push_missing_receipt_checks(checks: &mut impl crate::bounded::VecSink<Check>) {
     push_check(checks, "gate-receipt-pass", false);
     push_check(checks, "strict-profile-required", false);
     push_check(checks, "required-artifact-refs", false);

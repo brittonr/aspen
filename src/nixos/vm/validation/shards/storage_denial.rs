@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn validate_observed_storage_denial(
+pub(in super::super) fn validate_observed_storage_denial(
     receipt: &ParsedFaultReceipt,
     descriptors: &FaultDescriptors<'_>,
     topology: &ParsedTopology,

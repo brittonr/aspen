@@ -1,5 +1,6 @@
 //! Reads one retained OnixOS live campaign directory and writes the expected and observed inputs of
-//! `molten reliability import`. The conversion is pure; this shell only reads bounded regular files.
+//! `molten reliability import`. The conversion is pure; this shell only reads bounded regular
+//! files.
 
 pub(super) struct Paths {
     pub campaign: std::path::PathBuf,
@@ -113,7 +114,8 @@ fn listed(
     Ok(files)
 }
 
-/// One regular file of at most `limit` bytes, opened without following a symlink or blocking on a FIFO.
+/// One regular file of at most `limit` bytes, opened without following a symlink or blocking on a
+/// FIFO.
 fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failures::Result<Vec<u8>> {
     use std::io::Read;
 
@@ -128,7 +130,9 @@ fn member(directory: &cap_std::fs::Dir, name: &str, limit: u64) -> molten::failu
     let file = directory.open_with(name, &options).map_err(molten::failures::Failure::from)?;
     let metadata = file.metadata().map_err(molten::failures::Failure::from)?;
     if !metadata.is_file() || metadata.len() > limit {
-        return Err(molten::failures::Failure::invalid_harness(format!("campaign {name} is not a bounded regular file")));
+        return Err(molten::failures::Failure::invalid_harness(format!(
+            "campaign {name} is not a bounded regular file"
+        )));
     }
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes).map_err(molten::failures::Failure::from)?;

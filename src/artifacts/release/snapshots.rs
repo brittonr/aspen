@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 /// Computes the dependency closure of `artifact_refs` and requires it to be complete and equal to
 /// the refs.
-pub(super) fn require_exact_closure_refs(
+pub(in super::super) fn require_exact_closure_refs(
     root: &CapabilityArtifactRoot,
     artifact_refs: &[String],
 ) -> Result<Vec<String>> {

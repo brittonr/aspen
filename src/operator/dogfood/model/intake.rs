@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn observed_nix_or_fallback(
+pub(in super::super) fn observed_nix_or_fallback(
     output_path: &Path,
     evidence: &NixDogfoodEvidence,
     diagnostics: &mut impl PushLimited<String>,
@@ -192,12 +192,12 @@ pub fn parse_release_evidence_bundle(value: &IoValue) -> Result<ReleaseEvidenceB
     })
 }
 
-pub(super) struct BundleObservation {
-    pub(super) observed: ObservedReleaseBundleOutput,
-    pub(super) is_output_observed: bool,
+pub(in super::super) struct BundleObservation {
+    pub(in super::super) observed: ObservedReleaseBundleOutput,
+    pub(in super::super) is_output_observed: bool,
 }
 
-pub(super) fn fallback_output(
+pub(in super::super) fn fallback_output(
     output_path: String,
     output_path_ref: String,
     bundle: &ReleaseEvidenceBundle,
@@ -218,7 +218,7 @@ pub(super) fn fallback_output(
     }
 }
 
-pub(super) fn observed_or_fallback(
+pub(in super::super) fn observed_or_fallback(
     output_path: &Path,
     bundle: &ReleaseEvidenceBundle,
     diagnostics: &mut impl PushLimited<String>,
@@ -244,7 +244,7 @@ pub(super) fn observed_or_fallback(
     }
 }
 
-pub(super) fn fallback_nix_output(
+pub(in super::super) fn fallback_nix_output(
     output_path: String,
     output_path_ref: String,
     evidence: &NixDogfoodEvidence,

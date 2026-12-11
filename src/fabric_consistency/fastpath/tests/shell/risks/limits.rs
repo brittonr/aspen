@@ -4,9 +4,9 @@
 //! later view change still recovers and resumes. A started service binds the 65,536-operation
 //! bound (`harness`); these tests bind a small one so the bound is reachable.
 
-use super::solo::A;
-use super::solo::B;
-use super::solo::C;
+use super::super::solo::A;
+use super::super::solo::B;
+use super::super::solo::C;
 
 type Effect = crate::fabric_consistency::fastpath::shell::NodeEffect;
 type Message = crate::fabric_consistency::fastpath::shell::FastPathMessage;
@@ -14,12 +14,12 @@ type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 
 const SMALL_BOUND: usize = 2;
 
-fn request_ref(operation: &super::Operation) -> String {
+fn request_ref(operation: &super::super::Operation) -> String {
     crate::fabric_consistency::fastpath::shell::request_ref(operation).expect("request ref")
 }
 
 /// Accept frames the group fanned out for `operation`.
-fn accept_frames(trio: &super::solo::Trio, operation: &super::Operation) -> usize {
+fn accept_frames(trio: &super::super::solo::Trio, operation: &super::super::Operation) -> usize {
     let is_accept = |effect: &Effect| {
         matches!(effect, Effect::Send(frame)
             if matches!(&frame.message, Message::Accept { operation: sent, .. } if **sent == *operation))
@@ -28,14 +28,16 @@ fn accept_frames(trio: &super::solo::Trio, operation: &super::Operation) -> usiz
 }
 
 /// Base proposals `node` made for `operation`.
-fn proposals_of(trio: &super::solo::Trio, node: &str, operation: &super::Operation) -> usize {
+fn proposals_of(trio: &super::super::solo::Trio, node: &str, operation: &super::super::Operation) -> usize {
     let request_ref = request_ref(operation);
     let is_proposal =
         |effect: &Effect| matches!(effect, Effect::Propose(proposal) if proposal.request_ref == request_ref);
     trio.effects.iter().filter(|(id, effect)| id == node && is_proposal(effect)).count()
 }
 
-fn committed(operation: &super::Operation) -> Vec<molten_fastpath_core::acceleration::tether::ExtensionDelivery> {
+fn committed(
+    operation: &super::super::Operation,
+) -> Vec<molten_fastpath_core::acceleration::tether::ExtensionDelivery> {
     vec![molten_fastpath_core::acceleration::tether::ExtensionDelivery {
         operation: operation.clone(),
         outcome: Outcome::Committed,
@@ -43,10 +45,13 @@ fn committed(operation: &super::Operation) -> Vec<molten_fastpath_core::accelera
 }
 
 /// A resumed group with the small bound and two fast-committed operations on the leader.
-fn at_bound() -> (super::solo::Trio, [super::Operation; 2]) {
-    let mut trio = super::solo::Trio::build(SMALL_BOUND, &[]);
+fn at_bound() -> (super::super::solo::Trio, [super::super::Operation; 2]) {
+    let mut trio = super::super::solo::Trio::build(SMALL_BOUND, &[]);
     trio.elect_and_resume(A);
-    let operations = [super::operation("session-a", 1), super::operation("session-a", 2)];
+    let operations = [
+        super::super::operation("session-a", 1),
+        super::super::operation("session-a", 2),
+    ];
     for (operation, key) in operations.iter().zip(["k1", "k2"]) {
         trio.submit(operation, key);
     }
@@ -74,7 +79,7 @@ fn below_the_tracking_bound_every_submission_takes_the_fast_path() {
 #[test]
 fn past_the_tracking_bound_a_submission_fails_closed_to_the_original_path() {
     let (mut trio, operations) = at_bound();
-    let over = super::operation("session-a", 3);
+    let over = super::super::operation("session-a", 3);
     trio.submit(&over, "k3");
     let leader = trio.node(A);
     assert_eq!(leader.fault(), Some(&crate::fabric_consistency::fastpath::shell::NodeFault::TrackingBound));
@@ -96,7 +101,7 @@ fn past_the_tracking_bound_a_submission_fails_closed_to_the_original_path() {
 #[test]
 fn a_view_change_after_the_bound_still_recovers_and_serves_the_original_path() {
     let (mut trio, _) = at_bound();
-    let over = super::operation("session-a", 3);
+    let over = super::super::operation("session-a", 3);
     trio.submit(&over, "k3");
     trio.append_proposals();
     trio.commit_all();
@@ -105,7 +110,7 @@ fn a_view_change_after_the_bound_still_recovers_and_serves_the_original_path() {
     assert!(trio.node(B).gate().admits_new_view_work(), "recovery resumes the next view");
     let request_ref = request_ref(&over);
     assert_eq!(trio.log.iter().filter(|entry| entry.request_ref == request_ref).count(), 1);
-    let later = super::operation("session-b", 1);
+    let later = super::super::operation("session-b", 1);
     trio.submit(&later, "k4");
     trio.append_proposals();
     trio.commit_all();

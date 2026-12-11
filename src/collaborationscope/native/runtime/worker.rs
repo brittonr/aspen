@@ -66,7 +66,7 @@ async fn handle(runtime: &mut super::Driver, message: super::Message) {
         }
         super::Message::Observe(request, reply) => {
             let result = if runtime.is_uncertain {
-                Err(super::super::denied(super::super::Denial::Uncertain))
+                Err(super::super::super::denied(super::super::super::Denial::Uncertain))
             } else {
                 runtime.observe_scope(request).await
             };

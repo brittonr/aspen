@@ -1,6 +1,4 @@
-#[path = "pump/lifecycle.rs"]
 mod lifecycle;
-#[path = "pump/wire.rs"]
 mod wire;
 
 use tokio::io::AsyncReadExt;

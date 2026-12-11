@@ -96,15 +96,15 @@ pub enum Scenario {
         member: String,
     },
     MembershipProbes {
-        probes: Vec<super::membership::Probe>,
+        probes: Vec<super::super::membership::Probe>,
     },
     ResourceSoak {
-        declared: super::soak::Declared,
+        declared: super::super::soak::Declared,
         /// The member's Redb file whose size is sampled.
         redb: String,
     },
     OperatorRecovery {
-        steps: Vec<super::runbook::Step>,
+        steps: Vec<super::super::runbook::Step>,
     },
 }
 
@@ -130,16 +130,16 @@ impl Admitted {
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn admit(config: Selection) -> Result<Admitted, super::Denial> {
+pub fn admit(config: Selection) -> Result<Admitted, super::super::Denial> {
     admit_identity(&config)?;
     admit_hosts(&config)?;
     let profile = crate::live_reliability::profile::admit(&config.profile)
-        .map_err(|issue| super::Denial::new(format!("profile:{}", issue.as_str())))?;
+        .map_err(|issue| super::super::Denial::new(format!("profile:{}", issue.as_str())))?;
     let profile_endpoints: std::collections::BTreeSet<&str> =
         config.profile.endpoints.iter().map(String::as_str).collect();
     let served: std::collections::BTreeSet<&str> = config.hosts.iter().map(|host| host.endpoint.as_str()).collect();
     if profile_endpoints != served || config.profile.endpoints.len() != config.hosts.len() {
-        return Err(super::Denial::new("profile-endpoints-differ-from-hosts"));
+        return Err(super::super::Denial::new("profile-endpoints-differ-from-hosts"));
     }
     admit_timing(&config.timing)?;
     let admitted = Admitted { config, profile };
@@ -147,35 +147,35 @@ pub fn admit(config: Selection) -> Result<Admitted, super::Denial> {
     Ok(admitted)
 }
 
-fn admit_identity(config: &Selection) -> Result<(), super::Denial> {
+fn admit_identity(config: &Selection) -> Result<(), super::super::Denial> {
     let checks = [
         (config.schema == SCHEMA, "schema"),
-        (config.production_admission == super::DENIAL_MODE, "denial-mode-required"),
-        (super::tokens::is_name(&config.run_id), "run-id"),
-        (super::tokens::is_name(&config.cohort_run_id), "cohort-run-id"),
-        (super::tokens::is_environment(&config.environment), "environment"),
-        (super::tokens::is_revision(&config.aspen_rev), "aspen-rev"),
+        (config.production_admission == super::super::DENIAL_MODE, "denial-mode-required"),
+        (super::super::tokens::is_name(&config.run_id), "run-id"),
+        (super::super::tokens::is_name(&config.cohort_run_id), "cohort-run-id"),
+        (super::super::tokens::is_environment(&config.environment), "environment"),
+        (super::super::tokens::is_revision(&config.aspen_rev), "aspen-rev"),
         (crate::live_reliability::profile::is_ref(&config.source_binding_ref), "source-binding-ref"),
         (crate::live_reliability::profile::is_ref(&config.product_executable), "product-executable"),
-        (super::tokens::is_path(&config.build_ref), "build-ref"),
-        (super::tokens::is_path(&config.molten), "molten-path"),
-        (super::tokens::is_path(&config.client_key), "client-key"),
-        (super::tokens::is_name(&config.checker_id), "checker-id"),
+        (super::super::tokens::is_path(&config.build_ref), "build-ref"),
+        (super::super::tokens::is_path(&config.molten), "molten-path"),
+        (super::super::tokens::is_path(&config.client_key), "client-key"),
+        (super::super::tokens::is_name(&config.checker_id), "checker-id"),
         (config.checker.executable_blake3 == config.checker.checker_ref, "checker-ref"),
         (crate::live_reliability::profile::is_ref(&config.checker.executable_blake3), "checker-digest"),
     ];
     first_failure(&checks)
 }
 
-fn admit_hosts(config: &Selection) -> Result<(), super::Denial> {
+fn admit_hosts(config: &Selection) -> Result<(), super::super::Denial> {
     if !VOTER_COUNTS.contains(&config.hosts.len()) {
-        return Err(super::Denial::new("voter-count"));
+        return Err(super::super::Denial::new("voter-count"));
     }
-    let controller =
-        super::tokens::ipv4(&config.controller_address).ok_or_else(|| super::Denial::new("controller-address"))?;
+    let controller = super::super::tokens::ipv4(&config.controller_address)
+        .ok_or_else(|| super::super::Denial::new("controller-address"))?;
     let ports: std::collections::BTreeSet<u16> = config.peer_ports.iter().copied().collect();
     if ports.is_empty() || ports.len() != config.peer_ports.len() || ports.len() > 8 || ports.contains(&0) {
-        return Err(super::Denial::new("peer-ports"));
+        return Err(super::super::Denial::new("peer-ports"));
     }
     for host in &config.hosts {
         admit_host(host, controller, &ports)?;
@@ -185,12 +185,12 @@ fn admit_hosts(config: &Selection) -> Result<(), super::Denial> {
     };
     let is_distinct = distinct(|h| &h.node) && distinct(|h| &h.ssh) && distinct(|h| &h.peer_address);
     if !is_distinct || !distinct(|h| &h.endpoint) || !distinct(|h| &h.authority_root) {
-        return Err(super::Denial::new("duplicate-host"));
+        return Err(super::super::Denial::new("duplicate-host"));
     }
     let vms: std::collections::BTreeSet<(&str, &str)> =
         config.hosts.iter().map(|host| (host.vm.ssh.as_str(), host.vm.unit.as_str())).collect();
     if vms.len() != config.hosts.len() {
-        return Err(super::Denial::new("duplicate-vm"));
+        return Err(super::super::Denial::new("duplicate-vm"));
     }
     Ok(())
 }
@@ -199,30 +199,31 @@ fn admit_host(
     host: &Host,
     controller: std::net::Ipv4Addr,
     peer_ports: &std::collections::BTreeSet<u16>,
-) -> Result<(), super::Denial> {
-    let address = super::tokens::ipv4(&host.peer_address).ok_or_else(|| super::Denial::new("peer-address"))?;
+) -> Result<(), super::super::Denial> {
+    let address =
+        super::super::tokens::ipv4(&host.peer_address).ok_or_else(|| super::super::Denial::new("peer-address"))?;
     let endpoint: Option<std::net::SocketAddr> = host.endpoint.parse().ok();
     let is_bound = endpoint.is_some_and(|endpoint| {
         endpoint.ip() == std::net::IpAddr::V4(address) && endpoint.port() != 0 && !peer_ports.contains(&endpoint.port())
     });
     let checks = [
-        (super::tokens::is_name(&host.node) && !host.node.contains('/'), "node"),
-        (super::tokens::is_ssh_target(&host.ssh), "ssh-target"),
+        (super::super::tokens::is_name(&host.node) && !host.node.contains('/'), "node"),
+        (super::super::tokens::is_ssh_target(&host.ssh), "ssh-target"),
         (address != controller, "controller-is-member"),
         (is_bound, "endpoint-not-bound-to-peer-address"),
-        (super::tokens::is_unit(&host.unit), "unit"),
-        (super::tokens::is_user(&host.service_user), "service-user"),
-        (super::tokens::is_path(&host.state_root), "state-root"),
-        (super::tokens::is_path(&host.authority_root), "authority-root"),
-        (super::tokens::is_path(&host.readiness_admission), "readiness-admission"),
-        (super::tokens::is_name(&host.vm.host), "vm-host"),
-        (super::tokens::is_ssh_target(&host.vm.ssh) && host.vm.ssh != host.ssh, "vm-host-ssh-target"),
-        (super::tokens::is_unit(&host.vm.unit), "vm-unit"),
+        (super::super::tokens::is_unit(&host.unit), "unit"),
+        (super::super::tokens::is_user(&host.service_user), "service-user"),
+        (super::super::tokens::is_path(&host.state_root), "state-root"),
+        (super::super::tokens::is_path(&host.authority_root), "authority-root"),
+        (super::super::tokens::is_path(&host.readiness_admission), "readiness-admission"),
+        (super::super::tokens::is_name(&host.vm.host), "vm-host"),
+        (super::super::tokens::is_ssh_target(&host.vm.ssh) && host.vm.ssh != host.ssh, "vm-host-ssh-target"),
+        (super::super::tokens::is_unit(&host.vm.unit), "vm-unit"),
     ];
     first_failure(&checks)
 }
 
-fn admit_timing(timing: &Timing) -> Result<(), super::Denial> {
+fn admit_timing(timing: &Timing) -> Result<(), super::super::Denial> {
     let checks = [
         ((1..=MAX_FAULT_DEADLINE_MS).contains(&timing.request_deadline_ms), "request-deadline"),
         ((1..=60_000).contains(&timing.probe_interval_ms), "probe-interval"),
@@ -231,16 +232,16 @@ fn admit_timing(timing: &Timing) -> Result<(), super::Denial> {
     first_failure(&checks)
 }
 
-fn admit_scenario(admitted: &Admitted) -> Result<(), super::Denial> {
+fn admit_scenario(admitted: &Admitted) -> Result<(), super::super::Denial> {
     match &admitted.config.scenario {
         Scenario::Workload { fault } => admit_workload_fault(admitted, fault),
         Scenario::StaleEpochReplay { member } => match admitted.host(member) {
             Some(_) => Ok(()),
-            None => Err(super::Denial::new("replay-member")),
+            None => Err(super::super::Denial::new("replay-member")),
         },
-        Scenario::MembershipProbes { probes } => super::membership::admit(admitted, probes),
+        Scenario::MembershipProbes { probes } => super::super::membership::admit(admitted, probes),
         Scenario::ResourceSoak { declared, redb } => admit_soak(admitted, declared, redb),
-        Scenario::OperatorRecovery { steps } => super::runbook::admit(admitted, steps),
+        Scenario::OperatorRecovery { steps } => super::super::runbook::admit(admitted, steps),
     }
 }
 
@@ -248,30 +249,35 @@ fn admit_scenario(admitted: &Admitted) -> Result<(), super::Denial> {
 fn admit_workload_fault(
     admitted: &Admitted,
     fault: &crate::live_reliability::fault::Profile,
-) -> Result<(), super::Denial> {
-    let denial = |issue: crate::live_reliability::fault::Issue| super::Denial::new(format!("fault:{}", issue.as_str()));
+) -> Result<(), super::super::Denial> {
+    let denial =
+        |issue: crate::live_reliability::fault::Issue| super::super::Denial::new(format!("fault:{}", issue.as_str()));
     crate::live_reliability::fault::admit(fault, &admitted.endpoints()).map_err(denial)?;
     if !fault.fault.is_snapshot_catch_up() {
         return Ok(());
     }
     let plan = crate::live_reliability::generator::generate(&admitted.profile)
-        .map_err(|issue| super::Denial::new(format!("plan:{}", issue.as_str())))?;
+        .map_err(|issue| super::super::Denial::new(format!("plan:{}", issue.as_str())))?;
     crate::live_reliability::fault::admit_plan(&fault.fault, &plan).map_err(denial)
 }
 
-fn admit_soak(admitted: &Admitted, declared: &super::soak::Declared, redb: &str) -> Result<(), super::Denial> {
+fn admit_soak(
+    admitted: &Admitted,
+    declared: &super::super::soak::Declared,
+    redb: &str,
+) -> Result<(), super::super::Denial> {
     let nodes: std::collections::BTreeSet<String> = admitted.config.hosts.iter().map(|h| h.node.clone()).collect();
     let checks = [
         (declared.hosts == nodes, "soak-hosts"),
-        (super::tokens::is_path(redb), "soak-redb-path"),
+        (super::super::tokens::is_path(redb), "soak-redb-path"),
         ((1..=declared.max_gap_ms).contains(&declared.interval_ms), "soak-interval"),
     ];
     first_failure(&checks)
 }
 
-fn first_failure(checks: &[(bool, &str)]) -> Result<(), super::Denial> {
+fn first_failure(checks: &[(bool, &str)]) -> Result<(), super::super::Denial> {
     match checks.iter().find(|(holds, _)| !holds) {
-        Some((_, reason)) => Err(super::Denial::new(*reason)),
+        Some((_, reason)) => Err(super::super::Denial::new(*reason)),
         None => Ok(()),
     }
 }

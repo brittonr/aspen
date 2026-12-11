@@ -1,6 +1,4 @@
-#[path = "ops/io.rs"]
 mod io;
-#[path = "ops/run.rs"]
 mod run;
 
 use self::io::*;

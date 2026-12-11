@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 pub fn check_value(value: &IoValue) -> Result<Check> {
     if value.collect_simple_record("harness-failure-v1", None).is_some() {
-        let failure = super::super::schema::parse_failure(value)?;
+        let failure = super::super::super::schema::parse_failure(value)?;
         return Err(MoltenError::invalid_harness(format!(
             "harness failure artifact {} phase={} kind={} cannot satisfy pass evidence gate",
             failure.failure_ref, failure.phase, failure.kind
@@ -14,9 +14,9 @@ pub fn check_value(value: &IoValue) -> Result<Check> {
     }
 
     if value.collect_simple_record("harness-repro-bundle-v1", None).is_some() {
-        let bundle = super::super::schema::parse_repro_bundle(value)?;
+        let bundle = super::super::super::schema::parse_repro_bundle(value)?;
         return match bundle.kind {
-            super::super::schema::ReproBundleKind::Report => {
+            super::super::super::schema::ReproBundleKind::Report => {
                 if let Some(loss_classification) = bundle.loss_classification.as_deref()
                     && loss_classification != "gate-preserving"
                 {
@@ -36,7 +36,7 @@ pub fn check_value(value: &IoValue) -> Result<Check> {
                 check.redaction_gate_ref = bundle.redaction_gate_ref;
                 Ok(check)
             }
-            super::super::schema::ReproBundleKind::Failure => Err(MoltenError::invalid_harness(format!(
+            super::super::super::schema::ReproBundleKind::Failure => Err(MoltenError::invalid_harness(format!(
                 "failure repro bundle {} wrapping {} cannot satisfy pass evidence gate",
                 bundle.bundle_ref, bundle.artifact_ref
             ))),
@@ -51,7 +51,7 @@ pub fn check_value(value: &IoValue) -> Result<Check> {
 pub fn sealed_repro_bundle_value_with_command(report_value: &IoValue, command: &[String]) -> Result<IoValue> {
     let report_check = check_report(report_value, "report".to_string(), None)?;
     let report_receipt_value = receipt_value(&report_check);
-    super::super::schema::sealed_repro_bundle_value_with_command_and_receipt(
+    super::super::super::schema::sealed_repro_bundle_value_with_command_and_receipt(
         report_value,
         command,
         &report_receipt_value,

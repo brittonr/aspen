@@ -1,12 +1,12 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct FinishReport {
-    pub(super) workflow_value: IoValue,
-    pub(super) report_value: IoValue,
-    pub(super) report: DogfoodReport,
+pub(in super::super) struct FinishReport {
+    pub(in super::super) workflow_value: IoValue,
+    pub(in super::super) report_value: IoValue,
+    pub(in super::super) report: DogfoodReport,
 }
 
-pub(super) fn build_finish_report(input: FinishReportInput<'_>) -> Result<FinishReport> {
+pub(in super::super) fn build_finish_report(input: FinishReportInput<'_>) -> Result<FinishReport> {
     let workflow_value = operator_workflow_value(&OperatorWorkflowInput {
         workflow_id: LOCAL_NODE_WORKFLOW_ID,
         steps: &input.checkpoints.steps,
@@ -36,19 +36,19 @@ pub(super) fn build_finish_report(input: FinishReportInput<'_>) -> Result<Finish
     })
 }
 
-pub(super) struct ReleaseValueInput<'a> {
-    pub(super) report: &'a DogfoodReport,
-    pub(super) report_value: &'a IoValue,
-    pub(super) startup_ref: &'a str,
-    pub(super) shutdown_ref: &'a str,
-    pub(super) harness_gate_refs: &'a [String],
-    pub(super) catalog_query_refs: &'a [String],
-    pub(super) repro_verify_refs: &'a [String],
-    pub(super) replay_index_refs: &'a [String],
-    pub(super) retention_gc: &'a GcRun,
+pub(in super::super) struct ReleaseValueInput<'a> {
+    pub(in super::super) report: &'a DogfoodReport,
+    pub(in super::super) report_value: &'a IoValue,
+    pub(in super::super) startup_ref: &'a str,
+    pub(in super::super) shutdown_ref: &'a str,
+    pub(in super::super) harness_gate_refs: &'a [String],
+    pub(in super::super) catalog_query_refs: &'a [String],
+    pub(in super::super) repro_verify_refs: &'a [String],
+    pub(in super::super) replay_index_refs: &'a [String],
+    pub(in super::super) retention_gc: &'a GcRun,
 }
 
-pub(super) fn build_release_value(input: ReleaseValueInput<'_>) -> Result<Option<IoValue>> {
+pub(in super::super) fn build_release_value(input: ReleaseValueInput<'_>) -> Result<Option<IoValue>> {
     let validation_command_refs = vec![dogfood_ref("cargo-nextest-ci")?];
     let gc_release_refs = vec![
         input.retention_gc.audit_ref.clone(),
@@ -72,15 +72,15 @@ pub(super) fn build_release_value(input: ReleaseValueInput<'_>) -> Result<Option
     }
 }
 
-pub(super) struct FinishReplay {
-    pub(super) replay_verify: crate::playback::ReplayVerifyReceipt,
-    pub(super) replay_index: crate::playback::ReplayIndexReceipt,
-    pub(super) shutdown_ref: String,
-    pub(super) health_ref: String,
+pub(in super::super) struct FinishReplay {
+    pub(in super::super) replay_verify: crate::playback::ReplayVerifyReceipt,
+    pub(in super::super) replay_index: crate::playback::ReplayIndexReceipt,
+    pub(in super::super) shutdown_ref: String,
+    pub(in super::super) health_ref: String,
 }
 
-pub(super) struct FinishState<'a> {
-    pub(super) input: FinishInput<'a>,
+pub(in super::super) struct FinishState<'a> {
+    pub(in super::super) input: FinishInput<'a>,
 }
 
 impl<'a> FinishState<'a> {
@@ -178,7 +178,7 @@ impl<'a> FinishState<'a> {
     }
 }
 
-pub(super) fn finish_run(input: FinishInput<'_>) -> Result<LocalNodeDogfoodRun> {
+pub(in super::super) fn finish_run(input: FinishInput<'_>) -> Result<LocalNodeDogfoodRun> {
     let mut finish = FinishState { input };
     let replay = finish.record_replay()?;
     let finish_report = finish.build_report(&replay)?;
@@ -187,21 +187,21 @@ pub(super) fn finish_run(input: FinishInput<'_>) -> Result<LocalNodeDogfoodRun> 
     finish.complete(replay, finish_report, release_gate_value, import_refs)
 }
 
-pub(super) struct StartStepInput<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct StartStepInput<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) struct StartSteps {
-    pub(super) node_started: crate::kernel::NodeRuntimeStart,
-    pub(super) startup_ref: String,
+pub(in super::super) struct StartSteps {
+    pub(in super::super) node_started: crate::kernel::NodeRuntimeStart,
+    pub(in super::super) startup_ref: String,
 }
 
-pub(super) fn record_start_steps(input: StartStepInput<'_>) -> Result<StartSteps> {
+pub(in super::super) fn record_start_steps(input: StartStepInput<'_>) -> Result<StartSteps> {
     let StartStepInput {
         state_root,
         state_root_ref,
@@ -252,16 +252,16 @@ pub(super) fn record_start_steps(input: StartStepInput<'_>) -> Result<StartSteps
     })
 }
 
-pub(super) struct InstallStepInput<'a> {
-    pub(super) registry_root: &'a Path,
-    pub(super) startup_ref: &'a str,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) state_root_ref: &'a str,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct InstallStepInput<'a> {
+    pub(in super::super) registry_root: &'a Path,
+    pub(in super::super) startup_ref: &'a str,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::objects::ArtifactInstall> {
+pub(in super::super) fn record_install_step(input: InstallStepInput<'_>) -> Result<crate::objects::ArtifactInstall> {
     let InstallStepInput {
         registry_root,
         startup_ref,

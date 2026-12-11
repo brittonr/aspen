@@ -1,12 +1,7 @@
-#[path = "lifecycle/evidence.rs"]
 mod evidence;
-#[path = "lifecycle/hosting.rs"]
 mod hosting;
-#[path = "lifecycle/run.rs"]
 mod run;
-#[path = "lifecycle/status.rs"]
 mod status;
-#[path = "lifecycle/stdio.rs"]
 mod stdio;
 
 use self::evidence::*;

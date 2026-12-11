@@ -1,11 +1,5 @@
-#[path = "command.rs"]
-mod syntax;
-mod command {
-    pub(crate) use super::syntax::*;
-}
-#[path = "io.rs"]
+mod command;
 mod io;
-#[path = "ops.rs"]
 mod ops;
 
 pub(crate) type LedgerCommand = command::Command;

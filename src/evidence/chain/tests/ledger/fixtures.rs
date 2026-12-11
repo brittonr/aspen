@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
+pub(in super::super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
     let wrong_range_subjects = vec![ref_for("wrong-range-subject")];
     let checkpoint_context_refs = scope_context_refs(case.chain).expect("scope context");
     let predicate_checkpoint_checks = vec![ChainCheck::pass("checkpoint-range-coverage")];
@@ -52,7 +52,7 @@ pub(super) fn assert_bad_subjects(case: &MismatchCase<'_>) {
     assert!(tampered_predicate.to_string().contains("subjects"));
 }
 
-pub(super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
+pub(in super::super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
     let wrong_predicate_ref = case
         .verified
         .predicate_receipt_refs
@@ -79,14 +79,19 @@ pub(super) fn assert_wrong_kind(case: &MismatchCase<'_>) {
     assert!(wrong_predicate.to_string().contains("range predicate"));
 }
 
-pub(super) fn sample_genesis(scope: &str, id: &str, epoch: &str, payload_label: &str) -> ChainLink {
+pub(in super::super) fn sample_genesis(scope: &str, id: &str, epoch: &str, payload_label: &str) -> ChainLink {
     let input = sample_genesis_input(scope, id, epoch, payload_label);
     let link = parse_chain_link(&chain_link_value(&input)).expect("parse genesis");
     validate_genesis(&link).expect("validate genesis");
     link
 }
 
-pub(super) fn sample_genesis_input(scope: &str, id: &str, epoch: &str, payload_label: &str) -> ChainLinkInput {
+pub(in super::super) fn sample_genesis_input(
+    scope: &str,
+    id: &str,
+    epoch: &str,
+    payload_label: &str,
+) -> ChainLinkInput {
     ChainLinkInput::genesis(
         ChainScope::new(scope, id, epoch),
         sample_payload(payload_label),
@@ -96,11 +101,11 @@ pub(super) fn sample_genesis_input(scope: &str, id: &str, epoch: &str, payload_l
     )
 }
 
-pub(super) fn sample_payload(label: &str) -> ChainPayload {
+pub(in super::super) fn sample_payload(label: &str) -> ChainPayload {
     ChainPayload::new("gate-receipt", ref_for(label), "molten.harness.gate-receipt.v1")
 }
 
-pub(super) fn deterministic_link_refs(chain: &ChainScope, labels: &[String], salt: u64) -> Vec<String> {
+pub(in super::super) fn deterministic_link_refs(chain: &ChainScope, labels: &[String], salt: u64) -> Vec<String> {
     let mut previous = None;
     let mut refs = Vec::with_capacity(labels.len());
     for (index, label) in labels.iter().enumerate() {
@@ -117,7 +122,7 @@ pub(super) fn deterministic_link_refs(chain: &ChainScope, labels: &[String], sal
     refs
 }
 
-pub(super) fn append_linear_chain(root: &Path, chain: &ChainScope, labels: &[String]) -> Vec<ChainLink> {
+pub(in super::super) fn append_linear_chain(root: &Path, chain: &ChainScope, labels: &[String]) -> Vec<ChainLink> {
     let mut previous = None;
     let mut links = Vec::with_capacity(labels.len());
     for (index, label) in labels.iter().enumerate() {
@@ -147,13 +152,13 @@ pub(super) fn append_linear_chain(root: &Path, chain: &ChainScope, labels: &[Str
     links
 }
 
-pub(super) fn stored_payload(root: &Path, label: &str) -> ChainPayload {
+pub(in super::super) fn stored_payload(root: &Path, label: &str) -> ChainPayload {
     let artifact = record("test-payload", vec![string(label)]);
     let imported = crate::journal::import_artifact(root, &artifact).expect("import payload");
     ChainPayload::new("test-payload", imported.artifact_ref, "molten.test.payload.v1")
 }
 
-pub(super) fn import_genesis_link(root: &Path, chain: ChainScope, payload_label: &str) -> ChainLink {
+pub(in super::super) fn import_genesis_link(root: &Path, chain: ChainScope, payload_label: &str) -> ChainLink {
     let input = ChainLinkInput::genesis(
         chain,
         stored_payload(root, payload_label),

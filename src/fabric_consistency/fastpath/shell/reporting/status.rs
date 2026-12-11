@@ -11,7 +11,7 @@ type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecisio
 pub struct FastPathStatusSnapshot {
     pub node_id: String,
     pub is_active: bool,
-    pub inactive_reason: Option<super::InactiveReason>,
+    pub inactive_reason: Option<super::super::InactiveReason>,
     pub admission: molten_fastpath_core::acceleration::ledger::AdmissionOutcome,
     pub issues: Vec<molten_fastpath_core::acceleration::compose::CompatibilityIssue>,
     pub selection: molten_fastpath_core::envelope::SelectionMode,
@@ -26,9 +26,9 @@ pub struct FastPathStatusSnapshot {
     pub resources: molten_fastpath_core::acceleration::blueprint::ResourceEnvelope,
     pub inflight_attempts: usize,
     pub peak_inflight_attempts: u32,
-    pub counters: super::NodeCounters,
+    pub counters: super::super::NodeCounters,
     pub send_failures: u64,
-    pub fault: Option<super::NodeFault>,
+    pub fault: Option<super::super::NodeFault>,
     pub is_order_promise_broken: bool,
     /// The routing decision of the latest routed attempt; `None` while inactive or before one.
     pub route: Option<molten_fastpath_core::acceleration::helm::RouteDecision>,
@@ -48,7 +48,9 @@ fn admission_outcome(decision: &Decision) -> molten_fastpath_core::acceleration:
     }
 }
 
-impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBuffer> super::FastPathService<T, R, B> {
+impl<T: super::super::FastPathTransport, R: super::super::FastPathRouter, B: super::super::ProposalBuffer>
+    super::super::FastPathService<T, R, B>
+{
     /// The current readback.
     // r[impl molten.consensus.fast_path_acceleration.nonclaims]
     pub fn status(&self) -> crate::failures::Result<FastPathStatusSnapshot> {
@@ -64,20 +66,20 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
             admission: admission_outcome(&self.decision),
             issues: self.decision.issues().to_vec(),
             selection: self.descriptor.environment.selection,
-            base_term: node.map_or(self.base_term, super::FastPathNode::term),
-            acceleration_view: node.map_or(0, super::FastPathNode::acceleration_view),
-            is_leading: node.is_some_and(super::FastPathNode::is_leading),
+            base_term: node.map_or(self.base_term, super::super::FastPathNode::term),
+            acceleration_view: node.map_or(0, super::super::FastPathNode::acceleration_view),
+            is_leading: node.is_some_and(super::super::FastPathNode::is_leading),
             recovery_phase: node.map(|node| node.gate().state().phase.clone()),
-            availability: node.map(super::FastPathNode::availability),
+            availability: node.map(super::super::FastPathNode::availability),
             is_every_replica_required: quorums.is_some_and(|quorums| quorums.fast_path_requires_every_replica),
             resources: self.descriptor.resources,
-            inflight_attempts: node.map_or(0, super::FastPathNode::inflight_attempts),
-            peak_inflight_attempts: node.map_or(0, super::FastPathNode::peak_inflight),
-            counters: node.map(super::FastPathNode::counters).unwrap_or_default(),
+            inflight_attempts: node.map_or(0, super::super::FastPathNode::inflight_attempts),
+            peak_inflight_attempts: node.map_or(0, super::super::FastPathNode::peak_inflight),
+            counters: node.map(super::super::FastPathNode::counters).unwrap_or_default(),
             send_failures: self.active.as_ref().map_or(0, |active| active.send_failures),
-            fault: node.and_then(super::FastPathNode::fault).cloned(),
-            is_order_promise_broken: node.is_some_and(super::FastPathNode::is_order_broken),
-            route: node.and_then(super::FastPathNode::last_route),
+            fault: node.and_then(super::super::FastPathNode::fault).cloned(),
+            is_order_promise_broken: node.is_some_and(super::super::FastPathNode::is_order_broken),
+            route: node.and_then(super::super::FastPathNode::last_route),
             evidence_ref: self.ledger.ledger_ref()?,
             evidence_records: self.ledger.entries().len(),
             is_production_admitted: false,
@@ -123,7 +125,7 @@ impl<T: super::FastPathTransport, R: super::FastPathRouter, B: super::ProposalBu
 }
 
 /// The evidence scope of a service: group, service profile, both engines, environment, epochs.
-pub(super) fn evidence_scope(
+pub(in super::super) fn evidence_scope(
     descriptor: &Descriptor,
     service_profile_ref: &str,
     state: &State,

@@ -34,9 +34,17 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     let (checked, reference_checked) =
         super::checked(&checker, reference.as_ref(), &evidence.history, &paths.work_root)?;
     let expected = molten::live_reliability::evidence::Expected {
-        admitted, plan: input.plan, fault: input.fault, identities: input.identities, endpoints: input.endpoints,
-        max_events: input.max_events, max_witness_bytes: input.max_witness_bytes,
-        max_recovery_ms: input.max_recovery_ms, checked, reference_checked, readiness: input.readiness,
+        admitted,
+        plan: input.plan,
+        fault: input.fault,
+        identities: input.identities,
+        endpoints: input.endpoints,
+        max_events: input.max_events,
+        max_witness_bytes: input.max_witness_bytes,
+        max_recovery_ms: input.max_recovery_ms,
+        checked,
+        reference_checked,
+        readiness: input.readiness,
     };
     let receipt = molten::live_reliability::evidence::import(&expected, &evidence)
         .map_err(|issue| molten::failures::Failure::invalid_harness(format!("evidence-denied:{issue:?}")))?;
@@ -44,8 +52,10 @@ pub(super) fn run(paths: Paths) -> molten::failures::Result<()> {
     molten::live_reliability::evidence::persist(&ledger, &receipt)?;
     let text = molten::codec::to_text(&receipt.value)?;
     std::fs::write(&paths.receipt, text).map_err(molten::failures::Failure::from)?;
-    println!("live reliability status={} verdict={} receipt={} production-admitted=false",
-        receipt.status, receipt.verdict, receipt.receipt_ref);
+    println!(
+        "live reliability status={} verdict={} receipt={} production-admitted=false",
+        receipt.status, receipt.verdict, receipt.receipt_ref
+    );
     Ok(())
 }
 
@@ -62,7 +72,8 @@ fn read_evidence(
 /// History-carrying inputs are read under the admitted profile's evidence bound, not a fixed frame.
 #[cfg(test)]
 mod tests {
-    /// Above the former fixed 16 MiB frame, below the catch-up bound, above a 1 MiB profile's bound.
+    /// Above the former fixed 16 MiB frame, below the catch-up bound, above a 1 MiB profile's
+    /// bound.
     const LARGE_HISTORY_BYTES: usize = 17 * 1_048_576;
 
     fn register(max_bytes: u64) -> molten::live_reliability::profile::Register {
@@ -110,8 +121,13 @@ mod tests {
         let directory = workspace.join("campaign");
         std::fs::create_dir(&directory).expect("campaign directory");
         for name in [
-            "profile.json", "targets.json", "operation-plan.json", "source-artifact.json", "live-receipt.json",
-            "teardown.json", "history.json",
+            "profile.json",
+            "targets.json",
+            "operation-plan.json",
+            "source-artifact.json",
+            "live-receipt.json",
+            "teardown.json",
+            "history.json",
         ] {
             std::fs::write(directory.join(name), b"{}").expect("write campaign member");
         }

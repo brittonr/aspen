@@ -1,45 +1,47 @@
 //! Queue, operation, heartbeat, and loop receipt values.
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct QueueReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) phase: &'a str,
-    pub(super) operation: &'a str,
-    pub(super) request_ref: &'a str,
-    pub(super) location_ref: &'a str,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct QueueReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) phase: &'a str,
+    pub(in super::super) operation: &'a str,
+    pub(in super::super) request_ref: &'a str,
+    pub(in super::super) location_ref: &'a str,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct OperationReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) request: &'a crate::kernel::ControlRequest,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct OperationReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) request: &'a crate::kernel::ControlRequest,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct HeartbeatReceiptValueInput<'a> {
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) lock_ref: &'a str,
-    pub(super) loop_sequence: u64,
-    pub(super) processed_count: u64,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct HeartbeatReceiptValueInput<'a> {
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) lock_ref: &'a str,
+    pub(in super::super) loop_sequence: u64,
+    pub(in super::super) processed_count: u64,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct LoopReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) startup_receipt_ref: &'a str,
-    pub(super) heartbeat_receipt_ref: &'a str,
-    pub(super) max_requests: u64,
-    pub(super) processed_request_refs: &'a [String],
-    pub(super) dispatch_receipt_refs: &'a [String],
-    pub(super) has_stopped: bool,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct LoopReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) startup_receipt_ref: &'a str,
+    pub(in super::super) heartbeat_receipt_ref: &'a str,
+    pub(in super::super) max_requests: u64,
+    pub(in super::super) processed_request_refs: &'a [String],
+    pub(in super::super) dispatch_receipt_refs: &'a [String],
+    pub(in super::super) has_stopped: bool,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
-pub(super) fn queue_receipt_value(input: &QueueReceiptValueInput<'_>) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+pub(in super::super) fn queue_receipt_value(
+    input: &QueueReceiptValueInput<'_>,
+) -> crate::failures::Result<preserves::IOValue> {
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-queue-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_QUEUE_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -68,17 +70,21 @@ pub(super) fn queue_receipt_value(input: &QueueReceiptValueInput<'_>) -> crate::
     ]))
 }
 
-pub(super) fn operation_receipt_value(
+pub(in super::super) fn operation_receipt_value(
     input: &OperationReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-operation-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_OPERATION_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("operation", vec![crate::codec::string(&input.request.operation)]),
         crate::codec::record("request", vec![crate::codec::string(&input.request.request_ref)]),
-        crate::codec::record("target", vec![super::fields::optional_string(input.request.target_ref.as_deref())]),
-        crate::codec::record("payload", vec![super::fields::optional_string(input.request.payload_ref.as_deref())]),
+        crate::codec::record("target", vec![super::super::fields::optional_string(
+            input.request.target_ref.as_deref(),
+        )]),
+        crate::codec::record("payload", vec![super::super::fields::optional_string(
+            input.request.payload_ref.as_deref(),
+        )]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -99,7 +105,7 @@ pub(super) fn operation_receipt_value(
     ]))
 }
 
-pub(super) fn heartbeat_receipt_value(
+pub(in super::super) fn heartbeat_receipt_value(
     input: &HeartbeatReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     Ok(crate::codec::record("node-control-heartbeat-receipt-v1", vec![
@@ -134,8 +140,10 @@ pub(super) fn heartbeat_receipt_value(
     ]))
 }
 
-pub(super) fn loop_receipt_value(input: &LoopReceiptValueInput<'_>) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+pub(in super::super) fn loop_receipt_value(
+    input: &LoopReceiptValueInput<'_>,
+) -> crate::failures::Result<preserves::IOValue> {
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-loop-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LOOP_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),

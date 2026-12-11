@@ -2,9 +2,9 @@ use preserves::ValueImpl;
 
 #[derive(Default)]
 struct SuiteFixtures {
-    budget: super::model::Budget,
+    budget: super::super::model::Budget,
     has_budget_fixture: bool,
-    actors: Option<Vec<super::model::ActorDecl>>,
+    actors: Option<Vec<super::super::model::ActorDecl>>,
     has_actor_fixture: bool,
     capabilities: crate::engine::CapabilityContext,
     has_capability_fixture: bool,
@@ -22,19 +22,19 @@ impl SuiteFixtures {
         &mut self,
         field: &preserves::Value<preserves::IOValue>,
     ) -> crate::failures::Result<SuiteFieldStatus> {
-        if super::fields::value_has_record_label(field, "budget-v1") {
+        if super::super::fields::value_has_record_label(field, "budget-v1") {
             self.apply_budget(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::fields::value_has_record_label(field, "actor-registry-v1") {
+        if super::super::fields::value_has_record_label(field, "actor-registry-v1") {
             self.apply_actors(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::fields::value_has_record_label(field, "capabilities-v1") {
+        if super::super::fields::value_has_record_label(field, "capabilities-v1") {
             self.apply_capabilities(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
-        if super::fields::value_has_record_label(field, "policy-v1") {
+        if super::super::fields::value_has_record_label(field, "policy-v1") {
             self.apply_policy(field)?;
             return Ok(SuiteFieldStatus::Applied);
         }
@@ -45,7 +45,7 @@ impl SuiteFixtures {
         if self.has_budget_fixture {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite budget fixture"));
         }
-        self.budget = super::allowance::parse_budget_limits(&crate::codec::value_to_iovalue(field))?;
+        self.budget = super::super::allowance::parse_budget_limits(&crate::codec::value_to_iovalue(field))?;
         self.has_budget_fixture = true;
         Ok(())
     }
@@ -54,7 +54,7 @@ impl SuiteFixtures {
         if self.actors.is_some() {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite actor registry fixture"));
         }
-        self.actors = Some(super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
+        self.actors = Some(super::super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(field))?);
         self.has_actor_fixture = true;
         Ok(())
     }
@@ -63,7 +63,7 @@ impl SuiteFixtures {
         if self.has_capability_fixture {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite capability fixture"));
         }
-        self.capabilities = super::grants::parse_capabilities(&crate::codec::value_to_iovalue(field))?;
+        self.capabilities = super::super::grants::parse_capabilities(&crate::codec::value_to_iovalue(field))?;
         self.has_capability_fixture = true;
         Ok(())
     }
@@ -72,13 +72,13 @@ impl SuiteFixtures {
         if self.has_policy_fixture {
             return Err(crate::failures::Failure::invalid_harness("duplicate suite policy fixture"));
         }
-        self.policy = super::rules::parse_policy(&crate::codec::value_to_iovalue(field))?;
+        self.policy = super::super::rules::parse_policy(&crate::codec::value_to_iovalue(field))?;
         self.has_policy_fixture = true;
         Ok(())
     }
 }
 
-pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super::model::Suite> {
+pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super::super::model::Suite> {
     let suite = value
         .collect_simple_record("harness-suite-v1", None)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <harness-suite-v1 ...>"))?;
@@ -88,23 +88,23 @@ pub fn parse_suite(value: &preserves::IOValue) -> crate::failures::Result<super:
             "expected <harness-suite-v1 ...> with arity 4 through 8, got {arity}"
         )));
     }
-    let schema = super::fields::required_string(&suite[0], "suite schema")?;
+    let schema = super::super::fields::required_string(&suite[0], "suite schema")?;
     if schema != crate::codec::HARNESS_SUITE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported suite schema {schema}; expected {}",
             crate::codec::HARNESS_SUITE_SCHEMA
         )));
     }
-    let name = super::fields::required_string(&suite[1], "suite name")?;
-    let seed = super::fields::required_u64(&suite[2], "suite seed")?;
+    let name = super::super::fields::required_string(&suite[1], "suite name")?;
+    let seed = super::super::fields::required_u64(&suite[2], "suite seed")?;
     let (cursor, fixtures) = suite_fixtures(&suite, arity)?;
-    let step_values = super::fields::required_sequence(&suite[cursor], "suite steps")?;
+    let step_values = super::super::fields::required_sequence(&suite[cursor], "suite steps")?;
     let mut steps = Vec::with_capacity(step_values.len());
     for step in step_values.iter() {
-        steps.push(super::decode::parse_step(&step)?);
+        steps.push(super::super::decode::parse_step(&step)?);
     }
-    let actors = fixtures.actors.unwrap_or_else(|| super::cast::infer_actor_registry(&steps));
-    Ok(super::model::Suite {
+    let actors = fixtures.actors.unwrap_or_else(|| super::super::cast::infer_actor_registry(&steps));
+    Ok(super::super::model::Suite {
         name,
         seed,
         budget: fixtures.budget,
@@ -138,23 +138,23 @@ fn suite_fixtures(
     Ok((cursor, fixtures))
 }
 
-pub fn suite_ref(suite: &super::model::Suite) -> crate::failures::Result<String> {
+pub fn suite_ref(suite: &super::super::model::Suite) -> crate::failures::Result<String> {
     crate::codec::canonical_hash(&suite.source_value)
 }
 
-pub(super) fn actor_decl_for_primary_actor<'a>(
-    suite: &'a super::model::Suite,
+pub(in super::super) fn actor_decl_for_primary_actor<'a>(
+    suite: &'a super::super::model::Suite,
     actor: &str,
-) -> crate::failures::Result<&'a super::model::ActorDecl> {
+) -> crate::failures::Result<&'a super::super::model::ActorDecl> {
     suite.actors.iter().find(|decl| decl.id == actor).ok_or_else(|| {
         crate::failures::Failure::invalid_harness(format!("actor {actor} missing from executor registry"))
     })
 }
 
-pub(super) fn actor_kind_for_primary_actor<'a>(
-    suite: &'a super::model::Suite,
+pub(in super::super) fn actor_kind_for_primary_actor<'a>(
+    suite: &'a super::super::model::Suite,
     actor: &str,
-) -> crate::failures::Result<&'a super::model::ActorKind> {
+) -> crate::failures::Result<&'a super::super::model::ActorKind> {
     actor_decl_for_primary_actor(suite, actor).map(|decl| &decl.kind)
 }
 

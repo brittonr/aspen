@@ -4,12 +4,12 @@
 
 type Counters = crate::fabric_consistency::fastpath::shell::NodeCounters;
 
-pub(super) const STATE_SCHEMA: &str = "molten.fabric-consistency.fastpath-live-node.v1";
-pub(super) const STATE_ARITY: usize = 13;
-pub(super) const COUNTER_COUNT: usize = 17;
+pub(in super::super) const STATE_SCHEMA: &str = "molten.fabric-consistency.fastpath-live-node.v1";
+pub(in super::super) const STATE_ARITY: usize = 13;
+pub(in super::super) const COUNTER_COUNT: usize = 17;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum EntryKind {
+pub(in super::super) enum EntryKind {
     /// A leader's election no-op.
     Noop,
     /// A fast-path recovery marker.
@@ -18,9 +18,9 @@ pub(super) enum EntryKind {
 }
 
 impl EntryKind {
-    pub(super) const ALL: [Self; 3] = [Self::Noop, Self::Marker, Self::Command];
+    pub(in super::super) const ALL: [Self; 3] = [Self::Noop, Self::Marker, Self::Command];
 
-    pub(super) fn as_str(self) -> &'static str {
+    pub(in super::super) fn as_str(self) -> &'static str {
         match self {
             Self::Noop => "noop",
             Self::Marker => "marker",
@@ -30,79 +30,79 @@ impl EntryKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct LogEntry {
-    pub(super) index: u64,
-    pub(super) term: u64,
-    pub(super) kind: EntryKind,
-    pub(super) request_ref: String,
-    pub(super) is_committed: bool,
+pub(in super::super) struct LogEntry {
+    pub(in super::super) index: u64,
+    pub(in super::super) term: u64,
+    pub(in super::super) kind: EntryKind,
+    pub(in super::super) request_ref: String,
+    pub(in super::super) is_committed: bool,
 }
 
 /// The fast-path service as its status reads; all empty for a child that runs none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ShellState {
-    pub(super) is_active: bool,
+pub(in super::super) struct ShellState {
+    pub(in super::super) is_active: bool,
     /// Why a started service runs no fast path; empty while it runs one or none was started.
-    pub(super) inactive: String,
+    pub(in super::super) inactive: String,
     /// The supervision phase; empty for a child without a service.
-    pub(super) supervision: String,
-    pub(super) view: u64,
+    pub(in super::super) supervision: String,
+    pub(in super::super) view: u64,
     /// The recovery gate's phase; empty while inactive.
-    pub(super) phase: String,
-    pub(super) is_leading: bool,
-    pub(super) is_every_replica_required: bool,
-    pub(super) is_order_broken: bool,
-    pub(super) fault: String,
-    pub(super) inflight: u64,
-    pub(super) counters: Counters,
+    pub(in super::super) phase: String,
+    pub(in super::super) is_leading: bool,
+    pub(in super::super) is_every_replica_required: bool,
+    pub(in super::super) is_order_broken: bool,
+    pub(in super::super) fault: String,
+    pub(in super::super) inflight: u64,
+    pub(in super::super) counters: Counters,
     /// The request refs of the view's acceptance order.
-    pub(super) accepted: Vec<String>,
+    pub(in super::super) accepted: Vec<String>,
     /// Whether the fast-acceptance table exists in this node's storage namespace.
-    pub(super) has_table: bool,
+    pub(in super::super) has_table: bool,
 }
 
 /// The fast-path wire's own counts, which outlive an inactive service that dropped the wire.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct WireCounts {
-    pub(super) sent: u64,
-    pub(super) received: u64,
-    pub(super) failed: u64,
+pub(in super::super) struct WireCounts {
+    pub(in super::super) sent: u64,
+    pub(in super::super) received: u64,
+    pub(in super::super) failed: u64,
     /// Frames this node dropped on receipt while isolated, or because they named another sender.
-    pub(super) dropped: u64,
+    pub(in super::super) dropped: u64,
 }
 
 /// One client submission's answer, and whether it came before this node's base log committed the
 /// submission.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Reply {
-    pub(super) request_ref: String,
-    pub(super) outcome: String,
-    pub(super) is_before_base_commit: bool,
+pub(in super::super) struct Reply {
+    pub(in super::super) request_ref: String,
+    pub(in super::super) outcome: String,
+    pub(in super::super) is_before_base_commit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct NodeState {
-    pub(super) node_id: String,
-    pub(super) process_id: u64,
-    pub(super) commands_done: u64,
-    pub(super) role: crate::fabric_consistency::raft::ReplicaRole,
-    pub(super) term: u64,
-    pub(super) commit_index: u64,
+pub(in super::super) struct NodeState {
+    pub(in super::super) node_id: String,
+    pub(in super::super) process_id: u64,
+    pub(in super::super) commands_done: u64,
+    pub(in super::super) role: crate::fabric_consistency::raft::ReplicaRole,
+    pub(in super::super) term: u64,
+    pub(in super::super) commit_index: u64,
     /// Whether a restarted replica still recovers its admission from its peers.
-    pub(super) is_recovering: bool,
-    pub(super) log: Vec<LogEntry>,
-    pub(super) shell: ShellState,
-    pub(super) wire: WireCounts,
-    pub(super) replies: Vec<Reply>,
+    pub(in super::super) is_recovering: bool,
+    pub(in super::super) log: Vec<LogEntry>,
+    pub(in super::super) shell: ShellState,
+    pub(in super::super) wire: WireCounts,
+    pub(in super::super) replies: Vec<Reply>,
     /// The canonical hash of the base replica's evidence record refs, in order.
-    pub(super) evidence_ref: String,
+    pub(in super::super) evidence_ref: String,
     /// The base replica's aggregate health evidence ref.
-    pub(super) health_ref: String,
+    pub(in super::super) health_ref: String,
 }
 
 impl NodeState {
     /// The request refs of the committed commands, in log order; no-ops and markers excluded.
-    pub(super) fn commands(&self) -> Vec<String> {
+    pub(in super::super) fn commands(&self) -> Vec<String> {
         self.log
             .iter()
             .filter(|entry| entry.is_committed && entry.kind == EntryKind::Command)
@@ -111,26 +111,26 @@ impl NodeState {
     }
 
     /// The committed log index of `request_ref`.
-    pub(super) fn index_of(&self, request_ref: &str) -> Option<u64> {
+    pub(in super::super) fn index_of(&self, request_ref: &str) -> Option<u64> {
         let committed = self.log.iter().filter(|entry| entry.is_committed);
         committed.filter(|entry| entry.request_ref == request_ref).map(|entry| entry.index).next()
     }
 
     /// The committed recovery markers, in log order.
-    pub(super) fn markers(&self) -> Vec<&LogEntry> {
+    pub(in super::super) fn markers(&self) -> Vec<&LogEntry> {
         self.log.iter().filter(|entry| entry.is_committed && entry.kind == EntryKind::Marker).collect()
     }
 
-    pub(super) fn reply(&self, request_ref: &str) -> Option<&Reply> {
+    pub(in super::super) fn reply(&self, request_ref: &str) -> Option<&Reply> {
         self.replies.iter().find(|reply| reply.request_ref == request_ref)
     }
 
-    pub(super) fn last_index(&self) -> u64 {
+    pub(in super::super) fn last_index(&self) -> u64 {
         self.log.last().map_or(0, |entry| entry.index)
     }
 }
 
-pub(super) fn state_path(run_directory: &std::path::Path, node_id: &str) -> std::path::PathBuf {
+pub(in super::super) fn state_path(run_directory: &std::path::Path, node_id: &str) -> std::path::PathBuf {
     run_directory.join(format!("{node_id}-fastpath-state.preserves"))
 }
 
@@ -200,7 +200,7 @@ fn reply_value(reply: &Reply) -> preserves::IOValue {
     ])
 }
 
-pub(super) fn state_value(state: &NodeState) -> preserves::IOValue {
+pub(in super::super) fn state_value(state: &NodeState) -> preserves::IOValue {
     let wire = [state.wire.sent, state.wire.received, state.wire.failed, state.wire.dropped];
     crate::codec::record(STATE_SCHEMA, vec![
         crate::codec::string(&state.node_id),

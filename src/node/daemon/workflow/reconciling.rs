@@ -1,12 +1,12 @@
 //! Live workflow bundle reconcile and its receiver bindings.
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ReconcileArtifacts<'a> {
-    pub(super) apply: &'a super::artifacts::ControlLiveWorkflowBundleApplyReceipt,
-    pub(super) send: Option<&'a super::transits::ControlLiveSendReceipt>,
-    pub(super) ingress: Option<&'a super::transits::ControlIngressReceipt>,
-    pub(super) queue: Option<&'a super::transits::ControlQueueReceipt>,
-    pub(super) control: Option<&'a crate::kernel::ControlReceipt>,
+pub(in super::super) struct ReconcileArtifacts<'a> {
+    pub(in super::super) apply: &'a super::super::artifacts::ControlLiveWorkflowBundleApplyReceipt,
+    pub(in super::super) send: Option<&'a super::super::transits::ControlLiveSendReceipt>,
+    pub(in super::super) ingress: Option<&'a super::super::transits::ControlIngressReceipt>,
+    pub(in super::super) queue: Option<&'a super::super::transits::ControlQueueReceipt>,
+    pub(in super::super) control: Option<&'a crate::kernel::ControlReceipt>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -21,13 +21,13 @@ struct LiveWorkflowBundleReconcileBindings<'a> {
 }
 
 pub fn reconcile_control_live_workflow_bundle(
-    input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
-) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleReconcile> {
+    input: &super::super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
+) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleReconcile> {
     validate_live_workflow_bundle_reconcile_input(input)?;
-    let apply = super::receipts::parse_control_live_workflow_bundle_apply_receipt(input.apply_receipt_value)?;
-    let send = input.send_receipt_value.map(super::receipts::parse_control_live_send_receipt).transpose()?;
-    let ingress = input.ingress_receipt_value.map(super::receipts::parse_control_ingress_receipt).transpose()?;
-    let queue = input.queue_receipt_value.map(super::receipts::parse_control_queue_receipt).transpose()?;
+    let apply = super::super::receipts::parse_control_live_workflow_bundle_apply_receipt(input.apply_receipt_value)?;
+    let send = input.send_receipt_value.map(super::super::receipts::parse_control_live_send_receipt).transpose()?;
+    let ingress = input.ingress_receipt_value.map(super::super::receipts::parse_control_ingress_receipt).transpose()?;
+    let queue = input.queue_receipt_value.map(super::super::receipts::parse_control_queue_receipt).transpose()?;
     let control = input.control_receipt_value.map(crate::kernel::parse_control_receipt).transpose()?;
     let artifacts = ReconcileArtifacts {
         apply: &apply,
@@ -39,8 +39,8 @@ pub fn reconcile_control_live_workflow_bundle(
     let mut diagnostics = live_workflow_bundle_reconcile_diagnostics(input, &artifacts)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let bindings = live_workflow_bundle_reconcile_bindings(&artifacts);
-    let receipt_value = super::reconciles::live_workflow_bundle_reconcile_receipt_value(
-        &super::reconciles::LiveWorkflowBundleReconcileReceiptValueInput {
+    let receipt_value = super::super::reconciles::live_workflow_bundle_reconcile_receipt_value(
+        &super::super::reconciles::LiveWorkflowBundleReconcileReceiptValueInput {
             decision,
             apply_receipt_ref: &apply.receipt_ref,
             bundle_ref: &apply.bundle_ref,
@@ -56,7 +56,7 @@ pub fn reconcile_control_live_workflow_bundle(
     )?;
     let receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
     diagnostics.shrink_to_fit();
-    Ok(super::artifacts::ControlLiveWorkflowBundleReconcile {
+    Ok(super::super::artifacts::ControlLiveWorkflowBundleReconcile {
         bundle_ref: apply.bundle_ref.clone(),
         apply_receipt_ref: apply.receipt_ref.clone(),
         send_receipt_ref: bindings.send_receipt_ref.map(ToString::to_string),
@@ -74,22 +74,22 @@ pub fn reconcile_control_live_workflow_bundle(
 }
 
 fn validate_live_workflow_bundle_reconcile_input(
-    input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
+    input: &super::super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
 ) -> crate::failures::Result<()> {
     if let Some(reference) = input.expected_envelope_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle reconcile expected envelope ref",
         )?;
     }
     if let Some(reference) = input.expected_operation_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle reconcile expected operation ref",
         )?;
     }
     if let Some(reference) = input.expected_request_ref {
-        super::guards::validate_ingress_ref(
+        super::super::guards::validate_ingress_ref(
             reference,
             "node control live workflow bundle reconcile expected request ref",
         )?;
@@ -98,7 +98,7 @@ fn validate_live_workflow_bundle_reconcile_input(
 }
 
 fn live_workflow_bundle_reconcile_diagnostics(
-    input: &super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
+    input: &super::super::bundling::ControlLiveWorkflowBundleReconcileInput<'_>,
     artifacts: &ReconcileArtifacts<'_>,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::with_capacity(16);
@@ -115,10 +115,11 @@ fn live_workflow_bundle_reconcile_diagnostics(
                 .to_string(),
         );
     }
-    diagnostics.extend(super::discrepancies::live_workflow_bundle_reconcile_send_diagnostics(artifacts));
-    diagnostics.extend(super::discrepancies::live_workflow_bundle_reconcile_ingress_diagnostics(input, artifacts));
-    diagnostics.extend(super::discrepancies::live_workflow_bundle_reconcile_queue_diagnostics(artifacts));
-    diagnostics.extend(super::discrepancies::live_workflow_bundle_reconcile_control_diagnostics(artifacts));
+    diagnostics.extend(super::super::discrepancies::live_workflow_bundle_reconcile_send_diagnostics(artifacts));
+    diagnostics
+        .extend(super::super::discrepancies::live_workflow_bundle_reconcile_ingress_diagnostics(input, artifacts));
+    diagnostics.extend(super::super::discrepancies::live_workflow_bundle_reconcile_queue_diagnostics(artifacts));
+    diagnostics.extend(super::super::discrepancies::live_workflow_bundle_reconcile_control_diagnostics(artifacts));
     Ok(diagnostics)
 }
 

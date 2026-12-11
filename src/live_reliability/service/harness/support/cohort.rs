@@ -2,14 +2,14 @@
 //! and the node daemon's explicit fixture source binding. The recipe materializes every node's
 //! configuration and unsigned grant; the harness only varies documented per-node operator choices.
 
-pub(super) const NODES: [&str; 3] = ["node-a", "node-b", "node-c"];
-pub(super) const RUN_ID: &str = "reliability-harness";
-pub(super) const CLIENT_PROCESS: &str = "client";
-pub(super) const OBJECT_KEY: &str = "registry";
-pub(super) const CLIENT_SECRET: [u8; 32] = [42; 32];
-pub(super) const TRANSPORT_KEY_FILE: &str = "transport-key.json";
+pub(in super::super) const NODES: [&str; 3] = ["node-a", "node-b", "node-c"];
+pub(in super::super) const RUN_ID: &str = "reliability-harness";
+pub(in super::super) const CLIENT_PROCESS: &str = "client";
+pub(in super::super) const OBJECT_KEY: &str = "registry";
+pub(in super::super) const CLIENT_SECRET: [u8; 32] = [42; 32];
+pub(in super::super) const TRANSPORT_KEY_FILE: &str = "transport-key.json";
 /// Register values the workload admits; every write names one of them.
-pub(super) const VALUES: [i64; 2] = [1, 2];
+pub(in super::super) const VALUES: [i64; 2] = [1, 2];
 /// The node daemon status shell's current health receipt.
 const HEALTH_PATH: &str = "health-receipt.preserves";
 const OPERATOR_SECRET: [u8; 32] = [41; 32];
@@ -24,7 +24,7 @@ const GRANT_BACKDATE_MS: u64 = 60_000;
 /// Heartbeats every 500 ms and elections after 2–4 s at the recipe's 5/20–40 ticks, with the
 /// recipe-derived 1 s peer exchange timeout. The recipe unit fixtures' 10 ms tick (elections after
 /// 200–400 ms) churns elections on a loaded CI host even with every voter up.
-pub(super) const DEFAULT_TICK_MS: u64 = 100;
+pub(in super::super) const DEFAULT_TICK_MS: u64 = 100;
 const ALLOWED_OPERATIONS: [&str; 10] = [
     "init",
     "serve",
@@ -40,7 +40,7 @@ const ALLOWED_OPERATIONS: [&str; 10] = [
 
 /// Per-node operator choices the harness varies; everything else is the recipe's.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Tuning {
+pub(in super::super) struct Tuning {
     /// Raft tick of this node's timers: its election and heartbeat periods scale with it.
     pub tick_ms: u64,
     /// Durable log record capacity, when it differs from the recipe's.
@@ -57,7 +57,7 @@ impl Default for Tuning {
 }
 
 /// One node's unsigned grant (carrying its configuration) and its node-owned secrets.
-pub(super) struct NodeMaterial {
+pub(in super::super) struct NodeMaterial {
     pub node_id: String,
     pub endpoint: std::net::SocketAddr,
     pub grant: crate::live_reliability::authority::Grant,
@@ -66,7 +66,7 @@ pub(super) struct NodeMaterial {
 }
 
 /// Everything the operator signs and provisions, before any node root exists.
-pub(super) struct Material {
+pub(in super::super) struct Material {
     pub operator_secret: [u8; 32],
     pub policy: crate::live_reliability::authority::Policy,
     pub workload: crate::live_reliability::profile::Register,
@@ -75,17 +75,17 @@ pub(super) struct Material {
     pub ports: crate::test_loopback::PortClaims,
 }
 
-pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Result<Material> {
+pub(in super::super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Result<Material> {
     let source = crate::daemon_core::fixture_source_gate_for_tests()?;
-    let (sockets, ports) = super::ports::reserve_sockets()?;
+    let (sockets, ports) = super::super::ports::reserve_sockets()?;
     let nodes = NODES
         .iter()
         .zip(&sockets)
         .zip(0u8..)
         .map(|((node_id, sockets), index)| node_input(node_id, index, sockets, source.binding_ref()))
         .collect::<Vec<_>>();
-    let workload = super::register::workload(&sockets);
-    let mut output = super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
+    let workload = super::super::register::workload(&sockets);
+    let mut output = super::super::super::recipe::materialize(recipe_input(nodes, workload.clone())?)?;
     let nodes = NODES
         .iter()
         .zip(tunings)
@@ -102,15 +102,15 @@ pub(super) fn materialize(tunings: [Tuning; 3]) -> crate::failures::Result<Mater
 }
 
 fn node_material(
-    output: &mut super::super::recipe::Output,
+    output: &mut super::super::super::recipe::Output,
     node_id: &str,
     index: u8,
     tuning: Tuning,
 ) -> crate::failures::Result<NodeMaterial> {
     let mut configuration = output.configurations.remove(node_id).ok_or_else(|| invalid("missing configuration"))?;
-    super::super::recipe::node::retick(&mut configuration, tuning.tick_ms);
+    super::super::super::recipe::node::retick(&mut configuration, tuning.tick_ms);
     if let Some(records) = tuning.max_log_records {
-        super::super::recipe::node::rebind_durable_log_records(&mut configuration, records)?;
+        super::super::super::recipe::node::rebind_durable_log_records(&mut configuration, records)?;
     }
     let mut grant = output.unsigned_grants.remove(node_id).ok_or_else(|| invalid("missing grant"))?;
     grant.configuration = serde_json::to_value(&configuration).map_err(|error| invalid(error.to_string()))?;
@@ -124,20 +124,20 @@ fn node_material(
 }
 
 fn recipe_input(
-    nodes: Vec<super::super::recipe::NodeInput>,
+    nodes: Vec<super::super::super::recipe::NodeInput>,
     workload: crate::live_reliability::profile::Register,
-) -> crate::failures::Result<super::super::recipe::Input> {
+) -> crate::failures::Result<super::super::super::recipe::Input> {
     let now = now_ms()?;
-    Ok(super::super::recipe::Input {
+    Ok(super::super::super::recipe::Input {
         run_id: RUN_ID.into(),
-        group: super::register::group(),
+        group: super::super::register::group(),
         workload,
-        registry: super::super::registry::RegistryAdmission {
+        registry: super::super::super::registry::RegistryAdmission {
             object_key: OBJECT_KEY.into(),
             command_schema_ref: reference("command-schema"),
             endpoints: VALUES.map(|value| (value, reference(&format!("registry-value-{value}")))).into(),
         },
-        operator: super::super::recipe::OperatorInput {
+        operator: super::super::super::recipe::OperatorInput {
             public_key: public(OPERATOR_SECRET),
             policy_generation: 1,
             allowed_operations: ALLOWED_OPERATIONS.map(String::from).into(),
@@ -145,7 +145,7 @@ fn recipe_input(
             expires_at_ms: now + GRANT_LIFETIME_MS,
             max_grant_lifetime_ms: GRANT_LIFETIME_MS + GRANT_BACKDATE_MS,
         },
-        mechanisms: super::super::recipe::MechanismInput {
+        mechanisms: super::super::super::recipe::MechanismInput {
             protocol_id: "registry-protocol".into(),
             adapter_id: "redb".into(),
             namespace_id: "registry".into(),
@@ -162,10 +162,10 @@ fn recipe_input(
 fn node_input(
     node_id: &str,
     index: u8,
-    sockets: &super::ports::Sockets,
+    sockets: &super::super::ports::Sockets,
     source_binding_ref: &str,
-) -> super::super::recipe::NodeInput {
-    super::super::recipe::NodeInput {
+) -> super::super::super::recipe::NodeInput {
+    super::super::super::recipe::NodeInput {
         node_id: node_id.into(),
         grant_id: format!("grant-{node_id}"),
         source_binding_ref: source_binding_ref.into(),
@@ -183,13 +183,13 @@ fn node_input(
         listener_identity_ref: reference(&format!("listener-{node_id}")),
         peer_context_ref: reference("peer-context"),
         locator_cohort_ref: reference("locator-cohort"),
-        validity: super::super::profiles::EndpointValidityCohortDto {
+        validity: super::super::super::profiles::EndpointValidityCohortDto {
             cohort_ref: reference("validity"),
             not_before_tick: 0,
             expires_at_tick: 100_000,
         },
         observed_tick: 1,
-        transport_admission: super::super::profiles::EndpointAdmissionStateDto {
+        transport_admission: super::super::super::profiles::EndpointAdmissionStateDto {
             registration_active: true,
             transport_capability_active: true,
             protocol_capability_active: true,
@@ -202,7 +202,7 @@ fn node_input(
         supervision_ref: reference("supervision"),
         bindings: crate::fabric_consistency::raft::REQUIRED_REPLICA_PORTS
             .iter()
-            .map(|(port, version)| super::super::launch::PortBinding {
+            .map(|(port, version)| super::super::super::launch::PortBinding {
                 port_id: (*port).into(),
                 version: (*version).into(),
                 implementation_profile: "experimental".into(),
@@ -212,7 +212,7 @@ fn node_input(
     }
 }
 
-pub(super) fn reference(label: &str) -> String {
+pub(in super::super) fn reference(label: &str) -> String {
     crate::codec::canonical_hash(&crate::codec::record("reliability-harness-reference", vec![crate::codec::string(
         label,
     )]))
@@ -236,7 +236,7 @@ fn now_ms() -> crate::failures::Result<u64> {
     u64::try_from(elapsed.as_millis()).map_err(|error| invalid(error.to_string()))
 }
 
-pub(super) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
+pub(in super::super) fn invalid(message: impl Into<String>) -> crate::failures::Failure {
     crate::failures::Failure::invalid_harness(message)
 }
 

@@ -6,34 +6,34 @@ type Mechanism = crate::live_reliability::fault::Mechanism;
 /// One endpoint's probe answer: its term and observed leader.
 type View = Option<(u64, Option<String>)>;
 
-fn restart_of_leader() -> super::config::Admitted {
-    let fault = super::testsupport::fault(
+fn restart_of_leader() -> super::super::config::Admitted {
+    let fault = super::super::testsupport::fault(
         Mechanism::ProcessRestart {
-            endpoint: super::testsupport::endpoints()[0].clone(),
+            endpoint: super::super::testsupport::endpoints()[0].clone(),
             down_ms: 500,
             snapshot_catch_up: false,
         },
         10_000,
     );
-    super::testsupport::admitted(super::drivertests::workload(fault))
+    super::super::testsupport::admitted(super::super::drivertests::workload(fault))
 }
 
 /// Every endpoint's probe view and the driver's agreement over `cohort`.
 fn views(
-    admitted: &super::config::Admitted,
-    cohort: &super::simulated::Cohort,
-) -> (Vec<View>, Option<super::verify::Agreed>) {
-    let checker = super::testsupport::ValidChecker;
-    let ports = super::ports::Bindings {
+    admitted: &super::super::config::Admitted,
+    cohort: &super::super::simulated::Cohort,
+) -> (Vec<View>, Option<super::super::verify::Agreed>) {
+    let checker = super::super::testsupport::ValidChecker;
+    let ports = super::super::ports::Bindings {
         remote: cohort,
         client: cohort,
         clock: cohort,
         checker: &checker,
     };
-    let session = super::effects::Session::new(admitted, ports);
+    let session = super::super::effects::Session::new(admitted, ports);
     let hosts = &admitted.config.hosts;
-    let views = hosts.iter().map(|host| super::workload::probe_view(&session, &host.endpoint)).collect();
-    (views, super::verify::agreement(&session))
+    let views = hosts.iter().map(|host| super::super::workload::probe_view(&session, &host.endpoint)).collect();
+    (views, super::super::verify::agreement(&session))
 }
 
 fn lifecycle_times(history: &serde_json::Value, phase: &str) -> Vec<u64> {
@@ -49,12 +49,13 @@ fn lifecycle_times(history: &serde_json::Value, phase: &str) -> Vec<u64> {
 #[test]
 fn an_agreed_term_without_a_known_leader_never_becomes_ready() {
     let admitted = restart_of_leader();
-    let leader = super::testsupport::node("172.16.0.10");
-    let cohort = super::simulated::Cohort::new(&admitted.config, Some(super::testsupport::readiness_hook()))
-        .with_election_ms(3_600_000);
+    let leader = super::super::testsupport::node("172.16.0.10");
+    let cohort =
+        super::super::simulated::Cohort::new(&admitted.config, Some(super::super::testsupport::readiness_hook()))
+            .with_election_ms(3_600_000);
     let (before, agreed) = views(&admitted, &cohort);
     assert_eq!(agreed.map(|agreed| agreed.leader), Some(leader), "{before:?}");
-    let (outcome, _) = super::drivertests::drive_with(&admitted, &cohort, &cohort);
+    let (outcome, _) = super::super::drivertests::drive_with(&admitted, &cohort, &cohort);
     let outcome = outcome.expect("driver completes");
     assert!(outcome.issues.contains(&"recovery-not-ready".to_owned()), "{:?}", outcome.issues);
     let (after, agreed) = views(&admitted, &cohort);
@@ -68,11 +69,11 @@ fn an_agreed_term_without_a_known_leader_never_becomes_ready() {
     let history: serde_json::Value = serde_json::from_slice(&outcome.campaign.history).expect("history");
     assert!(lifecycle_times(&history, "ready").is_empty());
     assert!(lifecycle_times(&history, "stable-membership").is_empty());
-    assert!(super::drivertests::import(&admitted, &outcome).is_err());
+    assert!(super::super::drivertests::import(&admitted, &outcome).is_err());
 }
 
-fn agreed(term: u64, leader: &str) -> super::verify::Agreed {
-    super::verify::Agreed {
+fn agreed(term: u64, leader: &str) -> super::super::verify::Agreed {
+    super::super::verify::Agreed {
         term,
         leader: leader.into(),
     }
@@ -81,12 +82,12 @@ fn agreed(term: u64, leader: &str) -> super::verify::Agreed {
 // r[verify molten.testing.live_cohort_leader_stability]
 #[test]
 fn a_leader_or_term_change_restarts_the_count() {
-    let first = super::verify::Streak::extend(None, agreed(2, "node-a"), 10);
-    let held = super::verify::Streak::extend(Some(first), agreed(2, "node-a"), 20);
+    let first = super::super::verify::Streak::extend(None, agreed(2, "node-a"), 10);
+    let held = super::super::verify::Streak::extend(Some(first), agreed(2, "node-a"), 20);
     assert_eq!((held.count, held.since_ns), (2, 10));
-    let moved = super::verify::Streak::extend(Some(held.clone()), agreed(2, "node-b"), 30);
+    let moved = super::super::verify::Streak::extend(Some(held.clone()), agreed(2, "node-b"), 30);
     assert_eq!((moved.count, moved.since_ns), (1, 30));
-    let reelected = super::verify::Streak::extend(Some(held), agreed(3, "node-a"), 30);
+    let reelected = super::super::verify::Streak::extend(Some(held), agreed(3, "node-a"), 30);
     assert_eq!((reelected.count, reelected.since_ns), (1, 30));
     assert!(!reelected.is_ready(1, 5, 34), "a restarted count needs the whole window again");
     assert!(reelected.is_ready(1, 5, 35));
@@ -95,23 +96,23 @@ fn a_leader_or_term_change_restarts_the_count() {
 // r[verify molten.testing.live_cohort_leader_stability]
 #[test]
 fn an_agreed_leader_held_for_the_whole_window_becomes_ready() {
-    let window_ms = super::verify::ELECTION_WINDOW_MS;
-    let mut streak = super::verify::Streak::extend(None, agreed(4, "node-c"), 0);
-    let ns_per_ms = super::effects::NS_PER_MS;
+    let window_ms = super::super::verify::ELECTION_WINDOW_MS;
+    let mut streak = super::super::verify::Streak::extend(None, agreed(4, "node-c"), 0);
+    let ns_per_ms = super::super::effects::NS_PER_MS;
     for at_ms in [1_000, 2_000, 3_000] {
-        streak = super::verify::Streak::extend(Some(streak), agreed(4, "node-c"), at_ms * ns_per_ms);
+        streak = super::super::verify::Streak::extend(Some(streak), agreed(4, "node-c"), at_ms * ns_per_ms);
         assert!(!streak.is_ready(3, window_ms * ns_per_ms, at_ms * ns_per_ms), "{at_ms} ms");
     }
     assert!(streak.is_ready(3, window_ms * ns_per_ms, window_ms * ns_per_ms));
     let fault = |stable_membership_ms| crate::live_reliability::fault::Profile {
         stable_membership_ms,
-        ..super::testsupport::fault(Mechanism::NoFault, 10_000)
+        ..super::super::testsupport::fault(Mechanism::NoFault, 10_000)
     };
-    assert_eq!(super::verify::stable_window_ms(&fault(100)), window_ms);
-    assert_eq!(super::verify::stable_window_ms(&fault(9_000)), 9_000);
+    assert_eq!(super::super::verify::stable_window_ms(&fault(100)), window_ms);
+    assert_eq!(super::super::verify::stable_window_ms(&fault(9_000)), 9_000);
     // A leader killed by the fault: ready waits for the election and then one whole window.
     let admitted = restart_of_leader();
-    let (outcome, _) = super::drivertests::drive(&admitted, Some(super::testsupport::readiness_hook()));
+    let (outcome, _) = super::super::drivertests::drive(&admitted, Some(super::super::testsupport::readiness_hook()));
     let outcome = outcome.expect("driver completes");
     assert_eq!(outcome.issues, Vec::<String>::new());
     let history: serde_json::Value = serde_json::from_slice(&outcome.campaign.history).expect("history");
@@ -121,6 +122,9 @@ fn an_agreed_leader_held_for_the_whole_window_becomes_ready() {
         panic!("one ready event")
     };
     assert!(samples.iter().all(|at| *at > recovered && *at <= ready), "{samples:?}");
-    assert!(samples[0] - applied >= super::simulated::ELECTION_MS * ns_per_ms, "no leader before the election");
+    assert!(
+        samples[0] - applied >= super::super::simulated::ELECTION_MS * ns_per_ms,
+        "no leader before the election"
+    );
     assert!(ready - samples[0] >= window_ms * ns_per_ms, "{samples:?} {ready}");
 }

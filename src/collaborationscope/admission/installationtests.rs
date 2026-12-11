@@ -1,7 +1,7 @@
 //! An `Installation` binds scope mutations only to a running admitted host and the exact active
 //! consistency group for its manifest, generation and service.
 
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, Copy)]
 struct Executor;
@@ -26,7 +26,7 @@ impl crate::system_extension::SystemExtensionExecutor for Executor {
 }
 
 fn host() -> crate::system_extension::Dispatcher<Executor> {
-    crate::system_extension::Dispatcher::new(super::manifesttests::admitted(), Executor).expect("admitted host")
+    crate::system_extension::Dispatcher::new(super::super::manifesttests::admitted(), Executor).expect("admitted host")
 }
 
 fn declared_group(

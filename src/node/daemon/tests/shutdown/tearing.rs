@@ -1,10 +1,14 @@
 //! A power loss that tears the ledger member of a heartbeat must not wedge later serve runs, which
 //! re-import the same deterministic heartbeat values.
 
-fn serve(root: &std::path::Path, ticks: u64) -> crate::failures::Result<super::super::outcomes::ControlServe> {
-    super::clock::serve_paced(
-        &super::clock::serve_input(root, ticks, super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS),
-        &super::clock::ManualWait::new(),
+fn serve(root: &std::path::Path, ticks: u64) -> crate::failures::Result<super::super::super::outcomes::ControlServe> {
+    super::super::clock::serve_paced(
+        &super::super::clock::serve_input(
+            root,
+            ticks,
+            super::super::super::settings::DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS,
+        ),
+        &super::super::clock::ManualWait::new(),
     )
 }
 
@@ -14,14 +18,14 @@ fn ledger_member(root: &std::path::Path, artifact_ref: &str) -> std::path::PathB
 }
 
 fn import_receipt(root: &std::path::Path, artifact_ref: &str) -> std::path::PathBuf {
-    let stem = super::super::paths::ref_file_stem(artifact_ref);
+    let stem = super::super::super::paths::ref_file_stem(artifact_ref);
     root.join("receipts").join(format!("ledger-import-{stem}.preserves"))
 }
 
 #[test]
 fn serve_repairs_a_heartbeat_ledger_member_torn_by_power_loss() {
     // r[verify molten.artifacts.local_evidence_ledger.torn_member_repair]
-    let root = super::mailbox::initialized_control_root("node-torn-heartbeat", "node:torn");
+    let root = super::super::mailbox::initialized_control_root("node-torn-heartbeat", "node:torn");
     let first = serve(&root, 3).expect("serve before the power loss");
     assert_eq!(first.decision, "pass");
     let torn_ref = first.heartbeat_receipt_refs[1].clone();
@@ -38,14 +42,14 @@ fn serve_repairs_a_heartbeat_ledger_member_torn_by_power_loss() {
     let receipt = std::fs::read_to_string(import_receipt(&root, &torn_ref)).expect("import receipt");
     assert!(receipt.contains("torn-member-repair"), "{receipt}");
     assert!(receipt.contains("<torn-length 0>"), "{receipt}");
-    let value = super::super::storage::read_ledger_artifact(&root, &torn_ref).expect("repaired readback");
+    let value = super::super::super::storage::read_ledger_artifact(&root, &torn_ref).expect("repaired readback");
     assert_eq!(crate::codec::canonical_hash(&value).expect("heartbeat ref"), torn_ref);
 }
 
 #[test]
 fn serve_still_denies_a_heartbeat_member_holding_other_bytes() {
     // r[verify molten.artifacts.local_evidence_ledger.torn_member_repair]
-    let root = super::mailbox::initialized_control_root("node-torn-foreign", "node:torn");
+    let root = super::super::mailbox::initialized_control_root("node-torn-foreign", "node:torn");
     let first = serve(&root, 2).expect("first serve");
     let member = ledger_member(&root, &first.heartbeat_receipt_refs[0]);
     let foreign = crate::codec::canonical_bytes(&crate::codec::string("foreign")).expect("bytes");

@@ -1,21 +1,21 @@
-use super::*;
+use super::super::*;
 
-pub(super) const LIVE_TRANSPORT_LABEL: &str = "node-control-live-transport-receipt-v1";
-pub(super) const LIVE_TRANSPORT_ARITIES: [usize; 2] = [11, 13];
-pub(super) const LIVE_TRANSPORT_OPERATION_INDEX: usize = 1;
-pub(super) const LIVE_TRANSPORT_DECISION_INDEX: usize = 2;
-pub(super) const LIVE_TRANSPORT_NODE_INDEX: usize = 5;
-pub(super) const LIVE_TRANSPORT_ENVELOPE_INDEX: usize = 7;
+pub(in super::super) const LIVE_TRANSPORT_LABEL: &str = "node-control-live-transport-receipt-v1";
+pub(in super::super) const LIVE_TRANSPORT_ARITIES: [usize; 2] = [11, 13];
+pub(in super::super) const LIVE_TRANSPORT_OPERATION_INDEX: usize = 1;
+pub(in super::super) const LIVE_TRANSPORT_DECISION_INDEX: usize = 2;
+pub(in super::super) const LIVE_TRANSPORT_NODE_INDEX: usize = 5;
+pub(in super::super) const LIVE_TRANSPORT_ENVELOPE_INDEX: usize = 7;
 /// One sender's live send receipt plus the receiver's live receive receipt.
-pub(super) const CROSS_NODE_TRANSPORT_RECEIPTS: usize = 2;
+pub(in super::super) const CROSS_NODE_TRANSPORT_RECEIPTS: usize = 2;
 /// Leading fields searched for a `<decision "...">` record on an otherwise unclassified child.
-pub(super) const CHILD_DECISION_SEARCH_FIELDS: usize = 3;
+pub(in super::super) const CHILD_DECISION_SEARCH_FIELDS: usize = 3;
 
-pub(super) struct LiveReceive {
-    pub(super) receipt_ref: String,
-    pub(super) decision: String,
-    pub(super) node_id: String,
-    pub(super) envelope_ref: String,
+pub(in super::super) struct LiveReceive {
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) node_id: String,
+    pub(in super::super) envelope_ref: String,
 }
 
 // r[impl molten.evidence_gates.vm_shard_derived_decision_only]
@@ -24,7 +24,7 @@ pub(super) struct LiveReceive {
 ///
 /// A multi-node shard without that pair is denied: loopback ingress, a dry-run apply or a send that
 /// another node never received is not cross-node transport. Returns `[send ref, receive ref]`.
-pub(super) fn cross_node_transport(
+pub(in super::super) fn cross_node_transport(
     observations: &[NodeObservation],
     values: &[IoValue],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -75,7 +75,7 @@ pub(super) fn cross_node_transport(
 }
 
 /// A canonical live transport receipt whose operation is `receive`; `None` for anything else.
-pub(super) fn parse_live_receive(value: &IoValue) -> Result<Option<LiveReceive>> {
+pub(in super::super) fn parse_live_receive(value: &IoValue) -> Result<Option<LiveReceive>> {
     let Some(fields) = value.collect_simple_record(LIVE_TRANSPORT_LABEL, None) else {
         return Ok(None);
     };
@@ -105,7 +105,7 @@ pub(super) fn parse_live_receive(value: &IoValue) -> Result<Option<LiveReceive>>
 
 // r[impl molten.evidence_gates.vm_shard_derived_decision_only]
 /// Every child workflow the test run names must be supplied with a decodable passing decision.
-pub(super) fn shard_child_diagnostics(
+pub(in super::super) fn shard_child_diagnostics(
     test_run_child_refs: &[String],
     child_values: &[IoValue],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -134,7 +134,7 @@ pub(super) fn shard_child_diagnostics(
 
 /// A child's decision: the known VM receipt classes, else the first `<decision "...">` record among
 /// the leading fields of a canonical receipt record.
-pub(super) fn child_decision(child: &ParsedChildReceipt, value: &IoValue) -> Option<String> {
+pub(in super::super) fn child_decision(child: &ParsedChildReceipt, value: &IoValue) -> Option<String> {
     if child.decision != UNKNOWN_CHILD_DECISION {
         return Some(child.decision.clone());
     }

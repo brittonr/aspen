@@ -6,21 +6,21 @@
 //! outside the failure model) nothing restores it and no node ever commits it: the durable table
 //! is what carries a fast commit across a restart.
 
-use super::*;
+use super::super::*;
 
-type Put = super::script::Put;
-type States = std::collections::BTreeMap<&'static str, super::state::NodeState>;
+type Put = super::super::script::Put;
+type States = std::collections::BTreeMap<&'static str, super::super::state::NodeState>;
 
 /// Commit `fast` on the fast path alone, kill and restart every process (removing the followers'
 /// tables first when `is_table_lost`), elect node B, and settle: the restarted followers' states
 /// before the election and the settled states.
 fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> (States, States) {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
-    let mut cluster = super::cluster::Cluster::start(label, THREE_STATIC_VOTERS, super::script::Shell::Admitted);
+    let mut cluster = super::super::cluster::Cluster::start(label, THREE_STATIC_VOTERS, super::super::script::Shell::Admitted);
     cluster.elect(a);
     cluster.settle(a);
     for follower in [b, c] {
-        cluster.set(follower, super::script::Switch::HoldEntries, true);
+        cluster.set(follower, super::super::script::Switch::HoldEntries, true);
     }
     assert!(cluster.put(a, fast).is_before_base_commit, "committed on the fast path alone");
     for follower in [b, c] {
@@ -33,7 +33,7 @@ fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> 
     }
     cluster.recover_all();
     for node_id in cluster.live() {
-        cluster.set(node_id, super::script::Switch::Rejoin, true);
+        cluster.set(node_id, super::super::script::Switch::Rejoin, true);
     }
     let restored: States = cluster
         .live()
@@ -42,7 +42,7 @@ fn restart_after_a_fast_commit(label: &str, fast: &Put, is_table_lost: bool) -> 
         .collect();
     cluster.elect(b);
     let settled = cluster.settle(b);
-    super::steps::assert_shells_healthy(&settled);
+    super::super::steps::assert_shells_healthy(&settled);
     cluster.stop();
     (restored, settled)
 }
@@ -57,7 +57,7 @@ fn three_processes_restore_the_fast_acceptance_table_across_a_full_restart() {
         assert!(restored[node_id].shell.has_table, "{node_id} reopened its table");
         assert!(restored[node_id].shell.accepted.contains(&fast.request_ref()), "{node_id} restored the acceptance");
     }
-    super::steps::assert_converged(&settled, &[fast.request_ref()]);
+    super::super::steps::assert_converged(&settled, &[fast.request_ref()]);
     let counters = settled[VOTERS[1]].shell.counters;
     assert!(counters.recovered >= 1, "the restarted leader recovered the fast commit");
 }

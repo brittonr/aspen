@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn report_validation_rejects_tampered_capability_gate_ref() {

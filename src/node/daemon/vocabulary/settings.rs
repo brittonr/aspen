@@ -1,35 +1,35 @@
 //! State-root file names, control limits, and their compile-time bounds.
 
-pub(super) const CONFIG_FILE: &str = "config.preserves";
+pub(in super::super) const CONFIG_FILE: &str = "config.preserves";
 
-pub(super) const PROFILE_RESOLUTION_FILE: &str = "profile-resolution.preserves";
+pub(in super::super) const PROFILE_RESOLUTION_FILE: &str = "profile-resolution.preserves";
 
-pub(super) const STARTUP_FILE: &str = "startup-receipt.preserves";
+pub(in super::super) const STARTUP_FILE: &str = "startup-receipt.preserves";
 
-pub(super) const HEALTH_FILE: &str = "health-receipt.preserves";
+pub(in super::super) const HEALTH_FILE: &str = "health-receipt.preserves";
 
-pub(super) const SHUTDOWN_FILE: &str = "shutdown-receipt.preserves";
+pub(in super::super) const SHUTDOWN_FILE: &str = "shutdown-receipt.preserves";
 
 /// The latest denied unclean-run classification; a denial changes nothing else in the root.
-pub(super) const UNCLEAN_RUN_DENIAL_FILE: &str = "unclean-run-classification-denial.preserves";
+pub(in super::super) const UNCLEAN_RUN_DENIAL_FILE: &str = "unclean-run-classification-denial.preserves";
 
-pub(super) const NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA: &str = "molten.node.unclean-run-classification.v1";
+pub(in super::super) const NODE_UNCLEAN_RUN_CLASSIFICATION_SCHEMA: &str = "molten.node.unclean-run-classification.v1";
 
 /// Present when the root selects native service hosting, whose hosted services act outside the
 /// root.
-pub(super) const NATIVE_HOSTING_SELECTOR: &str = "service-host-startup";
+pub(in super::super) const NATIVE_HOSTING_SELECTOR: &str = "service-host-startup";
 
-pub(super) const CONTROL_STATUS_FILE: &str = "status-control-receipt.preserves";
+pub(in super::super) const CONTROL_STATUS_FILE: &str = "status-control-receipt.preserves";
 
-pub(super) const CONTROL_STOP_FILE: &str = "stop-control-receipt.preserves";
+pub(in super::super) const CONTROL_STOP_FILE: &str = "stop-control-receipt.preserves";
 
-pub(super) const CONTROL_INBOX_DIR: &str = "control/inbox";
+pub(in super::super) const CONTROL_INBOX_DIR: &str = "control/inbox";
 
-pub(super) const CONTROL_OUTBOX_DIR: &str = "control/outbox";
+pub(in super::super) const CONTROL_OUTBOX_DIR: &str = "control/outbox";
 
-pub(super) const CONTROL_INGRESS_DIR: &str = "control/iroh-ingress";
+pub(in super::super) const CONTROL_INGRESS_DIR: &str = "control/iroh-ingress";
 
-pub(super) const CONTROL_SERVICE_DIR: &str = "control/service";
+pub(in super::super) const CONTROL_SERVICE_DIR: &str = "control/service";
 
 pub const DEFAULT_CONTROL_INGRESS_TOPIC: &str = "node-control";
 
@@ -37,27 +37,27 @@ pub const LOCAL_CONTROL_INGRESS_TRANSPORT: &str = "iroh-local-gossip";
 
 pub const LIVE_CONTROL_INGRESS_TRANSPORT: &str = "iroh-gossip";
 
-pub(super) const CONTROL_LOCK_FILE: &str = "control/node.lock.preserves";
+pub(in super::super) const CONTROL_LOCK_FILE: &str = "control/node.lock.preserves";
 
-pub(super) const CONTROL_SERVICE_LOCK_FILE: &str = "control/service/service.lock.preserves";
+pub(in super::super) const CONTROL_SERVICE_LOCK_FILE: &str = "control/service/service.lock.preserves";
 
-pub(super) const IDENTITY_RECEIPT_FILE: &str = "identity-receipt.preserves";
+pub(in super::super) const IDENTITY_RECEIPT_FILE: &str = "identity-receipt.preserves";
 
-pub(super) const IDENTITY_FILE: &str = "identity.preserves";
+pub(in super::super) const IDENTITY_FILE: &str = "identity.preserves";
 
-pub(super) const MAX_PENDING_CONTROL_REQUESTS: usize = 1024;
+pub(in super::super) const MAX_PENDING_CONTROL_REQUESTS: usize = 1024;
 
-pub(super) const MAX_CONTROL_LOOP_REQUESTS: u64 = 1024;
+pub(in super::super) const MAX_CONTROL_LOOP_REQUESTS: u64 = 1024;
 
 pub const DEFAULT_CONTROL_LOOP_REQUESTS: u64 = 64;
 
-pub(super) const MAX_CONTROL_SERVICE_TICKS: u64 = 4096;
+pub(in super::super) const MAX_CONTROL_SERVICE_TICKS: u64 = 4096;
 
-pub(super) const MAX_CONTROL_LIVE_LISTENER_EVENTS: u64 = 4096;
+pub(in super::super) const MAX_CONTROL_LIVE_LISTENER_EVENTS: u64 = 4096;
 
-pub(super) const MAX_CONTROL_LIVE_SEND_ATTEMPTS: u64 = 5;
+pub(in super::super) const MAX_CONTROL_LIVE_SEND_ATTEMPTS: u64 = 5;
 
-pub(super) const MAX_CONTROL_LIVE_SEND_TIMEOUT_MS: u64 = 60_000;
+pub(in super::super) const MAX_CONTROL_LIVE_SEND_TIMEOUT_MS: u64 = 60_000;
 
 pub const DEFAULT_CONTROL_LIVE_SEND_ATTEMPTS: u64 = 1;
 
@@ -66,19 +66,19 @@ pub const DEFAULT_CONTROL_SERVICE_TICKS: u64 = 1;
 /// Default wait between idle control-service ticks for direct CLI use.
 pub const DEFAULT_CONTROL_SERVICE_TICK_INTERVAL_MS: u64 = 1_000;
 
-pub(super) const MAX_CONTROL_SERVICE_TICK_INTERVAL_MS: u64 = 60_000;
+pub(in super::super) const MAX_CONTROL_SERVICE_TICK_INTERVAL_MS: u64 = 60_000;
 
 pub const DEFAULT_CONTROL_LIVE_LISTENER_EVENTS: u64 = 1;
 
 pub const DEFAULT_CONTROL_LIVE_LISTENER_TIMEOUT_MS: u64 = 250;
 
-pub(super) const LIVE_WORKFLOW_PROTOCOL_ID: &str = "proto:molten.node-control.live-workflow-bundle.v1";
+pub(in super::super) const LIVE_WORKFLOW_PROTOCOL_ID: &str = "proto:molten.node-control.live-workflow-bundle.v1";
 
-pub(super) const LIVE_WORKFLOW_PROTOCOL_SESSION_PREFIX: &str = "session:node-control-live-workflow:";
+pub(in super::super) const LIVE_WORKFLOW_PROTOCOL_SESSION_PREFIX: &str = "session:node-control-live-workflow:";
 
-pub(super) const LIVE_WORKFLOW_LIFECYCLE_DIAGNOSTIC_CAPACITY: usize = 24;
+pub(in super::super) const LIVE_WORKFLOW_LIFECYCLE_DIAGNOSTIC_CAPACITY: usize = 24;
 
-pub(super) const LIVE_PROFILE_DIAGNOSTIC_CAPACITY: usize = 12;
+pub(in super::super) const LIVE_PROFILE_DIAGNOSTIC_CAPACITY: usize = 12;
 
 const _: () = assert!(MAX_PENDING_CONTROL_REQUESTS > 0);
 

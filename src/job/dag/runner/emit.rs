@@ -12,22 +12,22 @@ struct MaterializeConfig {
     key: Option<String>,
 }
 
-fn materialize_kind(value: &super::Value<super::IoValue>) -> super::Result<String> {
-    let kind = super::fields::required_string(value, "materialize kind")?;
-    molten_job_dag_core::intake::validate_request_materialization(&kind).map_err(super::convert::denied)?;
+fn materialize_kind(value: &super::super::Value<super::super::IoValue>) -> super::super::Result<String> {
+    let kind = super::super::fields::required_string(value, "materialize kind")?;
+    molten_job_dag_core::intake::validate_request_materialization(&kind).map_err(super::super::convert::denied)?;
     Ok(kind)
 }
 
-fn materialize_config(config: &super::IoValue) -> super::Result<MaterializeConfig> {
-    if let Ok(fields) = super::fields::simple_record(config, "materialize", MATERIALIZE_TARGET_ARITY) {
+fn materialize_config(config: &super::super::IoValue) -> super::super::Result<MaterializeConfig> {
+    if let Ok(fields) = super::super::fields::simple_record(config, "materialize", MATERIALIZE_TARGET_ARITY) {
         let kind = materialize_kind(&fields[0])?;
         return Ok(MaterializeConfig {
             kind,
-            namespace: Some(super::fields::required_string(&fields[1], "materialize namespace")?),
-            key: Some(super::fields::required_string(&fields[2], "materialize key")?),
+            namespace: Some(super::super::fields::required_string(&fields[1], "materialize namespace")?),
+            key: Some(super::super::fields::required_string(&fields[2], "materialize key")?),
         });
     }
-    let fields = super::fields::simple_record(config, "materialize", 1)?;
+    let fields = super::super::fields::simple_record(config, "materialize", 1)?;
     let kind = materialize_kind(&fields[0])?;
     Ok(MaterializeConfig {
         kind,
@@ -40,37 +40,37 @@ fn materialize_config(config: &super::IoValue) -> super::Result<MaterializeConfi
 fn manifest_output(
     put: &crate::blocks::ChunkPut,
     effects: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<Vec<super::IoValue>> {
+) -> super::super::Result<Vec<super::super::IoValue>> {
     effects.push_item(crate::codec::canonical_hash(&put.receipt_value)?);
     Ok(vec![crate::codec::record("chunk-manifest-ref", vec![crate::codec::string(
         &put.manifest_ref,
     )])])
 }
 
-fn unsupported_kind(kind: &str) -> super::MoltenError {
-    super::MoltenError::invalid_harness(format!("unsupported materialization kind {kind}"))
+fn unsupported_kind(kind: &str) -> super::super::MoltenError {
+    super::super::MoltenError::invalid_harness(format!("unsupported materialization kind {kind}"))
 }
 
 fn typed_storage_output(
-    node: &super::JobNode,
+    node: &super::super::JobNode,
     config: MaterializeConfig,
-    value: super::IoValue,
-    options: &super::JobRunOptions<'_>,
+    value: super::super::IoValue,
+    options: &super::super::JobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<Vec<super::IoValue>> {
-    let namespace = config
-        .namespace
-        .ok_or_else(|| super::MoltenError::invalid_harness("typed-storage materialization requires namespace"))?;
+) -> super::super::Result<Vec<super::super::IoValue>> {
+    let namespace = config.namespace.ok_or_else(|| {
+        super::super::MoltenError::invalid_harness("typed-storage materialization requires namespace")
+    })?;
     let key = config
         .key
-        .ok_or_else(|| super::MoltenError::invalid_harness("typed-storage materialization requires key"))?;
+        .ok_or_else(|| super::super::MoltenError::invalid_harness("typed-storage materialization requires key"))?;
     let admission = crate::cells::Admission::local_fixture(&format!("job:{namespace}:{key}"));
     let put = crate::cells::put_value(options.storage_root, &crate::cells::PutInput {
         namespace,
         key,
         schema_ref: None,
         value,
-        producer_ref: super::fields::local_ref("job-materialize-producer", &node.id),
+        producer_ref: super::super::fields::local_ref("job-materialize-producer", &node.id),
         policy_refs: node.policy_refs.clone(),
         evidence_refs: node.evidence_refs.clone(),
         admission,
@@ -79,12 +79,12 @@ fn typed_storage_output(
     Ok(vec![put.typed_ref_value])
 }
 
-pub(super) fn execute_materialize(
-    node: &super::JobNode,
-    inputs: &[super::IoValue],
-    options: &super::JobRunOptions<'_>,
+pub(in super::super) fn execute_materialize(
+    node: &super::super::JobNode,
+    inputs: &[super::super::IoValue],
+    options: &super::super::JobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<Vec<super::IoValue>> {
+) -> super::super::Result<Vec<super::super::IoValue>> {
     let config = materialize_config(&node.config)?;
     let value = crate::codec::sequence(inputs.to_vec());
     match config.kind.as_str() {
@@ -104,17 +104,17 @@ pub(super) fn execute_materialize(
     }
 }
 
-pub(super) fn execute_materialize_with_capabilities(
-    node: &super::JobNode,
-    inputs: &[super::IoValue],
-    options: &super::pipeline::CapabilityJobRunOptions<'_>,
+pub(in super::super) fn execute_materialize_with_capabilities(
+    node: &super::super::JobNode,
+    inputs: &[super::super::IoValue],
+    options: &super::super::pipeline::CapabilityJobRunOptions<'_>,
     effects: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<Vec<super::IoValue>> {
+) -> super::super::Result<Vec<super::super::IoValue>> {
     let config = materialize_config(&node.config)?;
     let value = crate::codec::sequence(inputs.to_vec());
     match config.kind.as_str() {
         "inline" => Ok(vec![value]),
-        "typed-storage" => Err(super::MoltenError::invalid_harness(
+        "typed-storage" => Err(super::super::MoltenError::invalid_harness(
             "typed-storage job materialization requires a capability-aware typed storage adapter",
         )),
         "chunk-manifest" => {

@@ -1,13 +1,6 @@
-#[path = "remote/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
-#[path = "remote/io.rs"]
+mod command;
 mod io;
-#[path = "remote/ops.rs"]
 mod ops;
-#[path = "remote/session.rs"]
 pub(crate) mod session;
 
 pub(crate) type RemoteCommand = command::Command;

@@ -10,7 +10,7 @@ const FORBIDDEN_REDACTION_MARKERS: &[&str] = &[
     "secret-ref-v1",
 ];
 
-pub(super) fn redaction_policy_value() -> preserves::IOValue {
+pub(in super::super) fn redaction_policy_value() -> preserves::IOValue {
     crate::codec::record("redaction-policy-v1", vec![
         crate::codec::string(crate::codec::HARNESS_REDACTION_POLICY_SCHEMA),
         crate::codec::record("mode", vec![crate::codec::string("deny-sensitive-markers")]),
@@ -20,9 +20,9 @@ pub(super) fn redaction_policy_value() -> preserves::IOValue {
     ])
 }
 
-pub(super) fn redaction_gate_value(
+pub(in super::super) fn redaction_gate_value(
     report_value: &preserves::IOValue,
-    report: &super::model::Report,
+    report: &super::super::model::Report,
 ) -> crate::failures::Result<preserves::IOValue> {
     if let Some(marker) = first_sensitive_marker(report_value) {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -59,9 +59,9 @@ fn redaction_gate_checks_value() -> preserves::IOValue {
     )])
 }
 
-pub(super) fn validate_redaction_evidence(
+pub(in super::super) fn validate_redaction_evidence(
     report_value: &preserves::IOValue,
-    report: &super::model::Report,
+    report: &super::super::model::Report,
     policy_value: &preserves::IOValue,
     gate_value: &preserves::IOValue,
 ) -> crate::failures::Result<(String, String)> {
@@ -86,24 +86,24 @@ pub(super) fn validate_redaction_evidence(
     Ok((actual_policy_ref, actual_gate_ref))
 }
 
-pub(super) fn parse_redaction_policy(value: &preserves::IOValue) -> crate::failures::Result<()> {
-    let policy = super::fields::simple_record(value, "redaction-policy-v1", 3)?;
-    let schema = super::fields::required_string(&policy[0], "redaction policy schema")?;
+pub(in super::super) fn parse_redaction_policy(value: &preserves::IOValue) -> crate::failures::Result<()> {
+    let policy = super::super::fields::simple_record(value, "redaction-policy-v1", 3)?;
+    let schema = super::super::fields::required_string(&policy[0], "redaction policy schema")?;
     if schema != crate::codec::HARNESS_REDACTION_POLICY_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction policy schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_POLICY_SCHEMA
         )));
     }
-    let mode = super::fields::required_record_string(&policy[1], "mode", "redaction policy mode")?;
+    let mode = super::super::fields::required_record_string(&policy[1], "mode", "redaction policy mode")?;
     if mode != "deny-sensitive-markers" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported redaction policy mode {mode}")));
     }
     let markers =
-        super::fields::required_record_sequence(&policy[2], "forbidden-markers", "redaction forbidden markers")?;
+        super::super::fields::required_record_sequence(&policy[2], "forbidden-markers", "redaction forbidden markers")?;
     let actual = markers
         .iter()
-        .map(|marker| super::fields::required_string(&marker, "redaction marker"))
+        .map(|marker| super::super::fields::required_string(&marker, "redaction marker"))
         .collect::<crate::failures::Result<Vec<_>>>()?;
     if actual != FORBIDDEN_REDACTION_MARKERS {
         return Err(crate::failures::Failure::invalid_harness(
@@ -115,43 +115,44 @@ pub(super) fn parse_redaction_policy(value: &preserves::IOValue) -> crate::failu
 
 fn parse_redaction_gate(
     value: &preserves::IOValue,
-    report: &super::model::Report,
+    report: &super::super::model::Report,
     policy_ref: &str,
     report_value: &preserves::IOValue,
 ) -> crate::failures::Result<()> {
-    let gate = super::fields::simple_record(value, "redaction-gate-v1", 7)?;
-    let schema = super::fields::required_string(&gate[0], "redaction gate schema")?;
+    let gate = super::super::fields::simple_record(value, "redaction-gate-v1", 7)?;
+    let schema = super::super::fields::required_string(&gate[0], "redaction gate schema")?;
     if schema != crate::codec::HARNESS_REDACTION_GATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction gate schema {schema}; expected {}",
             crate::codec::HARNESS_REDACTION_GATE_SCHEMA
         )));
     }
-    let decision = super::fields::required_record_string(&gate[1], "decision", "redaction gate decision")?;
+    let decision = super::super::fields::required_record_string(&gate[1], "decision", "redaction gate decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported redaction gate decision {decision}"
         )));
     }
-    let actual_policy_ref = super::fields::required_record_hash(&gate[2], "policy-ref", "redaction policy ref")?;
+    let actual_policy_ref = super::super::fields::required_record_hash(&gate[2], "policy-ref", "redaction policy ref")?;
     if actual_policy_ref != policy_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate policy ref does not match policy evidence",
         ));
     }
-    let report_ref = super::fields::required_record_hash(&gate[3], "report-ref", "redaction gate report ref")?;
+    let report_ref = super::super::fields::required_record_hash(&gate[3], "report-ref", "redaction gate report ref")?;
     if report_ref != report.report_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate report ref does not match embedded report",
         ));
     }
-    let suite_ref = super::fields::required_record_hash(&gate[4], "suite-ref", "redaction gate suite ref")?;
+    let suite_ref = super::super::fields::required_record_hash(&gate[4], "suite-ref", "redaction gate suite ref")?;
     if suite_ref != report.suite_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "redaction gate suite ref does not match embedded report",
         ));
     }
-    let scan_root_ref = super::fields::required_record_hash(&gate[5], "scan-root-ref", "redaction gate scan root ref")?;
+    let scan_root_ref =
+        super::super::fields::required_record_hash(&gate[5], "scan-root-ref", "redaction gate scan root ref")?;
     let actual_scan_root_ref = crate::codec::canonical_hash(report_value)?;
     if scan_root_ref != actual_scan_root_ref {
         return Err(crate::failures::Failure::invalid_harness(
@@ -169,18 +170,18 @@ fn parse_redaction_gate(
     Ok(())
 }
 
-pub(super) fn parse_redaction_gate_checks(
+pub(in super::super) fn parse_redaction_gate_checks(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<String>> {
     let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::fields::required_sequence(&checks_record[0], "redaction gate checks")?;
+    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
+    let check_values = super::super::fields::required_sequence(&checks_record[0], "redaction gate checks")?;
     let mut checks = Vec::with_capacity(check_values.len());
     for check_value in check_values.iter() {
         let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::fields::required_string(&check[0], "redaction gate check name")?;
-        let status = super::fields::required_string(&check[1], "redaction gate check status")?;
+        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
+        let name = super::super::fields::required_string(&check[0], "redaction gate check name")?;
+        let status = super::super::fields::required_string(&check[1], "redaction gate check status")?;
         if status != "pass" {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "redaction gate check {name} status is {status}"
@@ -191,7 +192,7 @@ pub(super) fn parse_redaction_gate_checks(
     Ok(checks)
 }
 
-pub(super) fn require_redaction_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn require_redaction_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
@@ -199,7 +200,7 @@ pub(super) fn require_redaction_check(checks: &[String], expected: &str) -> crat
     }
 }
 
-pub(super) fn is_sensitive_record_label(label: &str) -> bool {
+pub(in super::super) fn is_sensitive_record_label(label: &str) -> bool {
     FORBIDDEN_REDACTION_MARKERS.iter().any(|marker| marker == &label)
 }
 

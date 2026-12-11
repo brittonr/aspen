@@ -1,8 +1,5 @@
-#[path = "command.rs"]
 pub(crate) mod command;
-#[path = "io.rs"]
 mod io;
-#[path = "ops.rs"]
 mod ops;
 
 pub(crate) type VatCommand = command::Top;

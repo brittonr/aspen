@@ -52,7 +52,9 @@ pub(super) struct Client {
 }
 
 impl Client {
-    pub(super) fn open(config: &molten::live_reliability::campaign::config::Selection) -> molten::failures::Result<Self> {
+    pub(super) fn open(
+        config: &molten::live_reliability::campaign::config::Selection,
+    ) -> molten::failures::Result<Self> {
         let authorities = config
             .hosts
             .iter()
@@ -66,7 +68,7 @@ impl Client {
                 Ok((host.endpoint.clone(), (root, grant)))
             })
             .collect::<molten::failures::Result<std::collections::BTreeMap<_, _>>>()?;
-        let secret: [u8; 32] = super::read(std::path::Path::new(&config.client_key))?;
+        let secret: [u8; 32] = super::super::read(std::path::Path::new(&config.client_key))?;
         Ok(Self {
             authorities,
             key: iroh::SecretKey::from_bytes(&secret),
@@ -120,10 +122,13 @@ impl Clock {
 }
 
 /// The campaign controller's single read of the host monotonic source.
-#[cfg_attr(molten_nightly, allow(
-    tigerstyle::ambient_clock,
-    reason = "the campaign controller clock's single read of the host monotonic source"
-))]
+#[cfg_attr(
+    molten_nightly,
+    allow(
+        tigerstyle::ambient_clock,
+        reason = "the campaign controller clock's single read of the host monotonic source"
+    )
+)]
 fn monotonic() -> std::time::Instant {
     std::time::Instant::now()
 }
@@ -148,9 +153,9 @@ pub(super) struct Checker {
 
 impl molten::live_reliability::campaign::ports::Checker for Checker {
     fn check(&self, history: &serde_json::Value) -> Result<serde_json::Value, String> {
-        let checker = super::read(&self.config).map_err(|error| error.to_string())?;
+        let checker = super::super::read(&self.config).map_err(|error| error.to_string())?;
         let (checked, _) =
-            super::checked(&checker, None, history, &self.work_root).map_err(|error| error.to_string())?;
+            super::super::checked(&checker, None, history, &self.work_root).map_err(|error| error.to_string())?;
         Ok(checked.report().clone())
     }
 }

@@ -6,7 +6,7 @@ const DEADLINE_MS: u64 = 10_000;
 const RETRY_INTERVAL: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// The signing client's session: its key, its verified scope and its operation sequence.
-pub(super) struct Session {
+pub(in super::super) struct Session {
     key: iroh::SecretKey,
     grant: crate::live_reliability::authority::VerifiedGrant,
     profile: crate::live_reliability::profile::Register,
@@ -15,12 +15,12 @@ pub(super) struct Session {
 
 impl Session {
     /// The client holds the shared client key and verifies its scope through one node's grant.
-    pub(super) fn new(
+    pub(in super::super) fn new(
         root: &crate::node_state::DirectoryRoot,
         profile: crate::live_reliability::profile::Register,
     ) -> crate::failures::Result<Self> {
         Ok(Self {
-            key: iroh::SecretKey::from_bytes(&super::cohort::CLIENT_SECRET),
+            key: iroh::SecretKey::from_bytes(&super::super::cohort::CLIENT_SECRET),
             grant: crate::live_reliability::authority::load(root)?,
             profile,
             operations: std::cell::Cell::new(0),
@@ -28,7 +28,7 @@ impl Session {
     }
 
     /// A signed linearizable read addressed to `endpoint`.
-    pub(super) fn read(
+    pub(in super::super) fn read(
         &self,
         endpoint: std::net::SocketAddr,
     ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
@@ -37,7 +37,7 @@ impl Session {
     }
 
     /// A signed write of `value` addressed to `endpoint`, fenced to `fence_term`.
-    pub(super) fn write(
+    pub(in super::super) fn write(
         &self,
         endpoint: std::net::SocketAddr,
         value: i64,
@@ -51,7 +51,7 @@ impl Session {
     }
 
     /// A signed local teardown naming the host at `endpoint`.
-    pub(super) fn teardown(
+    pub(in super::super) fn teardown(
         &self,
         endpoint: std::net::SocketAddr,
     ) -> crate::failures::Result<crate::live_reliability::protocol::Request> {
@@ -59,7 +59,7 @@ impl Session {
     }
 
     /// A signed recovery addressed to `endpoint`, answered within `deadline_ms`.
-    pub(super) fn recover(
+    pub(in super::super) fn recover(
         &self,
         endpoint: std::net::SocketAddr,
         deadline_ms: u64,
@@ -70,7 +70,7 @@ impl Session {
     }
 
     /// Retry fresh recoveries addressed to `endpoint` until one is answered ready.
-    pub(super) fn recovered(
+    pub(in super::super) fn recovered(
         &self,
         endpoint: std::net::SocketAddr,
         bound: std::time::Duration,
@@ -86,7 +86,7 @@ impl Session {
     }
 
     /// The Raft term `endpoint` reports to an unchallenged probe, when it answers.
-    pub(super) fn term(&self, endpoint: std::net::SocketAddr) -> Option<u64> {
+    pub(in super::super) fn term(&self, endpoint: std::net::SocketAddr) -> Option<u64> {
         let probe = self.unsigned(crate::live_reliability::protocol::Phase::Probe, endpoint, None);
         let response = send(&probe, endpoint);
         (response.outcome == crate::live_reliability::protocol::Outcome::Ok)
@@ -96,7 +96,7 @@ impl Session {
 
     /// The leader and Raft term `endpoint` reports to an unchallenged probe, when it answers and
     /// knows a leader. A member still in its rebuild floor knows none.
-    pub(super) fn leader(&self, endpoint: std::net::SocketAddr) -> Option<(String, u64)> {
+    pub(in super::super) fn leader(&self, endpoint: std::net::SocketAddr) -> Option<(String, u64)> {
         let probe = self.unsigned(crate::live_reliability::protocol::Phase::Probe, endpoint, None);
         let response = send(&probe, endpoint);
         if response.outcome != crate::live_reliability::protocol::Outcome::Ok {
@@ -106,7 +106,7 @@ impl Session {
     }
 
     /// A fresh write through `endpoint`, fenced to the term it reports, retried until it commits.
-    pub(super) fn committed_write(
+    pub(in super::super) fn committed_write(
         &self,
         endpoint: std::net::SocketAddr,
         value: i64,
@@ -125,7 +125,7 @@ impl Session {
     }
 
     /// Retry fresh reads through `target` until one is answered with the current value.
-    pub(super) fn answered_read(
+    pub(in super::super) fn answered_read(
         &self,
         target: std::net::SocketAddr,
         addressed: std::net::SocketAddr,
@@ -150,7 +150,7 @@ impl Session {
         crate::live_reliability::protocol::Request {
             schema: crate::live_reliability::protocol::SCHEMA.into(),
             phase,
-            run_id: super::cohort::RUN_ID.into(),
+            run_id: super::super::cohort::RUN_ID.into(),
             endpoint: endpoint.to_string(),
             operation,
             deadline_ms: DEADLINE_MS,
@@ -164,8 +164,8 @@ impl Session {
         let sequence = self.operations.get() + 1;
         self.operations.set(sequence);
         let mut operation = serde_json::json!({
-            "id": format!("operation-{sequence}"), "process": super::cohort::CLIENT_PROCESS,
-            "object_key": super::cohort::OBJECT_KEY, "function": function,
+            "id": format!("operation-{sequence}"), "process": super::super::cohort::CLIENT_PROCESS,
+            "object_key": super::super::cohort::OBJECT_KEY, "function": function,
         });
         if let Some(value) = value {
             operation["value"] = value;
@@ -192,7 +192,7 @@ impl Session {
 
 /// Send one request to `target`, bounded by its own deadline. Transport loss is an uncertain
 /// response, never an error.
-pub(super) fn send(
+pub(in super::super) fn send(
     request: &crate::live_reliability::protocol::Request,
     target: std::net::SocketAddr,
 ) -> crate::live_reliability::protocol::Response {
@@ -200,7 +200,7 @@ pub(super) fn send(
 }
 
 /// Poll `attempt` until it yields a value, within `bound`. Each attempt is itself bounded.
-pub(super) fn eventually<T>(
+pub(in super::super) fn eventually<T>(
     bound: std::time::Duration,
     condition: &str,
     mut attempt: impl FnMut() -> Option<T>,
@@ -212,7 +212,7 @@ pub(super) fn eventually<T>(
         }
         std::thread::sleep(RETRY_INTERVAL);
     }
-    Err(super::cohort::invalid(format!("timed out waiting until {condition}")))
+    Err(super::super::cohort::invalid(format!("timed out waiting until {condition}")))
 }
 
 /// Name the last answer a timed-out retry loop saw.
@@ -220,12 +220,12 @@ fn with_last_answer<T>(
     result: crate::failures::Result<T>,
     last: Option<crate::live_reliability::protocol::Response>,
 ) -> crate::failures::Result<T> {
-    result.map_err(|error| super::cohort::invalid(format!("{error}; last answer: {last:?}")))
+    result.map_err(|error| super::super::cohort::invalid(format!("{error}; last answer: {last:?}")))
 }
 
 /// Resend `request` to `target` until it is answered definitively. Only for requests whose denial
 /// precedes every effect, so a resend cannot change the answer.
-pub(super) fn definitive(
+pub(in super::super) fn definitive(
     request: &crate::live_reliability::protocol::Request,
     target: std::net::SocketAddr,
     bound: std::time::Duration,
@@ -238,7 +238,7 @@ pub(super) fn definitive(
 }
 
 /// Whether `response` is a pre-effect denial whose diagnostic names `cause`.
-pub(super) fn is_denied_by(response: &crate::live_reliability::protocol::Response, cause: &str) -> bool {
+pub(in super::super) fn is_denied_by(response: &crate::live_reliability::protocol::Response, cause: &str) -> bool {
     response.outcome == crate::live_reliability::protocol::Outcome::Fail
         && response.diagnostic.as_deref().is_some_and(|text| text.contains(cause))
 }

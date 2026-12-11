@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn verify_release_evidence_bundle(
     input: &ReleaseEvidenceBundleVerifyInput<'_>,
@@ -107,24 +107,24 @@ pub fn parse_release_evidence_bundle_verify_receipt(value: &IoValue) -> Result<R
     })
 }
 
-pub(super) struct PromotionFacts {
-    pub(super) output_path_ref: String,
-    pub(super) source_ref: String,
-    pub(super) octet: ReleasePromotionOctetEvidence,
-    pub(super) cairn: ReleasePromotionCairnEvidence,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) key: PromotionKeyFacts,
-    pub(super) key_revocation_refs: Vec<String>,
+pub(in super::super) struct PromotionFacts {
+    pub(in super::super) output_path_ref: String,
+    pub(in super::super) source_ref: String,
+    pub(in super::super) octet: ReleasePromotionOctetEvidence,
+    pub(in super::super) cairn: ReleasePromotionCairnEvidence,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) key: PromotionKeyFacts,
+    pub(in super::super) key_revocation_refs: Vec<String>,
 }
 
-pub(super) struct PromotionKeyFacts {
-    pub(super) selected_key_ref: String,
-    pub(super) selected_key_id: String,
-    pub(super) selected_signer: String,
-    pub(super) selected_trust_root: String,
-    pub(super) selected_generation: u64,
-    pub(super) has_selected_key: bool,
-    pub(super) diagnostic: Option<String>,
+pub(in super::super) struct PromotionKeyFacts {
+    pub(in super::super) selected_key_ref: String,
+    pub(in super::super) selected_key_id: String,
+    pub(in super::super) selected_signer: String,
+    pub(in super::super) selected_trust_root: String,
+    pub(in super::super) selected_generation: u64,
+    pub(in super::super) has_selected_key: bool,
+    pub(in super::super) diagnostic: Option<String>,
 }
 
 pub fn release_promotion_gate_receipt_value(
@@ -184,7 +184,7 @@ pub fn release_promotion_gate_receipt_value(
     parse_release_promotion_gate_receipt(&value)
 }
 
-pub(super) fn promotion_facts(
+pub(in super::super) fn promotion_facts(
     input: &ReleasePromotionGateInput<'_>,
     bundle_verify: &ReleaseEvidenceBundleVerifyReceipt,
 ) -> Result<PromotionFacts> {
@@ -223,7 +223,7 @@ pub(super) fn promotion_facts(
     })
 }
 
-pub(super) fn promotion_diagnostics(
+pub(in super::super) fn promotion_diagnostics(
     input: &ReleasePromotionGateInput<'_>,
     bundle_verify: &ReleaseEvidenceBundleVerifyReceipt,
     output_path_ref: &str,
@@ -259,7 +259,7 @@ pub(super) fn promotion_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn promotion_key_facts(input: &ReleasePromotionGateInput<'_>) -> Result<PromotionKeyFacts> {
+pub(in super::super) fn promotion_key_facts(input: &ReleasePromotionGateInput<'_>) -> Result<PromotionKeyFacts> {
     match select_release_promotion_key(input) {
         Ok(key) => Ok(PromotionKeyFacts {
             selected_key_ref: key.key_ref.clone(),

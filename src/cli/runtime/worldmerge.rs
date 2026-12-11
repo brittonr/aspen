@@ -15,9 +15,7 @@
 
 use std::collections::BTreeMap;
 
-#[path = "worldmerge/helpers.rs"]
 mod helpers;
-#[path = "worldmerge/ops.rs"]
 mod ops;
 
 use self::helpers::*;

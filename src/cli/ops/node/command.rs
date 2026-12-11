@@ -1,17 +1,8 @@
-#[path = "command/authority.rs"]
 pub(crate) mod authority;
-#[path = "command/base.rs"]
 pub(crate) mod base;
-#[path = "command/control.rs"]
 pub(crate) mod control;
-#[path = "command/health.rs"]
 pub(crate) mod health;
-#[path = "command/iroh.rs"]
-pub(crate) mod transport;
-pub(crate) mod iroh {
-    pub(crate) use super::transport::*;
-}
-#[path = "command/live.rs"]
+pub(crate) mod iroh;
 pub(crate) mod live;
 
 #[allow(clippy::large_enum_variant)]

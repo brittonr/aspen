@@ -1,69 +1,75 @@
 //! `IOValue` faces of the kernel's remote-execution closure descriptors, requests, receiver-side
 //! closure plans, and admission receipts.
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::MoltenError {
-    super::convert::denied(error)
+fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+    super::super::convert::denied(error)
 }
 
-fn packed_value(value: super::IoValue) -> super::Result<molten_preserves_core::model::PackedValue> {
-    super::convert::packed(&value)
+fn packed_value(value: super::super::IoValue) -> super::super::Result<molten_preserves_core::model::PackedValue> {
+    super::super::convert::packed(&value)
 }
 
 pub fn remote_execution_closure_descriptor_value(
-    input: &super::RemoteExecutionClosureDescriptorInput,
-) -> super::Result<super::IoValue> {
+    input: &super::super::RemoteExecutionClosureDescriptorInput,
+) -> super::super::Result<super::super::IoValue> {
     let value = molten_job_dag_core::offload::remote_execution_closure_descriptor_value(input).map_err(denied)?;
-    super::convert::shell(value)
+    super::super::convert::shell(value)
 }
 
 pub fn parse_remote_execution_closure_descriptor(
-    value: &super::IoValue,
-) -> super::Result<super::RemoteExecutionClosureDescriptor> {
-    let packed = super::convert::packed(value)?;
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::RemoteExecutionClosureDescriptor> {
+    let packed = super::super::convert::packed(value)?;
     let descriptor =
         molten_job_dag_core::offload::parse_remote_execution_closure_descriptor(&packed).map_err(denied)?;
-    descriptor.map_values(&mut super::convert::shell)
+    descriptor.map_values(&mut super::super::convert::shell)
 }
 
-pub fn remote_execution_request_value(input: &super::RemoteExecutionRequestInput) -> super::Result<super::IoValue> {
+pub fn remote_execution_request_value(
+    input: &super::super::RemoteExecutionRequestInput,
+) -> super::super::Result<super::super::IoValue> {
     let input = input.clone().map_values(&mut packed_value)?;
-    let value = molten_job_dag_core::offload::remote_execution_request_value(&input, &super::ports::ValueOrder)
+    let value = molten_job_dag_core::offload::remote_execution_request_value(&input, &super::super::ports::ValueOrder)
         .map_err(denied)?;
-    super::convert::shell(value)
+    super::super::convert::shell(value)
 }
 
-pub fn parse_remote_execution_request(value: &super::IoValue) -> super::Result<super::RemoteExecutionRequest> {
-    let packed = super::convert::packed(value)?;
+pub fn parse_remote_execution_request(
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::RemoteExecutionRequest> {
+    let packed = super::super::convert::packed(value)?;
     let request = molten_job_dag_core::offload::parse_remote_execution_request(&packed).map_err(denied)?;
-    request.map_values(&mut super::convert::shell)
+    request.map_values(&mut super::super::convert::shell)
 }
 
 pub fn plan_remote_execution_closure(
-    input: super::RemoteExecutionClosurePlanInput,
-) -> super::Result<super::RemoteExecutionClosurePlan> {
+    input: super::super::RemoteExecutionClosurePlanInput,
+) -> super::super::Result<super::super::RemoteExecutionClosurePlan> {
     let input = input.map_values(&mut packed_value)?;
     let plan = molten_job_dag_core::offload::plan_remote_execution_closure(input).map_err(denied)?;
-    plan.map_values(&mut super::convert::shell)
+    plan.map_values(&mut super::super::convert::shell)
 }
 
-pub fn parse_remote_execution_closure_plan(value: &super::IoValue) -> super::Result<super::RemoteExecutionClosurePlan> {
-    let packed = super::convert::packed(value)?;
+pub fn parse_remote_execution_closure_plan(
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::RemoteExecutionClosurePlan> {
+    let packed = super::super::convert::packed(value)?;
     let plan = molten_job_dag_core::offload::parse_remote_execution_closure_plan(&packed).map_err(denied)?;
-    plan.map_values(&mut super::convert::shell)
+    plan.map_values(&mut super::super::convert::shell)
 }
 
 pub fn admit_remote_execution(
-    input: super::RemoteExecutionAdmissionInput,
-) -> super::Result<super::RemoteExecutionAdmissionReceipt> {
+    input: super::super::RemoteExecutionAdmissionInput,
+) -> super::super::Result<super::super::RemoteExecutionAdmissionReceipt> {
     let input = input.map_values(&mut packed_value)?;
     let receipt = molten_job_dag_core::offload::admit_remote_execution(input).map_err(denied)?;
-    receipt.map_values(&mut super::convert::shell)
+    receipt.map_values(&mut super::super::convert::shell)
 }
 
 pub fn parse_remote_execution_admission_receipt(
-    value: &super::IoValue,
-) -> super::Result<super::RemoteExecutionAdmissionReceipt> {
-    let packed = super::convert::packed(value)?;
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::RemoteExecutionAdmissionReceipt> {
+    let packed = super::super::convert::packed(value)?;
     let receipt = molten_job_dag_core::offload::parse_remote_execution_admission_receipt(&packed).map_err(denied)?;
-    receipt.map_values(&mut super::convert::shell)
+    receipt.map_values(&mut super::super::convert::shell)
 }

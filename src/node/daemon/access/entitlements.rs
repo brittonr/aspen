@@ -2,13 +2,13 @@
 
 #[derive(Debug, Clone, Copy)]
 pub struct LiveWorkflowLifecycleInput<'a> {
-    pub bundle: Option<&'a super::artifacts::ControlLiveWorkflowBundle>,
-    pub gate: Option<&'a super::artifacts::ControlLiveWorkflowBundleGateReceipt>,
-    pub apply: Option<&'a super::artifacts::ControlLiveWorkflowBundleApplyReceipt>,
-    pub reconcile: Option<&'a super::artifacts::ControlLiveWorkflowBundleReconcileReceipt>,
-    pub ack: Option<&'a super::artifacts::ControlLiveWorkflowBundleAck>,
-    pub ack_import: Option<&'a super::artifacts::ControlLiveWorkflowBundleAckImport>,
-    pub protocol_gate: Option<&'a super::artifacts::ControlLiveWorkflowProtocolGate>,
+    pub bundle: Option<&'a super::super::artifacts::ControlLiveWorkflowBundle>,
+    pub gate: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleGateReceipt>,
+    pub apply: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleApplyReceipt>,
+    pub reconcile: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleReconcileReceipt>,
+    pub ack: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleAck>,
+    pub ack_import: Option<&'a super::super::artifacts::ControlLiveWorkflowBundleAckImport>,
+    pub protocol_gate: Option<&'a super::super::artifacts::ControlLiveWorkflowProtocolGate>,
     pub expected_bundle_ref: Option<&'a str>,
     pub expected_envelope_ref: Option<&'a str>,
     pub expected_operation_ref: Option<&'a str>,

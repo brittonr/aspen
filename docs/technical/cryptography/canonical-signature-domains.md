@@ -12,7 +12,7 @@ The checked [profile template](../../fabric-cryptographic-identity/profile-templ
 
 ## Canonical identity is not an assertion by the caller
 
-`DomainEnvelope` contains the structured domain, its Preserves value, bytes, and reference. Carrying all four representations is not sufficient by itself: they must agree. The shell's `require_canonical_domain` reconstructs the complete wrapper and compares it with the supplied value. This guards against a caller mutating bytes while leaving an attractive-looking reference or domain structure intact. The [integrity guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs) are therefore part of the signing and verification boundary, not optional presentation checks.
+`DomainEnvelope` contains the structured domain, its Preserves value, bytes, and reference. Carrying all four representations is not sufficient by itself: they must agree. The shell's `require_canonical_domain` reconstructs the complete wrapper and compares it with the supplied value. This guards against a caller mutating bytes while leaving an attractive-looking reference or domain structure intact. The [integrity guards](../../../src/fabric_crypto_identity/file/adapter/checks.rs) are therefore part of the signing and verification boundary, not optional presentation checks.
 
 The adapter's `sign` signs the canonical domain bytes after handle admission. Its public outcome contains signature bytes and metadata, including purpose, generation, domain reference, payload reference, signer reference, verifier context, and signature reference. The outcome receives a separate canonical identity. Distinguish the three objects: the referenced payload, the signed domain, and the signature carrier. Their references are not interchangeable.
 
@@ -42,5 +42,5 @@ Canonicalization excludes Rust layout, rendered diagnostics, and transport frami
 - [Nominal authority references](../../nominal-authority-references.md)
 - [Production profile template](../../fabric-cryptographic-identity/profile-template.ncl)
 - [Canonical records and preimages](../../../src/fabric_crypto_identity/canonical/records.rs)
-- [Canonical reconstruction guards](../../../src/fabric_crypto_identity/file/adapter/validation.rs)
+- [Canonical reconstruction guards](../../../src/fabric_crypto_identity/file/adapter/checks.rs)
 - [Core verification admission](../../../crates/molten-core/src/fabric_crypto_identity/verdict.rs)

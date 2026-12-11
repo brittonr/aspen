@@ -1,11 +1,5 @@
-#[path = "delivery/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
-#[path = "delivery/io.rs"]
+mod command;
 mod io;
-#[path = "delivery/ops.rs"]
 mod ops;
 
 pub(crate) type DeliveryCommand = command::Command;

@@ -6,9 +6,9 @@
 //! their fast-acceptance tables, the new leader recovers it through the base log before its
 //! recovery marker, and holds a client submission of the new term until after that marker.
 
-use super::*;
+use super::super::*;
 
-type Put = super::script::Put;
+type Put = super::super::script::Put;
 
 // r[verify molten.consensus.fast_path_acceleration.dual_path]
 // r[verify molten.consensus.fast_path_acceleration.recovery]
@@ -17,15 +17,15 @@ type Put = super::script::Put;
 fn three_processes_partition_a_minority_and_heal_it() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::cluster::Cluster::start("fastpath-live-partition", THREE_STATIC_VOTERS, super::script::Shell::Admitted);
+        super::super::cluster::Cluster::start("fastpath-live-partition", THREE_STATIC_VOTERS, super::super::script::Shell::Admitted);
     cluster.elect(a);
-    cluster.set(a, super::script::Switch::FastFirst, true);
+    cluster.set(a, super::super::script::Switch::FastFirst, true);
     let before = Put::new("partition-before", "k1");
     assert!(cluster.put(a, &before).is_before_base_commit, "fast with every replica reachable");
     let settled = cluster.settle(a);
 
-    cluster.set(a, super::script::Switch::FastFirst, false);
-    cluster.set(c, super::script::Switch::Isolate, true);
+    cluster.set(a, super::super::script::Switch::FastFirst, false);
+    cluster.set(c, super::super::script::Switch::Isolate, true);
     let isolated = Put::new("partition-isolated", "k2");
     let reply = cluster.put(a, &isolated);
     assert_eq!(reply.outcome, "committed", "the majority commits on the original path");
@@ -34,9 +34,9 @@ fn three_processes_partition_a_minority_and_heal_it() {
     assert!(!minority.commands().contains(&isolated.request_ref()), "the isolated replica learned nothing");
     assert!(!minority.shell.accepted.contains(&isolated.request_ref()));
 
-    cluster.set(c, super::script::Switch::Isolate, false);
+    cluster.set(c, super::super::script::Switch::Isolate, false);
     cluster.wait(c, "the healed base log", |state| state.commands().contains(&isolated.request_ref()));
-    cluster.set(a, super::script::Switch::FastFirst, true);
+    cluster.set(a, super::super::script::Switch::FastFirst, true);
     let divergent = Put::new("partition-divergent", "k3");
     let reply = cluster.put(a, &divergent);
     assert_eq!(reply.outcome, "committed");
@@ -46,15 +46,15 @@ fn three_processes_partition_a_minority_and_heal_it() {
 
     let reelected = cluster.elect(b);
     assert!(reelected.term > settled[a].term, "the heal's view change is a new term");
-    cluster.set(b, super::script::Switch::FastFirst, true);
+    cluster.set(b, super::super::script::Switch::FastFirst, true);
     let after = Put::new("partition-after", "k4");
     assert!(cluster.put(b, &after).is_before_base_commit, "the next view restores the fast path");
     let settled = cluster.settle(b);
-    super::steps::assert_converged(&settled, &super::steps::refs(&[&before, &isolated, &divergent, &after]));
+    super::super::steps::assert_converged(&settled, &super::super::steps::refs(&[&before, &isolated, &divergent, &after]));
     for (node_id, state) in &settled {
         assert_eq!(state.markers().len(), 2, "{node_id} committed one marker per view");
     }
-    super::steps::assert_shells_healthy(&cluster.stop());
+    super::super::steps::assert_shells_healthy(&cluster.stop());
 }
 
 // r[verify molten.consensus.fast_path_acceleration.recovery]
@@ -63,11 +63,11 @@ fn three_processes_partition_a_minority_and_heal_it() {
 fn three_processes_recover_a_fast_commit_after_the_proposer_crashes() {
     let [a, b, c] = [VOTERS[0], VOTERS[1], VOTERS[2]];
     let mut cluster =
-        super::cluster::Cluster::start("fastpath-live-proposer-crash", THREE_STATIC_VOTERS, super::script::Shell::Admitted);
+        super::super::cluster::Cluster::start("fastpath-live-proposer-crash", THREE_STATIC_VOTERS, super::super::script::Shell::Admitted);
     cluster.elect(a);
     cluster.settle(a);
     for follower in [b, c] {
-        cluster.set(follower, super::script::Switch::HoldEntries, true);
+        cluster.set(follower, super::super::script::Switch::HoldEntries, true);
     }
     let fast = Put::new("crash-fast", "k1");
     let reply = cluster.put(a, &fast);
@@ -80,14 +80,14 @@ fn three_processes_recover_a_fast_commit_after_the_proposer_crashes() {
     cluster.crash(a);
 
     for follower in [b, c] {
-        cluster.set(follower, super::script::Switch::HoldEntries, false);
+        cluster.set(follower, super::super::script::Switch::HoldEntries, false);
     }
     let held = Put::new("crash-held", "k2");
-    cluster.submit(b, std::slice::from_ref(&held), super::script::When::Recovering);
+    cluster.submit(b, std::slice::from_ref(&held), super::super::script::When::Recovering);
     let leader = cluster.elect(b);
     assert_eq!(cluster.answer(b, &held).outcome, "committed");
     let settled = cluster.settle(b);
-    super::steps::assert_converged(&settled, &super::steps::refs(&[&fast, &held]));
+    super::super::steps::assert_converged(&settled, &super::super::steps::refs(&[&fast, &held]));
     for (node_id, state) in &settled {
         let marker = state.markers().into_iter().find(|marker| marker.term == leader.term).expect("new-view marker");
         let recovered = state.index_of(&fast.request_ref()).expect("recovered fast commit");
@@ -98,5 +98,5 @@ fn three_processes_recover_a_fast_commit_after_the_proposer_crashes() {
     let counters = settled[b].shell.counters;
     assert!(counters.held >= 1, "the new leader held the submission during recovery");
     assert!(counters.recovered >= 1, "the new leader recovered the fast commit");
-    super::steps::assert_shells_healthy(&cluster.stop());
+    super::super::steps::assert_shells_healthy(&cluster.stop());
 }

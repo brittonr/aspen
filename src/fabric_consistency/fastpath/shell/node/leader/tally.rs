@@ -4,14 +4,16 @@
 
 type Ledger = molten_fastpath_core::acceleration::ledger::EvidencePayload;
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
+impl<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer, R: super::super::FastPathRouter>
+    super::super::FastPathNode<D, B, R>
+{
     fn record(&mut self, payload: Ledger) {
-        self.effects.push(super::NodeEffect::Evidence(Box::new(payload)));
+        self.effects.push(super::super::NodeEffect::Evidence(Box::new(payload)));
     }
 
     /// Close the current view: flush its commit range and fallback counts, and end leadership.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub(super) fn close_view(&mut self) {
+    pub(in super::super) fn close_view(&mut self) {
         let tally = std::mem::take(&mut self.tally);
         let acceleration_view = self.log.scope().acceleration_view;
         if let Some(first_sequence) = tally.first {
@@ -37,7 +39,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// Record the recovery sealed by the marker committed at `marker_index`, and the view it
     /// resumed.
     // r[impl molten.consensus.fast_path_acceleration.evidence]
-    pub(super) fn record_recovery(&mut self, planned: &super::recover::Planned, marker_index: u64) {
+    pub(in super::super) fn record_recovery(&mut self, planned: &super::super::recover::Planned, marker_index: u64) {
         let last_normal_view = planned.last_normal_view;
         let is_bounded =
             u32::try_from(planned.plan.ordered.len()).is_ok_and(|len| len <= self.config.resources.max_recovery_set);

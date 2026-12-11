@@ -122,7 +122,7 @@ pub fn assemble(input: &Input, declaration: &Declaration, read: &mut Reader<'_>)
 }
 
 /// [`assemble`] with `judged_bytes` as the bound on one run's judged files.
-pub(super) fn assemble_within(
+pub(in super::super) fn assemble_within(
     input: &Input,
     declaration: &Declaration,
     read: &mut Reader<'_>,
@@ -184,7 +184,7 @@ fn judged(
     }
     for entry in &bundle.entries {
         let artifacts = artifacts::Listed::of(entry, read, judged_bytes);
-        super::content::check(input, declaration, artifacts)?;
+        super::super::content::check(input, declaration, artifacts)?;
     }
     Ok(())
 }
@@ -241,7 +241,7 @@ fn validate_header(input: &Input) -> Result<(), Issue> {
     first_failed(checks)
 }
 
-pub(super) fn first_failed<const N: usize>(checks: [(bool, Issue); N]) -> Result<(), Issue> {
+pub(in super::super) fn first_failed<const N: usize>(checks: [(bool, Issue); N]) -> Result<(), Issue> {
     checks.into_iter().find(|(held, _)| !held).map_or(Ok(()), |(_, issue)| Err(issue))
 }
 
@@ -281,8 +281,6 @@ fn canonical(bundle: &Digested) -> Result<String, Issue> {
     crate::live_reliability::profile::canonical_ref(bundle).map_err(|_| Issue::Encoding)
 }
 
-#[path = "../content/contentartifacts.rs"]
-pub(super) mod artifacts;
+pub(in super::super) mod artifacts;
 
-#[path = "bundledigest.rs"]
 mod digest;

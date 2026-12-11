@@ -1,11 +1,11 @@
-use super::*;
+use super::super::*;
 
 /// Workspace manifests every source closure covers in addition to the object corpus sources.
-pub(super) const SOURCE_CLOSURE_MANIFESTS: [&str; 3] = ["Cargo.lock", "Cargo.toml", "dylint.toml"];
-pub(super) const MAX_SOURCE_CLOSURE_FILES: usize = 65_536;
-pub(super) const MAX_SOURCE_CLOSURE_FILE_BYTES: u64 = 64 * 1024 * 1024;
-pub(super) const SOURCE_CLOSURE_PRESENT: u8 = 1;
-pub(super) const SOURCE_CLOSURE_ABSENT: u8 = 0;
+pub(in super::super) const SOURCE_CLOSURE_MANIFESTS: [&str; 3] = ["Cargo.lock", "Cargo.toml", "dylint.toml"];
+pub(in super::super) const MAX_SOURCE_CLOSURE_FILES: usize = 65_536;
+pub(in super::super) const MAX_SOURCE_CLOSURE_FILE_BYTES: u64 = 64 * 1024 * 1024;
+pub(in super::super) const SOURCE_CLOSURE_PRESENT: u8 = 1;
+pub(in super::super) const SOURCE_CLOSURE_ABSENT: u8 = 0;
 
 /// Release-promotion view of one Octet receipt's source closure over a candidate workspace.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct OctetSourceClosureVerification {
 // r[impl molten.evidence_gates.release_promote_requires_canonical_receipts]
 /// BLAKE3 over every covered path's length-prefixed name and its length-prefixed bytes, read from
 /// `root`; an absent path contributes a distinct marker so deleting a source also changes the ref.
-pub(super) fn octet_source_closure_ref(root: &cap_std::fs::Dir, coverage_paths: &[String]) -> Result<String> {
+pub(in super::super) fn octet_source_closure_ref(root: &cap_std::fs::Dir, coverage_paths: &[String]) -> Result<String> {
     let mut paths = coverage_paths.iter().map(String::as_str).chain(SOURCE_CLOSURE_MANIFESTS).collect::<Vec<_>>();
     paths.sort_unstable();
     paths.dedup();
@@ -44,7 +44,7 @@ pub(super) fn octet_source_closure_ref(root: &cap_std::fs::Dir, coverage_paths: 
     Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
-pub(super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {
+pub(in super::super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {
     let Ok(metadata) = root.metadata(path) else {
         return Ok(None);
     };
@@ -58,7 +58,7 @@ pub(super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<O
 }
 
 /// The closure of the current workspace, which every gate adapter runs in.
-pub(super) fn ambient_source_closure_ref(receipt: &ObjectCorpusReceipt) -> Result<Option<String>> {
+pub(in super::super) fn ambient_source_closure_ref(receipt: &ObjectCorpusReceipt) -> Result<Option<String>> {
     let Some(paths) = object_corpus_coverage_paths(receipt) else {
         return Ok(None);
     };
@@ -90,7 +90,7 @@ pub fn verify_octet_source_closure(
     })
 }
 
-pub(super) fn source_closure_diagnostics(
+pub(in super::super) fn source_closure_diagnostics(
     receipt_value: &IoValue,
     object_corpus_bytes: &[u8],
     candidate_root: &cap_std::fs::Dir,

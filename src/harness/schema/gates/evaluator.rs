@@ -1,4 +1,4 @@
-pub(super) fn nickel_policy_source(
+pub(in super::super) fn nickel_policy_source(
     policy: &crate::engine::AdmissionPolicy,
     policy_ref: &str,
 ) -> crate::failures::Result<String> {
@@ -43,7 +43,7 @@ fn nickel_optional_runtime_value(
     }
 }
 
-pub(super) fn nickel_string(value: &str) -> String {
+pub(in super::super) fn nickel_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len() + 2);
     escaped.push('"');
     for character in value.chars() {
@@ -62,7 +62,7 @@ pub(super) fn nickel_string(value: &str) -> String {
 }
 
 // r[impl molten.nickel_toolchain.boundary]
-pub(super) fn nickel_export_json(source: &str) -> crate::failures::Result<String> {
+pub(in super::super) fn nickel_export_json(source: &str) -> crate::failures::Result<String> {
     let mut context = nickel_lang::Context::new();
     let expression = context.eval_deep_for_export(source).map_err(nickel_error)?;
     context.expr_to_json(&expression).map_err(nickel_error)

@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn assert_fork_diagnostic() {
+pub(in super::super) fn assert_fork_diagnostic() {
     let root = temp_dir("chain-verify-fork");
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
     let genesis = import_genesis_link(&root, scope.clone(), "payload-a");
@@ -29,7 +29,7 @@ pub(super) fn assert_fork_diagnostic() {
     assert!(has_diagnostic(&verified, "fork"));
 }
 
-pub(super) fn assert_gap_diagnostic() {
+pub(in super::super) fn assert_gap_diagnostic() {
     let root = temp_dir("chain-verify-gap");
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
     let genesis = import_genesis_link(&root, scope.clone(), "payload-a");
@@ -47,7 +47,7 @@ pub(super) fn assert_gap_diagnostic() {
     assert!(has_diagnostic(&verified, "gap"));
 }
 
-pub(super) fn assert_stale_head_diagnostic() {
+pub(in super::super) fn assert_stale_head_diagnostic() {
     let root = temp_dir("chain-verify-stale");
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
     let genesis_value = chain_link_value(&ChainLinkInput::genesis(
@@ -72,7 +72,7 @@ pub(super) fn assert_stale_head_diagnostic() {
     assert!(has_diagnostic(&verified, "stale-head"));
 }
 
-pub(super) fn assert_missing_payload_diagnostic() {
+pub(in super::super) fn assert_missing_payload_diagnostic() {
     let root = temp_dir("chain-verify-missing-payload");
     let scope = ChainScope::new("evidence-ledger", "node-a", "epoch-1");
     let value = chain_link_value(&sample_genesis_input(&scope.scope, &scope.id, &scope.epoch, "missing-payload"));

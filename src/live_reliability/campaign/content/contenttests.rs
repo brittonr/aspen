@@ -4,10 +4,10 @@
 
 use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
 
-type Issue = super::bundle::Issue;
-type RunKind = super::classes::RunKind;
-type Files = super::contentfixtures::Files;
-type Site = super::contentfixtures::Site;
+type Issue = super::super::bundle::Issue;
+type RunKind = super::super::classes::RunKind;
+type Files = super::super::contentfixtures::Files;
+type Site = super::super::contentfixtures::Site;
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
 type Edit = fn(&mut Files);
 /// A class and the workload scenario a run of it re-imports.
@@ -19,12 +19,12 @@ type SoakCase = (fn(&mut serde_json::Value), Issue);
 
 /// The outcome of a `class` bundle of one run, `run`.
 fn judged(class: &str, site: &Site, run: Files) -> Result<String, Issue> {
-    let (input, files) = super::contentfixtures::bundled(class, site, vec![("run-a", run)]);
-    super::contentfixtures::assemble(&input, &files).map(|assembled| assembled.evidence_ref)
+    let (input, files) = super::super::contentfixtures::bundled(class, site, vec![("run-a", run)]);
+    super::super::contentfixtures::assemble(&input, &files).map(|assembled| assembled.evidence_ref)
 }
 
 fn restart() -> Files {
-    super::contentfixtures::workload(Scenario::restart(), "run-a", &Site::fixture())
+    super::super::contentfixtures::workload(Scenario::restart(), "run-a", &Site::fixture())
 }
 
 fn transcript(make: fn(&str, &Site) -> Files) -> Files {
@@ -32,19 +32,19 @@ fn transcript(make: fn(&str, &Site) -> Files) -> Files {
 }
 
 fn edited(mut files: Files, path: &str, change: impl FnOnce(&mut serde_json::Value)) -> Files {
-    super::contentfixtures::edit(&mut files, path, change);
+    super::super::contentfixtures::edit(&mut files, path, change);
     files
 }
 
 // r[verify molten.fabric_consistency.production_evidence_classes]
 #[test]
 fn every_production_class_admits_a_kind_a_cohort_run_produces() {
-    let classes = super::classes::CLASS_RUN_KINDS.map(|(class, _)| class);
+    let classes = super::super::classes::CLASS_RUN_KINDS.map(|(class, _)| class);
     assert_eq!(classes, PRODUCTION_EVIDENCE_CLASSES);
-    for (class, kinds) in super::classes::CLASS_RUN_KINDS {
+    for (class, kinds) in super::super::classes::CLASS_RUN_KINDS {
         assert!(!kinds.is_empty(), "{class}");
     }
-    assert!(super::classes::admissible("dashboard-uptime").is_empty());
+    assert!(super::super::classes::admissible("dashboard-uptime").is_empty());
     let restart = |snapshot_catch_up| crate::live_reliability::fault::Mechanism::ProcessRestart {
         endpoint: "192.168.1.1:7500".into(),
         down_ms: 500,
@@ -52,7 +52,7 @@ fn every_production_class_admits_a_kind_a_cohort_run_produces() {
     };
     assert_eq!(RunKind::of_mechanism(&restart(true)), RunKind::SnapshotCatchUp);
     assert_eq!(RunKind::of_mechanism(&restart(false)), RunKind::ProcessRestart);
-    assert_eq!(super::classes::admissible("snapshot-catch-up"), [RunKind::SnapshotCatchUp]);
+    assert_eq!(super::super::classes::admissible("snapshot-catch-up"), [RunKind::SnapshotCatchUp]);
     assert_eq!(RunKind::SnapshotCatchUp.as_str(), "snapshot-catch-up-restart");
 }
 
@@ -69,7 +69,7 @@ fn workload_runs_reimport_as_bounded_valid_evidence_of_their_classes() {
         ("durable-recovery", Scenario::vm_power_loss),
     ];
     for (class, scenario) in cases {
-        let run = super::contentfixtures::workload(scenario(), "run-a", &Site::fixture());
+        let run = super::super::contentfixtures::workload(scenario(), "run-a", &Site::fixture());
         assert!(judged(class, &Site::fixture(), run).is_ok(), "{class}");
     }
 }
@@ -78,10 +78,10 @@ fn workload_runs_reimport_as_bounded_valid_evidence_of_their_classes() {
 #[test]
 fn non_workload_runs_rejudge_their_transcripts_and_soak() {
     let cases: [TranscriptCase; 4] = [
-        ("stale-epoch-fencing", super::contentfixtures::replay),
-        ("placement-and-membership", super::contentfixtures::membership),
-        ("operator-recovery", super::contentfixtures::runbook),
-        ("bounded-resources", super::contentfixtures::soak),
+        ("stale-epoch-fencing", super::super::contentfixtures::replay),
+        ("placement-and-membership", super::super::contentfixtures::membership),
+        ("operator-recovery", super::super::contentfixtures::runbook),
+        ("bounded-resources", super::super::contentfixtures::soak),
     ];
     for (class, make) in cases {
         assert!(judged(class, &Site::fixture(), transcript(make)).is_ok(), "{class}");
@@ -92,14 +92,14 @@ fn non_workload_runs_rejudge_their_transcripts_and_soak() {
 #[test]
 fn a_valid_run_of_a_kind_its_class_does_not_admit_is_refused() {
     let site = Site::fixture();
-    let disk_loss = super::contentfixtures::workload(Scenario::disk_loss(), "run-a", &site);
+    let disk_loss = super::super::contentfixtures::workload(Scenario::disk_loss(), "run-a", &site);
     assert_eq!(judged("durable-recovery", &site, restart()), Err(Issue::RunKind));
     assert_eq!(judged("crash-and-restart", &site, disk_loss), Err(Issue::RunKind));
-    let replay = transcript(super::contentfixtures::replay);
+    let replay = transcript(super::super::contentfixtures::replay);
     assert_eq!(judged("placement-and-membership", &site, replay), Err(Issue::RunKind));
-    let soak = transcript(super::contentfixtures::soak);
+    let soak = transcript(super::super::contentfixtures::soak);
     assert_eq!(judged("operator-recovery", &site, soak), Err(Issue::RunKind));
-    let no_fault = super::contentfixtures::workload(Scenario::no_fault(), "run-a", &site);
+    let no_fault = super::super::contentfixtures::workload(Scenario::no_fault(), "run-a", &site);
     assert_eq!(judged("separate-durable-namespaces", &site, no_fault), Err(Issue::RunKind));
 }
 
@@ -109,7 +109,7 @@ fn metadata_only_and_summary_less_runs_are_refused() {
     let site = Site::fixture();
     let metadata_only = |files: Files| files.into_iter().filter(|(path, _)| path == "summary.json").collect::<Files>();
     assert_eq!(judged("crash-and-restart", &site, metadata_only(restart())), Err(Issue::RunContent));
-    let replay = metadata_only(transcript(super::contentfixtures::replay));
+    let replay = metadata_only(transcript(super::super::contentfixtures::replay));
     assert_eq!(judged("stale-epoch-fencing", &site, replay), Err(Issue::RunContent));
     let mut summary_less = restart();
     summary_less.remove("summary.json");
@@ -127,7 +127,7 @@ fn metadata_only_and_summary_less_runs_are_refused() {
 #[test]
 fn a_workload_run_on_another_binding_or_environment_is_refused() {
     let upgraded = Site::on(&crate::codec::content_ref_from_bytes(b"upgraded binding.json"));
-    let run = || super::contentfixtures::workload(Scenario::restart(), "run-a", &upgraded);
+    let run = || super::super::contentfixtures::workload(Scenario::restart(), "run-a", &upgraded);
     assert!(judged("crash-and-restart", &upgraded, run()).is_ok(), "a run on its own binding");
     let fixture = Site::fixture();
     let claimed =
@@ -138,7 +138,7 @@ fn a_workload_run_on_another_binding_or_environment_is_refused() {
         environment: "another-lan".into(),
         binding: fixture.binding.clone(),
     };
-    let elsewhere = super::contentfixtures::workload(Scenario::restart(), "run-a", &another_lan);
+    let elsewhere = super::super::contentfixtures::workload(Scenario::restart(), "run-a", &another_lan);
     let elsewhere =
         edited(elsewhere, "summary.json", |summary| summary["environment"] = fixture.environment.clone().into());
     assert_eq!(judged("crash-and-restart", &fixture, elsewhere), Err(Issue::RunEnvironment));
@@ -148,10 +148,10 @@ fn a_workload_run_on_another_binding_or_environment_is_refused() {
 #[test]
 fn a_run_whose_content_names_another_run_is_refused() {
     let fixture = Site::fixture();
-    let other_run = super::contentfixtures::workload(Scenario::restart(), "run-b", &fixture);
+    let other_run = super::super::contentfixtures::workload(Scenario::restart(), "run-b", &fixture);
     let other_run = edited(other_run, "summary.json", |summary| summary["run_id"] = "run-a".into());
     assert_eq!(judged("crash-and-restart", &fixture, other_run), Err(Issue::RunIdentity));
-    let replay = edited(transcript(super::contentfixtures::replay), "replay-transcript.json", |transcript| {
+    let replay = edited(transcript(super::super::contentfixtures::replay), "replay-transcript.json", |transcript| {
         transcript["run_id"] = "run-b".into();
     });
     assert_eq!(judged("stale-epoch-fencing", &fixture, replay), Err(Issue::RunIdentity));
@@ -170,7 +170,7 @@ fn a_workload_run_whose_intake_or_import_does_not_hold_is_refused() {
         (
             |files| {
                 let path = "live-reliability/report-chaoscontrol-native.json";
-                super::contentfixtures::edit(files, path, |report| {
+                super::super::contentfixtures::edit(files, path, |report| {
                     report["history_id"] = format!("blake3:{}", "0".repeat(64)).into()
                 });
             },
@@ -193,7 +193,7 @@ fn a_workload_run_whose_intake_or_import_does_not_hold_is_refused() {
 #[test]
 fn transcripts_that_do_not_validate_are_refused() {
     let site = Site::fixture();
-    let replay = transcript(super::contentfixtures::replay);
+    let replay = transcript(super::super::contentfixtures::replay);
     let accepted = edited(replay.clone(), "replay-transcript.json", |transcript| {
         transcript["steps"][7]["response"]["outcome"] = "ok".into();
         transcript["steps"][7]["response"]["pre_effect_denial"] = false.into();
@@ -205,11 +205,11 @@ fn transcripts_that_do_not_validate_are_refused() {
     });
     assert_eq!(judged("stale-epoch-fencing", &site, partial), Err(Issue::Transcript));
     let membership =
-        edited(transcript(super::contentfixtures::membership), "membership-transcript.json", |transcript| {
+        edited(transcript(super::super::contentfixtures::membership), "membership-transcript.json", |transcript| {
             transcript["probes"][0]["exit"] = 0.into();
         });
     assert_eq!(judged("placement-and-membership", &site, membership), Err(Issue::Transcript));
-    let runbook = edited(transcript(super::contentfixtures::runbook), "runbook-transcript.json", |transcript| {
+    let runbook = edited(transcript(super::super::contentfixtures::runbook), "runbook-transcript.json", |transcript| {
         transcript["steps"][2]["executed"][1]["exit"] = 1.into();
     });
     assert_eq!(judged("operator-recovery", &site, runbook), Err(Issue::Transcript));
@@ -219,7 +219,7 @@ fn transcripts_that_do_not_validate_are_refused() {
 #[test]
 fn a_soak_is_rejudged_against_its_declared_bounds() {
     let site = Site::fixture();
-    let soak = || transcript(super::contentfixtures::soak);
+    let soak = || transcript(super::super::contentfixtures::soak);
     let cases: [SoakCase; 4] = [
         (|soak| soak["report"]["hosts"][0]["max_fds"] = 3.into(), Issue::Soak),
         (|soak| soak["samples"][4]["fds"] = 9_000.into(), Issue::Soak),
@@ -248,14 +248,14 @@ fn a_soak_is_rejudged_against_its_declared_bounds() {
 /// declaration, byte for byte. With `MOLTEN_BLESS_PRODUCTION_EVIDENCE=1` the test writes them.
 #[test]
 fn committed_cli_fixtures_are_the_generated_runs() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(super::contentfixtures::COMMITTED);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(super::super::contentfixtures::COMMITTED);
     let is_blessing = std::env::var_os("MOLTEN_BLESS_PRODUCTION_EVIDENCE").is_some();
-    let (name, declaration) = super::contentselections::committed_declaration();
+    let (name, declaration) = super::super::contentselections::committed_declaration();
     if is_blessing {
         write_run(&root, &Files::from([(name.to_owned(), declaration.clone())]));
     }
     assert_eq!(std::fs::read(root.join(name)).expect("committed declaration"), declaration);
-    for (run_id, files) in super::contentfixtures::committed() {
+    for (run_id, files) in super::super::contentfixtures::committed() {
         let run = root.join(run_id);
         if is_blessing {
             write_run(&run, &files);
@@ -281,7 +281,7 @@ fn walk(run: &std::path::Path) -> std::collections::BTreeSet<String> {
     let mut found = std::collections::BTreeSet::new();
     let mut pending = vec![run.to_path_buf()];
     while let Some(directory) = pending.pop() {
-        assert!(found.len() + pending.len() <= super::bundle::MAX_ARTIFACTS, "fixture run exceeds its bound");
+        assert!(found.len() + pending.len() <= super::super::bundle::MAX_ARTIFACTS, "fixture run exceeds its bound");
         for entry in std::fs::read_dir(&directory).expect("fixture directory") {
             let path = entry.expect("fixture entry").path();
             if path.is_dir() {

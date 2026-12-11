@@ -65,7 +65,7 @@ fn record_path(sequence: usize) -> crate::failures::Result<molten_node_host::nod
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 pub fn write_run(
     storage: &molten_node_host::node_state::Scope,
-    ledger: &super::FastPathLedger,
+    ledger: &super::super::FastPathLedger,
 ) -> crate::failures::Result<String> {
     storage.create_dir_all(&path(RUN_DIRECTORY)?)?;
     for (sequence, entry) in ledger.entries().iter().enumerate() {
@@ -93,26 +93,26 @@ pub fn write_run(
 // r[impl molten.consensus.fast_path_acceleration.evidence]
 pub fn verify_run(storage: &molten_node_host::node_state::Scope) -> crate::failures::Result<RunVerification> {
     let manifest = crate::codec::strict_canonical_decode(&storage.read(&path(MANIFEST_FILE)?, MAX_RUN_FILE_BYTES)?)?;
-    let fields = super::codec::fields(&manifest.value, "fastpath-evidence-run-v1", MANIFEST_ARITY)?;
-    if super::codec::string_of(&fields[0], "run schema")? != FAST_PATH_RUN_SCHEMA {
+    let fields = super::super::codec::fields(&manifest.value, "fastpath-evidence-run-v1", MANIFEST_ARITY)?;
+    if super::super::codec::string_of(&fields[0], "run schema")? != FAST_PATH_RUN_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness("unsupported fast-path evidence run schema"));
     }
-    let envelope = super::codec::fields(&fields[1], "resource-envelope", ENVELOPE_ARITY)?;
-    let max_recovery_set = super::codec::count_of(&envelope[1], "run recovery bound")?;
-    let record_refs: Vec<String> = super::codec::items_of(&fields[2], "run record refs")?
+    let envelope = super::super::codec::fields(&fields[1], "resource-envelope", ENVELOPE_ARITY)?;
+    let max_recovery_set = super::super::codec::count_of(&envelope[1], "run recovery bound")?;
+    let record_refs: Vec<String> = super::super::codec::items_of(&fields[2], "run record refs")?
         .as_slice()
         .iter()
-        .map(|value| super::codec::string_of(value, "run record ref"))
+        .map(|value| super::super::codec::string_of(value, "run record ref"))
         .collect::<crate::failures::Result<_>>()?;
-    let ledger_ref = super::codec::string_of(&fields[3], "run ledger ref")?;
+    let ledger_ref = super::super::codec::string_of(&fields[3], "run ledger ref")?;
     let is_ledger_mismatch =
-        super::ledger_ref(record_refs.as_slice().iter().map(|record_ref| record_ref.as_str()))? != ledger_ref;
+        super::super::ledger_ref(record_refs.as_slice().iter().map(|record_ref| record_ref.as_str()))? != ledger_ref;
     let checks = RecordChecks {
         admission_ref: record_refs.first().cloned(),
         max_recovery_set,
     };
     let run_issues = [
-        (record_refs.len() > super::MAX_FAST_PATH_EVIDENCE_RECORDS).then_some(RunIssue::RecordBound),
+        (record_refs.len() > super::super::MAX_FAST_PATH_EVIDENCE_RECORDS).then_some(RunIssue::RecordBound),
         is_ledger_mismatch.then_some(RunIssue::LedgerRefMismatch),
     ];
     let record_issues = record_refs
@@ -151,8 +151,8 @@ impl RecordChecks {
 
     fn check_fields(&self, bytes: &[u8], sequence: usize) -> crate::failures::Result<Vec<RunIssue>> {
         let decoded = crate::codec::strict_canonical_decode(bytes)?;
-        let fields = super::codec::fields(&decoded.value, "fastpath-acceleration-evidence", RECORD_ARITY)?;
-        let schema = super::codec::string_of(&fields[0], "evidence schema")?;
+        let fields = super::super::codec::fields(&decoded.value, "fastpath-acceleration-evidence", RECORD_ARITY)?;
+        let schema = super::super::codec::string_of(&fields[0], "evidence schema")?;
         if schema != molten_fastpath_core::acceleration::ledger::EVIDENCE_SCHEMA {
             return Ok(vec![RunIssue::RecordMalformed(sequence)]);
         }
@@ -168,10 +168,10 @@ impl RecordChecks {
         if !is_linked || is_admission != is_first {
             issues.push(RunIssue::AdmissionLink(sequence));
         }
-        let non_claims: std::collections::BTreeSet<String> = super::codec::items_of(&fields[4], "non-claims")?
+        let non_claims: std::collections::BTreeSet<String> = super::super::codec::items_of(&fields[4], "non-claims")?
             .as_slice()
             .iter()
-            .map(|value| super::codec::string_of(value, "non-claim"))
+            .map(|value| super::super::codec::string_of(value, "non-claim"))
             .collect::<crate::failures::Result<_>>()?;
         let is_missing_non_claim = molten_fastpath_core::acceleration::blueprint::required_non_claims()
             .iter()
@@ -191,16 +191,16 @@ impl RecordChecks {
             return Ok(Vec::new());
         };
         let fields: Vec<Value> = fields.iter().collect();
-        let last_normal_view = super::codec::count_of(&fields[0], "recovery last normal view")?;
-        let resumed_view = super::codec::count_of(&fields[1], "recovery resumed view")?;
-        let ordered = super::codec::items_of(&fields[3], "recovered operations")?;
+        let last_normal_view = super::super::codec::count_of(&fields[0], "recovery last normal view")?;
+        let resumed_view = super::super::codec::count_of(&fields[1], "recovery resumed view")?;
+        let ordered = super::super::codec::items_of(&fields[3], "recovered operations")?;
         let distinct: std::collections::BTreeSet<Vec<u8>> = ordered
             .as_slice()
             .iter()
             .map(|value| crate::codec::canonical_bytes(value.into()))
             .collect::<crate::failures::Result<_>>()?;
-        let marker_ref = super::codec::string_of(&fields[4], "recovery marker ref")?;
-        let marker_index = super::codec::count_of(&fields[5], "recovery marker index")?;
+        let marker_ref = super::super::codec::string_of(&fields[4], "recovery marker ref")?;
+        let marker_index = super::super::codec::count_of(&fields[5], "recovery marker index")?;
         let recovered = crate::bounded::u64_from_usize(ordered.len(), "recovered operations")?;
         Ok([
             (resumed_view <= last_normal_view).then_some(Issue::ViewNotAhead),
@@ -222,8 +222,8 @@ fn rollback_issues(payload: &Value) -> crate::failures::Result<Vec<Issue>> {
         return Ok(Vec::new());
     };
     let fields: Vec<Value> = fields.iter().collect();
-    let posture_ref = super::codec::string_of(&fields[0], "rollback posture ref")?;
-    let reason_ref = super::codec::string_of(&fields[1], "rollback reason ref")?;
+    let posture_ref = super::super::codec::string_of(&fields[0], "rollback posture ref")?;
+    let reason_ref = super::super::codec::string_of(&fields[1], "rollback reason ref")?;
     let disabled = crate::codec::canonical_bytes(&crate::codec::symbol("disabled"))?;
     let is_disabled = crate::codec::canonical_bytes((&fields[3]).into())? == disabled;
     Ok([
@@ -272,6 +272,6 @@ fn admission_link(value: &Value) -> crate::failures::Result<Option<String>> {
     if crate::codec::canonical_bytes(value.into())? == none {
         return Ok(None);
     }
-    let fields = super::codec::fields(value, "some", 1)?;
-    super::codec::string_of(&fields[0], "admission link").map(Some)
+    let fields = super::super::codec::fields(value, "some", 1)?;
+    super::super::codec::string_of(&fields[0], "admission link").map(Some)
 }

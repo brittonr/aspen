@@ -112,15 +112,15 @@ pub(super) fn parse(value: &preserves::IOValue, depth: usize) -> crate::failures
             return Ok(result);
         }
     }
-    if let Ok(fields) = super::super::super::decode::fields(value, "text", 1) {
-        let text = super::super::super::decode::string(&fields[0])?;
+    if let Ok(fields) = super::super::super::super::decode::fields(value, "text", 1) {
+        let text = super::super::super::super::decode::string(&fields[0])?;
         if text.len() > 65536 {
             return Err(invalid("configuration text bound"));
         }
         return Ok(text.into());
     }
-    if let Ok(fields) = super::super::super::decode::fields(value, "uint", 1) {
-        return Ok(super::super::super::decode::integer(&fields[0])?.into());
+    if let Ok(fields) = super::super::super::super::decode::fields(value, "uint", 1) {
+        return Ok(super::super::super::super::decode::integer(&fields[0])?.into());
     }
     if let Some(items) = value.collect_simple_record("array", None) {
         if items.fields_iter().count() > MAX_ITEMS {
@@ -143,8 +143,8 @@ fn object(value: &preserves::IOValue, depth: usize) -> crate::failures::Result<s
     }
     let mut result = serde_json::Map::new();
     for entry in entries.fields_iter() {
-        let fields = super::super::super::decode::fields(&crate::codec::value_to_iovalue(entry), "entry", 2)?;
-        let key = super::super::super::decode::string(&fields[0])?;
+        let fields = super::super::super::super::decode::fields(&crate::codec::value_to_iovalue(entry), "entry", 2)?;
+        let key = super::super::super::super::decode::string(&fields[0])?;
         if result.insert(key, parse(&fields[1], depth + 1)?).is_some() {
             return Err(invalid("duplicate configuration key"));
         }

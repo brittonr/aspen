@@ -4,13 +4,13 @@
 
 /// One wave's attempts plus every response that broke the client protocol.
 pub struct Wave {
-    pub attempts: Vec<super::recorder::Attempt>,
+    pub attempts: Vec<super::super::recorder::Attempt>,
     pub violations: Vec<String>,
 }
 
 /// The unsigned request for `operation`'s attempt `ordinal`.
 pub fn request(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     operation: &crate::live_reliability::generator::PlannedOperation,
     ordinal: u32,
     phase: crate::live_reliability::protocol::Phase,
@@ -30,7 +30,7 @@ pub fn request(
 }
 
 pub fn unsigned(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     phase: crate::live_reliability::protocol::Phase,
     endpoint: &str,
     operation: Option<serde_json::Value>,
@@ -51,7 +51,7 @@ pub fn unsigned(
 
 /// The Raft term and the observed leader `endpoint` reports to an unchallenged probe, when it
 /// answers. The leader is `None` until that node observes one.
-pub fn probe_view(session: &super::effects::Session<'_>, endpoint: &str) -> Option<(u64, Option<String>)> {
+pub fn probe_view(session: &super::super::effects::Session<'_>, endpoint: &str) -> Option<(u64, Option<String>)> {
     let probe = unsigned(session, crate::live_reliability::protocol::Phase::Probe, endpoint, None);
     let response = session.ports.client.send(&probe, endpoint);
     let term = (response.outcome == crate::live_reliability::protocol::Outcome::Ok).then_some(response.fence_term);
@@ -60,7 +60,7 @@ pub fn probe_view(session: &super::effects::Session<'_>, endpoint: &str) -> Opti
 
 /// Signs `request` (writes fenced to the reported term) and sends it to its own endpoint.
 pub fn exchange(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     request: &crate::live_reliability::protocol::Request,
     is_write: bool,
 ) -> (Option<crate::live_reliability::protocol::Request>, crate::live_reliability::protocol::Response) {
@@ -91,11 +91,11 @@ pub fn exchange(
 
 /// One attempt, timed by the controller clock.
 pub fn attempt(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     operation: &crate::live_reliability::generator::PlannedOperation,
     ordinal: u32,
     phase: crate::live_reliability::protocol::Phase,
-) -> (super::recorder::Attempt, Option<String>) {
+) -> (super::super::recorder::Attempt, Option<String>) {
     let started_ns = session.now_ns();
     let request = request(session, operation, ordinal, phase);
     let is_write = operation.function == crate::live_reliability::generator::Function::Write;
@@ -105,7 +105,7 @@ pub fn attempt(
         Ok(response) => (outcome(&response, is_write), None),
         Err(violation) => (crate::live_reliability::history::PublicOutcome::MalformedResponse, Some(violation)),
     };
-    let attempt = super::recorder::Attempt {
+    let attempt = super::super::recorder::Attempt {
         operation: operation.clone(),
         ordinal,
         started_ns,
@@ -139,7 +139,7 @@ fn outcome(
 /// Runs `operations` (at most the admitted concurrency, distinct processes) concurrently, each
 /// with its bounded retries in its own process slot.
 pub fn wave(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     operations: &[crate::live_reliability::generator::PlannedOperation],
     phase: crate::live_reliability::protocol::Phase,
 ) -> Wave {
@@ -162,12 +162,12 @@ pub fn wave(
 /// leader, adds no further uncertain outcome.
 // r[impl molten.testing.live_cohort_bounded_retries]
 pub fn retried(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     operation: &crate::live_reliability::generator::PlannedOperation,
     phase: crate::live_reliability::protocol::Phase,
 ) -> Wave {
     let profile = session.admitted.profile.profile();
-    let timeout_ns = profile.recovery.timeout_ms.saturating_mul(super::effects::NS_PER_MS);
+    let timeout_ns = profile.recovery.timeout_ms.saturating_mul(super::super::effects::NS_PER_MS);
     let deadline_ns = session.now_ns().saturating_add(timeout_ns);
     let mut wave = Wave {
         attempts: Vec::new(),
@@ -189,7 +189,7 @@ pub fn retried(
 /// retried: the operator retries one only once the pinned checker's treatment of an uncertain
 /// write and its retry as independent possible effects is confirmed, so its first uncertain
 /// outcome stays final. A malformed response is a protocol violation, never retried.
-pub fn is_retryable(attempt: &super::recorder::Attempt) -> bool {
+pub fn is_retryable(attempt: &super::super::recorder::Attempt) -> bool {
     match attempt.outcome {
         crate::live_reliability::history::PublicOutcome::PreEffectDenied => true,
         crate::live_reliability::history::PublicOutcome::Timeout => {
@@ -203,7 +203,11 @@ pub fn is_retryable(attempt: &super::recorder::Attempt) -> bool {
     }
 }
 
-fn may_retry(session: &super::effects::Session<'_>, previous: &super::recorder::Attempt, deadline_ns: u64) -> bool {
+fn may_retry(
+    session: &super::super::effects::Session<'_>,
+    previous: &super::super::recorder::Attempt,
+    deadline_ns: u64,
+) -> bool {
     if !is_retryable(previous) {
         return false;
     }
@@ -213,14 +217,14 @@ fn may_retry(session: &super::effects::Session<'_>, previous: &super::recorder::
 }
 
 /// Whether `endpoint` names a leader whose own endpoint answers a probe.
-fn is_led(session: &super::effects::Session<'_>, endpoint: &str) -> bool {
+fn is_led(session: &super::super::effects::Session<'_>, endpoint: &str) -> bool {
     let leader = probe_view(session, endpoint).and_then(|(_, leader)| leader);
     let host = leader.and_then(|leader| session.config().hosts.iter().find(|host| host.node == leader));
     host.is_some_and(|host| probe_view(session, &host.endpoint).is_some())
 }
 
 /// Plan operations of one phase segment, chunked into waves of the admitted concurrency.
-pub(super) fn waves(
+pub(in super::super) fn waves(
     plan: &crate::live_reliability::generator::OperationPlan,
     range: core::ops::Range<usize>,
     concurrency: usize,

@@ -2,13 +2,13 @@
 //! observation.
 
 impl super::Host {
-    pub(in super::super) async fn perform(
+    pub(in super::super::super) async fn perform(
         &mut self,
-        request: &super::super::super::protocol::Request,
+        request: &super::super::super::super::protocol::Request,
         is_write: bool,
-    ) -> super::super::super::protocol::Response {
+    ) -> super::super::super::super::protocol::Response {
         if let Some(failure) = self.fail_stop.latched() {
-            return super::super::super::protocol::uncertain(request, failure.to_string());
+            return super::super::super::super::protocol::uncertain(request, failure.to_string());
         }
         let request_ref = match request_ref(request) {
             Ok(reference) => reference,
@@ -22,7 +22,10 @@ impl super::Host {
                 .as_ref()
                 .ok_or_else(|| crate::failures::Failure::invalid_harness("signed write requires a client invocation"))
                 .and_then(|invocation| {
-                    super::super::super::authority::require_write_fence(invocation, self.replica.state().current_term)
+                    super::super::super::super::authority::require_write_fence(
+                        invocation,
+                        self.replica.state().current_term,
+                    )
                 });
             if let Err(error) = fenced {
                 return super::denied(request, error.to_string());
@@ -58,52 +61,52 @@ impl super::Host {
         // append every proposal at its next index for the consensus fast path.
         // r[impl molten.consensus.reliability_leader_quorum_fail_fast]
         if crate::fabric_consistency::raft::is_cut_off_leader(self.replica.state()) {
-            return super::denied(request, super::super::super::protocol::LEADER_WITHOUT_QUORUM.into());
+            return super::denied(request, super::super::super::super::protocol::LEADER_WITHOUT_QUORUM.into());
         }
         let outcome = self.replica.handle_event(event).await;
         if let Some(response) = super::operation_response(&mut self.fail_stop, request, outcome) {
             return response;
         }
         if let Err(error) = self.snapshot_if_due().await {
-            return super::super::super::protocol::uncertain(request, error.to_string());
+            return super::super::super::super::protocol::uncertain(request, error.to_string());
         }
         self.wait(request, &request_ref, is_write).await
     }
 
     async fn wait(
         &mut self,
-        request: &super::super::super::protocol::Request,
+        request: &super::super::super::super::protocol::Request,
         reference: &str,
         is_write: bool,
-    ) -> super::super::super::protocol::Response {
+    ) -> super::super::super::super::protocol::Response {
         let expiry = tokio::time::sleep(std::time::Duration::from_millis(request.deadline_ms));
         tokio::pin!(expiry);
         loop {
             tokio::select! {
                 observation = self.observations.recv() => {
-                    let Some(observation) = observation else { return super::super::super::protocol::uncertain(request, "supervision-closed".into()); };
+                    let Some(observation) = observation else { return super::super::super::super::protocol::uncertain(request, "supervision-closed".into()); };
                     if let Some(outcome) = classify(&observation.kind, reference, is_write) {
                         return match outcome {
-                            super::super::super::protocol::Outcome::Ok => super::success(request, if is_write { serde_json::Value::Null }
+                            super::super::super::super::protocol::Outcome::Ok => super::success(request, if is_write { serde_json::Value::Null }
                                 else { self.replica.ports().application.handler().value() }),
-                            super::super::super::protocol::Outcome::Fail => super::denied(request, "replica-pre-effect-denial".into()),
-                            super::super::super::protocol::Outcome::Info => super::super::super::protocol::uncertain(request, "replica-retryable".into()),
+                            super::super::super::super::protocol::Outcome::Fail => super::denied(request, "replica-pre-effect-denial".into()),
+                            super::super::super::super::protocol::Outcome::Info => super::super::super::super::protocol::uncertain(request, "replica-retryable".into()),
                         };
                     }
                 }
                 event = self.timers.recv() => {
-                    let Some(event) = event else { return super::super::super::protocol::uncertain(request, "timer-closed".into()); };
-                    if let Err(error) = self.apply(event).await { return super::super::super::protocol::uncertain(request, error.to_string()); }
+                    let Some(event) = event else { return super::super::super::super::protocol::uncertain(request, "timer-closed".into()); };
+                    if let Err(error) = self.apply(event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); }
                     if let Some(response) = self.without_quorum(request, is_write) { return response; }
                 }
                 event = self.ingress.next() => {
                     match event {
-                        Ok(event) => if let Err(error) = self.apply(event.event).await { return super::super::super::protocol::uncertain(request, error.to_string()); },
-                        Err(error) => return super::super::super::protocol::uncertain(request, error.to_string()),
+                        Ok(event) => if let Err(error) = self.apply(event.event).await { return super::super::super::super::protocol::uncertain(request, error.to_string()); },
+                        Err(error) => return super::super::super::super::protocol::uncertain(request, error.to_string()),
                     }
                     if let Some(response) = self.without_quorum(request, is_write) { return response; }
                 }
-                _ = &mut expiry => return super::super::super::protocol::uncertain(request, "public-operation-deadline".into()),
+                _ = &mut expiry => return super::super::super::super::protocol::uncertain(request, "public-operation-deadline".into()),
             }
         }
     }
@@ -115,15 +118,15 @@ impl super::Host {
     // r[impl molten.consensus.reliability_leader_quorum_fail_fast]
     fn without_quorum(
         &self,
-        request: &super::super::super::protocol::Request,
+        request: &super::super::super::super::protocol::Request,
         is_write: bool,
-    ) -> Option<super::super::super::protocol::Response> {
+    ) -> Option<super::super::super::super::protocol::Response> {
         if !crate::fabric_consistency::raft::is_cut_off_leader(self.replica.state()) {
             return None;
         }
-        let diagnostic = super::super::super::protocol::LEADER_WITHOUT_QUORUM.to_owned();
+        let diagnostic = super::super::super::super::protocol::LEADER_WITHOUT_QUORUM.to_owned();
         Some(if is_write {
-            super::super::super::protocol::uncertain(request, diagnostic)
+            super::super::super::super::protocol::uncertain(request, diagnostic)
         } else {
             super::denied(request, diagnostic)
         })
@@ -134,7 +137,7 @@ fn classify(
     observation: &crate::fabric_consistency::raft::ReplicaObservationKind,
     reference: &str,
     is_write: bool,
-) -> Option<super::super::super::protocol::Outcome> {
+) -> Option<super::super::super::super::protocol::Outcome> {
     match observation {
         crate::fabric_consistency::raft::ReplicaObservationKind::Proposal {
             request_ref,
@@ -142,15 +145,15 @@ fn classify(
             ..
         } if is_write && request_ref == reference => Some(match disposition {
             crate::fabric_consistency::raft::ProposalDisposition::Committed => {
-                super::super::super::protocol::Outcome::Ok
+                super::super::super::super::protocol::Outcome::Ok
             }
             crate::fabric_consistency::raft::ProposalDisposition::Denied => {
-                super::super::super::protocol::Outcome::Fail
+                super::super::super::super::protocol::Outcome::Fail
             }
             crate::fabric_consistency::raft::ProposalDisposition::Retryable
             | crate::fabric_consistency::raft::ProposalDisposition::Cancelled
             | crate::fabric_consistency::raft::ProposalDisposition::Uncertain => {
-                super::super::super::protocol::Outcome::Info
+                super::super::super::super::protocol::Outcome::Info
             }
         }),
         crate::fabric_consistency::raft::ReplicaObservationKind::Read {
@@ -158,16 +161,22 @@ fn classify(
             disposition,
             ..
         } if !is_write && request_ref == reference => Some(match disposition {
-            crate::fabric_consistency::raft::ReadDisposition::Current => super::super::super::protocol::Outcome::Ok,
-            crate::fabric_consistency::raft::ReadDisposition::Denied => super::super::super::protocol::Outcome::Fail,
+            crate::fabric_consistency::raft::ReadDisposition::Current => {
+                super::super::super::super::protocol::Outcome::Ok
+            }
+            crate::fabric_consistency::raft::ReadDisposition::Denied => {
+                super::super::super::super::protocol::Outcome::Fail
+            }
             crate::fabric_consistency::raft::ReadDisposition::Retryable
-            | crate::fabric_consistency::raft::ReadDisposition::Local => super::super::super::protocol::Outcome::Info,
+            | crate::fabric_consistency::raft::ReadDisposition::Local => {
+                super::super::super::super::protocol::Outcome::Info
+            }
         }),
         _ => None,
     }
 }
 
-fn request_ref(request: &super::super::super::protocol::Request) -> crate::failures::Result<String> {
+fn request_ref(request: &super::super::super::super::protocol::Request) -> crate::failures::Result<String> {
     let operation = request.operation.as_ref();
     let field = |name: &str| operation.and_then(|value| value.get(name)).and_then(|value| value.as_str()).unwrap_or("");
     let value = operation.and_then(|value| value.get("value")).map(serde_json::Value::to_string).unwrap_or_default();
@@ -182,5 +191,4 @@ fn request_ref(request: &super::super::super::protocol::Request) -> crate::failu
 }
 
 #[cfg(test)]
-#[path = "readreftests.rs"]
 mod readreftests;

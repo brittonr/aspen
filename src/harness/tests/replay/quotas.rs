@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn replay_profile_injects_recorded_clock_random_effects() {

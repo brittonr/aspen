@@ -11,16 +11,12 @@
 
 mod accept;
 mod commit;
-#[path = "leader/lead.rs"]
-mod lead;
-#[path = "leader/recover.rs"]
-mod recover;
+mod leader;
+
+use self::leader::lead;
+use self::leader::recover;
 mod seams;
-#[path = "leader/settle.rs"]
-mod settle;
 mod signals;
-#[path = "leader/tally.rs"]
-mod tally;
 
 pub use lead::QueuedProposal;
 pub use seams::*;

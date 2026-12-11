@@ -10,11 +10,11 @@ pub struct Request {
     pub operation: Option<serde_json::Value>,
     pub deadline_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub profile: Option<super::profile::Register>,
+    pub profile: Option<super::super::profile::Register>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub authorization: Option<super::authority::SignedInvocation>,
+    pub authorization: Option<super::super::authority::SignedInvocation>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub probe: Option<super::authority::Challenge>,
+    pub probe: Option<super::super::authority::Challenge>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -160,7 +160,7 @@ pub fn validate_request(request: &Request) -> Result<std::net::SocketAddr, Strin
         return Err("invalid-deadline".into());
     }
     if let Some(profile) = &request.profile {
-        super::profile::admit(profile).map_err(|issue| format!("profile-denied:{issue:?}"))?;
+        super::super::profile::admit(profile).map_err(|issue| format!("profile-denied:{issue:?}"))?;
         if !profile.endpoints.contains(&request.endpoint) {
             return Err("unadmitted-endpoint".into());
         }
@@ -209,7 +209,7 @@ fn validate_value(value: &serde_json::Value) -> Result<(), String> {
 
 fn validate_corpus(
     value: &serde_json::Value,
-    profile: &super::profile::Register,
+    profile: &super::super::profile::Register,
     allow_empty: bool,
 ) -> Result<(), String> {
     if allow_empty && value.get("type").and_then(|v| v.as_str()) == Some("null") {

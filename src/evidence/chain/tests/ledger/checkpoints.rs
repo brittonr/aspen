@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn chain_anchor_and_checkpoint_indexes_track_accepted_heads_and_freshness() {
@@ -258,9 +258,9 @@ fn chain_checkpoint_acceptance_requires_monotonic_prior() {
     assert_eq!(accepted.prior_checkpoint_ref.as_deref(), Some(first.checkpoint_ref.as_str()));
 }
 
-pub(super) struct MismatchCase<'a> {
-    pub(super) root: &'a Path,
-    pub(super) chain: &'a ChainScope,
-    pub(super) genesis: &'a ChainLink,
-    pub(super) verified: &'a ChainVerify,
+pub(in super::super) struct MismatchCase<'a> {
+    pub(in super::super) root: &'a Path,
+    pub(in super::super) chain: &'a ChainScope,
+    pub(in super::super) genesis: &'a ChainLink,
+    pub(in super::super) verified: &'a ChainVerify,
 }

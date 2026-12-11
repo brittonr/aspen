@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 // r[impl molten.fabric_simulation.replay_shrink]
 // r[impl molten.fabric_simulation.causal_exploration]
@@ -26,12 +26,12 @@ pub fn run_reference_shrink_fixture() -> crate::failures::Result<ReferenceShrink
     })
 }
 
-pub(super) fn prepare_reference_world() -> crate::failures::Result<PreparedReferenceWorld> {
+pub(in super::super) fn prepare_reference_world() -> crate::failures::Result<PreparedReferenceWorld> {
     prepare_world_for_manifest(&reference_world_manifest()?)
 }
 
 // r[impl molten.fabric_simulation.manifest_admission_before_host_creation]
-pub(super) fn prepare_world_for_manifest(
+pub(in super::super) fn prepare_world_for_manifest(
     manifest: &SimulatedWorldManifest,
 ) -> crate::failures::Result<PreparedReferenceWorld> {
     let world = admit_world(manifest)?;
@@ -77,13 +77,13 @@ pub(super) fn prepare_world_for_manifest(
     })
 }
 
-pub(super) fn service_kind_for_node(
+pub(in super::super) fn service_kind_for_node(
     node: &SimulatedNode,
 ) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
     service_kind_for_service_id(&node.service_id, &node.node_id)
 }
 
-pub(super) fn service_kind_for_service_id(
+pub(in super::super) fn service_kind_for_service_id(
     service_id: &str,
     node_id: &str,
 ) -> crate::failures::Result<crate::fabric::ReferenceSystemKind> {
@@ -97,7 +97,7 @@ pub(super) fn service_kind_for_service_id(
     })
 }
 
-pub(super) fn run_prepared_reference_world(
+pub(in super::super) fn run_prepared_reference_world(
     mut prepared: PreparedReferenceWorld,
     seed: u64,
 ) -> crate::failures::Result<ReferenceFixtureRun> {
@@ -172,16 +172,16 @@ pub(super) fn run_prepared_reference_world(
 
 /// The scheduler state, observations, recorded choices, and crash recoveries of one seeded
 /// reference run.
-pub(super) struct ReferenceChoiceTrace {
-    pub(super) scheduler: SimulationSchedulerState,
-    pub(super) observations: Vec<Observation>,
-    pub(super) choice_records: Vec<SchedulerChoiceRecord>,
-    pub(super) crash_recoveries: Vec<ReferenceCrashRecovery>,
+pub(in super::super) struct ReferenceChoiceTrace {
+    pub(in super::super) scheduler: SimulationSchedulerState,
+    pub(in super::super) observations: Vec<Observation>,
+    pub(in super::super) choice_records: Vec<SchedulerChoiceRecord>,
+    pub(in super::super) crash_recoveries: Vec<ReferenceCrashRecovery>,
 }
 
 /// Drives the seeded scheduler until no choice is eligible and no fault or port becomes ready
 /// later.
-pub(super) fn run_reference_choices(
+pub(in super::super) fn run_reference_choices(
     prepared: &mut PreparedReferenceWorld,
     router: &mut DeterministicPortRouter,
     trace: &mut ProtocolTrace,

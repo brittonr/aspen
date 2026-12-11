@@ -135,16 +135,10 @@ pub fn operation_ref(client_session: &str, sequence: u64) -> Result<String, Impo
     .map_err(|_| ImportIssue::Bounds)
 }
 
-#[path = "admission/bounds.rs"]
 mod bounds;
-#[path = "admission/checks.rs"]
 mod checks;
-#[path = "admission/evidence.rs"]
 mod evidence;
-#[path = "admission/oracle.rs"]
 mod oracle;
-#[path = "admission/replay.rs"]
 mod replay;
 #[cfg(test)]
-#[path = "admissiontests.rs"]
 mod tests;

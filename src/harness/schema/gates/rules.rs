@@ -9,7 +9,7 @@ pub fn policy_value(policy: &crate::engine::AdmissionPolicy) -> crate::failures:
 }
 
 pub fn policy_gate_value(policy: &crate::engine::AdmissionPolicy) -> crate::failures::Result<preserves::IOValue> {
-    let preflight = super::covenant::policy_preflight_material(policy)?;
+    let preflight = super::super::covenant::policy_preflight_material(policy)?;
     Ok(crate::codec::record("policy-gate-v1", vec![
         crate::codec::string(crate::codec::HARNESS_POLICY_GATE_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string("pass")]),
@@ -22,23 +22,25 @@ pub fn policy_gate_value(policy: &crate::engine::AdmissionPolicy) -> crate::fail
     ]))
 }
 
-pub fn parse_policy_gate(value: &preserves::IOValue) -> crate::failures::Result<super::observed::PolicyGateEvidence> {
-    let gate = super::fields::simple_record(value, "policy-gate-v1", 8)?;
-    let schema = super::fields::required_string(&gate[0], "policy gate schema")?;
+pub fn parse_policy_gate(
+    value: &preserves::IOValue,
+) -> crate::failures::Result<super::super::observed::PolicyGateEvidence> {
+    let gate = super::super::fields::simple_record(value, "policy-gate-v1", 8)?;
+    let schema = super::super::fields::required_string(&gate[0], "policy gate schema")?;
     if schema != crate::codec::HARNESS_POLICY_GATE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported policy gate schema {schema}; expected {}",
             crate::codec::HARNESS_POLICY_GATE_SCHEMA
         )));
     }
-    let decision = super::fields::required_record_string(&gate[1], "decision", "policy gate decision")?;
+    let decision = super::super::fields::required_record_string(&gate[1], "decision", "policy gate decision")?;
     if decision != "pass" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported policy gate decision {decision}")));
     }
-    let policy_ref = super::fields::required_record_hash(&gate[2], "policy-ref", "policy gate policy ref")?;
-    let nickel_source = super::covenant::parse_nickel_source_evidence(&gate[3])?;
-    let nickel_contract = super::covenant::parse_nickel_contract_evidence(&gate[4])?;
-    let basalt_preflight = super::covenant::parse_basalt_policy_preflight_evidence(&gate[5])?;
+    let policy_ref = super::super::fields::required_record_hash(&gate[2], "policy-ref", "policy gate policy ref")?;
+    let nickel_source = super::super::covenant::parse_nickel_source_evidence(&gate[3])?;
+    let nickel_contract = super::super::covenant::parse_nickel_contract_evidence(&gate[4])?;
+    let basalt_preflight = super::super::covenant::parse_basalt_policy_preflight_evidence(&gate[5])?;
     if nickel_source.policy_ref != policy_ref {
         return Err(crate::failures::Failure::invalid_harness(
             "Nickel source policy ref does not match policy gate ref",
@@ -65,7 +67,7 @@ pub fn parse_policy_gate(value: &preserves::IOValue) -> crate::failures::Result<
         ));
     }
     let steel_predicates =
-        super::fields::required_record_sequence(&gate[6], "steel-predicates", "policy gate Steel predicates")?;
+        super::super::fields::required_record_sequence(&gate[6], "steel-predicates", "policy gate Steel predicates")?;
     if !steel_predicates.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(
             "Steel predicates require reviewed callable receipts and are disabled in local harness policy gates",
@@ -80,7 +82,7 @@ pub fn parse_policy_gate(value: &preserves::IOValue) -> crate::failures::Result<
     require_policy_gate_check(&checks, "basalt-preflight")?;
     require_policy_gate_check(&checks, "basalt-receipt-binding")?;
     require_policy_gate_check(&checks, "steel-predicate-review")?;
-    Ok(super::observed::PolicyGateEvidence {
+    Ok(super::super::observed::PolicyGateEvidence {
         value: value.clone(),
         policy_ref,
         nickel_source_ref: nickel_source.source_ref,
@@ -91,8 +93,8 @@ pub fn parse_policy_gate(value: &preserves::IOValue) -> crate::failures::Result<
 }
 
 pub fn validate_policy_gate_evidence(
-    suite: &super::model::Suite,
-    policy_gate: Option<&super::observed::PolicyGateEvidence>,
+    suite: &super::super::model::Suite,
+    policy_gate: Option<&super::super::observed::PolicyGateEvidence>,
 ) -> crate::failures::Result<()> {
     let policy_gate = policy_gate.ok_or_else(|| {
         crate::failures::Failure::invalid_harness(
@@ -127,15 +129,15 @@ fn deny_rule_value(rule: &crate::engine::AdmissionDenyRule) -> crate::failures::
     ]))
 }
 
-pub(super) fn optional_policy_string(value: Option<&str>) -> preserves::IOValue {
+pub(in super::super) fn optional_policy_string(value: Option<&str>) -> preserves::IOValue {
     value.map_or_else(|| crate::codec::bool_value(false), crate::codec::string)
 }
 
-pub(super) fn optional_policy_action(value: Option<&crate::engine::AdmissionAction>) -> preserves::IOValue {
+pub(in super::super) fn optional_policy_action(value: Option<&crate::engine::AdmissionAction>) -> preserves::IOValue {
     value.map_or_else(|| crate::codec::bool_value(false), |action| crate::codec::string(action.as_str()))
 }
 
-pub(super) fn optional_policy_runtime_value(
+pub(in super::super) fn optional_policy_runtime_value(
     value: Option<&crate::testbed::nucleus::RuntimeValue>,
 ) -> crate::failures::Result<preserves::IOValue> {
     value.map_or_else(|| Ok(crate::codec::bool_value(false)), crate::engine::runtime_value_iovalue)
@@ -161,14 +163,14 @@ fn policy_gate_checks_value() -> preserves::IOValue {
 
 fn parse_policy_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
     let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::fields::required_sequence(&checks_record[0], "policy gate checks")?;
+    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
+    let check_values = super::super::fields::required_sequence(&checks_record[0], "policy gate checks")?;
     let mut checks = Vec::with_capacity(check_values.len());
     for check_value in check_values.iter() {
         let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::fields::required_string(&check[0], "policy gate check name")?;
-        let status = super::fields::required_string(&check[1], "policy gate check status")?;
+        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
+        let name = super::super::fields::required_string(&check[0], "policy gate check name")?;
+        let status = super::super::fields::required_string(&check[1], "policy gate check status")?;
         if status != "pass" {
             return Err(crate::failures::Failure::invalid_harness(format!(
                 "policy gate check {name} status is {status}"
@@ -188,15 +190,15 @@ fn require_policy_gate_check(checks: &[String], expected: &str) -> crate::failur
 }
 
 pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate::engine::AdmissionPolicy> {
-    let policy = super::fields::simple_record(value, "policy-v1", 2)?;
-    let schema = super::fields::required_string(&policy[0], "policy schema")?;
+    let policy = super::super::fields::simple_record(value, "policy-v1", 2)?;
+    let schema = super::super::fields::required_string(&policy[0], "policy schema")?;
     if schema != crate::codec::HARNESS_POLICY_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported policy schema {schema}; expected {}",
             crate::codec::HARNESS_POLICY_SCHEMA
         )));
     }
-    let rule_values = super::fields::required_sequence(&policy[1], "policy deny rules")?;
+    let rule_values = super::super::fields::required_sequence(&policy[1], "policy deny rules")?;
     let mut rules = Vec::with_capacity(rule_values.len());
     for rule in rule_values.iter() {
         let rule_value = crate::codec::value_to_iovalue(&rule);
@@ -207,12 +209,12 @@ pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate
                 "Steel predicates require reviewed callable receipts and are disabled in local harness policy fixtures",
             ));
         }
-        let rule = super::fields::simple_record(&rule_value, "deny", 5)?;
-        let actor = super::fields::optional_string(&rule[0], "policy deny actor")?;
-        let action = super::fields::optional_action(&rule[1], "policy deny action")?;
-        let target = super::fields::optional_string(&rule[2], "policy deny target")?;
-        let value = super::fields::optional_runtime_match_value(&rule[3])?;
-        let reason = super::fields::required_string(&rule[4], "policy deny reason")?;
+        let rule = super::super::fields::simple_record(&rule_value, "deny", 5)?;
+        let actor = super::super::fields::optional_string(&rule[0], "policy deny actor")?;
+        let action = super::super::fields::optional_action(&rule[1], "policy deny action")?;
+        let target = super::super::fields::optional_string(&rule[2], "policy deny target")?;
+        let value = super::super::fields::optional_runtime_match_value(&rule[3])?;
+        let reason = super::super::fields::required_string(&rule[4], "policy deny reason")?;
         if reason.is_empty() {
             return Err(crate::failures::Failure::invalid_harness("policy deny reason must not be empty"));
         }

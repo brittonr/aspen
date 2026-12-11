@@ -8,22 +8,22 @@
 // r[verify molten.fabric_transport.raft_peer_auth_and_isolation]
 #[test]
 fn two_recipe_hosts_elect_and_commit_while_the_first_voter_is_down() {
-    let mut cluster = super::hosts::Cluster::start("one-voter-down", Default::default()).expect("three hosts");
-    let [a, b, c] = super::cohort::NODES;
-    let settled = cluster.settled(|cluster| cluster.leader_write(super::cohort::VALUES[1]));
+    let mut cluster = super::super::hosts::Cluster::start("one-voter-down", Default::default()).expect("three hosts");
+    let [a, b, c] = super::super::cohort::NODES;
+    let settled = cluster.settled(|cluster| cluster.leader_write(super::super::cohort::VALUES[1]));
     cluster.expect(settled, "the full cohort elects and commits once");
     let teardown = cluster.expect(cluster.client.teardown(cluster.endpoint(a)), "sign teardown");
-    let stopped = super::client::send(&teardown, cluster.endpoint(a));
+    let stopped = super::super::client::send(&teardown, cluster.endpoint(a));
     assert_eq!(stopped.outcome, crate::live_reliability::protocol::Outcome::Ok, "{stopped:?}");
     let exit = cluster.exit(a);
     assert!(exit.is_stopped(), "the first voter stops: {exit:?}");
-    let first = cluster.expect(cluster.leader_via(b, super::cohort::VALUES[0], &[c]), "elect and commit");
+    let first = cluster.expect(cluster.leader_via(b, super::super::cohort::VALUES[0], &[c]), "elect and commit");
     assert_ne!(first.leader, a, "the down voter cannot lead");
     for node_id in [b, c] {
         let read = cluster.client.answered_read(
             cluster.endpoint(node_id),
             cluster.endpoint(node_id),
-            super::hosts::CONVERGENCE,
+            super::super::hosts::CONVERGENCE,
         );
         cluster.expect(read.map(drop), "read through a live voter");
         assert!(cluster.is_running(node_id), "{node_id} keeps serving");
@@ -33,18 +33,22 @@ fn two_recipe_hosts_elect_and_commit_while_the_first_voter_is_down() {
 
 #[test]
 fn the_recipe_derives_a_peer_timeout_below_the_election_timeout_and_admission_denies_one_that_is_not() {
-    let material = super::cohort::materialize(Default::default()).expect("recipe cohort");
+    let material = super::super::cohort::materialize(Default::default()).expect("recipe cohort");
     for node in &material.nodes {
-        let configuration: super::super::Configuration =
+        let configuration: super::super::super::Configuration =
             serde_json::from_value(node.grant.configuration.clone()).expect("signed configuration");
         let election_ms = configuration.replica.election_min_ticks * configuration.time.tick_ms;
         assert_eq!(configuration.transport.timeout_ms, election_ms / 2, "half the minimum election timeout");
-        super::super::decoder::admit_failover(&configuration).expect("derived timeout admitted");
+        super::super::super::decoder::admit_failover(&configuration).expect("derived timeout admitted");
 
         let mut stalled = configuration;
         stalled.transport.timeout_ms = election_ms;
-        let denied = super::super::decoder::admit_failover(&stalled).expect_err("timeout at the election timeout");
-        assert!(denied.to_string().contains(super::super::decoder::TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION), "{denied}");
+        let denied =
+            super::super::super::decoder::admit_failover(&stalled).expect_err("timeout at the election timeout");
+        assert!(
+            denied.to_string().contains(super::super::super::decoder::TRANSPORT_TIMEOUT_NOT_BELOW_ELECTION),
+            "{denied}"
+        );
     }
 }
 
@@ -53,18 +57,18 @@ fn the_recipe_derives_a_peer_timeout_below_the_election_timeout_and_admission_de
 // r[verify molten.consensus.raft_unreachable_peer_send_bound]
 #[test]
 fn admission_denies_a_redial_dial_and_heartbeat_that_reach_the_election_timeout() {
-    let material = super::cohort::materialize(Default::default()).expect("recipe cohort");
+    let material = super::super::cohort::materialize(Default::default()).expect("recipe cohort");
     for node in &material.nodes {
-        let parse = || -> super::super::Configuration {
+        let parse = || -> super::super::super::Configuration {
             serde_json::from_value(node.grant.configuration.clone()).expect("signed configuration")
         };
         let mut fitting = parse();
         fitting.replica.heartbeat_ticks = 7;
-        super::super::decoder::admit_failover(&fitting).expect("19.5 of 20 ticks admitted");
+        super::super::super::decoder::admit_failover(&fitting).expect("19.5 of 20 ticks admitted");
 
         let mut silent = parse();
         silent.replica.heartbeat_ticks = 8;
-        let denied = super::super::decoder::admit_failover(&silent).expect_err("20.5 of 20 ticks");
-        assert!(denied.to_string().contains(super::super::decoder::REDIAL_NOT_BELOW_ELECTION), "{denied}");
+        let denied = super::super::super::decoder::admit_failover(&silent).expect_err("20.5 of 20 ticks");
+        assert!(denied.to_string().contains(super::super::super::decoder::REDIAL_NOT_BELOW_ELECTION), "{denied}");
     }
 }

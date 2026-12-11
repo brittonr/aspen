@@ -7,7 +7,7 @@ type Policy = molten_coordination_core::roster::ConsensusEngineProductionPolicy;
 
 /// One re-verified bundle and the `evidence.<class>` ref its verification recomputed.
 pub struct Verified<'a> {
-    pub bundle: &'a super::bundle::Digested,
+    pub bundle: &'a super::super::bundle::Digested,
     pub evidence_ref: &'a str,
 }
 
@@ -33,7 +33,7 @@ pub fn diagnostics(policy: &Policy, bundles: &[Verified<'_>]) -> Vec<String> {
 /// `failure_model_ref`, for the policy's environment. Otherwise the keys that authenticated the
 /// evidence are not the ones the policy binds.
 // r[impl molten.fabric_consistency.production_evidence_keys]
-pub fn declaration_diagnostic(policy: &Policy, declaration: &super::bundle::Declaration) -> Option<String> {
+pub fn declaration_diagnostic(policy: &Policy, declaration: &super::super::bundle::Declaration) -> Option<String> {
     let is_bound =
         declaration.declaration_ref == policy.failure_model_ref && declaration.environment == policy.environment;
     (!is_bound).then(|| {

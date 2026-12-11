@@ -1,31 +1,22 @@
-#[path = "gate/chain/anchor.rs"]
-mod anchor;
-#[path = "gate/core/archive.rs"]
-mod archive;
-#[path = "gate/chain/assembly.rs"]
-mod assembly;
-#[path = "gate/chain/audit.rs"]
-mod audit;
-#[path = "gate/chain/codec.rs"]
-mod codec;
-#[path = "gate/core/decode.rs"]
-mod decode;
-#[path = "gate/core/entry.rs"]
-mod entry;
-#[path = "gate/core/inspect.rs"]
-mod inspect;
-#[path = "gate/chain/proofs.rs"]
-mod proofs;
-#[path = "gate/core/surface.rs"]
-mod surface;
-#[path = "gate/core/types.rs"]
-mod types;
+mod chain;
+mod core;
 
 use self::anchor::*;
 use self::archive::*;
 use self::assembly::*;
 use self::audit::*;
+use self::chain::anchor;
+use self::chain::assembly;
+use self::chain::audit;
+use self::chain::codec;
+use self::chain::proofs;
 use self::codec::*;
+use self::core::archive;
+use self::core::decode;
+use self::core::entry;
+use self::core::inspect;
+use self::core::surface;
+use self::core::types;
 use self::decode::*;
 pub use self::entry::*;
 use self::inspect::*;

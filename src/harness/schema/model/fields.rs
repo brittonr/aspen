@@ -1,6 +1,6 @@
 use preserves::ValueImpl;
 
-pub(super) fn sequence_strings(
+pub(in super::super) fn sequence_strings(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<Vec<String>> {
@@ -8,7 +8,7 @@ pub(super) fn sequence_strings(
     values.iter().map(|value| required_string(&value, field)).collect()
 }
 
-pub(super) fn required_record_iovalue(
+pub(in super::super) fn required_record_iovalue(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     _field: &str,
@@ -18,7 +18,7 @@ pub(super) fn required_record_iovalue(
     Ok(crate::codec::value_to_iovalue(&record[0]))
 }
 
-pub(super) fn required_record_string(
+pub(in super::super) fn required_record_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -28,7 +28,7 @@ pub(super) fn required_record_string(
     required_string(&record[0], field)
 }
 
-pub(super) fn required_record_hash(
+pub(in super::super) fn required_record_hash(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -38,7 +38,7 @@ pub(super) fn required_record_hash(
     required_hash(&record[0], field)
 }
 
-pub(super) fn required_record_bool(
+pub(in super::super) fn required_record_bool(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -48,7 +48,7 @@ pub(super) fn required_record_bool(
     required_bool(&record[0], field)
 }
 
-pub(super) fn required_record_u64(
+pub(in super::super) fn required_record_u64(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -58,7 +58,7 @@ pub(super) fn required_record_u64(
     required_u64(&record[0], field)
 }
 
-pub(super) fn required_record_sequence(
+pub(in super::super) fn required_record_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -72,7 +72,7 @@ pub(super) fn required_record_sequence(
         .into_owned())
 }
 
-pub(super) fn required_record_hash_sequence(
+pub(in super::super) fn required_record_hash_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -83,7 +83,7 @@ pub(super) fn required_record_hash_sequence(
     values.iter().map(|value| required_hash(&value, field)).collect()
 }
 
-pub(super) fn required_record_string_sequence(
+pub(in super::super) fn required_record_string_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -94,7 +94,7 @@ pub(super) fn required_record_string_sequence(
     values.iter().map(|value| required_string(&value, field)).collect()
 }
 
-pub(super) fn required_record_iovalue_sequence(
+pub(in super::super) fn required_record_iovalue_sequence(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
@@ -105,7 +105,7 @@ pub(super) fn required_record_iovalue_sequence(
     Ok(values.iter().map(|value| crate::codec::value_to_iovalue(&value)).collect())
 }
 
-pub(super) fn simple_record<'a>(
+pub(in super::super) fn simple_record<'a>(
     value: &'a preserves::IOValue,
     label: &str,
     arity: usize,
@@ -115,12 +115,12 @@ pub(super) fn simple_record<'a>(
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
 }
 
-pub(super) fn value_has_record_label(value: &preserves::Value<preserves::IOValue>, label: &str) -> bool {
+pub(in super::super) fn value_has_record_label(value: &preserves::Value<preserves::IOValue>, label: &str) -> bool {
     value.collect_simple_record(label, None).is_some()
 }
 
 #[allow(clippy::owned_cow)]
-pub(super) fn required_sequence<'a>(
+pub(in super::super) fn required_sequence<'a>(
     value: &'a preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<std::borrow::Cow<'a, Vec<preserves::Value<preserves::IOValue>>>> {
@@ -129,7 +129,7 @@ pub(super) fn required_sequence<'a>(
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for {field}")))
 }
 
-pub(super) fn required_string(
+pub(in super::super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<String> {
@@ -145,7 +145,7 @@ fn required_bool(value: &preserves::Value<preserves::IOValue>, field: &str) -> c
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected boolean for {field}")))
 }
 
-pub(super) fn optional_string(
+pub(in super::super) fn optional_string(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<Option<String>> {
@@ -156,7 +156,7 @@ pub(super) fn optional_string(
     }
 }
 
-pub(super) fn optional_request_string(
+pub(in super::super) fn optional_request_string(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<Option<String>> {
@@ -170,7 +170,7 @@ pub(super) fn optional_request_string(
     required_string(value, field).map(Some)
 }
 
-pub(super) fn optional_request_runtime_value(
+pub(in super::super) fn optional_request_runtime_value(
     value: &preserves::Value<preserves::IOValue>,
     _field: &str,
 ) -> crate::failures::Result<Option<crate::testbed::nucleus::RuntimeValue>> {
@@ -184,7 +184,7 @@ pub(super) fn optional_request_runtime_value(
     crate::engine::runtime_value(&crate::codec::value_to_iovalue(value)).map(Some)
 }
 
-pub(super) fn optional_request_u64(
+pub(in super::super) fn optional_request_u64(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<Option<u64>> {
@@ -198,18 +198,18 @@ pub(super) fn optional_request_u64(
     required_u64(value, field).map(Some)
 }
 
-pub(super) fn optional_action(
+pub(in super::super) fn optional_action(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<Option<crate::engine::AdmissionAction>> {
     if value.as_boolean() == Some(false) {
         Ok(None)
     } else {
-        super::roster::parse_admission_action(&required_string(value, field)?).map(Some)
+        super::super::roster::parse_admission_action(&required_string(value, field)?).map(Some)
     }
 }
 
-pub(super) fn optional_runtime_match_value(
+pub(in super::super) fn optional_runtime_match_value(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Option<crate::testbed::nucleus::RuntimeValue>> {
     if value.as_boolean() == Some(false) {
@@ -219,7 +219,7 @@ pub(super) fn optional_runtime_match_value(
     }
 }
 
-pub(super) fn required_hash(
+pub(in super::super) fn required_hash(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<String> {
@@ -232,14 +232,17 @@ pub(super) fn required_hash(
     Ok(hash)
 }
 
-pub(super) fn required_runtime_value(
+pub(in super::super) fn required_runtime_value(
     value: &preserves::Value<preserves::IOValue>,
     _field: &str,
 ) -> crate::failures::Result<crate::testbed::nucleus::RuntimeValue> {
     crate::engine::runtime_value(&crate::codec::value_to_iovalue(value))
 }
 
-pub(super) fn required_u64(value: &preserves::Value<preserves::IOValue>, field: &str) -> crate::failures::Result<u64> {
+pub(in super::super) fn required_u64(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &str,
+) -> crate::failures::Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for {field}")))?

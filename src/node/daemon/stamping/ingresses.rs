@@ -1,18 +1,18 @@
 //! Ingress envelope and ingress receipt values.
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct IngressReceiptValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) phase: &'a str,
-    pub(super) transport: &'a str,
-    pub(super) envelope: &'a super::transits::ControlIngressEnvelope,
-    pub(super) idempotency_receipt_ref: Option<&'a str>,
-    pub(super) queue_receipt_ref: Option<&'a str>,
-    pub(super) diagnostics: &'a [String],
+pub(in super::super) struct IngressReceiptValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) phase: &'a str,
+    pub(in super::super) transport: &'a str,
+    pub(in super::super) envelope: &'a super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) idempotency_receipt_ref: Option<&'a str>,
+    pub(in super::super) queue_receipt_ref: Option<&'a str>,
+    pub(in super::super) diagnostics: &'a [String],
 }
 
-pub(super) fn ingress_envelope_value(
-    input: &super::requests::ControlIngressEnvelopeInput<'_>,
+pub(in super::super) fn ingress_envelope_value(
+    input: &super::super::requests::ControlIngressEnvelopeInput<'_>,
     request: &crate::kernel::ControlRequest,
     operation_ref: &str,
     transport: &str,
@@ -61,10 +61,10 @@ pub(super) fn ingress_envelope_value(
     ]))
 }
 
-pub(super) fn ingress_receipt_value(
+pub(in super::super) fn ingress_receipt_value(
     input: &IngressReceiptValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_decision(input.decision)?;
+    super::super::guards::validate_decision(input.decision)?;
     Ok(crate::codec::record("node-control-ingress-receipt-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_INGRESS_RECEIPT_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
@@ -77,8 +77,8 @@ pub(super) fn ingress_receipt_value(
         crate::codec::record("envelope", vec![crate::codec::string(&input.envelope.envelope_ref)]),
         crate::codec::record("operation", vec![crate::codec::string(&input.envelope.operation_ref)]),
         crate::codec::record("request", vec![crate::codec::string(&input.envelope.request.request_ref)]),
-        crate::codec::record("idempotency", vec![super::fields::optional_string(input.idempotency_receipt_ref)]),
-        crate::codec::record("queue", vec![super::fields::optional_string(input.queue_receipt_ref)]),
+        crate::codec::record("idempotency", vec![super::super::fields::optional_string(input.idempotency_receipt_ref)]),
+        crate::codec::record("queue", vec![super::super::fields::optional_string(input.queue_receipt_ref)]),
         crate::codec::record("diagnostics", vec![crate::codec::sequence(
             input.diagnostics.iter().map(crate::codec::string).collect(),
         )]),
@@ -92,57 +92,71 @@ fn ingress_check_sequence(input: &IngressReceiptValueInput<'_>) -> preserves::IO
     let has_policy = !input.envelope.policy_refs.is_empty() && !input.envelope.request.policy_refs.is_empty();
     let has_resource = !input.envelope.resource_refs.is_empty() && !input.envelope.request.resource_refs.is_empty();
     crate::codec::sequence(vec![
-        super::stamps::receipt_check_value("peer-bootstrap-bound", super::stamps::pass_if(has_peer_bootstrap)),
-        super::stamps::receipt_check_value("authority-before-enqueue", super::stamps::pass_if(has_authority)),
-        super::stamps::receipt_check_value(
+        super::super::stamps::receipt_check_value(
+            "peer-bootstrap-bound",
+            super::super::stamps::pass_if(has_peer_bootstrap),
+        ),
+        super::super::stamps::receipt_check_value(
+            "authority-before-enqueue",
+            super::super::stamps::pass_if(has_authority),
+        ),
+        super::super::stamps::receipt_check_value(
             "authority-delegation-before-enqueue",
-            super::stamps::pass_if(
-                input.envelope.transport != super::settings::LIVE_CONTROL_INGRESS_TRANSPORT || input.decision == "pass",
+            super::super::stamps::pass_if(
+                input.envelope.transport != super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+                    || input.decision == "pass",
             ),
         ),
-        super::stamps::receipt_check_value("policy-before-enqueue", super::stamps::pass_if(has_policy)),
-        super::stamps::receipt_check_value("resource-before-enqueue", super::stamps::pass_if(has_resource)),
-        super::stamps::receipt_check_value(
+        super::super::stamps::receipt_check_value("policy-before-enqueue", super::super::stamps::pass_if(has_policy)),
+        super::super::stamps::receipt_check_value(
+            "resource-before-enqueue",
+            super::super::stamps::pass_if(has_resource),
+        ),
+        super::super::stamps::receipt_check_value(
             "delivery-idempotency-before-enqueue",
-            super::stamps::pass_if(
+            super::super::stamps::pass_if(
                 input.phase == "publish" || input.idempotency_receipt_ref.is_some() || input.decision == "deny",
             ),
         ),
-        super::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
+        super::super::stamps::receipt_check_value("durable-inbox-boundary", "pass"),
     ])
 }
 
 pub fn control_ingress_envelope(
-    input: &super::requests::ControlIngressEnvelopeInput<'_>,
-) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
+    input: &super::super::requests::ControlIngressEnvelopeInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlIngressEnvelope> {
     control_ingress_envelope_for_transport(
         input,
-        super::settings::LOCAL_CONTROL_INGRESS_TRANSPORT,
+        super::super::settings::LOCAL_CONTROL_INGRESS_TRANSPORT,
         "iroh-local-ingress",
     )
 }
 
 pub fn control_live_ingress_envelope(
-    input: &super::requests::ControlIngressEnvelopeInput<'_>,
-) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
-    control_ingress_envelope_for_transport(input, super::settings::LIVE_CONTROL_INGRESS_TRANSPORT, "live-iroh-gossip")
+    input: &super::super::requests::ControlIngressEnvelopeInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlIngressEnvelope> {
+    control_ingress_envelope_for_transport(
+        input,
+        super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT,
+        "live-iroh-gossip",
+    )
 }
 
 fn control_ingress_envelope_for_transport(
-    input: &super::requests::ControlIngressEnvelopeInput<'_>,
+    input: &super::super::requests::ControlIngressEnvelopeInput<'_>,
     transport: &str,
     transport_check: &str,
-) -> crate::failures::Result<super::transits::ControlIngressEnvelope> {
+) -> crate::failures::Result<super::super::transits::ControlIngressEnvelope> {
     let request = crate::kernel::parse_control_request(input.request_value)?;
-    super::storage::validate_node_id(input.from_peer)?;
-    super::storage::validate_node_id(input.to_node)?;
-    super::storage::validate_node_id(input.topic)?;
-    super::storage::validate_node_id(transport)?;
-    super::guards::validate_ingress_refs(input.peer_bootstrap_refs, "node control ingress peer bootstrap ref")?;
-    super::guards::validate_ingress_refs(input.authority_refs, "node control ingress authority ref")?;
-    super::guards::validate_ingress_refs(input.policy_refs, "node control ingress policy ref")?;
-    super::guards::validate_ingress_refs(input.resource_refs, "node control ingress resource ref")?;
-    super::guards::validate_ingress_refs(input.evidence_refs, "node control ingress evidence ref")?;
+    super::super::storage::validate_node_id(input.from_peer)?;
+    super::super::storage::validate_node_id(input.to_node)?;
+    super::super::storage::validate_node_id(input.topic)?;
+    super::super::storage::validate_node_id(transport)?;
+    super::super::guards::validate_ingress_refs(input.peer_bootstrap_refs, "node control ingress peer bootstrap ref")?;
+    super::super::guards::validate_ingress_refs(input.authority_refs, "node control ingress authority ref")?;
+    super::super::guards::validate_ingress_refs(input.policy_refs, "node control ingress policy ref")?;
+    super::super::guards::validate_ingress_refs(input.resource_refs, "node control ingress resource ref")?;
+    super::super::guards::validate_ingress_refs(input.evidence_refs, "node control ingress evidence ref")?;
     let scope_ref = crate::dedupe::remote_topic_scope_ref(input.topic, input.to_node)?;
     let operation = crate::dedupe::derive_operation_id(crate::dedupe::OperationIdInput {
         scope_ref,
@@ -153,12 +167,12 @@ fn control_ingress_envelope_for_transport(
         payload_ref: request.request_ref.clone(),
         policy_refs: input.policy_refs.to_vec(),
     })?;
-    let value = super::ingresses::ingress_envelope_value(
+    let value = super::super::ingresses::ingress_envelope_value(
         input,
         &request,
         &operation.operation_ref,
         transport,
         transport_check,
     )?;
-    super::delivery::parse_control_ingress_envelope(&value)
+    super::super::delivery::parse_control_ingress_envelope(&value)
 }

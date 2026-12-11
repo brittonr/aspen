@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn validate_gate_chain_verify_receipt(
+pub(in super::super) fn validate_gate_chain_verify_receipt(
     value: &IoValue,
     link: &crate::lineage::ChainLink,
     range_predicate_ref: &str,
@@ -53,7 +53,7 @@ pub(super) fn validate_gate_chain_verify_receipt(
     Ok(())
 }
 
-pub(super) fn require_chain_predicate<'a>(
+pub(in super::super) fn require_chain_predicate<'a>(
     predicates: &'a [crate::lineage::ChainPredicateReceipt],
     expected_ref: &str,
     expected_kind: &str,
@@ -70,7 +70,7 @@ pub(super) fn require_chain_predicate<'a>(
     Ok(predicate)
 }
 
-pub(super) fn require_chain_predicate_kind(
+pub(in super::super) fn require_chain_predicate_kind(
     predicates: &[crate::lineage::ChainPredicateReceipt],
     expected_kind: &str,
 ) -> Result<()> {
@@ -87,21 +87,23 @@ pub(super) fn require_chain_predicate_kind(
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct TurnJournalBuilder {
-    pub(super) actor_id: String,
-    pub(super) chain: crate::lineage::ChainScope,
-    pub(super) links: Vec<crate::lineage::ChainLink>,
-    pub(super) link_values: Vec<IoValue>,
-    pub(super) payload_refs: Vec<String>,
+pub(in super::super) struct TurnJournalBuilder {
+    pub(in super::super) actor_id: String,
+    pub(in super::super) chain: crate::lineage::ChainScope,
+    pub(in super::super) links: Vec<crate::lineage::ChainLink>,
+    pub(in super::super) link_values: Vec<IoValue>,
+    pub(in super::super) payload_refs: Vec<String>,
 }
 
-pub(super) struct LinkEnds<'a> {
-    pub(super) anchor_ref: &'a String,
-    pub(super) head_ref: &'a String,
+pub(in super::super) struct LinkEnds<'a> {
+    pub(in super::super) anchor_ref: &'a String,
+    pub(in super::super) head_ref: &'a String,
 }
 
-pub(super) fn build_turn_journals(report: &super::super::schema::Report) -> Result<TurnJournalEvidence> {
-    let suite = super::super::schema::parse_suite(&report.suite_value)?;
+pub(in super::super) fn build_turn_journals(
+    report: &super::super::super::schema::Report,
+) -> Result<TurnJournalEvidence> {
+    let suite = super::super::super::schema::parse_suite(&report.suite_value)?;
     if suite.steps.len() != report.observations.len() {
         return Err(MoltenError::invalid_harness("turn journal evidence requires one observation per suite step"));
     }
@@ -122,14 +124,14 @@ pub(super) fn build_turn_journals(report: &super::super::schema::Report) -> Resu
     Ok(evidence)
 }
 
-pub(super) fn append_turn_journal_observation(
+pub(in super::super) fn append_turn_journal_observation(
     builders: &mut OrderedMap<String, TurnJournalBuilder>,
-    report: &super::super::schema::Report,
-    observation: &super::super::schema::Observation,
-    step: &super::super::core::CoreStep,
+    report: &super::super::super::schema::Report,
+    observation: &super::super::super::schema::Observation,
+    step: &super::super::super::core::CoreStep,
 ) -> Result<()> {
     let actor_id = step.primary_actor().to_string();
-    let computed_step_ref = canonical_hash(&super::super::schema::step_value(step)?)?;
+    let computed_step_ref = canonical_hash(&super::super::super::schema::step_value(step)?)?;
     if observation.step_ref != computed_step_ref {
         return Err(MoltenError::invalid_harness(format!(
             "turn journal observation {} step ref does not match embedded suite step",
@@ -168,8 +170,8 @@ pub(super) fn append_turn_journal_observation(
     Ok(())
 }
 
-pub(super) fn turn_journal_trellis_input_ref(
-    observation: &super::super::schema::Observation,
+pub(in super::super) fn turn_journal_trellis_input_ref(
+    observation: &super::super::super::schema::Observation,
     actor_id: &str,
 ) -> Result<String> {
     canonical_hash(&record("turn-journal-input", vec![
@@ -183,9 +185,9 @@ pub(super) fn turn_journal_trellis_input_ref(
     ]))
 }
 
-pub(super) fn build_turn_journal_chain(
+pub(in super::super) fn build_turn_journal_chain(
     builder: TurnJournalBuilder,
-    report: &super::super::schema::Report,
+    report: &super::super::super::schema::Report,
 ) -> Result<TurnJournalChainEvidence> {
     let link_refs = builder.links.iter().map(|link| link.link_ref.clone()).collect::<Vec<_>>();
     let ends = link_ends(&link_refs)?;
@@ -207,7 +209,7 @@ pub(super) fn build_turn_journal_chain(
     })
 }
 
-pub(super) fn link_ends(link_refs: &[String]) -> Result<LinkEnds<'_>> {
+pub(in super::super) fn link_ends(link_refs: &[String]) -> Result<LinkEnds<'_>> {
     let Some(anchor_ref) = link_refs.first() else {
         return Err(MoltenError::invalid_harness("turn journal chain must contain at least one link"));
     };
@@ -217,7 +219,10 @@ pub(super) fn link_ends(link_refs: &[String]) -> Result<LinkEnds<'_>> {
     Ok(LinkEnds { anchor_ref, head_ref })
 }
 
-pub(super) fn actor_refs(report: &super::super::schema::Report, actor_id: &str) -> Result<Vec<String>> {
+pub(in super::super) fn actor_refs(
+    report: &super::super::super::schema::Report,
+    actor_id: &str,
+) -> Result<Vec<String>> {
     Ok(vec![
         report.report_ref.clone(),
         report.suite_ref.clone(),
@@ -225,7 +230,7 @@ pub(super) fn actor_refs(report: &super::super::schema::Report, actor_id: &str) 
     ])
 }
 
-pub(super) fn predicate_values(
+pub(in super::super) fn predicate_values(
     link_refs: &[String],
     payload_refs: &[String],
     context_refs: &[String],
@@ -272,7 +277,7 @@ pub(super) fn predicate_values(
     ])
 }
 
-pub(super) fn predicate_refs(values: &[IoValue]) -> Result<Vec<String>> {
+pub(in super::super) fn predicate_refs(values: &[IoValue]) -> Result<Vec<String>> {
     Ok(values
         .iter()
         .map(crate::lineage::parse_chain_predicate_receipt)

@@ -4,14 +4,14 @@
 
 use preserves::ValueImpl as _;
 
-use super::*;
+use super::super::*;
 
 const RUN_SCHEMA: &str = "molten.fabric-consistency.fastpath-live-run.v1";
 const RUN_FILE: &str = "fastpath-run.preserves";
 
 /// Whether, and how, each child runs the fast-path service beside its replica.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Shell {
+pub(in super::super) enum Shell {
     /// The supervised service under an admitted loopback-harness decision.
     Admitted,
     /// The same admitted service, routed by the adaptive loopback routing profile (the benchmark).
@@ -44,19 +44,19 @@ impl Shell {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RunConfig {
-    pub(super) voters: usize,
-    pub(super) shell: Shell,
+pub(in super::super) struct RunConfig {
+    pub(in super::super) voters: usize,
+    pub(in super::super) shell: Shell,
 }
 
 impl RunConfig {
     /// The static voters of the run's group, in node order.
-    pub(super) fn voters(&self) -> &'static [&'static str] {
+    pub(in super::super) fn voters(&self) -> &'static [&'static str] {
         &VOTERS[..self.voters]
     }
 }
 
-pub(super) fn write_config(run_directory: &std::path::Path, config: RunConfig) -> crate::failures::Result<()> {
+pub(in super::super) fn write_config(run_directory: &std::path::Path, config: RunConfig) -> crate::failures::Result<()> {
     let voters = u64::try_from(config.voters)
         .map_err(|_| crate::failures::Failure::invalid_harness("fast-path live voter count exceeds its bound"))?;
     write_value(
@@ -68,7 +68,7 @@ pub(super) fn write_config(run_directory: &std::path::Path, config: RunConfig) -
     )
 }
 
-pub(super) fn read_config(run_directory: &std::path::Path) -> crate::failures::Result<RunConfig> {
+pub(in super::super) fn read_config(run_directory: &std::path::Path) -> crate::failures::Result<RunConfig> {
     let value = read_value(&run_directory.join(RUN_FILE))?;
     let fields = canonical::required_record(&value, RUN_SCHEMA, 2)?;
     let voters = usize::try_from(canonical::required_u64(&fields[0], "fast-path live voters")?)
@@ -84,7 +84,7 @@ pub(super) fn read_config(run_directory: &std::path::Path) -> crate::failures::R
 
 /// When a submission enters the service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum When {
+pub(in super::super) enum When {
     Now,
     /// Once this node leads a new term and its recovery has not resumed the view: the shell must
     /// hold it until the recovery marker commits.
@@ -94,14 +94,14 @@ pub(super) enum When {
 /// One client put the child submits through its service, or straight to the base replica when
 /// it runs none.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Put {
-    pub(super) session: String,
-    pub(super) sequence: u64,
-    pub(super) key: String,
+pub(in super::super) struct Put {
+    pub(in super::super) session: String,
+    pub(in super::super) sequence: u64,
+    pub(in super::super) key: String,
 }
 
 impl Put {
-    pub(super) fn new(session: &str, key: &str) -> Self {
+    pub(in super::super) fn new(session: &str, key: &str) -> Self {
         Self {
             session: session.to_owned(),
             sequence: 1,
@@ -110,14 +110,14 @@ impl Put {
     }
 
     /// The request ref this put commits under.
-    pub(super) fn request_ref(&self) -> String {
-        super::profile::request_ref(&self.session, self.sequence)
+    pub(in super::super) fn request_ref(&self) -> String {
+        super::super::profile::request_ref(&self.session, self.sequence)
     }
 }
 
 /// A child-side switch the scripts flip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Switch {
+pub(in super::super) enum Switch {
     /// Drop every base event and fast-path frame this node receives.
     Isolate,
     /// Drop every base `AppendEntries` that carries entries, so the base log learns nothing new.
@@ -148,7 +148,7 @@ impl Switch {
 
 /// A fast-path frame a node forges from its own current view, changing exactly one binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Forgery {
+pub(in super::super) enum Forgery {
     /// One fencing epoch behind the receiver's.
     StaleFencing,
     /// Another group's binding.
@@ -160,7 +160,7 @@ pub(super) enum Forgery {
 impl Forgery {
     const ALL: [Self; 3] = [Self::StaleFencing, Self::ForeignGroup, Self::NotLeader];
 
-    pub(super) fn as_str(self) -> &'static str {
+    pub(in super::super) fn as_str(self) -> &'static str {
         match self {
             Self::StaleFencing => "stale-fencing",
             Self::ForeignGroup => "foreign-group",
@@ -170,7 +170,7 @@ impl Forgery {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Command {
+pub(in super::super) enum Command {
     /// Fire this node's election timeout.
     Campaign,
     /// Model this node's leader messages arriving too late: report that its minimum election
@@ -206,7 +206,7 @@ fn put_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Resu
     })
 }
 
-pub(super) fn command_value(command: &Command) -> preserves::IOValue {
+pub(in super::super) fn command_value(command: &Command) -> preserves::IOValue {
     let peer = |label: &'static str, to: &str, mut rest: Vec<preserves::IOValue>| {
         rest.insert(0, crate::codec::string(to));
         crate::codec::record(label, rest)
@@ -250,7 +250,7 @@ const COMMAND_SHAPES: [(&str, usize); 9] = [
     ("forge", 2),
 ];
 
-pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Command> {
+pub(in super::super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Command> {
     let (label, fields) = COMMAND_SHAPES
         .into_iter()
         .find_map(|(label, arity)| {
@@ -291,6 +291,6 @@ pub(super) fn command_of(value: &preserves::Value<preserves::IOValue>) -> crate:
     }
 }
 
-pub(super) fn command_path(run_directory: &std::path::Path, node_id: &str, number: u64) -> std::path::PathBuf {
+pub(in super::super) fn command_path(run_directory: &std::path::Path, node_id: &str, number: u64) -> std::path::PathBuf {
     run_directory.join(format!("{node_id}-fastpath-command-{number}.preserves"))
 }

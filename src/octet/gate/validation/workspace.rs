@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_effective_command(
+pub(in super::super) fn parse_effective_command(
     command: &str,
     workspace_config: &WorkspaceOctetConfig,
 ) -> std::result::Result<EffectiveOctetCommand, String> {
@@ -68,15 +68,15 @@ pub(super) fn parse_effective_command(
     })
 }
 
-pub(super) fn option_takes_value(token: &str) -> bool {
+pub(in super::super) fn option_takes_value(token: &str) -> bool {
     matches!(token, "--artifact-dir" | "--baseline" | "--write-baseline")
 }
 
-pub(super) fn option_with_inline_value(token: &str) -> bool {
+pub(in super::super) fn option_with_inline_value(token: &str) -> bool {
     token.starts_with("--artifact-dir=") || token.starts_with("--baseline=") || token.starts_with("--write-baseline=")
 }
 
-pub(super) fn load_workspace_octet_config(
+pub(in super::super) fn load_workspace_octet_config(
     source: &str,
     manifest_path: &Path,
 ) -> std::result::Result<WorkspaceOctetConfig, String> {
@@ -97,7 +97,7 @@ pub(super) fn load_workspace_octet_config(
     })
 }
 
-pub(super) fn string_array_field(
+pub(in super::super) fn string_array_field(
     table: &toml::Table,
     key: &str,
     manifest_path: &Path,
@@ -118,27 +118,27 @@ pub(super) fn string_array_field(
 }
 
 #[derive(serde::Serialize)]
-pub(super) struct OctetConfigHashPayload<'a> {
-    pub(super) effective_cargo_check_args: &'a [String],
-    pub(super) effective_scope_args: &'a [String],
-    pub(super) files: &'a [OctetFileHashEntry],
+pub(in super::super) struct OctetConfigHashPayload<'a> {
+    pub(in super::super) effective_cargo_check_args: &'a [String],
+    pub(in super::super) effective_scope_args: &'a [String],
+    pub(in super::super) files: &'a [OctetFileHashEntry],
 }
 
 #[derive(serde::Serialize)]
-pub(super) struct OctetFileHashEntry {
-    pub(super) hash: Option<String>,
-    pub(super) path: String,
+pub(in super::super) struct OctetFileHashEntry {
+    pub(in super::super) hash: Option<String>,
+    pub(in super::super) path: String,
 }
 
 #[derive(serde::Serialize)]
-pub(super) struct OctetProfileHashPayload<'a> {
-    pub(super) cargo_check_args: &'a [String],
-    pub(super) config_hash: &'a str,
-    pub(super) output_format: &'a str,
-    pub(super) scope_args: &'a [String],
+pub(in super::super) struct OctetProfileHashPayload<'a> {
+    pub(in super::super) cargo_check_args: &'a [String],
+    pub(in super::super) config_hash: &'a str,
+    pub(in super::super) output_format: &'a str,
+    pub(in super::super) scope_args: &'a [String],
 }
 
-pub(super) fn current_config_hash(
+pub(in super::super) fn current_config_hash(
     files: &[OctetFileHashEntry],
     scope_args: &[String],
     cargo_check_args: &[String],
@@ -147,7 +147,7 @@ pub(super) fn current_config_hash(
     Ok(b3_full_hash(&payload))
 }
 
-pub(super) fn current_profile_hash(
+pub(in super::super) fn current_profile_hash(
     scope_args: &[String],
     cargo_check_args: &[String],
     output_format: &str,
@@ -157,7 +157,7 @@ pub(super) fn current_profile_hash(
     Ok(b3_full_hash(&payload))
 }
 
-pub(super) fn octet_profile_hash_payload(
+pub(in super::super) fn octet_profile_hash_payload(
     scope_args: &[String],
     cargo_check_args: &[String],
     output_format: &str,
@@ -172,7 +172,7 @@ pub(super) fn octet_profile_hash_payload(
     .map_err(|error| format!("serialize Octet profile hash payload: {error}"))
 }
 
-pub(super) fn octet_config_hash_payload(
+pub(in super::super) fn octet_config_hash_payload(
     files: &[OctetFileHashEntry],
     scope_args: &[String],
     cargo_check_args: &[String],
@@ -185,10 +185,10 @@ pub(super) fn octet_config_hash_payload(
     .map_err(|error| format!("serialize Octet configuration hash payload: {error}"))
 }
 
-pub(super) struct WorkspaceSnapshot {
-    pub(super) manifest_path: PathBuf,
-    pub(super) manifest: String,
-    pub(super) files: Vec<OctetFileHashEntry>,
+pub(in super::super) struct WorkspaceSnapshot {
+    pub(in super::super) manifest_path: PathBuf,
+    pub(in super::super) manifest: String,
+    pub(in super::super) files: Vec<OctetFileHashEntry>,
 }
 
 // Workspace-evaluation adapters (gate, baseline and remediation over a local Octet run) capture one
@@ -196,7 +196,7 @@ pub(super) struct WorkspaceSnapshot {
 // and never consults process environment or the filesystem. In-node source-gate consumers use
 // `built_workspace`; release promotion observes the candidate root it names with
 // `capture_workspace_in`.
-pub(super) fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, String> {
+pub(in super::super) fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, String> {
     if let Some(snapshot) = pinned_workspace_snapshot() {
         return Ok(snapshot);
     }
@@ -206,7 +206,9 @@ pub(super) fn capture_workspace() -> std::result::Result<WorkspaceSnapshot, Stri
 }
 
 /// One observation of the root `Cargo.toml` and `dylint.toml` under `root`.
-pub(super) fn capture_workspace_in(root: &cap_std::fs::Dir) -> std::result::Result<WorkspaceSnapshot, String> {
+pub(in super::super) fn capture_workspace_in(
+    root: &cap_std::fs::Dir,
+) -> std::result::Result<WorkspaceSnapshot, String> {
     let manifest_path = PathBuf::from("Cargo.toml");
     let manifest = root
         .read_to_string(&manifest_path)
@@ -225,39 +227,39 @@ pub(super) fn capture_workspace_in(root: &cap_std::fs::Dir) -> std::result::Resu
     })
 }
 
-pub(super) fn b3_full_hash(input: &str) -> String {
+pub(in super::super) fn b3_full_hash(input: &str) -> String {
     format!("b3:{}", blake3::hash(input.as_bytes()).to_hex())
 }
 
-pub(super) enum DeltaKind {
+pub(in super::super) enum DeltaKind {
     NewOrIncreased,
     Removed,
 }
 
-pub(super) struct OctetBaselineReceiptInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) baseline_ref: &'a str,
-    pub(super) status_ref: &'a str,
-    pub(super) new_findings: &'a [FindingEntry],
-    pub(super) removed_findings: &'a [FindingEntry],
-    pub(super) unchanged_findings: &'a [FindingEntry],
-    pub(super) critical_unreviewed: &'a [FindingEntry],
-    pub(super) review_refs: &'a [String],
-    pub(super) expired: bool,
-    pub(super) diagnostics: &'a [String],
-    pub(super) checks: &'a [Check],
+pub(in super::super) struct OctetBaselineReceiptInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) baseline_ref: &'a str,
+    pub(in super::super) status_ref: &'a str,
+    pub(in super::super) new_findings: &'a [FindingEntry],
+    pub(in super::super) removed_findings: &'a [FindingEntry],
+    pub(in super::super) unchanged_findings: &'a [FindingEntry],
+    pub(in super::super) critical_unreviewed: &'a [FindingEntry],
+    pub(in super::super) review_refs: &'a [String],
+    pub(in super::super) expired: bool,
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) checks: &'a [Check],
 }
 
-pub(super) struct OctetWarningBaselineValueInput<'a> {
-    pub(super) run: &'a CurrentOctetRun,
-    pub(super) created_at: &'a str,
-    pub(super) expires_at: &'a str,
-    pub(super) target_next: u64,
-    pub(super) source_snapshot_ref: &'a str,
-    pub(super) checks: &'a [Check],
+pub(in super::super) struct OctetWarningBaselineValueInput<'a> {
+    pub(in super::super) run: &'a CurrentOctetRun,
+    pub(in super::super) created_at: &'a str,
+    pub(in super::super) expires_at: &'a str,
+    pub(in super::super) target_next: u64,
+    pub(in super::super) source_snapshot_ref: &'a str,
+    pub(in super::super) checks: &'a [Check],
 }
 
-pub(super) fn load_current_octet_run(
+pub(in super::super) fn load_current_octet_run(
     artifacts_dir: &Path,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
     checks: &mut impl crate::bounded::VecSink<Check>,

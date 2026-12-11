@@ -15,15 +15,16 @@ type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecisio
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Operation = crate::fabric_consistency::fastpath::shell::FastPathOperation;
 type Queues = std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<String, std::collections::VecDeque<Frame>>>>;
-pub(super) type MeshService<R> = crate::fabric_consistency::fastpath::shell::FastPathService<MeshWire, R, super::Fifo>;
+pub(in super::super) type MeshService<R> =
+    crate::fabric_consistency::fastpath::shell::FastPathService<MeshWire, R, super::super::Fifo>;
 
 const MAX_ROUNDS: usize = 16;
 const MAX_BASE_ROUNDS: usize = 32;
 
 /// A pure base-kernel replica: every event applies through the real Raft transition, and the
 /// envelopes it sends wait for the mesh to deliver them.
-pub(super) struct KernelReplica {
-    pub(super) state: State,
+pub(in super::super) struct KernelReplica {
+    pub(in super::super) state: State,
     outbox: Vec<Envelope>,
 }
 
@@ -74,7 +75,7 @@ impl crate::fabric_consistency::fastpath::shell::BaseReplica for KernelReplica {
 
 /// One node's end of the in-memory fast-path wire.
 #[derive(Clone)]
-pub(super) struct MeshWire {
+pub(in super::super) struct MeshWire {
     id: String,
     queues: Queues,
 }
@@ -93,19 +94,19 @@ impl crate::fabric_consistency::fastpath::shell::FastPathTransport for MeshWire 
     }
 }
 
-pub(super) struct Mesh<R> {
-    pub(super) replicas: std::collections::BTreeMap<String, KernelReplica>,
-    pub(super) services: std::collections::BTreeMap<String, MeshService<R>>,
+pub(in super::super) struct Mesh<R> {
+    pub(in super::super) replicas: std::collections::BTreeMap<String, KernelReplica>,
+    pub(in super::super) services: std::collections::BTreeMap<String, MeshService<R>>,
     /// Each service's storage root, kept alive for the mesh's lifetime.
-    _storages: std::collections::BTreeMap<String, super::cluster::Storage>,
+    _storages: std::collections::BTreeMap<String, super::super::cluster::Storage>,
 }
 
 impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
     /// Elect node A of the three-voter group, then start a service for `decision` on `descriptor`
     /// beside every replica, each routed by `router(node)` and timed by the scripted time port.
-    pub(super) fn start(decision: &Decision, descriptor: &Descriptor, router: impl Fn(&str) -> R) -> Self {
+    pub(in super::super) fn start(decision: &Decision, descriptor: &Descriptor, router: impl Fn(&str) -> R) -> Self {
         let group = crate::fabric_consistency::raft::tests::active_group();
-        let mut replicas: std::collections::BTreeMap<String, KernelReplica> = super::cluster::voters()
+        let mut replicas: std::collections::BTreeMap<String, KernelReplica> = super::super::cluster::voters()
             .into_iter()
             .map(|id| {
                 let state = crate::fabric_consistency::raft::tests::started_state(&group, &id);
@@ -115,7 +116,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
                 })
             })
             .collect();
-        let leader = replicas.get_mut(super::cluster::LEADER).expect("node A");
+        let leader = replicas.get_mut(super::super::cluster::LEADER).expect("node A");
         let timer_ref = leader.state.active_election_timer_ref.clone();
         leader.apply(Event::ElectionTimeout { timer_ref });
         let queues = Queues::default();
@@ -125,20 +126,20 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
             _storages: std::collections::BTreeMap::new(),
         };
         mesh.route_base();
-        for id in super::cluster::voters() {
-            let storage = super::cluster::Storage::new();
+        for id in super::super::cluster::voters() {
+            let storage = super::super::cluster::Storage::new();
             let ports = crate::fabric_consistency::fastpath::shell::FastPathPorts {
                 descriptor: descriptor.clone(),
-                service_profile_ref: super::test_ref("mesh-service-profile"),
+                service_profile_ref: super::super::test_ref("mesh-service-profile"),
                 storage: storage.scope(),
                 transport: MeshWire {
                     id: id.clone(),
                     queues: queues.clone(),
                 },
                 router: router(&id),
-                buffer: super::Fifo::default(),
-                clock: super::rig::scripted_clock,
-                sample_interval: super::cluster::SAMPLE_INTERVAL,
+                buffer: super::super::Fifo::default(),
+                clock: super::super::rig::scripted_clock,
+                sample_interval: super::super::cluster::SAMPLE_INTERVAL,
             };
             let replica = mesh.replicas.get(&id).expect("replica");
             let service = MeshService::start(decision, replica, ports).expect("mesh service start");
@@ -148,12 +149,12 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
         mesh
     }
 
-    pub(super) fn leader(&self) -> &MeshService<R> {
-        self.services.get(super::cluster::LEADER).expect("leader service")
+    pub(in super::super) fn leader(&self) -> &MeshService<R> {
+        self.services.get(super::super::cluster::LEADER).expect("leader service")
     }
 
-    pub(super) fn leader_mut(&mut self) -> &mut MeshService<R> {
-        self.services.get_mut(super::cluster::LEADER).expect("leader service")
+    pub(in super::super) fn leader_mut(&mut self) -> &mut MeshService<R> {
+        self.services.get_mut(super::super::cluster::LEADER).expect("leader service")
     }
 
     /// Deliver base envelopes between the replicas until none is in flight.
@@ -174,19 +175,19 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
 
     /// Step every service beside its replica, replicate, and let the leader heartbeat so every
     /// follower learns the commit index.
-    pub(super) async fn round(&mut self) {
+    pub(in super::super) async fn round(&mut self) {
         for (id, service) in &mut self.services {
             let replica = self.replicas.get_mut(id).expect("replica");
             service.step(replica).await.expect("mesh service step");
         }
         self.route_base();
-        if let Some(leader) = self.replicas.get_mut(super::cluster::LEADER) {
+        if let Some(leader) = self.replicas.get_mut(super::super::cluster::LEADER) {
             leader.apply(Event::HeartbeatTimeout);
         }
         self.route_base();
     }
 
-    pub(super) async fn settle(&mut self) {
+    pub(in super::super) async fn settle(&mut self) {
         for _ in 0..MAX_ROUNDS {
             self.round().await;
         }
@@ -194,7 +195,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
 
     /// Submit `operation` through the leader's service and run rounds until it resolves, moving
     /// the scripted time port by `per_round` each round.
-    pub(super) async fn submit(&mut self, operation: Operation, per_round: std::time::Duration) -> Outcome {
+    pub(in super::super) async fn submit(&mut self, operation: Operation, per_round: std::time::Duration) -> Outcome {
         let client = self.leader().client();
         let pending = tokio::spawn(async move { client.submit(operation).await });
         for _ in 0..MAX_ROUNDS {
@@ -202,7 +203,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
             if pending.is_finished() {
                 break;
             }
-            super::rig::advance(per_round);
+            super::super::rig::advance(per_round);
             self.round().await;
         }
         assert!(pending.is_finished(), "the submission must resolve");
@@ -210,7 +211,7 @@ impl<R: crate::fabric_consistency::fastpath::shell::FastPathRouter> Mesh<R> {
     }
 
     /// The leader's committed state.
-    pub(super) fn leader_state(&self) -> &State {
-        self.replicas.get(super::cluster::LEADER).expect("leader replica").base_state()
+    pub(in super::super) fn leader_state(&self) -> &State {
+        self.replicas.get(super::super::cluster::LEADER).expect("leader replica").base_state()
     }
 }

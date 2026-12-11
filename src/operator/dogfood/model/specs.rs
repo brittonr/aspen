@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub struct ReleasePromotionSummaryInput<'a> {
     pub output_path: &'a Path,

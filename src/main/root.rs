@@ -1,4 +1,3 @@
-#[path = "root/command.rs"]
 mod command;
 
 #[cfg(test)]

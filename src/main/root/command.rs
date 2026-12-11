@@ -300,5 +300,4 @@ pub(crate) enum Runtime {
 }
 
 #[cfg(test)]
-#[path = "command/tests.rs"]
 mod tests;

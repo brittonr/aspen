@@ -29,8 +29,8 @@ const SNAPSHOT_AUTHORITY_V2_PREDICATE: &str = "molten.trellis-runtime.snapshot-a
 const SERVICE_DEPENDENCIES_PREDICATE: &str = "molten.trellis-runtime.service-dependencies.v1";
 
 pub fn validate_runtime_predicate_evidence(
-    suite: &super::model::Suite,
-    observations: &[super::observed::Observation],
+    suite: &super::super::model::Suite,
+    observations: &[super::super::observed::Observation],
 ) -> crate::failures::Result<()> {
     if observations.len() != suite.steps.len() {
         return Err(crate::failures::Failure::invalid_harness(format!(
@@ -49,10 +49,10 @@ pub fn validate_runtime_predicate_evidence(
                     "missing admission decision at observation {position}"
                 ))
             })
-            .and_then(super::vetting::parse_admission_decision_event)?;
+            .and_then(super::super::vetting::parse_admission_decision_event)?;
         let mut runtime_predicates = Vec::with_capacity(observation.events.as_slice().len());
         for event in observation.events.as_slice() {
-            if super::tape::event_boundary(event) == super::observed::EventBoundary::RuntimePredicate {
+            if super::super::tape::event_boundary(event) == super::super::observed::EventBoundary::RuntimePredicate {
                 runtime_predicates.push(parse_runtime_predicate_receipt(event)?);
             }
         }
@@ -112,13 +112,13 @@ fn parse_runtime_predicate_receipt(value: &preserves::IOValue) -> crate::failure
     let receipt = value
         .collect_simple_record("runtime-predicate-receipt-v1", Some(8))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <runtime-predicate-receipt-v1 ...>"))?;
-    let schema = super::fields::required_string(&receipt[0], "runtime predicate receipt schema")?;
+    let schema = super::super::fields::required_string(&receipt[0], "runtime predicate receipt schema")?;
     if schema != crate::codec::RUNTIME_PREDICATE_RECEIPT_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported runtime predicate receipt schema {schema}"
         )));
     }
-    let predicate = super::fields::required_string(&receipt[1], "runtime predicate name")?;
+    let predicate = super::super::fields::required_string(&receipt[1], "runtime predicate name")?;
     if !matches!(
         predicate.as_str(),
         TURN_COMMIT_ROLLBACK_PREDICATE
@@ -138,30 +138,30 @@ fn parse_runtime_predicate_receipt(value: &preserves::IOValue) -> crate::failure
             "unsupported runtime predicate receipt predicate {predicate}"
         )));
     }
-    let engine = super::fields::required_string(&receipt[2], "runtime predicate engine")?;
+    let engine = super::super::fields::required_string(&receipt[2], "runtime predicate engine")?;
     if engine != RUNTIME_PREDICATE_ENGINE {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported runtime predicate engine {engine}"
         )));
     }
-    super::fields::required_record_hash(&receipt[3], "input-ref", "runtime predicate input ref")?;
-    let decision = super::fields::required_string(&receipt[4], "runtime predicate decision")?;
+    super::super::fields::required_record_hash(&receipt[3], "input-ref", "runtime predicate input ref")?;
+    let decision = super::super::fields::required_string(&receipt[4], "runtime predicate decision")?;
     if !matches!(decision.as_str(), "pass" | "deny") {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported runtime predicate decision {decision}"
         )));
     }
-    let state_refs = super::fields::sequence_strings(&receipt[5], "runtime predicate state refs")?;
+    let state_refs = super::super::fields::sequence_strings(&receipt[5], "runtime predicate state refs")?;
     if state_refs.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("runtime predicate receipt missing state refs"));
     }
     for state_ref in &state_refs {
         crate::codec::validate_content_ref(state_ref)?;
     }
-    let checks = super::fields::sequence_strings(&receipt[6], "runtime predicate checks")?;
+    let checks = super::super::fields::sequence_strings(&receipt[6], "runtime predicate checks")?;
     if checks.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("runtime predicate receipt missing checks"));
     }
-    super::fields::sequence_strings(&receipt[7], "runtime predicate diagnostics")?;
+    super::super::fields::sequence_strings(&receipt[7], "runtime predicate diagnostics")?;
     Ok(predicate)
 }

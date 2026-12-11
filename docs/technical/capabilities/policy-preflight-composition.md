@@ -20,7 +20,7 @@ The Nickel operation is an actual interpreter call in the harness, through `nick
 
 ## Capability evidence is independently bound
 
-The capability gate binds a canonical capability snapshot, authority contract, Basalt authority preflight, and proofset evidence. Parsing checks agreement between the contract's normalized capability reference and the gate, the preflight's capability reference and the gate, the envelope references, and the proofset references. Validation against a suite additionally compares the embedded capabilities' hash and grant references, then reconstructs the expected gate and compares canonical hashes ([capability gate validation](../../../src/harness/schema/grants/grants.rs)).
+The capability gate binds a canonical capability snapshot, authority contract, Basalt authority preflight, and proofset evidence. Parsing checks agreement between the contract's normalized capability reference and the gate, the preflight's capability reference and the gate, the envelope references, and the proofset references. Validation against a suite additionally compares the embedded capabilities' hash and grant references, then reconstructs the expected gate and compares canonical hashes ([capability gate validation](../../../src/harness/schema/grants/caps.rs)).
 
 Local fixture handling remains visible. When proofset-derived grant references are absent, parsing can use the authority preflight's grant references. Validation specifically checks local fixture derived grants when UCAN verification receipt references are empty. This is not evidence that a local fixture silently acquired external UCAN authority. The gate requires a `fixture-authority-evidence-only` check, and the [architecture](../../architecture.md) distinguishes fixture preflight from the broader authority integration boundary.
 
@@ -47,6 +47,6 @@ A Basalt contract-envelope acceptance result is not a blanket proof of applicati
 - [Filesystem authority boundary](../../local-filesystem-authority.md)
 - [Harness ordering](../../../src/harness/runner/driver.rs)
 - [Policy preflight material and normalization checks](../../../src/harness/schema/gates/covenant.rs)
-- [Capability gate and validation](../../../src/harness/schema/grants/grants.rs)
+- [Capability gate and validation](../../../src/harness/schema/grants/caps.rs)
 - [Request-time policy composition](../../../src/engine/admission/mod.rs)
 - [Authority preflight test cases](../../../src/harness/tests/suite/screening.rs)

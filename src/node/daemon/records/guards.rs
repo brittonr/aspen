@@ -1,6 +1,6 @@
 //! Ref, decision, schema, and bound validators.
 
-pub(super) fn validate_decision(decision: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_decision(decision: &str) -> crate::failures::Result<()> {
     if matches!(decision, "pass" | "deny" | "fail") {
         Ok(())
     } else {
@@ -8,60 +8,60 @@ pub(super) fn validate_decision(decision: &str) -> crate::failures::Result<()> {
     }
 }
 
-pub(super) fn validate_live_send_timeout(timeout_ms: u64) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_live_send_timeout(timeout_ms: u64) -> crate::failures::Result<()> {
     if timeout_ms == 0 {
         return Err(crate::failures::Failure::invalid_harness("node control live send timeout must be positive"));
     }
-    if timeout_ms > super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
+    if timeout_ms > super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control live send timeout exceeds bounded limit {MAX_CONTROL_LIVE_SEND_TIMEOUT_MS}",
-            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
+            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
         )));
     }
     Ok(())
 }
 
-pub(super) fn validate_live_send_attempts(max_attempts: u64) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_live_send_attempts(max_attempts: u64) -> crate::failures::Result<()> {
     if max_attempts == 0 {
         return Err(crate::failures::Failure::invalid_harness("node control live send attempts must be positive"));
     }
-    if max_attempts > super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS {
+    if max_attempts > super::super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control live send attempts exceed bounded limit {MAX_CONTROL_LIVE_SEND_ATTEMPTS}",
-            MAX_CONTROL_LIVE_SEND_ATTEMPTS = super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS
+            MAX_CONTROL_LIVE_SEND_ATTEMPTS = super::super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS
         )));
     }
     Ok(())
 }
 
-pub(super) fn validate_listener_event_limit(max_events: u64) -> crate::failures::Result<()> {
-    if max_events > super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
+pub(in super::super) fn validate_listener_event_limit(max_events: u64) -> crate::failures::Result<()> {
+    if max_events > super::super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control live listener max events exceeds bounded limit {MAX_CONTROL_LIVE_LISTENER_EVENTS}",
-            MAX_CONTROL_LIVE_LISTENER_EVENTS = super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS
+            MAX_CONTROL_LIVE_LISTENER_EVENTS = super::super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS
         )));
     }
     Ok(())
 }
 
-pub(super) fn validate_supervisor_policy_bounds(value: u64, label: &str) -> crate::failures::Result<()> {
-    if value > super::settings::MAX_CONTROL_SERVICE_TICKS {
+pub(in super::super) fn validate_supervisor_policy_bounds(value: u64, label: &str) -> crate::failures::Result<()> {
+    if value > super::super::settings::MAX_CONTROL_SERVICE_TICKS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control supervisor policy {label} exceeds bounded limit {MAX_CONTROL_SERVICE_TICKS}",
-            MAX_CONTROL_SERVICE_TICKS = super::settings::MAX_CONTROL_SERVICE_TICKS
+            MAX_CONTROL_SERVICE_TICKS = super::super::settings::MAX_CONTROL_SERVICE_TICKS
         )));
     }
     Ok(())
 }
 
-pub(super) fn validate_service_tick_limit(max_ticks: u64) -> crate::failures::Result<usize> {
+pub(in super::super) fn validate_service_tick_limit(max_ticks: u64) -> crate::failures::Result<usize> {
     if max_ticks == 0 {
         return Err(crate::failures::Failure::invalid_harness("node control service max ticks must be positive"));
     }
-    if max_ticks > super::settings::MAX_CONTROL_SERVICE_TICKS {
+    if max_ticks > super::super::settings::MAX_CONTROL_SERVICE_TICKS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control service max ticks exceeds bounded limit {MAX_CONTROL_SERVICE_TICKS}",
-            MAX_CONTROL_SERVICE_TICKS = super::settings::MAX_CONTROL_SERVICE_TICKS
+            MAX_CONTROL_SERVICE_TICKS = super::super::settings::MAX_CONTROL_SERVICE_TICKS
         )));
     }
     usize::try_from(max_ticks).map_err(|_| {
@@ -70,24 +70,24 @@ pub(super) fn validate_service_tick_limit(max_ticks: u64) -> crate::failures::Re
 }
 
 // r[impl molten.node.control_service_pacing]
-pub(super) fn validate_service_tick_interval(tick_interval_ms: u64) -> crate::failures::Result<()> {
-    if (1..=super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS).contains(&tick_interval_ms) {
+pub(in super::super) fn validate_service_tick_interval(tick_interval_ms: u64) -> crate::failures::Result<()> {
+    if (1..=super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS).contains(&tick_interval_ms) {
         return Ok(());
     }
     Err(crate::failures::Failure::invalid_harness(format!(
         "node control service tick interval must be within 1..={MAX} milliseconds",
-        MAX = super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS
+        MAX = super::super::settings::MAX_CONTROL_SERVICE_TICK_INTERVAL_MS
     )))
 }
 
-pub(super) fn validate_loop_request_limit(max_requests: u64) -> crate::failures::Result<usize> {
+pub(in super::super) fn validate_loop_request_limit(max_requests: u64) -> crate::failures::Result<usize> {
     if max_requests == 0 {
         return Err(crate::failures::Failure::invalid_harness("node control loop max requests must be positive"));
     }
-    if max_requests > super::settings::MAX_CONTROL_LOOP_REQUESTS {
+    if max_requests > super::super::settings::MAX_CONTROL_LOOP_REQUESTS {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "node control loop max requests exceeds bounded limit {MAX_CONTROL_LOOP_REQUESTS}",
-            MAX_CONTROL_LOOP_REQUESTS = super::settings::MAX_CONTROL_LOOP_REQUESTS
+            MAX_CONTROL_LOOP_REQUESTS = super::super::settings::MAX_CONTROL_LOOP_REQUESTS
         )));
     }
     usize::try_from(max_requests).map_err(|_| {
@@ -95,20 +95,20 @@ pub(super) fn validate_loop_request_limit(max_requests: u64) -> crate::failures:
     })
 }
 
-pub(super) fn validate_ingress_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_ingress_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
     for reference in refs {
         validate_ingress_ref(reference, label)?;
     }
     Ok(())
 }
 
-pub(super) fn validate_ingress_ref(reference: &str, label: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_ingress_ref(reference: &str, label: &str) -> crate::failures::Result<()> {
     crate::codec::validate_content_ref(reference).map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("{label} must be a canonical blake3 content ref: {error}"))
     })
 }
 
-pub(super) fn validate_member_ref(actual: &str, expected: &str, label: &str) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_member_ref(actual: &str, expected: &str, label: &str) -> crate::failures::Result<()> {
     if actual == expected {
         Ok(())
     } else {
@@ -116,7 +116,7 @@ pub(super) fn validate_member_ref(actual: &str, expected: &str, label: &str) -> 
     }
 }
 
-pub(super) fn validate_optional_member_ref(
+pub(in super::super) fn validate_optional_member_ref(
     value: Option<&preserves::IOValue>,
     expected_ref: Option<&str>,
     label: &str,
@@ -131,7 +131,7 @@ pub(super) fn validate_optional_member_ref(
     }
 }
 
-pub(super) fn require_schema(
+pub(in super::super) fn require_schema(
     value: &preserves::Value<preserves::IOValue>,
     expected: &str,
     context: &str,

@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
     record("octet-gate-policy-v1", vec![
@@ -44,39 +44,39 @@ pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
     ])
 }
 
-pub(super) struct OctetGateReceiptInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) policy_ref: &'a str,
-    pub(super) command_ref: Option<&'a str>,
-    pub(super) status_ref: Option<&'a str>,
-    pub(super) summary_ref: Option<&'a str>,
-    pub(super) structured_findings_ref: Option<&'a str>,
-    pub(super) object_corpus_ref: Option<&'a str>,
-    pub(super) fingerprint_evidence_ref: Option<&'a str>,
-    pub(super) config_hash: Option<&'a str>,
-    pub(super) profile_hash: Option<&'a str>,
-    pub(super) toolchain: Option<&'a str>,
-    pub(super) counts: &'a FindingCounts,
-    pub(super) diagnostics: &'a [String],
-    pub(super) checks: &'a [Check],
+pub(in super::super) struct OctetGateReceiptInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) policy_ref: &'a str,
+    pub(in super::super) command_ref: Option<&'a str>,
+    pub(in super::super) status_ref: Option<&'a str>,
+    pub(in super::super) summary_ref: Option<&'a str>,
+    pub(in super::super) structured_findings_ref: Option<&'a str>,
+    pub(in super::super) object_corpus_ref: Option<&'a str>,
+    pub(in super::super) fingerprint_evidence_ref: Option<&'a str>,
+    pub(in super::super) config_hash: Option<&'a str>,
+    pub(in super::super) profile_hash: Option<&'a str>,
+    pub(in super::super) toolchain: Option<&'a str>,
+    pub(in super::super) counts: &'a FindingCounts,
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) checks: &'a [Check],
 }
 
-pub(super) struct OctetSourceGateValidationValueInput<'a> {
-    pub(super) decision: &'a str,
-    pub(super) requirement_ref: &'a str,
-    pub(super) gate_receipt_ref: Option<&'a str>,
-    pub(super) policy_ref: Option<&'a str>,
-    pub(super) status_ref: Option<&'a str>,
-    pub(super) summary_ref: Option<&'a str>,
-    pub(super) findings_ref: Option<&'a str>,
-    pub(super) object_corpus_ref: Option<&'a str>,
-    pub(super) fingerprint_ref: Option<&'a str>,
-    pub(super) counts: &'a FindingCounts,
-    pub(super) diagnostics: &'a [String],
-    pub(super) checks: &'a [Check],
+pub(in super::super) struct OctetSourceGateValidationValueInput<'a> {
+    pub(in super::super) decision: &'a str,
+    pub(in super::super) requirement_ref: &'a str,
+    pub(in super::super) gate_receipt_ref: Option<&'a str>,
+    pub(in super::super) policy_ref: Option<&'a str>,
+    pub(in super::super) status_ref: Option<&'a str>,
+    pub(in super::super) summary_ref: Option<&'a str>,
+    pub(in super::super) findings_ref: Option<&'a str>,
+    pub(in super::super) object_corpus_ref: Option<&'a str>,
+    pub(in super::super) fingerprint_ref: Option<&'a str>,
+    pub(in super::super) counts: &'a FindingCounts,
+    pub(in super::super) diagnostics: &'a [String],
+    pub(in super::super) checks: &'a [Check],
 }
 
-pub(super) fn octet_source_gate_validation_value(input: OctetSourceGateValidationValueInput<'_>) -> IoValue {
+pub(in super::super) fn octet_source_gate_validation_value(input: OctetSourceGateValidationValueInput<'_>) -> IoValue {
     record("octet-source-gate-validation-v1", vec![
         string(crate::codec::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -94,7 +94,7 @@ pub(super) fn octet_source_gate_validation_value(input: OctetSourceGateValidatio
     ])
 }
 
-pub(super) fn parse_octet_gate_receipt(value: &IoValue) -> Result<ParsedOctetGateReceipt> {
+pub(in super::super) fn parse_octet_gate_receipt(value: &IoValue) -> Result<ParsedOctetGateReceipt> {
     let fields = value
         .collect_simple_record("octet-gate-receipt-v1", Some(15))
         .ok_or_else(|| MoltenError::invalid_harness("expected <octet-gate-receipt-v1 ...>"))?;
@@ -122,11 +122,11 @@ pub(super) fn parse_octet_gate_receipt(value: &IoValue) -> Result<ParsedOctetGat
     })
 }
 
-pub(super) fn parsed_check_pass(parsed: &ParsedOctetGateReceipt, name: &str) -> bool {
+pub(in super::super) fn parsed_check_pass(parsed: &ParsedOctetGateReceipt, name: &str) -> bool {
     parsed.checks.iter().any(|(check_name, status)| check_name == name && status == "pass")
 }
 
-pub(super) fn parse_counts(value: &Value<IoValue>) -> Result<FindingCounts> {
+pub(in super::super) fn parse_counts(value: &Value<IoValue>) -> Result<FindingCounts> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record("counts", Some(6))
@@ -141,7 +141,7 @@ pub(super) fn parse_counts(value: &Value<IoValue>) -> Result<FindingCounts> {
     })
 }
 
-pub(super) fn parse_check_pairs(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn parse_check_pairs(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record("checks", Some(1))
@@ -161,7 +161,7 @@ pub(super) fn parse_check_pairs(value: &Value<IoValue>) -> Result<Vec<(String, S
         .collect()
 }
 
-pub(super) fn record_optional_string(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn record_optional_string(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
@@ -169,7 +169,7 @@ pub(super) fn record_optional_string(value: &Value<IoValue>, label: &str) -> Res
     optional_string(&fields[0], label)
 }
 
-pub(super) fn optional_string(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn optional_string(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
@@ -180,19 +180,24 @@ pub(super) fn optional_string(value: &Value<IoValue>, label: &str) -> Result<Opt
     Ok(Some(required_string(&fields[0], label)?))
 }
 
-pub(super) fn is_content_ref(value: &str) -> bool {
+pub(in super::super) fn is_content_ref(value: &str) -> bool {
     is_prefixed_blake3_hex_ref(value, BLAKE3_REF_PREFIX) || is_prefixed_blake3_hex_ref(value, B3_REF_PREFIX)
 }
 
-pub(super) fn is_prefixed_blake3_hex_ref(value: &str, prefix: &str) -> bool {
+pub(in super::super) fn is_prefixed_blake3_hex_ref(value: &str, prefix: &str) -> bool {
     value.strip_prefix(prefix).is_some_and(is_lowercase_blake3_hex)
 }
 
-pub(super) fn is_lowercase_blake3_hex(value: &str) -> bool {
+pub(in super::super) fn is_lowercase_blake3_hex(value: &str) -> bool {
     value.len() == BLAKE3_HEX_LENGTH && value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-pub(super) fn octet_raw_artifact_value(label: &'static str, schema: &str, name: &str, file: &GateFile) -> IoValue {
+pub(in super::super) fn octet_raw_artifact_value(
+    label: &'static str,
+    schema: &str,
+    name: &str,
+    file: &GateFile,
+) -> IoValue {
     record(label, vec![
         string(schema),
         record("name", vec![string(name)]),
@@ -211,7 +216,7 @@ pub(super) fn octet_raw_artifact_value(label: &'static str, schema: &str, name: 
     ])
 }
 
-pub(super) fn octet_artifact_ledger_receipt_value(
+pub(in super::super) fn octet_artifact_ledger_receipt_value(
     decision: &str,
     artifacts_dir: &str,
     imported_refs: &[String],
@@ -228,7 +233,7 @@ pub(super) fn octet_artifact_ledger_receipt_value(
     ])
 }
 
-pub(super) fn octet_gate_receipt_value(input: OctetGateReceiptInput<'_>) -> IoValue {
+pub(in super::super) fn octet_gate_receipt_value(input: OctetGateReceiptInput<'_>) -> IoValue {
     record("octet-gate-receipt-v1", vec![
         string(OCTET_GATE_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -252,7 +257,7 @@ pub(super) fn octet_gate_receipt_value(input: OctetGateReceiptInput<'_>) -> IoVa
     ])
 }
 
-pub(super) fn read_required_file(
+pub(in super::super) fn read_required_file(
     artifacts_dir: &Path,
     name: &'static str,
     check_name: &'static str,

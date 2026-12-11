@@ -5,9 +5,9 @@
 //! Persist-before-acknowledge is the shell contract [`AcceptanceLog::accept`] demands: only a
 //! durable record is accepted, and the acknowledgement leaves in the same step.
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// A client request for workload operation `operation` reached `node`.
-    pub(super) fn receive_request(&mut self, node: usize, operation: usize) {
+    pub(in super::super) fn receive_request(&mut self, node: usize, operation: usize) {
         if self.nodes[node].is_draining {
             self.count("request-refused-draining");
             return;
@@ -20,7 +20,7 @@ impl super::cluster::FastPathWorld {
 
     /// Stage queued requests while the pipeline is free. Before the first installed view there is
     /// no proposer to acknowledge to, and a paused log keeps requests queued for the next view.
-    pub(super) fn advance_pipeline(&mut self, node: usize) {
+    pub(in super::super) fn advance_pipeline(&mut self, node: usize) {
         while self.nodes[node].staged.is_none() && self.nodes[node].persisted.is_none() {
             let Some(&operation) = self.nodes[node].inbox.first() else {
                 return;
@@ -37,7 +37,7 @@ impl super::cluster::FastPathWorld {
                 }
                 Ok(record) => {
                     self.nodes[node].inbox.remove(0);
-                    if self.has_defect(super::config::FastPathDefect::AcknowledgeBeforePersist) {
+                    if self.has_defect(super::super::config::FastPathDefect::AcknowledgeBeforePersist) {
                         let claimed = molten_fastpath_core::acceleration::accept::PersistedAcceptance {
                             record,
                             durability_ref: "claimed-before-write".to_owned(),
@@ -65,7 +65,7 @@ impl super::cluster::FastPathWorld {
 
     /// The durability port completes the write of the record staged now; a command that no longer
     /// takes its position is discarded instead.
-    pub(super) fn persist(&mut self, node: usize) {
+    pub(in super::super) fn persist(&mut self, node: usize) {
         let Some(staged) = self.nodes[node].staged.take() else {
             return;
         };
@@ -82,7 +82,7 @@ impl super::cluster::FastPathWorld {
     /// Accept the durable record and acknowledge it, then stage the next request. A record whose
     /// decision changed since its write is rewritten at its position first, so the acceptance is
     /// always of the record that is durable.
-    pub(super) fn acknowledge(&mut self, node: usize) {
+    pub(in super::super) fn acknowledge(&mut self, node: usize) {
         if let Some(persisted) = self.nodes[node].persisted.take() {
             match self.current_record(node, &persisted.record) {
                 None => self.count("acknowledge-discarded-stale"),
@@ -103,7 +103,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Write the oldest acknowledged record that is not yet durable (`AcknowledgeBeforePersist`).
-    pub(super) fn flush(&mut self, node: usize) {
+    pub(in super::super) fn flush(&mut self, node: usize) {
         if self.nodes[node].unflushed.is_empty() {
             return;
         }
@@ -141,19 +141,21 @@ impl super::cluster::FastPathWorld {
         let view = acknowledgement.acknowledgement.acceleration_view;
         match self.nodes[node].view_leaders.get(&view).copied() {
             Some(leader) if leader == node => self.observe_acknowledgement(node, acknowledgement),
-            Some(leader) => self.send(node, leader, super::wire::Payload::Acknowledgement(Box::new(acknowledgement))),
+            Some(leader) => {
+                self.send(node, leader, super::super::wire::Payload::Acknowledgement(Box::new(acknowledgement)))
+            }
             None => self.count("acknowledgement-unrouted"),
         }
     }
 
     /// Join the Raft term as the next base view: pause and report the acceptance order.
-    pub(super) fn join_view(&mut self, node: usize) -> crate::failures::Result<()> {
+    pub(in super::super) fn join_view(&mut self, node: usize) -> crate::failures::Result<()> {
         let term = self.nodes[node].raft.current_term;
         let joined = self.nodes[node].straddled_view.unwrap_or(self.nodes[node].log.scope().base_view);
         if term <= joined {
             return Ok(());
         }
-        let report = if self.has_defect(super::config::FastPathDefect::ViewStraddledAcknowledgement) {
+        let report = if self.has_defect(super::super::config::FastPathDefect::ViewStraddledAcknowledgement) {
             self.nodes[node].straddled_view = Some(term);
             molten_fastpath_core::acceleration::recover::RecoveryReport {
                 replica_id: self.nodes[node].id.clone(),
@@ -170,16 +172,16 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Keep a report locally and send it to every other replica.
-    pub(super) fn publish_report(
+    pub(in super::super) fn publish_report(
         &mut self,
         node: usize,
         report: molten_fastpath_core::acceleration::recover::RecoveryReport,
     ) {
-        self.broadcast(node, &super::wire::Payload::Report(Box::new(report.clone())));
+        self.broadcast(node, &super::super::wire::Payload::Report(Box::new(report.clone())));
         self.receive_report(node, report);
     }
 
-    pub(super) fn receive_report(
+    pub(in super::super) fn receive_report(
         &mut self,
         node: usize,
         report: molten_fastpath_core::acceleration::recover::RecoveryReport,
@@ -197,7 +199,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Install a resumed view's recovered order: reset the durable store and reopen the log.
-    pub(super) fn install_view(&mut self, node: usize, leader: usize, view: u64, recovered: &[usize]) {
+    pub(in super::super) fn install_view(&mut self, node: usize, leader: usize, view: u64, recovered: &[usize]) {
         let scope = self.nodes[node].log.scope().clone();
         if scope.acceleration_view >= view || scope.base_view > view {
             self.count("install-ignored-stale");
@@ -216,7 +218,7 @@ impl super::cluster::FastPathWorld {
             return;
         }
         let replica = &mut self.nodes[node];
-        replica.durable = super::host::DurableAcceptance {
+        replica.durable = super::super::host::DurableAcceptance {
             view,
             installed: order,
             records: Vec::new(),
@@ -230,7 +232,7 @@ impl super::cluster::FastPathWorld {
     }
 }
 
-pub(super) fn acceptance_failure(
+pub(in super::super) fn acceptance_failure(
     issue: molten_fastpath_core::acceleration::accept::AcceptanceIssue,
 ) -> crate::failures::Failure {
     crate::fabric_consistency::fastpath::failure(issue)

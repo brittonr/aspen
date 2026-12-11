@@ -5,10 +5,10 @@
 //! measured, and a helm-routed leader attempts the fast path only once its measured telemetry is
 //! fresh.
 
-use super::cluster::Cluster;
-use super::cluster::Recording;
-use super::cluster::Storage;
-use super::rig::Size;
+use super::super::cluster::Cluster;
+use super::super::cluster::Recording;
+use super::super::cluster::Storage;
+use super::super::rig::Size;
 
 type Decision = molten_fastpath_core::acceleration::compose::AccelerationDecision;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
@@ -35,7 +35,7 @@ fn path(value: &str) -> molten_node_host::node_state::RelativePath {
 /// Rewrite the run manifest over `refs`, as the shell writes it, so only the records' own checks
 /// can catch a forged record.
 fn write_manifest(storage: &molten_node_host::node_state::Scope, refs: &[String]) {
-    let resources = super::resources();
+    let resources = super::super::resources();
     let ledger_ref =
         crate::fabric_consistency::fastpath::shell::ledger_ref(refs.iter().map(String::as_str)).expect("ledger ref");
     let manifest = crate::codec::record("fastpath-evidence-run-v1", vec![
@@ -54,12 +54,17 @@ fn write_manifest(storage: &molten_node_host::node_state::Scope, refs: &[String]
 }
 
 /// An inactive service beside a fresh elected replica, and that replica's cluster.
-async fn base_only() -> (Cluster, super::cluster::Service, Storage) {
+async fn base_only() -> (Cluster, super::super::cluster::Service, Storage) {
     let cluster = Cluster::elected().await;
     let storage = Storage::new();
-    let descriptor = super::rig::descriptor(Size::Three, Mode::DeterministicSimulation, "simulation-environment");
-    let service =
-        super::cluster::start(&Decision::BaseOnly, descriptor, &cluster.leader, (&storage, &Recording::default()));
+    let descriptor =
+        super::super::rig::descriptor(Size::Three, Mode::DeterministicSimulation, "simulation-environment");
+    let service = super::super::cluster::start(
+        &Decision::BaseOnly,
+        descriptor,
+        &cluster.leader,
+        (&storage, &Recording::default()),
+    );
     (cluster, service, storage)
 }
 
@@ -106,15 +111,15 @@ async fn a_refused_rollback_record_still_rolls_back_to_the_original_path() {
     }
     assert_eq!(service.ledger().refused(), 2);
     assert_eq!(service.status().expect("status").inactive_reason, Some(Reason::RolledBack));
-    let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
-    assert_eq!(super::cluster::submit(&mut service, &mut cluster, operation).await, Outcome::Committed);
+    let operation = super::super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+    assert_eq!(super::super::cluster::submit(&mut service, &mut cluster, operation).await, Outcome::Committed);
 }
 
 molten_fastpath_core::with_loopback_harness! {
     fn loopback() -> (molten_fastpath_core::acceleration::blueprint::AccelerationDescriptor, Decision) {
         let environment = molten_fastpath_core::acceleration::verdict::LOOPBACK_EXPERIMENTAL_ENVIRONMENT;
-        let descriptor = super::rig::descriptor(Size::Three, Mode::ExperimentalLoopbackHarness, environment);
-        let decision = super::rig::admit_descriptor(&descriptor, &Size::Three.state());
+        let descriptor = super::super::rig::descriptor(Size::Three, Mode::ExperimentalLoopbackHarness, environment);
+        let decision = super::super::rig::admit_descriptor(&descriptor, &Size::Three.state());
         assert!(matches!(decision, Decision::Admitted(_)), "{decision:?}");
         (descriptor, decision)
     }
@@ -126,10 +131,10 @@ molten_fastpath_core::with_loopback_harness! {
     #[tokio::test]
     async fn an_aggregate_window_carries_the_latency_the_time_port_measured() {
         let (descriptor, decision) = loopback();
-        let mut mesh = super::mesh::Mesh::start(&decision, &descriptor, |_| super::FixedRoute::fast());
+        let mut mesh = super::super::mesh::Mesh::start(&decision, &descriptor, |_| super::super::FixedRoute::fast());
         mesh.settle().await;
         let step = std::time::Duration::from_millis(2);
-        let operation = super::rig::submission(mesh.leader_state(), "session-a", 1, "k1");
+        let operation = super::super::rig::submission(mesh.leader_state(), "session-a", 1, "k1");
         assert_eq!(mesh.submit(operation, step).await, Outcome::Committed);
         mesh.settle().await;
         let status = mesh.leader().status().expect("status");
@@ -156,10 +161,10 @@ molten_fastpath_core::with_loopback_harness! {
     #[tokio::test]
     async fn disabling_a_live_service_rolls_back_to_the_original_path() {
         let (descriptor, decision) = loopback();
-        let mut mesh = super::mesh::Mesh::start(&decision, &descriptor, |_| super::FixedRoute::fast());
+        let mut mesh = super::super::mesh::Mesh::start(&decision, &descriptor, |_| super::super::FixedRoute::fast());
         mesh.settle().await;
         let step = std::time::Duration::from_millis(2);
-        let first = super::rig::submission(mesh.leader_state(), "session-a", 1, "k1");
+        let first = super::super::rig::submission(mesh.leader_state(), "session-a", 1, "k1");
         assert_eq!(mesh.submit(first, step).await, Outcome::Committed);
         let rollback = Rollback {
             rollback_posture_ref: descriptor.rollback_posture_ref.clone(),
@@ -168,7 +173,7 @@ molten_fastpath_core::with_loopback_harness! {
         mesh.leader_mut().disable(&rollback).expect("rollback record");
         let status = mesh.leader().status().expect("status");
         assert_eq!((status.is_active, status.inactive_reason), (false, Some(Reason::RolledBack)));
-        let second = super::rig::submission(mesh.leader_state(), "session-a", 2, "k2");
+        let second = super::super::rig::submission(mesh.leader_state(), "session-a", 2, "k2");
         assert_eq!(mesh.submit(second, step).await, Outcome::Committed, "the original path still commits");
         assert_eq!(mesh.leader().status().expect("status").counters.fast_commits, 0, "no node, no fast commit");
         let run = Storage::new();
@@ -186,15 +191,15 @@ molten_fastpath_core::with_loopback_harness! {
         let mut cluster = Cluster::elected().await;
         let (storage, wire) = (Storage::new(), Recording::default());
         let (descriptor, decision) = loopback();
-        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         supervisor.disable(&rollback("operator-rollback-drill", Posture::Disabled)).expect("rollback");
         type Phase = crate::fabric_consistency::fastpath::shell::SupervisionPhase;
-        super::rig::advance(super::rig::RESTART_WINDOW);
+        super::super::rig::advance(super::super::rig::RESTART_WINDOW);
         assert_eq!(supervisor.tick(&mut cluster.leader).await, Phase::RolledBack);
         let status = supervisor.status().expect("status");
         assert_eq!((status.restarts, status.service.is_active), (0, false));
-        let operation = super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
-        assert_eq!(super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
+        let operation = super::super::rig::submission(cluster.leader.state(), "session-a", 1, "k1");
+        assert_eq!(super::super::rig::submit(&mut supervisor, &mut cluster, operation).await, Outcome::Committed);
     }
 
     /// An operator disable executed through the supervisor, as the operator's rollback effect,
@@ -205,7 +210,7 @@ molten_fastpath_core::with_loopback_harness! {
         let cluster = Cluster::elected().await;
         let (storage, wire) = (Storage::new(), Recording::default());
         let (descriptor, decision) = loopback();
-        let mut supervisor = super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
+        let mut supervisor = super::super::rig::supervise(&decision, &descriptor, &cluster, (&storage, &wire));
         assert!(supervisor.status().expect("status").service.is_active);
         let posture = crate::fabric_consistency::AccelerationPosture::of(&descriptor);
         let preflight = crate::fabric_consistency::plan_disable_acceleration(&posture, false, "operator-rollback-drill")
@@ -234,24 +239,24 @@ molten_fastpath_core::with_loopback_harness! {
     // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
     #[tokio::test]
     async fn a_helm_routed_leader_attempts_fast_only_on_fresh_measured_telemetry() {
-        type Missing = super::gauges::Missing;
+        type Missing = super::super::gauges::Missing;
         type Reason = molten_fastpath_core::acceleration::helm::RouteReason;
         type Kind = molten_fastpath_core::acceleration::helm::TelemetryKind;
         let (descriptor, decision) = loopback();
-        let mut mesh = super::mesh::Mesh::start(&decision, &descriptor, |_| super::gauges::router(Missing::OriginalOnly));
+        let mut mesh = super::super::mesh::Mesh::start(&decision, &descriptor, |_| super::super::gauges::router(Missing::OriginalOnly));
         mesh.settle().await;
         let step = std::time::Duration::from_millis(2);
         let mut reasons = Vec::new();
         for sequence in 1..=4 {
-            let operation = super::rig::submission(mesh.leader_state(), "session-a", sequence, &format!("k{sequence}"));
+            let operation = super::super::rig::submission(mesh.leader_state(), "session-a", sequence, &format!("k{sequence}"));
             assert_eq!(mesh.submit(operation, step).await, Outcome::Committed);
             reasons.push(mesh.leader().status().expect("status").route.map(|route| route.reason));
         }
         let missing = |kind| Some(Reason::MissingTelemetry(kind));
         assert_eq!(reasons, vec![missing(Kind::Health), missing(Kind::BaseLatency), Some(Reason::Probe), Some(Reason::Probe)]);
         assert!(mesh.leader().status().expect("status").counters.fast_commits >= 1, "a probe committed fast");
-        super::rig::advance(std::time::Duration::from_secs(1));
-        let stale = super::rig::submission(mesh.leader_state(), "session-a", 5, "k5");
+        super::super::rig::advance(std::time::Duration::from_secs(1));
+        let stale = super::super::rig::submission(mesh.leader_state(), "session-a", 5, "k5");
         assert_eq!(mesh.submit(stale, step).await, Outcome::Committed);
         let route = mesh.leader().status().expect("status").route.expect("routed");
         assert_eq!(route.reason, Reason::MissingTelemetry(Kind::Health), "stale telemetry");

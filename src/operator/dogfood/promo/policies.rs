@@ -1,12 +1,12 @@
-use super::*;
+use super::super::*;
 
-pub(super) const RELEASE_CAIRN_VALIDATION_LABEL: &str = "release-cairn-validation-v1";
-pub(super) const RELEASE_CAIRN_VALIDATION_SCHEMA: &str = "molten.operator.release-cairn-validation.v1";
-pub(super) const RELEASE_CAIRN_VALIDATION_ARITY: usize = 5;
+pub(in super::super) const RELEASE_CAIRN_VALIDATION_LABEL: &str = "release-cairn-validation-v1";
+pub(in super::super) const RELEASE_CAIRN_VALIDATION_SCHEMA: &str = "molten.operator.release-cairn-validation.v1";
+pub(in super::super) const RELEASE_CAIRN_VALIDATION_ARITY: usize = 5;
 /// The only mode the producer runs `cairn validate` in.
 pub const RELEASE_CAIRN_STRICT_MODE: &str = "strict";
-pub(super) const MAX_CAIRN_DOCUMENTS: usize = 100_000;
-pub(super) const MAX_CAIRN_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
+pub(in super::super) const MAX_CAIRN_DOCUMENTS: usize = 100_000;
+pub(in super::super) const MAX_CAIRN_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Output of one `cairn validate --root . --policy POLICY --strict` run in a candidate tree.
 pub struct ReleaseCairnValidationInput<'a> {
@@ -53,7 +53,9 @@ pub fn release_cairn_validation_value(input: &ReleaseCairnValidationInput<'_>) -
 }
 
 /// Normalized spec (`spec_substance`) and change artifact (`substance`) paths a receipt validated.
-pub(super) fn validated_document_paths(receipt: &serde_json::Map<String, serde_json::Value>) -> Option<Vec<String>> {
+pub(in super::super) fn validated_document_paths(
+    receipt: &serde_json::Map<String, serde_json::Value>,
+) -> Option<Vec<String>> {
     let mut paths = std::collections::BTreeSet::new();
     for field in ["spec_substance", "substance"] {
         for entry in receipt.get(field)?.as_array()? {
@@ -64,7 +66,7 @@ pub(super) fn validated_document_paths(receipt: &serde_json::Map<String, serde_j
 }
 
 /// Content ref of one candidate document, or `None` when the tree does not hold it.
-pub(super) fn candidate_document_ref(root: &cap_std::fs::Dir, path: &str) -> Result<Option<String>> {
+pub(in super::super) fn candidate_document_ref(root: &cap_std::fs::Dir, path: &str) -> Result<Option<String>> {
     let Ok(metadata) = root.metadata(path) else {
         return Ok(None);
     };
@@ -76,15 +78,15 @@ pub(super) fn candidate_document_ref(root: &cap_std::fs::Dir, path: &str) -> Res
 }
 
 /// A decoded `release-cairn-validation-v1` binding.
-pub(super) struct CairnBinding {
-    pub(super) value: IoValue,
-    pub(super) mode: String,
-    pub(super) policy_ref: String,
-    pub(super) receipt_text: String,
-    pub(super) documents: std::collections::BTreeMap<String, String>,
+pub(in super::super) struct CairnBinding {
+    pub(in super::super) value: IoValue,
+    pub(in super::super) mode: String,
+    pub(in super::super) policy_ref: String,
+    pub(in super::super) receipt_text: String,
+    pub(in super::super) documents: std::collections::BTreeMap<String, String>,
 }
 
-pub(super) fn decode_cairn_binding(
+pub(in super::super) fn decode_cairn_binding(
     receipt_bytes: &[u8],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> Result<Option<CairnBinding>> {
@@ -106,7 +108,7 @@ pub(super) fn decode_cairn_binding(
     Ok(binding)
 }
 
-pub(super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBinding> {
+pub(in super::super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBinding> {
     let fields = simple_record(value, RELEASE_CAIRN_VALIDATION_LABEL, RELEASE_CAIRN_VALIDATION_ARITY)?;
     require_schema(&fields[0], RELEASE_CAIRN_VALIDATION_SCHEMA, "release Cairn validation")?;
     let documents_value = crate::codec::value_to_iovalue(&fields[4]);
@@ -135,7 +137,7 @@ pub(super) fn parse_cairn_binding(value: &IoValue) -> Result<CairnBinding> {
 
 /// The binding's documents must be exactly the receipt's validated documents, with the candidate's
 /// current bytes, and its policy must be the one the receipt selected.
-pub(super) fn cairn_binding_diagnostics(
+pub(in super::super) fn cairn_binding_diagnostics(
     binding: &CairnBinding,
     receipt: &serde_json::Map<String, serde_json::Value>,
     candidate_root: &cap_std::fs::Dir,
@@ -175,7 +177,7 @@ pub(super) fn cairn_binding_diagnostics(
     Ok(())
 }
 
-pub(super) fn cairn_inventory_diagnostics(
+pub(in super::super) fn cairn_inventory_diagnostics(
     receipt: &serde_json::Map<String, serde_json::Value>,
     candidate_spec_paths: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
@@ -234,6 +236,6 @@ pub(super) fn cairn_inventory_diagnostics(
     Ok(())
 }
 
-pub(super) fn normalize_cairn_path(path: &str) -> String {
+pub(in super::super) fn normalize_cairn_path(path: &str) -> String {
     path.strip_prefix("./").unwrap_or(path).to_string()
 }

@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn adapter_and_remote_proxy_run_with_executable_preflight_fixtures() {
@@ -214,7 +214,7 @@ fn reviewed_wasm_executor_hostcall_suite_runs_with_inspection_receipt() {
     .expect("parse wasm actor suite");
     let parsed = parse_suite(&suite).expect("parse suite");
     let executors = actor_executor_registry(&parsed.actors);
-    assert_eq!(executors[0].executor_kind, super::ActorExecutorKind::WasmReviewed);
+    assert_eq!(executors[0].executor_kind, super::super::ActorExecutorKind::WasmReviewed);
     assert!(executors[0].supported);
     let run = run_suite_value(&suite).expect("reviewed wasm hostcall suite runs");
     let report_text = to_text(&run.report_value).expect("render report");

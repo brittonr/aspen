@@ -1,5 +1,4 @@
 #[cfg(feature = "spacewasm-pilot")]
-#[path = "spacewasm.rs"]
 pub(crate) mod spacewasm;
 
 type Outcome<T> = molten::failures::Result<T>;

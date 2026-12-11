@@ -1,17 +1,20 @@
 //! Bounded public TCP adapter. Only public responses enter model histories.
 
 // r[impl molten.consensus.live_public_adapter]
-pub fn execute(request: &super::protocol::Request) -> super::protocol::Response {
+pub fn execute(request: &super::super::protocol::Request) -> super::super::protocol::Response {
     match exchange(request, None) {
         Ok(response) => response,
-        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
+        Err(lost) => super::super::protocol::uncertain(request, lost.diagnostic),
     }
 }
 
-pub fn execute_at(request: &super::protocol::Request, target: std::net::SocketAddr) -> super::protocol::Response {
+pub fn execute_at(
+    request: &super::super::protocol::Request,
+    target: std::net::SocketAddr,
+) -> super::super::protocol::Response {
     match exchange_at(request, target) {
         Ok(response) => response,
-        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
+        Err(lost) => super::super::protocol::uncertain(request, lost.diagnostic),
     }
 }
 
@@ -19,16 +22,19 @@ pub fn execute_at(request: &super::protocol::Request, target: std::net::SocketAd
 /// carried no byte of the request, so it is a pre-effect denial
 /// ([`super::protocol::LEADER_UNREACHABLE`]); any later loss stays uncertain.
 // r[impl molten.consensus.reliability_pre_effect_routing]
-pub fn forward_at(request: &super::protocol::Request, target: std::net::SocketAddr) -> super::protocol::Response {
+pub fn forward_at(
+    request: &super::super::protocol::Request,
+    target: std::net::SocketAddr,
+) -> super::super::protocol::Response {
     match exchange_at(request, target) {
         Ok(response) => response,
-        Err(lost) if lost.is_unsent => super::protocol::response(
+        Err(lost) if lost.is_unsent => super::super::protocol::response(
             request,
-            super::protocol::Outcome::Fail,
+            super::super::protocol::Outcome::Fail,
             serde_json::Value::Null,
-            Some(super::protocol::LEADER_UNREACHABLE.into()),
+            Some(super::super::protocol::LEADER_UNREACHABLE.into()),
         ),
-        Err(lost) => super::protocol::uncertain(request, lost.diagnostic),
+        Err(lost) => super::super::protocol::uncertain(request, lost.diagnostic),
     }
 }
 
@@ -48,9 +54,9 @@ impl From<String> for Lost {
 }
 
 fn exchange_at(
-    request: &super::protocol::Request,
+    request: &super::super::protocol::Request,
     target: std::net::SocketAddr,
-) -> Result<super::protocol::Response, Lost> {
+) -> Result<super::super::protocol::Response, Lost> {
     if !request.profile.as_ref().is_some_and(|profile| profile.endpoints.contains(&target.to_string())) {
         return Err(Lost::from("forward-target-outside-admitted-cohort".to_owned()));
     }
@@ -58,10 +64,10 @@ fn exchange_at(
 }
 
 fn exchange(
-    request: &super::protocol::Request,
+    request: &super::super::protocol::Request,
     target: Option<std::net::SocketAddr>,
-) -> Result<super::protocol::Response, Lost> {
-    let endpoint = target.unwrap_or(super::protocol::validate_request(request)?);
+) -> Result<super::super::protocol::Response, Lost> {
+    let endpoint = target.unwrap_or(super::super::protocol::validate_request(request)?);
     let timeout = std::time::Duration::from_millis(request.deadline_ms);
     let mut deadline = crate::fabric_time::SupervisionDeadline::after(timeout)
         .map_err(|error| format!("deadline-uncertain:{error}"))?;
@@ -72,14 +78,14 @@ fn exchange(
         })?;
     stream.set_write_timeout(Some(remaining(&mut deadline)?)).map_err(|error| error.to_string())?;
     let mut bytes = serde_json::to_vec(request).map_err(|error| error.to_string())?;
-    if bytes.len() as u64 >= super::protocol::MAX_FRAME_BYTES {
+    if bytes.len() as u64 >= super::super::protocol::MAX_FRAME_BYTES {
         return Err(Lost::from("request-frame-bound".to_owned()));
     }
     bytes.push(b'\n');
     std::io::Write::write_all(&mut stream, &bytes).map_err(|error| format!("write-uncertain:{error}"))?;
     let bytes = read_frame(&mut stream, &mut deadline)?;
     let response = serde_json::from_slice(&bytes).map_err(|error| format!("malformed-response:{error}"))?;
-    super::protocol::validate_response(request, response).map_err(Lost::from)
+    super::super::protocol::validate_response(request, response).map_err(Lost::from)
 }
 
 fn remaining(deadline: &mut crate::fabric_time::SupervisionDeadline) -> Result<std::time::Duration, String> {
@@ -103,7 +109,7 @@ fn read_frame(
             return Err("disconnect-uncertain".into());
         }
         let count = available.iter().position(|byte| *byte == b'\n').map_or(available.len(), |position| position + 1);
-        if (bytes.len() + count) as u64 > super::protocol::MAX_FRAME_BYTES {
+        if (bytes.len() + count) as u64 > super::super::protocol::MAX_FRAME_BYTES {
             return Err("response-frame-bound".into());
         }
         let is_complete = available[count - 1] == b'\n';

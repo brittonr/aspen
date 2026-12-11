@@ -4,7 +4,6 @@ type Command = super::command::Command;
 type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
-#[path = "readiness.rs"]
 mod readiness;
 
 pub(super) fn run(command: Command) -> Outcome<()> {

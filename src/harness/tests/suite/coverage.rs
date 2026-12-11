@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn gate_accepts_report_and_report_repro_bundle() {
@@ -10,14 +10,14 @@ fn gate_accepts_report_and_report_repro_bundle() {
 
     let bundle = repro_bundle_value(&run.report_value).expect("bundle report");
     let parsed_bundle = parse_repro_bundle(&bundle).expect("parse report bundle");
-    assert_eq!(parsed_bundle.kind, super::ReproBundleKind::Report);
+    assert_eq!(parsed_bundle.kind, super::super::ReproBundleKind::Report);
     let unsealed_error = check_value(&bundle).expect_err("unsealed report bundle lacks redaction preflight");
     assert!(error_contains_any(&unsealed_error, &["redaction preflight", "gate receipt"]));
 
     let sealed_bundle = sealed_repro_bundle_value_with_command(&run.report_value, &["molten".into(), "test".into()])
         .expect("sealed bundle report");
     let parsed_sealed = parse_repro_bundle(&sealed_bundle).expect("parse sealed bundle");
-    assert_eq!(parsed_sealed.kind, super::ReproBundleKind::Report);
+    assert_eq!(parsed_sealed.kind, super::super::ReproBundleKind::Report);
     assert!(parsed_sealed.gate_receipt_ref.is_some());
     assert!(parsed_sealed.redaction_policy_ref.is_some());
     assert!(parsed_sealed.redaction_gate_ref.is_some());
@@ -253,7 +253,7 @@ fn gate_receipt_is_canonical_pass_decision_artifact() {
     assert_eq!(receipt.artifact_kind, "report");
     assert_eq!(receipt.report_ref, run.report_ref);
     assert_eq!(receipt.suite_ref, check.suite_ref);
-    super::variants::assert_expected_gate_checks(&receipt.checks);
+    super::super::variants::assert_expected_gate_checks(&receipt.checks);
     let parsed_report = parse_report(&run.report_value).expect("parse report");
     let runtime_predicates = parsed_report
         .observations

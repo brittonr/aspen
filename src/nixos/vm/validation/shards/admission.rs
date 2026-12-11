@@ -1,29 +1,29 @@
-use super::*;
+use super::super::*;
 
 /// Fields of the claimed-pass fixture layout; a record carrying either is never shard evidence.
-pub(super) const OBSOLETE_SHARD_FIELDS: [&str; 2] = ["claimed-decision", "scenario-fixture"];
-pub(super) const SHARD_RUN_SHARD_INDEX: usize = 3;
-pub(super) const SHARD_RUN_TOPOLOGY_INDEX: usize = 5;
-pub(super) const SHARD_RUN_SCOPE_INDEX: usize = 7;
-pub(super) const SHARD_RUN_OBSERVATIONS_INDEX: usize = 9;
-pub(super) const SHARD_RUN_TRANSPORT_INDEX: usize = 10;
-pub(super) const SHARD_RUN_UNAVAILABLE_INDEX: usize = 13;
-pub(super) const SHARD_RUN_DIAGNOSTICS_INDEX: usize = 14;
-pub(super) const SHARD_RUN_CHECKS_INDEX: usize = 16;
-pub(super) const SHARD_RUN_DERIVATION_INDEX: usize = 17;
-pub(super) const NODE_OBSERVATION_ARITY: usize = 7;
+pub(in super::super) const OBSOLETE_SHARD_FIELDS: [&str; 2] = ["claimed-decision", "scenario-fixture"];
+pub(in super::super) const SHARD_RUN_SHARD_INDEX: usize = 3;
+pub(in super::super) const SHARD_RUN_TOPOLOGY_INDEX: usize = 5;
+pub(in super::super) const SHARD_RUN_SCOPE_INDEX: usize = 7;
+pub(in super::super) const SHARD_RUN_OBSERVATIONS_INDEX: usize = 9;
+pub(in super::super) const SHARD_RUN_TRANSPORT_INDEX: usize = 10;
+pub(in super::super) const SHARD_RUN_UNAVAILABLE_INDEX: usize = 13;
+pub(in super::super) const SHARD_RUN_DIAGNOSTICS_INDEX: usize = 14;
+pub(in super::super) const SHARD_RUN_CHECKS_INDEX: usize = 16;
+pub(in super::super) const SHARD_RUN_DERIVATION_INDEX: usize = 17;
+pub(in super::super) const NODE_OBSERVATION_ARITY: usize = 7;
 
-pub(super) struct ParsedShardRun {
-    pub(super) shard_ref: String,
-    pub(super) shard_id: String,
-    pub(super) decision: String,
-    pub(super) topology_ref: String,
-    pub(super) evidence_scope: String,
-    pub(super) unavailable: bool,
+pub(in super::super) struct ParsedShardRun {
+    pub(in super::super) shard_ref: String,
+    pub(in super::super) shard_id: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) topology_ref: String,
+    pub(in super::super) evidence_scope: String,
+    pub(in super::super) unavailable: bool,
 }
 
 /// A shard receipt the aggregate admitted, or the typed reason it denied one.
-pub(super) enum ShardAdmission {
+pub(in super::super) enum ShardAdmission {
     Admitted(ParsedShardRun),
     Denied(String),
 }
@@ -33,7 +33,7 @@ pub(super) enum ShardAdmission {
 /// Admits only the complete derived `shard-run.v2` layout whose derivation ref and checks recompute
 /// from its own fields and whose decision is consistent with its observations. Legacy claimed-pass
 /// shards, fixture values and records carrying obsolete fields are denied.
-pub(super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmission> {
+pub(in super::super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmission> {
     let shard_ref = crate::codec::canonical_hash(value)?;
     let Some(record) = value.collect_simple_record("nixos-vm-shard-run-v1", None) else {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-not-a-shard-run:{shard_ref}")));
@@ -44,7 +44,9 @@ pub(super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmission> {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-obsolete-shard-field:{field}:{shard_ref}")));
     }
     let schema = raw.first().and_then(|schema| required_string(schema, "VM shard schema").ok());
-    if fields.len() == LEGACY_SHARD_RUN_ARITY || schema.as_deref() == Some(super::NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA) {
+    if fields.len() == LEGACY_SHARD_RUN_ARITY
+        || schema.as_deref() == Some(super::super::NIXOS_VM_LEGACY_SHARD_RUN_SCHEMA)
+    {
         return Ok(ShardAdmission::Denied(format!("vm-aggregate-legacy-shard-layout:{shard_ref}")));
     }
     if !is_layout_complete(&fields, schema.as_deref()) {
@@ -64,20 +66,20 @@ pub(super) fn admit_shard_run(value: &IoValue) -> Result<ShardAdmission> {
     Ok(ShardAdmission::Admitted(shard))
 }
 
-pub(super) fn is_layout_complete(fields: &[IoValue], schema: Option<&str>) -> bool {
+pub(in super::super) fn is_layout_complete(fields: &[IoValue], schema: Option<&str>) -> bool {
     fields.len() == SHARD_RUN_ARITY
-        && schema == Some(super::NIXOS_VM_SHARD_RUN_SCHEMA)
+        && schema == Some(super::super::NIXOS_VM_SHARD_RUN_SCHEMA)
         && fields[1..]
             .iter()
             .zip(SHARD_RUN_FIELD_LABELS)
             .all(|(field, label)| field.collect_simple_record(label, Some(1)).is_some())
 }
 
-pub(super) fn obsolete_field_label(field: &IoValue) -> Option<&'static str> {
+pub(in super::super) fn obsolete_field_label(field: &IoValue) -> Option<&'static str> {
     OBSOLETE_SHARD_FIELDS.into_iter().find(|label| field.collect_simple_record(label, None).is_some())
 }
 
-pub(super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref: String) -> Result<ParsedShardRun> {
+pub(in super::super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref: String) -> Result<ParsedShardRun> {
     let is_unavailable =
         simple_field_record(&fields[SHARD_RUN_UNAVAILABLE_INDEX], "unavailable", "VM shard unavailable")?[0]
             .as_boolean()
@@ -94,7 +96,11 @@ pub(super) fn parse_derived_shard(fields: &[Value<IoValue>], shard_ref: String) 
 
 /// Checks recompute from the shard's fields, a pass has no diagnostics and is executable,
 /// observations never share a node id or receipt, and a multi-node pass binds a transport pair.
-pub(super) fn is_shard_consistent(raw: &[Value<IoValue>], fields: &[IoValue], shard: &ParsedShardRun) -> Result<bool> {
+pub(in super::super) fn is_shard_consistent(
+    raw: &[Value<IoValue>],
+    fields: &[IoValue],
+    shard: &ParsedShardRun,
+) -> Result<bool> {
     let observations = required_sequence_record(&raw[SHARD_RUN_OBSERVATIONS_INDEX], "node-observations", "shard")?;
     let transport = required_ref_sequence_record(&raw[SHARD_RUN_TRANSPORT_INDEX], "transport", "shard transport")?;
     let diagnostics =
@@ -112,14 +118,14 @@ pub(super) fn is_shard_consistent(raw: &[Value<IoValue>], fields: &[IoValue], sh
         return Ok(shard.decision == "deny" && !diagnostics.is_empty());
     }
     let is_pass_shape = diagnostics.is_empty()
-        && shard.evidence_scope == super::NIXOS_VM_SCOPE_EXECUTABLE_VM
+        && shard.evidence_scope == super::super::NIXOS_VM_SCOPE_EXECUTABLE_VM
         && !shard.unavailable
         && !observations.is_empty()
         && (observations.len() < 2 || transport.len() == CROSS_NODE_TRANSPORT_RECEIPTS);
     Ok(is_pass_shape && are_observations_distinct(&observations)?)
 }
 
-pub(super) fn are_observations_distinct(observations: &[Value<IoValue>]) -> Result<bool> {
+pub(in super::super) fn are_observations_distinct(observations: &[Value<IoValue>]) -> Result<bool> {
     let mut seen = OrderedSet::new();
     for observation in observations {
         let observation = value_to_iovalue(observation);

@@ -1,12 +1,14 @@
 //! Admit the complete deduplication window before opening service storage or transport.
 
-pub(super) fn admit_configuration(config: &super::decoder::Configuration) -> crate::failures::Result<()> {
+pub(in super::super) fn admit_configuration(
+    config: &super::super::decoder::Configuration,
+) -> crate::failures::Result<()> {
     let transport = config.transport.profile.clone().into_profile()?;
     let protocol = config.transport.protocol.clone().into_descriptor(&transport)?;
     admit(&config.replica.decode(), protocol.framing.max_frame_bytes)
 }
 
-pub(super) fn admit(
+pub(in super::super) fn admit(
     profile: &crate::fabric_consistency::raft::ReplicaProfile,
     max_frame_bytes: u64,
 ) -> crate::failures::Result<()> {

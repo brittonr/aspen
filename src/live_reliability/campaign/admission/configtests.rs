@@ -1,21 +1,21 @@
 //! Campaign config admission and the exact root scripts it can render.
 
-fn no_fault() -> super::config::Scenario {
-    super::config::Scenario::Workload {
-        fault: super::testsupport::fault(crate::live_reliability::fault::Mechanism::NoFault, 10_000),
+fn no_fault() -> super::super::config::Scenario {
+    super::super::config::Scenario::Workload {
+        fault: super::super::testsupport::fault(crate::live_reliability::fault::Mechanism::NoFault, 10_000),
     }
 }
 
-fn denial(mutate: impl FnOnce(&mut super::config::Selection)) -> Option<String> {
-    let mut config = super::testsupport::config(no_fault());
+fn denial(mutate: impl FnOnce(&mut super::super::config::Selection)) -> Option<String> {
+    let mut config = super::super::testsupport::config(no_fault());
     mutate(&mut config);
-    super::config::admit(config).err().map(|denial| denial.0)
+    super::super::config::admit(config).err().map(|denial| denial.0)
 }
 
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn a_selection_is_admitted_only_in_denial_mode_for_a_declared_environment_and_revision() {
-    assert!(super::config::admit(super::testsupport::config(no_fault())).is_ok());
+    assert!(super::super::config::admit(super::super::testsupport::config(no_fault())).is_ok());
     assert_eq!(denial(|c| c.production_admission = "admitted".into()).as_deref(), Some("denial-mode-required"));
     assert_eq!(denial(|c| c.environment = "production".into()).as_deref(), Some("environment"));
     assert_eq!(denial(|c| c.aspen_rev = "7d1cbbb9f".into()).as_deref(), Some("aspen-rev"));
@@ -49,12 +49,12 @@ fn guests_vms_and_endpoints_must_be_distinct_routed_and_shell_safe() {
 // r[verify molten.testing.live_cohort_campaign]
 #[test]
 fn five_guest_cohorts_are_admitted_and_their_endpoints_must_be_the_profile_endpoints() {
-    let mut config = super::testsupport::config(no_fault());
+    let mut config = super::super::testsupport::config(no_fault());
     for (index, physical) in [(3, "aspen1"), (4, "aspen3")] {
         let mut host = config.hosts[1].clone();
         let address = format!("172.16.{index}.10");
-        host.node = super::testsupport::node(&address);
-        (host.ssh, host.endpoint) = (format!("root@{address}"), super::testsupport::endpoint(&address));
+        host.node = super::super::testsupport::node(&address);
+        (host.ssh, host.endpoint) = (format!("root@{address}"), super::super::testsupport::endpoint(&address));
         host.peer_address = address;
         host.authority_root = format!("/run/molten-controller/authority/{physical}-{index}");
         host.vm.unit = format!("cloud-hypervisor-molten-{physical}-{index}.service");
@@ -62,11 +62,11 @@ fn five_guest_cohorts_are_admitted_and_their_endpoints_must_be_the_profile_endpo
     }
     let mismatched = config.clone();
     assert_eq!(
-        super::config::admit(mismatched).err().map(|d| d.0).as_deref(),
+        super::super::config::admit(mismatched).err().map(|d| d.0).as_deref(),
         Some("profile-endpoints-differ-from-hosts")
     );
     config.profile.endpoints = config.hosts.iter().map(|host| host.endpoint.clone()).collect();
-    assert!(super::config::admit(config).is_ok());
+    assert!(super::super::config::admit(config).is_ok());
 }
 
 // r[verify molten.testing.live_cohort_campaign]
@@ -76,21 +76,32 @@ fn scenario_inputs_are_admitted_against_the_cohort() {
         endpoint: "172.16.7.10:7500".into(),
         down_ms: 5,
     };
-    let scenario = super::config::Scenario::Workload {
-        fault: super::testsupport::fault(unknown, 10_000),
+    let scenario = super::super::config::Scenario::Workload {
+        fault: super::super::testsupport::fault(unknown, 10_000),
     };
-    assert!(super::config::admit(super::testsupport::config(scenario)).is_err_and(|d| d.0.starts_with("fault:")));
-    let replay = |member: &str| super::config::Scenario::StaleEpochReplay { member: member.into() };
-    assert!(super::config::admit(super::testsupport::config(replay(&super::testsupport::node("172.16.0.10")))).is_ok());
+    assert!(
+        super::super::config::admit(super::super::testsupport::config(scenario))
+            .is_err_and(|d| d.0.starts_with("fault:"))
+    );
+    let replay = |member: &str| super::super::config::Scenario::StaleEpochReplay { member: member.into() };
+    assert!(
+        super::super::config::admit(super::super::testsupport::config(replay(&super::super::testsupport::node(
+            "172.16.0.10"
+        ))))
+        .is_ok()
+    );
     assert_eq!(
-        super::config::admit(super::testsupport::config(replay("node-x"))).err().map(|d| d.0).as_deref(),
+        super::super::config::admit(super::super::testsupport::config(replay("node-x")))
+            .err()
+            .map(|d| d.0)
+            .as_deref(),
         Some("replay-member")
     );
 }
 
 fn restart(snapshot_catch_up: bool) -> crate::live_reliability::fault::Mechanism {
     crate::live_reliability::fault::Mechanism::ProcessRestart {
-        endpoint: super::testsupport::endpoints()[0].clone(),
+        endpoint: super::super::testsupport::endpoints()[0].clone(),
         down_ms: 5_000,
         snapshot_catch_up,
     }
@@ -98,22 +109,22 @@ fn restart(snapshot_catch_up: bool) -> crate::live_reliability::fault::Mechanism
 
 /// A one-hour heal deadline over the given workload, as a catch-up or a plain restart.
 fn whole_fault_phase(register: crate::live_reliability::profile::Register, snapshot_catch_up: bool) -> Option<String> {
-    let mut config = super::testsupport::config(super::config::Scenario::Workload {
-        fault: super::testsupport::fault(restart(snapshot_catch_up), 3_600_000),
+    let mut config = super::super::testsupport::config(super::super::config::Scenario::Workload {
+        fault: super::super::testsupport::fault(restart(snapshot_catch_up), 3_600_000),
     });
     config.profile = register;
-    super::config::admit(config).err().map(|denial| denial.0)
+    super::super::config::admit(config).err().map(|denial| denial.0)
 }
 
 // r[verify molten.consensus.live_catch_up_heal_deadline]
 #[test]
 fn a_whole_fault_phase_heal_deadline_is_admitted_for_the_catch_up_restart_only() {
-    assert_eq!(whole_fault_phase(super::testsupport::long_register(15), true), None);
+    assert_eq!(whole_fault_phase(super::super::testsupport::long_register(15), true), None);
     let unbounded = Some("fault:invalid-fault-bound".to_owned());
-    assert_eq!(whole_fault_phase(super::testsupport::long_register(15), false), unbounded);
+    assert_eq!(whole_fault_phase(super::super::testsupport::long_register(15), false), unbounded);
     let legacy = serde_json::json!({"kind":"workload","snapshot_catch_up":true,
-        "fault":super::testsupport::fault(restart(false), 10_000)});
-    assert!(serde_json::from_value::<super::config::Scenario>(legacy).is_err());
+        "fault":super::super::testsupport::fault(restart(false), 10_000)});
+    assert!(serde_json::from_value::<super::super::config::Scenario>(legacy).is_err());
 }
 
 // r[verify molten.consensus.live_catch_up_heal_deadline]
@@ -123,21 +134,24 @@ fn a_catch_up_restart_needs_more_fault_phase_writes_than_the_snapshot_threshold(
         let admitted = crate::live_reliability::profile::admit(&register).expect("admitted register");
         crate::live_reliability::generator::generate(&admitted).expect("plan")
     };
-    let writes = crate::live_reliability::fault::catch_up_writes(&plan(super::testsupport::long_register(15)));
+    let writes = crate::live_reliability::fault::catch_up_writes(&plan(super::super::testsupport::long_register(15)));
     assert!(writes > crate::live_reliability::fault::SNAPSHOT_THRESHOLD_ENTRIES, "{writes}");
     let short = Some("fault:catch-up-below-snapshot-threshold".to_owned());
-    for register in [super::testsupport::register(), super::testsupport::long_register(1)] {
+    for register in [
+        super::super::testsupport::register(),
+        super::super::testsupport::long_register(1),
+    ] {
         assert_eq!(whole_fault_phase(register.clone(), true), short);
-        let mut plain = super::testsupport::config(super::config::Scenario::Workload {
-            fault: super::testsupport::fault(restart(false), 10_000),
+        let mut plain = super::super::testsupport::config(super::super::config::Scenario::Workload {
+            fault: super::super::testsupport::fault(restart(false), 10_000),
         });
         plain.profile = register;
-        assert!(super::config::admit(plain).is_ok());
+        assert!(super::super::config::admit(plain).is_ok());
     }
 }
 
-fn guest() -> (super::config::Selection, super::config::Host) {
-    let config = super::testsupport::config(no_fault());
+fn guest() -> (super::super::config::Selection, super::super::config::Host) {
+    let config = super::super::testsupport::config(no_fault());
     let host = config.hosts[1].clone();
     (config, host)
 }
@@ -146,7 +160,7 @@ fn guest() -> (super::config::Selection, super::config::Host) {
 #[test]
 fn partition_and_vm_power_scripts_touch_only_the_fault_table_and_the_guest_unit() {
     let (config, host) = guest();
-    let apply = super::actions::Action::PartitionApply {
+    let apply = super::super::actions::Action::PartitionApply {
         drops: vec!["172.16.0.10".into(), "172.16.2.10".into()],
     };
     assert_eq!(
@@ -158,14 +172,14 @@ fn partition_and_vm_power_scripts_touch_only_the_fault_table_and_the_guest_unit(
          7600 } counter drop"
     );
     assert!(!apply.is_on_vm_host());
-    let kill = super::actions::Action::VmKill;
+    let kill = super::super::actions::Action::VmKill;
     assert!(kill.is_on_vm_host());
     assert_eq!(
         kill.script(&config, &host),
         "systemctl kill -s SIGKILL cloud-hypervisor-molten-aspen1.service \
          && systemctl stop cloud-hypervisor-molten-aspen1.service"
     );
-    let crash = super::actions::Action::KillStop;
+    let crash = super::super::actions::Action::KillStop;
     assert!(!crash.is_on_vm_host());
     assert!(crash.script(&config, &host).starts_with("systemctl kill -s SIGKILL molten-coordination.service"));
 }
@@ -175,10 +189,10 @@ fn partition_and_vm_power_scripts_touch_only_the_fault_table_and_the_guest_unit(
 fn readiness_payloads_travel_base16_and_counters_sum_every_rule() {
     let (config, host) = guest();
     let descriptor = b"{\"x\":\"'; reboot; '\"}".to_vec();
-    let script = super::actions::Action::VerifyReadiness { descriptor }.script(&config, &host);
+    let script = super::super::actions::Action::VerifyReadiness { descriptor }.script(&config, &host);
     assert!(!script.contains("reboot;"), "{script}");
     assert!(script.contains("7B2278223A22273B207265626F6F743B2027227D"), "{script}");
     let listing = "chain in { counter packets 4 bytes 240 drop }\nchain out { counter packets 3 bytes 180 drop }";
-    assert_eq!(super::actions::dropped(listing), (7, 420));
-    assert_eq!(super::actions::dropped("table inet molten-fault {}"), (0, 0));
+    assert_eq!(super::super::actions::dropped(listing), (7, 420));
+    assert_eq!(super::super::actions::dropped("table inet molten-fault {}"), (0, 0));
 }

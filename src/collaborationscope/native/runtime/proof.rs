@@ -39,7 +39,7 @@ pub(super) fn complete(
     let bytes = crate::codec::canonical_bytes(&value)?;
     let reference = crate::codec::content_ref_from_bytes(&bytes);
     Ok(Some(crate::system_extension::PortEffectOutput {
-        output_schema_ref: super::super::COMMIT_OUTPUT_SCHEMA.to_string(),
+        output_schema_ref: super::super::super::COMMIT_OUTPUT_SCHEMA.to_string(),
         output_ref: reference.clone(),
         materialized_output: Some(crate::system_extension::NativeCallbackValue {
             value_ref: reference,
@@ -73,7 +73,7 @@ fn position_value(
     let quorum = record
         .quorum_evidence_ref
         .as_deref()
-        .ok_or_else(|| super::super::denied(super::super::Denial::Partition))?;
+        .ok_or_else(|| super::super::super::denied(super::super::super::Denial::Partition))?;
     Ok(crate::codec::record("collaboration-live-commit-position-v1", vec![
         crate::codec::string(&replica.profile.group_binding_ref),
         crate::codec::u64_value(replica.profile.service_generation),
@@ -85,21 +85,21 @@ fn position_value(
     ]))
 }
 fn validate_request(receipt: &preserves::IOValue, request: &str) -> crate::failures::Result<()> {
-    let fields = super::super::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
-    let requests = super::super::decode::items(&fields[4], super::super::MAX_OPERATIONS)?;
+    let fields = super::super::super::decode::fields(receipt, "collaboration-commit-receipt-v1", 7)?;
+    let requests = super::super::super::decode::items(&fields[4], super::super::super::MAX_OPERATIONS)?;
     if !requests.iter().any(|value| value.as_string().is_some_and(|value| value == request)) {
-        return Err(super::super::denied(super::super::Denial::Domain));
+        return Err(super::super::super::denied(super::super::super::Denial::Domain));
     }
-    let outcomes = super::super::decode::items(&fields[6], super::super::MAX_OPERATIONS)?;
+    let outcomes = super::super::super::decode::items(&fields[6], super::super::super::MAX_OPERATIONS)?;
     let mut matches = 0;
     for outcome in outcomes {
-        let fields = super::super::decode::fields(&outcome, "collaboration-command-outcome-v1", 2)?;
-        if super::super::decode::string(&fields[0])? == request {
+        let fields = super::super::super::decode::fields(&outcome, "collaboration-command-outcome-v1", 2)?;
+        if super::super::super::decode::string(&fields[0])? == request {
             matches += 1;
         }
     }
     if matches != 1 {
-        return Err(super::super::denied(super::super::Denial::Domain));
+        return Err(super::super::super::denied(super::super::super::Denial::Domain));
     }
     Ok(())
 }

@@ -2,30 +2,30 @@
 //! Trellis order and per-stage verdicts, and the target registry's dependency closure.
 
 /// What a scan of the target registry found for an admission request.
-pub(super) struct TargetScan {
-    pub(super) has_target_closure: bool,
-    pub(super) has_valid_topology: bool,
-    pub(super) has_executable_artifacts: bool,
-    pub(super) closure_refs: Vec<String>,
-    pub(super) stage_order: Vec<String>,
-    pub(super) stage_verdicts: Vec<super::JobAdmissionStageVerdict>,
+pub(in super::super) struct TargetScan {
+    pub(in super::super) has_target_closure: bool,
+    pub(in super::super) has_valid_topology: bool,
+    pub(in super::super) has_executable_artifacts: bool,
+    pub(in super::super) closure_refs: Vec<String>,
+    pub(in super::super) stage_order: Vec<String>,
+    pub(in super::super) stage_verdicts: Vec<super::super::JobAdmissionStageVerdict>,
 }
 
 struct StageScanInput<'a> {
     node_id: &'a str,
-    plan: &'a super::topology::TrellisExecutionPlan,
-    node_map: &'a super::OrderedMap<&'a str, &'a super::JobNode>,
+    plan: &'a super::super::topology::TrellisExecutionPlan,
+    node_map: &'a super::super::OrderedMap<&'a str, &'a super::super::JobNode>,
     completed_indices: &'a [u64],
 }
 
 const STAGE_VERDICTS: &str = "job admission stage verdicts";
 
 /// Scan the target graph named by `request`; an unreadable graph fails every readiness gate.
-pub(super) fn scan_target(
-    target_registry: &super::FilePath,
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn scan_target(
+    target_registry: &super::super::FilePath,
+    request: &super::super::JobAdmissionRequest,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<TargetScan> {
+) -> super::super::Result<TargetScan> {
     let mut scan = TargetScan {
         has_target_closure: true,
         has_valid_topology: true,
@@ -34,7 +34,7 @@ pub(super) fn scan_target(
         stage_order: Vec::new(),
         stage_verdicts: Vec::new(),
     };
-    let dag = match super::read_job_dag(target_registry, &request.job_ref) {
+    let dag = match super::super::read_job_dag(target_registry, &request.job_ref) {
         Ok(dag) => dag,
         Err(error) => {
             scan.has_target_closure = false;
@@ -58,12 +58,12 @@ pub(super) fn scan_target(
 }
 
 fn scan_topology(
-    dag: &super::JobDag,
-    selected: &super::OrderedSet<String>,
+    dag: &super::super::JobDag,
+    selected: &super::super::OrderedSet<String>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     scan: &mut TargetScan,
-) -> super::Result<()> {
-    let plan = match super::topology::trellis_execution_plan(&dag.nodes, &dag.edges) {
+) -> super::super::Result<()> {
+    let plan = match super::super::topology::trellis_execution_plan(&dag.nodes, &dag.edges) {
         Ok(plan) => plan,
         Err(error) => {
             scan.has_valid_topology = false;
@@ -71,7 +71,7 @@ fn scan_topology(
             return Ok(());
         }
     };
-    let node_map = dag.nodes.iter().map(|node| (node.id.as_str(), node)).collect::<super::OrderedMap<_, _>>();
+    let node_map = dag.nodes.iter().map(|node| (node.id.as_str(), node)).collect::<super::super::OrderedMap<_, _>>();
     let mut completed_indices = Vec::new();
     for node_id in plan.kernel.order_ids.iter().filter(|node_id| selected.contains(*node_id)) {
         let input = StageScanInput {
@@ -81,10 +81,10 @@ fn scan_topology(
             completed_indices: &completed_indices,
         };
         let node_index = scan_stage(input, diagnostics, scan)?;
-        super::fields::push_bounded(
+        super::super::fields::push_bounded(
             &mut completed_indices,
             node_index,
-            super::fields::MAX_JOB_NODES,
+            super::super::fields::MAX_JOB_NODES,
             "job admission completed node indices",
         )?;
     }
@@ -96,70 +96,79 @@ fn scan_stage(
     input: StageScanInput<'_>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     scan: &mut TargetScan,
-) -> super::Result<u64> {
+) -> super::super::Result<u64> {
     let mut stage_diagnostics = Vec::new();
-    if !super::topology::dependencies_ready(input.plan, input.node_id, input.completed_indices) {
+    if !super::super::topology::dependencies_ready(input.plan, input.node_id, input.completed_indices) {
         scan.has_valid_topology = false;
         stage_diagnostics.push(format!("unsatisfied selected-stage dependencies for {}", input.node_id));
     }
-    let node = input
-        .node_map
-        .get(input.node_id)
-        .ok_or_else(|| super::MoltenError::invalid_harness(format!("job admission missing node {}", input.node_id)))?;
+    let node = input.node_map.get(input.node_id).ok_or_else(|| {
+        super::super::MoltenError::invalid_harness(format!("job admission missing node {}", input.node_id))
+    })?;
     if node.stage_artifact_ref.is_none() {
         scan.has_executable_artifacts = false;
         stage_diagnostics.push(format!("stage {} lacks artifact-backed executable operation", input.node_id));
     }
     diagnostics.extend_cloned_items(&stage_diagnostics);
-    let verdict = super::JobAdmissionStageVerdict {
+    let verdict = super::super::JobAdmissionStageVerdict {
         stage_id: input.node_id.to_string(),
         decision: if stage_diagnostics.is_empty() { "pass" } else { "deny" }.to_string(),
         diagnostics: stage_diagnostics,
     };
-    super::fields::push_bounded(&mut scan.stage_verdicts, verdict, super::fields::MAX_JOB_NODES, STAGE_VERDICTS)?;
+    super::super::fields::push_bounded(
+        &mut scan.stage_verdicts,
+        verdict,
+        super::super::fields::MAX_JOB_NODES,
+        STAGE_VERDICTS,
+    )?;
     let node_index = *input.plan.node_index.get(input.node_id).ok_or_else(|| {
-        super::MoltenError::invalid_harness(format!("job admission missing trellis index for {}", input.node_id))
+        super::super::MoltenError::invalid_harness(format!("job admission missing trellis index for {}", input.node_id))
     })?;
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut scan.stage_order,
         input.node_id.to_string(),
-        super::fields::MAX_JOB_NODES,
+        super::super::fields::MAX_JOB_NODES,
         "job admission stage order",
     )?;
-    super::fields::usize_to_u64(node_index, "job admission completed node index")
+    super::super::fields::usize_to_u64(node_index, "job admission completed node index")
 }
 
 /// The requested stages that are nodes of `dag` (every node when none is requested); each unknown
 /// stage is denied with a diagnostic and a stage verdict.
 fn selected_stage_set(
-    dag: &super::JobDag,
+    dag: &super::super::JobDag,
     requested: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-    stage_verdicts: &mut impl crate::bounded::VecSink<super::JobAdmissionStageVerdict>,
-) -> super::Result<super::OrderedSet<String>> {
-    let known = dag.nodes.iter().map(|node| node.id.clone()).collect::<super::OrderedSet<_>>();
+    stage_verdicts: &mut impl crate::bounded::VecSink<super::super::JobAdmissionStageVerdict>,
+) -> super::super::Result<super::super::OrderedSet<String>> {
+    let known = dag.nodes.iter().map(|node| node.id.clone()).collect::<super::super::OrderedSet<_>>();
     if requested.is_empty() {
         return Ok(known);
     }
-    let mut selected = super::OrderedSet::new();
+    let mut selected = super::super::OrderedSet::new();
     for stage_id in requested {
         if known.contains(stage_id) {
             selected.insert(stage_id.clone());
             continue;
         }
         let diagnostic = format!("unknown selected stage {stage_id}");
-        super::fields::push_bounded(
+        super::super::fields::push_bounded(
             diagnostics,
             diagnostic.clone(),
-            super::fields::MAX_JOB_REFS,
+            super::super::fields::MAX_JOB_REFS,
             "job admission diagnostics",
         )?;
-        let verdict = super::JobAdmissionStageVerdict {
+        let verdict = super::super::JobAdmissionStageVerdict {
             stage_id: stage_id.clone(),
             decision: "deny".to_string(),
             diagnostics: vec![diagnostic],
         };
-        super::fields::push_bounded(stage_verdicts, verdict, super::fields::MAX_JOB_NODES, STAGE_VERDICTS)?;
+        super::super::fields::push_bounded(
+            stage_verdicts,
+            verdict,
+            super::super::fields::MAX_JOB_NODES,
+            STAGE_VERDICTS,
+        )?;
     }
     Ok(selected)
 }
@@ -167,16 +176,16 @@ fn selected_stage_set(
 /// `job_artifact_ref` and the stage artifacts of the selected nodes, sorted and distinct.
 fn selected_roots(
     job_artifact_ref: String,
-    dag: &super::JobDag,
-    selected: &super::OrderedSet<String>,
-) -> super::Result<Vec<String>> {
+    dag: &super::super::JobDag,
+    selected: &super::super::OrderedSet<String>,
+) -> super::super::Result<Vec<String>> {
     let mut roots = vec![job_artifact_ref];
     for node in dag.nodes.iter().filter(|node| selected.contains(&node.id)) {
         if let Some(stage_artifact_ref) = node.stage_artifact_ref.as_ref() {
-            super::fields::push_bounded(
+            super::super::fields::push_bounded(
                 &mut roots,
                 stage_artifact_ref.clone(),
-                super::fields::MAX_JOB_REFS,
+                super::super::fields::MAX_JOB_REFS,
                 "job admission roots",
             )?;
         }
@@ -187,30 +196,30 @@ fn selected_roots(
 }
 
 /// The closure roots of the selected stages in the target registry at `target_registry`.
-pub(super) fn admission_roots(
-    target_registry: &super::FilePath,
-    dag: &super::JobDag,
-    selected: &super::OrderedSet<String>,
-) -> super::Result<Vec<String>> {
-    selected_roots(super::job_artifact_ref(target_registry, &dag.job_ref)?, dag, selected)
+pub(in super::super) fn admission_roots(
+    target_registry: &super::super::FilePath,
+    dag: &super::super::JobDag,
+    selected: &super::super::OrderedSet<String>,
+) -> super::super::Result<Vec<String>> {
+    selected_roots(super::super::job_artifact_ref(target_registry, &dag.job_ref)?, dag, selected)
 }
 
 /// The closure roots of the selected stages in the capability-scoped target registry.
-pub(super) fn admission_roots_with_root(
+pub(in super::super) fn admission_roots_with_root(
     target_registry: &crate::objects::CapabilityArtifactRoot,
-    dag: &super::JobDag,
-    selected: &super::OrderedSet<String>,
-) -> super::Result<Vec<String>> {
-    selected_roots(super::job_artifact_ref_with_root(target_registry, &dag.job_ref)?, dag, selected)
+    dag: &super::super::JobDag,
+    selected: &super::super::OrderedSet<String>,
+) -> super::super::Result<Vec<String>> {
+    selected_roots(super::super::job_artifact_ref_with_root(target_registry, &dag.job_ref)?, dag, selected)
 }
 
 /// Whether the target holds the selected stages' full closure, the closure refs, and the notes on
 /// every missing or mismatched artifact.
 fn target_closure_state(
-    target_registry: &super::FilePath,
-    dag: &super::JobDag,
-    selected: &super::OrderedSet<String>,
-) -> super::Result<(bool, Vec<String>, Vec<String>)> {
+    target_registry: &super::super::FilePath,
+    dag: &super::super::JobDag,
+    selected: &super::super::OrderedSet<String>,
+) -> super::super::Result<(bool, Vec<String>, Vec<String>)> {
     let roots = match admission_roots(target_registry, dag, selected) {
         Ok(roots) => roots,
         Err(error) => return Ok((false, Vec::new(), vec![format!("target closure roots denied: {error}")])),
@@ -231,7 +240,7 @@ fn target_closure_state(
     Ok((diagnostics.is_empty(), closure_refs, diagnostics))
 }
 
-fn target_closure_artifact_diagnostic(target_registry: &super::FilePath, artifact_ref: &str) -> Option<String> {
+fn target_closure_artifact_diagnostic(target_registry: &super::super::FilePath, artifact_ref: &str) -> Option<String> {
     match crate::objects::read_artifact(target_registry, artifact_ref) {
         Ok(artifact) if artifact.artifact_ref == artifact_ref => None,
         Ok(artifact) => Some(format!("target artifact key {artifact_ref} contains envelope {}", artifact.artifact_ref)),

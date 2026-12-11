@@ -58,11 +58,11 @@ pub struct Transcript {
     pub schema: String,
     pub run_id: String,
     pub probes: Vec<Observed>,
-    pub after: super::verify::Cohort,
+    pub after: super::super::verify::Cohort,
 }
 
-pub fn admit(admitted: &super::config::Admitted, probes: &[Probe]) -> Result<(), super::Denial> {
-    let deny = |reason: &str| Err(super::Denial::new(format!("membership-probe:{reason}")));
+pub fn admit(admitted: &super::super::config::Admitted, probes: &[Probe]) -> Result<(), super::super::Denial> {
+    let deny = |reason: &str| Err(super::super::Denial::new(format!("membership-probe:{reason}")));
     let ids: std::collections::BTreeSet<&str> = probes.iter().map(|probe| probe.id.as_str()).collect();
     if ids.len() != probes.len() || probes.len() > 32 {
         return deny("ids");
@@ -79,8 +79,8 @@ pub fn admit(admitted: &super::config::Admitted, probes: &[Probe]) -> Result<(),
     Ok(())
 }
 
-fn is_admitted(admitted: &super::config::Admitted, probe: &Probe) -> bool {
-    let is_named = super::tokens::is_name(&probe.id) && (1..=256).contains(&probe.expect.len());
+fn is_admitted(admitted: &super::super::config::Admitted, probe: &Probe) -> bool {
+    let is_named = super::super::tokens::is_name(&probe.id) && (1..=256).contains(&probe.expect.len());
     let is_member = |node: &str| admitted.host(node).is_some();
     let is_shaped = match (probe.kind, &probe.target, &probe.script) {
         (Kind::ForeignTeardown, Some(target), None) => is_member(target) && *target != probe.host,
@@ -92,23 +92,26 @@ fn is_admitted(admitted: &super::config::Admitted, probe: &Probe) -> bool {
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn run(session: &super::effects::Session<'_>) -> Result<Transcript, super::Denial> {
+pub fn run(session: &super::super::effects::Session<'_>) -> Result<Transcript, super::super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::MembershipProbes { probes } = &admitted.config.scenario else {
-        return Err(super::Denial::new("scenario-is-not-membership-probes"));
+    let super::super::config::Scenario::MembershipProbes { probes } = &admitted.config.scenario else {
+        return Err(super::super::Denial::new("scenario-is-not-membership-probes"));
     };
-    super::verify::preflight(session)?;
+    super::super::verify::preflight(session)?;
     let observed = probes.iter().map(|probe| observe(session, probe)).collect::<Result<Vec<_>, _>>()?;
     Ok(Transcript {
         schema: SCHEMA.into(),
         run_id: admitted.config.run_id.clone(),
         probes: observed,
-        after: super::verify::cohort(session, "membership-after"),
+        after: super::super::verify::cohort(session, "membership-after"),
     })
 }
 
-fn observe(session: &super::effects::Session<'_>, probe: &Probe) -> Result<Observed, super::Denial> {
-    let host = session.admitted.host(&probe.host).ok_or_else(|| super::Denial::new("membership-probe-host"))?;
+fn observe(session: &super::super::effects::Session<'_>, probe: &Probe) -> Result<Observed, super::super::Denial> {
+    let host = session
+        .admitted
+        .host(&probe.host)
+        .ok_or_else(|| super::super::Denial::new("membership-probe-host"))?;
     let mut observed = Observed {
         probe: probe.clone(),
         at_ns: session.now_ns(),
@@ -118,8 +121,9 @@ fn observe(session: &super::effects::Session<'_>, probe: &Probe) -> Result<Obser
     };
     match (&probe.target, &probe.script) {
         (Some(target), _) => {
-            let target = session.admitted.host(target).ok_or_else(|| super::Denial::new("membership-probe-target"))?;
-            let request = super::workload::unsigned(
+            let target =
+                session.admitted.host(target).ok_or_else(|| super::super::Denial::new("membership-probe-target"))?;
+            let request = super::super::workload::unsigned(
                 session,
                 crate::live_reliability::protocol::Phase::Teardown,
                 &host.endpoint,
@@ -129,18 +133,18 @@ fn observe(session: &super::effects::Session<'_>, probe: &Probe) -> Result<Obser
                 .ports
                 .client
                 .sign(&request, 0)
-                .map_err(|error| super::Denial::new(format!("sign:{error}")))?;
+                .map_err(|error| super::super::Denial::new(format!("sign:{error}")))?;
             observed.response = Some(session.ports.client.send(&signed, &target.endpoint));
         }
         (None, Some(script)) => {
-            let output = session.run(host, &super::actions::Action::Script { script: script.clone() });
+            let output = session.run(host, &super::super::actions::Action::Script { script: script.clone() });
             observed.exit = Some(output.exit);
             let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
             text.push_str(&String::from_utf8_lossy(&output.stderr));
             text.truncate(text.floor_char_boundary(MAX_CAPTURE_BYTES));
             observed.output = text;
         }
-        (None, None) => return Err(super::Denial::new("membership-probe-shape")),
+        (None, None) => return Err(super::super::Denial::new("membership-probe-shape")),
     }
     Ok(observed)
 }
@@ -148,8 +152,11 @@ fn observe(session: &super::effects::Session<'_>, probe: &Probe) -> Result<Obser
 /// Every required kind ran, every probe was denied with its expected diagnostic, and the cohort
 /// kept serving.
 // r[impl molten.testing.live_cohort_campaign]
-pub fn validate(transcript: &Transcript, endpoints: &std::collections::BTreeSet<String>) -> Result<(), super::Denial> {
-    let deny = |reason: String| Err(super::Denial::new(format!("membership-probe:{reason}")));
+pub fn validate(
+    transcript: &Transcript,
+    endpoints: &std::collections::BTreeSet<String>,
+) -> Result<(), super::super::Denial> {
+    let deny = |reason: String| Err(super::super::Denial::new(format!("membership-probe:{reason}")));
     if transcript.schema != SCHEMA {
         return deny("schema".into());
     }

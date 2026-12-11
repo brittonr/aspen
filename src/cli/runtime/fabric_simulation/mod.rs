@@ -1,6 +1,4 @@
-#[path = "command.rs"]
 pub(crate) mod command;
-#[path = "ops.rs"]
 mod ops;
 
 pub(crate) fn run_command(command: command::ScenarioAction) -> molten::failures::Result<()> {

@@ -1,8 +1,4 @@
-#[path = "local.rs"]
-mod host;
-mod local {
-    pub(super) use super::host::*;
-}
+mod local;
 mod release;
 
 type Command = super::command::Command;

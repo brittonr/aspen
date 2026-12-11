@@ -1,7 +1,6 @@
 use super::*;
 use crate::fabric_consistency::raft::CommittedBatchHandler;
 use crate::system_extension::NativeCallbackValuePort;
-#[path = "simulation/world.rs"]
 mod world;
 
 #[derive(Clone)]
@@ -179,5 +178,4 @@ fn actual_simulated_response_loss_quarantines_reloads_and_snapshot_admission() {
     assert!(authority.snapshot(&node, current(&node), &replay).is_err());
 }
 
-#[path = "simulation/dispatch.rs"]
 mod dispatch;

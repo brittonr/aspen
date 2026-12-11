@@ -55,7 +55,7 @@ mod canonical_tests;
 #[path = "../../collaborationscope/process.rs"]
 mod collaboration_process;
 #[cfg(test)]
-#[path = "durability/tests.rs"]
+#[path = "durability/tests/mod.rs"]
 mod durability_tests;
 #[cfg(test)]
 #[path = "evidence/tests.rs"]
@@ -73,7 +73,7 @@ mod iroh_bundle_tests;
 #[path = "iroh/tests/reachability.rs"]
 mod iroh_reachability_tests;
 #[cfg(test)]
-#[path = "iroh/tests.rs"]
+#[path = "iroh/tests/mod.rs"]
 mod iroh_tests;
 #[cfg(test)]
 #[path = "kernel/tests.rs"]

@@ -8,7 +8,7 @@ fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn profile() -> super::super::super::profile::Register {
+fn profile() -> super::super::super::super::profile::Register {
     serde_json::from_value(serde_json::json!({"schema":"molten.live-register-profile.v1","group":"group",
         "service":"registry","keys":["key"],"initial_value":null,"values":[1,2],"generator_ref":reference("generator"),
         "adapter_ref":reference("adapter"),"model_ref":reference("model"),"outcome_ref":reference("outcome"),
@@ -36,11 +36,11 @@ fn follower() -> super::HostAdmission {
 }
 
 fn request(
-    phase: super::super::super::protocol::Phase,
+    phase: super::super::super::super::protocol::Phase,
     operation: Option<serde_json::Value>,
-) -> super::super::super::protocol::Request {
-    super::super::super::protocol::Request {
-        schema: super::super::super::protocol::SCHEMA.into(),
+) -> super::super::super::super::protocol::Request {
+    super::super::super::super::protocol::Request {
+        schema: super::super::super::super::protocol::SCHEMA.into(),
         phase,
         run_id: "route-run".into(),
         endpoint: ENDPOINTS[1].into(),
@@ -57,20 +57,21 @@ fn request(
 fn follower_without_a_current_leader_denies_before_any_effect() {
     let admission = follower();
     let write = request(
-        super::super::super::protocol::Phase::Invoke,
+        super::super::super::super::protocol::Phase::Invoke,
         Some(serde_json::json!({"id":"write-1","attempt_id":"write-1:attempt:0","process":"public-client",
             "object_key":"key","function":"write","value":{"type":"integer","value":1}})),
     );
     for (leader, expected) in [
-        (None, super::super::super::protocol::LEADER_NOT_OBSERVED),
-        (Some("node-x"), super::super::super::protocol::LEADER_NOT_OBSERVED),
-        (Some("node-b"), super::super::super::protocol::LEADER_NOT_CURRENT),
+        (None, super::super::super::super::protocol::LEADER_NOT_OBSERVED),
+        (Some("node-x"), super::super::super::super::protocol::LEADER_NOT_OBSERVED),
+        (Some("node-b"), super::super::super::super::protocol::LEADER_NOT_CURRENT),
     ] {
         let response = super::leader_route(&admission, leader, &write).expect_err("no leader to forward to");
         assert_eq!(response.diagnostic.as_deref(), Some(expected), "{leader:?}");
-        assert_eq!(response.outcome, super::super::super::protocol::Outcome::Fail);
-        assert!(super::super::super::protocol::is_routing_denial(&response), "{leader:?}");
-        let validated = super::super::super::protocol::validate_response(&write, *response).expect("conformant denial");
+        assert_eq!(response.outcome, super::super::super::super::protocol::Outcome::Fail);
+        assert!(super::super::super::super::protocol::is_routing_denial(&response), "{leader:?}");
+        let validated =
+            super::super::super::super::protocol::validate_response(&write, *response).expect("conformant denial");
         assert_eq!(validated.attempt_id.as_deref(), Some("write-1:attempt:0"));
     }
     let route = |leader| super::leader_route(&admission, Some(leader), &write).expect("leader endpoint");
@@ -113,21 +114,21 @@ fn a_forward_whose_connection_never_opened_is_denied_and_a_lost_one_stays_uncert
     let server = std::thread::spawn(move || accept_and_drop(&dropping));
     let read = |target: std::net::SocketAddr| {
         let mut forwarded = request(
-            super::super::super::protocol::Phase::Invoke,
+            super::super::super::super::protocol::Phase::Invoke,
             Some(serde_json::json!({"id":"read-1","process":"public-client","object_key":"key","function":"read"})),
         );
         let mut profile = profile();
         profile.endpoints = vec![target.to_string(), ENDPOINTS[1].to_owned(), ENDPOINTS[2].to_owned()];
         forwarded.profile = Some(profile);
-        super::super::super::client::forward_at(&forwarded, target)
+        super::super::super::super::client::forward_at(&forwarded, target)
     };
     let denied = read(unreachable);
-    assert!(super::super::super::protocol::is_routing_denial(&denied), "{denied:?}");
-    assert_eq!(denied.diagnostic.as_deref(), Some(super::super::super::protocol::LEADER_UNREACHABLE));
+    assert!(super::super::super::super::protocol::is_routing_denial(&denied), "{denied:?}");
+    assert_eq!(denied.diagnostic.as_deref(), Some(super::super::super::super::protocol::LEADER_UNREACHABLE));
     let uncertain = read(lost);
     let has_connected = server.join().expect("server thread").expect("accept");
     assert!(has_connected, "the forward never connected to the lost peer within {ACCEPT_BOUND:?}: {uncertain:?}");
-    assert_eq!(uncertain.outcome, super::super::super::protocol::Outcome::Info, "{uncertain:?}");
+    assert_eq!(uncertain.outcome, super::super::super::super::protocol::Outcome::Info, "{uncertain:?}");
     assert!(!uncertain.pre_effect_denial);
 }
 
@@ -139,37 +140,37 @@ fn state(leader: Option<&str>) -> crate::fabric_consistency::raft::ReplicaState 
 }
 
 fn probed(
-    request: &super::super::super::protocol::Request,
+    request: &super::super::super::super::protocol::Request,
     state: &crate::fabric_consistency::raft::ReplicaState,
-) -> super::super::super::protocol::Response {
+) -> super::super::super::super::protocol::Response {
     rebuilt(request, state, None)
 }
 
 fn rebuilt(
-    request: &super::super::super::protocol::Request,
+    request: &super::super::super::super::protocol::Request,
     state: &crate::fabric_consistency::raft::ReplicaState,
-    rebuild: Option<super::super::super::protocol::RebuildStatus>,
-) -> super::super::super::protocol::Response {
-    let answered = super::super::super::protocol::response(
+    rebuild: Option<super::super::super::super::protocol::RebuildStatus>,
+) -> super::super::super::super::protocol::Response {
+    let answered = super::super::super::super::protocol::response(
         request,
-        super::super::super::protocol::Outcome::Ok,
+        super::super::super::super::protocol::Outcome::Ok,
         serde_json::Value::Null,
         None,
     );
-    super::super::probe::advised(answered, request, state, rebuild)
+    super::super::super::probe::advised(answered, request, state, rebuild)
 }
 
 // r[verify molten.consensus.reliability_probe_leader]
 #[test]
 fn only_an_unchallenged_probe_carries_the_observed_leader() {
-    let unchallenged = request(super::super::super::protocol::Phase::Probe, None);
+    let unchallenged = request(super::super::super::super::protocol::Phase::Probe, None);
     let led = state(Some("node-a"));
     let response = probed(&unchallenged, &led);
     assert_eq!(response.fence_term, Some(led.current_term));
     assert_eq!(response.leader_id.as_deref(), Some("node-a"));
     assert_eq!(probed(&unchallenged, &state(None)).leader_id, None, "no leader observed yet");
     let mut challenged = unchallenged.clone();
-    challenged.probe = Some(super::super::super::authority::Challenge {
+    challenged.probe = Some(super::super::super::super::authority::Challenge {
         nonce: [7; 32],
         node_id: "node-b".into(),
         endpoint: ENDPOINTS[1].into(),
@@ -186,14 +187,15 @@ fn only_an_unchallenged_probe_carries_the_observed_leader() {
 fn a_response_without_a_leader_still_parses_and_one_with_it_round_trips() {
     let earlier = serde_json::json!({"schema":"onixos.live-client.v1","run_id":"route-run","endpoint":ENDPOINTS[1],
         "outcome":"ok","value":null,"pre_effect_denial":false,"fence_term":3});
-    let parsed: super::super::super::protocol::Response = serde_json::from_value(earlier).expect("earlier response");
+    let parsed: super::super::super::super::protocol::Response =
+        serde_json::from_value(earlier).expect("earlier response");
     assert_eq!((parsed.fence_term, parsed.leader_id.as_deref()), (Some(3), None));
     let encoded = serde_json::to_value(&parsed).expect("encoded");
     assert!(encoded.get("leader_id").is_none(), "an absent leader is not serialized: {encoded}");
-    let probe = request(super::super::super::protocol::Phase::Probe, None);
+    let probe = request(super::super::super::super::protocol::Phase::Probe, None);
     let response = probed(&probe, &state(Some("node-c")));
     let wire = serde_json::to_string(&response).expect("wire");
-    let decoded: super::super::super::protocol::Response = serde_json::from_str(&wire).expect("decoded");
+    let decoded: super::super::super::super::protocol::Response = serde_json::from_str(&wire).expect("decoded");
     assert_eq!(decoded, response);
     assert_eq!(decoded.leader_id.as_deref(), Some("node-c"));
 }
@@ -201,18 +203,18 @@ fn a_response_without_a_leader_still_parses_and_one_with_it_round_trips() {
 // r[verify molten.consensus.reliability_probe_rebuild]
 #[test]
 fn only_an_unchallenged_probe_reports_the_process_rebuild() {
-    type Status = super::super::super::protocol::RebuildStatus;
-    let unchallenged = request(super::super::super::protocol::Phase::Probe, None);
+    type Status = super::super::super::super::protocol::RebuildStatus;
+    let unchallenged = request(super::super::super::super::protocol::Phase::Probe, None);
     let rebuilding = rebuilt(&unchallenged, &state(None), Some(Status::Rebuilding));
     assert_eq!(rebuilding.rebuild, Some(Status::Rebuilding));
     let wire = serde_json::to_value(&rebuilding).expect("wire");
     assert_eq!(wire["rebuild"], "rebuilding");
-    let decoded: super::super::super::protocol::Response = serde_json::from_value(wire).expect("decoded");
+    let decoded: super::super::super::super::protocol::Response = serde_json::from_value(wire).expect("decoded");
     assert_eq!(decoded, rebuilding);
     let voter = serde_json::to_value(probed(&unchallenged, &state(None))).expect("voter");
     assert!(voter.get("rebuild").is_none(), "a process that never rebuilt reports nothing: {voter}");
     let mut challenged = unchallenged;
-    challenged.probe = Some(super::super::super::authority::Challenge {
+    challenged.probe = Some(super::super::super::super::authority::Challenge {
         nonce: [7; 32],
         node_id: "node-b".into(),
         endpoint: ENDPOINTS[1].into(),
@@ -226,8 +228,8 @@ fn only_an_unchallenged_probe_reports_the_process_rebuild() {
 // r[verify molten.consensus.reliability_probe_rebuild]
 #[test]
 fn a_process_reports_rebuilding_while_it_rebuilds_and_rebuilt_for_the_rest_of_its_life() {
-    type Status = super::super::super::protocol::RebuildStatus;
-    let advance = super::super::probe::advance;
+    type Status = super::super::super::super::protocol::RebuildStatus;
+    let advance = super::super::super::probe::advance;
     assert_eq!(advance(None, Some(false)), None, "a voter start reports no rebuild");
     let started = advance(None, Some(true));
     assert_eq!(started, Some(Status::Rebuilding));

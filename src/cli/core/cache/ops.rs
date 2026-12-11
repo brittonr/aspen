@@ -1,8 +1,7 @@
-#[path = "ops/write.rs"]
-mod write_cmd;
+mod write;
 
 pub(super) fn put(args: super::command::Put) -> molten::failures::Result<()> {
-    write_cmd::put(args)
+    write::put(args)
 }
 
 pub(super) fn get(args: super::command::Get) -> molten::failures::Result<()> {

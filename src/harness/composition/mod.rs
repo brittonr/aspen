@@ -13,7 +13,6 @@ mod catalog;
 mod fixtures;
 mod pacing;
 mod scenarios;
-#[path = "upgrade.rs"]
 mod upgrade;
 
 pub use self::catalog::*;

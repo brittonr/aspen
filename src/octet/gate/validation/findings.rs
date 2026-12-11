@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedReviewManifest> {
+pub(in super::super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedReviewManifest> {
     let fields = value
         .collect_simple_record("octet-review-manifest-v1", Some(6))
         .ok_or_else(|| MoltenError::invalid_harness("expected <octet-review-manifest-v1 ...>"))?;
@@ -13,7 +13,7 @@ pub(super) fn parse_review_manifest(value: &IoValue) -> Result<ParsedReviewManif
     })
 }
 
-pub(super) fn finding_is_reviewed(
+pub(in super::super) fn finding_is_reviewed(
     finding: &FindingEntry,
     reviews: &[ParsedReviewManifest],
     profile: &str,
@@ -26,7 +26,7 @@ pub(super) fn finding_is_reviewed(
     })
 }
 
-pub(super) fn parse_warning_baseline(value: &IoValue) -> Result<ParsedWarningBaseline> {
+pub(in super::super) fn parse_warning_baseline(value: &IoValue) -> Result<ParsedWarningBaseline> {
     let fields = value
         .collect_simple_record("octet-warning-baseline-v1", Some(14))
         .ok_or_else(|| MoltenError::invalid_harness("expected <octet-warning-baseline-v1 ...>"))?;
@@ -50,7 +50,7 @@ pub(super) fn parse_warning_baseline(value: &IoValue) -> Result<ParsedWarningBas
     })
 }
 
-pub(super) fn octet_structured_findings_value(
+pub(in super::super) fn octet_structured_findings_value(
     status_file: &GateFile,
     summary: &GateFile,
     status: &StatusArtifact,
@@ -86,7 +86,7 @@ pub(super) fn octet_structured_findings_value(
     (value, unkeyed_findings)
 }
 
-pub(super) fn parse_summary_findings(
+pub(in super::super) fn parse_summary_findings(
     summary: &GateFile,
     status: &StatusArtifact,
 ) -> (OrderedMap<String, FindingEntry>, u64) {
@@ -126,7 +126,7 @@ pub(super) fn parse_summary_findings(
     (findings, parsed_count)
 }
 
-pub(super) fn finding_key(
+pub(in super::super) fn finding_key(
     lint: &str,
     crate_name: &str,
     location: &str,
@@ -138,7 +138,7 @@ pub(super) fn finding_key(
     ))
 }
 
-pub(super) fn finding_entry_value(finding: &FindingEntry) -> IoValue {
+pub(in super::super) fn finding_entry_value(finding: &FindingEntry) -> IoValue {
     record("finding-key", vec![
         string(&finding.key),
         string(&finding.lint),
@@ -148,7 +148,7 @@ pub(super) fn finding_entry_value(finding: &FindingEntry) -> IoValue {
     ])
 }
 
-pub(super) fn finding_count_delta(
+pub(in super::super) fn finding_count_delta(
     current: &OrderedMap<String, FindingEntry>,
     baseline: &OrderedMap<String, FindingEntry>,
     kind: DeltaKind,
@@ -179,7 +179,7 @@ pub(super) fn finding_count_delta(
     delta
 }
 
-pub(super) fn finding_intersection(
+pub(in super::super) fn finding_intersection(
     current: &OrderedMap<String, FindingEntry>,
     baseline: &OrderedMap<String, FindingEntry>,
 ) -> Vec<FindingEntry> {
@@ -199,7 +199,7 @@ pub(super) fn finding_intersection(
     intersection
 }
 
-pub(super) fn critical_keys(findings: &OrderedMap<String, FindingEntry>) -> Vec<String> {
+pub(in super::super) fn critical_keys(findings: &OrderedMap<String, FindingEntry>) -> Vec<String> {
     findings
         .values()
         .filter(|finding| is_critical_lint(&finding.lint))
@@ -207,11 +207,11 @@ pub(super) fn critical_keys(findings: &OrderedMap<String, FindingEntry>) -> Vec<
         .collect()
 }
 
-pub(super) fn is_critical_lint(lint: &str) -> bool {
+pub(in super::super) fn is_critical_lint(lint: &str) -> bool {
     CRITICAL_LINTS.iter().any(|critical| critical == &lint)
 }
 
-pub(super) fn source_snapshot_ref(run: &CurrentOctetRun) -> Result<String> {
+pub(in super::super) fn source_snapshot_ref(run: &CurrentOctetRun) -> Result<String> {
     canonical_hash(&record("octet-source-snapshot-v1", vec![
         record("status", vec![string(&run.status_ref)]),
         record("summary", vec![string(&run.summary_ref)]),
@@ -219,7 +219,10 @@ pub(super) fn source_snapshot_ref(run: &CurrentOctetRun) -> Result<String> {
     ]))
 }
 
-pub(super) fn record_finding_entries(value: &Value<IoValue>, label: &str) -> Result<OrderedMap<String, FindingEntry>> {
+pub(in super::super) fn record_finding_entries(
+    value: &Value<IoValue>,
+    label: &str,
+) -> Result<OrderedMap<String, FindingEntry>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
@@ -252,7 +255,7 @@ pub(super) fn record_finding_entries(value: &Value<IoValue>, label: &str) -> Res
     Ok(findings)
 }
 
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
@@ -260,7 +263,7 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
     required_string(&record[0], label)
 }
 
-pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
+pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
@@ -268,7 +271,7 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     required_u64(&record[0], label)
 }
 
-pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = value
         .collect_simple_record(label, Some(1))
@@ -284,7 +287,7 @@ pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Res
     Ok(strings)
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str) -> Result<()> {
     let actual = required_string(value, label)?;
     if actual == expected {
         Ok(())
@@ -293,14 +296,14 @@ pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, label: &str
     }
 }
 
-pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
 }
 
-pub(super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
+pub(in super::super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?

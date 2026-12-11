@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub const EXTENSION_ID: &str = "molten.collaboration-scope";
 
@@ -18,8 +18,8 @@ pub struct Installation {
 /// A fresh quorum read plus admitted logical time. It is not clonable and is
 /// consumed at the protected admission boundary, never decoded from a snapshot.
 pub struct CurrentState {
-    pub(super) currentness: Currentness,
-    pub(super) state: StateRef,
+    pub(in super::super) currentness: Currentness,
+    pub(in super::super) state: StateRef,
 }
 
 impl CurrentState {

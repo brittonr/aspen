@@ -1,9 +1,9 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct ReleaseWorkflowStageResult {
-    pub(super) name: &'static str,
-    pub(super) is_complete: bool,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct ReleaseWorkflowStageResult {
+    pub(in super::super) name: &'static str,
+    pub(in super::super) is_complete: bool,
+    pub(in super::super) diagnostics: Vec<String>,
 }
 
 pub fn evaluate_release_workflow_state(input: &ReleaseWorkflowStateInput<'_>) -> Result<ReleaseWorkflowStateDecision> {
@@ -36,7 +36,7 @@ pub fn evaluate_release_workflow_state(input: &ReleaseWorkflowStateInput<'_>) ->
     })
 }
 
-pub(super) fn validate_release_workflow_state_input(input: &ReleaseWorkflowStateInput<'_>) -> Result<()> {
+pub(in super::super) fn validate_release_workflow_state_input(input: &ReleaseWorkflowStateInput<'_>) -> Result<()> {
     validate_release_workflow_stage(input.required_stage)?;
     validate_decision(input.dogfood_report_decision)?;
     validate_decision(input.bundle_verify_decision)?;
@@ -60,7 +60,7 @@ pub(super) fn validate_release_workflow_state_input(input: &ReleaseWorkflowState
     validate_optional_ref(input.export_verify_manifest_ref, "release workflow export verify manifest ref")
 }
 
-pub(super) fn validate_release_workflow_stage(stage: &str) -> Result<()> {
+pub(in super::super) fn validate_release_workflow_stage(stage: &str) -> Result<()> {
     if RELEASE_WORKFLOW_STAGES.contains(&stage) {
         Ok(())
     } else {
@@ -68,7 +68,7 @@ pub(super) fn validate_release_workflow_stage(stage: &str) -> Result<()> {
     }
 }
 
-pub(super) fn release_workflow_stage_results(
+pub(in super::super) fn release_workflow_stage_results(
     input: &ReleaseWorkflowStateInput<'_>,
 ) -> Result<Vec<ReleaseWorkflowStageResult>> {
     let [
@@ -129,7 +129,7 @@ pub(super) fn release_workflow_stage_results(
 
 /// Completion of each release workflow stage in order; a stage completes only after every earlier
 /// stage.
-pub(super) fn release_workflow_completion(input: &ReleaseWorkflowStateInput<'_>) -> [bool; 9] {
+pub(in super::super) fn release_workflow_completion(input: &ReleaseWorkflowStateInput<'_>) -> [bool; 9] {
     let is_dogfood_complete = input.dogfood_report_ref.is_some() && input.dogfood_report_decision == "pass";
     let is_bundle_export_complete =
         is_dogfood_complete && input.release_gate_ref.is_some() && input.bundle_ref.is_some();
@@ -165,7 +165,7 @@ pub(super) fn release_workflow_completion(input: &ReleaseWorkflowStateInput<'_>)
     ]
 }
 
-pub(super) fn workflow_stage_result(
+pub(in super::super) fn workflow_stage_result(
     name: &'static str,
     is_complete: bool,
     diagnostics: Vec<String>,
@@ -178,7 +178,7 @@ pub(super) fn workflow_stage_result(
     })
 }
 
-pub(super) fn dogfood_diagnostics(input: &ReleaseWorkflowStateInput<'_>) -> Vec<String> {
+pub(in super::super) fn dogfood_diagnostics(input: &ReleaseWorkflowStateInput<'_>) -> Vec<String> {
     let mut diagnostics = Vec::new();
     if input.dogfood_report_ref.is_none() {
         diagnostics.push("release workflow dogfood report evidence missing".to_string());
@@ -192,7 +192,10 @@ pub(super) fn dogfood_diagnostics(input: &ReleaseWorkflowStateInput<'_>) -> Vec<
     diagnostics
 }
 
-pub(super) fn bundle_export_diagnostics(input: &ReleaseWorkflowStateInput<'_>, dogfood_complete: bool) -> Vec<String> {
+pub(in super::super) fn bundle_export_diagnostics(
+    input: &ReleaseWorkflowStateInput<'_>,
+    dogfood_complete: bool,
+) -> Vec<String> {
     let mut diagnostics = Vec::new();
     if !dogfood_complete {
         diagnostics.push("release workflow bundle export requires passing dogfood evidence".to_string());
@@ -206,7 +209,7 @@ pub(super) fn bundle_export_diagnostics(input: &ReleaseWorkflowStateInput<'_>, d
     diagnostics
 }
 
-pub(super) fn bundle_verify_diagnostics(
+pub(in super::super) fn bundle_verify_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     bundle_export_complete: bool,
 ) -> Vec<String> {
@@ -226,7 +229,7 @@ pub(super) fn bundle_verify_diagnostics(
     diagnostics
 }
 
-pub(super) fn signed_member_diagnostics(
+pub(in super::super) fn signed_member_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     bundle_verify_complete: bool,
 ) -> Result<Vec<String>> {
@@ -249,7 +252,7 @@ pub(super) fn signed_member_diagnostics(
     Ok(diagnostics)
 }
 
-pub(super) fn signed_members_cover_required(input: &ReleaseWorkflowStateInput<'_>) -> bool {
+pub(in super::super) fn signed_members_cover_required(input: &ReleaseWorkflowStateInput<'_>) -> bool {
     !input.required_signed_member_refs.is_empty()
         && input
             .required_signed_member_refs
@@ -257,7 +260,7 @@ pub(super) fn signed_members_cover_required(input: &ReleaseWorkflowStateInput<'_
             .all(|required_ref| input.signed_member_refs.iter().any(|signed_ref| signed_ref == required_ref))
 }
 
-pub(super) fn promotion_stage_diagnostics(
+pub(in super::super) fn promotion_stage_diagnostics(
     input: &ReleaseWorkflowStateInput<'_>,
     signed_members_complete: bool,
 ) -> Vec<String> {

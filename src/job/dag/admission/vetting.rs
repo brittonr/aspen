@@ -10,8 +10,8 @@ const STAGE_SLOT_COST: u64 = 1;
 
 /// Whether the request names policy, capability, evidence, and resource refs; each missing kind
 /// adds its diagnostic.
-pub(super) fn explicit_admission_authority(
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn explicit_admission_authority(
+    request: &super::super::JobAdmissionRequest,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> bool {
     let required = [
@@ -33,12 +33,12 @@ pub(super) fn explicit_admission_authority(
 /// Admit `job:execute` over the request's job with the authority context `capability_ref` names;
 /// records the admission receipt and returns whether it passed.
 fn admit_capability(
-    target_registry: &super::FilePath,
-    request: &super::JobAdmissionRequest,
+    target_registry: &super::super::FilePath,
+    request: &super::super::JobAdmissionRequest,
     capability_ref: &str,
     receipt_refs: &mut impl crate::bounded::VecSink<String>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<bool> {
+) -> super::super::Result<bool> {
     let Some(context_value) = authority_context_value_for_ref(target_registry, capability_ref)? else {
         diagnostics.push_item(format!(
             "capability ref {capability_ref} is not an authority-context artifact in target registry"
@@ -54,10 +54,10 @@ fn admit_capability(
         ADMISSION_LOGICAL_TIME,
         &[],
     )?;
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         receipt_refs,
         admission.receipt.receipt_ref.clone(),
-        super::fields::MAX_JOB_REFS,
+        super::super::fields::MAX_JOB_REFS,
         "job admission authority receipt refs",
     )?;
     let is_pass = admission.decision == "pass";
@@ -69,11 +69,11 @@ fn admit_capability(
 
 /// Whether any capability ref names an authority context admitting `job:execute`, and every
 /// authority admission receipt in request order.
-pub(super) fn capability_contexts_admit(
-    target_registry: &super::FilePath,
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn capability_contexts_admit(
+    target_registry: &super::super::FilePath,
+    request: &super::super::JobAdmissionRequest,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<(bool, Vec<String>)> {
+) -> super::super::Result<(bool, Vec<String>)> {
     if request.capability_refs.is_empty() {
         return Ok((false, Vec::new()));
     }
@@ -90,10 +90,10 @@ pub(super) fn capability_contexts_admit(
 }
 
 fn authority_context_value_for_ref(
-    target_registry: &super::FilePath,
+    target_registry: &super::super::FilePath,
     context_ref: &str,
-) -> super::Result<Option<super::IoValue>> {
-    super::fields::validate_ref(context_ref, "job admission authority context ref")?;
+) -> super::super::Result<Option<super::super::IoValue>> {
+    super::super::fields::validate_ref(context_ref, "job admission authority context ref")?;
     for artifact in crate::objects::list_artifacts(target_registry, None)? {
         let payload = crate::objects::read_payload(target_registry, &artifact.artifact_ref)?;
         if let Ok(context) = crate::delegation::parse_context(&payload)
@@ -106,8 +106,8 @@ fn authority_context_value_for_ref(
 }
 
 /// Whether the request's evidence refs bind its sync evidence.
-pub(super) fn sync_evidence_bound(
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn sync_evidence_bound(
+    request: &super::super::JobAdmissionRequest,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> bool {
     let is_bound = request.evidence_refs.iter().any(|reference| reference == &request.sync_ref);
@@ -118,8 +118,8 @@ pub(super) fn sync_evidence_bound(
 }
 
 /// Whether the request's evidence refs bind the unqualified fixture gate, with its validation ref.
-pub(super) fn fixture_gate_evidence_bound(
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn fixture_gate_evidence_bound(
+    request: &super::super::JobAdmissionRequest,
     fixture: &crate::quality::UnqualifiedFixtureGate,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
 ) -> (bool, Vec<String>) {
@@ -133,12 +133,12 @@ pub(super) fn fixture_gate_evidence_bound(
 /// Validate one candidate strict Octet source gate for the request's job; records the validation
 /// and returns whether it passed.
 fn validate_gate_candidate(
-    target_registry: &super::FilePath,
-    request: &super::JobAdmissionRequest,
+    target_registry: &super::super::FilePath,
+    request: &super::super::JobAdmissionRequest,
     candidate: &str,
     validation_refs: &mut impl crate::bounded::VecSink<String>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<bool> {
+) -> super::super::Result<bool> {
     let Some(value) = source_gate_value_for_ref(target_registry, candidate)? else {
         diagnostics.push_item(format!(
             "strict Octet source gate evidence {candidate} is not available as a target artifact payload"
@@ -151,10 +151,10 @@ fn validate_gate_candidate(
         receipt_value: Some(value),
         source_scope: Vec::new(),
     })?;
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         validation_refs,
         validation.validation_ref.clone(),
-        super::fields::MAX_JOB_REFS,
+        super::super::fields::MAX_JOB_REFS,
         "job admission source gate validation refs",
     )?;
     let is_pass = validation.decision == "pass";
@@ -167,11 +167,11 @@ fn validate_gate_candidate(
 
 /// Whether any evidence ref other than the sync ref is a passing strict Octet source gate, and
 /// every validation ref in request order.
-pub(super) fn source_gate_evidence_bound(
-    target_registry: &super::FilePath,
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn source_gate_evidence_bound(
+    target_registry: &super::super::FilePath,
+    request: &super::super::JobAdmissionRequest,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<(bool, Vec<String>)> {
+) -> super::super::Result<(bool, Vec<String>)> {
     let candidates =
         request.evidence_refs.iter().filter(|reference| *reference != &request.sync_ref).collect::<Vec<_>>();
     if candidates.is_empty() {
@@ -192,10 +192,10 @@ pub(super) fn source_gate_evidence_bound(
 
 /// The payload stored under `gate_ref`, or the target payload whose canonical hash is `gate_ref`.
 fn source_gate_value_for_ref(
-    target_registry: &super::FilePath,
+    target_registry: &super::super::FilePath,
     gate_ref: &str,
-) -> super::Result<Option<super::IoValue>> {
-    super::fields::validate_ref(gate_ref, "job admission source gate ref")?;
+) -> super::super::Result<Option<super::super::IoValue>> {
+    super::super::fields::validate_ref(gate_ref, "job admission source gate ref")?;
     if let Ok(value) = crate::objects::read_payload(target_registry, gate_ref) {
         return Ok(Some(value));
     }
@@ -209,16 +209,16 @@ fn source_gate_value_for_ref(
 }
 
 /// Whether the request's resource refs admit every stage of `stage_order`, one slot per stage.
-pub(super) fn resource_profile_admits(
-    request: &super::JobAdmissionRequest,
+pub(in super::super) fn resource_profile_admits(
+    request: &super::super::JobAdmissionRequest,
     stage_order: &[String],
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<bool> {
+) -> super::super::Result<bool> {
     if request.resource_refs.is_empty() {
         return Ok(false);
     }
     let stages = stage_order.iter().map(|stage| (stage.as_str(), STAGE_SLOT_COST)).collect::<Vec<_>>();
-    let available_slots = super::fields::usize_to_u64(request.resource_refs.len(), "job resource refs")?;
+    let available_slots = super::super::fields::usize_to_u64(request.resource_refs.len(), "job resource refs")?;
     let planned = crate::supplies::plan_job_stages(&stages, available_slots)?;
     if planned.len() == stage_order.len() {
         return Ok(true);

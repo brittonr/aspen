@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn identity_input_from_artifact(artifact: &ArtifactRecord) -> ArtifactIdentityInput<'_> {
+pub(in super::super) fn identity_input_from_artifact(artifact: &ArtifactRecord) -> ArtifactIdentityInput<'_> {
     ArtifactIdentityInput {
         kind: &artifact.kind,
         identity_domain: &artifact.domain,
@@ -16,7 +16,7 @@ pub(super) fn identity_input_from_artifact(artifact: &ArtifactRecord) -> Artifac
     }
 }
 
-pub(super) fn canonical_payload_ref(payload: &ArtifactPayloadRef) -> &str {
+pub(in super::super) fn canonical_payload_ref(payload: &ArtifactPayloadRef) -> &str {
     match payload {
         ArtifactPayloadRef::Inline { value_ref, .. } => value_ref,
         ArtifactPayloadRef::ContentRef { manifest_ref, .. } => manifest_ref,
@@ -24,7 +24,7 @@ pub(super) fn canonical_payload_ref(payload: &ArtifactPayloadRef) -> &str {
 }
 
 // r[impl molten.artifacts.normalized_payload_boundary]
-pub(super) fn canonicalizer_for_kind(kind: &str) -> &'static str {
+pub(in super::super) fn canonicalizer_for_kind(kind: &str) -> &'static str {
     if SUPPORTED_ARTIFACT_KINDS.contains(&kind) {
         PRESERVES_VALUE_CANONICALIZER
     } else {
@@ -34,7 +34,7 @@ pub(super) fn canonicalizer_for_kind(kind: &str) -> &'static str {
 
 // r[impl molten.artifacts.domain_separated_identity]
 // r[impl molten.artifacts.install_rejects_noncanonical]
-pub(super) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -> Result<Vec<String>> {
+pub(in super::super) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -> Result<Vec<String>> {
     validate_kind(input.kind)?;
     validate_refs(input.schema_refs, "artifact identity schema ref")?;
     validate_refs(input.dependency_summary_refs, "artifact identity dependency summary ref")?;
@@ -96,7 +96,7 @@ pub(super) fn artifact_identity_diagnostics(input: &ArtifactIdentityInput<'_>) -
     Ok(diagnostics)
 }
 
-pub(super) fn artifact_identity_subject_value(input: &ArtifactIdentityInput<'_>) -> Result<IoValue> {
+pub(in super::super) fn artifact_identity_subject_value(input: &ArtifactIdentityInput<'_>) -> Result<IoValue> {
     validate_ref(input.canonical_payload_ref, "artifact identity canonical payload ref")?;
     validate_refs(input.schema_refs, "artifact identity schema ref")?;
     validate_refs(input.dependency_summary_refs, "artifact identity dependency summary ref")?;
@@ -119,11 +119,11 @@ pub(super) fn artifact_identity_subject_value(input: &ArtifactIdentityInput<'_>)
     ]))
 }
 
-pub(super) fn artifact_identity_ref(input: &ArtifactIdentityInput<'_>) -> Result<String> {
+pub(in super::super) fn artifact_identity_ref(input: &ArtifactIdentityInput<'_>) -> Result<String> {
     canonical_hash(&artifact_identity_subject_value(input)?)
 }
 
-pub(super) fn artifact_identity_receipt_value(
+pub(in super::super) fn artifact_identity_receipt_value(
     input: &ArtifactIdentityInput<'_>,
     decision: &str,
     artifact_ref: Option<&str>,
@@ -158,7 +158,7 @@ pub(super) fn artifact_identity_receipt_value(
     ]))
 }
 
-pub(super) fn artifact_identity_checks(
+pub(in super::super) fn artifact_identity_checks(
     input: &ArtifactIdentityInput<'_>,
 ) -> [(&'static str, &'static str); MAX_ARTIFACT_IDENTITY_CHECKS] {
     [
@@ -180,8 +180,8 @@ pub(super) fn artifact_identity_checks(
     ]
 }
 
-pub(super) const MAX_ARTIFACT_IDENTITY_CHECKS: usize = 6;
+pub(in super::super) const MAX_ARTIFACT_IDENTITY_CHECKS: usize = 6;
 
-pub(super) fn check_status(condition: bool) -> &'static str {
+pub(in super::super) fn check_status(condition: bool) -> &'static str {
     if condition { "pass" } else { "fail" }
 }

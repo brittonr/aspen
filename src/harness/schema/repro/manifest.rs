@@ -1,19 +1,19 @@
 use preserves::ValueImpl;
 
-pub(super) fn report_artifact_refs_value(
-    report: &super::model::Report,
+pub(in super::super) fn report_artifact_refs_value(
+    report: &super::super::model::Report,
     gate_receipt_ref: Option<&str>,
     redaction_refs: Option<(&str, &str)>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    Ok(super::bundling::artifact_refs_owned_value(&report_artifact_refs(
+    Ok(super::super::bundling::artifact_refs_owned_value(&report_artifact_refs(
         report,
         gate_receipt_ref,
         redaction_refs,
     )?))
 }
 
-pub(super) fn report_artifact_refs(
-    report: &super::model::Report,
+pub(in super::super) fn report_artifact_refs(
+    report: &super::super::model::Report,
     gate_receipt_ref: Option<&str>,
     redaction_refs: Option<(&str, &str)>,
 ) -> crate::failures::Result<Vec<(String, String)>> {
@@ -39,12 +39,12 @@ pub(super) fn report_artifact_refs(
         ("final-state".to_string(), report.final_state_hash.clone()),
         (
             "actor-registry".to_string(),
-            crate::codec::canonical_hash(&super::roster::actor_registry_value(&report.actors))?,
+            crate::codec::canonical_hash(&super::super::roster::actor_registry_value(&report.actors))?,
         ),
         ("executor-preflights".to_string(), crate::codec::canonical_hash(&executor_preflights.value)?),
         (
             "effect-log".to_string(),
-            crate::codec::canonical_hash(&super::tape::effect_log_value(&report.effect_log))?,
+            crate::codec::canonical_hash(&super::super::tape::effect_log_value(&report.effect_log))?,
         ),
         ("policy".to_string(), policy_gate.policy_ref.clone()),
         ("policy-gate".to_string(), crate::codec::canonical_hash(&policy_gate.value)?),
@@ -83,15 +83,17 @@ struct ReportAuthorityAggregateRefs {
 }
 
 fn report_authority_aggregate_refs(
-    report: &super::model::Report,
+    report: &super::super::model::Report,
 ) -> crate::failures::Result<ReportAuthorityAggregateRefs> {
     let authorities = report
         .observations
         .iter()
         .flat_map(|observation| &observation.events)
-        .filter(|event| super::tape::event_boundary(event) == super::observed::EventBoundary::PolicyDecision)
+        .filter(|event| {
+            super::super::tape::event_boundary(event) == super::super::observed::EventBoundary::PolicyDecision
+        })
         .filter_map(|event| {
-            super::vetting::parse_admission_decision_event(event)
+            super::super::vetting::parse_admission_decision_event(event)
                 .map(|admission| admission.authority)
                 .transpose()
         })
@@ -133,50 +135,52 @@ fn report_authority_aggregate_refs(
     })
 }
 
-pub(super) fn validate_tool_record(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<()> {
+pub(in super::super) fn validate_tool_record(
+    value: &preserves::Value<preserves::IOValue>,
+) -> crate::failures::Result<()> {
     let value = crate::codec::value_to_iovalue(value);
-    let tool = super::fields::simple_record(&value, "tool", 2)?;
-    let name = super::fields::required_string(&tool[0], "repro bundle tool name")?;
+    let tool = super::super::fields::simple_record(&value, "tool", 2)?;
+    let name = super::super::fields::required_string(&tool[0], "repro bundle tool name")?;
     if name != "molten" {
         return Err(crate::failures::Failure::invalid_harness(format!("unsupported repro bundle tool {name}")));
     }
-    let version = super::fields::required_string(&tool[1], "repro bundle tool version")?;
+    let version = super::super::fields::required_string(&tool[1], "repro bundle tool version")?;
     if version.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("repro bundle tool version must not be empty"));
     }
     Ok(())
 }
 
-pub(super) fn validate_sequence_record(
+pub(in super::super) fn validate_sequence_record(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
     field: &str,
 ) -> crate::failures::Result<()> {
     let value = crate::codec::value_to_iovalue(value);
-    let record = super::fields::simple_record(&value, label, 1)?;
-    super::fields::required_sequence(&record[0], field)?;
+    let record = super::super::fields::simple_record(&value, label, 1)?;
+    super::super::fields::required_sequence(&record[0], field)?;
     Ok(())
 }
 
-pub(super) fn parse_artifact_refs(
+pub(in super::super) fn parse_artifact_refs(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<(String, String)>> {
     let value = crate::codec::value_to_iovalue(value);
-    let artifact_refs = super::fields::simple_record(&value, "artifact-refs", 1)?;
-    let ref_values = super::fields::required_sequence(&artifact_refs[0], "repro bundle artifact refs")?;
+    let artifact_refs = super::super::fields::simple_record(&value, "artifact-refs", 1)?;
+    let ref_values = super::super::fields::required_sequence(&artifact_refs[0], "repro bundle artifact refs")?;
     let mut refs = Vec::with_capacity(ref_values.len());
     for ref_value in ref_values.iter() {
         let ref_value = crate::codec::value_to_iovalue(&ref_value);
-        let artifact_ref = super::fields::simple_record(&ref_value, "artifact-ref", 2)?;
+        let artifact_ref = super::super::fields::simple_record(&ref_value, "artifact-ref", 2)?;
         refs.push((
-            super::fields::required_string(&artifact_ref[0], "artifact ref kind")?,
-            super::fields::required_string(&artifact_ref[1], "artifact ref value")?,
+            super::super::fields::required_string(&artifact_ref[0], "artifact ref kind")?,
+            super::super::fields::required_string(&artifact_ref[1], "artifact ref value")?,
         ));
     }
     Ok(refs)
 }
 
-pub(super) fn require_artifact_ref(
+pub(in super::super) fn require_artifact_ref(
     refs: &[(String, String)],
     kind: &str,
     expected: &str,

@@ -1,13 +1,9 @@
 // r[verify molten.testing.chaoscontrol_smr_evidence]
 // r[verify molten.testing.chaoscontrol_smr_validation]
 
-#[path = "derived.rs"]
 mod derived;
-#[path = "fixture.rs"]
 mod fixture;
-#[path = "forge.rs"]
 mod forge;
-#[path = "negative.rs"]
 mod negative;
 
 use preserves::ValueImpl as _;

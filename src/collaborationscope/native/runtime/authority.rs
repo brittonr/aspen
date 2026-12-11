@@ -1,8 +1,6 @@
 //! Fresh authority is reacquired from operator-owned files, never command receipts.
 
-#[path = "authority/config.rs"]
 pub(super) mod config;
-#[path = "authority/verify.rs"]
 mod verify;
 
 pub(super) async fn restage(

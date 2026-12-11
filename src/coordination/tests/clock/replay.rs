@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn clock_transition_accepts_only_a_live_clock_and_repeated_recreation_never_extends_leases() {

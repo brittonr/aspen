@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn octet_warning_baseline_value(input: &OctetWarningBaselineValueInput<'_>) -> IoValue {
+pub(in super::super) fn octet_warning_baseline_value(input: &OctetWarningBaselineValueInput<'_>) -> IoValue {
     let critical_keys = critical_keys(&input.run.findings);
     record("octet-warning-baseline-v1", vec![
         string(OCTET_WARNING_BASELINE_SCHEMA),
@@ -24,7 +24,7 @@ pub(super) fn octet_warning_baseline_value(input: &OctetWarningBaselineValueInpu
     ])
 }
 
-pub(super) fn octet_baseline_receipt_value(input: OctetBaselineReceiptInput<'_>) -> IoValue {
+pub(in super::super) fn octet_baseline_receipt_value(input: OctetBaselineReceiptInput<'_>) -> IoValue {
     record("octet-baseline-receipt-v1", vec![
         string(crate::codec::OCTET_BASELINE_RECEIPT_SCHEMA),
         record("decision", vec![string(input.decision)]),
@@ -47,6 +47,6 @@ pub(super) fn octet_baseline_receipt_value(input: OctetBaselineReceiptInput<'_>)
     ])
 }
 
-pub(super) fn parse_review_manifests(values: &[IoValue]) -> Result<Vec<ParsedReviewManifest>> {
+pub(in super::super) fn parse_review_manifests(values: &[IoValue]) -> Result<Vec<ParsedReviewManifest>> {
     values.iter().map(parse_review_manifest).collect()
 }

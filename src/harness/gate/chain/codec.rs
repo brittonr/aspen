@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn verify_value(
+pub(in super::super) fn verify_value(
     chain: &crate::lineage::ChainScope,
     link_refs: &[String],
     payload_refs: &[String],
@@ -25,9 +25,9 @@ pub(super) fn verify_value(
     })
 }
 
-pub(super) fn turn_journal_context_refs(
-    report: &super::super::schema::Report,
-    observation: &super::super::schema::Observation,
+pub(in super::super) fn turn_journal_context_refs(
+    report: &super::super::super::schema::Report,
+    observation: &super::super::super::schema::Observation,
     actor_id: &str,
 ) -> Result<Vec<crate::lineage::ChainContextRef>> {
     let mut refs = vec![
@@ -49,10 +49,10 @@ pub(super) fn turn_journal_context_refs(
                 "turn journal observation event refs do not match canonical events",
             ));
         }
-        let label = match super::super::schema::event_boundary(event) {
-            super::super::schema::EventBoundary::PolicyDecision => "admission",
-            super::super::schema::EventBoundary::EffectRequest
-            | super::super::schema::EventBoundary::EffectResponse => "effect-log",
+        let label = match super::super::super::schema::event_boundary(event) {
+            super::super::super::schema::EventBoundary::PolicyDecision => "admission",
+            super::super::super::schema::EventBoundary::EffectRequest
+            | super::super::super::schema::EventBoundary::EffectResponse => "effect-log",
             _ => "trace",
         };
         refs.push(crate::lineage::ChainContextRef::new(label, event_ref.clone()));
@@ -60,14 +60,14 @@ pub(super) fn turn_journal_context_refs(
     Ok(refs)
 }
 
-pub(super) fn turn_journal_producer() -> Result<crate::lineage::ChainProducer> {
+pub(in super::super) fn turn_journal_producer() -> Result<crate::lineage::ChainProducer> {
     Ok(crate::lineage::ChainProducer::new(
         "molten-turn-journal",
         canonical_hash(&record("turn-journal-producer-key", vec![string("molten")]))?,
     ))
 }
 
-pub(super) fn turn_journals_value(evidence: &TurnJournalEvidence) -> IoValue {
+pub(in super::super) fn turn_journals_value(evidence: &TurnJournalEvidence) -> IoValue {
     record("turn-journals", vec![
         record("profile", vec![string("per-actor-local-turn-journal")]),
         record("journals", vec![sequence(evidence.journals.iter().map(turn_journal_value).collect())]),
@@ -86,7 +86,7 @@ pub(super) fn turn_journals_value(evidence: &TurnJournalEvidence) -> IoValue {
     ])
 }
 
-pub(super) fn turn_journal_value(journal: &TurnJournalChainEvidence) -> IoValue {
+pub(in super::super) fn turn_journal_value(journal: &TurnJournalChainEvidence) -> IoValue {
     record("turn-journal", vec![
         record("actor", vec![string(&journal.actor_id)]),
         record("links", vec![sequence(journal.link_values.clone())]),
@@ -107,7 +107,7 @@ pub(super) fn turn_journal_value(journal: &TurnJournalChainEvidence) -> IoValue 
     ])
 }
 
-pub(super) fn parse_turn_journals(
+pub(in super::super) fn parse_turn_journals(
     value: &Value<IoValue>,
     report_ref: &str,
     suite_ref: &str,
@@ -128,7 +128,7 @@ pub(super) fn parse_turn_journals(
     })
 }
 
-pub(super) fn require_turn_journal_checks(checks: &[String]) -> Result<()> {
+pub(in super::super) fn require_turn_journal_checks(checks: &[String]) -> Result<()> {
     require_check(checks, "turn-journal-chains")?;
     require_check(checks, "turn-journal-input-binding")?;
     require_check(checks, "turn-journal-admission-binding")?;
@@ -137,7 +137,7 @@ pub(super) fn require_turn_journal_checks(checks: &[String]) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn parse_turn_journal_set(
+pub(in super::super) fn parse_turn_journal_set(
     journal_values: &[IoValue],
     report_ref: &str,
     suite_ref: &str,
@@ -157,7 +157,7 @@ pub(super) fn parse_turn_journal_set(
     Ok(journals)
 }
 
-pub(super) fn parse_turn_journal(
+pub(in super::super) fn parse_turn_journal(
     value: &IoValue,
     report_ref: &str,
     suite_ref: &str,
@@ -192,13 +192,13 @@ pub(super) fn parse_turn_journal(
     })
 }
 
-pub(super) struct ParsedTurnJournalLinks {
-    pub(super) links: Vec<crate::lineage::ChainLink>,
-    pub(super) link_refs: Vec<String>,
-    pub(super) payload_refs: Vec<String>,
+pub(in super::super) struct ParsedTurnJournalLinks {
+    pub(in super::super) links: Vec<crate::lineage::ChainLink>,
+    pub(in super::super) link_refs: Vec<String>,
+    pub(in super::super) payload_refs: Vec<String>,
 }
 
-pub(super) fn parse_turn_journal_links(
+pub(in super::super) fn parse_turn_journal_links(
     link_values: &[IoValue],
     actor_id: &str,
     report_ref: &str,
@@ -231,16 +231,16 @@ pub(super) fn parse_turn_journal_links(
     })
 }
 
-pub(super) struct TurnJournalLinkValidation<'a> {
-    pub(super) link: &'a crate::lineage::ChainLink,
-    pub(super) position: usize,
-    pub(super) link_refs: &'a [String],
-    pub(super) actor_id: &'a str,
-    pub(super) report_ref: &'a str,
-    pub(super) suite_ref: &'a str,
+pub(in super::super) struct TurnJournalLinkValidation<'a> {
+    pub(in super::super) link: &'a crate::lineage::ChainLink,
+    pub(in super::super) position: usize,
+    pub(in super::super) link_refs: &'a [String],
+    pub(in super::super) actor_id: &'a str,
+    pub(in super::super) report_ref: &'a str,
+    pub(in super::super) suite_ref: &'a str,
 }
 
-pub(super) fn validate_turn_journal_link(input: TurnJournalLinkValidation<'_>) -> Result<()> {
+pub(in super::super) fn validate_turn_journal_link(input: TurnJournalLinkValidation<'_>) -> Result<()> {
     if input.link.chain.scope != "harness-turn-journal"
         || input.link.chain.id != input.actor_id
         || input.link.chain.epoch != input.report_ref
@@ -263,7 +263,7 @@ pub(super) fn validate_turn_journal_link(input: TurnJournalLinkValidation<'_>) -
     Ok(())
 }
 
-pub(super) fn validate_turn_journal_previous_ref(
+pub(in super::super) fn validate_turn_journal_previous_ref(
     link: &crate::lineage::ChainLink,
     position: usize,
     link_refs: &[String],
@@ -280,7 +280,7 @@ pub(super) fn validate_turn_journal_previous_ref(
     Ok(())
 }
 
-pub(super) fn parse_turn_journal_predicates(
+pub(in super::super) fn parse_turn_journal_predicates(
     predicate_values: &[IoValue],
 ) -> Result<Vec<crate::lineage::ChainPredicateReceipt>> {
     let receipts = predicate_values

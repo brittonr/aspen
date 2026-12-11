@@ -1,8 +1,5 @@
-#[path = "replayfixture/command.rs"]
 pub(crate) mod command;
-#[path = "replayfixture/io.rs"]
 mod io;
-#[path = "replayfixture/ops.rs"]
 mod ops;
 
 pub(crate) type ReplayFixtureCommand = command::Top;

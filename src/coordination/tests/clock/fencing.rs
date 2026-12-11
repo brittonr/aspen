@@ -1,18 +1,18 @@
-use super::*;
+use super::super::*;
 
 /// Moves coordination time the only way it moves: the shell installs a later reading of its clock.
-pub(super) fn set_clock(runtime: &mut CoordinationRuntime, ticks: u64) {
+pub(in super::super) fn set_clock(runtime: &mut CoordinationRuntime, ticks: u64) {
     runtime.install_clock_for_test(CoordinationClock::fixture(ticks));
 }
 
 /// Moves time on an explicit basis, for runtimes that went through a clock basis transition.
-pub(super) fn set_clock_on(runtime: &mut CoordinationRuntime, time_basis_ref: &str, ticks: u64) {
+pub(in super::super) fn set_clock_on(runtime: &mut CoordinationRuntime, time_basis_ref: &str, ticks: u64) {
     runtime.install_clock_for_test(CoordinationClock::fixture_on_basis(time_basis_ref, ticks).expect("fixture clock"));
 }
 
 /// A clock port whose reads fail, as a live adapter does when its capability is unavailable.
 #[derive(Debug)]
-pub(super) struct FailingClockAdapter;
+pub(in super::super) struct FailingClockAdapter;
 
 impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
     fn profile_ref(&self) -> &str {
@@ -33,7 +33,7 @@ impl crate::fabric_time::TimerClockAdapter for FailingClockAdapter {
 }
 
 /// Commits `count` unrelated registry updates, the hostile stream a non-holder can produce.
-pub(super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence: u64, count: u64) {
+pub(in super::super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence: u64, count: u64) {
     let endpoint = record("endpoint", vec![
         string(fixture_ref("clock-endpoint")),
         string(fixture_ref("clock-evidence")),
@@ -47,11 +47,11 @@ pub(super) fn commit_unrelated(runtime: &mut CoordinationRuntime, first_sequence
     }
 }
 
-pub(super) fn token_payload(token: u64) -> PackedValue {
+pub(in super::super) fn token_payload(token: u64) -> PackedValue {
     record("token", vec![u64_value(token)])
 }
 
-pub(super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
+pub(in super::super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
     result
         .evidence_values
         .iter()
@@ -59,7 +59,7 @@ pub(super) fn commit_intent(result: &CoordinationApplyResult) -> &PackedValue {
         .expect("commit intent evidence")
 }
 
-pub(super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
+pub(in super::super) fn registry_target_ref(runtime: &CoordinationRuntime, service: &str, key: &str) -> Option<String> {
     let (auth, resources, _policies) = refs();
     crate::quorum::read_control_registry(&crate::quorum::ControlRegistryReadInput {
         runtime: &runtime.raft,

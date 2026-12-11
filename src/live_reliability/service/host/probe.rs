@@ -1,29 +1,34 @@
-impl super::runtime::Host {
-    pub(super) async fn probe(
+impl super::super::runtime::Host {
+    pub(in super::super) async fn probe(
         &mut self,
-        request: &super::super::protocol::Request,
-    ) -> super::super::protocol::Response {
+        request: &super::super::super::protocol::Request,
+    ) -> super::super::super::protocol::Response {
         self.rebuild = advance(self.rebuild, is_rebuilding(&self.replica));
         match self.probe_checked(request).await {
             Ok(value) => advised(
-                super::super::protocol::response(request, super::super::protocol::Outcome::Ok, value, None),
+                super::super::super::protocol::response(
+                    request,
+                    super::super::super::protocol::Outcome::Ok,
+                    value,
+                    None,
+                ),
                 request,
                 self.replica.state(),
                 self.rebuild,
             ),
-            Err(error) => super::super::protocol::uncertain(request, error.to_string()),
+            Err(error) => super::super::super::protocol::uncertain(request, error.to_string()),
         }
     }
 
     async fn probe_checked(
         &mut self,
-        request: &super::super::protocol::Request,
+        request: &super::super::super::protocol::Request,
     ) -> crate::failures::Result<serde_json::Value> {
         self.context.require_current("probe")?;
         let before =
-            super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
+            super::super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
         let Some(challenge) = request.probe.as_ref() else {
-            return serde_json::to_value(super::super::authority::Challenge {
+            return serde_json::to_value(super::super::super::authority::Challenge {
                 nonce: [0; 32],
                 node_id: self.replica.state().node_id.clone(),
                 endpoint: self.admission.endpoint.to_string(),
@@ -50,7 +55,7 @@ impl super::runtime::Host {
             ));
         }
         let mut currentness = request.clone();
-        currentness.phase = super::super::protocol::Phase::Recover;
+        currentness.phase = super::super::super::protocol::Phase::Recover;
         currentness.probe = None;
         // A follower asks the observed leader for authenticated quorum-currentness evidence;
         // unsigned probe requests cannot be transformed into authenticated workload calls.
@@ -59,11 +64,11 @@ impl super::runtime::Host {
         } else {
             self.forward_probe(request).await
         };
-        if response.outcome != super::super::protocol::Outcome::Ok {
+        if response.outcome != super::super::super::protocol::Outcome::Ok {
             return Err(crate::failures::Failure::invalid_harness("readiness public quorum probe unavailable"));
         }
         let after =
-            super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
+            super::super::super::readiness::current::read(&self.context.authorization.root, &self.context.health_path)?;
         if before.source_binding_ref != after.source_binding_ref
             || before.startup_ref != after.startup_ref
             || before.health_ref != after.health_ref
@@ -72,17 +77,17 @@ impl super::runtime::Host {
             return Err(crate::failures::Failure::invalid_harness("node state changed during readiness probe"));
         }
         self.context.authorization.grant.verify_current(&self.context.authorization.root)?;
-        super::control::check_bootstrap(&self.context.authorization)?;
-        let bootstrap_ref = super::control::bootstrap_ref(&self.context.authorization.root)?;
+        super::super::control::check_bootstrap(&self.context.authorization)?;
+        let bootstrap_ref = super::super::control::bootstrap_ref(&self.context.authorization.root)?;
         let state = self.replica.state();
-        let signed = super::super::authority::sign_probe(
-            &super::super::authority::load_probe_key(
+        let signed = super::super::super::authority::sign_probe(
+            &super::super::super::authority::load_probe_key(
                 &self.context.authorization.root,
                 &self.context.authorization.grant,
             )?,
             &self.context.authorization.grant,
             challenge,
-            super::super::authority::ProbeState {
+            super::super::super::authority::ProbeState {
                 grant_ref: self.context.authorization.grant.grant_ref().into(),
                 generation: state.profile.service_generation,
                 group_ref: state.profile.group_binding_ref.clone(),
@@ -104,12 +109,12 @@ impl super::runtime::Host {
 /// on the signed readiness probe. A challenged probe carries none of them.
 // r[impl molten.consensus.reliability_probe_leader]
 // r[impl molten.consensus.reliability_probe_rebuild]
-pub(super) fn advised(
-    mut response: super::super::protocol::Response,
-    request: &super::super::protocol::Request,
+pub(in super::super) fn advised(
+    mut response: super::super::super::protocol::Response,
+    request: &super::super::super::protocol::Request,
     state: &crate::fabric_consistency::raft::ReplicaState,
-    rebuild: Option<super::super::protocol::RebuildStatus>,
-) -> super::super::protocol::Response {
+    rebuild: Option<super::super::super::protocol::RebuildStatus>,
+) -> super::super::super::protocol::Response {
     if request.probe.is_none() {
         response.fence_term = Some(state.current_term);
         response.leader_id = state.leader_id.clone();
@@ -123,8 +128,8 @@ pub(super) fn advised(
 const REBUILDING: &str = "rebuilding";
 
 /// Whether `replica` is rebuilding lost Raft state now; `None` when its health cannot be read.
-pub(super) fn is_rebuilding(
-    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::launch::Ports>,
+pub(in super::super) fn is_rebuilding(
+    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::super::launch::Ports>,
 ) -> Option<bool> {
     replica.aggregate_health_evidence().ok().map(|health| health.status == REBUILDING)
 }
@@ -134,13 +139,13 @@ pub(super) fn is_rebuilding(
 /// probe still reads `rebuilt`; none for a process that never rebuilt. An unreadable health keeps
 /// the previous status.
 // r[impl molten.consensus.reliability_probe_rebuild]
-pub(super) const fn advance(
-    previous: Option<super::super::protocol::RebuildStatus>,
+pub(in super::super) const fn advance(
+    previous: Option<super::super::super::protocol::RebuildStatus>,
     is_rebuilding: Option<bool>,
-) -> Option<super::super::protocol::RebuildStatus> {
+) -> Option<super::super::super::protocol::RebuildStatus> {
     match (is_rebuilding, previous) {
-        (Some(true), _) => Some(super::super::protocol::RebuildStatus::Rebuilding),
-        (Some(false), Some(_)) => Some(super::super::protocol::RebuildStatus::Rebuilt),
+        (Some(true), _) => Some(super::super::super::protocol::RebuildStatus::Rebuilding),
+        (Some(false), Some(_)) => Some(super::super::super::protocol::RebuildStatus::Rebuilt),
         (Some(false), None) => None,
         (None, previous) => previous,
     }

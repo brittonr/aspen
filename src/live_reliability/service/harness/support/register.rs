@@ -1,43 +1,45 @@
 //! The registry consensus group and the register workload every cohort node serves.
 
-pub(super) fn group() -> super::super::consensus::Group {
-    super::super::consensus::Group {
+pub(in super::super) fn group() -> super::super::super::consensus::Group {
+    super::super::super::consensus::Group {
         group_id: "registry-group".into(),
         extension_id: "registry-extension".into(),
         service_id: "registry-service".into(),
         service_generation: 1,
-        application_manifest_ref: super::cohort::reference("application-manifest"),
+        application_manifest_ref: super::super::cohort::reference("application-manifest"),
         engine_algorithm_profile: crate::fabric_consistency::raft::LIVE_RAFT_ALGORITHM_PROFILE.into(),
         engine_implementation_profile: crate::fabric_consistency::raft::LIVE_RAFT_IMPLEMENTATION_PROFILE.into(),
-        membership_ref: super::cohort::reference("membership"),
+        membership_ref: super::super::cohort::reference("membership"),
         config_epoch: 1,
-        placement_ref: super::cohort::reference("placement"),
-        fencing_ref: super::cohort::reference("fencing"),
+        placement_ref: super::super::cohort::reference("placement"),
+        fencing_ref: super::super::cohort::reference("fencing"),
         fencing_epoch: 1,
-        resource_profile_ref: super::cohort::reference("resources"),
-        policy_refs: vec![super::cohort::reference("consistency-policy")],
+        resource_profile_ref: super::super::cohort::reference("resources"),
+        policy_refs: vec![super::super::cohort::reference("consistency-policy")],
         non_claims: vec!["live-startup-does-not-prove-production-consensus".into()],
         max_command_bytes: 65_536,
         max_in_flight_operations: 32,
     }
 }
 
-pub(super) fn workload(sockets: &[super::ports::Sockets]) -> crate::live_reliability::profile::Register {
+pub(in super::super) fn workload(
+    sockets: &[super::super::ports::Sockets],
+) -> crate::live_reliability::profile::Register {
     crate::live_reliability::profile::Register {
         schema: "molten.live-register-profile.v1".into(),
         group: "registry-group".into(),
         service: "registry-service".into(),
-        keys: vec![super::cohort::OBJECT_KEY.into()],
+        keys: vec![super::super::cohort::OBJECT_KEY.into()],
         initial_value: None,
-        values: super::cohort::VALUES.to_vec(),
-        generator_ref: super::cohort::reference("generator"),
-        adapter_ref: super::cohort::reference("adapter"),
-        model_ref: super::cohort::reference("model"),
-        outcome_ref: super::cohort::reference("outcome"),
+        values: super::super::cohort::VALUES.to_vec(),
+        generator_ref: super::super::cohort::reference("generator"),
+        adapter_ref: super::super::cohort::reference("adapter"),
+        model_ref: super::super::cohort::reference("model"),
+        outcome_ref: super::super::cohort::reference("outcome"),
         seed: 1,
         read_weight: 1,
         write_weight: 1,
-        clients: vec![super::cohort::CLIENT_PROCESS.into()],
+        clients: vec![super::super::cohort::CLIENT_PROCESS.into()],
         endpoints: sockets.iter().map(|sockets| sockets.endpoint.to_string()).collect(),
         concurrency: 1,
         operations: 16,

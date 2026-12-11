@@ -10,7 +10,7 @@ type Purpose = molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose;
 type Choice = molten_fastpath_core::acceleration::helm::RouteChoice;
 type Reason = molten_fastpath_core::acceleration::helm::RouteReason;
 type Kind = molten_fastpath_core::acceleration::helm::TelemetryKind;
-pub(super) type Missing = molten_fastpath_core::acceleration::helm::course::MissingTelemetryPolicy;
+pub(in super::super) type Missing = molten_fastpath_core::acceleration::helm::course::MissingTelemetryPolicy;
 type Router = crate::fabric_consistency::fastpath::shell::HelmRouter;
 type Path = crate::fabric_consistency::fastpath::shell::PathObservation;
 
@@ -86,14 +86,14 @@ fn profile(on_missing: Missing) -> molten_fastpath_core::acceleration::helm::cou
     }
 }
 
-pub(super) fn router(on_missing: Missing) -> Router {
+pub(in super::super) fn router(on_missing: Missing) -> Router {
     let window = molten_fastpath_core::acceleration::helm::gauge::TelemetryWindow::new(CAPACITY, topology(), 0)
         .expect("positive capacity");
     Router::new(profile(on_missing), window)
 }
 
 fn telemetry() -> Telemetry {
-    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::rig::scripted_clock);
+    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::super::rig::scripted_clock);
     Telemetry::new(clock, MILLI).expect("telemetry")
 }
 
@@ -134,9 +134,9 @@ fn feed(router: &mut Router, telemetry: &mut Telemetry, inflight: u32, measured:
 fn measure_base(router: &mut Router, telemetry: &mut Telemetry, latency: std::time::Duration) {
     for sequence in 0..MIN_SAMPLES {
         let request_ref = format!("base-{sequence}");
-        super::rig::advance(MILLI);
+        super::super::rig::advance(MILLI);
         telemetry.submitted(&request_ref);
-        super::rig::advance(latency);
+        super::super::rig::advance(latency);
         let measured = telemetry.committed_original(&request_ref).expect("measured base commit");
         feed(router, telemetry, 0, &[measured]);
     }
@@ -147,7 +147,7 @@ fn measure_base(router: &mut Router, telemetry: &mut Telemetry, latency: std::ti
 fn the_time_port_measures_fast_and_base_latency_into_the_window() {
     let mut telemetry = telemetry();
     telemetry.submitted("op-1");
-    super::rig::advance(5 * MILLI);
+    super::super::rig::advance(5 * MILLI);
     let fast_seen = telemetry.observe_path(&path("op-1", fast(Outcome::Committed)));
     assert_eq!(
         fast_seen,
@@ -157,7 +157,7 @@ fn the_time_port_measures_fast_and_base_latency_into_the_window() {
             purpose: Purpose::Routed,
         })
     );
-    super::rig::advance(3 * MILLI);
+    super::super::rig::advance(3 * MILLI);
     let original = crate::fabric_consistency::fastpath::shell::PathOutcome::Original;
     let base_seen = telemetry.observe_path(&path("op-1", original));
     assert_eq!(base_seen, Some(Observation::BaseLatency { latency_ticks: 8_000 }));
@@ -177,7 +177,7 @@ fn conflicts_and_fallbacks_count_and_unknown_submissions_go_unmeasured() {
     let mut telemetry = telemetry();
     for (request_ref, outcome) in [("conflict", Outcome::Conflict), ("fallback", Outcome::Fallback)] {
         telemetry.submitted(request_ref);
-        super::rig::advance(MILLI);
+        super::super::rig::advance(MILLI);
         let seen = telemetry.observe_path(&path(request_ref, fast(outcome)));
         assert!(matches!(seen, Some(Observation::FastAttempt { outcome: observed, .. }) if observed == outcome));
     }
@@ -199,7 +199,7 @@ fn latency_rings_and_pending_submissions_stay_bounded() {
     for sequence in 0..latency_bound + 8 {
         let request_ref = format!("op-{sequence}");
         telemetry.submitted(&request_ref);
-        super::rig::advance(MILLI);
+        super::super::rig::advance(MILLI);
         let _measured = telemetry.committed_original(&request_ref);
     }
     assert_eq!(telemetry.base_samples(), latency_bound);
@@ -214,7 +214,7 @@ fn latency_rings_and_pending_submissions_stay_bounded() {
 // r[verify molten.consensus.fast_path_acceleration.adaptive_policy]
 #[test]
 fn health_and_resources_are_sampled_at_most_once_per_interval() {
-    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::rig::scripted_clock);
+    let clock = crate::fabric_consistency::fastpath::shell::FastPathClock::new(super::super::rig::scripted_clock);
     assert!(Telemetry::new(clock, std::time::Duration::ZERO).is_err(), "a zero interval is refused");
     assert!(Telemetry::new(clock, std::time::Duration::from_nanos(999)).is_err(), "under one tick is refused");
     let mut telemetry = telemetry();
@@ -226,7 +226,7 @@ fn health_and_resources_are_sampled_at_most_once_per_interval() {
         },
     ]);
     assert!(telemetry.sample(true, 2, INFLIGHT_BOUND).is_empty(), "not due within the interval");
-    super::rig::advance(MILLI);
+    super::super::rig::advance(MILLI);
     assert_eq!(telemetry.sample(false, 0, 0).len(), 2, "due again after one interval");
 }
 
@@ -252,9 +252,9 @@ fn measured_telemetry_admits_a_probe_until_it_goes_stale() {
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     let probe = route(&mut router);
     assert_eq!((probe.choice, probe.reason), (Choice::FastAttempt, Reason::Probe));
-    super::rig::advance(std::time::Duration::from_micros(SPAN_MICROS));
+    super::super::rig::advance(std::time::Duration::from_micros(SPAN_MICROS));
     for _ in 0..MIN_SAMPLES {
-        super::rig::advance(MILLI);
+        super::super::rig::advance(MILLI);
         feed(&mut router, &mut telemetry, 0, &[]);
     }
     let stale = route(&mut router);
@@ -280,14 +280,14 @@ fn saturation_routes_original_only_and_then_backs_off() {
     let saturated_at = telemetry.tick();
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     assert_eq!(route(&mut router).choice, Choice::OriginalOnly, "saturated within the resource window");
-    super::rig::advance(std::time::Duration::from_micros(SPAN_MICROS));
+    super::super::rig::advance(std::time::Duration::from_micros(SPAN_MICROS));
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     let backing_off = route(&mut router);
     assert_eq!(backing_off.choice, Choice::OriginalOnly);
     assert_eq!(backing_off.reason, Reason::BackingOff {
         until_tick: saturated_at + BACKOFF_MICROS,
     });
-    super::rig::advance(std::time::Duration::from_micros(BACKOFF_MICROS));
+    super::super::rig::advance(std::time::Duration::from_micros(BACKOFF_MICROS));
     measure_base(&mut router, &mut telemetry, 2 * MILLI);
     assert_eq!(route(&mut router).choice, Choice::FastAttempt, "the backoff has passed");
 }

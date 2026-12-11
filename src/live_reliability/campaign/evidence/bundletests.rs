@@ -4,46 +4,49 @@
 
 use molten_coordination_core::roster::PRODUCTION_EVIDENCE_CLASSES;
 
-type Issue = super::bundle::Issue;
-type Files = super::contentfixtures::Files;
-type Site = super::contentfixtures::Site;
+type Issue = super::super::bundle::Issue;
+type Files = super::super::contentfixtures::Files;
+type Site = super::super::contentfixtures::Site;
 
 type Scenario = crate::live_reliability::intake::fixture::Scenario;
 type SummaryEdit = fn(&mut serde_json::Value);
 
 /// Two process-restart runs listed out of canonical order, as a `crash-and-restart` bundle.
-fn fixture_on(site: &Site) -> (super::bundle::Input, Files) {
-    let restart = |run_id: &'static str| (run_id, super::contentfixtures::workload(Scenario::restart(), run_id, site));
-    super::contentfixtures::bundled("crash-and-restart", site, vec![restart("run-b"), restart("run-a")])
+fn fixture_on(site: &Site) -> (super::super::bundle::Input, Files) {
+    let restart =
+        |run_id: &'static str| (run_id, super::super::contentfixtures::workload(Scenario::restart(), run_id, site));
+    super::super::contentfixtures::bundled("crash-and-restart", site, vec![restart("run-b"), restart("run-a")])
 }
 
-fn fixture() -> (super::bundle::Input, Files) {
+fn fixture() -> (super::super::bundle::Input, Files) {
     fixture_on(&Site::fixture())
 }
 
-fn locator(role: &str, path: &str) -> super::bundle::Locator {
-    super::bundle::Locator {
+fn locator(role: &str, path: &str) -> super::super::bundle::Locator {
+    super::super::bundle::Locator {
         role: role.into(),
         path: path.into(),
     }
 }
 
-fn assemble(input: &super::bundle::Input, files: &Files) -> Result<super::bundle::Assembled, Issue> {
-    super::contentfixtures::assemble(input, files)
+fn assemble(input: &super::super::bundle::Input, files: &Files) -> Result<super::super::bundle::Assembled, Issue> {
+    super::super::contentfixtures::assemble(input, files)
 }
 
-fn verify(bundle: &super::bundle::Digested, files: &Files) -> Result<String, Issue> {
-    let declaration = super::contentselections::declaration(&bundle.environment);
-    super::bundle::verify(bundle, &declaration, &mut |path: &str| files.get(path).cloned().ok_or(Issue::Read))
+fn verify(bundle: &super::super::bundle::Digested, files: &Files) -> Result<String, Issue> {
+    let declaration = super::super::contentselections::declaration(&bundle.environment);
+    super::super::bundle::verify(bundle, &declaration, &mut |path: &str| files.get(path).cloned().ok_or(Issue::Read))
 }
 
-fn outcome(edit: impl FnOnce(&mut super::bundle::Input, &mut Files)) -> Result<super::bundle::Assembled, Issue> {
+fn outcome(
+    edit: impl FnOnce(&mut super::super::bundle::Input, &mut Files),
+) -> Result<super::super::bundle::Assembled, Issue> {
     let (mut input, mut files) = fixture();
     edit(&mut input, &mut files);
     assemble(&input, &files)
 }
 
-fn denied(edit: impl FnOnce(&mut super::bundle::Input, &mut Files)) -> Issue {
+fn denied(edit: impl FnOnce(&mut super::super::bundle::Input, &mut Files)) -> Issue {
     outcome(edit).expect_err("bundle refused")
 }
 
@@ -53,7 +56,7 @@ fn assembled_bundle_is_sorted_digested_and_bound_to_canonical_preserves() {
     let (input, files) = fixture();
     let assembled = assemble(&input, &files).expect("admitted bundle");
     let bundle = &assembled.bundle;
-    assert_eq!(bundle.schema, super::bundle::SCHEMA);
+    assert_eq!(bundle.schema, super::super::bundle::SCHEMA);
     let runs: Vec<&str> = bundle.entries.iter().map(|entry| entry.run_id.as_str()).collect();
     assert_eq!(runs, ["run-a", "run-b"]);
     let keys: Vec<(&str, &str)> = bundle.entries[0]
@@ -85,10 +88,10 @@ fn assembled_bundle_is_sorted_digested_and_bound_to_canonical_preserves() {
 fn input_schema_and_unknown_fields_are_refused() {
     let (input, _) = fixture();
     let mut value = serde_json::to_value(&input).expect("input json");
-    assert_eq!(serde_json::from_value::<super::bundle::Input>(value.clone()).ok(), Some(input.clone()));
+    assert_eq!(serde_json::from_value::<super::super::bundle::Input>(value.clone()).ok(), Some(input.clone()));
     value["production_admission"] = "admitted".into();
-    assert!(serde_json::from_value::<super::bundle::Input>(value).is_err());
-    assert_eq!(denied(|input, _| input.schema = super::bundle::SCHEMA.into()), Issue::Schema);
+    assert!(serde_json::from_value::<super::super::bundle::Input>(value).is_err());
+    assert_eq!(denied(|input, _| input.schema = super::super::bundle::SCHEMA.into()), Issue::Schema);
 }
 
 #[test]
@@ -109,7 +112,11 @@ fn environment_is_a_bounded_stable_non_reserved_id() {
         environment: environment.into(),
         binding: binding.clone(),
     };
-    for environment in ["a", super::contentfixtures::ENVIRONMENT, "e".repeat(128).as_str()] {
+    for environment in [
+        "a",
+        super::super::contentfixtures::ENVIRONMENT,
+        "e".repeat(128).as_str(),
+    ] {
         let (input, files) = fixture_on(&site(environment));
         assert!(assemble(&input, &files).is_ok(), "{environment}");
     }
@@ -123,7 +130,7 @@ fn environment_is_a_bounded_stable_non_reserved_id() {
 
 #[test]
 fn revision_and_binding_ref_are_exact_digests() {
-    let rev = super::contentfixtures::REV;
+    let rev = super::super::contentfixtures::REV;
     let (upper, letter) = (rev.to_uppercase(), format!("{}g", &rev[1..]));
     for revision in [&rev[1..], upper.as_str(), letter.as_str()] {
         assert_eq!(denied(|input, _| input.aspen_rev = revision.into()), Issue::AspenRev);
@@ -140,7 +147,7 @@ fn planted(run: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Issue {
     denied(|_, files| {
         let bytes = files[&path].clone();
         files.insert("run-a/summary.json".into(), bytes);
-        super::contentfixtures::edit(files, "run-a/summary.json", edit);
+        super::super::contentfixtures::edit(files, "run-a/summary.json", edit);
     })
 }
 
@@ -159,7 +166,7 @@ fn run_summaries_must_be_real_denied_and_match_the_bundle() {
     assert_eq!(planted("run-b", |_| {}), Issue::SummaryRun);
     let incomplete = |value: &mut serde_json::Value| drop(value.as_object_mut().map(|object| object.remove("mode")));
     assert_eq!(planted("run-a", incomplete), Issue::Summary);
-    let foreign = |input: &mut super::bundle::Input, files: &mut Files| {
+    let foreign = |input: &mut super::super::bundle::Input, files: &mut Files| {
         let note = serde_json::json!({"schema":"molten.other-report.v1","run_id":"run-x","mode":"dry-run"});
         files.insert("run-a/notes.json".into(), serde_json::to_vec(&note).expect("note"));
         input.entries[1].artifacts.push(locator("notes", "run-a/notes.json"));
@@ -173,12 +180,12 @@ fn run_summaries_must_be_real_denied_and_match_the_bundle() {
 fn verify_recomputes_digests_requires_canonical_order_and_rejudges() {
     let (input, mut files) = fixture();
     let bundle = assemble(&input, &files).expect("admitted bundle").bundle;
-    let changed = |edit: fn(&mut super::bundle::Digested)| {
+    let changed = |edit: fn(&mut super::super::bundle::Digested)| {
         let mut copy = bundle.clone();
         edit(&mut copy);
         copy
     };
-    let wrong_schema = changed(|copy| copy.schema = super::bundle::INPUT_SCHEMA.into());
+    let wrong_schema = changed(|copy| copy.schema = super::super::bundle::INPUT_SCHEMA.into());
     assert_eq!(verify(&wrong_schema, &files), Err(Issue::Schema));
     assert_eq!(verify(&changed(|copy| copy.entries.reverse()), &files), Err(Issue::Order));
     assert_eq!(verify(&changed(|copy| copy.entries[0].artifacts.reverse()), &files), Err(Issue::Order));
@@ -188,7 +195,7 @@ fn verify_recomputes_digests_requires_canonical_order_and_rejudges() {
     assert_eq!(verify(&changed(|copy| copy.class = "uptime".into()), &files), Err(Issue::Class));
     assert_eq!(verify(&changed(|copy| copy.class = "durable-recovery".into()), &files), Err(Issue::RunKind));
     let summary = files["run-a/summary.json"].clone();
-    super::contentfixtures::edit(&mut files, "run-a/summary.json", |value| value["mode"] = "dry-run".into());
+    super::super::contentfixtures::edit(&mut files, "run-a/summary.json", |value| value["mode"] = "dry-run".into());
     assert_eq!(verify(&bundle, &files), Err(Issue::SummaryMode));
     files.insert("run-a/summary.json".into(), summary);
     // A tampered artifact, still well-formed content, is refused by its digest.
@@ -222,5 +229,4 @@ fn issue_names_are_stable_and_distinct() {
     assert_eq!(Issue::RequestSignature.to_string(), "run-request-signature");
 }
 
-#[path = "bundlelimittests.rs"]
 mod limits;

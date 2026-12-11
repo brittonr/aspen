@@ -26,8 +26,8 @@ impl AckParts {
     fn into_ack(
         self,
         value: &preserves::IOValue,
-    ) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
-        Ok(super::artifacts::ControlLiveWorkflowBundleAck {
+    ) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleAck> {
+        Ok(super::super::artifacts::ControlLiveWorkflowBundleAck {
             ack_ref: crate::codec::canonical_hash(value)?,
             ack_value: value.clone(),
             apply_receipt_ref: self.apply_receipt_ref,
@@ -54,39 +54,43 @@ impl AckParts {
 }
 
 fn validate_ack_members(parts: &AckParts) -> crate::failures::Result<()> {
-    let apply = super::receipts::parse_control_live_workflow_bundle_apply_receipt(&parts.apply_receipt_value)?;
+    let apply = super::super::receipts::parse_control_live_workflow_bundle_apply_receipt(&parts.apply_receipt_value)?;
     let reconcile =
-        super::receipts::parse_control_live_workflow_bundle_reconcile_receipt(&parts.reconcile_receipt_value)?;
+        super::super::receipts::parse_control_live_workflow_bundle_reconcile_receipt(&parts.reconcile_receipt_value)?;
     if let Some(value) = parts.send_receipt_value.as_ref() {
-        super::receipts::parse_control_live_send_receipt(value)?;
+        super::super::receipts::parse_control_live_send_receipt(value)?;
     }
     if let Some(value) = parts.ingress_receipt_value.as_ref() {
-        super::receipts::parse_control_ingress_receipt(value)?;
+        super::super::receipts::parse_control_ingress_receipt(value)?;
     }
     if let Some(value) = parts.queue_receipt_value.as_ref() {
-        super::receipts::parse_control_queue_receipt(value)?;
+        super::super::receipts::parse_control_queue_receipt(value)?;
     }
     if let Some(value) = parts.control_receipt_value.as_ref() {
         crate::kernel::parse_control_receipt(value)?;
     }
-    super::guards::validate_member_ref(&apply.receipt_ref, &parts.apply_receipt_ref, "ack apply receipt")?;
-    super::guards::validate_member_ref(&reconcile.receipt_ref, &parts.reconcile_receipt_ref, "ack reconcile receipt")?;
-    super::guards::validate_optional_member_ref(
+    super::super::guards::validate_member_ref(&apply.receipt_ref, &parts.apply_receipt_ref, "ack apply receipt")?;
+    super::super::guards::validate_member_ref(
+        &reconcile.receipt_ref,
+        &parts.reconcile_receipt_ref,
+        "ack reconcile receipt",
+    )?;
+    super::super::guards::validate_optional_member_ref(
         parts.send_receipt_value.as_ref(),
         parts.send_receipt_ref.as_deref(),
         "ack send receipt",
     )?;
-    super::guards::validate_optional_member_ref(
+    super::super::guards::validate_optional_member_ref(
         parts.ingress_receipt_value.as_ref(),
         parts.ingress_receipt_ref.as_deref(),
         "ack ingress receipt",
     )?;
-    super::guards::validate_optional_member_ref(
+    super::super::guards::validate_optional_member_ref(
         parts.queue_receipt_value.as_ref(),
         parts.queue_receipt_ref.as_deref(),
         "ack queue receipt",
     )?;
-    super::guards::validate_optional_member_ref(
+    super::super::guards::validate_optional_member_ref(
         parts.control_receipt_value.as_ref(),
         parts.control_receipt_ref.as_deref(),
         "ack control receipt",
@@ -96,7 +100,7 @@ fn validate_ack_members(parts: &AckParts) -> crate::failures::Result<()> {
 
 fn validate_ack_reconcile(
     parts: &AckParts,
-    reconcile: &super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
+    reconcile: &super::super::artifacts::ControlLiveWorkflowBundleReconcileReceipt,
 ) -> crate::failures::Result<()> {
     if reconcile.apply_receipt_ref != parts.apply_receipt_ref {
         return Err(crate::failures::Failure::invalid_harness(
@@ -158,40 +162,40 @@ fn validate_ack_reconcile(
 
 pub fn parse_control_live_workflow_bundle_ack(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::artifacts::ControlLiveWorkflowBundleAck> {
+) -> crate::failures::Result<super::super::artifacts::ControlLiveWorkflowBundleAck> {
     let fields =
         value.collect_simple_record("node-control-live-workflow-bundle-ack-v1", Some(22)).ok_or_else(|| {
             crate::failures::Failure::invalid_harness("expected <node-control-live-workflow-bundle-ack-v1 ...>")
         })?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_WORKFLOW_BUNDLE_ACK_SCHEMA,
         "node control live workflow bundle ack",
     )?;
-    let receiver_decision = super::fields::record_string(&fields[17], "receiver-decision")?;
-    super::guards::validate_decision(&receiver_decision)?;
-    let _checks = super::fields::record_sequence_len(&fields[20], "checks")?;
-    let _member_refs = super::fields::record_sequence_len(&fields[21], "member-refs")?;
+    let receiver_decision = super::super::fields::record_string(&fields[17], "receiver-decision")?;
+    super::super::guards::validate_decision(&receiver_decision)?;
+    let _checks = super::super::fields::record_sequence_len(&fields[20], "checks")?;
+    let _member_refs = super::super::fields::record_sequence_len(&fields[21], "member-refs")?;
     let parts = AckParts {
-        apply_receipt_value: super::fields::record_value(&fields[1], "apply-receipt")?,
-        send_receipt_value: super::fields::record_optional_value(&fields[2], "send-receipt")?,
-        ingress_receipt_value: super::fields::record_optional_value(&fields[3], "ingress-receipt")?,
-        queue_receipt_value: super::fields::record_optional_value(&fields[4], "queue-receipt")?,
-        control_receipt_value: super::fields::record_optional_value(&fields[5], "control-receipt")?,
-        reconcile_receipt_value: super::fields::record_value(&fields[6], "reconcile-receipt")?,
-        apply_receipt_ref: super::fields::record_ref_string(&fields[7], "apply-ref")?,
-        send_receipt_ref: super::fields::record_optional_ref_string(&fields[8], "send-ref")?,
-        ingress_receipt_ref: super::fields::record_optional_ref_string(&fields[9], "ingress-ref")?,
-        queue_receipt_ref: super::fields::record_optional_ref_string(&fields[10], "queue-ref")?,
-        control_receipt_ref: super::fields::record_optional_ref_string(&fields[11], "control-ref")?,
-        reconcile_receipt_ref: super::fields::record_ref_string(&fields[12], "reconcile-ref")?,
-        bundle_ref: super::fields::record_ref_string(&fields[13], "bundle")?,
-        envelope_ref: super::fields::record_optional_ref_string(&fields[14], "envelope")?,
-        operation_ref: super::fields::record_optional_ref_string(&fields[15], "operation")?,
-        request_ref: super::fields::record_optional_ref_string(&fields[16], "request")?,
+        apply_receipt_value: super::super::fields::record_value(&fields[1], "apply-receipt")?,
+        send_receipt_value: super::super::fields::record_optional_value(&fields[2], "send-receipt")?,
+        ingress_receipt_value: super::super::fields::record_optional_value(&fields[3], "ingress-receipt")?,
+        queue_receipt_value: super::super::fields::record_optional_value(&fields[4], "queue-receipt")?,
+        control_receipt_value: super::super::fields::record_optional_value(&fields[5], "control-receipt")?,
+        reconcile_receipt_value: super::super::fields::record_value(&fields[6], "reconcile-receipt")?,
+        apply_receipt_ref: super::super::fields::record_ref_string(&fields[7], "apply-ref")?,
+        send_receipt_ref: super::super::fields::record_optional_ref_string(&fields[8], "send-ref")?,
+        ingress_receipt_ref: super::super::fields::record_optional_ref_string(&fields[9], "ingress-ref")?,
+        queue_receipt_ref: super::super::fields::record_optional_ref_string(&fields[10], "queue-ref")?,
+        control_receipt_ref: super::super::fields::record_optional_ref_string(&fields[11], "control-ref")?,
+        reconcile_receipt_ref: super::super::fields::record_ref_string(&fields[12], "reconcile-ref")?,
+        bundle_ref: super::super::fields::record_ref_string(&fields[13], "bundle")?,
+        envelope_ref: super::super::fields::record_optional_ref_string(&fields[14], "envelope")?,
+        operation_ref: super::super::fields::record_optional_ref_string(&fields[15], "operation")?,
+        request_ref: super::super::fields::record_optional_ref_string(&fields[16], "request")?,
         receiver_decision,
-        receiver_diagnostics: super::fields::record_strings(&fields[18], "receiver-diagnostics")?,
-        diagnostics: super::fields::record_strings(&fields[19], "diagnostics")?,
+        receiver_diagnostics: super::super::fields::record_strings(&fields[18], "receiver-diagnostics")?,
+        diagnostics: super::super::fields::record_strings(&fields[19], "diagnostics")?,
     };
     validate_ack_members(&parts)?;
     parts.into_ack(value)

@@ -7,34 +7,37 @@ pub struct JobInstall {
     pub job_ref: String,
     pub artifact_ref: String,
     pub decision: String,
-    pub receipt_value: super::IoValue,
-    pub artifact_receipt_value: super::IoValue,
+    pub receipt_value: super::super::IoValue,
+    pub artifact_receipt_value: super::super::IoValue,
 }
 
 /// `refs`, or a single local placeholder ref of `kind` for the job when there are none.
 fn refs_or_placeholder(refs: &[String], kind: &str, job_ref: &str) -> Vec<String> {
     if refs.is_empty() {
-        return vec![super::fields::local_ref(kind, job_ref)];
+        return vec![super::super::fields::local_ref(kind, job_ref)];
     }
     refs.to_vec()
 }
 
-fn artifact_input(dag: &super::JobDag, stage_deps: &[String]) -> crate::objects::ArtifactInstallInput {
+fn artifact_input(dag: &super::super::JobDag, stage_deps: &[String]) -> crate::objects::ArtifactInstallInput {
     crate::objects::ArtifactInstallInput {
         kind: JOB_ARTIFACT_KIND.to_string(),
         payload: dag.value.clone(),
         schema_refs: dag.schema_refs.clone(),
-        dependency_refs: super::fields::sorted_unique(stage_deps),
+        dependency_refs: super::super::fields::sorted_unique(stage_deps),
         effect_manifest_ref: None,
         policy_refs: refs_or_placeholder(&dag.policy_refs, "job-install-policy", &dag.job_ref),
         evidence_refs: refs_or_placeholder(&dag.evidence_refs, "job-install-evidence", &dag.job_ref),
-        installer_ref: super::fields::local_ref("job-installer", &dag.job_ref),
-        capability_refs: vec![super::fields::local_ref("job-install-capability", &dag.job_ref)],
+        installer_ref: super::super::fields::local_ref("job-installer", &dag.job_ref),
+        capability_refs: vec![super::super::fields::local_ref("job-install-capability", &dag.job_ref)],
     }
 }
 
-pub fn install_job_dag(registry_root: &super::FilePath, value: &super::IoValue) -> super::Result<JobInstall> {
-    let dag = super::parse_job_dag_value(value)?;
+pub fn install_job_dag(
+    registry_root: &super::super::FilePath,
+    value: &super::super::IoValue,
+) -> super::super::Result<JobInstall> {
+    let dag = super::super::parse_job_dag_value(value)?;
     let stage_deps = dag.nodes.iter().filter_map(|node| node.stage_artifact_ref.clone()).collect::<Vec<_>>();
     let install = crate::objects::install_artifact(registry_root, &artifact_input(&dag, &stage_deps))?;
     let artifact_receipt_ref = crate::codec::canonical_hash(&install.receipt_value)?;
@@ -44,7 +47,7 @@ pub fn install_job_dag(registry_root: &super::FilePath, value: &super::IoValue) 
         .iter()
         .map(|reference| format!("missing stage dependency {reference}"))
         .collect::<Vec<_>>();
-    let receipt_value = super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
+    let receipt_value = super::super::outcomes::job_receipt_value(molten_job_dag_core::outcomes::JobReceiptInput {
         operation: "install",
         decision: &install.decision,
         job_ref: Some(&dag.job_ref),
@@ -60,7 +63,7 @@ pub fn install_job_dag(registry_root: &super::FilePath, value: &super::IoValue) 
         checks: &[
             ("canonical-dag", "pass"),
             ("no-mobile-closures", "pass"),
-            ("artifact-registry-install", super::fields::status(install.decision == "pass")),
+            ("artifact-registry-install", super::super::fields::status(install.decision == "pass")),
         ],
     })?;
     Ok(JobInstall {

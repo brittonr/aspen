@@ -48,32 +48,33 @@ pub struct Transcript {
     pub run_id: String,
     pub member: String,
     pub steps: Vec<Step>,
-    pub after: super::verify::Cohort,
+    pub after: super::super::verify::Cohort,
 }
 
 // r[impl molten.testing.live_cohort_campaign]
-pub fn run(session: &super::effects::Session<'_>) -> Result<Transcript, super::Denial> {
+pub fn run(session: &super::super::effects::Session<'_>) -> Result<Transcript, super::super::Denial> {
     let admitted = session.admitted;
-    let super::config::Scenario::StaleEpochReplay { member } = &admitted.config.scenario else {
-        return Err(super::Denial::new("scenario-is-not-a-replay"));
+    let super::super::config::Scenario::StaleEpochReplay { member } = &admitted.config.scenario else {
+        return Err(super::super::Denial::new("scenario-is-not-a-replay"));
     };
-    super::verify::preflight(session)?;
-    let host = admitted.host(member).ok_or_else(|| super::Denial::new("replay-member"))?;
-    let survivors: Vec<&super::config::Host> = admitted.config.hosts.iter().filter(|h| h.node != *member).collect();
+    super::super::verify::preflight(session)?;
+    let host = admitted.host(member).ok_or_else(|| super::super::Denial::new("replay-member"))?;
+    let survivors: Vec<&super::super::config::Host> =
+        admitted.config.hosts.iter().filter(|h| h.node != *member).collect();
     let value = admitted.config.profile.values[0];
     let mut steps = Vec::new();
     let (captured, attempts) = committed(session, &host.endpoint, value, Kind::Capture)?;
     steps.extend(attempts);
     steps.push(resend(session, &captured, &host.endpoint, Kind::SameTermReplay));
-    steps.push(remote(session, host, &super::actions::Action::KillStop, Kind::FailoverStop));
+    steps.push(remote(session, host, &super::super::actions::Action::KillStop, Kind::FailoverStop));
     steps.extend(committed(session, &survivors[0].endpoint, value, Kind::FailoverRetry)?.1);
     steps.extend(
         survivors
             .iter()
             .map(|survivor| resend(session, &captured, &survivor.endpoint, Kind::FailoverReplay)),
     );
-    steps.push(remote(session, host, &super::actions::Action::Start, Kind::Restart));
-    super::verify::cohort(session, "replay-restart");
+    steps.push(remote(session, host, &super::super::actions::Action::Start, Kind::Restart));
+    super::super::verify::cohort(session, "replay-restart");
     steps.push(resend(session, &captured, &host.endpoint, Kind::RestartReplay));
     steps.extend(committed(session, &host.endpoint, value, Kind::ResignedRetry)?.1);
     Ok(Transcript {
@@ -81,25 +82,29 @@ pub fn run(session: &super::effects::Session<'_>) -> Result<Transcript, super::D
         run_id: admitted.config.run_id.clone(),
         member: member.clone(),
         steps,
-        after: super::verify::cohort(session, "replay-after"),
+        after: super::super::verify::cohort(session, "replay-after"),
     })
 }
 
 /// Fresh signed writes through `endpoint` until one commits; returns it with every attempt.
 fn committed(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     endpoint: &str,
     value: i64,
     kind: Kind,
-) -> Result<(crate::live_reliability::protocol::Request, Vec<Step>), super::Denial> {
+) -> Result<(crate::live_reliability::protocol::Request, Vec<Step>), super::super::Denial> {
     let mut attempts = Vec::with_capacity(MAX_ATTEMPTS);
     for attempt in 0..MAX_ATTEMPTS {
         let body = serde_json::json!({"id":format!("replay:{kind:?}:{attempt}"),
             "process":session.config().profile.clients[0],"object_key":session.config().profile.keys[0],
             "function":"write","value":{"type":"integer","value":value}});
-        let request =
-            super::workload::unsigned(session, crate::live_reliability::protocol::Phase::Invoke, endpoint, Some(body));
-        let (signed, response) = super::workload::exchange(session, &request, true);
+        let request = super::super::workload::unsigned(
+            session,
+            crate::live_reliability::protocol::Phase::Invoke,
+            endpoint,
+            Some(body),
+        );
+        let (signed, response) = super::super::workload::exchange(session, &request, true);
         let is_ok = response.outcome == crate::live_reliability::protocol::Outcome::Ok;
         attempts.push(step(session, kind, endpoint, signed.clone(), Some(response)));
         if let (true, Some(signed)) = (is_ok, signed) {
@@ -107,12 +112,12 @@ fn committed(
         }
         session.ports.clock.sleep_ms(session.config().timing.probe_interval_ms);
     }
-    Err(super::Denial::new(format!("replay-{kind:?}-never-committed")))
+    Err(super::super::Denial::new(format!("replay-{kind:?}-never-committed")))
 }
 
 /// Sends the captured, already-committed request again to `target`.
 fn resend(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     captured: &crate::live_reliability::protocol::Request,
     target: &str,
     kind: Kind,
@@ -122,9 +127,9 @@ fn resend(
 }
 
 fn remote(
-    session: &super::effects::Session<'_>,
-    host: &super::config::Host,
-    action: &super::actions::Action,
+    session: &super::super::effects::Session<'_>,
+    host: &super::super::config::Host,
+    action: &super::super::actions::Action,
     kind: Kind,
 ) -> Step {
     let output = session.run(host, action);
@@ -134,7 +139,7 @@ fn remote(
 }
 
 fn step(
-    session: &super::effects::Session<'_>,
+    session: &super::super::effects::Session<'_>,
     kind: Kind,
     endpoint: &str,
     request: Option<crate::live_reliability::protocol::Request>,
@@ -150,7 +155,6 @@ fn step(
     }
 }
 
-#[path = "replaycheck.rs"]
 mod check;
 
 pub use check::validate;

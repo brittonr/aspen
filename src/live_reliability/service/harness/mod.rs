@@ -9,35 +9,13 @@
 //! its ports outside the kernel's ephemeral range for its whole life; every wait is bounded by a
 //! deadline.
 
-#[path = "support/client.rs"]
-mod client;
-#[path = "support/cohort.rs"]
-mod cohort;
-#[path = "scenarios/diskloss/mod.rs"]
-mod diskloss;
-#[path = "scenarios/durability.rs"]
-mod durability;
-#[path = "scenarios/failover.rs"]
-mod failover;
-#[path = "scenarios/failstop.rs"]
-mod failstop;
-#[path = "support/hosts.rs"]
-mod hosts;
-#[path = "scenarios/locality.rs"]
-mod locality;
-#[path = "scenarios/majority.rs"]
-mod majority;
-#[path = "support/ports.rs"]
-mod ports;
-#[path = "support/process.rs"]
-mod process;
-#[path = "support/provision.rs"]
-mod provision;
-#[path = "support/register.rs"]
-mod register;
-#[path = "scenarios/rejoin/scenario.rs"]
-mod rejoin;
-#[path = "scenarios/replay.rs"]
-mod replay;
-#[path = "scenarios/survivor.rs"]
-mod survivor;
+mod scenarios;
+mod support;
+
+use self::support::client;
+use self::support::cohort;
+use self::support::hosts;
+use self::support::ports;
+use self::support::process;
+use self::support::provision;
+use self::support::register;

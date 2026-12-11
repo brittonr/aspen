@@ -7,8 +7,8 @@ pub struct Runtime {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Transport {
-    pub profile: super::profiles::TransportProfileDto,
-    pub protocol: super::profiles::ProtocolDescriptorDto,
+    pub profile: super::super::profiles::TransportProfileDto,
+    pub protocol: super::super::profiles::ProtocolDescriptorDto,
     pub key_file: String,
     pub capability_ref: String,
     pub bind_addr: std::net::SocketAddr,
@@ -19,9 +19,9 @@ pub struct Transport {
     pub listener_identity_ref: String,
     pub peer_context_ref: String,
     pub locator_cohort_ref: String,
-    pub disclosure: super::profiles::EndpointDisclosurePolicyDto,
-    pub validity: super::profiles::EndpointValidityCohortDto,
-    pub admission: super::profiles::EndpointAdmissionStateDto,
+    pub disclosure: super::super::profiles::EndpointDisclosurePolicyDto,
+    pub validity: super::super::profiles::EndpointValidityCohortDto,
+    pub admission: super::super::profiles::EndpointAdmissionStateDto,
     pub observed_tick: u64,
     pub local_descriptor_ref: String,
     pub peers: std::collections::BTreeMap<String, Peer>,
@@ -32,7 +32,7 @@ pub struct Transport {
 #[serde(deny_unknown_fields)]
 pub struct Peer {
     pub endpoint: Vec<u8>,
-    pub expected: super::profiles::ExpectedEndpointBindingDto,
+    pub expected: super::super::profiles::ExpectedEndpointBindingDto,
     pub session_ref: String,
     pub request_ref: String,
 }
@@ -40,7 +40,7 @@ pub struct Peer {
 impl Transport {
     pub async fn open(
         &self,
-        authority: &super::access::Authorization,
+        authority: &super::super::access::Authorization,
         protocol_ref: &str,
     ) -> crate::failures::Result<Runtime> {
         authority.require("serve")?;
@@ -150,7 +150,7 @@ impl Transport {
 
     fn capability(
         &self,
-        authority: &super::access::Authorization,
+        authority: &super::super::access::Authorization,
     ) -> crate::failures::Result<crate::fabric_transport::EndpointCapability> {
         let root = authority.root.secrets()?;
         let path = crate::node_state::RelativePath::parse(&self.key_file)?;

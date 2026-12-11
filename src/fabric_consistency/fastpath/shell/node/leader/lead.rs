@@ -12,7 +12,7 @@ type PathKind = molten_fastpath_core::acceleration::tether::PathKind;
 type Outcome = molten_fastpath_core::acceleration::tether::NormalizedOutcome;
 type Delivery = molten_fastpath_core::acceleration::tether::ExtensionDelivery;
 type Acceptance = molten_fastpath_core::acceleration::accept::Acceptance;
-type Message = super::super::FastPathMessage;
+type Message = super::super::super::FastPathMessage;
 type Purpose = molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose;
 
 /// One accepted command between its acceptance and its base `Propose`.
@@ -20,55 +20,58 @@ type Purpose = molten_fastpath_core::acceleration::helm::gauge::AttemptPurpose;
 pub struct QueuedProposal {
     pub position: usize,
     pub request_ref: String,
-    pub operation: super::Operation,
-    pub command: super::Command,
+    pub operation: super::super::Operation,
+    pub command: super::super::Command,
     /// The leader's own durable acknowledgement, when its classifier acknowledged the command.
     pub acknowledgement: Option<Box<Ack>>,
 }
 
-pub(super) struct Attempt {
-    pub(super) collector: Collector,
-    pub(super) acknowledged: usize,
-    pub(super) purpose: Purpose,
+pub(in super::super) struct Attempt {
+    pub(in super::super) collector: Collector,
+    pub(in super::super) acknowledged: usize,
+    pub(in super::super) purpose: Purpose,
 }
 
-pub(super) struct Waiter {
-    pub(super) bound: Canonical,
-    pub(super) original: Submission,
+pub(in super::super) struct Waiter {
+    pub(in super::super) bound: Canonical,
+    pub(in super::super) original: Submission,
     /// Past the tracking bound: proposed to the base engine alone and delivered on its commit.
-    pub(super) is_original_only: bool,
+    pub(in super::super) is_original_only: bool,
 }
 
 /// The leader's state for one term.
-pub(super) struct Leadership {
-    pub(super) term: u64,
-    pub(super) reports: std::collections::BTreeMap<String, molten_fastpath_core::acceleration::recover::RecoveryReport>,
-    pub(super) report_requests: u32,
-    pub(super) recovery: Option<super::recover::Planned>,
-    pub(super) is_resumed: bool,
+pub(in super::super) struct Leadership {
+    pub(in super::super) term: u64,
+    pub(in super::super) reports:
+        std::collections::BTreeMap<String, molten_fastpath_core::acceleration::recover::RecoveryReport>,
+    pub(in super::super) report_requests: u32,
+    pub(in super::super) recovery: Option<super::super::recover::Planned>,
+    pub(in super::super) is_resumed: bool,
     next_position: usize,
     is_order_broken: bool,
-    pub(super) attempts: std::collections::BTreeMap<String, Attempt>,
-    pub(super) waiting: std::collections::BTreeMap<String, Waiter>,
-    pub(super) held: std::collections::VecDeque<(super::Operation, super::Command, u64)>,
+    pub(in super::super) attempts: std::collections::BTreeMap<String, Attempt>,
+    pub(in super::super) waiting: std::collections::BTreeMap<String, Waiter>,
+    pub(in super::super) held: std::collections::VecDeque<(super::super::Operation, super::super::Command, u64)>,
 }
 
 impl Leadership {
-    pub(super) fn is_marker(&self, request_ref: &str) -> bool {
+    pub(in super::super) fn is_marker(&self, request_ref: &str) -> bool {
         self.recovery.as_ref().is_some_and(|planned| planned.marker.request_ref == request_ref)
     }
 
-    pub(super) fn is_order_broken(&self) -> bool {
+    pub(in super::super) fn is_order_broken(&self) -> bool {
         self.is_order_broken
     }
 }
 
-impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPathRouter> super::FastPathNode<D, B, R> {
+impl<D: super::super::AcceptanceDurability, B: super::super::ProposalBuffer, R: super::super::FastPathRouter>
+    super::super::FastPathNode<D, B, R>
+{
     /// Become the term's proposer: pause new-view work and ask every replica for its report.
-    pub(super) fn begin_leadership(&mut self) {
+    pub(in super::super) fn begin_leadership(&mut self) {
         let is_view_change = self.gate.state().base_view < self.term;
         if is_view_change && let Err(issue) = self.gate.begin_view_change(self.term) {
-            self.set_fault(super::NodeFault::Recovery(issue));
+            self.set_fault(super::super::NodeFault::Recovery(issue));
         }
         let mut reports = std::collections::BTreeMap::new();
         if let Some(report) = self.report.clone().filter(|report| report.base_view == self.term) {
@@ -91,13 +94,13 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
 
     /// Leadership ended: every unresolved submission is uncertain, since the base engine may still
     /// commit it under the next leader.
-    pub(super) fn close_leadership(&mut self) {
+    pub(in super::super) fn close_leadership(&mut self) {
         let Some(lead) = self.lead.take() else {
             return;
         };
         let waiting = lead.waiting.into_values().map(|waiter| waiter.bound.identity);
         let held = lead.held.into_iter().map(|(operation, _, _)| operation);
-        let unresolved: Vec<super::Operation> = waiting
+        let unresolved: Vec<super::super::Operation> = waiting
             .chain(held)
             .filter(|operation| self.delivered.applied_session_operation(operation).is_none())
             .collect();
@@ -106,19 +109,19 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         }
     }
 
-    pub(super) fn refuse(&mut self, operation: super::Operation, outcome: Outcome) {
-        self.effects.push(super::NodeEffect::Deliver(Delivery { operation, outcome }));
+    pub(in super::super) fn refuse(&mut self, operation: super::super::Operation, outcome: Outcome) {
+        self.effects.push(super::super::NodeEffect::Deliver(Delivery { operation, outcome }));
     }
 
     /// Admit one client submission. Before the recovery marker commits, work is held, never
     /// proposed; afterwards it takes the next durable acceptance position and enters the buffer.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub fn submit(&mut self, operation: super::Operation, command: super::Command, fencing_epoch: u64) {
+    pub fn submit(&mut self, operation: super::super::Operation, command: super::super::Command, fencing_epoch: u64) {
         let Some(lead) = self.lead.as_ref() else {
             return self.refuse(operation, Outcome::Retryable);
         };
         let is_held = !lead.is_resumed || !self.gate.admits_new_view_work();
-        let is_full = lead.held.len() >= super::MAX_HELD_SUBMISSIONS;
+        let is_full = lead.held.len() >= super::super::MAX_HELD_SUBMISSIONS;
         if fencing_epoch != self.fencing_epoch {
             return self.refuse(operation, Outcome::Denied);
         }
@@ -135,15 +138,15 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         self.admit(operation, command);
     }
 
-    pub(super) fn drain_held(&mut self) {
+    pub(in super::super) fn drain_held(&mut self) {
         let held = self.lead.as_mut().map(|lead| std::mem::take(&mut lead.held)).unwrap_or_default();
         for (operation, command, fencing_epoch) in held {
             self.submit(operation, command, fencing_epoch);
         }
     }
 
-    fn admit(&mut self, operation: super::Operation, command: super::Command) {
-        let Ok(request_ref) = super::super::request_ref(&operation) else {
+    fn admit(&mut self, operation: super::super::Operation, command: super::super::Command) {
+        let Ok(request_ref) = super::super::super::request_ref(&operation) else {
             return self.refuse(operation, Outcome::Denied);
         };
         if let Some(applied) = self.delivered.applied_session_operation(&operation) {
@@ -178,7 +181,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         self.release();
     }
 
-    pub(super) fn submission(&self, path: PathKind, operation: &super::Operation) -> Submission {
+    pub(in super::super) fn submission(&self, path: PathKind, operation: &super::super::Operation) -> Submission {
         Submission {
             path,
             operation: Canonical {
@@ -191,7 +194,12 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
         }
     }
 
-    pub(super) fn wait_for(&mut self, request_ref: &str, operation: &super::Operation, is_original_only: bool) {
+    pub(in super::super) fn wait_for(
+        &mut self,
+        request_ref: &str,
+        operation: &super::super::Operation,
+        is_original_only: bool,
+    ) {
         let original = self.submission(PathKind::Original, operation);
         if let Some(lead) = self.lead.as_mut() {
             lead.waiting.insert(request_ref.to_owned(), Waiter {
@@ -205,7 +213,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     /// Release buffered proposals to the base engine and fan each one out, checking each release
     /// against the next acceptance position.
     // r[impl molten.consensus.fast_path_acceleration.recovery]
-    pub(super) fn release(&mut self) {
+    pub(in super::super) fn release(&mut self) {
         for queued in self.buffer.release() {
             let Some(lead) = self.lead.as_mut() else {
                 return;
@@ -215,7 +223,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
                 self.counters.order_violations = self.counters.order_violations.saturating_add(1);
             }
             lead.next_position = queued.position.saturating_add(1);
-            self.effects.push(super::NodeEffect::Propose(super::super::BaseProposal {
+            self.effects.push(super::super::NodeEffect::Propose(super::super::super::BaseProposal {
                 request_ref: queued.request_ref.clone(),
                 command_ref: queued.operation.command_ref.clone(),
                 command_schema_ref: queued.command.command_schema_ref.clone(),
@@ -255,21 +263,21 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
     fn start_attempt(&mut self, queued: QueuedProposal) {
         let Some(acknowledgement) = queued.acknowledgement else {
             let reason = molten_fastpath_core::quorate::FallbackReason::Conflict;
-            return self.count_fallback(super::FallbackClass::Attempt(reason));
+            return self.count_fallback(super::super::FallbackClass::Attempt(reason));
         };
         let availability = self.availability();
         let route = self.fault.is_none().then(|| self.router.route(availability));
         self.last_route = route.or(self.last_route);
         let Some(route) = route.filter(molten_fastpath_core::acceleration::helm::RouteDecision::attempts_fast_path)
         else {
-            return self.count_fallback(super::FallbackClass::RoutedOriginalOnly);
+            return self.count_fallback(super::super::FallbackClass::RoutedOriginalOnly);
         };
-        let purpose = super::attempt_purpose(&route);
+        let purpose = super::super::attempt_purpose(&route);
         let inflight = self.lead.as_ref().map_or(0, |lead| lead.attempts.len());
         let is_within_bound =
             usize::try_from(self.config.resources.max_inflight_fast_attempts).is_ok_and(|bound| inflight < bound);
         if !is_within_bound {
-            return self.count_fallback(super::FallbackClass::ResourceExhausted);
+            return self.count_fallback(super::super::FallbackClass::ResourceExhausted);
         }
         let scope = molten_fastpath_core::acceleration::muster::AttemptScope {
             fast: self.submission(PathKind::Fast, &queued.operation),
@@ -281,7 +289,7 @@ impl<D: super::AcceptanceDurability, B: super::ProposalBuffer, R: super::FastPat
             fanout_bound: self.config.resources.max_fanout_per_attempt,
         };
         let Ok(mut collector) = Collector::new(scope) else {
-            return self.count_fallback(super::FallbackClass::ResourceExhausted);
+            return self.count_fallback(super::super::FallbackClass::ResourceExhausted);
         };
         let acknowledged = usize::from(collector.observe_ack(*acknowledgement).is_ok());
         if let Ok(peak) = u32::try_from(inflight.saturating_add(1)) {

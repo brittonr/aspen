@@ -4,17 +4,17 @@ const LIVE_PROFILE_RELAY_DIRECT: &str = "direct";
 
 const LIVE_PROFILE_RELAY_RELAY: &str = "relay";
 
-pub(super) const LIVE_PROFILE_RELAY_AUTO: &str = "auto";
+pub(in super::super) const LIVE_PROFILE_RELAY_AUTO: &str = "auto";
 
-pub(super) fn validate_live_topology_profile(
-    profile: &super::offers::LiveTopologyProfile<'_>,
+pub(in super::super) fn validate_live_topology_profile(
+    profile: &super::super::offers::LiveTopologyProfile<'_>,
 ) -> crate::failures::Result<()> {
-    super::guards::validate_ingress_ref(profile.profile_ref, "live topology profile ref")?;
-    super::storage::validate_node_id(profile.expected_node)?;
-    super::storage::validate_node_id(profile.expected_peer)?;
-    super::storage::validate_node_id(profile.expected_topic)?;
+    super::super::guards::validate_ingress_ref(profile.profile_ref, "live topology profile ref")?;
+    super::super::storage::validate_node_id(profile.expected_node)?;
+    super::super::storage::validate_node_id(profile.expected_peer)?;
+    super::super::storage::validate_node_id(profile.expected_topic)?;
     if let Some(endpoint) = profile.expected_endpoint {
-        super::storage::validate_node_id(endpoint)?;
+        super::super::storage::validate_node_id(endpoint)?;
     }
     if profile.allowed_alpns.is_empty() {
         return Err(crate::failures::Failure::invalid_harness("live topology profile allowed ALPNs must not be empty"));
@@ -24,8 +24,11 @@ pub(super) fn validate_live_topology_profile(
             return Err(crate::failures::Failure::invalid_harness("live topology profile ALPN must not be empty"));
         }
     }
-    super::guards::validate_ingress_refs(profile.ticket_refs, "live topology profile ticket ref")?;
-    super::guards::validate_ingress_refs(profile.peer_admission_refs, "live topology profile peer admission ref")?;
+    super::super::guards::validate_ingress_refs(profile.ticket_refs, "live topology profile ticket ref")?;
+    super::super::guards::validate_ingress_refs(
+        profile.peer_admission_refs,
+        "live topology profile peer admission ref",
+    )?;
     if let Some(role) = profile.role
         && role.trim().is_empty()
     {
@@ -34,10 +37,10 @@ pub(super) fn validate_live_topology_profile(
     Ok(())
 }
 
-pub(super) fn validate_live_transport_profile_shape(
-    profile: &super::offers::LiveTransportProfile<'_>,
+pub(in super::super) fn validate_live_transport_profile_shape(
+    profile: &super::super::offers::LiveTransportProfile<'_>,
 ) -> crate::failures::Result<()> {
-    super::guards::validate_ingress_ref(profile.profile_ref, "live transport profile ref")?;
+    super::super::guards::validate_ingress_ref(profile.profile_ref, "live transport profile ref")?;
     if !matches!(
         profile.relay_preference,
         LIVE_PROFILE_RELAY_DIRECT | LIVE_PROFILE_RELAY_RELAY | LIVE_PROFILE_RELAY_AUTO
@@ -51,21 +54,21 @@ pub(super) fn validate_live_transport_profile_shape(
 }
 
 pub fn preflight_live_profiles(
-    input: &super::offers::ControlLiveSendInput<'_>,
-) -> crate::failures::Result<super::offers::LiveProfilePreflight> {
-    let ticket = super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
-    let envelope = super::vetting::send_envelope(input, &ticket)?;
-    live_send_profile_preflight(super::offers::LiveProfilePreflightInput {
+    input: &super::super::offers::ControlLiveSendInput<'_>,
+) -> crate::failures::Result<super::super::offers::LiveProfilePreflight> {
+    let ticket = super::super::issuance::parse_control_live_ticket(input.receiver_ticket_value)?;
+    let envelope = super::super::vetting::send_envelope(input, &ticket)?;
+    live_send_profile_preflight(super::super::offers::LiveProfilePreflightInput {
         send: input,
         ticket: &ticket,
         envelope: &envelope,
     })
 }
 
-pub(super) fn live_send_profile_preflight(
-    input: super::offers::LiveProfilePreflightInput<'_>,
-) -> crate::failures::Result<super::offers::LiveProfilePreflight> {
-    let mut diagnostics = Vec::with_capacity(super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
+pub(in super::super) fn live_send_profile_preflight(
+    input: super::super::offers::LiveProfilePreflightInput<'_>,
+) -> crate::failures::Result<super::super::offers::LiveProfilePreflight> {
+    let mut diagnostics = Vec::with_capacity(super::super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
     if let Some(profile) = input.send.topology_profile {
         validate_live_topology_profile(profile)?;
         diagnostics.extend(live_topology_profile_diagnostics(profile, input.send, input.ticket, input.envelope));
@@ -77,13 +80,13 @@ pub(super) fn live_send_profile_preflight(
     if input.send.topology_profile.is_some() || input.send.transport_profile.is_some() {
         diagnostics.extend(live_profile_non_authority_diagnostics(input.send));
     }
-    let effective_max_attempts = super::tuning::effective_live_send_max_attempts(input.send);
-    let effective_join_timeout_ms = super::tuning::effective_live_send_join_timeout_ms(input.send);
+    let effective_max_attempts = super::super::tuning::effective_live_send_max_attempts(input.send);
+    let effective_join_timeout_ms = super::super::tuning::effective_live_send_join_timeout_ms(input.send);
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
-    Ok(super::offers::LiveProfilePreflight {
+    Ok(super::super::offers::LiveProfilePreflight {
         decision: decision.to_string(),
-        topology_profile_ref: super::tuning::selected_topology_profile_ref(input.send).map(ToOwned::to_owned),
-        transport_profile_ref: super::tuning::selected_transport_profile_ref(input.send).map(ToOwned::to_owned),
+        topology_profile_ref: super::super::tuning::selected_topology_profile_ref(input.send).map(ToOwned::to_owned),
+        transport_profile_ref: super::super::tuning::selected_transport_profile_ref(input.send).map(ToOwned::to_owned),
         effective_max_attempts,
         effective_join_timeout_ms,
         diagnostics,
@@ -91,12 +94,12 @@ pub(super) fn live_send_profile_preflight(
 }
 
 fn live_topology_profile_diagnostics(
-    profile: &super::offers::LiveTopologyProfile<'_>,
-    send: &super::offers::ControlLiveSendInput<'_>,
-    ticket: &super::entitlements::ControlLiveTicket,
-    envelope: &super::transits::ControlIngressEnvelope,
+    profile: &super::super::offers::LiveTopologyProfile<'_>,
+    send: &super::super::offers::ControlLiveSendInput<'_>,
+    ticket: &super::super::entitlements::ControlLiveTicket,
+    envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
+    let mut diagnostics = Vec::with_capacity(super::super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
     if profile.expected_node != ticket.node_id {
         diagnostics.push(format!(
             "live topology profile node {} does not match ticket node {}",
@@ -133,43 +136,43 @@ fn live_topology_profile_diagnostics(
     diagnostics
 }
 
-fn live_transport_profile_diagnostics(profile: &super::offers::LiveTransportProfile<'_>) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
+fn live_transport_profile_diagnostics(profile: &super::super::offers::LiveTransportProfile<'_>) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(super::super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
     if profile.max_attempts == 0 {
         diagnostics.push("live transport profile max attempts must be positive".to_string());
     }
-    if profile.max_attempts > super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS {
+    if profile.max_attempts > super::super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS {
         diagnostics.push(format!(
             "live transport profile attempts {} exceed hard cap {MAX_CONTROL_LIVE_SEND_ATTEMPTS}",
             profile.max_attempts,
-            MAX_CONTROL_LIVE_SEND_ATTEMPTS = super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS
+            MAX_CONTROL_LIVE_SEND_ATTEMPTS = super::super::settings::MAX_CONTROL_LIVE_SEND_ATTEMPTS
         ));
     }
     if profile.join_timeout_ms == 0 {
         diagnostics.push("live transport profile join timeout must be positive".to_string());
     }
-    if profile.join_timeout_ms > super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
+    if profile.join_timeout_ms > super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
         diagnostics.push(format!(
             "live transport profile join timeout {} exceeds hard cap {MAX_CONTROL_LIVE_SEND_TIMEOUT_MS}",
             profile.join_timeout_ms,
-            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
+            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
         ));
     }
     if profile.publish_timeout_ms == 0 {
         diagnostics.push("live transport profile publish timeout must be positive".to_string());
     }
-    if profile.publish_timeout_ms > super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
+    if profile.publish_timeout_ms > super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS {
         diagnostics.push(format!(
             "live transport profile publish timeout {} exceeds hard cap {MAX_CONTROL_LIVE_SEND_TIMEOUT_MS}",
             profile.publish_timeout_ms,
-            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
+            MAX_CONTROL_LIVE_SEND_TIMEOUT_MS = super::super::settings::MAX_CONTROL_LIVE_SEND_TIMEOUT_MS
         ));
     }
     diagnostics
 }
 
-fn live_profile_non_authority_diagnostics(input: &super::offers::ControlLiveSendInput<'_>) -> Vec<String> {
-    let mut diagnostics = Vec::with_capacity(super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
+fn live_profile_non_authority_diagnostics(input: &super::super::offers::ControlLiveSendInput<'_>) -> Vec<String> {
+    let mut diagnostics = Vec::with_capacity(super::super::settings::LIVE_PROFILE_DIAGNOSTIC_CAPACITY);
     if input.peer_bootstrap_refs.is_empty() {
         diagnostics.push("live profile evidence is not peer bootstrap authority".to_string());
     }
@@ -186,6 +189,6 @@ fn live_profile_non_authority_diagnostics(input: &super::offers::ControlLiveSend
 }
 
 fn live_profile_alpn_matches(alpn: &str) -> bool {
-    alpn == super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
+    alpn == super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT
         || std::str::from_utf8(iroh_gossip::ALPN).is_ok_and(|live_alpn| alpn == live_alpn)
 }

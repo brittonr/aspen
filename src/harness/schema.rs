@@ -5,126 +5,35 @@
 //! below.
 
 // Data model, suite intake, and shared Preserves field decoding.
-#[path = "schema/model/decode.rs"]
-mod decode;
-#[path = "schema/model/fields.rs"]
-mod fields;
-#[path = "schema/model/intake.rs"]
-mod intake;
-#[path = "schema/model/model.rs"]
+mod checks;
+mod executors;
+mod gates;
+mod grants;
 mod model;
-#[path = "schema/model/observed.rs"]
-mod observed;
+mod preflight;
+mod receipts;
+mod redaction;
+mod repro;
+mod trace;
 
 // Step, event, hostcall, report, and effect-log values.
-#[path = "schema/trace/calls.rs"]
-mod calls;
-#[path = "schema/trace/events.rs"]
-mod events;
-#[path = "schema/trace/handles.rs"]
-mod handles;
-#[path = "schema/trace/outcome.rs"]
-mod outcome;
-#[path = "schema/trace/reading.rs"]
-mod reading;
-#[path = "schema/trace/runs.rs"]
-mod runs;
-#[path = "schema/trace/tape.rs"]
-mod tape;
 
 // Budget and admission-policy gates with their Nickel and Basalt preflight evidence.
-#[path = "schema/gates/allotment.rs"]
-mod allotment;
-#[path = "schema/gates/allowance.rs"]
-mod allowance;
-#[path = "schema/gates/covenant.rs"]
-mod covenant;
-#[path = "schema/gates/evaluator.rs"]
-mod evaluator;
-#[path = "schema/gates/rules.rs"]
-mod rules;
-#[path = "schema/gates/spend.rs"]
-mod spend;
 
 // Capability gate, authority contract, and UCAN proofset evidence.
-#[path = "schema/grants/grants.rs"]
-mod grants;
-#[path = "schema/grants/proofs.rs"]
-mod proofs;
-#[path = "schema/grants/warrant.rs"]
-mod warrant;
 
 // Report evidence validation: admission, actor registry, runtime predicates, boundaries,
 // executions.
-#[path = "schema/checks/bytecode.rs"]
-mod bytecode;
-#[path = "schema/checks/cast.rs"]
-mod cast;
-#[path = "schema/checks/crossing.rs"]
-mod crossing;
-#[path = "schema/checks/scheme.rs"]
-mod scheme;
-#[path = "schema/checks/trellis.rs"]
-mod trellis;
-#[path = "schema/checks/vetting.rs"]
-mod vetting;
 
 // Coverage, golden-trace, upgrade-replay, run, and multipeer receipts.
-#[path = "schema/receipts/attestation.rs"]
-mod attestation;
-#[path = "schema/receipts/blessing.rs"]
-mod blessing;
-#[path = "schema/receipts/migration.rs"]
-mod migration;
-#[path = "schema/receipts/tally.rs"]
-mod tally;
 
 // Repro bundle construction and parsing.
-#[path = "schema/repro/bundling.rs"]
-mod bundling;
-#[path = "schema/repro/manifest.rs"]
-mod manifest;
-#[path = "schema/repro/sealing.rs"]
-mod sealing;
-#[path = "schema/repro/tailored.rs"]
-mod tailored;
-#[path = "schema/repro/unpack.rs"]
-mod unpack;
-#[path = "schema/repro/unseal.rs"]
-mod unseal;
 
 // Redaction traversal, export profiles, gates, and transform receipts.
-#[path = "schema/redaction/audience.rs"]
-mod audience;
-#[path = "schema/redaction/disclosure.rs"]
-mod disclosure;
-#[path = "schema/redaction/ledgering.rs"]
-mod ledgering;
-#[path = "schema/redaction/masking.rs"]
-mod masking;
-#[path = "schema/redaction/scrub.rs"]
-mod scrub;
 
 // Actor registry and executor preflight evidence.
-#[path = "schema/preflight/clearance.rs"]
-mod clearance;
-#[path = "schema/preflight/crosscheck.rs"]
-mod crosscheck;
-#[path = "schema/preflight/readiness.rs"]
-mod readiness;
-#[path = "schema/preflight/roster.rs"]
-mod roster;
-#[path = "schema/preflight/setup.rs"]
-mod setup;
 
 // Executor configuration checks, Wasm inspection, and per-kind preflight validation.
-#[path = "schema/executors/introspect.rs"]
-mod introspect;
-#[path = "schema/executors/sources.rs"]
-mod sources;
-#[path = "schema/executors/variants.rs"]
-mod variants;
-
 pub use allowance::budget_limits_value;
 pub use allowance::budget_value;
 pub use allowance::parse_budget;
@@ -232,3 +141,52 @@ pub use unpack::repro_bundle_report_value;
 pub use unpack::repro_bundle_summary;
 pub use vetting::parse_admission_decision_event;
 pub use vetting::validate_admission_evidence;
+
+use self::checks::bytecode;
+use self::checks::cast;
+use self::checks::crossing;
+use self::checks::scheme;
+use self::checks::trellis;
+use self::checks::vetting;
+use self::executors::introspect;
+use self::executors::sources;
+use self::executors::variants;
+use self::gates::allotment;
+use self::gates::allowance;
+use self::gates::covenant;
+use self::gates::evaluator;
+use self::gates::rules;
+use self::gates::spend;
+use self::grants::proofs;
+use self::grants::warrant;
+use self::model::decode;
+use self::model::fields;
+use self::model::intake;
+use self::model::observed;
+use self::preflight::clearance;
+use self::preflight::crosscheck;
+use self::preflight::readiness;
+use self::preflight::roster;
+use self::preflight::setup;
+use self::receipts::attestation;
+use self::receipts::blessing;
+use self::receipts::migration;
+use self::receipts::tally;
+use self::redaction::audience;
+use self::redaction::disclosure;
+use self::redaction::ledgering;
+use self::redaction::masking;
+use self::redaction::scrub;
+use self::repro::bundling;
+use self::repro::manifest;
+use self::repro::sealing;
+use self::repro::tailored;
+use self::repro::unpack;
+use self::repro::unseal;
+use self::trace::calls;
+use self::trace::events;
+use self::trace::handles;
+use self::trace::outcome;
+use self::trace::reading;
+use self::trace::runs;
+use self::trace::tape;

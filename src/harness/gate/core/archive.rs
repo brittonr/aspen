@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn validate_sealed_report_bundle(
+pub(in super::super) fn validate_sealed_report_bundle(
     report_value: &IoValue,
-    bundle: &super::super::schema::ReproBundle,
+    bundle: &super::super::super::schema::ReproBundle,
 ) -> Result<()> {
     if bundle.redaction_policy_ref.is_none() || bundle.redaction_gate_ref.is_none() {
         return Err(MoltenError::invalid_harness("sealed report repro bundle missing redaction preflight evidence"));

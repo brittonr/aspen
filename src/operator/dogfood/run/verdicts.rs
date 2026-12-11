@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 /// Decision recorded by a canonical operator dogfood receipt, read through its strict parser.
 #[derive(Debug, Clone, PartialEq, Eq)]

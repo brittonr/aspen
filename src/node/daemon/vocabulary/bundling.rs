@@ -75,8 +75,8 @@ pub struct ControlLiveWorkflowBundleApplyInput<'a> {
     pub policy_refs: &'a [String],
     pub resource_refs: &'a [String],
     pub evidence_refs: &'a [String],
-    pub topology_profile: Option<&'a super::offers::LiveTopologyProfile<'a>>,
-    pub transport_profile: Option<&'a super::offers::LiveTransportProfile<'a>>,
+    pub topology_profile: Option<&'a super::super::offers::LiveTopologyProfile<'a>>,
+    pub transport_profile: Option<&'a super::super::offers::LiveTransportProfile<'a>>,
     pub max_attempts: u64,
     pub join_timeout_ms: u64,
     /// Explicit routable sender address for `should_send`; `None` keeps the loopback default.

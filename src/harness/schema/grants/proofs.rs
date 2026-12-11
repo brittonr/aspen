@@ -1,19 +1,19 @@
 use preserves::ValueImpl;
 
 pub struct UcanProofsetEvidence {
-    pub(super) proofset_ref: String,
-    pub(super) verification_receipt_refs: Vec<String>,
-    pub(super) derived_grant_refs: Vec<String>,
+    pub(in super::super) proofset_ref: String,
+    pub(in super::super) verification_receipt_refs: Vec<String>,
+    pub(in super::super) derived_grant_refs: Vec<String>,
 }
 
-pub(super) fn ucan_proofset_value() -> preserves::IOValue {
+pub(in super::super) fn ucan_proofset_value() -> preserves::IOValue {
     crate::codec::record("ucan-proofset-v1", vec![
         crate::codec::string(crate::codec::HARNESS_UCAN_PROOFSET_SCHEMA),
         crate::codec::sequence(Vec::new()),
     ])
 }
 
-pub(super) fn parse_ucan_proofset_evidence(
+pub(in super::super) fn parse_ucan_proofset_evidence(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<UcanProofsetEvidence> {
     let value = crate::codec::value_to_iovalue(value);
@@ -26,14 +26,14 @@ pub(super) fn parse_ucan_proofset_evidence(
             "expected UCAN proofset arity {UCAN_PROOFSET_EMPTY_ARITY} or {UCAN_PROOFSET_VERIFIED_ARITY}, got {arity}"
         )));
     }
-    let schema = super::fields::required_string(&proofset[0], "UCAN proofset schema")?;
+    let schema = super::super::fields::required_string(&proofset[0], "UCAN proofset schema")?;
     if schema != crate::codec::HARNESS_UCAN_PROOFSET_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported UCAN proofset schema {schema}; expected {}",
             crate::codec::HARNESS_UCAN_PROOFSET_SCHEMA
         )));
     }
-    let proof_values = super::fields::required_sequence(&proofset[1], "UCAN proofset refs")?;
+    let proof_values = super::super::fields::required_sequence(&proofset[1], "UCAN proofset refs")?;
     let material_value = crate::codec::record("ucan-proofset-v1", vec![
         crate::codec::string(crate::codec::HARNESS_UCAN_PROOFSET_SCHEMA),
         crate::codec::value_to_iovalue(&proofset[1]),
@@ -70,14 +70,14 @@ struct ParsedUcanVerificationReceipts {
 }
 
 fn parse_ucan_proof_refs(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    let proofs = super::fields::required_sequence(value, "UCAN proofset refs")?;
+    let proofs = super::super::fields::required_sequence(value, "UCAN proofset refs")?;
     let mut refs = Vec::with_capacity(proofs.len());
     for proof in proofs.as_ref() {
         let proof_value = crate::codec::value_to_iovalue(proof);
         let proof_ref = if let Some(record) = proof_value.collect_simple_record("proof-ref", Some(1)) {
-            super::fields::required_hash(&record[0], "UCAN proof ref")?
+            super::super::fields::required_hash(&record[0], "UCAN proof ref")?
         } else {
-            super::fields::required_hash(proof, "UCAN proof ref")?
+            super::super::fields::required_hash(proof, "UCAN proof ref")?
         };
         refs.push(proof_ref);
     }
@@ -89,7 +89,7 @@ fn parse_ucan_verification_receipts(
     proofset_ref: &str,
     proof_refs: &[String],
 ) -> crate::failures::Result<ParsedUcanVerificationReceipts> {
-    let receipts = super::fields::required_sequence(value, "UCAN verification receipts")?;
+    let receipts = super::super::fields::required_sequence(value, "UCAN verification receipts")?;
     if receipts.is_empty() {
         return Err(crate::failures::Failure::invalid_harness(
             "non-empty UCAN proofset requires at least one verification receipt",
@@ -134,15 +134,15 @@ fn parse_ucan_verification_receipts(
 pub fn admission_authority_evidence(
     capabilities: &crate::engine::CapabilityContext,
     request: &crate::testbed::nucleus::AdmissionRequest,
-) -> crate::failures::Result<super::observed::AdmissionAuthorityEvidence> {
+) -> crate::failures::Result<super::super::observed::AdmissionAuthorityEvidence> {
     let authorization = capabilities.authorize(request);
     let grant_ref = authorization
         .grant
         .as_ref()
-        .map(|grant| crate::codec::canonical_hash(&super::grants::capability_grant_value(grant)?))
+        .map(|grant| crate::codec::canonical_hash(&super::super::grants::capability_grant_value(grant)?))
         .transpose()?;
-    let capability_ref = crate::codec::canonical_hash(&super::grants::capabilities_value(capabilities)?)?;
-    let request_ref = crate::codec::canonical_hash(&super::events::admission_request_value(request)?)?;
+    let capability_ref = crate::codec::canonical_hash(&super::super::grants::capabilities_value(capabilities)?)?;
+    let request_ref = crate::codec::canonical_hash(&super::super::events::admission_request_value(request)?)?;
     let proofset_ref = crate::codec::canonical_hash(&ucan_proofset_value())?;
     let derived_grant_refs = grant_ref.iter().cloned().collect::<Vec<_>>();
     let enforcement_value = harness_basalt_authority_receipt_value(HarnessBasaltAuthorityReceiptInput {
@@ -160,7 +160,7 @@ pub fn admission_authority_evidence(
         },
     });
     let basalt_enforcement_receipt_ref = crate::codec::canonical_hash(&enforcement_value)?;
-    Ok(super::observed::AdmissionAuthorityEvidence {
+    Ok(super::super::observed::AdmissionAuthorityEvidence {
         source: "local-fixture".to_string(),
         capability_ref,
         authorized: authorization.authorized,

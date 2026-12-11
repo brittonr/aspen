@@ -6,18 +6,18 @@
 
 /// The outcome of the delivery checks: the diagnostics and checks in order, the delivery log bound
 /// to the request envelope, and whether every check other than the delivery log passed.
-pub(super) struct DeliveryChecks {
-    pub(super) diagnostics: Vec<String>,
-    pub(super) checks: Vec<(&'static str, &'static str)>,
-    pub(super) delivery_log_ref: Option<String>,
-    pub(super) has_recorded_delivery: bool,
-    pub(super) is_preliminary_pass: bool,
+pub(in super::super) struct DeliveryChecks {
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) checks: Vec<(&'static str, &'static str)>,
+    pub(in super::super) delivery_log_ref: Option<String>,
+    pub(in super::super) has_recorded_delivery: bool,
+    pub(in super::super) is_preliminary_pass: bool,
 }
 
 impl DeliveryChecks {
     /// `pass` for a passing execution of a recorded delivery, `non-replayable` for a passing
     /// execution of a live unrecorded one, otherwise `deny`.
-    pub(super) fn final_decision(&self, is_execution_pass: bool) -> &'static str {
+    pub(in super::super) fn final_decision(&self, is_execution_pass: bool) -> &'static str {
         if !is_execution_pass {
             return "deny";
         }
@@ -30,28 +30,28 @@ impl DeliveryChecks {
 }
 
 /// What a worker's loopback execution produced, with the resource accounting ref it adds.
-pub(super) struct WorkerOutputs {
-    pub(super) execution_receipt_ref: Option<String>,
-    pub(super) output_refs: Vec<String>,
-    pub(super) stage_receipt_refs: Vec<(String, String)>,
-    pub(super) resource_receipt_refs: Vec<String>,
-    pub(super) is_execution_pass: bool,
+pub(in super::super) struct WorkerOutputs {
+    pub(in super::super) execution_receipt_ref: Option<String>,
+    pub(in super::super) output_refs: Vec<String>,
+    pub(in super::super) stage_receipt_refs: Vec<(String, String)>,
+    pub(in super::super) resource_receipt_refs: Vec<String>,
+    pub(in super::super) is_execution_pass: bool,
 }
 
 /// The outputs of `execution`; its diagnostics are appended to `diagnostics`.
-pub(super) fn worker_outputs(
-    request: &super::JobWorkerRequest,
-    execution: Option<&super::JobExecutionLoopback>,
+pub(in super::super) fn worker_outputs(
+    request: &super::super::JobWorkerRequest,
+    execution: Option<&super::super::JobExecutionLoopback>,
     diagnostics: &mut impl crate::bounded::VecSink<String>,
-) -> super::Result<WorkerOutputs> {
+) -> super::super::Result<WorkerOutputs> {
     let execution_receipt_ref = execution.map(|execution| execution.receipt_ref.clone());
     let mut output_refs = Vec::new();
     let mut stage_receipt_refs = Vec::new();
     let mut resource_receipt_refs = request.resource_refs.clone();
-    super::fields::push_bounded(
+    super::super::fields::push_bounded(
         &mut resource_receipt_refs,
-        super::fields::local_ref("job-worker-resource-accounting", &request.request_ref),
-        super::fields::MAX_JOB_REFS,
+        super::super::fields::local_ref("job-worker-resource-accounting", &request.request_ref),
+        super::super::fields::MAX_JOB_REFS,
         "job worker resource receipt refs",
     )?;
     if let Some(execution) = execution {
@@ -61,7 +61,7 @@ pub(super) fn worker_outputs(
                 &execution.admission.stage_order,
                 &run.stage_receipt_refs,
             )
-            .map_err(super::convert::denied)?;
+            .map_err(super::super::convert::denied)?;
         }
         diagnostics.extend_cloned_items(&execution.diagnostics);
     }
@@ -82,7 +82,7 @@ struct DeliveryCheckBuffers {
 
 impl DeliveryCheckBuffers {
     fn push(&mut self, name: &'static str, is_pass: bool) {
-        super::fields::push_check(&mut self.checks, name, is_pass);
+        super::super::fields::push_check(&mut self.checks, name, is_pass);
     }
 
     fn note(&mut self, value: impl Into<String>) {
@@ -106,10 +106,10 @@ impl DeliveryCheckBuffers {
 }
 
 /// Every delivery check over `request` as `input` delivered it, in check order.
-pub(super) fn collect_delivery_checks(
-    input: &super::JobWorkerExecuteInput<'_>,
-    request: &super::JobWorkerRequest,
-) -> super::Result<DeliveryChecks> {
+pub(in super::super) fn collect_delivery_checks(
+    input: &super::super::JobWorkerExecuteInput<'_>,
+    request: &super::super::JobWorkerRequest,
+) -> super::super::Result<DeliveryChecks> {
     let mut buffers = DeliveryCheckBuffers::default();
     let (delivery_log_ref, has_recorded_delivery) = push_delivery_checks(input, request, &mut buffers);
     let (execution_request, admission) = push_input_checks(input, request, &mut buffers)?;
@@ -121,8 +121,8 @@ pub(super) fn collect_delivery_checks(
 }
 
 fn push_delivery_checks(
-    input: &super::JobWorkerExecuteInput<'_>,
-    request: &super::JobWorkerRequest,
+    input: &super::super::JobWorkerExecuteInput<'_>,
+    request: &super::super::JobWorkerRequest,
     buffers: &mut DeliveryCheckBuffers,
 ) -> (Option<String>, bool) {
     let has_message_operation = input.delivery.envelope.operation == crate::meshspace::Operation::Message;
@@ -153,10 +153,10 @@ fn push_delivery_checks(
 }
 
 fn push_input_checks(
-    input: &super::JobWorkerExecuteInput<'_>,
-    request: &super::JobWorkerRequest,
+    input: &super::super::JobWorkerExecuteInput<'_>,
+    request: &super::super::JobWorkerRequest,
     buffers: &mut DeliveryCheckBuffers,
-) -> super::Result<(super::JobExecutionRequest, super::JobAdmissionReceipt)> {
+) -> super::super::Result<(super::super::JobExecutionRequest, super::super::JobAdmissionReceipt)> {
     let execution_request_ref = crate::codec::canonical_hash(input.execution_request_value)?;
     let has_execution_request_ref = execution_request_ref == request.execution_request_ref;
     buffers.push("execution-request-ref-binding", has_execution_request_ref);
@@ -166,7 +166,7 @@ fn push_input_checks(
             request.execution_request_ref
         ));
     }
-    let execution_request = super::parse_job_execution_request_value(input.execution_request_value)?;
+    let execution_request = super::super::parse_job_execution_request_value(input.execution_request_value)?;
 
     let admission_ref = crate::codec::canonical_hash(input.admission_receipt_value)?;
     let has_admission_ref = admission_ref == request.admission_ref;
@@ -177,14 +177,14 @@ fn push_input_checks(
             request.admission_ref
         ));
     }
-    let admission = super::parse_job_admission_receipt_value(input.admission_receipt_value)?;
+    let admission = super::super::parse_job_admission_receipt_value(input.admission_receipt_value)?;
     Ok((execution_request, admission))
 }
 
 fn push_reference_checks(
-    request: &super::JobWorkerRequest,
-    execution_request: &super::JobExecutionRequest,
-    admission: &super::JobAdmissionReceipt,
+    request: &super::super::JobWorkerRequest,
+    execution_request: &super::super::JobExecutionRequest,
+    admission: &super::super::JobAdmissionReceipt,
     buffers: &mut DeliveryCheckBuffers,
 ) {
     let has_job_binding = request.job_ref == execution_request.job_ref && request.job_ref == admission.job_ref;
@@ -210,9 +210,9 @@ fn push_reference_checks(
 }
 
 fn push_evidence_checks(
-    request: &super::JobWorkerRequest,
-    execution_request: &super::JobExecutionRequest,
-    admission: &super::JobAdmissionReceipt,
+    request: &super::super::JobWorkerRequest,
+    execution_request: &super::super::JobExecutionRequest,
+    admission: &super::super::JobAdmissionReceipt,
     buffers: &mut DeliveryCheckBuffers,
 ) {
     let is_stage_binding = if request.stage_ids.is_empty() {
@@ -242,13 +242,13 @@ fn push_evidence_checks(
 }
 
 fn push_authority_checks(
-    request: &super::JobWorkerRequest,
-    admission: &super::JobAdmissionReceipt,
+    request: &super::super::JobWorkerRequest,
+    admission: &super::super::JobAdmissionReceipt,
     buffers: &mut DeliveryCheckBuffers,
 ) {
     let has_authority = !request.authority_refs.is_empty()
         && !admission.authority_receipt_refs.is_empty()
-        && super::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
+        && super::super::targeting::refs_are_bound_in_admission(&request.authority_refs, &admission.refs);
     buffers.push("authority-binding", has_authority);
     if !has_authority {
         buffers.note("job worker missing explicit authority refs admitted for job:execute");
@@ -256,7 +256,7 @@ fn push_authority_checks(
 
     let has_resource = !request.resource_refs.is_empty()
         && admission.resource_verdict == "pass"
-        && super::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
+        && super::super::targeting::refs_are_bound_in_admission(&request.resource_refs, &admission.refs);
     buffers.push("resource-binding", has_resource);
     if !has_resource {
         buffers.note("job worker missing admitted resource refs");
@@ -264,10 +264,10 @@ fn push_authority_checks(
 }
 
 fn push_target_state_check(
-    request: &super::JobWorkerRequest,
-    execution_request: &super::JobExecutionRequest,
+    request: &super::super::JobWorkerRequest,
+    execution_request: &super::super::JobExecutionRequest,
     buffers: &mut DeliveryCheckBuffers,
-) -> super::Result<()> {
+) -> super::super::Result<()> {
     let source_registry_marker = ["source-registry"];
     let is_request_has_source_registry =
         crate::codec::find_named_structural_marker(&request.value, &source_registry_marker)?.is_some();

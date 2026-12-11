@@ -1,32 +1,34 @@
 //! Local run and status with the source gate and status requests.
 
 /// Starts the node, refusing a previous run without a clean shutdown receipt.
-pub fn run_local(input: &super::requests::RunInput<'_>) -> crate::failures::Result<super::outcomes::Run> {
-    run_local_with_restart(input, super::requests::UncleanRestart::Deny)
+pub fn run_local(input: &super::super::requests::RunInput<'_>) -> crate::failures::Result<super::super::outcomes::Run> {
+    run_local_with_restart(input, super::super::requests::UncleanRestart::Deny)
 }
 
 /// Starts the node, treating a previous run without a clean shutdown receipt as `unclean_restart`
 /// says.
 pub fn run_local_with_restart(
-    input: &super::requests::RunInput<'_>,
-    unclean_restart: super::requests::UncleanRestart,
-) -> crate::failures::Result<super::outcomes::Run> {
-    super::storage::validate_state_root(input.state_root)?;
+    input: &super::super::requests::RunInput<'_>,
+    unclean_restart: super::super::requests::UncleanRestart,
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    super::super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
-    let source = super::source_binding::load(&root)?;
+    let source = super::super::source_binding::load(&root)?;
     run_local_with_source(&root, source, unclean_restart)
 }
 
-pub fn run_local_with_root(root: &crate::node_state::DirectoryRoot) -> crate::failures::Result<super::outcomes::Run> {
-    let source = super::source_binding::load(root)?;
-    run_local_with_source(root, source, super::requests::UncleanRestart::Deny)
+pub fn run_local_with_root(
+    root: &crate::node_state::DirectoryRoot,
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    let source = super::super::source_binding::load(root)?;
+    run_local_with_source(root, source, super::super::requests::UncleanRestart::Deny)
 }
 
 /// Performs source admission without preparing, writing or activating node state.
 pub fn admit_startup_source_gate_with_root(
     root: &crate::node_state::DirectoryRoot,
 ) -> crate::failures::Result<crate::kernel::ValidatedNodeSourceGate> {
-    let source = super::source_binding::load(root)?;
+    let source = super::super::source_binding::load(root)?;
     Ok(crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref,
         gate_ref: source.gate_ref,
@@ -36,8 +38,8 @@ pub fn admit_startup_source_gate_with_root(
 
 #[cfg(test)]
 pub(crate) fn run_local_fixture_for_tests(
-    input: &super::requests::RunInput<'_>,
-) -> crate::failures::Result<super::outcomes::Run> {
+    input: &super::super::requests::RunInput<'_>,
+) -> crate::failures::Result<super::super::outcomes::Run> {
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     run_local_with_root_fixture_for_tests(&root)
 }
@@ -45,23 +47,27 @@ pub(crate) fn run_local_fixture_for_tests(
 #[cfg(test)]
 pub(crate) fn run_local_with_root_fixture_for_tests(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::failures::Result<super::outcomes::Run> {
-    run_local_with_source(root, super::source_binding::tests::fixture()?, super::requests::UncleanRestart::Deny)
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    run_local_with_source(
+        root,
+        super::super::source_binding::tests::fixture()?,
+        super::super::requests::UncleanRestart::Deny,
+    )
 }
 
 #[cfg(test)]
 pub(crate) fn run_local_fixture_with_restart_for_tests(
     root: &crate::node_state::DirectoryRoot,
-    unclean_restart: super::requests::UncleanRestart,
-) -> crate::failures::Result<super::outcomes::Run> {
-    run_local_with_source(root, super::source_binding::tests::fixture()?, unclean_restart)
+    unclean_restart: super::super::requests::UncleanRestart,
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    run_local_with_source(root, super::super::source_binding::tests::fixture()?, unclean_restart)
 }
 
 /// Test-only validated gate over the explicit fixture source
 /// `run_local_with_root_fixture_for_tests` starts a node with; no producer is authenticated.
 #[cfg(test)]
 pub(crate) fn fixture_source_gate_for_tests() -> crate::failures::Result<crate::kernel::ValidatedNodeSourceGate> {
-    let source = super::source_binding::tests::fixture()?;
+    let source = super::super::source_binding::tests::fixture()?;
     Ok(crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref,
         gate_ref: source.gate_ref,
@@ -71,21 +77,23 @@ pub(crate) fn fixture_source_gate_for_tests() -> crate::failures::Result<crate::
 
 fn run_local_with_source(
     root: &crate::node_state::DirectoryRoot,
-    source: super::source_binding::Accepted,
-    unclean_restart: super::requests::UncleanRestart,
-) -> crate::failures::Result<super::outcomes::Run> {
-    let config_value =
-        super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::CONFIG_FILE)?)?;
-    let identity_receipt = super::storage::read_preserves(
+    source: super::super::source_binding::Accepted,
+    unclean_restart: super::super::requests::UncleanRestart,
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    let config_value = super::super::storage::read_preserves(
         root,
-        &super::storage::fixed_node_path(super::settings::IDENTITY_RECEIPT_FILE)?,
+        &super::super::storage::fixed_node_path(super::super::settings::CONFIG_FILE)?,
+    )?;
+    let identity_receipt = super::super::storage::read_preserves(
+        root,
+        &super::super::storage::fixed_node_path(super::super::settings::IDENTITY_RECEIPT_FILE)?,
     )?;
     let identity_receipt_ref = crate::codec::canonical_hash(&identity_receipt)?;
-    let index_receipt_refs = super::storage::index_receipt_refs(root)?;
-    let resource_receipt_refs = super::storage::resource_receipt_refs(root)?;
-    let capability_receipt_refs = super::storage::capability_receipt_refs(root)?;
+    let index_receipt_refs = super::super::storage::index_receipt_refs(root)?;
+    let resource_receipt_refs = super::super::storage::resource_receipt_refs(root)?;
+    let capability_receipt_refs = super::super::storage::capability_receipt_refs(root)?;
     let version_refs = vec![source.binding_ref.clone()];
-    let profile_metadata_refs = super::storage::profile_metadata_refs(root)?;
+    let profile_metadata_refs = super::super::storage::profile_metadata_refs(root)?;
     let admitted_gate = crate::kernel::ValidatedNodeSourceGate {
         binding_ref: source.binding_ref.clone(),
         gate_ref: source.gate_ref.clone(),
@@ -111,27 +119,28 @@ fn run_local_with_source(
             run.startup_receipt.receipt_ref
         )));
     }
-    super::storage::ensure_state_layout(root)?;
+    super::super::storage::ensure_state_layout(root)?;
     let unclean_classification_ref =
-        super::inspection::verify_restart_state(root, unclean_restart, &source.binding_ref)?;
-    super::storage::write_preserves(
+        super::super::inspection::verify_restart_state(root, unclean_restart, &source.binding_ref)?;
+    super::super::storage::write_preserves(
         root,
-        &super::storage::fixed_node_path("source-binding-validation.preserves")?,
+        &super::super::storage::fixed_node_path("source-binding-validation.preserves")?,
         &source.validation_value,
     )?;
     for (adapter, value) in run.adapter_receipts.iter().zip(run.adapter_receipt_values.iter()) {
-        let path = super::paths::node_leaf_path("receipts", &format!("adapter-start-{}.preserves", adapter.name))?;
-        super::storage::write_preserves(root, &path, value)?;
+        let path =
+            super::super::paths::node_leaf_path("receipts", &format!("adapter-start-{}.preserves", adapter.name))?;
+        super::super::storage::write_preserves(root, &path, value)?;
     }
-    super::storage::publish_preserves(
+    super::super::storage::publish_preserves(
         root,
-        &super::storage::fixed_node_path(super::settings::STARTUP_FILE)?,
+        &super::super::storage::fixed_node_path(super::super::settings::STARTUP_FILE)?,
         &run.startup_receipt.value,
     )?;
     let startup_ref = run.startup_receipt.receipt_ref.clone();
-    super::leases::write_active_lock(root, &startup_ref)?;
-    super::storage::import_artifact(root, &run.startup_receipt.value)?;
-    Ok(super::outcomes::Run {
+    super::super::leases::write_active_lock(root, &startup_ref)?;
+    super::super::storage::import_artifact(root, &run.startup_receipt.value)?;
+    Ok(super::super::outcomes::Run {
         startup_ref,
         startup_value: run.startup_receipt.value,
         adapter_receipt_refs: run.adapter_receipts,
@@ -139,28 +148,32 @@ fn run_local_with_source(
     })
 }
 
-pub fn status_local(input: &super::requests::StatusInput<'_>) -> crate::failures::Result<super::outcomes::Status> {
-    super::storage::validate_state_root(input.state_root)?;
+pub fn status_local(
+    input: &super::super::requests::StatusInput<'_>,
+) -> crate::failures::Result<super::super::outcomes::Status> {
+    super::super::storage::validate_state_root(input.state_root)?;
     let root = crate::node_state::DirectoryRoot::open_existing(input.state_root)?;
     status_local_with_root(&root)
 }
 
 pub fn status_local_with_root(
     root: &crate::node_state::DirectoryRoot,
-) -> crate::failures::Result<super::outcomes::Status> {
+) -> crate::failures::Result<super::super::outcomes::Status> {
     let request = status_request()?;
     status_local_node_with_request(root, &request)
 }
 
-pub(super) fn status_local_node_with_request(
+pub(in super::super) fn status_local_node_with_request(
     root: &crate::node_state::DirectoryRoot,
     request: &crate::kernel::ControlRequest,
-) -> crate::failures::Result<super::outcomes::Status> {
-    let startup_value =
-        super::storage::read_preserves(root, &super::storage::fixed_node_path(super::settings::STARTUP_FILE)?)?;
+) -> crate::failures::Result<super::super::outcomes::Status> {
+    let startup_value = super::super::storage::read_preserves(
+        root,
+        &super::super::storage::fixed_node_path(super::super::settings::STARTUP_FILE)?,
+    )?;
     let startup = crate::kernel::parse_node_startup_receipt(&startup_value)?;
-    let observations = super::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
-    let control = super::tracking::completed_node_run_control(root, &observations)?;
+    let observations = super::super::tracking::read_node_run_observations(root, &startup.receipt_ref)?;
+    let control = super::super::tracking::completed_node_run_control(root, &observations)?;
     let lifecycle = observations.classify("shutdown", control.as_ref(), false);
     let shutdown_ref = match lifecycle.lifecycle {
         crate::kernel::NodeRunLifecycle::Active => None,
@@ -177,21 +190,21 @@ pub(super) fn status_local_node_with_request(
         startup_receipt_ref: &startup.receipt_ref,
         shutdown_receipt_ref: shutdown_ref.as_deref(),
         adapter_receipts: &startup.adapters,
-        index_receipt_refs: &super::storage::index_receipt_refs(root)?,
+        index_receipt_refs: &super::super::storage::index_receipt_refs(root)?,
         head_refs: std::slice::from_ref(&startup.receipt_ref),
         open_job_refs: &[],
         replay_is_eligible: shutdown_ref.is_some(),
         diagnostics: &[],
     })?;
     let health_ref = crate::codec::canonical_hash(&health_value)?;
-    super::storage::publish_preserves(
+    super::super::storage::publish_preserves(
         root,
-        &super::storage::fixed_node_path(super::settings::HEALTH_FILE)?,
+        &super::super::storage::fixed_node_path(super::super::settings::HEALTH_FILE)?,
         &health_value,
     )
     .map_err(|error| health_write_error(error, &startup))?;
-    super::storage::import_artifact(root, &health_value)?;
-    let control_receipt_value = super::gating::control_receipt_for_request(
+    super::super::storage::import_artifact(root, &health_value)?;
+    let control_receipt_value = super::super::gating::control_receipt_for_request(
         root,
         request,
         &startup.receipt_ref,
@@ -199,13 +212,13 @@ pub(super) fn status_local_node_with_request(
         &[],
     )?;
     let control_receipt_ref = crate::codec::canonical_hash(&control_receipt_value)?;
-    super::storage::write_preserves(
+    super::super::storage::write_preserves(
         root,
-        &super::storage::fixed_node_path(super::settings::CONTROL_STATUS_FILE)?,
+        &super::super::storage::fixed_node_path(super::super::settings::CONTROL_STATUS_FILE)?,
         &control_receipt_value,
     )?;
-    super::storage::import_artifact(root, &control_receipt_value)?;
-    Ok(super::outcomes::Status {
+    super::super::storage::import_artifact(root, &control_receipt_value)?;
+    Ok(super::super::outcomes::Status {
         health_ref,
         control_receipt_ref,
         health_value,
@@ -219,7 +232,9 @@ fn health_write_error(
     startup: &crate::kernel::NodeStartupReceipt,
 ) -> crate::failures::Failure {
     match error {
-        crate::failures::Failure::NodeStateWriteOpenDenied { path, errno } if path == super::settings::HEALTH_FILE => {
+        crate::failures::Failure::NodeStateWriteOpenDenied { path, errno }
+            if path == super::super::settings::HEALTH_FILE =>
+        {
             if let [binding_ref] = startup.version_refs.as_slice() {
                 crate::failures::Failure::NodeStatusHealthOpenDenied {
                     path,
@@ -236,18 +251,18 @@ fn health_write_error(
     }
 }
 
-pub(super) fn status_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
+pub(in super::super) fn status_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
     control_request("status")
 }
 
-pub(super) fn shutdown_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
+pub(in super::super) fn shutdown_request() -> crate::failures::Result<crate::kernel::ControlRequest> {
     control_request("shutdown")
 }
 
 fn control_request(operation: &str) -> crate::failures::Result<crate::kernel::ControlRequest> {
-    let authority_refs = vec![super::storage::local_ref("node-control-authority", operation)?];
-    let policy_refs = vec![super::storage::local_ref("node-control-policy", operation)?];
-    let resource_refs = vec![super::storage::local_ref("node-control-resource", operation)?];
+    let authority_refs = vec![super::super::storage::local_ref("node-control-authority", operation)?];
+    let policy_refs = vec![super::super::storage::local_ref("node-control-policy", operation)?];
+    let resource_refs = vec![super::super::storage::local_ref("node-control-resource", operation)?];
     let value = crate::kernel::control_request_value(&crate::kernel::ControlRequestValueInput {
         operation,
         target_ref: None,

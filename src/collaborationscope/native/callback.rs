@@ -1,7 +1,7 @@
 //! Native callbacks emit only a staged consistency request. Callback success is
 //! never represented as a collaboration commit or protected resource effect.
 
-use super::*;
+use super::super::*;
 
 pub const COMMIT_PORT_ID: &str = "molten.collaboration-scope.commit";
 pub const COMMIT_PORT_VERSION: &str = "v1";
@@ -86,12 +86,12 @@ fn materialized(value: &preserves::IOValue) -> crate::failures::Result<crate::sy
 /// An actual bounded queue into the running consistency replica. Only commands
 /// supplied by the fresh retained-runtime authority boundary. Queuing alone
 /// returns no FabricEffectPort success and cannot complete native work.
-pub(super) struct CommitPort {
+pub(in super::super) struct CommitPort {
     sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
     generation: u64,
 }
 impl CommitPort {
-    pub(super) fn new(
+    pub(in super::super) fn new(
         sender: tokio::sync::mpsc::Sender<crate::fabric_consistency::raft::ReplicaEvent>,
         installation: &Installation,
     ) -> Self {
@@ -100,7 +100,7 @@ impl CommitPort {
             generation: installation.generation(),
         }
     }
-    pub(super) fn enqueue(
+    pub(in super::super) fn enqueue(
         &self,
         binding: &crate::fabric::CanonicalPortBinding,
         effect: &crate::system_extension::TypedEffectRequest,

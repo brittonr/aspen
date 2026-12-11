@@ -4,7 +4,7 @@ use super::*;
 pub(super) const LARGE_SUFFIX_ENTRIES: usize = 512;
 pub(super) const SERVICE_OPERATION_BYTES: u64 = 65_536;
 
-pub(in super::super) fn open_large_suffix_port(root: &std::path::Path) -> RedbReplicaPort {
+pub(in super::super::super) fn open_large_suffix_port(root: &std::path::Path) -> RedbReplicaPort {
     let mut declaration =
         crate::fabric_durability::tests::profile(crate::fabric_durability::DurableAdapterKind::LiveRedb).profile;
     // Match the reliability service's actual durable operation, record and namespace bounds.

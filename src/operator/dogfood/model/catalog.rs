@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReleaseExportVerifyReceipt {
@@ -263,8 +263,8 @@ pub fn parse_operator_workflow(value: &IoValue) -> Result<OperatorWorkflow> {
     })
 }
 
-pub(super) struct ReportParts {
-    pub(super) checkpoint_refs: Vec<String>,
-    pub(super) step_receipts: Vec<(String, String)>,
-    pub(super) diagnostics: Vec<String>,
+pub(in super::super) struct ReportParts {
+    pub(in super::super) checkpoint_refs: Vec<String>,
+    pub(in super::super) step_receipts: Vec<(String, String)>,
+    pub(in super::super) diagnostics: Vec<String>,
 }

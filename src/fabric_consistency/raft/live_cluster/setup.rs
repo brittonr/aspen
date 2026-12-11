@@ -1,4 +1,3 @@
-#[path = "setup/clock.rs"]
 mod clock;
 #[path = "setup/explicit.rs"]
 mod member;

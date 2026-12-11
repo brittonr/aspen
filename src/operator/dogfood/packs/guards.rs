@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
     let value = crate::codec::value_to_iovalue(value);
     let checks = simple_record(&value, "checks", 1)?;
     let items = required_sequence(&checks[0], "operator checks")?;
@@ -19,11 +19,11 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String
     Ok(parsed)
 }
 
-pub(super) fn workflow_check_pass(checks: &[(String, String)], expected: &str) -> bool {
+pub(in super::super) fn workflow_check_pass(checks: &[(String, String)], expected: &str) -> bool {
     checks.iter().any(|(name, status)| name == expected && status == "pass")
 }
 
-pub(super) fn require_check(checks: &[(String, String)], expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_check(checks: &[(String, String)], expected: &str, context: &str) -> Result<()> {
     if checks.iter().any(|(name, _)| name == expected) {
         Ok(())
     } else {
@@ -31,7 +31,7 @@ pub(super) fn require_check(checks: &[(String, String)], expected: &str, context
     }
 }
 
-pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
     let actual = required_string(value, context)?;
     if actual == expected {
         Ok(())
@@ -40,7 +40,7 @@ pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &s
     }
 }
 
-pub(super) fn simple_record<'a>(
+pub(in super::super) fn simple_record<'a>(
     value: &'a IoValue,
     label: &str,
     arity: usize,
@@ -51,7 +51,7 @@ pub(super) fn simple_record<'a>(
 }
 
 #[allow(clippy::owned_cow)]
-pub(super) fn required_sequence<'a>(
+pub(in super::super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
 ) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
@@ -60,13 +60,13 @@ pub(super) fn required_sequence<'a>(
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))
 }
 
-pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     required_string(&fields[0], label)
 }
 
-pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
+pub(in super::super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     fields[0]
@@ -74,7 +74,7 @@ pub(super) fn record_bool(value: &Value<IoValue>, label: &str) -> Result<bool> {
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected bool for {label}")))
 }
 
-pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
+pub(in super::super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     let number = fields[0]
@@ -83,33 +83,33 @@ pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
     number.map_err(|_| MoltenError::invalid_harness(format!("u64 out of range for {label}")))
 }
 
-pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
+pub(in super::super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     required_ref(&fields[0], label)
 }
 
-pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     parse_optional_ref_value(&fields[0])
 }
 
-pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     record_iovalue_sequence(value, label)?
         .iter()
         .map(|item| required_ref(item.as_ref(), label))
         .collect()
 }
 
-pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     record_iovalue_sequence(value, label)?
         .iter()
         .map(|item| required_string(item.as_ref(), label))
         .collect()
 }
 
-pub(super) fn record_iovalue_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<IoValue>> {
+pub(in super::super) fn record_iovalue_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<IoValue>> {
     let value = crate::codec::value_to_iovalue(value);
     let fields = simple_record(&value, label, 1)?;
     let items = required_sequence(&fields[0], label)?;
@@ -121,7 +121,7 @@ pub(super) fn record_iovalue_sequence(value: &Value<IoValue>, label: &str) -> Re
     Ok(values)
 }
 
-pub(super) fn record_step_receipts(value: &Value<IoValue>, label: &str) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn record_step_receipts(value: &Value<IoValue>, label: &str) -> Result<Vec<(String, String)>> {
     let items = record_iovalue_sequence(value, label)?;
     let mut receipts = Vec::new();
     for item in &items {
@@ -133,7 +133,7 @@ pub(super) fn record_step_receipts(value: &Value<IoValue>, label: &str) -> Resul
     Ok(receipts)
 }
 
-pub(super) fn record_file_refs(value: &Value<IoValue>, label: &str) -> Result<Vec<(String, String)>> {
+pub(in super::super) fn record_file_refs(value: &Value<IoValue>, label: &str) -> Result<Vec<(String, String)>> {
     let items = record_iovalue_sequence(value, label)?;
     let mut files = Vec::new();
     for item in &items {
@@ -145,14 +145,14 @@ pub(super) fn record_file_refs(value: &Value<IoValue>, label: &str) -> Result<Ve
     Ok(files)
 }
 
-pub(super) fn member_ref(value: &Value<IoValue>, expected_name: &str) -> Result<String> {
+pub(in super::super) fn member_ref(value: &Value<IoValue>, expected_name: &str) -> Result<String> {
     record_file_refs(value, "members")?
         .into_iter()
         .find_map(|(name, reference)| (name == expected_name).then_some(reference))
         .ok_or_else(|| MoltenError::invalid_harness(format!("release evidence bundle missing member {expected_name}")))
 }
 
-pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
+pub(in super::super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -162,47 +162,47 @@ pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<
     required_ref(value, "optional ref").map(Some)
 }
 
-pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
 }
 
-pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
+pub(in super::super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
     let value = required_string(value, field)?;
     validate_ref(&value, field)?;
     Ok(value)
 }
 
-pub(super) fn usize_to_u64(value: usize, field: &str) -> Result<u64> {
+pub(in super::super) fn usize_to_u64(value: usize, field: &str) -> Result<u64> {
     u64::try_from(value).map_err(|error| MoltenError::invalid_harness(format!("{field} overflows u64: {error}")))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct GcRun {
-    pub(super) object_ref: String,
-    pub(super) plan_ref: String,
-    pub(super) plan_decision: String,
-    pub(super) plan_diagnostics: Vec<String>,
-    pub(super) apply_ref: String,
-    pub(super) apply_decision: String,
-    pub(super) apply_diagnostics: Vec<String>,
-    pub(super) execution_ref: String,
-    pub(super) execution_decision: String,
-    pub(super) execution_diagnostics: Vec<String>,
-    pub(super) audit_ref: String,
-    pub(super) audit_decision: String,
-    pub(super) audit_diagnostics: Vec<String>,
-    pub(super) explain_ref: String,
-    pub(super) bundle_ref: String,
-    pub(super) bundle_profile_ref: String,
-    pub(super) bundle_verify_ref: String,
-    pub(super) bundle_verify_decision: String,
-    pub(super) bundle_diagnostics: Vec<String>,
-    pub(super) catalog_request_ref: String,
-    pub(super) catalog_receipt_ref: String,
-    pub(super) catalog_response_ref: String,
-    pub(super) catalog_decision: String,
-    pub(super) artifact_refs: Vec<String>,
+pub(in super::super) struct GcRun {
+    pub(in super::super) object_ref: String,
+    pub(in super::super) plan_ref: String,
+    pub(in super::super) plan_decision: String,
+    pub(in super::super) plan_diagnostics: Vec<String>,
+    pub(in super::super) apply_ref: String,
+    pub(in super::super) apply_decision: String,
+    pub(in super::super) apply_diagnostics: Vec<String>,
+    pub(in super::super) execution_ref: String,
+    pub(in super::super) execution_decision: String,
+    pub(in super::super) execution_diagnostics: Vec<String>,
+    pub(in super::super) audit_ref: String,
+    pub(in super::super) audit_decision: String,
+    pub(in super::super) audit_diagnostics: Vec<String>,
+    pub(in super::super) explain_ref: String,
+    pub(in super::super) bundle_ref: String,
+    pub(in super::super) bundle_profile_ref: String,
+    pub(in super::super) bundle_verify_ref: String,
+    pub(in super::super) bundle_verify_decision: String,
+    pub(in super::super) bundle_diagnostics: Vec<String>,
+    pub(in super::super) catalog_request_ref: String,
+    pub(in super::super) catalog_receipt_ref: String,
+    pub(in super::super) catalog_response_ref: String,
+    pub(in super::super) catalog_decision: String,
+    pub(in super::super) artifact_refs: Vec<String>,
 }

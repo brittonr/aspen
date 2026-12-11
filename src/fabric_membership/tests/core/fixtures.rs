@@ -1,25 +1,25 @@
-use super::*;
+use super::super::*;
 
-pub(super) const SYNTHETIC_REF_CHUNK_HEX_CHARS: usize = 16;
-pub(super) const SYNTHETIC_REF_CHUNK_REPETITIONS: usize = 4;
-pub(super) const EXPECTED_MEMBERSHIP_PORT_COUNT: usize = 4;
-pub(super) const NOW: u64 = 100;
-pub(super) const OBSERVED_AT: u64 = 90;
-pub(super) const VALID_UNTIL: u64 = 110;
-pub(super) const MAX_AGE: u64 = 20;
-pub(super) const VIEW_EPOCH: u64 = 7;
-pub(super) const SERVICE_GENERATION: u64 = 3;
-pub(super) const ASSIGNMENT_EPOCH: u64 = 11;
-pub(super) const FENCING_TOKEN: u64 = 41;
-pub(super) const CPU_CAPACITY: u64 = 2_000;
-pub(super) const CPU_REQUEST: u64 = 500;
-pub(super) const MEMORY_CAPACITY: u64 = 8_000;
-pub(super) const MEMORY_REQUEST: u64 = 1_000;
-pub(super) const STORAGE_CAPACITY: u64 = 16_000;
-pub(super) const STORAGE_REQUEST: u64 = 2_000;
-pub(super) const REPLICA_COUNT: u32 = 2;
+pub(in super::super) const SYNTHETIC_REF_CHUNK_HEX_CHARS: usize = 16;
+pub(in super::super) const SYNTHETIC_REF_CHUNK_REPETITIONS: usize = 4;
+pub(in super::super) const EXPECTED_MEMBERSHIP_PORT_COUNT: usize = 4;
+pub(in super::super) const NOW: u64 = 100;
+pub(in super::super) const OBSERVED_AT: u64 = 90;
+pub(in super::super) const VALID_UNTIL: u64 = 110;
+pub(in super::super) const MAX_AGE: u64 = 20;
+pub(in super::super) const VIEW_EPOCH: u64 = 7;
+pub(in super::super) const SERVICE_GENERATION: u64 = 3;
+pub(in super::super) const ASSIGNMENT_EPOCH: u64 = 11;
+pub(in super::super) const FENCING_TOKEN: u64 = 41;
+pub(in super::super) const CPU_CAPACITY: u64 = 2_000;
+pub(in super::super) const CPU_REQUEST: u64 = 500;
+pub(in super::super) const MEMORY_CAPACITY: u64 = 8_000;
+pub(in super::super) const MEMORY_REQUEST: u64 = 1_000;
+pub(in super::super) const STORAGE_CAPACITY: u64 = 16_000;
+pub(in super::super) const STORAGE_REQUEST: u64 = 2_000;
+pub(in super::super) const REPLICA_COUNT: u32 = 2;
 
-pub(super) fn test_ref(label: &str) -> String {
+pub(in super::super) fn test_ref(label: &str) -> String {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     std::hash::Hash::hash(label, &mut hasher);
     let digest = hasher.finish();
@@ -27,7 +27,7 @@ pub(super) fn test_ref(label: &str) -> String {
     format!("blake3:{}", chunk.repeat(SYNTHETIC_REF_CHUNK_REPETITIONS))
 }
 
-pub(super) fn source_profile(kind: MembershipProviderKind) -> MembershipSourceProfile {
+pub(in super::super) fn source_profile(kind: MembershipProviderKind) -> MembershipSourceProfile {
     MembershipSourceProfile {
         schema: MEMBERSHIP_SOURCE_PROFILE_SCHEMA.to_string(),
         profile_id: "membership-profile-v1".to_string(),
@@ -61,7 +61,7 @@ fn descriptor(node_id: &str, zone: &str, descriptor_label: &str) -> NodeDescript
     }
 }
 
-pub(super) fn provider_snapshot(kind: MembershipProviderKind) -> MembershipProviderSnapshot {
+pub(in super::super) fn provider_snapshot(kind: MembershipProviderKind) -> MembershipProviderSnapshot {
     let profile = source_profile(kind);
     let descriptors = vec![
         descriptor("node-a", "zone-a", "descriptor-node-a"),
@@ -98,7 +98,7 @@ pub(super) fn provider_snapshot(kind: MembershipProviderKind) -> MembershipProvi
     }
 }
 
-pub(super) fn placement_request() -> PlacementRequest {
+pub(in super::super) fn placement_request() -> PlacementRequest {
     PlacementRequest {
         requirements: RoleRequirements {
             extension_id: "extension-a".to_string(),
@@ -129,7 +129,7 @@ pub(super) fn placement_request() -> PlacementRequest {
     }
 }
 
-pub(super) fn proposal() -> AssignmentProposal {
+pub(in super::super) fn proposal() -> AssignmentProposal {
     AssignmentProposal {
         assignment_id: "assignment-a".to_string(),
         extension_id: "extension-a".to_string(),
@@ -150,7 +150,7 @@ pub(super) fn proposal() -> AssignmentProposal {
     }
 }
 
-pub(super) fn command(
+pub(in super::super) fn command(
     assignment: &RoleAssignment,
     kind: AssignmentCommandKind,
     transition_label: &str,
@@ -166,7 +166,7 @@ pub(super) fn command(
     }
 }
 
-pub(super) fn acknowledged_assignment() -> RoleAssignment {
+pub(in super::super) fn acknowledged_assignment() -> RoleAssignment {
     let mut assignment = propose_assignment(&proposal()).expect("proposal");
     for (kind, transition_label) in [
         (AssignmentCommandKind::Reserve, "reserve"),
@@ -180,7 +180,7 @@ pub(super) fn acknowledged_assignment() -> RoleAssignment {
     assignment
 }
 
-pub(super) fn authority_snapshot(assignment: &RoleAssignment) -> AssignmentAuthoritySnapshot {
+pub(in super::super) fn authority_snapshot(assignment: &RoleAssignment) -> AssignmentAuthoritySnapshot {
     AssignmentAuthoritySnapshot {
         fencing_profile: FencingProfile {
             schema: FENCING_PROFILE_SCHEMA.to_string(),

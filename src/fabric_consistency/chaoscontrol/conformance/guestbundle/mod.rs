@@ -8,19 +8,14 @@
 
 pub use super::admission::ImportIssue;
 
-#[path = "chain.rs"]
 mod chain;
-#[path = "identity.rs"]
 mod identity;
 #[path = "admit.rs"]
 mod intake;
 #[path = "format/model.rs"]
 mod model;
-#[path = "observer.rs"]
 mod observer;
-#[path = "receipt.rs"]
 mod receipt;
-#[path = "replay.rs"]
 mod replay;
 #[path = "format/runtypes.rs"]
 mod runtypes;
@@ -116,5 +111,4 @@ use self::intake::*;
 use super::admission;
 
 #[cfg(test)]
-#[path = "tests/mod.rs"]
 mod tests;

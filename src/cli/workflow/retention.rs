@@ -1,16 +1,9 @@
-#[path = "retention/clearance.rs"]
 mod clearance;
-#[path = "retention/command.rs"]
 pub(crate) mod command;
-#[path = "retention/core.rs"]
 mod core;
-#[path = "retention/io.rs"]
 mod io;
-#[path = "retention/ops.rs"]
 mod ops;
-#[path = "retention/send.rs"]
 mod send;
-#[path = "retention/workflow.rs"]
 mod workflow;
 
 pub(crate) type RetentionCommand = command::Top;

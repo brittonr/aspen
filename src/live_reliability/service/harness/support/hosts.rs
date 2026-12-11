@@ -1,9 +1,9 @@
 //! A running three-host cohort: node roots, one host process per node, and the signing client.
 
 /// Bound on any cluster-wide condition: an election, a commit, a restart's rejoin.
-pub(super) const CONVERGENCE: std::time::Duration = std::time::Duration::from_secs(60);
+pub(in super::super) const CONVERGENCE: std::time::Duration = std::time::Duration::from_secs(60);
 /// Bound on a host exiting once it has been told or forced to stop.
-pub(super) const EXIT: std::time::Duration = std::time::Duration::from_secs(30);
+pub(in super::super) const EXIT: std::time::Duration = std::time::Duration::from_secs(30);
 /// Bound on a fresh cohort's first commit that every member follows. Every member starts empty, so
 /// in its rebuild floor until its own election timer fires (up to 40 s at the slowest harness
 /// tick); a member whose floor completes after a commit fences above it and forces one more
@@ -13,39 +13,45 @@ const FRESH_COHORT: std::time::Duration = std::time::Duration::from_secs(120);
 struct Node {
     root: crate::test_support::ProcessWorkspace,
     endpoint: std::net::SocketAddr,
-    process: Option<super::process::Host>,
+    process: Option<super::super::process::Host>,
     starts: usize,
 }
 
 /// Fields drop in order: the host processes are killed and reaped before the port claims drop.
-pub(super) struct Cluster {
+pub(in super::super) struct Cluster {
     run: crate::test_support::ProcessWorkspace,
     nodes: std::collections::BTreeMap<String, Node>,
-    pub client: super::client::Session,
+    pub client: super::super::client::Session,
     /// Every node's ports stay claimed across its restarts, so no other socket takes one meanwhile.
     _ports: crate::test_loopback::PortClaims,
 }
 
 impl Cluster {
     /// Provision three node roots from one signed recipe cohort and start every host.
-    pub(super) fn start(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::failures::Result<Self> {
+    pub(in super::super) fn start(
+        label: &str,
+        tunings: [super::super::cohort::Tuning; 3],
+    ) -> crate::failures::Result<Self> {
         let mut cluster = Self::provisioned(label, tunings)?;
-        for node_id in super::cohort::NODES {
+        for node_id in super::super::cohort::NODES {
             cluster.launch(node_id)?;
         }
         Ok(cluster)
     }
 
     /// Provision three node roots from one signed recipe cohort; no host runs yet.
-    pub(super) fn provisioned(label: &str, tunings: [super::cohort::Tuning; 3]) -> crate::failures::Result<Self> {
-        let material = super::cohort::materialize(tunings)?;
+    pub(in super::super) fn provisioned(
+        label: &str,
+        tunings: [super::super::cohort::Tuning; 3],
+    ) -> crate::failures::Result<Self> {
+        let material = super::super::cohort::materialize(tunings)?;
         let run = crate::test_support::process_workspace(&format!("reliability-harness-{label}"))
             .map_err(crate::failures::Failure::from)?;
         let nodes = material
             .nodes
             .iter()
             .map(|node| {
-                let root = super::provision::node_root(&material, node)?;
+                let root = super::super::provision::node_root(&material, node)?;
                 Ok((node.node_id.clone(), Node {
                     root,
                     endpoint: node.endpoint,
@@ -54,8 +60,8 @@ impl Cluster {
                 }))
             })
             .collect::<crate::failures::Result<std::collections::BTreeMap<_, _>>>()?;
-        let first = nodes.values().next().ok_or_else(|| super::cohort::invalid("empty cohort"))?;
-        let client = super::client::Session::new(
+        let first = nodes.values().next().ok_or_else(|| super::super::cohort::invalid("empty cohort"))?;
+        let client = super::super::client::Session::new(
             &crate::node_state::DirectoryRoot::open_existing(&first.root)?,
             material.workload,
         )?;
@@ -67,21 +73,21 @@ impl Cluster {
         })
     }
 
-    pub(super) fn endpoint(&self, node_id: &str) -> std::net::SocketAddr {
+    pub(in super::super) fn endpoint(&self, node_id: &str) -> std::net::SocketAddr {
         self.nodes[node_id].endpoint
     }
 
     /// Start (or, after it exited, restart) the host of `node_id` over its existing node root.
-    pub(super) fn launch(&mut self, node_id: &str) -> crate::failures::Result<()> {
-        let node = self.nodes.get_mut(node_id).ok_or_else(|| super::cohort::invalid("unknown node"))?;
+    pub(in super::super) fn launch(&mut self, node_id: &str) -> crate::failures::Result<()> {
+        let node = self.nodes.get_mut(node_id).ok_or_else(|| super::super::cohort::invalid("unknown node"))?;
         node.starts += 1;
         let label = format!("{node_id}-start-{}", node.starts);
-        node.process = Some(super::process::Host::spawn(&node.root, &self.run, &label)?);
+        node.process = Some(super::super::process::Host::spawn(&node.root, &self.run, &label)?);
         Ok(())
     }
 
     /// Whether the host of `node_id` is still running.
-    pub(super) fn is_running(&mut self, node_id: &str) -> bool {
+    pub(in super::super) fn is_running(&mut self, node_id: &str) -> bool {
         let running = match self.nodes.get_mut(node_id).and_then(|node| node.process.as_mut()) {
             Some(process) => process.is_running(),
             None => Ok(false),
@@ -90,29 +96,34 @@ impl Cluster {
     }
 
     /// Wait for the host of `node_id` to exit on its own.
-    pub(super) fn exit(&mut self, node_id: &str) -> super::process::Exit {
+    pub(in super::super) fn exit(&mut self, node_id: &str) -> super::super::process::Exit {
         let exit = match self.nodes.get_mut(node_id).and_then(|node| node.process.as_mut()) {
             Some(process) => process.wait_exit(EXIT),
-            None => Err(super::cohort::invalid("host not started")),
+            None => Err(super::super::cohort::invalid("host not started")),
         };
         self.expect(exit, "host exit")
     }
 
-    pub(super) fn root(&self, node_id: &str) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
+    pub(in super::super) fn root(&self, node_id: &str) -> crate::failures::Result<crate::node_state::DirectoryRoot> {
         crate::node_state::DirectoryRoot::open_existing(&self.nodes[node_id].root)
     }
 
     /// The node root directory of `node_id`, for faults that act on its files while it is stopped.
-    pub(super) fn root_path(&self, node_id: &str) -> std::path::PathBuf {
+    pub(in super::super) fn root_path(&self, node_id: &str) -> std::path::PathBuf {
         self.nodes[node_id].root.to_path_buf()
     }
 
     /// Commit a fresh write of `value` through `via` and name the term leader that executed it.
     /// Every admitting host records the invocation's nonce durably before any effect, so its marker
     /// sits on `via` and, when `via` forwarded it, on the leader alone among `others`.
-    pub(super) fn leader_via(&self, via: &str, value: i64, others: &[&str]) -> crate::failures::Result<Leadership> {
+    pub(in super::super) fn leader_via(
+        &self,
+        via: &str,
+        value: i64,
+        others: &[&str],
+    ) -> crate::failures::Result<Leadership> {
         let (write, term) = self.client.committed_write(self.endpoint(via), value, CONVERGENCE)?;
-        let invocation = write.authorization.clone().ok_or_else(|| super::cohort::invalid("unsigned write"))?;
+        let invocation = write.authorization.clone().ok_or_else(|| super::super::cohort::invalid("unsigned write"))?;
         let mut holders = Vec::with_capacity(others.len());
         for node_id in others {
             if self.recorded(node_id, &invocation)? {
@@ -122,20 +133,20 @@ impl Cluster {
         let leader = match holders.as_slice() {
             [] => via.to_string(),
             [leader] => leader.clone(),
-            _ => return Err(super::cohort::invalid("a forwarded write reached more than one leader")),
+            _ => return Err(super::super::cohort::invalid("a forwarded write reached more than one leader")),
         };
         Ok(Leadership { leader, write, term })
     }
 
     /// A fresh write fenced to the current term, sent to that term's leader itself and committed
     /// by it; the leader is rediscovered when leadership moves between discovery and the write.
-    pub(super) fn leader_write(&self, value: i64) -> crate::failures::Result<Leadership> {
-        let [via, others @ ..] = super::cohort::NODES;
-        super::client::eventually(CONVERGENCE, "the term leader commits a write sent to it", || {
+    pub(in super::super) fn leader_write(&self, value: i64) -> crate::failures::Result<Leadership> {
+        let [via, others @ ..] = super::super::cohort::NODES;
+        super::super::client::eventually(CONVERGENCE, "the term leader commits a write sent to it", || {
             let found = self.leader_via(via, value, &others).ok()?;
             let endpoint = self.endpoint(&found.leader);
             let write = self.client.write(endpoint, value, found.term).ok()?;
-            let response = super::client::send(&write, endpoint);
+            let response = super::super::client::send(&write, endpoint);
             (response.outcome == crate::live_reliability::protocol::Outcome::Ok).then_some(Leadership {
                 leader: found.leader,
                 write,
@@ -149,14 +160,14 @@ impl Cluster {
     /// newer term. A member still in its rebuild floor follows no leader until its own election
     /// timer fires, and one whose floor completes after a commit fences above that commit's term,
     /// so after the returned commit no member's rebuild changes the term again.
-    pub(super) fn settled(
+    pub(in super::super) fn settled(
         &self,
         mut commit: impl FnMut(&Self) -> crate::failures::Result<Leadership>,
     ) -> crate::failures::Result<Leadership> {
-        super::client::eventually(FRESH_COHORT, "every member follows the leader of a committed write", || {
+        super::super::client::eventually(FRESH_COHORT, "every member follows the leader of a committed write", || {
             let found = commit(self).ok()?;
-            let is_followed = super::client::eventually(FRESH_COHORT, "the cohort follows or moves on", || {
-                let views = super::cohort::NODES.map(|node_id| self.client.leader(self.endpoint(node_id)));
+            let is_followed = super::super::client::eventually(FRESH_COHORT, "the cohort follows or moves on", || {
+                let views = super::super::cohort::NODES.map(|node_id| self.client.leader(self.endpoint(node_id)));
                 if views.iter().flatten().any(|(_, term)| *term > found.term) {
                     return Some(false);
                 }
@@ -178,7 +189,7 @@ impl Cluster {
     }
 
     /// Every host log, for a failure report.
-    pub(super) fn logs(&self) -> String {
+    pub(in super::super) fn logs(&self) -> String {
         let mut report = String::new();
         let Ok(entries) = std::fs::read_dir(&*self.run) else {
             return report;
@@ -194,13 +205,13 @@ impl Cluster {
     }
 
     /// Unwrap a harness step, reporting every host log when it failed.
-    pub(super) fn expect<T>(&self, result: crate::failures::Result<T>, step: &str) -> T {
+    pub(in super::super) fn expect<T>(&self, result: crate::failures::Result<T>, step: &str) -> T {
         result.unwrap_or_else(|error| panic!("{step}: {error}\n{}", self.logs()))
     }
 }
 
 /// The leader that executed a committed write, and the term the write was fenced to.
-pub(super) struct Leadership {
+pub(in super::super) struct Leadership {
     pub leader: String,
     pub write: crate::live_reliability::protocol::Request,
     pub term: u64,

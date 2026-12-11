@@ -1,4 +1,3 @@
-#[path = "worker/introduction.rs"]
 mod introduction;
 
 type RequestCommand = super::command::worker::Request;

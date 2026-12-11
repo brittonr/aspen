@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn name_pointer_value(input: &NamePointerValueInput<'_>) -> Result<IoValue> {
+pub(in super::super) fn name_pointer_value(input: &NamePointerValueInput<'_>) -> Result<IoValue> {
     validate_pointer_kind(input.pointer_kind)?;
     validate_non_empty(input.name, "artifact pointer name")?;
     validate_ref(input.artifact_ref, "artifact pointer artifact ref")?;
@@ -21,7 +21,7 @@ pub(super) fn name_pointer_value(input: &NamePointerValueInput<'_>) -> Result<Io
     ]))
 }
 
-pub(super) fn parse_name_pointer_value(value: &IoValue) -> Result<ArtifactNamePointer> {
+pub(in super::super) fn parse_name_pointer_value(value: &IoValue) -> Result<ArtifactNamePointer> {
     let fields = value
         .collect_simple_record("artifact-name-pointer-v1", Some(8))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-name-pointer-v1 ...>"))?;
@@ -49,7 +49,7 @@ pub fn list_name_pointers_with_root(root: &CapabilityArtifactRoot) -> Result<Vec
     all_name_pointers(root)
 }
 
-pub(super) fn all_name_pointers(root: &CapabilityArtifactRoot) -> Result<Vec<ArtifactNamePointer>> {
+pub(in super::super) fn all_name_pointers(root: &CapabilityArtifactRoot) -> Result<Vec<ArtifactNamePointer>> {
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let names = read_txn.open_table(INDEX_NAMES).map_err(index_error)?;
@@ -66,7 +66,11 @@ pub(super) fn all_name_pointers(root: &CapabilityArtifactRoot) -> Result<Vec<Art
     Ok(pointers)
 }
 
-pub(super) fn closure_value(roots: &[String], closure_refs: &[String], missing_refs: &[String]) -> Result<IoValue> {
+pub(in super::super) fn closure_value(
+    roots: &[String],
+    closure_refs: &[String],
+    missing_refs: &[String],
+) -> Result<IoValue> {
     validate_refs(roots, "artifact closure root")?;
     validate_refs(closure_refs, "artifact closure ref")?;
     validate_refs(missing_refs, "artifact closure missing ref")?;
@@ -79,45 +83,45 @@ pub(super) fn closure_value(roots: &[String], closure_refs: &[String], missing_r
     ]))
 }
 
-pub(super) struct ReleaseSnapshotSubjectInput<'a> {
-    pub(super) namespace_scope: &'a str,
-    pub(super) snapshot_id: &'a str,
-    pub(super) artifact_refs: &'a [String],
-    pub(super) artifact_set_ref: Option<&'a str>,
-    pub(super) dependency_closure_digest: &'a str,
-    pub(super) dependency_index_ref: &'a str,
-    pub(super) doc_refs: &'a [String],
-    pub(super) transcript_refs: &'a [String],
-    pub(super) expected_receipt_refs: &'a [String],
-    pub(super) policy_refs: &'a [String],
-    pub(super) provenance_refs: &'a [String],
-    pub(super) source_gate_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) compatibility_refs: &'a [String],
-    pub(super) migration_refs: &'a [String],
-    pub(super) upgrade_session_refs: &'a [String],
-    pub(super) rollback_refs: &'a [String],
-    pub(super) cutover_refs: &'a [String],
-    pub(super) caveats: &'a [String],
-    pub(super) non_claims: &'a [String],
-    pub(super) redaction_profile_ref: Option<&'a str>,
-    pub(super) stale_evidence_refs: &'a [String],
+pub(in super::super) struct ReleaseSnapshotSubjectInput<'a> {
+    pub(in super::super) namespace_scope: &'a str,
+    pub(in super::super) snapshot_id: &'a str,
+    pub(in super::super) artifact_refs: &'a [String],
+    pub(in super::super) artifact_set_ref: Option<&'a str>,
+    pub(in super::super) dependency_closure_digest: &'a str,
+    pub(in super::super) dependency_index_ref: &'a str,
+    pub(in super::super) doc_refs: &'a [String],
+    pub(in super::super) transcript_refs: &'a [String],
+    pub(in super::super) expected_receipt_refs: &'a [String],
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) provenance_refs: &'a [String],
+    pub(in super::super) source_gate_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) compatibility_refs: &'a [String],
+    pub(in super::super) migration_refs: &'a [String],
+    pub(in super::super) upgrade_session_refs: &'a [String],
+    pub(in super::super) rollback_refs: &'a [String],
+    pub(in super::super) cutover_refs: &'a [String],
+    pub(in super::super) caveats: &'a [String],
+    pub(in super::super) non_claims: &'a [String],
+    pub(in super::super) redaction_profile_ref: Option<&'a str>,
+    pub(in super::super) stale_evidence_refs: &'a [String],
 }
 
-pub(super) struct ReleaseSnapshotVerifyCore {
-    pub(super) diagnostics: Vec<String>,
-    pub(super) snapshot_artifact_kind: bool,
-    pub(super) exact_member_closure: bool,
-    pub(super) dependency_index_digest: bool,
-    pub(super) signature_subject_bound: bool,
-    pub(super) caveats_rendered: bool,
-    pub(super) fresh_evidence: bool,
-    pub(super) redaction_profile_bound: bool,
-    pub(super) non_authority_boundary: bool,
-    pub(super) required_evidence_bound: bool,
+pub(in super::super) struct ReleaseSnapshotVerifyCore {
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) snapshot_artifact_kind: bool,
+    pub(in super::super) exact_member_closure: bool,
+    pub(in super::super) dependency_index_digest: bool,
+    pub(in super::super) signature_subject_bound: bool,
+    pub(in super::super) caveats_rendered: bool,
+    pub(in super::super) fresh_evidence: bool,
+    pub(in super::super) redaction_profile_bound: bool,
+    pub(in super::super) non_authority_boundary: bool,
+    pub(in super::super) required_evidence_bound: bool,
 }
 
-pub(super) fn release_snapshot_subject_ref(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<String> {
+pub(in super::super) fn release_snapshot_subject_ref(input: &ReleaseSnapshotSubjectInput<'_>) -> Result<String> {
     validate_release_snapshot_subject_input(input)?;
     canonical_hash(&record("artifact-release-snapshot-subject-v1", vec![
         record("namespace", vec![string(input.namespace_scope)]),
@@ -155,7 +159,7 @@ pub(super) fn release_snapshot_subject_ref(input: &ReleaseSnapshotSubjectInput<'
     ]))
 }
 
-pub(super) fn release_snapshot_subject_input_from_snapshot(
+pub(in super::super) fn release_snapshot_subject_input_from_snapshot(
     snapshot: &ReleaseSnapshot,
 ) -> ReleaseSnapshotSubjectInput<'_> {
     ReleaseSnapshotSubjectInput {
@@ -184,7 +188,7 @@ pub(super) fn release_snapshot_subject_input_from_snapshot(
     }
 }
 
-pub(super) fn release_snapshot_verify_core(
+pub(in super::super) fn release_snapshot_verify_core(
     root: &CapabilityArtifactRoot,
     artifact: &ArtifactRecord,
     snapshot: &ReleaseSnapshot,

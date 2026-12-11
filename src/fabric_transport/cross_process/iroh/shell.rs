@@ -24,5 +24,5 @@ pub use self::peer::*;
 pub use self::types::*;
 use super::super::*;
 
-#[path = "direct.rs"]
+#[path = "direct/mod.rs"]
 pub mod direct;

@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn install_refs(
+pub(in super::super) fn install_refs(
     input: &ArtifactInstallInput,
     artifact: &ArtifactRecord,
     identity_receipt_ref: &str,
@@ -24,7 +24,7 @@ pub(super) fn install_refs(
     Ok(refs)
 }
 
-pub(super) fn install_diagnostics(missing_dependencies: &[String]) -> Result<Vec<String>> {
+pub(in super::super) fn install_diagnostics(missing_dependencies: &[String]) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     for dependency in missing_dependencies {
         push_bounded(
@@ -37,7 +37,7 @@ pub(super) fn install_diagnostics(missing_dependencies: &[String]) -> Result<Vec
     Ok(diagnostics)
 }
 
-pub(super) fn install_receipt_value(
+pub(in super::super) fn install_receipt_value(
     artifact: &ArtifactRecord,
     decision: &str,
     refs: &[String],
@@ -62,7 +62,7 @@ pub(super) fn install_receipt_value(
     })
 }
 
-pub(super) fn dependency_check(missing_dependencies: &[String]) -> &'static str {
+pub(in super::super) fn dependency_check(missing_dependencies: &[String]) -> &'static str {
     if missing_dependencies.is_empty() {
         "pass"
     } else {

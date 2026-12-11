@@ -1,7 +1,7 @@
-fn request(endpoint: String, function: &str) -> super::protocol::Request {
-    super::protocol::Request {
-        schema: super::protocol::SCHEMA.into(),
-        phase: super::protocol::Phase::Invoke,
+fn request(endpoint: String, function: &str) -> super::super::protocol::Request {
+    super::super::protocol::Request {
+        schema: super::super::protocol::SCHEMA.into(),
+        phase: super::super::protocol::Phase::Invoke,
         run_id: "campaign-a".into(),
         endpoint,
         deadline_ms: 500,
@@ -21,7 +21,7 @@ fn server(response: Option<serde_json::Value>) -> (String, std::thread::JoinHand
         stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).expect("timeout");
         let mut line = String::new();
         std::io::BufRead::read_line(&mut std::io::BufReader::new(&mut stream), &mut line).expect("request");
-        let request: super::protocol::Request = serde_json::from_str(&line).expect("wire request");
+        let request: super::super::protocol::Request = serde_json::from_str(&line).expect("wire request");
         if let Some(mut response) = response {
             response["endpoint"] = request.endpoint.into();
             let mut bytes = serde_json::to_vec(&response).expect("response");
@@ -41,9 +41,9 @@ fn response(value: serde_json::Value) -> serde_json::Value {
 #[test]
 fn public_read_preserves_tagged_integer() {
     let (endpoint, handle) = server(Some(response(serde_json::json!({"type":"integer","value":7}))));
-    let result = super::client::execute(&request(endpoint, "read"));
+    let result = super::super::client::execute(&request(endpoint, "read"));
     handle.join().expect("server");
-    assert_eq!(result.outcome, super::protocol::Outcome::Ok);
+    assert_eq!(result.outcome, super::super::protocol::Outcome::Ok);
     assert_eq!(result.value, serde_json::json!({"type":"integer","value":7}));
 }
 
@@ -52,9 +52,9 @@ fn public_read_preserves_tagged_integer() {
 #[test]
 fn lost_ack_is_uncertain_not_definite_failure() {
     let (endpoint, handle) = server(None);
-    let result = super::client::execute(&request(endpoint, "write"));
+    let result = super::super::client::execute(&request(endpoint, "write"));
     handle.join().expect("server");
-    assert_eq!(result.outcome, super::protocol::Outcome::Info);
+    assert_eq!(result.outcome, super::super::protocol::Outcome::Info);
     assert!(!result.pre_effect_denial);
 }
 
@@ -74,9 +74,9 @@ fn changed_identity_malformed_value_and_false_failure_are_uncertain() {
         response(serde_json::json!({"type":"string","value":"bad"})),
     ] {
         let (endpoint, handle) = server(Some(public_response));
-        let result = super::client::execute(&request(endpoint, "read"));
+        let result = super::super::client::execute(&request(endpoint, "read"));
         handle.join().expect("server");
-        assert_eq!(result.outcome, super::protocol::Outcome::Info);
+        assert_eq!(result.outcome, super::super::protocol::Outcome::Info);
     }
 }
 
@@ -87,7 +87,7 @@ fn only_explicit_pre_effect_denial_maps_to_fail() {
     denied["outcome"] = "fail".into();
     denied["pre_effect_denial"] = true.into();
     let (endpoint, handle) = server(Some(denied));
-    let result = super::client::execute(&request(endpoint, "write"));
+    let result = super::super::client::execute(&request(endpoint, "write"));
     handle.join().expect("server");
-    assert_eq!(result.outcome, super::protocol::Outcome::Fail);
+    assert_eq!(result.outcome, super::super::protocol::Outcome::Fail);
 }

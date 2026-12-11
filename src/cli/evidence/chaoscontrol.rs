@@ -1,6 +1,5 @@
 //! Capability-rooted offline ChaosControl import and retained-policy status.
 
-#[path = "chaoscontrolguest.rs"]
 mod guest;
 
 type Outcome<T> = molten::failures::Result<T>;

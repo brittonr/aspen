@@ -78,7 +78,7 @@ pub(crate) fn workload(scenario: Scenario, run_id: &str, site: &Site) -> Files {
 
 /// The `class` bundle input listing every file of each run under `<run_id>/`, its role the path
 /// with `/` as `.` (as the operator's bundle inputs name them), and every file by bundle path.
-pub(crate) fn bundled(class: &str, site: &Site, runs: Vec<(&str, Files)>) -> (super::bundle::Input, Files) {
+pub(crate) fn bundled(class: &str, site: &Site, runs: Vec<(&str, Files)>) -> (super::super::bundle::Input, Files) {
     let entries: Vec<_> = runs
         .iter()
         .map(|(run_id, files)| {
@@ -93,7 +93,7 @@ pub(crate) fn bundled(class: &str, site: &Site, runs: Vec<(&str, Files)>) -> (su
         .into_iter()
         .flat_map(|(run_id, files)| files.into_iter().map(move |(path, bytes)| (format!("{run_id}/{path}"), bytes)))
         .collect();
-    let input = serde_json::json!({"schema":super::bundle::INPUT_SCHEMA,"class":class,"environment":site.environment,
+    let input = serde_json::json!({"schema":super::super::bundle::INPUT_SCHEMA,"class":class,"environment":site.environment,
         "aspen_rev":REV,"binding_ref":site.binding,"entries":entries});
     (serde_json::from_value(input).expect("bundle input"), all)
 }
@@ -101,12 +101,12 @@ pub(crate) fn bundled(class: &str, site: &Site, runs: Vec<(&str, Files)>) -> (su
 /// Assembles `input` over in-memory `files`, authenticated against the fixture cohort's
 /// declaration in the input's environment.
 pub(crate) fn assemble(
-    input: &super::bundle::Input,
+    input: &super::super::bundle::Input,
     files: &Files,
-) -> Result<super::bundle::Assembled, super::bundle::Issue> {
-    let declaration = super::contentselections::declaration(&input.environment);
-    super::bundle::assemble(input, &declaration, &mut |path: &str| {
-        files.get(path).cloned().ok_or(super::bundle::Issue::Read)
+) -> Result<super::super::bundle::Assembled, super::super::bundle::Issue> {
+    let declaration = super::super::contentselections::declaration(&input.environment);
+    super::super::bundle::assemble(input, &declaration, &mut |path: &str| {
+        files.get(path).cloned().ok_or(super::super::bundle::Issue::Read)
     })
 }
 
@@ -238,15 +238,15 @@ fn sample(round: u64, member: u64) -> crate::live_reliability::campaign::soak::S
 fn common(run_id: &str, site: &Site, (scenario, verdict): (&str, &str), selected: serde_json::Value) -> Files {
     let operator = Scenario::restart().operator;
     let effects = format!("{{\"at_ns\":1,\"host\":\"{}\",\"command\":\"true\",\"exit\":0}}\n", NODES[0]).into_bytes();
-    let selection = super::contentselections::selection(run_id, site, selected);
-    let summary = serde_json::json!({"schema":super::SUMMARY_SCHEMA,"run_id":run_id,"environment":site.environment,
-        "aspen_rev":REV,"mode":"live","production_admission":super::DENIAL_MODE,"scenario":scenario,
+    let selection = super::super::contentselections::selection(run_id, site, selected);
+    let summary = serde_json::json!({"schema":super::super::SUMMARY_SCHEMA,"run_id":run_id,"environment":site.environment,
+        "aspen_rev":REV,"mode":"live","production_admission":super::super::DENIAL_MODE,"scenario":scenario,
         "classification":"bounded-live-valid","checker_verdict":verdict,"exit":{},"issues":[],
-        "effects_ref":super::digest(&effects),"selection_ref":super::digest(&selection),
+        "effects_ref":super::super::digest(&effects),"selection_ref":super::super::digest(&selection),
         "source_binding_ref":site.binding});
     Files::from([
         ("summary.json".to_owned(), pretty(&summary)),
-        (super::content::SELECTION_FILE.to_owned(), selection),
+        (super::super::content::SELECTION_FILE.to_owned(), selection),
         ("effects.jsonl".to_owned(), effects),
         ("import-inputs/checker.json".to_owned(), pretty(&operator.checker)),
         ("import-inputs/identities.json".to_owned(), pretty(&operator.identities)),
@@ -278,11 +278,11 @@ fn cohort(at_ms: u64) -> serde_json::Value {
 /// A write fenced to `term` with a nonce of `nonce` bytes, signed by the controller's client key.
 fn request(id: &str, endpoint: &str, (term, nonce): (u64, u8)) -> serde_json::Value {
     let unsigned = serde_json::json!({"schema":"onixos.live-client.v1","phase":"invoke",
-        "run_id":super::contentselections::COHORT_RUN,"endpoint":endpoint,"operation":{"id":id,"process":"client-0",
+        "run_id":super::super::contentselections::COHORT_RUN,"endpoint":endpoint,"operation":{"id":id,"process":"client-0",
         "object_key":"key","function":"write","value":{"type":"integer","value":1}},"deadline_ms":10_000});
     let mut request: crate::live_reliability::protocol::Request = serde_json::from_value(unsigned).expect("request");
     let scope = crate::live_reliability::intake::fixture::reference("client scope");
-    let key = super::contentselections::client_key();
+    let key = super::super::contentselections::client_key();
     let signed = crate::live_reliability::authority::sign_invocation(&key, &scope, &request, [nonce; 32], term);
     request.authorization = Some(signed.expect("signed request"));
     serde_json::to_value(&request).expect("request json")
@@ -290,7 +290,7 @@ fn request(id: &str, endpoint: &str, (term, nonce): (u64, u8)) -> serde_json::Va
 
 /// `ok`, or a pre-effect denial carrying `denial`, answering a request to `endpoint`.
 fn response(endpoint: &str, operation_id: &serde_json::Value, denial: Option<&str>) -> serde_json::Value {
-    serde_json::json!({"schema":"onixos.live-client.v1","run_id":super::contentselections::COHORT_RUN,
+    serde_json::json!({"schema":"onixos.live-client.v1","run_id":super::super::contentselections::COHORT_RUN,
         "endpoint":endpoint,"operation_id":operation_id,"outcome":if denial.is_some() { "fail" } else { "ok" },
         "value":null,"diagnostic":denial,"pre_effect_denial":denial.is_some()})
 }

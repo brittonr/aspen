@@ -15,8 +15,11 @@ const REMOTE_COST_MS: u64 = 2;
 pub const ELECTION_MS: u64 = 3_000;
 
 /// Answers an action before the model does (readiness, operator scripts in tests); `None` defers.
-pub type Hook =
-    Box<dyn Fn(&super::config::Host, &super::actions::Action) -> Option<super::ports::Output> + Send + Sync>;
+pub type Hook = Box<
+    dyn Fn(&super::super::config::Host, &super::super::actions::Action) -> Option<super::super::ports::Output>
+        + Send
+        + Sync,
+>;
 
 pub struct Cohort {
     state: std::sync::Mutex<State>,
@@ -67,7 +70,7 @@ struct State {
 }
 
 impl Cohort {
-    pub fn new(config: &super::config::Selection, hook: Option<Hook>) -> Self {
+    pub fn new(config: &super::super::config::Selection, hook: Option<Hook>) -> Self {
         let members = config
             .hosts
             .iter()
@@ -97,7 +100,7 @@ impl Cohort {
             members,
             next_pid: 1_000,
             election_at: Some(0),
-            election_ns: ELECTION_MS * super::effects::NS_PER_MS,
+            election_ns: ELECTION_MS * super::super::effects::NS_PER_MS,
             ..State::default()
         };
         state.elect(0);
@@ -110,17 +113,18 @@ impl Cohort {
 
     /// The same cohort, replacing a lost leader only after `milliseconds`.
     pub fn with_election_ms(self, milliseconds: u64) -> Self {
-        self.locked().election_ns = milliseconds.saturating_mul(super::effects::NS_PER_MS);
+        self.locked().election_ns = milliseconds.saturating_mul(super::super::effects::NS_PER_MS);
         self
     }
 
     fn advance(&self, milliseconds: u64) {
-        self.now_ns.fetch_add(milliseconds * super::effects::NS_PER_MS, std::sync::atomic::Ordering::SeqCst);
+        self.now_ns
+            .fetch_add(milliseconds * super::super::effects::NS_PER_MS, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn locked(&self) -> std::sync::MutexGuard<'_, State> {
         let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        state.settle(super::ports::Clock::now_ns(self));
+        state.settle(super::super::ports::Clock::now_ns(self));
         state
     }
 }
@@ -215,7 +219,7 @@ impl State {
     }
 }
 
-impl super::ports::Clock for Cohort {
+impl super::super::ports::Clock for Cohort {
     fn now_ns(&self) -> u64 {
         self.now_ns.load(std::sync::atomic::Ordering::SeqCst)
     }
@@ -225,18 +229,18 @@ impl super::ports::Clock for Cohort {
     }
 }
 
-impl super::ports::Remote for Cohort {
+impl super::super::ports::Remote for Cohort {
     fn run(
         &self,
-        _config: &super::config::Selection,
-        host: &super::config::Host,
-        action: &super::actions::Action,
-    ) -> super::ports::Output {
+        _config: &super::super::config::Selection,
+        host: &super::super::config::Host,
+        action: &super::super::actions::Action,
+    ) -> super::super::ports::Output {
         self.advance(REMOTE_COST_MS);
         if let Some(output) = self.hook.as_ref().and_then(|hook| hook(host, action)) {
             return output;
         }
-        let now_ns = super::ports::Clock::now_ns(self);
+        let now_ns = super::super::ports::Clock::now_ns(self);
         let mut state = self.locked();
         let node = if action.is_on_vm_host() {
             Some(host.node.clone())
@@ -246,21 +250,21 @@ impl super::ports::Remote for Cohort {
         let Some(node) = node.filter(|node| action.is_on_vm_host() || state.is_reachable(node)) else {
             return output(255, "", "ssh: connect to host: no route to host");
         };
-        let output = remote::act(&mut state, &node, action, now_ns + REBOOT_MS * super::effects::NS_PER_MS);
+        let output = remote::act(&mut state, &node, action, now_ns + REBOOT_MS * super::super::effects::NS_PER_MS);
         state.elect(now_ns);
         output
     }
 }
 
-pub(super) fn output(exit: i32, stdout: &str, stderr: &str) -> super::ports::Output {
-    super::ports::Output {
+pub(in super::super) fn output(exit: i32, stdout: &str, stderr: &str) -> super::super::ports::Output {
+    super::super::ports::Output {
         exit,
         stdout: stdout.as_bytes().to_vec(),
         stderr: stderr.as_bytes().to_vec(),
     }
 }
 
-impl super::ports::Client for Cohort {
+impl super::super::ports::Client for Cohort {
     fn sign(
         &self,
         request: &crate::live_reliability::protocol::Request,
@@ -273,7 +277,7 @@ impl super::ports::Client for Cohort {
         let mut signed = request.clone();
         signed.authorization = Some(crate::live_reliability::authority::SignedInvocation {
             client_scope_ref: "dry-run-client-scope".into(),
-            request_digest: super::digest(&unsigned),
+            request_digest: super::super::digest(&unsigned),
             nonce,
             fence_term,
             signature: Vec::new(),
@@ -289,12 +293,10 @@ impl super::ports::Client for Cohort {
         self.advance(SEND_COST_MS);
         let mut state = self.locked();
         let response = client::answer(&mut state, request, target);
-        state.elect(super::ports::Clock::now_ns(self));
+        state.elect(super::super::ports::Clock::now_ns(self));
         response
     }
 }
 
-#[path = "simulatedclient.rs"]
 mod client;
-#[path = "simulatedremote.rs"]
 mod remote;

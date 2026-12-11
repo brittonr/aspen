@@ -1,27 +1,18 @@
-#[path = "gate.rs"]
-mod barrier;
 #[path = "wasm/executor.rs"]
 mod component;
 pub mod composition;
+mod executor;
+mod gate;
 #[path = "steel/executor.rs"]
 mod metal;
 #[path = "core.rs"]
 pub mod nucleus;
-#[path = "executor.rs"]
-mod performer;
-#[path = "replay.rs"]
-mod playback;
+mod replay;
 mod runner;
 mod schema;
 
 mod core {
     pub(crate) use super::nucleus::*;
-}
-mod executor {
-    pub(crate) use super::performer::*;
-}
-mod replay {
-    pub(crate) use super::playback::*;
 }
 mod steel_executor {
     pub(crate) use super::metal::*;
@@ -32,26 +23,26 @@ mod wasm_executor {
 
 pub type HarnessStep = nucleus::CoreStep;
 
-pub use barrier::Check;
-pub use barrier::Receipt;
-pub use barrier::check_summary;
-pub use barrier::check_value;
-pub use barrier::parse_receipt;
-pub use barrier::parse_repro_verify_receipt;
-pub use barrier::receipt_summary;
-pub use barrier::receipt_value;
-pub use barrier::repro_bundle_value_with_export_profile;
-pub use barrier::repro_verify_receipt_summary;
-pub use barrier::repro_verify_receipt_value;
-pub use barrier::sealed_repro_bundle_value_with_command;
-pub use performer::ActorExecutorDecl;
-pub use performer::ActorExecutorKind;
-pub use performer::actor_executor_registry;
-pub use playback::ReplayOutcome;
-pub use playback::ReportValidation;
-pub use playback::replay_report_value;
-pub use playback::report_summary;
-pub use playback::validate_report_value;
+pub use executor::ActorExecutorDecl;
+pub use executor::ActorExecutorKind;
+pub use executor::actor_executor_registry;
+pub use gate::Check;
+pub use gate::Receipt;
+pub use gate::check_summary;
+pub use gate::check_value;
+pub use gate::parse_receipt;
+pub use gate::parse_repro_verify_receipt;
+pub use gate::receipt_summary;
+pub use gate::receipt_value;
+pub use gate::repro_bundle_value_with_export_profile;
+pub use gate::repro_verify_receipt_summary;
+pub use gate::repro_verify_receipt_value;
+pub use gate::sealed_repro_bundle_value_with_command;
+pub use replay::ReplayOutcome;
+pub use replay::ReportValidation;
+pub use replay::replay_report_value;
+pub use replay::report_summary;
+pub use replay::validate_report_value;
 pub use runner::HarnessRun;
 pub use runner::run_suite;
 pub use runner::run_suite_value;

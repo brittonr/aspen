@@ -319,6 +319,34 @@ The 33 remaining top-level remaps in `src/lib.rs` are held in place solely by ex
 - **`evidence/tracey/` pinned (7):** `codec` (`preserves/rail.rs`), `collaboration_scope` (`collaborationscope/mod.rs`), `conversation` (`protocol/session.rs`), `journal` (`ledger/mod.rs`), `kernel` (`node/runtime.rs`), `pilot` (`operator/dogfood.rs`), `registry` (`service/records.rs`).
 - **`config/` & `tests/` fixture/report pinned (7):** `capabilities_core` (`capability/mod.rs`), `mesh` (`federation/mod.rs`), `migrations` (`upgrades/mod.rs`), `node_service_host` (`node/servicehost/mod.rs`), `node_service_hosting` (`node/servicehosting/mod.rs`), `quality` (`octet/gate.rs`), `testbed` (`harness/mod.rs`).
 
+## Phase 2 internal `src/` `#[path = "..."]` elimination (Wave 22)
+
+Wave 22 eliminated **904** additional unpinned internal `#[path = "..."]` remaps across the largest `src/` subtrees while keeping 100% public API parity, zero external CI/Tracey/ast-grep/no_std-probe path pin regressions, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Scope | Before (Wave 21) | After (Wave 22) | Eliminated | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `src/` (total across root crate) | 1,276 | 372 | -904 (-70.8%) | `src/lib.rs` unchanged at 33 pinned remaps; internal `src/` submodules reduced from `1,243` to `339` (`-904`, `-72.7%`) |
+| `crates/` (all workspace crates) | 12 | 12 | 0 | All 12 remain externally pinned |
+| Workspace total (`src/` + `crates/`) | 1,288 | 384 | -904 (-70.2%) | Cumulative Wave 21 + Wave 22 workspace reduction: `1,630 → 384` (`-1,246`, `-76.4%`) |
+| Whole repo `*.rs` | 1,363 | 459 | -904 (-66.3%) | Measured via `rg '#\[path\s*=' --glob '*.rs' .` |
+
+Major `src/` subtrees cleaned in Wave 22:
+
+| Subtree | Before | After | Eliminated | Strategy |
+| --- | ---: | ---: | ---: | --- |
+| `src/cli/` | 198 | 5 | -193 | Mounted `mod cli;` from `src/main.rs` via `src/cli/{mod,core,evidence,ops,runtime,test,workflow}.rs`, unwrapped 24 poetic command wrappers, promoted `reliability/campaigns/`, moved 4 unpinned leaves, removed 161 redundant `#[path]` attributes |
+| `src/node/` | 151 | 17 | -134 | Delegated `daemon.rs` → `daemon/mod.rs` and `runtime.rs` → `runtime/mod.rs`; promoted 16 groups in `daemon/mod.rs`, 7 in `daemon/tests/mod.rs`, and 2 in `runtime/mod.rs` with zero pinned file moves |
+| `src/live_reliability/` | 121 | 0 | -121 | Promoted all 4 group trees (`mod.rs`, `campaign/mod.rs`, `service/mod.rs`, `service/harness/mod.rs`) and moved remaining unpinned submodules to canonical locations (`100%` eliminated) |
+| `src/fabric_consistency/` | 139 | 50 | -89 | Promoted `fastpath/tests/shell.rs`, `fastpath/shell/{mod,node/mod}.rs`, `raft/live_process/fastpath/mod.rs`, `raft/durability/tests/mod.rs`; converted `raft/iroh/tests/mod.rs` and `chaoscontrol/conformance/admission/tests/mod.rs`; stripped redundant `chaoscontrol/conformance` attributes |
+| `src/harness/` | 93 | 11 | -82 | Unwrapped `gate`, `executor`, `replay` in `harness/mod.rs`; promoted 10 groups in `schema.rs`, 2 in `gate.rs`, and 2 in `tests/mod.rs`; stripped redundant `runner.rs`, `replay.rs`, `composition/mod.rs` attributes |
+| `src/main.rs` + `src/main/` + `src/cliports.rs` | 65 | 3 | -62 | Replaced 55 `#[path = "cli/..."]` mounts with `mod cli;`, mounted `src/main/mod.rs`, deleted dead `src/cliports.rs` and `src/main/ports.rs` |
+| `src/collaborationscope/` | 42 | 5 | -37 | Promoted `admission`, `application`, `codec`, and `native` groups; stripped 16 redundant attributes in `native/runtime*` and `simulation`/`fixtures` |
+| `src/job/` | 50 | 20 | -30 | Delegated `dag.rs` → `dag/mod.rs` and promoted 10 groups while leaving source-hashed `selected/` and `authoring/` untouched |
+| `src/fabric_simulation/` | 34 | 8 | -26 | Promoted `fastpath/mod.rs` (3 groups) and `composition.rs` (2 groups) |
+| `src/operator/` | 28 | 4 | -24 | Delegated `dogfood.rs` → `dogfood/mod.rs` and promoted 5 groups (keeping 2 pinned `parts/dogfood/` modules in place) |
+| `src/artifacts/`, `src/nixos/`, `src/chunk/`, `src/octet/` | 67 | 12 | -55 | Promoted `artifacts/mod.rs` (3 groups), `nixos/vm/validation.rs` (2 groups) via `vm/mod.rs`, `octet/gate/mod.rs` (2 groups), and `chunk/store/mod.rs` (12 native submodules) |
+| `src/evidence/`, `src/coordination/`, `src/fabric_membership/`, `src/fabric_transport/`, `src/fabric_crypto_identity/`, `src/cluster_harness/`, `src/testing/`, `src/system_extension/`, `src/world_promotion/` | 100 | 47 | -53 | Promoted test/group modules and converted unpinned `direct/mod.rs`, `adapter/mod.rs`, `transport/mod.rs`, `traceability/mod.rs`, and `evidence/chain/tests/mod.rs` |
+
 ## Validation paths
 
 Focused checks for this boundary slice:

@@ -4,7 +4,7 @@
 //! the Raft term), the fencing epoch, and the configuration epoch it was sent under; receivers drop
 //! frames of any other term or epoch.
 
-use super::codec;
+use super::super::codec;
 
 type Value = preserves::Value<preserves::IOValue>;
 type Operation = molten_fastpath_core::quorate::OperationIdentity;

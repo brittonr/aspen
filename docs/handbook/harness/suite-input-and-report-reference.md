@@ -14,7 +14,7 @@ The suite parser recognizes `harness-suite-v1`, with schema string `molten.harne
 | `budget-v1` input | Schema plus `<limits steps effects events report-bytes>` | `parse_budget_limits` in [`schema/gates/allowance.rs`](../../../src/harness/schema/gates/allowance.rs); required explicitly by runner preparation |
 | `actor-registry-v1` | Schema plus actor sequence | `parse_actor_registry` in [`schema/preflight/roster.rs`](../../../src/harness/schema/preflight/roster.rs); duplicate actor IDs are rejected |
 | `actor` | ID, kind, optional executor record | `parse_actor_registry` in `schema/preflight/roster.rs`, executor records in [`schema/preflight/setup.rs`](../../../src/harness/schema/preflight/setup.rs); an actor entry has two or three fields |
-| `capabilities-v1` | Schema plus grant sequence | `parse_capabilities` in [`schema/grants/grants.rs`](../../../src/harness/schema/grants/grants.rs); explicit empty sequence represents no grants |
+| `capabilities-v1` | Schema plus grant sequence | `parse_capabilities` in [`schema/grants/grants.rs`](../../../src/harness/schema/grants/caps.rs); explicit empty sequence represents no grants |
 | `grant` | Actor, action, target, value | `parse_capabilities` in `schema/grants/grants.rs`; optional constraints, not live credentials |
 | `policy-v1` | Policy fixture | Suite parser in `schema/model/intake.rs`, which calls `parse_policy` in [`schema/gates/rules.rs`](../../../src/harness/schema/gates/rules.rs); independent from the capability fixture |
 | Step sequence | Ordered modeled operations | Runner p000; determines observation order and step references |
@@ -66,7 +66,7 @@ Budget usage also needs interpretation: events count evidence records, effects c
 - [Handbook](../README.md)
 - [Distributed testing evidence](../../distributed-testing.md)
 - [Deterministic playback theory](../../technical/foundations/deterministic-playback-contract.md)
-- [Suite structures](../../../src/harness/schema/model/model.rs)
+- [Suite structures](../../../src/harness/schema/model/types.rs)
 - [Suite parsing](../../../src/harness/schema/model/intake.rs)
 - [Report construction](../../../src/harness/schema/trace/outcome.rs)
 - [Budget parsing](../../../src/harness/schema/gates/allowance.rs)

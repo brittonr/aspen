@@ -7,7 +7,7 @@
 const PORTS_PER_NODE: usize = 3;
 
 /// One node's addresses.
-pub(super) struct Sockets {
+pub(in super::super) struct Sockets {
     pub endpoint: std::net::SocketAddr,
     pub bind: std::net::SocketAddr,
     pub client: std::net::SocketAddr,
@@ -17,8 +17,8 @@ pub(super) struct Sockets {
 /// lies outside the ephemeral range, carries this cluster's claim, and was free on both protocols
 /// when claimed.
 // r[impl molten.testing.reliability_harness_port_lanes]
-pub(super) fn reserve_sockets() -> crate::failures::Result<(Vec<Sockets>, crate::test_loopback::PortClaims)> {
-    let wanted = super::cohort::NODES.len() * PORTS_PER_NODE;
+pub(in super::super) fn reserve_sockets() -> crate::failures::Result<(Vec<Sockets>, crate::test_loopback::PortClaims)> {
+    let wanted = super::super::cohort::NODES.len() * PORTS_PER_NODE;
     let (ports, claims) = crate::test_loopback::claim_ports(std::net::Ipv4Addr::LOCALHOST, wanted)
         .map_err(crate::failures::Failure::from)?;
     Ok((sockets(&ports), claims))

@@ -3,17 +3,17 @@
 
 use preserves::ValueImpl as _;
 
-use super::state::COUNTER_COUNT;
-use super::state::EntryKind;
-use super::state::LogEntry;
-use super::state::NodeState;
-use super::state::Reply;
-use super::state::STATE_ARITY;
-use super::state::STATE_SCHEMA;
-use super::state::ShellState;
-use super::state::WireCounts;
-use super::state::state_value;
-use super::*;
+use super::super::state::COUNTER_COUNT;
+use super::super::state::EntryKind;
+use super::super::state::LogEntry;
+use super::super::state::NodeState;
+use super::super::state::Reply;
+use super::super::state::STATE_ARITY;
+use super::super::state::STATE_SCHEMA;
+use super::super::state::ShellState;
+use super::super::state::WireCounts;
+use super::super::state::state_value;
+use super::super::*;
 
 type Counters = crate::fabric_consistency::fastpath::shell::NodeCounters;
 type Value = preserves::Value<preserves::IOValue>;
@@ -127,7 +127,7 @@ fn shell_of(value: &Value) -> crate::failures::Result<ShellState> {
     })
 }
 
-pub(super) fn state_of(value: &Value) -> crate::failures::Result<NodeState> {
+pub(in super::super) fn state_of(value: &Value) -> crate::failures::Result<NodeState> {
     let fields = canonical::required_record(value, STATE_SCHEMA, STATE_ARITY)
         .map_err(|error| crate::failures::Failure::invalid_harness(format!("invalid fast-path live state: {error}")))?;
     let wire = <[u64; 4]>::try_from(numbers_of(&fields[9], "wire counts")?)
@@ -154,7 +154,7 @@ pub(super) fn state_of(value: &Value) -> crate::failures::Result<NodeState> {
     })
 }
 
-pub(super) fn read_state(path: &std::path::Path) -> crate::failures::Result<NodeState> {
+pub(in super::super) fn read_state(path: &std::path::Path) -> crate::failures::Result<NodeState> {
     let value = read_value(path)?;
     state_of(&value)
 }
@@ -213,34 +213,34 @@ fn fastpath_live_state_round_trips_and_rejects_other_schemas() {
 
 #[test]
 fn fastpath_live_commands_round_trip_and_unknown_commands_are_refused() {
-    type Command = super::script::Command;
-    let puts = vec![super::script::Put::new("session-a", "k1"), super::script::Put::new("session-b", "k1")];
+    type Command = super::super::script::Command;
+    let puts = vec![super::super::script::Put::new("session-a", "k1"), super::super::script::Put::new("session-b", "k1")];
     let commands = [
         Command::Campaign,
         Command::Lapse,
         Command::Heartbeat,
         Command::Submit {
             puts,
-            when: super::script::When::Recovering,
+            when: super::super::script::When::Recovering,
         },
-        Command::Set(super::script::Switch::FastFirst, true),
+        Command::Set(super::super::script::Switch::FastFirst, true),
         Command::Replay { to: VOTERS[2].to_owned() },
         Command::Forge {
             to: VOTERS[1].to_owned(),
-            forgery: super::script::Forgery::StaleFencing,
+            forgery: super::super::script::Forgery::StaleFencing,
         },
         Command::SwapAccepts { to: VOTERS[2].to_owned() },
         Command::Stop,
     ];
     for command in commands {
-        let value = super::script::command_value(&command);
-        assert_eq!(super::script::command_of(&value).expect("command decodes"), command);
+        let value = super::super::script::command_value(&command);
+        assert_eq!(super::super::script::command_of(&value).expect("command decodes"), command);
     }
     let unknown = crate::codec::record("set", vec![
         crate::codec::string("unscripted"),
         crate::codec::bool_value(true),
     ]);
-    assert!(super::script::command_of(&unknown).is_err(), "an unknown switch is refused");
+    assert!(super::super::script::command_of(&unknown).is_err(), "an unknown switch is refused");
     let foreign = crate::codec::record("drop-table", Vec::new());
-    assert!(super::script::command_of(&foreign).is_err(), "an unknown command is refused");
+    assert!(super::super::script::command_of(&foreign).is_err(), "an unknown command is refused");
 }

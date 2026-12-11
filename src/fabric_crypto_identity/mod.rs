@@ -2,7 +2,7 @@
 
 mod artifact_auth;
 mod canonical;
-#[path = "file/adapter.rs"]
+#[path = "file/adapter/mod.rs"]
 mod file_adapter;
 mod integration;
 mod tpm2;

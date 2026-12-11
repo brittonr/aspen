@@ -154,23 +154,12 @@ fn other_kernel_refusals_keep_their_text_as_invalid_harness_failures() {
     assert_eq!(denied.class(), None);
 }
 
-#[path = "tests/primitives/core.rs"]
-mod basics;
-#[path = "tests/clock/fencing.rs"]
-mod fencing;
-#[path = "tests/clock/live.rs"]
-mod live;
-#[path = "tests/primitives/modes_and_batches.rs"]
-mod modes_and_batches;
-#[path = "tests/primitives/properties.rs"]
-mod properties;
-#[path = "tests/clock/replay.rs"]
-mod replay;
-#[path = "tests/primitives/trace.rs"]
-mod trace;
-#[path = "tests/clock/transitions.rs"]
-mod transitions;
+mod clock;
+mod primitives;
 
 use self::basics::*;
+use self::clock::fencing;
 use self::fencing::*;
+use self::primitives::basics;
+use self::primitives::properties;
 use self::properties::*;

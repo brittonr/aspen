@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[test]
 fn extreme_clock_samples_are_denied_and_leases_stay_representable() {

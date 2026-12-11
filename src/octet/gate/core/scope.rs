@@ -1,6 +1,6 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn octet_source_gate_requirement_value(
+pub(in super::super) fn octet_source_gate_requirement_value(
     consumer: &str,
     subject_ref: &str,
     source_scope: &[String],
@@ -27,7 +27,7 @@ pub(super) fn octet_source_gate_requirement_value(
     ])
 }
 
-pub(super) fn source_scope_in_configured_inventory(source_scope: &[String]) -> bool {
+pub(in super::super) fn source_scope_in_configured_inventory(source_scope: &[String]) -> bool {
     source_scope
         .iter()
         .all(|required| SOURCE_GATE_SOURCE_SCOPE_PATHS.iter().any(|configured| configured == &required.as_str()))
@@ -52,8 +52,10 @@ pub fn default_source_scope(consumer: &str) -> Result<Vec<String>> {
 }
 
 /// Root `Cargo.toml` and `dylint.toml` of the workspace this executable was compiled from.
-pub(super) const BUILT_CARGO_MANIFEST: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
-pub(super) const BUILT_DYLINT_POLICY: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/dylint.toml"));
+pub(in super::super) const BUILT_CARGO_MANIFEST: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+pub(in super::super) const BUILT_DYLINT_POLICY: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/dylint.toml"));
 
 /// The Octet configuration of the workspace this executable was compiled from.
 ///
@@ -62,12 +64,12 @@ pub(super) const BUILT_DYLINT_POLICY: &str = include_str!(concat!(env!("CARGO_MA
 /// reads workspace files from its working directory. Release promotion instead validates against
 /// the candidate root it names (`validate_octet_candidate_source_gate`).
 // r[impl molten.octet_source_gate_receipt_validation.spec.built_workspace_identity]
-pub(super) fn built_workspace() -> WorkspaceSnapshot {
+pub(in super::super) fn built_workspace() -> WorkspaceSnapshot {
     pinned_workspace_snapshot().unwrap_or_else(|| root_files_snapshot(BUILT_CARGO_MANIFEST, BUILT_DYLINT_POLICY))
 }
 
 /// The hash entries `capture_workspace` derives from live root files, over the given bytes.
-pub(super) fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapshot {
+pub(in super::super) fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapshot {
     let entry = |path: &str, bytes: &str| OctetFileHashEntry {
         hash: b3_ref_from_bytes(bytes.as_bytes()).ok(),
         path: path.to_string(),
@@ -81,12 +83,12 @@ pub(super) fn root_files_snapshot(cargo: &str, dylint: &str) -> WorkspaceSnapsho
 
 /// The pinned root files, which stand in for both the live and the built workspace.
 #[cfg(test)]
-pub(super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
+pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
     manifest_override::current().map(|pinned| root_files_snapshot(pinned.cargo, pinned.dylint))
 }
 
 #[cfg(not(test))]
-pub(super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
+pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
     None
 }
 

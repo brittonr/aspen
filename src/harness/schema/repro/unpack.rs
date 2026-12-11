@@ -1,11 +1,11 @@
 use preserves::ValueImpl;
 
-pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result<super::model::ReproBundle> {
+pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result<super::super::model::ReproBundle> {
     let bundle = value
         .collect_simple_record("harness-repro-bundle-v1", None)
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <harness-repro-bundle-v1 ...>"))?;
     let arity = bundle.fields_iter().count();
-    let schema = super::fields::required_string(&bundle[0], "repro bundle schema")?;
+    let schema = super::super::fields::required_string(&bundle[0], "repro bundle schema")?;
     if schema != crate::codec::HARNESS_REPRO_BUNDLE_SCHEMA {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "unsupported repro bundle schema {schema}; expected {}",
@@ -20,13 +20,13 @@ pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result
         return parse_report_repro_bundle(value, &bundle);
     }
     if arity == 19 || arity == 21 {
-        return super::unseal::parse_sealed_report_repro_bundle(value, &bundle);
+        return super::super::unseal::parse_sealed_report_repro_bundle(value, &bundle);
     }
     if arity == 23 || arity == 24 {
-        return super::tailored::parse_profiled_report_repro_bundle(value, &bundle);
+        return super::super::tailored::parse_profiled_report_repro_bundle(value, &bundle);
     }
     if arity == 8 {
-        return super::sealing::parse_failure_repro_bundle(value, &bundle);
+        return super::super::sealing::parse_failure_repro_bundle(value, &bundle);
     }
     Err(crate::failures::Failure::invalid_harness(format!(
         "expected <harness-repro-bundle-v1 ...> with arity 8, 11, 16, 19, 21, 23, or 24, got {arity}"
@@ -36,12 +36,12 @@ pub fn parse_repro_bundle(value: &preserves::IOValue) -> crate::failures::Result
 pub fn repro_bundle_report_value(bundle_value: &preserves::IOValue) -> crate::failures::Result<preserves::IOValue> {
     let bundle = parse_repro_bundle(bundle_value)?;
     match (bundle.kind, bundle.report_value) {
-        (super::model::ReproBundleKind::Report, Some(report_value)) => Ok(report_value),
-        (super::model::ReproBundleKind::Failure, _) => Err(crate::failures::Failure::invalid_harness(format!(
+        (super::super::model::ReproBundleKind::Report, Some(report_value)) => Ok(report_value),
+        (super::super::model::ReproBundleKind::Failure, _) => Err(crate::failures::Failure::invalid_harness(format!(
             "failure repro bundle {} cannot satisfy pass evidence gate",
             bundle.bundle_ref
         ))),
-        (super::model::ReproBundleKind::Report, None) => {
+        (super::super::model::ReproBundleKind::Report, None) => {
             Err(crate::failures::Failure::invalid_harness("report repro bundle missing report value"))
         }
     }
@@ -56,8 +56,8 @@ pub fn repro_bundle_summary(bundle_value: &preserves::IOValue) -> crate::failure
         "repro bundle {}\nkind={}\nartifact={}\ngate_receipt={}\nprofile={}\nloss_classification={}",
         bundle.bundle_ref,
         match bundle.kind {
-            super::model::ReproBundleKind::Report => "report",
-            super::model::ReproBundleKind::Failure => "failure",
+            super::super::model::ReproBundleKind::Report => "report",
+            super::super::model::ReproBundleKind::Failure => "failure",
         },
         bundle.artifact_ref,
         gate_receipt,
@@ -69,19 +69,19 @@ pub fn repro_bundle_summary(bundle_value: &preserves::IOValue) -> crate::failure
 fn parse_legacy_report_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::failures::Result<super::model::ReproBundle> {
-    let report_ref = super::fields::required_string(&bundle[1], "repro bundle report ref")?;
-    let suite_ref = super::fields::required_string(&bundle[2], "repro bundle suite ref")?;
-    let initial_state_hash = super::fields::required_hash(&bundle[3], "repro bundle initial state hash")?;
-    let final_state_hash = super::fields::required_hash(&bundle[4], "repro bundle final state hash")?;
-    let replay_status = super::fields::required_string(&bundle[5], "repro bundle replay status")?;
-    let profile = super::fields::required_string(&bundle[6], "repro bundle profile")?;
-    let actors = super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[7]))?;
-    let effect_log = super::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[8]))?;
+) -> crate::failures::Result<super::super::model::ReproBundle> {
+    let report_ref = super::super::fields::required_string(&bundle[1], "repro bundle report ref")?;
+    let suite_ref = super::super::fields::required_string(&bundle[2], "repro bundle suite ref")?;
+    let initial_state_hash = super::super::fields::required_hash(&bundle[3], "repro bundle initial state hash")?;
+    let final_state_hash = super::super::fields::required_hash(&bundle[4], "repro bundle final state hash")?;
+    let replay_status = super::super::fields::required_string(&bundle[5], "repro bundle replay status")?;
+    let profile = super::super::fields::required_string(&bundle[6], "repro bundle profile")?;
+    let actors = super::super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[7]))?;
+    let effect_log = super::super::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[8]))?;
     let suite_value = crate::codec::value_to_iovalue(&bundle[9]);
     let report_value = crate::codec::value_to_iovalue(&bundle[10]);
-    let report = super::reading::parse_report(&report_value)?;
-    super::sealing::require_repro_report_matches(&super::sealing::ReproReportMatchInput {
+    let report = super::super::reading::parse_report(&report_value)?;
+    super::super::sealing::require_repro_report_matches(&super::super::sealing::ReproReportMatchInput {
         report: &report,
         report_ref: &report_ref,
         suite_ref: &suite_ref,
@@ -93,9 +93,9 @@ fn parse_legacy_report_repro_bundle(
         effect_log: &effect_log,
         suite_value: &suite_value,
     })?;
-    Ok(super::model::ReproBundle {
+    Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
-        kind: super::model::ReproBundleKind::Report,
+        kind: super::super::model::ReproBundleKind::Report,
         artifact_ref: report_ref,
         report_value: Some(report_value),
         failure_value: None,
@@ -119,51 +119,55 @@ fn parse_legacy_report_repro_bundle(
     })
 }
 
-pub(super) struct ReportBundleBody {
-    pub(super) artifact_refs: Vec<(String, String)>,
-    pub(super) report_ref: String,
-    pub(super) suite_ref: String,
-    pub(super) replay_status: String,
-    pub(super) profile: String,
-    pub(super) report_value: preserves::IOValue,
-    pub(super) report: super::model::Report,
+pub(in super::super) struct ReportBundleBody {
+    pub(in super::super) artifact_refs: Vec<(String, String)>,
+    pub(in super::super) report_ref: String,
+    pub(in super::super) suite_ref: String,
+    pub(in super::super) replay_status: String,
+    pub(in super::super) profile: String,
+    pub(in super::super) report_value: preserves::IOValue,
+    pub(in super::super) report: super::super::model::Report,
 }
 
 fn parse_report_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
-) -> crate::failures::Result<super::model::ReproBundle> {
+) -> crate::failures::Result<super::super::model::ReproBundle> {
     let body = parse_report_body(bundle)?;
     report_bundle_from_body(bundle_value, body)
 }
 
-pub(super) fn parse_report_body(
+pub(in super::super) fn parse_report_body(
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
 ) -> crate::failures::Result<ReportBundleBody> {
-    let kind = super::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
+    let kind = super::super::fields::required_record_string(&bundle[1], "bundle-kind", "repro bundle kind")?;
     if kind != "report" {
         return Err(crate::failures::Failure::invalid_harness(format!(
             "expected report repro bundle kind, got {kind}"
         )));
     }
-    super::manifest::validate_tool_record(&bundle[2])?;
-    super::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
-    super::manifest::validate_sequence_record(&bundle[4], "replay-instructions", "repro bundle replay instructions")?;
-    let artifact_refs = super::manifest::parse_artifact_refs(&bundle[5])?;
-    let report_ref = super::fields::required_string(&bundle[6], "repro bundle report ref")?;
-    let suite_ref = super::fields::required_string(&bundle[7], "repro bundle suite ref")?;
-    super::manifest::require_artifact_ref(&artifact_refs, "report", &report_ref)?;
-    super::manifest::require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
-    let initial_state_hash = super::fields::required_hash(&bundle[8], "repro bundle initial state hash")?;
-    let final_state_hash = super::fields::required_hash(&bundle[9], "repro bundle final state hash")?;
-    let replay_status = super::fields::required_string(&bundle[10], "repro bundle replay status")?;
-    let profile = super::fields::required_string(&bundle[11], "repro bundle profile")?;
-    let actors = super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[12]))?;
-    let effect_log = super::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[13]))?;
+    super::super::manifest::validate_tool_record(&bundle[2])?;
+    super::super::manifest::validate_sequence_record(&bundle[3], "command", "repro bundle command")?;
+    super::super::manifest::validate_sequence_record(
+        &bundle[4],
+        "replay-instructions",
+        "repro bundle replay instructions",
+    )?;
+    let artifact_refs = super::super::manifest::parse_artifact_refs(&bundle[5])?;
+    let report_ref = super::super::fields::required_string(&bundle[6], "repro bundle report ref")?;
+    let suite_ref = super::super::fields::required_string(&bundle[7], "repro bundle suite ref")?;
+    super::super::manifest::require_artifact_ref(&artifact_refs, "report", &report_ref)?;
+    super::super::manifest::require_artifact_ref(&artifact_refs, "suite", &suite_ref)?;
+    let initial_state_hash = super::super::fields::required_hash(&bundle[8], "repro bundle initial state hash")?;
+    let final_state_hash = super::super::fields::required_hash(&bundle[9], "repro bundle final state hash")?;
+    let replay_status = super::super::fields::required_string(&bundle[10], "repro bundle replay status")?;
+    let profile = super::super::fields::required_string(&bundle[11], "repro bundle profile")?;
+    let actors = super::super::roster::parse_actor_registry(&crate::codec::value_to_iovalue(&bundle[12]))?;
+    let effect_log = super::super::tape::parse_effect_log(&crate::codec::value_to_iovalue(&bundle[13]))?;
     let suite_value = crate::codec::value_to_iovalue(&bundle[14]);
     let report_value = crate::codec::value_to_iovalue(&bundle[15]);
-    let report = super::reading::parse_report(&report_value)?;
-    super::sealing::require_repro_report_matches(&super::sealing::ReproReportMatchInput {
+    let report = super::super::reading::parse_report(&report_value)?;
+    super::super::sealing::require_repro_report_matches(&super::super::sealing::ReproReportMatchInput {
         report: &report,
         report_ref: &report_ref,
         suite_ref: &suite_ref,
@@ -189,10 +193,10 @@ pub(super) fn parse_report_body(
 fn report_bundle_from_body(
     bundle_value: &preserves::IOValue,
     body: ReportBundleBody,
-) -> crate::failures::Result<super::model::ReproBundle> {
-    Ok(super::model::ReproBundle {
+) -> crate::failures::Result<super::super::model::ReproBundle> {
+    Ok(super::super::model::ReproBundle {
         bundle_ref: crate::codec::canonical_hash(bundle_value)?,
-        kind: super::model::ReproBundleKind::Report,
+        kind: super::super::model::ReproBundleKind::Report,
         artifact_ref: body.report_ref,
         report_value: Some(body.report_value),
         failure_value: None,

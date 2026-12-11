@@ -13,8 +13,8 @@ pub struct HostObservation {
     pub observation_ref: String,
 }
 
-pub(super) fn observe(
-    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::launch::Ports>,
+pub(in super::super) fn observe(
+    replica: &crate::fabric_consistency::raft::ScopedLiveReplica<super::super::launch::Ports>,
     source: &crate::kernel::ValidatedNodeSourceGate,
     endpoint: std::net::SocketAddr,
 ) -> crate::failures::Result<HostObservation> {

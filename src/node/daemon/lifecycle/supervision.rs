@@ -1,14 +1,14 @@
 //! Supervisor policy encoding, parsing, import, and prior-run accounting.
 
 pub fn control_supervisor_policy_value(
-    input: &super::requests::ControlSupervisorPolicyInput<'_>,
+    input: &super::super::requests::ControlSupervisorPolicyInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
-    super::guards::validate_supervisor_policy_bounds(input.max_restarts, "max restarts")?;
-    super::guards::validate_supervisor_policy_bounds(input.restart_window_ticks, "restart window ticks")?;
-    super::guards::validate_supervisor_policy_bounds(input.heartbeat_timeout_ticks, "heartbeat timeout ticks")?;
-    super::guards::validate_supervisor_policy_bounds(input.shutdown_drain_ticks, "shutdown drain ticks")?;
-    super::guards::validate_ingress_refs(input.policy_refs, "node control supervisor policy ref")?;
-    super::guards::validate_ingress_refs(input.evidence_refs, "node control supervisor evidence ref")?;
+    super::super::guards::validate_supervisor_policy_bounds(input.max_restarts, "max restarts")?;
+    super::super::guards::validate_supervisor_policy_bounds(input.restart_window_ticks, "restart window ticks")?;
+    super::super::guards::validate_supervisor_policy_bounds(input.heartbeat_timeout_ticks, "heartbeat timeout ticks")?;
+    super::super::guards::validate_supervisor_policy_bounds(input.shutdown_drain_ticks, "shutdown drain ticks")?;
+    super::super::guards::validate_ingress_refs(input.policy_refs, "node control supervisor policy ref")?;
+    super::super::guards::validate_ingress_refs(input.evidence_refs, "node control supervisor evidence ref")?;
     Ok(crate::codec::record("node-control-supervisor-policy-v1", vec![
         crate::codec::string(crate::codec::NODE_CONTROL_SUPERVISOR_POLICY_SCHEMA),
         crate::codec::record("max-restarts", vec![crate::codec::string(input.max_restarts.to_string())]),
@@ -52,16 +52,17 @@ pub fn control_supervisor_policy_value(
 
 pub fn parse_control_supervisor_policy(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::outcomes::ControlSupervisorPolicy> {
+) -> crate::failures::Result<super::super::outcomes::ControlSupervisorPolicy> {
     let fields = value
         .collect_simple_record("node-control-supervisor-policy-v1", Some(9))
         .ok_or_else(|| crate::failures::Failure::invalid_harness("expected <node-control-supervisor-policy-v1 ...>"))?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SUPERVISOR_POLICY_SCHEMA,
         "node control supervisor policy",
     )?;
-    let has_stale_lock_recovery = match super::fields::record_string(&fields[5], "stale-lock-recovery")?.as_str() {
+    let has_stale_lock_recovery = match super::super::fields::record_string(&fields[5], "stale-lock-recovery")?.as_str()
+    {
         "allow" => true,
         "deny" => false,
         other => {
@@ -70,23 +71,23 @@ pub fn parse_control_supervisor_policy(
             )));
         }
     };
-    let max_restarts = super::fields::record_u64_string(&fields[1], "max-restarts")?;
-    let restart_window_ticks = super::fields::record_u64_string(&fields[2], "restart-window-ticks")?;
-    let heartbeat_timeout_ticks = super::fields::record_u64_string(&fields[3], "heartbeat-timeout-ticks")?;
-    let shutdown_drain_ticks = super::fields::record_u64_string(&fields[4], "shutdown-drain-ticks")?;
-    super::guards::validate_supervisor_policy_bounds(max_restarts, "max restarts")?;
-    super::guards::validate_supervisor_policy_bounds(restart_window_ticks, "restart window ticks")?;
-    super::guards::validate_supervisor_policy_bounds(heartbeat_timeout_ticks, "heartbeat timeout ticks")?;
-    super::guards::validate_supervisor_policy_bounds(shutdown_drain_ticks, "shutdown drain ticks")?;
-    Ok(super::outcomes::ControlSupervisorPolicy {
+    let max_restarts = super::super::fields::record_u64_string(&fields[1], "max-restarts")?;
+    let restart_window_ticks = super::super::fields::record_u64_string(&fields[2], "restart-window-ticks")?;
+    let heartbeat_timeout_ticks = super::super::fields::record_u64_string(&fields[3], "heartbeat-timeout-ticks")?;
+    let shutdown_drain_ticks = super::super::fields::record_u64_string(&fields[4], "shutdown-drain-ticks")?;
+    super::super::guards::validate_supervisor_policy_bounds(max_restarts, "max restarts")?;
+    super::super::guards::validate_supervisor_policy_bounds(restart_window_ticks, "restart window ticks")?;
+    super::super::guards::validate_supervisor_policy_bounds(heartbeat_timeout_ticks, "heartbeat timeout ticks")?;
+    super::super::guards::validate_supervisor_policy_bounds(shutdown_drain_ticks, "shutdown drain ticks")?;
+    Ok(super::super::outcomes::ControlSupervisorPolicy {
         policy_ref: crate::codec::canonical_hash(value)?,
         max_restarts,
         restart_window_ticks,
         heartbeat_timeout_ticks,
         shutdown_drain_ticks,
         stale_lock_recovery: has_stale_lock_recovery,
-        policy_refs: super::fields::record_ref_strings(&fields[6], "policy")?,
-        evidence_refs: super::fields::record_ref_strings(&fields[7], "evidence")?,
+        policy_refs: super::super::fields::record_ref_strings(&fields[6], "policy")?,
+        evidence_refs: super::super::fields::record_ref_strings(&fields[7], "evidence")?,
         value: value.clone(),
     })
 }
@@ -94,8 +95,8 @@ pub fn parse_control_supervisor_policy(
 pub fn import_control_supervisor_policy(
     state_root: &std::path::Path,
     policy_value: &preserves::IOValue,
-) -> crate::failures::Result<super::outcomes::ControlSupervisorPolicy> {
-    super::storage::validate_state_root(state_root)?;
+) -> crate::failures::Result<super::super::outcomes::ControlSupervisorPolicy> {
+    super::super::storage::validate_state_root(state_root)?;
     let root = crate::node_state::DirectoryRoot::open(state_root)?;
     import_control_supervisor_policy_with_root(&root, policy_value)
 }
@@ -103,30 +104,30 @@ pub fn import_control_supervisor_policy(
 pub fn import_control_supervisor_policy_with_root(
     root: &crate::node_state::DirectoryRoot,
     policy_value: &preserves::IOValue,
-) -> crate::failures::Result<super::outcomes::ControlSupervisorPolicy> {
-    super::storage::ensure_state_layout(root)?;
+) -> crate::failures::Result<super::super::outcomes::ControlSupervisorPolicy> {
+    super::super::storage::ensure_state_layout(root)?;
     let policy = parse_control_supervisor_policy(policy_value)?;
-    super::storage::import_artifact(root, policy_value)?;
+    super::super::storage::import_artifact(root, policy_value)?;
     Ok(policy)
 }
 
-pub(super) fn parse_control_supervisor_receipt(
+pub(in super::super) fn parse_control_supervisor_receipt(
     value: &preserves::IOValue,
-) -> crate::failures::Result<super::outcomes::ControlSupervisorReceipt> {
+) -> crate::failures::Result<super::super::outcomes::ControlSupervisorReceipt> {
     let fields = value.collect_simple_record("node-control-supervisor-receipt-v1", Some(9)).ok_or_else(|| {
         crate::failures::Failure::invalid_harness("expected <node-control-supervisor-receipt-v1 ...>")
     })?;
-    super::guards::require_schema(
+    super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_SUPERVISOR_RECEIPT_SCHEMA,
         "node control supervisor receipt",
     )?;
-    Ok(super::outcomes::ControlSupervisorReceipt {
+    Ok(super::super::outcomes::ControlSupervisorReceipt {
         receipt_ref: crate::codec::canonical_hash(value)?,
-        decision: super::fields::record_string(&fields[1], "decision")?,
-        operation: super::fields::record_string(&fields[2], "operation")?,
-        supervisor_policy_ref: super::fields::record_optional_string(&fields[5], "policy")?,
-        diagnostics: super::fields::record_strings(&fields[7], "diagnostics")?,
+        decision: super::super::fields::record_string(&fields[1], "decision")?,
+        operation: super::super::fields::record_string(&fields[2], "operation")?,
+        supervisor_policy_ref: super::super::fields::record_optional_string(&fields[5], "policy")?,
+        diagnostics: super::super::fields::record_strings(&fields[7], "diagnostics")?,
         value: value.clone(),
     })
 }
@@ -138,12 +139,12 @@ fn service_run_supervisor_policy_ref(value: &preserves::IOValue) -> crate::failu
         .collect_simple_record("node-control-service-run-receipt-v1", Some(18))
         .or_else(|| value.collect_simple_record("node-control-service-run-receipt-v1", Some(17)))
     {
-        return super::fields::record_optional_string(&fields[13], "supervisor-policy");
+        return super::super::fields::record_optional_string(&fields[13], "supervisor-policy");
     }
     Ok(None)
 }
 
-pub(super) fn count_prior_supervised_service_runs(
+pub(in super::super) fn count_prior_supervised_service_runs(
     root: &crate::node_state::DirectoryRoot,
     supervisor_policy_ref: &str,
 ) -> crate::failures::Result<u64> {
@@ -156,8 +157,8 @@ pub(super) fn count_prior_supervised_service_runs(
             continue;
         }
         let bytes = service.read_entry(&entry, crate::node_state::MAX_NODE_STATE_FILE_BYTES)?;
-        let value = super::storage::decode_preserves(
-            &format_args!("{}/{}", super::settings::CONTROL_SERVICE_DIR, entry.name),
+        let value = super::super::storage::decode_preserves(
+            &format_args!("{}/{}", super::super::settings::CONTROL_SERVICE_DIR, entry.name),
             bytes,
         )?;
         if service_run_supervisor_policy_ref(&value)?.as_deref() == Some(supervisor_policy_ref) {

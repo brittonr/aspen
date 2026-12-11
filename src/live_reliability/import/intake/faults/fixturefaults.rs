@@ -2,7 +2,7 @@
 //! majority, a guest VM reboot or power loss, and a single-member disk loss, in the effect shapes
 //! the campaign driver retains.
 
-impl super::fixture::Scenario {
+impl super::super::fixture::Scenario {
     /// `node-a` and `node-b` stopped together for 500 ms and restarted under new PIDs.
     pub(crate) fn majority_stop() -> Self {
         let node = |name: &str, address: &str, (before_pid, restarted_pid): (u32, u32)| {
@@ -18,8 +18,8 @@ impl super::fixture::Scenario {
             "hold_ms":500,"target_node":"node-a"});
         let mechanism = crate::live_reliability::fault::Mechanism::MajorityStop {
             endpoints: vec![
-                super::fixture::endpoint("192.168.1.1"),
-                super::fixture::endpoint("192.168.1.2"),
+                super::super::fixture::endpoint("192.168.1.1"),
+                super::super::fixture::endpoint("192.168.1.2"),
             ],
             down_ms: 500,
         };
@@ -27,9 +27,9 @@ impl super::fixture::Scenario {
     }
 
     /// The guest VM serving `node-b` rebooted (`systemctl reboot`).
-    pub(super) fn vm_reboot() -> Self {
+    pub(in super::super) fn vm_reboot() -> Self {
         let mechanism = crate::live_reliability::fault::Mechanism::VmReboot {
-            endpoint: super::fixture::endpoint("192.168.1.2"),
+            endpoint: super::super::fixture::endpoint("192.168.1.2"),
             down_ms: 500,
         };
         Self::vm_outage(("vm_reboot", "vm-reboot", "reboot-b"), mechanism)
@@ -39,7 +39,7 @@ impl super::fixture::Scenario {
     /// stopped).
     pub(crate) fn vm_power_loss() -> Self {
         let mechanism = crate::live_reliability::fault::Mechanism::VmPowerLoss {
-            endpoint: super::fixture::endpoint("192.168.1.2"),
+            endpoint: super::super::fixture::endpoint("192.168.1.2"),
             down_ms: 500,
         };
         Self::vm_outage(("vm_power_loss", "vm-power-loss", "power-loss-b"), mechanism)
@@ -59,7 +59,7 @@ impl super::fixture::Scenario {
         let fault = serde_json::json!({"capability":"ssh_guest","class":"disk_loss","fault_id":"disk-loss",
             "hold_ms":500,"target_node":"node-b"});
         let mechanism = crate::live_reliability::fault::Mechanism::DiskLoss {
-            endpoint: super::fixture::endpoint("192.168.1.2"),
+            endpoint: super::super::fixture::endpoint("192.168.1.2"),
             down_ms: 500,
         };
         Self::new(fault, (mechanism, "disk-loss", nodes))

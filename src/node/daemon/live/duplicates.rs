@@ -1,30 +1,30 @@
 //! Duplicate and denied live send receipts.
 
 #[derive(Debug)]
-pub(super) struct DeniedLiveSendInput<'a> {
-    pub(super) input: &'a super::offers::ControlLiveSendInput<'a>,
-    pub(super) state_root: Option<&'a crate::node_state::DirectoryRoot>,
-    pub(super) ticket: &'a super::entitlements::ControlLiveTicket,
-    pub(super) envelope: super::transits::ControlIngressEnvelope,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) retry_receipt_refs: Vec<String>,
-    pub(super) retry_receipt_values: Vec<preserves::IOValue>,
+pub(in super::super) struct DeniedLiveSendInput<'a> {
+    pub(in super::super) input: &'a super::super::offers::ControlLiveSendInput<'a>,
+    pub(in super::super) state_root: Option<&'a crate::node_state::DirectoryRoot>,
+    pub(in super::super) ticket: &'a super::super::entitlements::ControlLiveTicket,
+    pub(in super::super) envelope: super::super::transits::ControlIngressEnvelope,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) retry_receipt_refs: Vec<String>,
+    pub(in super::super) retry_receipt_values: Vec<preserves::IOValue>,
 }
 
-pub(super) fn duplicate_control_live_send(
-    input: &super::offers::ControlLiveSendInput<'_>,
+pub(in super::super) fn duplicate_control_live_send(
+    input: &super::super::offers::ControlLiveSendInput<'_>,
     state_root: &crate::node_state::DirectoryRoot,
-    ticket: &super::entitlements::ControlLiveTicket,
-    envelope: &super::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<Option<super::transits::ControlLiveSend>> {
+    ticket: &super::super::entitlements::ControlLiveTicket,
+    envelope: &super::super::transits::ControlIngressEnvelope,
+) -> crate::failures::Result<Option<super::super::transits::ControlLiveSend>> {
     let (transport_receipt_value, transport_receipt_ref, send_receipt_ref) =
         pass_send_receipt_refs(input, ticket, envelope)?;
-    let send_path = super::paths::control_live_send_receipt_path(&send_receipt_ref)?;
+    let send_path = super::super::paths::control_live_send_receipt_path(&send_receipt_ref)?;
     if !state_root.try_exists(&send_path)? {
         return Ok(None);
     }
-    let prior_send_value = super::storage::read_preserves(state_root, &send_path)?;
-    let prior_send = super::receipts::parse_control_live_send_receipt(&prior_send_value)?;
+    let prior_send_value = super::super::storage::read_preserves(state_root, &send_path)?;
+    let prior_send = super::super::receipts::parse_control_live_send_receipt(&prior_send_value)?;
     if prior_send.receipt_ref != send_receipt_ref {
         return Err(crate::failures::Failure::invalid_harness("node control live send prior receipt path is stale"));
     }
@@ -35,22 +35,23 @@ pub(super) fn duplicate_control_live_send(
         "node control live send duplicate operation {} reused prior send receipt {send_receipt_ref}",
         envelope.operation_ref
     )];
-    let duplicate_receipt_value =
-        super::sends::live_send_duplicate_receipt_value(&super::sends::LiveSendDuplicateReceiptValueInput {
+    let duplicate_receipt_value = super::super::sends::live_send_duplicate_receipt_value(
+        &super::super::sends::LiveSendDuplicateReceiptValueInput {
             from_peer: input.from_peer,
             ticket,
             envelope,
             prior_send_receipt_ref: &send_receipt_ref,
             diagnostics: &diagnostics,
-        })?;
+        },
+    )?;
     let duplicate_receipt_ref = crate::codec::canonical_hash(&duplicate_receipt_value)?;
-    super::storage::write_preserves(
+    super::super::storage::write_preserves(
         state_root,
-        &super::paths::control_live_send_duplicate_receipt_path(&duplicate_receipt_ref)?,
+        &super::super::paths::control_live_send_duplicate_receipt_path(&duplicate_receipt_ref)?,
         &duplicate_receipt_value,
     )?;
-    super::storage::import_artifact(state_root, &duplicate_receipt_value)?;
-    Ok(Some(super::transits::ControlLiveSend {
+    super::super::storage::import_artifact(state_root, &duplicate_receipt_value)?;
+    Ok(Some(super::super::transits::ControlLiveSend {
         envelope_ref: envelope.envelope_ref.clone(),
         envelope_value: envelope.value.clone(),
         operation_ref: envelope.operation_ref.clone(),
@@ -70,69 +71,72 @@ pub(super) fn duplicate_control_live_send(
 /// The transport receipt and the send receipt ref that a passing first send of this envelope would
 /// have recorded.
 fn pass_send_receipt_refs(
-    input: &super::offers::ControlLiveSendInput<'_>,
-    ticket: &super::entitlements::ControlLiveTicket,
-    envelope: &super::transits::ControlIngressEnvelope,
+    input: &super::super::offers::ControlLiveSendInput<'_>,
+    ticket: &super::super::entitlements::ControlLiveTicket,
+    envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<(preserves::IOValue, String, String)> {
-    let transport_receipt_value =
-        super::transports::live_transport_receipt_value(&super::transports::LiveTransportReceiptValueInput {
+    let transport_receipt_value = super::super::transports::live_transport_receipt_value(
+        &super::super::transports::LiveTransportReceiptValueInput {
             operation: "publish",
             decision: "pass",
             node_id: input.from_peer,
             delivered_from: None,
             envelope,
             ingress_receipt_ref: None,
-            topology_profile_ref: super::tuning::selected_topology_profile_ref(input),
-            transport_profile_ref: super::tuning::selected_transport_profile_ref(input),
-            effective_max_attempts: Some(super::tuning::effective_live_send_max_attempts(input)),
-            effective_join_timeout_ms: Some(super::tuning::effective_live_send_join_timeout_ms(input)),
+            topology_profile_ref: super::super::tuning::selected_topology_profile_ref(input),
+            transport_profile_ref: super::super::tuning::selected_transport_profile_ref(input),
+            effective_max_attempts: Some(super::super::tuning::effective_live_send_max_attempts(input)),
+            effective_join_timeout_ms: Some(super::super::tuning::effective_live_send_join_timeout_ms(input)),
+            diagnostics: &[],
+        },
+    )?;
+    let transport_receipt_ref = crate::codec::canonical_hash(&transport_receipt_value)?;
+    let send_receipt_value =
+        super::super::sends::live_send_receipt_value(&super::super::sends::LiveSendReceiptValueInput {
+            decision: "pass",
+            from_peer: input.from_peer,
+            ticket,
+            envelope,
+            transport_receipt_ref: Some(&transport_receipt_ref),
+            topology_profile_ref: super::super::tuning::selected_topology_profile_ref(input),
+            transport_profile_ref: super::super::tuning::selected_transport_profile_ref(input),
+            effective_max_attempts: super::super::tuning::effective_live_send_max_attempts(input),
+            effective_join_timeout_ms: super::super::tuning::effective_live_send_join_timeout_ms(input),
             diagnostics: &[],
         })?;
-    let transport_receipt_ref = crate::codec::canonical_hash(&transport_receipt_value)?;
-    let send_receipt_value = super::sends::live_send_receipt_value(&super::sends::LiveSendReceiptValueInput {
-        decision: "pass",
-        from_peer: input.from_peer,
-        ticket,
-        envelope,
-        transport_receipt_ref: Some(&transport_receipt_ref),
-        topology_profile_ref: super::tuning::selected_topology_profile_ref(input),
-        transport_profile_ref: super::tuning::selected_transport_profile_ref(input),
-        effective_max_attempts: super::tuning::effective_live_send_max_attempts(input),
-        effective_join_timeout_ms: super::tuning::effective_live_send_join_timeout_ms(input),
-        diagnostics: &[],
-    })?;
     let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
     Ok((transport_receipt_value, transport_receipt_ref, send_receipt_ref))
 }
 
-pub(super) fn denied_control_live_send_with_diagnostics(
+pub(in super::super) fn denied_control_live_send_with_diagnostics(
     denied: DeniedLiveSendInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveSend> {
-    let send_receipt_value = super::sends::live_send_receipt_value(&super::sends::LiveSendReceiptValueInput {
-        decision: "deny",
-        from_peer: denied.input.from_peer,
-        ticket: denied.ticket,
-        envelope: &denied.envelope,
-        transport_receipt_ref: None,
-        topology_profile_ref: super::tuning::selected_topology_profile_ref(denied.input),
-        transport_profile_ref: super::tuning::selected_transport_profile_ref(denied.input),
-        effective_max_attempts: super::tuning::effective_live_send_max_attempts(denied.input),
-        effective_join_timeout_ms: super::tuning::effective_live_send_join_timeout_ms(denied.input),
-        diagnostics: &denied.diagnostics,
-    })?;
+) -> crate::failures::Result<super::super::transits::ControlLiveSend> {
+    let send_receipt_value =
+        super::super::sends::live_send_receipt_value(&super::super::sends::LiveSendReceiptValueInput {
+            decision: "deny",
+            from_peer: denied.input.from_peer,
+            ticket: denied.ticket,
+            envelope: &denied.envelope,
+            transport_receipt_ref: None,
+            topology_profile_ref: super::super::tuning::selected_topology_profile_ref(denied.input),
+            transport_profile_ref: super::super::tuning::selected_transport_profile_ref(denied.input),
+            effective_max_attempts: super::super::tuning::effective_live_send_max_attempts(denied.input),
+            effective_join_timeout_ms: super::super::tuning::effective_live_send_join_timeout_ms(denied.input),
+            diagnostics: &denied.diagnostics,
+        })?;
     let send_receipt_ref = crate::codec::canonical_hash(&send_receipt_value)?;
     if let Some(state_root) = denied.state_root {
-        super::storage::import_artifact(state_root, denied.input.receiver_ticket_value)?;
-        super::writers::write_ingress_envelope_and_verify(state_root, &denied.ticket.topic, &denied.envelope)?;
-        super::storage::import_artifact(state_root, &denied.envelope.value)?;
-        super::storage::write_preserves(
+        super::super::storage::import_artifact(state_root, denied.input.receiver_ticket_value)?;
+        super::super::writers::write_ingress_envelope_and_verify(state_root, &denied.ticket.topic, &denied.envelope)?;
+        super::super::storage::import_artifact(state_root, &denied.envelope.value)?;
+        super::super::storage::write_preserves(
             state_root,
-            &super::paths::control_live_send_receipt_path(&send_receipt_ref)?,
+            &super::super::paths::control_live_send_receipt_path(&send_receipt_ref)?,
             &send_receipt_value,
         )?;
-        super::storage::import_artifact(state_root, &send_receipt_value)?;
+        super::super::storage::import_artifact(state_root, &send_receipt_value)?;
     }
-    Ok(super::transits::ControlLiveSend {
+    Ok(super::super::transits::ControlLiveSend {
         envelope_ref: denied.envelope.envelope_ref,
         envelope_value: denied.envelope.value,
         operation_ref: denied.envelope.operation_ref,

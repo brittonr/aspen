@@ -1,24 +1,24 @@
-use super::*;
+use super::super::*;
 
 pub fn repro_bundle_value_with_export_profile(
     report_value: &IoValue,
     command: &[String],
-    profile: super::super::schema::ReproExportProfile,
+    profile: super::super::super::schema::ReproExportProfile,
 ) -> Result<IoValue> {
     match profile {
-        super::super::schema::ReproExportProfile::DenySensitive => {
+        super::super::super::schema::ReproExportProfile::DenySensitive => {
             sealed_repro_bundle_value_with_command(report_value, command)
         }
-        super::super::schema::ReproExportProfile::RedactedDiagnostic
-        | super::super::schema::ReproExportProfile::EncryptedPrivate => {
-            super::super::schema::profiled_repro_bundle_value_with_command(report_value, command, profile)
+        super::super::super::schema::ReproExportProfile::RedactedDiagnostic
+        | super::super::super::schema::ReproExportProfile::EncryptedPrivate => {
+            super::super::super::schema::profiled_repro_bundle_value_with_command(report_value, command, profile)
         }
     }
 }
 
 pub fn repro_verify_receipt_value(bundle_value: &IoValue) -> Result<IoValue> {
-    let bundle = super::super::schema::parse_repro_bundle(bundle_value)?;
-    if bundle.kind == super::super::schema::ReproBundleKind::Failure {
+    let bundle = super::super::super::schema::parse_repro_bundle(bundle_value)?;
+    if bundle.kind == super::super::super::schema::ReproBundleKind::Failure {
         return Err(MoltenError::invalid_harness(format!(
             "failure repro bundle {} wrapping {} is diagnostic-only and cannot be verified as pass evidence",
             bundle.bundle_ref, bundle.artifact_ref

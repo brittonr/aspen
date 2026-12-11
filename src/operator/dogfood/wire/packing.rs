@@ -1,6 +1,10 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn install_job_parts(source: &Path, policy_refs: &[String], capability_refs: &[String]) -> Result<JobParts> {
+pub(in super::super) fn install_job_parts(
+    source: &Path,
+    policy_refs: &[String],
+    capability_refs: &[String],
+) -> Result<JobParts> {
     let stages = install_stage_artifacts(source, policy_refs, capability_refs)?;
     let dag = job_graph_value(&stages, policy_refs)?;
     let installed = crate::workload::install_job_dag(source, &dag)?;
@@ -16,7 +20,7 @@ pub(super) fn install_job_parts(source: &Path, policy_refs: &[String], capabilit
     })
 }
 
-pub(super) fn install_stage_artifacts(
+pub(in super::super) fn install_stage_artifacts(
     source: &Path,
     policy_refs: &[String],
     capability_refs: &[String],
@@ -61,7 +65,7 @@ pub(super) fn install_stage_artifacts(
     })
 }
 
-pub(super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[String]) -> Result<IoValue> {
+pub(in super::super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[String]) -> Result<IoValue> {
     let source_node = crate::workload::job_node_value(crate::workload::NodeValueInput {
         id: "source",
         kind: "source",
@@ -106,7 +110,7 @@ pub(super) fn job_graph_value(stages: &StageArtifacts, policy_refs: &[String]) -
     })
 }
 
-pub(super) fn provenance_values(artifact_refs: &[String]) -> Result<Vec<IoValue>> {
+pub(in super::super) fn provenance_values(artifact_refs: &[String]) -> Result<Vec<IoValue>> {
     let mut values = Vec::with_capacity(artifact_refs.len());
     for artifact_ref in artifact_refs {
         values.push_limited_value(
@@ -118,7 +122,7 @@ pub(super) fn provenance_values(artifact_refs: &[String]) -> Result<Vec<IoValue>
     Ok(values)
 }
 
-pub(super) fn sync_job_stack(input: JobSyncInput<'_>) -> Result<String> {
+pub(in super::super) fn sync_job_stack(input: JobSyncInput<'_>) -> Result<String> {
     let sync_request = crate::workload::job_sync_request_value(crate::workload::SyncRequestValueInput {
         job_ref: &input.parts.job_ref,
         stage_ids: &[],
@@ -137,7 +141,7 @@ pub(super) fn sync_job_stack(input: JobSyncInput<'_>) -> Result<String> {
     crate::codec::canonical_hash(&sync.receipt_value)
 }
 
-pub(super) fn admit_job_stack(input: JobAdmissionInput<'_>) -> Result<JobAdmissionParts> {
+pub(in super::super) fn admit_job_stack(input: JobAdmissionInput<'_>) -> Result<JobAdmissionParts> {
     let authority_ref =
         install_job_execute_authority_context(input.target, input.job_ref, input.policy_refs, input.capability_refs)?;
     let fixture_gate = dogfood_fixture_gate()?;
@@ -165,7 +169,7 @@ pub(super) fn admit_job_stack(input: JobAdmissionInput<'_>) -> Result<JobAdmissi
     })
 }
 
-pub(super) fn execute_job_stack(input: JobExecutionInput<'_>) -> Result<JobExecutionParts> {
+pub(in super::super) fn execute_job_stack(input: JobExecutionInput<'_>) -> Result<JobExecutionParts> {
     let execution_request =
         crate::workload::job_execution_request_value(crate::workload::ExecutionRequestValueInput {
             job_ref: input.job_ref,
@@ -201,7 +205,7 @@ pub(super) fn execute_job_stack(input: JobExecutionInput<'_>) -> Result<JobExecu
     })
 }
 
-pub(super) fn run_gc_workflow(input: GcWorkflowInput<'_>) -> Result<GcRun> {
+pub(in super::super) fn run_gc_workflow(input: GcWorkflowInput<'_>) -> Result<GcRun> {
     let object_ref = dogfood_ref("retention-object")?;
     let requester_ref = dogfood_ref("retention-requester")?;
     let peer_ref = dogfood_ref("retention-peer")?;
@@ -235,49 +239,49 @@ pub(super) fn run_gc_workflow(input: GcWorkflowInput<'_>) -> Result<GcRun> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct GcSeed<'a> {
-    pub(super) root: &'a Path,
-    pub(super) object_ref: &'a str,
-    pub(super) requester_ref: &'a str,
-    pub(super) peer_ref: &'a str,
-    pub(super) remote_ref: &'a str,
-    pub(super) remote_refs: &'a [String],
-    pub(super) object_kind: &'a str,
-    pub(super) class: &'a str,
-    pub(super) action: &'a str,
+pub(in super::super) struct GcSeed<'a> {
+    pub(in super::super) root: &'a Path,
+    pub(in super::super) object_ref: &'a str,
+    pub(in super::super) requester_ref: &'a str,
+    pub(in super::super) peer_ref: &'a str,
+    pub(in super::super) remote_ref: &'a str,
+    pub(in super::super) remote_refs: &'a [String],
+    pub(in super::super) object_kind: &'a str,
+    pub(in super::super) class: &'a str,
+    pub(in super::super) action: &'a str,
 }
 
-pub(super) struct GcAdmissions {
-    pub(super) policy: crate::custody::EvidenceAdmission,
-    pub(super) authority: crate::custody::EvidenceAdmission,
-    pub(super) support: crate::custody::EvidenceAdmission,
-    pub(super) index: crate::custody::EvidenceAdmission,
-    pub(super) remote_gc: crate::custody::EvidenceAdmission,
-    pub(super) clearance: crate::custody::RemoteGcClearance,
-    pub(super) evidence: crate::custody::DestructiveEvidence,
+pub(in super::super) struct GcAdmissions {
+    pub(in super::super) policy: crate::custody::EvidenceAdmission,
+    pub(in super::super) authority: crate::custody::EvidenceAdmission,
+    pub(in super::super) support: crate::custody::EvidenceAdmission,
+    pub(in super::super) index: crate::custody::EvidenceAdmission,
+    pub(in super::super) remote_gc: crate::custody::EvidenceAdmission,
+    pub(in super::super) clearance: crate::custody::RemoteGcClearance,
+    pub(in super::super) evidence: crate::custody::DestructiveEvidence,
 }
 
-pub(super) struct GcFlow {
-    pub(super) plan: crate::custody::GcPlan,
-    pub(super) apply: crate::custody::GcApply,
-    pub(super) execution: crate::custody::GcExecutionGate,
-    pub(super) audit: crate::custody::GcAudit,
-    pub(super) explain: crate::custody::CandidateExplain,
-    pub(super) bundle: crate::custody::CandidateBundle,
-    pub(super) profile: crate::custody::CandidateBundleProfile,
-    pub(super) verify: crate::custody::CandidateBundleVerify,
+pub(in super::super) struct GcFlow {
+    pub(in super::super) plan: crate::custody::GcPlan,
+    pub(in super::super) apply: crate::custody::GcApply,
+    pub(in super::super) execution: crate::custody::GcExecutionGate,
+    pub(in super::super) audit: crate::custody::GcAudit,
+    pub(in super::super) explain: crate::custody::CandidateExplain,
+    pub(in super::super) bundle: crate::custody::CandidateBundle,
+    pub(in super::super) profile: crate::custody::CandidateBundleProfile,
+    pub(in super::super) verify: crate::custody::CandidateBundleVerify,
 }
 
-pub(super) struct GcFinishInput {
-    pub(super) object_ref: String,
-    pub(super) flow: GcFlow,
-    pub(super) mcp_call: crate::inventory_api::Call,
-    pub(super) catalog_receipt_ref: String,
-    pub(super) artifact_refs: Vec<String>,
-    pub(super) bundle_diagnostics: Vec<String>,
+pub(in super::super) struct GcFinishInput {
+    pub(in super::super) object_ref: String,
+    pub(in super::super) flow: GcFlow,
+    pub(in super::super) mcp_call: crate::inventory_api::Call,
+    pub(in super::super) catalog_receipt_ref: String,
+    pub(in super::super) artifact_refs: Vec<String>,
+    pub(in super::super) bundle_diagnostics: Vec<String>,
 }
 
-pub(super) fn store_gc_fixture(
+pub(in super::super) fn store_gc_fixture(
     seed: GcSeed<'_>,
     kind: &str,
     label: &str,

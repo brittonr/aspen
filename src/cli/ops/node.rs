@@ -1,19 +1,11 @@
-#[path = "node/command.rs"]
 pub(crate) mod command;
 
-#[path = "node/authority/mod.rs"]
 mod authority;
-#[path = "node/control.rs"]
 mod control;
-#[path = "node/core.rs"]
 mod core;
-#[path = "node/health.rs"]
 mod health;
-#[path = "node/iroh.rs"]
 mod iroh;
-#[path = "node/lifecycle.rs"]
 mod lifecycle;
-#[path = "node/workflow.rs"]
 mod workflow;
 
 pub(crate) type Command = command::Top;

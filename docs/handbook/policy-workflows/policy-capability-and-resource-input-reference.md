@@ -76,5 +76,5 @@ Suppose a context and token both record expiry `8`. The currentness helper denie
 - [Authority input declarations](../../../crates/molten-capability-authority-core/src/delegation/inputs.rs)
 - [Capability input declarations](../../../crates/molten-capability-authority-core/src/credential/tokens/mod.rs)
 - [Policy material producer and parser](../../../src/harness/schema/gates/covenant.rs)
-- [Capability gate producer and parser](../../../src/harness/schema/grants/grants.rs)
+- [Capability gate producer and parser](../../../src/harness/schema/grants/caps.rs)
 - [Effect request admission](../../../crates/molten-capability-authority-core/src/actions/codec/intake.rs)

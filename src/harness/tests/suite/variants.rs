@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 const EXPECTED_GATE_CHECKS: &[&str] = &[
     "budget",
@@ -51,7 +51,7 @@ const EXPECTED_GATE_CHECKS: &[&str] = &[
     "turn-journal-no-global-head",
 ];
 
-pub(super) fn assert_expected_gate_checks(checks: &[String]) {
+pub(in super::super) fn assert_expected_gate_checks(checks: &[String]) {
     for expected in EXPECTED_GATE_CHECKS {
         assert!(checks.iter().any(|check| check == expected), "missing gate check {expected}");
     }
@@ -66,7 +66,7 @@ fn gate_rejects_failure_and_failure_repro_bundle_as_pass_evidence() {
 
     let failure_bundle = failure_repro_bundle_value(&failure).expect("failure bundle");
     let parsed_bundle = parse_repro_bundle(&failure_bundle).expect("parse failure bundle");
-    assert_eq!(parsed_bundle.kind, super::ReproBundleKind::Failure);
+    assert_eq!(parsed_bundle.kind, super::super::ReproBundleKind::Failure);
     let gate_error = check_value(&failure_bundle).expect_err("failure bundle cannot satisfy gate");
     assert!(gate_error.to_string().contains("cannot satisfy pass evidence gate"));
 }
@@ -236,7 +236,7 @@ fn actor_executor_registry_marks_placeholders() {
     let parsed = parse_suite(&suite).expect("parse suite");
     let executors = actor_executor_registry(&parsed.actors);
     assert_eq!(executors.len(), 1);
-    assert_eq!(executors[0].executor_kind, super::ActorExecutorKind::WasmPlaceholder);
+    assert_eq!(executors[0].executor_kind, super::super::ActorExecutorKind::WasmPlaceholder);
     assert!(!executors[0].supported);
 }
 

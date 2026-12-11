@@ -44,7 +44,7 @@ pub fn steel_execution_receipt_value(input: SteelExecutionReceiptInput<'_>) -> p
                 crate::codec::u64_value(input.resource_limits.hostcall_count),
             ]),
         ]),
-        super::calls::hostcall_checks_value(&[
+        super::super::calls::hostcall_checks_value(&[
             "steel-vm-executed",
             "reviewed-callable-binding",
             "canonical-preserves-input",
@@ -120,6 +120,6 @@ pub fn wasm_execution_receipt_value(input: WasmExecutionReceiptInput<'_>) -> pre
             crate::codec::record("output-bytes", vec![crate::codec::u64_value(abi.output_bytes)]),
         ]);
     }
-    fields.push(super::calls::hostcall_checks_value(&checks));
+    fields.push(super::super::calls::hostcall_checks_value(&checks));
     crate::codec::record("wasm-execution-receipt-v1", fields)
 }

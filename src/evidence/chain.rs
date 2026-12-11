@@ -273,5 +273,5 @@ pub fn verify_signed_chain_receipt(
 }
 
 #[cfg(test)]
-#[path = "chain/tests.rs"]
+#[path = "chain/tests/mod.rs"]
 mod tests;

@@ -1,11 +1,11 @@
-use super::*;
+use super::super::*;
 
-pub(super) struct ServiceStepInput<'a> {
-    pub(super) state_root_ref: &'a str,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct ServiceStepInput<'a> {
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
+pub(in super::super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
     let service_suite = crate::worker_core::two_service_suite_value()?;
     let service_run = crate::worker_core::run_suite_value(&service_suite)?;
     let service_decision = if service_run.lifecycle_receipts.iter().all(service_lifecycle_pass) {
@@ -31,20 +31,20 @@ pub(super) fn record_service_step(input: ServiceStepInput<'_>) -> Result<()> {
     })
 }
 
-pub(super) struct RemoteStepInput<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) policy_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct RemoteStepInput<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) struct RemoteStep {
-    pub(super) run: crate::meshspace::TwoPeerHarness,
-    pub(super) gate_ref: String,
+pub(in super::super) struct RemoteStep {
+    pub(in super::super) run: crate::meshspace::TwoPeerHarness,
+    pub(in super::super) gate_ref: String,
 }
 
-pub(super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result<RemoteStep> {
+pub(in super::super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result<RemoteStep> {
     let remote = crate::meshspace::two_peer_service_ready_harness(
         &input.state_root.join("remote-dataspace"),
         crate::meshspace::DeliveryEvidence {
@@ -71,18 +71,18 @@ pub(super) fn record_remote_step(input: RemoteStepInput<'_>) -> Result<RemoteSte
     Ok(RemoteStep { run: remote, gate_ref })
 }
 
-pub(super) struct JobStepInput<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) source: &'a Path,
-    pub(super) target: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct JobStepInput<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) source: &'a Path,
+    pub(in super::super) target: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_job_step(input: JobStepInput<'_>) -> Result<JobRun> {
+pub(in super::super) fn record_job_step(input: JobStepInput<'_>) -> Result<JobRun> {
     let job = run_job_stack(JobStackInput {
         state_root: input.state_root,
         source: input.source,
@@ -106,16 +106,16 @@ pub(super) fn record_job_step(input: JobStepInput<'_>) -> Result<JobRun> {
     Ok(job)
 }
 
-pub(super) struct CatalogStepInput<'a> {
-    pub(super) ledger_root: &'a Path,
-    pub(super) registry_root: &'a Path,
-    pub(super) state_root_ref: &'a str,
-    pub(super) installed: &'a crate::objects::ArtifactInstall,
-    pub(super) remote_gate_value: &'a IoValue,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct CatalogStepInput<'a> {
+    pub(in super::super) ledger_root: &'a Path,
+    pub(in super::super) registry_root: &'a Path,
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) installed: &'a crate::objects::ArtifactInstall,
+    pub(in super::super) remote_gate_value: &'a IoValue,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_catalog_step(input: CatalogStepInput<'_>) -> Result<String> {
+pub(in super::super) fn record_catalog_step(input: CatalogStepInput<'_>) -> Result<String> {
     crate::journal::import_artifact(input.ledger_root, &input.installed.artifact.value)?;
     crate::journal::import_artifact(input.ledger_root, input.remote_gate_value)?;
     let mcp_request =
@@ -139,13 +139,13 @@ pub(super) fn record_catalog_step(input: CatalogStepInput<'_>) -> Result<String>
     Ok(mcp_receipt_ref)
 }
 
-pub(super) struct ReproStepInput<'a> {
-    pub(super) state_root_ref: &'a str,
-    pub(super) remote_gate_ref: &'a str,
-    pub(super) checkpoints: &'a mut StepCheckpointBuffers,
+pub(in super::super) struct ReproStepInput<'a> {
+    pub(in super::super) state_root_ref: &'a str,
+    pub(in super::super) remote_gate_ref: &'a str,
+    pub(in super::super) checkpoints: &'a mut StepCheckpointBuffers,
 }
 
-pub(super) fn record_repro_steps(input: ReproStepInput<'_>) -> Result<DogfoodRepro> {
+pub(in super::super) fn record_repro_steps(input: ReproStepInput<'_>) -> Result<DogfoodRepro> {
     let repro = build_dogfood_repro()?;
     push_step_checkpoint(input.checkpoints, StepCheckpointInput {
         name: "export-redacted-repro",
@@ -175,71 +175,71 @@ pub(super) fn record_repro_steps(input: ReproStepInput<'_>) -> Result<DogfoodRep
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RetentionAdmissionFixtureInput<'a> {
-    pub(super) root: &'a Path,
-    pub(super) kind: &'a str,
-    pub(super) label: &'a str,
-    pub(super) requester_ref: &'a str,
-    pub(super) object_ref: &'a str,
-    pub(super) object_kind: &'a str,
-    pub(super) retention_class: &'a str,
-    pub(super) action: &'a str,
-    pub(super) remote_refs: &'a [String],
+pub(in super::super) struct RetentionAdmissionFixtureInput<'a> {
+    pub(in super::super) root: &'a Path,
+    pub(in super::super) kind: &'a str,
+    pub(in super::super) label: &'a str,
+    pub(in super::super) requester_ref: &'a str,
+    pub(in super::super) object_ref: &'a str,
+    pub(in super::super) object_kind: &'a str,
+    pub(in super::super) retention_class: &'a str,
+    pub(in super::super) action: &'a str,
+    pub(in super::super) remote_refs: &'a [String],
 }
 
-pub(super) struct JobParts {
-    pub(super) job_ref: String,
-    pub(super) provenance_values: Vec<IoValue>,
+pub(in super::super) struct JobParts {
+    pub(in super::super) job_ref: String,
+    pub(in super::super) provenance_values: Vec<IoValue>,
 }
 
-pub(super) struct StageArtifacts {
-    pub(super) base_ref: String,
-    pub(super) source_ref: String,
-    pub(super) map_ref: String,
+pub(in super::super) struct StageArtifacts {
+    pub(in super::super) base_ref: String,
+    pub(in super::super) source_ref: String,
+    pub(in super::super) map_ref: String,
 }
 
-pub(super) struct JobSyncInput<'a> {
-    pub(super) source: &'a Path,
-    pub(super) target: &'a Path,
-    pub(super) parts: &'a JobParts,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
+pub(in super::super) struct JobSyncInput<'a> {
+    pub(in super::super) source: &'a Path,
+    pub(in super::super) target: &'a Path,
+    pub(in super::super) parts: &'a JobParts,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
 }
 
-pub(super) struct JobAdmissionParts {
-    pub(super) authority_ref: String,
-    pub(super) receipt_ref: String,
-    pub(super) receipt_value: IoValue,
-    pub(super) stage_order: Vec<String>,
+pub(in super::super) struct JobAdmissionParts {
+    pub(in super::super) authority_ref: String,
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) receipt_value: IoValue,
+    pub(in super::super) stage_order: Vec<String>,
 }
 
-pub(super) struct JobAdmissionInput<'a> {
-    pub(super) target: &'a Path,
-    pub(super) job_ref: &'a str,
-    pub(super) sync_ref: &'a str,
-    pub(super) policy_refs: &'a [String],
-    pub(super) capability_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
+pub(in super::super) struct JobAdmissionInput<'a> {
+    pub(in super::super) target: &'a Path,
+    pub(in super::super) job_ref: &'a str,
+    pub(in super::super) sync_ref: &'a str,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) capability_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
 }
 
-pub(super) struct JobExecutionParts {
-    pub(super) request_ref: String,
-    pub(super) receipt_ref: String,
-    pub(super) decision: String,
-    pub(super) diagnostics: Vec<String>,
-    pub(super) output_refs: Vec<String>,
+pub(in super::super) struct JobExecutionParts {
+    pub(in super::super) request_ref: String,
+    pub(in super::super) receipt_ref: String,
+    pub(in super::super) decision: String,
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) output_refs: Vec<String>,
 }
 
-pub(super) struct JobExecutionInput<'a> {
-    pub(super) state_root: &'a Path,
-    pub(super) target: &'a Path,
-    pub(super) job_ref: &'a str,
-    pub(super) admission: &'a JobAdmissionParts,
-    pub(super) policy_refs: &'a [String],
-    pub(super) resource_refs: &'a [String],
+pub(in super::super) struct JobExecutionInput<'a> {
+    pub(in super::super) state_root: &'a Path,
+    pub(in super::super) target: &'a Path,
+    pub(in super::super) job_ref: &'a str,
+    pub(in super::super) admission: &'a JobAdmissionParts,
+    pub(in super::super) policy_refs: &'a [String],
+    pub(in super::super) resource_refs: &'a [String],
 }
 
-pub(super) fn run_job_stack(input: JobStackInput<'_>) -> Result<JobRun> {
+pub(in super::super) fn run_job_stack(input: JobStackInput<'_>) -> Result<JobRun> {
     let JobStackInput {
         state_root,
         source,

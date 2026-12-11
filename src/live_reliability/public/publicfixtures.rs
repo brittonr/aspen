@@ -11,9 +11,9 @@ enum Fault {
 }
 
 struct Register {
-    current: super::generator::Value,
-    previous: super::generator::Value,
-    first: Option<super::generator::Value>,
+    current: super::super::generator::Value,
+    previous: super::super::generator::Value,
+    first: Option<super::super::generator::Value>,
     stale_returned: bool,
 }
 
@@ -25,8 +25,8 @@ fn peer(fault: Fault) -> (Vec<String>, std::thread::JoinHandle<()>) {
     }
     let handle = std::thread::spawn(move || {
         let mut register = Register {
-            current: super::generator::Value::Null,
-            previous: super::generator::Value::Null,
+            current: super::super::generator::Value::Null,
+            previous: super::super::generator::Value::Null,
             first: None,
             stale_returned: false,
         };
@@ -57,7 +57,7 @@ fn serve(mut stream: std::net::TcpStream, endpoint: usize, fault: Fault, registe
     stream.set_write_timeout(Some(std::time::Duration::from_secs(2))).expect("write bound");
     let mut line = String::new();
     std::io::BufRead::read_line(&mut std::io::BufReader::new(&mut stream), &mut line).expect("wire request");
-    let request: super::protocol::Request = serde_json::from_str(&line).expect("request schema");
+    let request: super::super::protocol::Request = serde_json::from_str(&line).expect("request schema");
     let operation = request.operation.as_ref().expect("operation");
     let is_write = operation["function"] == "write";
     if !is_write && matches!(fault, Fault::Stalled) {
@@ -89,7 +89,7 @@ fn serve(mut stream: std::net::TcpStream, endpoint: usize, fault: Fault, registe
                 register.stale_returned = true;
                 register.previous
             }
-            Fault::Divergent if endpoint == 1 => super::generator::Value::Null,
+            Fault::Divergent if endpoint == 1 => super::super::generator::Value::Null,
             Fault::DelayedDuplicate => {
                 register.current = register.first.expect("first acknowledged write");
                 register.current
@@ -98,7 +98,7 @@ fn serve(mut stream: std::net::TcpStream, endpoint: usize, fault: Fault, registe
         };
         serde_json::to_value(observed).expect("read value")
     };
-    let response = super::protocol::response(&request, super::protocol::Outcome::Ok, value, None);
+    let response = super::super::protocol::response(&request, super::super::protocol::Outcome::Ok, value, None);
     let mut bytes = serde_json::to_vec(&response).expect("wire response");
     bytes.push(b'\n');
     std::io::Write::write_all(&mut stream, &bytes).expect("response");
@@ -108,7 +108,7 @@ fn reference(label: &str) -> String {
     format!("blake3:{}", blake3::hash(label.as_bytes()).to_hex())
 }
 
-fn profile(endpoints: Vec<String>) -> super::profile::Register {
+fn profile(endpoints: Vec<String>) -> super::super::profile::Register {
     serde_json::from_value(serde_json::json!({"schema":"molten.live-register-profile.v1","group":"group",
         "service":"registry","keys":["key"],"initial_value":null,"values":[1,2],"generator_ref":reference("generator"),
         "adapter_ref":reference("adapter"),"model_ref":reference("model"),"outcome_ref":reference("outcome"),
@@ -120,13 +120,13 @@ fn profile(endpoints: Vec<String>) -> super::profile::Register {
     .expect("profile")
 }
 
-fn plan(endpoints: Vec<String>) -> (super::profile::Admitted, super::generator::OperationPlan) {
+fn plan(endpoints: Vec<String>) -> (super::super::profile::Admitted, super::super::generator::OperationPlan) {
     let mut profile = profile(endpoints);
     for seed in 0..128 {
         profile.seed = seed;
-        let admitted = super::profile::admit(&profile).expect("admitted profile");
-        let plan = super::generator::generate(&admitted).expect("admitted plan");
-        if plan.operations[..2].iter().all(|op| op.function == super::generator::Function::Write)
+        let admitted = super::super::profile::admit(&profile).expect("admitted profile");
+        let plan = super::super::generator::generate(&admitted).expect("admitted plan");
+        if plan.operations[..2].iter().all(|op| op.function == super::super::generator::Function::Write)
             && plan.operations[0].value != plan.operations[1].value
         {
             return (admitted, plan);
@@ -136,9 +136,9 @@ fn plan(endpoints: Vec<String>) -> (super::profile::Admitted, super::generator::
 }
 
 struct Observation {
-    first_write: super::generator::Value,
-    latest_write: super::generator::Value,
-    history: super::history::Document,
+    first_write: super::super::generator::Value,
+    latest_write: super::super::generator::Value,
+    history: super::super::history::Document,
 }
 
 fn observe(fault: Fault) -> Observation {
@@ -148,13 +148,13 @@ fn observe(fault: Fault) -> Observation {
     for operation in &plan.operations {
         let ordinal = 0;
         let mut input = serde_json::to_value(operation).expect("planned operation");
-        input["attempt_id"] = serde_json::json!(super::history::attempt_id(operation, ordinal));
-        let request = super::protocol::Request {
-            schema: super::protocol::SCHEMA.into(),
-            phase: if operation.function == super::generator::Function::Read {
-                super::protocol::Phase::FinalRead
+        input["attempt_id"] = serde_json::json!(super::super::history::attempt_id(operation, ordinal));
+        let request = super::super::protocol::Request {
+            schema: super::super::protocol::SCHEMA.into(),
+            phase: if operation.function == super::super::generator::Function::Read {
+                super::super::protocol::Phase::FinalRead
             } else {
-                super::protocol::Phase::Invoke
+                super::super::protocol::Phase::Invoke
             },
             run_id: "fault-fixture".into(),
             endpoint: operation.endpoint.clone(),
@@ -164,19 +164,19 @@ fn observe(fault: Fault) -> Observation {
             authorization: None,
             probe: None,
         };
-        let response = super::client::execute(&request);
+        let response = super::super::client::execute(&request);
         let outcome = match response.outcome {
-            super::protocol::Outcome::Ok => super::history::PublicOutcome::Acknowledged(
-                if operation.function == super::generator::Function::Write {
+            super::super::protocol::Outcome::Ok => super::super::history::PublicOutcome::Acknowledged(
+                if operation.function == super::super::generator::Function::Write {
                     None
                 } else {
                     Some(serde_json::from_value(response.value).expect("public tagged value"))
                 },
             ),
-            super::protocol::Outcome::Info => super::history::PublicOutcome::LostResponse,
-            super::protocol::Outcome::Fail => super::history::PublicOutcome::PreEffectDenied,
+            super::super::protocol::Outcome::Info => super::super::history::PublicOutcome::LostResponse,
+            super::super::protocol::Outcome::Fail => super::super::history::PublicOutcome::PreEffectDenied,
         };
-        let observation = super::history::AttemptObservation {
+        let observation = super::super::history::AttemptObservation {
             ordinal,
             event_index: events.len() as u64,
             started_ns: events.len() as u64,
@@ -185,12 +185,13 @@ fn observe(fault: Fault) -> Observation {
             outcome,
         };
         events.extend(
-            super::history::project_attempt(&admitted, operation, &observation).expect("public history projection"),
+            super::super::history::project_attempt(&admitted, operation, &observation)
+                .expect("public history projection"),
         );
     }
     thread.join().expect("fault peer");
     let history = history(&admitted, events);
-    super::history::validate(&admitted, &plan, &history).expect("complete public operation history");
+    super::super::history::validate(&admitted, &plan, &history).expect("complete public operation history");
     Observation {
         first_write: plan.operations[0].value,
         latest_write: plan.operations[1].value,
@@ -198,17 +199,20 @@ fn observe(fault: Fault) -> Observation {
     }
 }
 
-fn history(admitted: &super::profile::Admitted, events: Vec<super::history::Event>) -> super::history::Document {
+fn history(
+    admitted: &super::super::profile::Admitted,
+    events: Vec<super::super::history::Event>,
+) -> super::super::history::Document {
     let p = admitted.profile();
-    super::history::Document {
+    super::super::history::Document {
         schema_version: 2,
         workload_profile: admitted.profile_ref().into(),
         source_artifact: reference("public-fixture-source"),
-        profile: super::history::Profile {
+        profile: super::super::history::Profile {
             profile_id: admitted.profile_ref().into(),
             model: "register".into(),
             independent_key_decomposition: false,
-            bounds: super::history::CheckerBounds {
+            bounds: super::super::history::CheckerBounds {
                 max_operations: 4,
                 max_depth: 4,
                 max_states: p.evidence.checker_states,
@@ -217,7 +221,7 @@ fn history(admitted: &super::profile::Admitted, events: Vec<super::history::Even
                 max_reductions: p.evidence.checker_reductions,
             },
         },
-        completeness: super::history::Completeness {
+        completeness: super::super::history::Completeness {
             invocations: 4,
             completions: 4,
             pending: 0,
@@ -228,13 +232,15 @@ fn history(admitted: &super::profile::Admitted, events: Vec<super::history::Even
     }
 }
 
-fn completions(observation: &Observation) -> Vec<(super::history::Outcome, Option<super::generator::Value>)> {
+fn completions(
+    observation: &Observation,
+) -> Vec<(super::super::history::Outcome, Option<super::super::generator::Value>)> {
     observation
         .history
         .events
         .iter()
         .filter_map(|event| match event {
-            super::history::Event::Complete { outcome, output, .. } => Some((*outcome, *output)),
+            super::super::history::Event::Complete { outcome, output, .. } => Some((*outcome, *output)),
             _ => None,
         })
         .collect()
@@ -245,9 +251,9 @@ fn completions(observation: &Observation) -> Vec<(super::history::Outcome, Optio
 fn stale_cache_read_survives_public_transport_and_history_projection() {
     let observation = observe(Fault::Stale);
     let completions = completions(&observation);
-    assert_eq!(completions[..2], [(super::history::Outcome::Ok, None); 2]);
-    assert_eq!(completions[2], (super::history::Outcome::Ok, Some(observation.first_write)));
-    assert_eq!(completions[3], (super::history::Outcome::Ok, Some(observation.latest_write)));
+    assert_eq!(completions[..2], [(super::super::history::Outcome::Ok, None); 2]);
+    assert_eq!(completions[2], (super::super::history::Outcome::Ok, Some(observation.first_write)));
+    assert_eq!(completions[3], (super::super::history::Outcome::Ok, Some(observation.latest_write)));
     assert_ne!(observation.first_write, observation.latest_write);
 }
 
@@ -256,8 +262,11 @@ fn stale_cache_read_survives_public_transport_and_history_projection() {
 fn lost_acknowledged_writes_remain_acknowledged_before_empty_public_reads() {
     let observation = observe(Fault::LostAcknowledgedWrite);
     let completions = completions(&observation);
-    assert_eq!(completions[..2], [(super::history::Outcome::Ok, None); 2]);
-    assert_eq!(completions[2..], [(super::history::Outcome::Ok, Some(super::generator::Value::Null)); 2]);
+    assert_eq!(completions[..2], [(super::super::history::Outcome::Ok, None); 2]);
+    assert_eq!(
+        completions[2..],
+        [(super::super::history::Outcome::Ok, Some(super::super::generator::Value::Null)); 2]
+    );
 }
 
 // r[verify molten.testing.live_reliability_validation]
@@ -265,8 +274,8 @@ fn lost_acknowledged_writes_remain_acknowledged_before_empty_public_reads() {
 fn divergent_endpoint_reads_remain_distinct_in_public_history() {
     let observation = observe(Fault::Divergent);
     let completions = completions(&observation);
-    assert_eq!(completions[2], (super::history::Outcome::Ok, Some(observation.latest_write)));
-    assert_eq!(completions[3], (super::history::Outcome::Ok, Some(super::generator::Value::Null)));
+    assert_eq!(completions[2], (super::super::history::Outcome::Ok, Some(observation.latest_write)));
+    assert_eq!(completions[3], (super::super::history::Outcome::Ok, Some(super::super::generator::Value::Null)));
 }
 
 // r[verify molten.testing.live_reliability_validation]
@@ -274,9 +283,9 @@ fn divergent_endpoint_reads_remain_distinct_in_public_history() {
 fn delayed_duplicate_old_write_is_observable_after_newer_acknowledgement() {
     let observation = observe(Fault::DelayedDuplicate);
     let completions = completions(&observation);
-    assert_eq!(completions[..2], [(super::history::Outcome::Ok, None); 2]);
+    assert_eq!(completions[..2], [(super::super::history::Outcome::Ok, None); 2]);
     assert_ne!(observation.first_write, observation.latest_write);
-    assert_eq!(completions[2..], [(super::history::Outcome::Ok, Some(observation.first_write)); 2]);
+    assert_eq!(completions[2..], [(super::super::history::Outcome::Ok, Some(observation.first_write)); 2]);
 }
 
 // r[verify molten.consensus.live_recovery]
@@ -284,6 +293,6 @@ fn delayed_duplicate_old_write_is_observable_after_newer_acknowledgement() {
 fn stalled_recovery_final_reads_are_uncertain_not_success_or_definite_failure() {
     let observation = observe(Fault::Stalled);
     let completions = completions(&observation);
-    assert_eq!(completions[..2], [(super::history::Outcome::Ok, None); 2]);
-    assert_eq!(completions[2..], [(super::history::Outcome::Info, None); 2]);
+    assert_eq!(completions[..2], [(super::super::history::Outcome::Ok, None); 2]);
+    assert_eq!(completions[2..], [(super::super::history::Outcome::Info, None); 2]);
 }

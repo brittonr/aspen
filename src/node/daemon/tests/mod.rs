@@ -1,83 +1,33 @@
 //! Node daemon unit tests, grouped by lifecycle, reconcile, flow, service, and shutdown behavior.
 
-#[path = "reconcile/acceptance.rs"]
-mod acceptance;
-#[path = "shutdown/carryover.rs"]
-mod carryover;
-#[path = "support/clock.rs"]
-mod clock;
-#[path = "probes/denycases.rs"]
-mod denycases;
-#[path = "services/dispatches.rs"]
-mod dispatches;
-#[path = "lifecycle/enqueue.rs"]
-mod enqueue;
-#[path = "flows/explicitbind.rs"]
-mod explicitbind;
-#[path = "services/fixtures.rs"]
-mod fixtures;
-#[path = "flows/forgeries.rs"]
-mod forgeries;
-#[path = "flows/gatedenials.rs"]
-mod gatedenials;
-#[path = "shutdown/halts.rs"]
-mod halts;
-#[path = "reconcile/intakes.rs"]
-mod intakes;
-#[path = "probes/judgements.rs"]
-mod judgements;
-#[path = "shutdown/leftover.rs"]
-mod leftover;
-#[path = "services/loopbacks.rs"]
-mod loopbacks;
-#[path = "lifecycle/looping.rs"]
-mod looping;
-#[path = "lifecycle/mailbox.rs"]
-mod mailbox;
-#[path = "flows/mismatches.rs"]
-mod mismatches;
-#[path = "lifecycle/origins.rs"]
-mod origins;
-#[path = "services/paced.rs"]
-mod paced;
-#[path = "reconcile/peers.rs"]
-mod peers;
-#[path = "lifecycle/powercuts.rs"]
-mod powercuts;
-#[path = "probes/probes.rs"]
+mod flows;
+mod lifecycle;
 mod probes;
-#[path = "services/profiling.rs"]
-mod profiling;
-#[path = "lifecycle/rebuilds.rs"]
-mod rebuilds;
-#[path = "services/redirects.rs"]
-mod redirects;
-#[path = "reconcile/refusals.rs"]
-mod refusals;
-#[path = "reconcile/rejections.rs"]
-mod rejections;
-#[path = "flows/seeding.rs"]
-mod seeding;
-#[path = "reconcile/seeds.rs"]
-mod seeds;
-#[path = "support/snapshots.rs"]
-mod snapshots;
-#[path = "lifecycle/startup.rs"]
-mod startup;
-#[path = "shutdown/succession.rs"]
-mod succession;
-#[path = "services/supervisors.rs"]
-mod supervisors;
-#[path = "shutdown/tearing.rs"]
-mod tearing;
-#[path = "flows/transfers.rs"]
-mod transfers;
-#[path = "shutdown/unclean.rs"]
-mod unclean;
-#[path = "shutdown/unrecovered.rs"]
-mod unrecovered;
-#[path = "reconcile/verdicts.rs"]
-mod verdicts;
+mod reconcile;
+mod services;
+mod shutdown;
+mod support;
+
+use self::flows::forgeries;
+use self::flows::gatedenials;
+use self::flows::mismatches;
+use self::flows::seeding;
+use self::flows::transfers;
+use self::lifecycle::mailbox;
+use self::probes::denycases;
+use self::reconcile::acceptance;
+use self::reconcile::refusals;
+use self::reconcile::rejections;
+use self::reconcile::seeds;
+use self::reconcile::verdicts;
+use self::services::dispatches;
+use self::services::fixtures;
+use self::services::loopbacks;
+use self::shutdown::halts;
+use self::shutdown::unclean;
+use self::shutdown::unrecovered;
+use self::support::clock;
+use self::support::snapshots;
 
 impl super::storage::NodeStateAuthority for std::path::Path {
     fn acquire_node_state_root(&self) -> crate::failures::Result<crate::node_state::DirectoryRoot> {

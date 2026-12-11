@@ -1,6 +1,8 @@
-use super::*;
+use super::super::*;
 
-pub(super) fn release_channel_admission_diagnostics(input: &ReleaseChannelAdmissionInput) -> Result<Vec<String>> {
+pub(in super::super) fn release_channel_admission_diagnostics(
+    input: &ReleaseChannelAdmissionInput,
+) -> Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if input.release_evidence_refs.is_empty()
         || input.policy_refs.is_empty()
@@ -25,7 +27,7 @@ pub(super) fn release_channel_admission_diagnostics(input: &ReleaseChannelAdmiss
     Ok(diagnostics)
 }
 
-pub(super) fn push_missing_ref_diagnostic(
+pub(in super::super) fn push_missing_ref_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     refs: &[String],
     label: &str,
@@ -41,23 +43,23 @@ pub(super) fn push_missing_ref_diagnostic(
     Ok(())
 }
 
-pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
+pub(in super::super) fn refs_sequence(refs: &[String]) -> IoValue {
     crate::codec::refs_sequence(refs)
 }
 
-pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
+pub(in super::super) fn optional_ref_value(value: Option<&str>) -> IoValue {
     crate::codec::optional_ref_value(value)
 }
 
-pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
+pub(in super::super) fn optional_string_value(value: Option<&str>) -> IoValue {
     value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
 }
 
-pub(super) fn parse_optional_ref_value(value: &RailValue) -> Result<Option<String>> {
+pub(in super::super) fn parse_optional_ref_value(value: &RailValue) -> Result<Option<String>> {
     crate::codec::optional_content_ref_string(value, "optional ref")
 }
 
-pub(super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<String>> {
+pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<String>> {
     if value.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -67,29 +69,29 @@ pub(super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<St
     required_string(value, "optional string").map(Some)
 }
 
-pub(super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
+pub(in super::super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     required_string(&record[0], label)
 }
 
-pub(super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
+pub(in super::super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
     crate::codec::record_content_ref_string(value, label, label)
 }
 
-pub(super) fn record_optional_ref(value: &RailValue, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn record_optional_ref(value: &RailValue, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     parse_optional_ref_value(&record[0])
 }
 
-pub(super) fn record_optional_string(value: &RailValue, label: &str) -> Result<Option<String>> {
+pub(in super::super) fn record_optional_string(value: &RailValue, label: &str) -> Result<Option<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     parse_optional_string_value(&record[0])
 }
 
-pub(super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<String>> {
     crate::codec::record_content_ref_strings(
         value,
         label,
@@ -98,7 +100,7 @@ pub(super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<
     )
 }
 
-pub(super) fn record_strings(value: &RailValue, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn record_strings(value: &RailValue, label: &str) -> Result<Vec<String>> {
     let value = value_to_iovalue(value);
     let record = simple_record(&value, label, 1)?;
     let items = required_sequence(&record[0], label)?;
@@ -110,7 +112,7 @@ pub(super) fn record_strings(value: &RailValue, label: &str) -> Result<Vec<Strin
     Ok(strings)
 }
 
-pub(super) fn parse_ref_sequence_value(value: &RailValue, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn parse_ref_sequence_value(value: &RailValue, label: &str) -> Result<Vec<String>> {
     let items = required_sequence(value, label)?;
     ensure_count_at_most(items.len(), MAX_ARTIFACT_REF_LIST, label)?;
     let mut refs = Vec::with_capacity(items.len());
@@ -120,15 +122,15 @@ pub(super) fn parse_ref_sequence_value(value: &RailValue, label: &str) -> Result
     Ok(refs)
 }
 
-pub(super) fn checks_value(names: &[&str]) -> IoValue {
+pub(in super::super) fn checks_value(names: &[&str]) -> IoValue {
     checks_value_from_pairs(&names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>())
 }
 
-pub(super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
+pub(in super::super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
     crate::codec::checks_value(checks)
 }
 
-pub(super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
+pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
     let parsed = crate::codec::parse_checks_record(
         value,
         crate::bounded::u64_from_usize(MAX_ARTIFACT_CHECKS, "artifact check bound")?,
@@ -147,7 +149,7 @@ pub(super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
     Ok(names)
 }
 
-pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
     if checks.iter().any(|check| check == expected) {
         Ok(())
     } else {
@@ -155,7 +157,7 @@ pub(super) fn require_check(checks: &[String], expected: &str, context: &str) ->
     }
 }
 
-pub(super) fn require_schema(value: &RailValue, expected: &str, context: &str) -> Result<()> {
+pub(in super::super) fn require_schema(value: &RailValue, expected: &str, context: &str) -> Result<()> {
     let actual = required_string(value, context)?;
     if actual == expected {
         Ok(())
@@ -164,7 +166,7 @@ pub(super) fn require_schema(value: &RailValue, expected: &str, context: &str) -
     }
 }
 
-pub(super) fn simple_record<'a>(
+pub(in super::super) fn simple_record<'a>(
     value: &'a IoValue,
     label: &str,
     arity: usize,
@@ -173,26 +175,29 @@ pub(super) fn simple_record<'a>(
 }
 
 #[allow(clippy::owned_cow)]
-pub(super) fn required_sequence<'a>(value: &'a RailValue, field: &str) -> Result<std::borrow::Cow<'a, Vec<RailValue>>> {
+pub(in super::super) fn required_sequence<'a>(
+    value: &'a RailValue,
+    field: &str,
+) -> Result<std::borrow::Cow<'a, Vec<RailValue>>> {
     crate::codec::required_sequence_field(value, field)
 }
 
-pub(super) fn required_string(value: &RailValue, field: &str) -> Result<String> {
+pub(in super::super) fn required_string(value: &RailValue, field: &str) -> Result<String> {
     crate::codec::required_string_field(value, field)
 }
 
-pub(super) fn required_ref(value: &RailValue, field: &str) -> Result<String> {
+pub(in super::super) fn required_ref(value: &RailValue, field: &str) -> Result<String> {
     crate::codec::required_content_ref_string(value, field)
 }
 
-pub(super) fn required_u64(value: &RailValue, field: &str) -> Result<u64> {
+pub(in super::super) fn required_u64(value: &RailValue, field: &str) -> Result<u64> {
     value
         .as_u64()
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
         .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
 }
 
-pub(super) fn validate_name_view_input(input: &ArtifactNameViewInput) -> Result<()> {
+pub(in super::super) fn validate_name_view_input(input: &ArtifactNameViewInput) -> Result<()> {
     validate_pointer_kind(&input.view_kind)?;
     validate_non_empty(&input.name, "artifact name view name")?;
     validate_dependency_label(&input.scope, "artifact name view scope")?;
@@ -208,13 +213,13 @@ pub(super) fn validate_name_view_input(input: &ArtifactNameViewInput) -> Result<
     Ok(())
 }
 
-pub(super) fn validate_name_view_update_authority(input: &ArtifactNameViewInput) -> Result<()> {
+pub(in super::super) fn validate_name_view_update_authority(input: &ArtifactNameViewInput) -> Result<()> {
     validate_name_view_input(input)?;
     ensure_non_empty(input.capability_refs.len(), "artifact name view capability refs")?;
     ensure_non_empty(input.policy_refs.len(), "artifact name view policy refs")
 }
 
-pub(super) fn validate_name_view_target_kind(kind: &str) -> Result<()> {
+pub(in super::super) fn validate_name_view_target_kind(kind: &str) -> Result<()> {
     match kind {
         "artifact-ref" | "artifact-set-ref" => Ok(()),
         _ => Err(MoltenError::invalid_harness(format!(
@@ -223,7 +228,7 @@ pub(super) fn validate_name_view_target_kind(kind: &str) -> Result<()> {
     }
 }
 
-pub(super) fn validate_name_resolution_input(input: &ArtifactNameResolutionInput) -> Result<()> {
+pub(in super::super) fn validate_name_resolution_input(input: &ArtifactNameResolutionInput) -> Result<()> {
     validate_pointer_kind(&input.view_kind)?;
     validate_non_empty(&input.name, "artifact name resolution name")?;
     if let Some(scope) = input.scope.as_ref() {
@@ -233,7 +238,7 @@ pub(super) fn validate_name_resolution_input(input: &ArtifactNameResolutionInput
     ensure_count_at_most(input.candidate_views.len(), MAX_ARTIFACT_RECORDS, "artifact name resolution candidates")
 }
 
-pub(super) fn validate_name_use_input(input: &ArtifactNameUseInput) -> Result<()> {
+pub(in super::super) fn validate_name_use_input(input: &ArtifactNameUseInput) -> Result<()> {
     validate_non_empty(&input.operation, "artifact name use operation")?;
     if let Some(name) = input.name.as_ref() {
         validate_non_empty(name, "artifact name use name")?;
@@ -249,13 +254,13 @@ pub(super) fn validate_name_use_input(input: &ArtifactNameUseInput) -> Result<()
     validate_refs(&input.capability_refs, "artifact name use capability ref")
 }
 
-pub(super) fn scoped_name_view_key(scope: &str, name: &str) -> Result<String> {
+pub(in super::super) fn scoped_name_view_key(scope: &str, name: &str) -> Result<String> {
     validate_dependency_label(scope, "artifact name view scope")?;
     validate_non_empty(name, "artifact name view name")?;
     Ok(format!("{scope}:{name}"))
 }
 
-pub(super) fn name_view_update_refs(
+pub(in super::super) fn name_view_update_refs(
     input: &ArtifactNameViewInput,
     view: &ArtifactNameView,
     pointer: &ArtifactNamePointer,

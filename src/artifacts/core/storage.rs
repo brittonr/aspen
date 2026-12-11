@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 /// The registry dependencies, readable members, recomputed closure, and closure digest must all
 /// equal the snapshot's exact member set.
-pub(super) fn exact_member_closure(
+pub(in super::super) fn exact_member_closure(
     root: &CapabilityArtifactRoot,
     artifact: &ArtifactRecord,
     snapshot: &ReleaseSnapshot,
@@ -58,14 +58,14 @@ pub(super) fn exact_member_closure(
     Ok(is_exact_member_closure)
 }
 
-pub(super) fn push_snapshot_diagnostic(
+pub(in super::super) fn push_snapshot_diagnostic(
     diagnostics: &mut impl crate::bounded::VecSink<String>,
     diagnostic: String,
 ) -> Result<()> {
     push_bounded(diagnostics, diagnostic, MAX_ARTIFACT_DIAGNOSTICS, "release snapshot diagnostics")
 }
 
-pub(super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<IoValue> {
+pub(in super::super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<IoValue> {
     Ok(record("payload", vec![match payload {
         ArtifactPayloadRef::Inline { value_ref, length } => {
             validate_ref(value_ref, "inline payload value ref")?;
@@ -78,7 +78,7 @@ pub(super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<IoValue> {
     }]))
 }
 
-pub(super) fn parse_payload_ref(value: &RailValue) -> Result<ArtifactPayloadRef> {
+pub(in super::super) fn parse_payload_ref(value: &RailValue) -> Result<ArtifactPayloadRef> {
     let value = value_to_iovalue(value);
     let fields = simple_record(&value, "payload", 1)?;
     let payload = value_to_iovalue(&fields[0]);
@@ -97,24 +97,27 @@ pub(super) fn parse_payload_ref(value: &RailValue) -> Result<ArtifactPayloadRef>
     Err(MoltenError::invalid_harness("artifact payload must be inline or content-ref"))
 }
 
-pub(super) fn refs_value(refs: &[String]) -> IoValue {
+pub(in super::super) fn refs_value(refs: &[String]) -> IoValue {
     record("refs", vec![refs_sequence(refs)])
 }
 
-pub(super) fn parse_refs_value(value: &IoValue, label: &str) -> Result<Vec<String>> {
+pub(in super::super) fn parse_refs_value(value: &IoValue, label: &str) -> Result<Vec<String>> {
     let fields = simple_record(value, "refs", 1)?;
     parse_ref_sequence_value(&fields[0], label)
 }
 
-pub(super) fn refs_record(label: &'static str, refs: &[String]) -> IoValue {
+pub(in super::super) fn refs_record(label: &'static str, refs: &[String]) -> IoValue {
     record(label, vec![refs_sequence(refs)])
 }
 
-pub(super) fn sorted_unique(refs: &[String]) -> Vec<String> {
+pub(in super::super) fn sorted_unique(refs: &[String]) -> Vec<String> {
     refs.iter().cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect()
 }
 
-pub(super) fn registry_contains_structural_ref(root: &CapabilityArtifactRoot, target_ref: &str) -> Result<bool> {
+pub(in super::super) fn registry_contains_structural_ref(
+    root: &CapabilityArtifactRoot,
+    target_ref: &str,
+) -> Result<bool> {
     for receipt in receipt_values(root)? {
         if crate::codec::contains_structural_content_ref(&receipt, target_ref)? {
             return Ok(true);
@@ -123,7 +126,7 @@ pub(super) fn registry_contains_structural_ref(root: &CapabilityArtifactRoot, ta
     Ok(false)
 }
 
-pub(super) fn receipt_values(root: &CapabilityArtifactRoot) -> Result<Vec<IoValue>> {
+pub(in super::super) fn receipt_values(root: &CapabilityArtifactRoot) -> Result<Vec<IoValue>> {
     let db = ensure_index_tables(root)?;
     let read_txn = db.begin_read().map_err(index_error)?;
     let receipts = read_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
@@ -140,14 +143,14 @@ pub(super) fn receipt_values(root: &CapabilityArtifactRoot) -> Result<Vec<IoValu
     Ok(values)
 }
 
-pub(super) fn store_receipt(root: &CapabilityArtifactRoot, receipt_value: &IoValue) -> Result<()> {
+pub(in super::super) fn store_receipt(root: &CapabilityArtifactRoot, receipt_value: &IoValue) -> Result<()> {
     let db = ensure_index_tables(root)?;
     let write_txn = db.begin_write().map_err(index_error)?;
     store_receipt_in_tx(&write_txn, receipt_value)?;
     write_txn.commit().map_err(index_error)
 }
 
-pub(super) fn store_receipt_in_tx(write_txn: &redb::WriteTransaction, receipt_value: &IoValue) -> Result<()> {
+pub(in super::super) fn store_receipt_in_tx(write_txn: &redb::WriteTransaction, receipt_value: &IoValue) -> Result<()> {
     let parsed = parse_artifact_receipt(receipt_value)?;
     let mut receipts = write_txn.open_table(INDEX_RECEIPTS).map_err(index_error)?;
     receipts
@@ -156,7 +159,7 @@ pub(super) fn store_receipt_in_tx(write_txn: &redb::WriteTransaction, receipt_va
     Ok(())
 }
 
-pub(super) fn clear_derived_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> Result<()> {
+pub(in super::super) fn clear_derived_index_tables_in_tx(write_txn: &redb::WriteTransaction) -> Result<()> {
     clear_bytes_table(write_txn, INDEX_DEPS)?;
     clear_bytes_table(write_txn, INDEX_REVERSE)?;
     clear_str_table(write_txn, INDEX_KIND)?;
@@ -166,7 +169,7 @@ pub(super) fn clear_derived_index_tables_in_tx(write_txn: &redb::WriteTransactio
     clear_str_table(write_txn, INDEX_EVIDENCE)
 }
 
-pub(super) fn clear_bytes_table(
+pub(in super::super) fn clear_bytes_table(
     write_txn: &redb::WriteTransaction,
     table_definition: TableDef<&str, &[u8]>,
 ) -> Result<()> {
@@ -178,7 +181,7 @@ pub(super) fn clear_bytes_table(
     Ok(())
 }
 
-pub(super) fn clear_str_table(
+pub(in super::super) fn clear_str_table(
     write_txn: &redb::WriteTransaction,
     table_definition: TableDef<&str, &str>,
 ) -> Result<()> {
@@ -190,7 +193,7 @@ pub(super) fn clear_str_table(
     Ok(())
 }
 
-pub(super) fn bytes_table_keys(table: &redb::Table<'_, &str, &[u8]>) -> Result<Vec<String>> {
+pub(in super::super) fn bytes_table_keys(table: &redb::Table<'_, &str, &[u8]>) -> Result<Vec<String>> {
     let mut keys = Vec::new();
     for item in table.iter().map_err(index_error)? {
         let (key, _) = item.map_err(index_error)?;
@@ -199,7 +202,7 @@ pub(super) fn bytes_table_keys(table: &redb::Table<'_, &str, &[u8]>) -> Result<V
     Ok(keys)
 }
 
-pub(super) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<String>> {
+pub(in super::super) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<String>> {
     let mut keys = Vec::new();
     for item in table.iter().map_err(index_error)? {
         let (key, _) = item.map_err(index_error)?;
@@ -208,11 +211,11 @@ pub(super) fn str_table_keys(table: &redb::Table<'_, &str, &str>) -> Result<Vec<
     Ok(keys)
 }
 
-pub(super) fn ensure_dirs(root: &CapabilityArtifactRoot) -> Result<()> {
+pub(in super::super) fn ensure_dirs(root: &CapabilityArtifactRoot) -> Result<()> {
     root.root().create_dir_all(&LocalStorePath::parse("chunks")?)
 }
 
-pub(super) fn ensure_index_tables(root: &CapabilityArtifactRoot) -> Result<redb::Database> {
+pub(in super::super) fn ensure_index_tables(root: &CapabilityArtifactRoot) -> Result<redb::Database> {
     ensure_dirs(root)?;
     let database_file = root.root().open_database_file(&LocalStorePath::parse(INDEX_FILE)?)?;
     let db = redb::Database::builder().create_file(database_file).map_err(index_error)?;
@@ -234,43 +237,45 @@ pub(super) fn ensure_index_tables(root: &CapabilityArtifactRoot) -> Result<redb:
     Ok(db)
 }
 
-pub(super) fn chunk_root_with_root(root: &CapabilityArtifactRoot) -> Result<crate::local_store::ChunkStoreRoot> {
+pub(in super::super) fn chunk_root_with_root(
+    root: &CapabilityArtifactRoot,
+) -> Result<crate::local_store::ChunkStoreRoot> {
     crate::local_store::ChunkStoreRoot::open_artifact_chunks(root)
 }
 
-pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
+pub(in super::super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
     crate::codec::canonical_bytes(value)
 }
 
-pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
+pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
     crate::codec::canonical_hash(value)
 }
 
-pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
+pub(in super::super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
     crate::codec::parse_canonical_bytes(bytes)
 }
 
-pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
     crate::codec::record(label, fields)
 }
 
-pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
+pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
     crate::codec::sequence(values)
 }
 
-pub(super) fn string(value: impl AsRef<str>) -> IoValue {
+pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn bool_value(value: bool) -> IoValue {
+pub(in super::super) fn bool_value(value: bool) -> IoValue {
     crate::codec::bool_value(value)
 }
 
-pub(super) fn value_to_iovalue(value: &RailValue) -> IoValue {
+pub(in super::super) fn value_to_iovalue(value: &RailValue) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }
 
-pub(super) fn put_payload_bytes(
+pub(in super::super) fn put_payload_bytes(
     root: &CapabilityArtifactRoot,
     payload_bytes: &[u8],
 ) -> Result<crate::blocks::ChunkPut> {
@@ -283,19 +288,22 @@ pub(super) fn put_payload_bytes(
     )
 }
 
-pub(super) fn read_chunk_object(root: &CapabilityArtifactRoot, manifest_ref: &str) -> Result<crate::blocks::ChunkRead> {
+pub(in super::super) fn read_chunk_object(
+    root: &CapabilityArtifactRoot,
+    manifest_ref: &str,
+) -> Result<crate::blocks::ChunkRead> {
     let chunk_root = chunk_root_with_root(root)?;
     crate::blocks::read_object_with_root(&chunk_root, manifest_ref)
 }
 
-pub(super) fn name_key(pointer_kind: &str, name: &str) -> Result<String> {
+pub(in super::super) fn name_key(pointer_kind: &str, name: &str) -> Result<String> {
     canonical_hash(&record("artifact-name-key", vec![string(pointer_kind), string(name)]))
 }
 
-pub(super) fn local_ref(kind: &'static str, refs: &[String]) -> Result<String> {
+pub(in super::super) fn local_ref(kind: &'static str, refs: &[String]) -> Result<String> {
     canonical_hash(&record(kind, vec![refs_sequence(refs)]))
 }
 
-pub(super) fn domain_for_kind(kind: &str) -> String {
+pub(in super::super) fn domain_for_kind(kind: &str) -> String {
     format!("molten.artifacts.domain.v1:{kind}")
 }

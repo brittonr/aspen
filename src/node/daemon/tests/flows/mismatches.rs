@@ -1,12 +1,12 @@
 //! Live flow import and wrong-binding assertions.
 
-pub(super) fn assert_flow_import_pass(case: &super::seeding::FlowCase) {
-    let imported = super::super::intake::import_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleImportInput {
+pub(in super::super) fn assert_flow_import_pass(case: &super::super::seeding::FlowCase) {
+    let imported = super::super::super::intake::import_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &case.bundle_sender,
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &case.operations,
@@ -19,13 +19,13 @@ pub(super) fn assert_flow_import_pass(case: &super::seeding::FlowCase) {
     .expect("import bundle");
     assert_eq!(imported.decision, "pass");
     assert!(imported.imported_refs.iter().any(|reference| reference == &case.exported.bundle.bundle_ref));
-    super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.ticket.ticket_ref)
+    super::super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.ticket.ticket_ref)
         .expect("bundle imported ticket");
-    super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.admission.admission_ref)
+    super::super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.admission.admission_ref)
         .expect("bundle imported admission");
-    super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.authority_import_ref)
+    super::super::super::storage::read_ledger_artifact(&case.bundle_sender, &case.authority_import_ref)
         .expect("bundle imported authority");
-    assert!(super::super::issuance::parse_control_authority_grant(&imported.receipt_value).is_err());
+    assert!(super::super::super::issuance::parse_control_authority_grant(&imported.receipt_value).is_err());
     assert!(
         crate::codec::to_text(&imported.receipt_value)
             .expect("import receipt text")
@@ -33,13 +33,15 @@ pub(super) fn assert_flow_import_pass(case: &super::seeding::FlowCase) {
     );
 }
 
-pub(super) fn assert_flow_wrong_topic(
-    case: &super::seeding::FlowCase,
-) -> super::super::artifacts::ControlLiveWorkflowBundleGate {
-    let root =
-        super::seeding::init_flow_root("node-control-live-workflow-bundle-wrong-topic", "node:live-bundle-wrong-topic");
-    let wrong_topic = super::super::intake::import_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleImportInput {
+pub(in super::super) fn assert_flow_wrong_topic(
+    case: &super::super::seeding::FlowCase,
+) -> super::super::super::artifacts::ControlLiveWorkflowBundleGate {
+    let root = super::super::seeding::init_flow_root(
+        "node-control-live-workflow-bundle-wrong-topic",
+        "node:live-bundle-wrong-topic",
+    );
+    let wrong_topic = super::super::super::intake::import_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
@@ -57,9 +59,9 @@ pub(super) fn assert_flow_wrong_topic(
     assert_eq!(wrong_topic.decision, "deny");
     assert!(wrong_topic.imported_refs.is_empty());
     assert!(wrong_topic.diagnostics.iter().any(|value| value.contains("wrong-topic")));
-    assert!(super::super::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err());
-    let wrong_verify = super::super::verifying::verify_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    assert!(super::super::super::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err());
+    let wrong_verify = super::super::super::verifying::verify_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
             expected_topic: Some("wrong-topic"),
@@ -75,13 +77,13 @@ pub(super) fn assert_flow_wrong_topic(
     .expect("wrong topic verify receipt");
     assert_eq!(wrong_verify.decision, "deny");
     assert!(wrong_verify.diagnostics.iter().any(|value| value.contains("wrong-topic")));
-    let stale_gate = super::super::verifying::gate_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleGateInput {
+    let stale_gate = super::super::super::verifying::gate_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleGateInput {
             bundle_value: &case.exported.bundle.bundle_value,
             verify_receipt_value: Some(&wrong_verify.receipt_value),
             require_verify_receipt: true,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &case.operations,
@@ -97,16 +99,16 @@ pub(super) fn assert_flow_wrong_topic(
     stale_gate
 }
 
-pub(super) fn assert_flow_stale_gate(
-    case: &super::seeding::FlowCase,
+pub(in super::super) fn assert_flow_stale_gate(
+    case: &super::super::seeding::FlowCase,
     runtime: &tokio::runtime::Runtime,
-    stale_gate: &super::super::artifacts::ControlLiveWorkflowBundleGate,
+    stale_gate: &super::super::super::artifacts::ControlLiveWorkflowBundleGate,
 ) {
-    let root = super::seeding::init_flow_root(
+    let root = super::super::seeding::init_flow_root(
         "node-control-live-workflow-bundle-apply-stale-gate",
         "node:live-bundle-apply-stale-gate",
     );
-    let receipt = super::gatedenials::run_flow_apply(runtime, case, super::seeding::FlowApplyInput {
+    let receipt = super::super::gatedenials::run_flow_apply(runtime, case, super::super::seeding::FlowApplyInput {
         state_root: &root,
         receipt_value: Some(&stale_gate.receipt_value),
         request_value: None,
@@ -117,18 +119,20 @@ pub(super) fn assert_flow_stale_gate(
     assert_eq!(receipt.decision, "deny");
     assert!(receipt.imported_refs.is_empty());
     assert!(receipt.diagnostics.iter().any(|value| value.contains("decision deny")));
-    assert!(super::super::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err());
+    assert!(super::super::super::storage::read_ledger_artifact(&root, &case.exported.bundle.bundle_ref).is_err());
 }
 
-pub(super) fn assert_flow_wrong_peer(case: &super::seeding::FlowCase) {
-    let root =
-        super::seeding::init_flow_root("node-control-live-workflow-bundle-wrong-peer", "node:live-bundle-wrong-peer");
-    let wrong_peer = super::super::intake::import_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleImportInput {
+pub(in super::super) fn assert_flow_wrong_peer(case: &super::super::seeding::FlowCase) {
+    let root = super::super::seeding::init_flow_root(
+        "node-control-live-workflow-bundle-wrong-peer",
+        "node:live-bundle-wrong-peer",
+    );
+    let wrong_peer = super::super::super::intake::import_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:other-live-bundle"),
             expected_operations: &case.operations,
@@ -142,11 +146,11 @@ pub(super) fn assert_flow_wrong_peer(case: &super::seeding::FlowCase) {
     assert_eq!(wrong_peer.decision, "deny");
     assert!(wrong_peer.imported_refs.is_empty());
     assert!(wrong_peer.diagnostics.iter().any(|value| value.contains("peer:other-live-bundle")));
-    let wrong_verify = super::super::verifying::verify_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    let wrong_verify = super::super::super::verifying::verify_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:other-live-bundle"),
             expected_operations: &case.operations,
@@ -161,18 +165,18 @@ pub(super) fn assert_flow_wrong_peer(case: &super::seeding::FlowCase) {
     assert!(wrong_verify.diagnostics.iter().any(|value| value.contains("peer:other-live-bundle")));
 }
 
-pub(super) fn assert_flow_wrong_operation(case: &super::seeding::FlowCase) {
-    let root = super::seeding::init_flow_root(
+pub(in super::super) fn assert_flow_wrong_operation(case: &super::super::seeding::FlowCase) {
+    let root = super::super::seeding::init_flow_root(
         "node-control-live-workflow-bundle-wrong-operation",
         "node:live-bundle-wrong-operation",
     );
     let wrong_operations = vec!["shutdown".to_string()];
-    let wrong_operation = super::super::intake::import_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleImportInput {
+    let wrong_operation = super::super::super::intake::import_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleImportInput {
             state_root: &root,
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &wrong_operations,
@@ -186,11 +190,11 @@ pub(super) fn assert_flow_wrong_operation(case: &super::seeding::FlowCase) {
     assert_eq!(wrong_operation.decision, "deny");
     assert!(wrong_operation.imported_refs.is_empty());
     assert!(wrong_operation.diagnostics.iter().any(|value| value.contains("operation shutdown")));
-    let wrong_verify = super::super::verifying::verify_control_live_workflow_bundle(
-        &super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
+    let wrong_verify = super::super::super::verifying::verify_control_live_workflow_bundle(
+        &super::super::super::bundling::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &case.exported.bundle.bundle_value,
             expected_node: Some("node:live-bundle"),
-            expected_topic: Some(super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
+            expected_topic: Some(super::super::super::settings::DEFAULT_CONTROL_INGRESS_TOPIC),
             expected_endpoint: Some(&case.ticket.live_endpoint_id),
             expected_peer: Some("peer:live-bundle"),
             expected_operations: &wrong_operations,

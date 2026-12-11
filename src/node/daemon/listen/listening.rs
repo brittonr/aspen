@@ -8,18 +8,18 @@ const LOOPBACK_LISTENER_TIMEOUT_MS: u64 = 1_000;
 
 /// Bind the live listener, then serve it until its event bound or timeout.
 pub async fn serve_control_live_listener(
-    input: &super::requests::ControlLiveServeInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveServe> {
-    super::attach::bind_control_live_listener(input).await?.serve().await
+    input: &super::super::requests::ControlLiveServeInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlLiveServe> {
+    super::super::attach::bind_control_live_listener(input).await?.serve().await
 }
 
 pub async fn control_live_serve_listener_loopback(
-    input: &super::requests::ControlLiveServeLoopbackInput<'_>,
-) -> crate::failures::Result<super::transits::ControlLiveServeLoopback> {
+    input: &super::super::requests::ControlLiveServeLoopbackInput<'_>,
+) -> crate::failures::Result<super::super::transits::ControlLiveServeLoopback> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
-    super::storage::validate_state_root(input.state_root)?;
-    super::storage::ensure_state_layout(&state_root)?;
-    let envelope = super::ingresses::control_live_ingress_envelope(&loopback_envelope_input(input))?;
+    super::super::storage::validate_state_root(input.state_root)?;
+    super::super::storage::ensure_state_layout(&state_root)?;
+    let envelope = super::super::ingresses::control_live_ingress_envelope(&loopback_envelope_input(input))?;
     let LoopbackPair {
         ticket_ref,
         ticket_value,
@@ -31,17 +31,19 @@ pub async fn control_live_serve_listener_loopback(
         node_id,
         endpoint_id,
     } = loopback_pair(&state_root, input.topic).await?;
-    let published = super::publishing::publish_control_live_ingress(&super::requests::ControlLiveIngressPublishInput {
-        sender: &sender,
-        envelope_value: &envelope.value,
-        node_id: input.from_peer,
-        topology_profile_ref: None,
-        transport_profile_ref: None,
-        effective_max_attempts: None,
-        effective_join_timeout_ms: None,
-    })
+    let published = super::super::publishing::publish_control_live_ingress(
+        &super::super::requests::ControlLiveIngressPublishInput {
+            sender: &sender,
+            envelope_value: &envelope.value,
+            node_id: input.from_peer,
+            topology_profile_ref: None,
+            transport_profile_ref: None,
+            effective_max_attempts: None,
+            effective_join_timeout_ms: None,
+        },
+    )
     .await?;
-    let listener_input = super::requests::ControlLiveServeInput {
+    let listener_input = super::super::requests::ControlLiveServeInput {
         state_root: input.state_root,
         topic: input.topic,
         max_events: LOOPBACK_LISTENER_MAX_EVENTS,
@@ -50,11 +52,11 @@ pub async fn control_live_serve_listener_loopback(
         supervisor_policy_value: None,
         bind_addr: None,
     };
-    let mut listener = super::endpoints::serve_node_control_live_listener_with_topic(
+    let mut listener = super::super::endpoints::serve_node_control_live_listener_with_topic(
         &state_root,
         &listener_input,
         &mut receiver_topic,
-        super::endpoints::EndpointIdentityInput {
+        super::super::endpoints::EndpointIdentityInput {
             node_id: &node_id,
             logical_endpoint_id: &endpoint_id,
             bound_endpoint_id: &bound_endpoint_id,
@@ -69,7 +71,7 @@ pub async fn control_live_serve_listener_loopback(
     sender_router.shutdown().await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh listener sender shutdown failed: {error}"))
     })?;
-    Ok(super::transits::ControlLiveServeLoopback {
+    Ok(super::super::transits::ControlLiveServeLoopback {
         envelope_ref: envelope.envelope_ref,
         publish_receipt_ref: published.transport_receipt_ref,
         listener,
@@ -77,9 +79,9 @@ pub async fn control_live_serve_listener_loopback(
 }
 
 fn loopback_envelope_input<'a>(
-    input: &super::requests::ControlLiveServeLoopbackInput<'a>,
-) -> super::requests::ControlIngressEnvelopeInput<'a> {
-    super::requests::ControlIngressEnvelopeInput {
+    input: &super::super::requests::ControlLiveServeLoopbackInput<'a>,
+) -> super::super::requests::ControlIngressEnvelopeInput<'a> {
+    super::super::requests::ControlIngressEnvelopeInput {
         request_value: input.request_value,
         from_peer: input.from_peer,
         to_node: input.to_node,
@@ -109,20 +111,24 @@ async fn loopback_pair(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
 ) -> crate::failures::Result<LoopbackPair> {
-    let identity = crate::credential::parse_identity(&super::storage::read_preserves(
+    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
         state_root,
-        &crate::node_state::RelativePath::parse(super::settings::IDENTITY_FILE)?,
+        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
     )?)?;
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
-    let receiver_endpoint = super::endpoints::live_gossip_endpoint(
+    let receiver_endpoint = super::super::endpoints::live_gossip_endpoint(
         &lookup,
-        Some(super::endpoints::stable_live_endpoint_secret(state_root, &identity)?),
+        Some(super::super::endpoints::stable_live_endpoint_secret(state_root, &identity)?),
         None,
     )
     .await?;
-    let sender_endpoint = super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
-    let ticket =
-        super::endpoints::live_ticket_for_bound_endpoint(state_root, &identity, topic, &receiver_endpoint.addr())?;
+    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
+    let ticket = super::super::endpoints::live_ticket_for_bound_endpoint(
+        state_root,
+        &identity,
+        topic,
+        &receiver_endpoint.addr(),
+    )?;
     lookup.add_endpoint_info(receiver_endpoint.addr());
     lookup.add_endpoint_info(sender_endpoint.addr());
     let receiver_id = receiver_endpoint.id();
@@ -136,7 +142,7 @@ async fn loopback_pair(
     let sender_router = iroh::protocol::Router::builder(sender_endpoint)
         .accept(iroh_gossip::ALPN, sender_gossip.clone())
         .spawn();
-    let topic_id = super::endpoints::control_live_topic_id(topic);
+    let topic_id = super::super::endpoints::control_live_topic_id(topic);
     let receiver_topic = receiver_gossip.subscribe(topic_id, vec![sender_id]).await.map_err(|error| {
         crate::failures::Failure::invalid_harness(format!("live Iroh listener receiver subscribe failed: {error}"))
     })?;
@@ -157,16 +163,16 @@ async fn loopback_pair(
     })
 }
 
-pub(super) struct EventScan {
-    pub(super) diagnostics: Vec<String>,
-    pub(super) transport_receipt_refs: Vec<String>,
-    pub(super) neighbor_events: Vec<String>,
-    pub(super) observed_events: u64,
+pub(in super::super) struct EventScan {
+    pub(in super::super) diagnostics: Vec<String>,
+    pub(in super::super) transport_receipt_refs: Vec<String>,
+    pub(in super::super) neighbor_events: Vec<String>,
+    pub(in super::super) observed_events: u64,
 }
 
-pub(super) async fn scan_events(
+pub(in super::super) async fn scan_events(
     state_root: &crate::node_state::DirectoryRoot,
-    input: &super::requests::ControlLiveServeInput<'_>,
+    input: &super::super::requests::ControlLiveServeInput<'_>,
     receiver: &mut iroh_gossip::api::GossipTopic,
     node_id: &str,
 ) -> crate::failures::Result<EventScan> {
@@ -198,7 +204,7 @@ pub(super) async fn scan_events(
             }
             iroh_gossip::api::Event::Lagged => diagnostics.push("live Iroh serve listener lagged".to_string()),
             iroh_gossip::api::Event::Received(_) => {
-                if let Some(received) = super::receiving::receive_control_live_ingress_event_with_root(
+                if let Some(received) = super::super::receiving::receive_control_live_ingress_event_with_root(
                     state_root,
                     &event,
                     input.topic,

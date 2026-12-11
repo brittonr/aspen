@@ -212,9 +212,7 @@ pub(crate) fn current_from_replica(
     })
 }
 
-#[path = "fixtures/audience.rs"]
 mod audience;
 
-#[path = "fixtures/authority.rs"]
 mod authority;
 pub(crate) use authority::*;

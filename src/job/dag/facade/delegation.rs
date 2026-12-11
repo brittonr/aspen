@@ -7,65 +7,76 @@ pub struct JobWorkerEnvelopeInput<'a> {
     pub from_actor: &'a str,
     pub to_peer: &'a str,
     pub topic: &'a str,
-    pub request_value: &'a super::IoValue,
+    pub request_value: &'a super::super::IoValue,
 }
 
-fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::MoltenError {
-    super::convert::denied(error)
+fn denied(error: molten_job_dag_core::denial::JobDagError) -> super::super::MoltenError {
+    super::super::convert::denied(error)
 }
 
-pub fn job_worker_request_value(input: super::JobWorkerRequestValueInput<'_>) -> super::Result<super::IoValue> {
-    super::convert::shell(molten_job_dag_core::delegation::job_worker_request_value(input).map_err(denied)?)
+pub fn job_worker_request_value(
+    input: super::super::JobWorkerRequestValueInput<'_>,
+) -> super::super::Result<super::super::IoValue> {
+    super::super::convert::shell(molten_job_dag_core::delegation::job_worker_request_value(input).map_err(denied)?)
 }
 
-pub fn parse_job_worker_request_value(value: &super::IoValue) -> super::Result<super::JobWorkerRequest> {
-    let packed = super::convert::packed(value)?;
-    let request = molten_job_dag_core::delegation::parse_job_worker_request_value(&packed, &super::ports::ValueOrder)
-        .map_err(denied)?;
-    request.map_values(&mut super::convert::shell)
+pub fn parse_job_worker_request_value(
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::JobWorkerRequest> {
+    let packed = super::super::convert::packed(value)?;
+    let request =
+        molten_job_dag_core::delegation::parse_job_worker_request_value(&packed, &super::super::ports::ValueOrder)
+            .map_err(denied)?;
+    request.map_values(&mut super::super::convert::shell)
 }
 
-pub fn parse_job_worker_result_value(value: &super::IoValue) -> super::Result<super::JobWorkerResult> {
-    let packed = super::convert::packed(value)?;
+pub fn parse_job_worker_result_value(
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::JobWorkerResult> {
+    let packed = super::super::convert::packed(value)?;
     let result = molten_job_dag_core::delegation::parse_job_worker_result_value(&packed).map_err(denied)?;
-    result.map_values(&mut super::convert::shell)
+    result.map_values(&mut super::super::convert::shell)
 }
 
-pub fn parse_job_worker_receipt_value(value: &super::IoValue) -> super::Result<super::JobWorkerReceipt> {
-    let packed = super::convert::packed(value)?;
+pub fn parse_job_worker_receipt_value(
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::JobWorkerReceipt> {
+    let packed = super::super::convert::packed(value)?;
     let receipt = molten_job_dag_core::delegation::parse_job_worker_receipt_value(&packed).map_err(denied)?;
-    receipt.map_values(&mut super::convert::shell)
+    receipt.map_values(&mut super::super::convert::shell)
 }
 
 pub fn parse_job_worker_schedule_receipt_value(
-    value: &super::IoValue,
-) -> super::Result<super::JobWorkerScheduleReceipt> {
-    let packed = super::convert::packed(value)?;
+    value: &super::super::IoValue,
+) -> super::super::Result<super::super::JobWorkerScheduleReceipt> {
+    let packed = super::super::convert::packed(value)?;
     let receipt = molten_job_dag_core::delegation::parse_job_worker_schedule_receipt_value(&packed).map_err(denied)?;
-    receipt.map_values(&mut super::convert::shell)
+    receipt.map_values(&mut super::super::convert::shell)
 }
 
 pub fn job_worker_schedule_receipt_value(
-    input: super::JobWorkerScheduleReceiptValueInput<'_>,
-) -> super::Result<super::IoValue> {
-    super::convert::shell(molten_job_dag_core::delegation::job_worker_schedule_receipt_value(input).map_err(denied)?)
+    input: super::super::JobWorkerScheduleReceiptValueInput<'_>,
+) -> super::super::Result<super::super::IoValue> {
+    super::super::convert::shell(
+        molten_job_dag_core::delegation::job_worker_schedule_receipt_value(input).map_err(denied)?,
+    )
 }
 
 pub fn validate_worker_schedule_replay(
-    input: super::JobWorkerScheduleReplayInput<'_>,
-) -> super::Result<super::JobWorkerScheduleReplayReport> {
+    input: super::super::JobWorkerScheduleReplayInput<'_>,
+) -> super::super::Result<super::super::JobWorkerScheduleReplayReport> {
     let report = molten_job_dag_core::delegation::validate_worker_schedule_replay(input).map_err(denied)?;
-    report.map_values(&mut super::convert::shell)
+    report.map_values(&mut super::super::convert::shell)
 }
 
 /// A remote-dataspace message envelope carrying a worker request to its target peer.
 pub fn job_worker_envelope_with_evidence(
     input: JobWorkerEnvelopeInput<'_>,
     session: Option<&crate::meshspace::SenderSessionView<'_>>,
-) -> super::Result<crate::meshspace::EnvelopeBuild> {
+) -> super::super::Result<crate::meshspace::EnvelopeBuild> {
     let request = parse_job_worker_request_value(input.request_value)?;
     if input.to_peer != request.target_peer {
-        return Err(super::MoltenError::invalid_harness(format!(
+        return Err(super::super::MoltenError::invalid_harness(format!(
             "job worker envelope target {} does not match request target {}",
             input.to_peer, request.target_peer
         )));
@@ -79,7 +90,7 @@ pub fn job_worker_envelope_with_evidence(
         payload: input.request_value.clone(),
         content_refs: Vec::new(),
         capability_refs: request.authority_refs.clone(),
-        evidence_refs: super::fields::sorted_unique(&request.evidence_refs),
+        evidence_refs: super::super::fields::sorted_unique(&request.evidence_refs),
     };
     crate::meshspace::build_envelope_with_evidence(envelope, session)
 }

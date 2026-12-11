@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 #[hegel::test(test_cases = 12)]
 fn hegel_generated_coordination_trace_preserves_state_machine_invariants(tc: TestCase) {

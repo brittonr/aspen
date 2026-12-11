@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 /// The earliest future tick at which storage, transport, or an unfired crash or restart fault
 /// becomes ready.
-pub(super) fn next_readiness_tick(
+pub(in super::super) fn next_readiness_tick(
     prepared: &PreparedReferenceWorld,
     router: &DeterministicPortRouter,
     scheduler: &SimulationSchedulerState,
@@ -29,7 +29,7 @@ pub(super) fn next_readiness_tick(
 
 /// Completes the selected storage operation or delivers the selected message and returns its
 /// semantic output.
-pub(super) fn execute_port_choice(
+pub(in super::super) fn execute_port_choice(
     router: &mut DeterministicPortRouter,
     transition: &SimulationSchedulerTransition,
 ) -> crate::failures::Result<String> {
@@ -68,15 +68,15 @@ pub(super) fn execute_port_choice(
 
 /// The sorted final state refs, sorted evidence refs, and durable service states of the shut-down
 /// hosts.
-pub(super) struct FinishedReferenceHosts {
-    pub(super) final_state_refs: Vec<String>,
-    pub(super) host_evidence_refs: Vec<String>,
-    pub(super) service_states: std::collections::BTreeMap<String, ReferenceServiceState>,
+pub(in super::super) struct FinishedReferenceHosts {
+    pub(in super::super) final_state_refs: Vec<String>,
+    pub(in super::super) host_evidence_refs: Vec<String>,
+    pub(in super::super) service_states: std::collections::BTreeMap<String, ReferenceServiceState>,
 }
 
 /// Drains and shuts down every host, returning their sorted final state refs, sorted evidence refs,
 /// and durable service states.
-pub(super) fn finish_reference_hosts(
+pub(in super::super) fn finish_reference_hosts(
     prepared: &mut PreparedReferenceWorld,
     scheduler: &SimulationSchedulerState,
 ) -> crate::failures::Result<FinishedReferenceHosts> {
@@ -109,7 +109,7 @@ pub(super) fn finish_reference_hosts(
 
 /// The router's resource units plus a fixed increment per recorded choice, within the admitted
 /// envelope.
-pub(super) fn reference_resource_units(
+pub(in super::super) fn reference_resource_units(
     prepared: &PreparedReferenceWorld,
     router: &DeterministicPortRouter,
     choice_count: usize,
@@ -130,15 +130,15 @@ pub(super) fn reference_resource_units(
     Ok(resource_units)
 }
 
-pub(super) struct WorkloadStepContext<'a> {
-    pub(super) prepared: &'a mut PreparedReferenceWorld,
-    pub(super) router: &'a mut DeterministicPortRouter,
-    pub(super) observations: &'a mut Vec<Observation>,
-    pub(super) history_material: &'a mut String,
-    pub(super) trace: &'a mut ProtocolTrace,
+pub(in super::super) struct WorkloadStepContext<'a> {
+    pub(in super::super) prepared: &'a mut PreparedReferenceWorld,
+    pub(in super::super) router: &'a mut DeterministicPortRouter,
+    pub(in super::super) observations: &'a mut Vec<Observation>,
+    pub(in super::super) history_material: &'a mut String,
+    pub(in super::super) trace: &'a mut ProtocolTrace,
 }
 
-pub(super) fn execute_workload_step(
+pub(in super::super) fn execute_workload_step(
     context: &mut WorkloadStepContext<'_>,
     step: &SimulationWorkloadStep,
     transition: &SimulationSchedulerTransition,
@@ -205,7 +205,7 @@ pub(super) fn execute_workload_step(
 }
 
 // r[impl molten.fabric_simulation.stateful_storage]
-pub(super) fn rebuild_hosts_from_image(
+pub(in super::super) fn rebuild_hosts_from_image(
     prepared: &mut PreparedReferenceWorld,
     image: &SimulatedDurableImage,
 ) -> crate::failures::Result<std::collections::BTreeMap<String, u64>> {
@@ -248,7 +248,9 @@ pub(super) fn rebuild_hosts_from_image(
     Ok(replayed.into_iter().collect())
 }
 
-pub(super) fn reference_contract_differential(world: &SimulatedWorld) -> crate::failures::Result<Differential> {
+pub(in super::super) fn reference_contract_differential(
+    world: &SimulatedWorld,
+) -> crate::failures::Result<Differential> {
     let simulation_profile_ref = blake3_ref(FABRIC_SIMULATION_PROFILE_ID.as_bytes());
     let live_profile_ref = blake3_ref(b"reviewed-live-port-contract-profile-v1");
     let shared_contract_ref = blake3_ref(b"fabric-port-command-event-contract-set-v1");

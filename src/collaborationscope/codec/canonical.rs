@@ -1,4 +1,4 @@
-use super::*;
+use super::super::*;
 
 pub const SCHEMA: &str = "molten.collaboration-scope.v1";
 pub const MAX_RECORD_BYTES: u64 = 4 * 1024 * 1024;

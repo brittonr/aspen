@@ -2,10 +2,10 @@
 //! term pauses the acceptance log, leadership starts a coordinator, and commits reach the
 //! application ledger and the recovery gate.
 
-impl super::cluster::FastPathWorld {
+impl super::super::cluster::FastPathWorld {
     /// Apply `event` at `node` through the canonical kernel binding; a refused step changes
     /// nothing.
-    pub(super) fn raft_event(&mut self, node: usize, event: molten_raft_core::model::ReplicaEvent) {
+    pub(in super::super) fn raft_event(&mut self, node: usize, event: molten_raft_core::model::ReplicaEvent) {
         if !self.nodes[node].is_up || self.nodes[node].is_draining {
             return;
         }
@@ -23,7 +23,7 @@ impl super::cluster::FastPathWorld {
     fn raft_effect(&mut self, node: usize, effect: molten_raft_core::model::ReplicaEffect) {
         match effect {
             molten_raft_core::model::ReplicaEffect::Send { envelope } => match self.node_index(&envelope.to) {
-                Some(to) => self.send(node, to, super::wire::Payload::Raft(Box::new(envelope))),
+                Some(to) => self.send(node, to, super::super::wire::Payload::Raft(Box::new(envelope))),
                 None => self.count("raft-send-unknown-peer"),
             },
             molten_raft_core::model::ReplicaEffect::ApplyCommitted { entries } => {
@@ -41,7 +41,7 @@ impl super::cluster::FastPathWorld {
     }
 
     /// Learn the term's leader, join a newer view, follow leadership, and try recovery.
-    pub(super) fn after_raft_step(&mut self, node: usize) {
+    pub(in super::super) fn after_raft_step(&mut self, node: usize) {
         let raft = &self.nodes[node].raft;
         let is_leader = raft.role == molten_raft_core::model::ReplicaRole::Leader;
         let leader = raft.leader_id.as_deref().and_then(|leader| self.node_index(leader));

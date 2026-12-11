@@ -1,13 +1,6 @@
-#[path = "provenance/command.rs"]
-mod args;
-mod command {
-    pub(crate) use super::args::*;
-}
-#[path = "provenance/input.rs"]
+mod command;
 mod input;
-#[path = "provenance/io.rs"]
 mod io;
-#[path = "provenance/ops.rs"]
 mod ops;
 
 const PROVENANCE_CLI_EVIDENCE_LIMIT: usize = 64;

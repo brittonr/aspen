@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 // Wasm harness determinism: NaN canonicalization and the synchronous single-call limit.
 
-pub(super) fn single_assert_wasm_suite(name: &str, module_hex: &str, allowed: &str) -> preserves::IOValue {
+pub(in super::super) fn single_assert_wasm_suite(name: &str, module_hex: &str, allowed: &str) -> preserves::IOValue {
     parse_text(&format!(
         r#"<harness-suite-v1 "molten.harness.suite.v1" "{name}" 5
           <budget-v1 "molten.harness.budget.v1" <limits 64 16 256 65536>>
@@ -20,7 +20,7 @@ pub(super) fn single_assert_wasm_suite(name: &str, module_hex: &str, allowed: &s
     .expect("parse single-assert wasm suite")
 }
 
-pub(super) fn wasm_abi_assert_body_hex(body: &str) -> String {
+pub(in super::super) fn wasm_abi_assert_body_hex(body: &str) -> String {
     let wat = format!(
         r#"(module
   (import "molten:hostcall" "assert" (func $assert (param i32 i32) (result i64)))

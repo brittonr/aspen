@@ -1,8 +1,8 @@
-use super::*;
+use super::super::*;
 
 // Used only to fabricate test receipts; compiled with the synthetic fixture.
 #[cfg(any(test, feature = "test-fixtures"))]
-pub(super) const PASS_CHECKS: &[Check] = &[
+pub(in super::super) const PASS_CHECKS: &[Check] = &[
     Check {
         name: "artifacts-dir-present",
         status: "pass",
@@ -110,165 +110,165 @@ pub(super) const PASS_CHECKS: &[Check] = &[
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct GateFile {
-    pub(super) artifact_ref: String,
-    pub(super) text: String,
+pub(in super::super) struct GateFile {
+    pub(in super::super) artifact_ref: String,
+    pub(in super::super) text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct InputFiles {
-    pub(super) command: Option<GateFile>,
-    pub(super) status_file: Option<GateFile>,
-    pub(super) summary: Option<GateFile>,
-    pub(super) object_corpus: Option<GateFile>,
+pub(in super::super) struct InputFiles {
+    pub(in super::super) command: Option<GateFile>,
+    pub(in super::super) status_file: Option<GateFile>,
+    pub(in super::super) summary: Option<GateFile>,
+    pub(in super::super) object_corpus: Option<GateFile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DerivedEvidence {
-    pub(super) structured_findings_ref: Option<String>,
-    pub(super) structured_unkeyed: u64,
-    pub(super) fingerprint_evidence_ref: Option<String>,
+pub(in super::super) struct DerivedEvidence {
+    pub(in super::super) structured_findings_ref: Option<String>,
+    pub(in super::super) structured_unkeyed: u64,
+    pub(in super::super) fingerprint_evidence_ref: Option<String>,
 }
 
-pub(super) struct EvidenceInput<'a> {
-    pub(super) status: Option<&'a StatusArtifact>,
-    pub(super) status_file: Option<&'a GateFile>,
-    pub(super) summary: Option<&'a GateFile>,
-    pub(super) object_corpus_receipt: Option<&'a ObjectCorpusReceipt>,
-    pub(super) object_corpus: Option<&'a GateFile>,
+pub(in super::super) struct EvidenceInput<'a> {
+    pub(in super::super) status: Option<&'a StatusArtifact>,
+    pub(in super::super) status_file: Option<&'a GateFile>,
+    pub(in super::super) summary: Option<&'a GateFile>,
+    pub(in super::super) object_corpus_receipt: Option<&'a ObjectCorpusReceipt>,
+    pub(in super::super) object_corpus: Option<&'a GateFile>,
     /// Source closure of the gated workspace over the object corpus paths.
-    pub(super) source_closure_ref: Option<&'a str>,
+    pub(in super::super) source_closure_ref: Option<&'a str>,
 }
 
-pub(super) struct OutcomeFacts<'a> {
-    pub(super) status: Option<&'a StatusArtifact>,
-    pub(super) counts: &'a FindingCounts,
-    pub(super) has_artifact_bindings: bool,
-    pub(super) has_structured_findings_ref: bool,
-    pub(super) structured_unkeyed: u64,
-    pub(super) has_fingerprint_evidence_ref: bool,
+pub(in super::super) struct OutcomeFacts<'a> {
+    pub(in super::super) status: Option<&'a StatusArtifact>,
+    pub(in super::super) counts: &'a FindingCounts,
+    pub(in super::super) has_artifact_bindings: bool,
+    pub(in super::super) has_structured_findings_ref: bool,
+    pub(in super::super) structured_unkeyed: u64,
+    pub(in super::super) has_fingerprint_evidence_ref: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct FindingCounts {
-    pub(super) total: u64,
-    pub(super) warnings: u64,
-    pub(super) errors: u64,
-    pub(super) autofixable: u64,
-    pub(super) critical: u64,
-    pub(super) uncovered: u64,
+pub(in super::super) struct FindingCounts {
+    pub(in super::super) total: u64,
+    pub(in super::super) warnings: u64,
+    pub(in super::super) errors: u64,
+    pub(in super::super) autofixable: u64,
+    pub(in super::super) critical: u64,
+    pub(in super::super) uncovered: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct FindingEntry {
-    pub(super) key: String,
-    pub(super) lint: String,
-    pub(super) crate_name: String,
-    pub(super) location: String,
-    pub(super) count: u64,
+pub(in super::super) struct FindingEntry {
+    pub(in super::super) key: String,
+    pub(in super::super) lint: String,
+    pub(in super::super) crate_name: String,
+    pub(in super::super) location: String,
+    pub(in super::super) count: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct CurrentOctetRun {
-    pub(super) status_ref: String,
-    pub(super) summary_ref: String,
-    pub(super) object_corpus_ref: String,
-    pub(super) status: StatusArtifact,
-    pub(super) findings: OrderedMap<String, FindingEntry>,
-    pub(super) unkeyed_findings: u64,
+pub(in super::super) struct CurrentOctetRun {
+    pub(in super::super) status_ref: String,
+    pub(in super::super) summary_ref: String,
+    pub(in super::super) object_corpus_ref: String,
+    pub(in super::super) status: StatusArtifact,
+    pub(in super::super) findings: OrderedMap<String, FindingEntry>,
+    pub(in super::super) unkeyed_findings: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedWarningBaseline {
-    pub(super) baseline_ref: String,
-    pub(super) expires_at: String,
-    pub(super) config_hash: String,
-    pub(super) profile_hash: String,
-    pub(super) findings: OrderedMap<String, FindingEntry>,
-    pub(super) allowed_profiles: Vec<String>,
-    pub(super) target_next: u64,
-    pub(super) review_refs: Vec<String>,
+pub(in super::super) struct ParsedWarningBaseline {
+    pub(in super::super) baseline_ref: String,
+    pub(in super::super) expires_at: String,
+    pub(in super::super) config_hash: String,
+    pub(in super::super) profile_hash: String,
+    pub(in super::super) findings: OrderedMap<String, FindingEntry>,
+    pub(in super::super) allowed_profiles: Vec<String>,
+    pub(in super::super) target_next: u64,
+    pub(in super::super) review_refs: Vec<String>,
 }
 
-pub(super) struct BaselineFacts {
-    pub(super) has_bound_review_refs: bool,
-    pub(super) is_profile_allowed: bool,
-    pub(super) is_baseline_current: bool,
-    pub(super) is_config_current: bool,
-    pub(super) is_profile_hash_current: bool,
-    pub(super) is_within_shrink_target: bool,
-    pub(super) has_zero_unkeyed_findings: bool,
+pub(in super::super) struct BaselineFacts {
+    pub(in super::super) has_bound_review_refs: bool,
+    pub(in super::super) is_profile_allowed: bool,
+    pub(in super::super) is_baseline_current: bool,
+    pub(in super::super) is_config_current: bool,
+    pub(in super::super) is_profile_hash_current: bool,
+    pub(in super::super) is_within_shrink_target: bool,
+    pub(in super::super) has_zero_unkeyed_findings: bool,
 }
 
-pub(super) struct DiagnosticInput<'a> {
-    pub(super) input: &'a OctetBaselineCheckInput,
-    pub(super) baseline: &'a ParsedWarningBaseline,
-    pub(super) run: &'a CurrentOctetRun,
-    pub(super) facts: &'a BaselineFacts,
-    pub(super) new_findings: &'a [FindingEntry],
-    pub(super) critical_unreviewed: &'a [FindingEntry],
+pub(in super::super) struct DiagnosticInput<'a> {
+    pub(in super::super) input: &'a OctetBaselineCheckInput,
+    pub(in super::super) baseline: &'a ParsedWarningBaseline,
+    pub(in super::super) run: &'a CurrentOctetRun,
+    pub(in super::super) facts: &'a BaselineFacts,
+    pub(in super::super) new_findings: &'a [FindingEntry],
+    pub(in super::super) critical_unreviewed: &'a [FindingEntry],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ParsedReviewManifest {
-    pub(super) review_ref: String,
-    pub(super) profile: String,
-    pub(super) expires_at: String,
-    pub(super) finding_keys: Vec<String>,
+pub(in super::super) struct ParsedReviewManifest {
+    pub(in super::super) review_ref: String,
+    pub(in super::super) profile: String,
+    pub(in super::super) expires_at: String,
+    pub(in super::super) finding_keys: Vec<String>,
 }
 
 #[derive(Debug, serde::Deserialize, Clone, PartialEq, Eq)]
-pub(super) struct StatusArtifact {
-    pub(super) status: String,
-    pub(super) exit_code: i64,
-    pub(super) metadata: Metadata,
-    pub(super) total_findings: u64,
-    pub(super) warning_findings: u64,
-    pub(super) error_findings: u64,
-    pub(super) autofixable_findings: u64,
+pub(in super::super) struct StatusArtifact {
+    pub(in super::super) status: String,
+    pub(in super::super) exit_code: i64,
+    pub(in super::super) metadata: Metadata,
+    pub(in super::super) total_findings: u64,
+    pub(in super::super) warning_findings: u64,
+    pub(in super::super) error_findings: u64,
+    pub(in super::super) autofixable_findings: u64,
 }
 
 #[derive(Debug, serde::Deserialize, Clone, PartialEq, Eq)]
-pub(super) struct ObjectCorpusReceipt {
-    pub(super) schema: Option<String>,
-    pub(super) schema_version: Option<u64>,
-    pub(super) object_count: Option<u64>,
-    pub(super) source_paths: Option<Vec<String>>,
-    pub(super) object_set_hash: Option<String>,
-    pub(super) pure_cache_blocked_count: Option<u64>,
-    pub(super) replay: Option<ObjectCorpusReplay>,
+pub(in super::super) struct ObjectCorpusReceipt {
+    pub(in super::super) schema: Option<String>,
+    pub(in super::super) schema_version: Option<u64>,
+    pub(in super::super) object_count: Option<u64>,
+    pub(in super::super) source_paths: Option<Vec<String>>,
+    pub(in super::super) object_set_hash: Option<String>,
+    pub(in super::super) pure_cache_blocked_count: Option<u64>,
+    pub(in super::super) replay: Option<ObjectCorpusReplay>,
 }
 
 #[derive(Debug, serde::Deserialize, Clone, PartialEq, Eq)]
-pub(super) struct ObjectCorpusReplay {
-    pub(super) command: Option<String>,
+pub(in super::super) struct ObjectCorpusReplay {
+    pub(in super::super) command: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, Clone, PartialEq, Eq)]
-pub(super) struct Metadata {
-    pub(super) tool_name: String,
-    pub(super) tool_version: String,
-    pub(super) rustc_version: String,
-    pub(super) toolchain: String,
-    pub(super) profile_hash: String,
-    pub(super) config_hash: String,
+pub(in super::super) struct Metadata {
+    pub(in super::super) tool_name: String,
+    pub(in super::super) tool_version: String,
+    pub(in super::super) rustc_version: String,
+    pub(in super::super) toolchain: String,
+    pub(in super::super) profile_hash: String,
+    pub(in super::super) config_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct WorkspaceOctetConfig {
-    pub(super) default_scope: Vec<String>,
-    pub(super) cargo_check_args: Vec<String>,
+pub(in super::super) struct WorkspaceOctetConfig {
+    pub(in super::super) default_scope: Vec<String>,
+    pub(in super::super) cargo_check_args: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct EffectiveOctetCommand {
-    pub(super) scope_args: Vec<String>,
-    pub(super) cargo_check_args: Vec<String>,
-    pub(super) output_format: String,
+pub(in super::super) struct EffectiveOctetCommand {
+    pub(in super::super) scope_args: Vec<String>,
+    pub(in super::super) cargo_check_args: Vec<String>,
+    pub(in super::super) output_format: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ExpectedMetadata {
-    pub(super) config_hash: String,
-    pub(super) profile_hash: String,
+pub(in super::super) struct ExpectedMetadata {
+    pub(in super::super) config_hash: String,
+    pub(in super::super) profile_hash: String,
 }
