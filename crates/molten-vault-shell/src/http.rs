@@ -8,6 +8,8 @@ pub const MAX_HTTP_REQUEST_BYTES: u64 = 2 * 1024 * 1024;
 pub const VERIFIED_MACHINE_HEADER: &str = "x-aspen-verified-machine";
 /// Optional operator actor header.
 pub const ACTOR_HEADER: &str = "x-aspen-actor";
+/// Optional measured UKI BLAKE3 boot-hash attestation header (`X-Aspen-Measured-Uki`).
+pub const MEASURED_UKI_HEADER: &str = "x-aspen-measured-uki";
 
 /// Running native Aspen Vault Authority HTTP server handle.
 #[derive(Debug)]
@@ -94,6 +96,7 @@ async fn dispatch_http_request(
     let query = req.uri().query().map(ToOwned::to_owned);
     let verified_machine = header_string(&req, VERIFIED_MACHINE_HEADER);
     let actor = header_string(&req, ACTOR_HEADER);
+    let measured_uki = header_string(&req, MEASURED_UKI_HEADER);
 
     let max_bytes = usize::try_from(MAX_HTTP_REQUEST_BYTES).map_or(2 * 1024 * 1024, |n| n);
     let collected = match http_body_util::Limited::new(req.into_body(), max_bytes).collect().await {
@@ -112,7 +115,7 @@ async fn dispatch_http_request(
         (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
         (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
         (hyper::Method::POST, "/v1/secrets/fetch") => {
-            service.handle_fetch(&collected, verified_machine.as_deref(), now_ms)
+            service.handle_fetch_with_uki(&collected, verified_machine.as_deref(), measured_uki.as_deref(), now_ms)
         }
         (hyper::Method::GET, "/v1/secrets/list" | "/v1/secrets") => service.handle_list(),
         (hyper::Method::POST, "/v1/secrets/revoke-machine") => {

@@ -32,6 +32,26 @@ struct PutSecretBody {
     acl: Option<molten_vault_core::SecretAcl>,
 }
 
+/// Wire-compatible JSON request body for `POST /v1/secrets/fetch` and Iroh ALPN
+/// `/onix/secrets/1`.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VaultFetchRequest {
+    pub id: String,
+    pub unit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capability_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured_uki_blake3: Option<String>,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FetchSecretBody {
@@ -39,6 +59,7 @@ struct FetchSecretBody {
     unit: String,
     machine: Option<String>,
     capability_token: Option<String>,
+    measured_uki_blake3: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -61,6 +82,7 @@ struct RestoreMachineBody {
 pub struct VaultAuthorityService {
     store: std::sync::Arc<crate::store::VaultStore>,
     default_actor: String,
+    uki_policy: std::sync::Arc<molten_vault_core::ApprovedUkiPolicy>,
 }
 
 impl VaultAuthorityService {
@@ -71,7 +93,21 @@ impl VaultAuthorityService {
         Self {
             store,
             default_actor: String::from("aspen-vault-operator"),
+            uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(false)),
         }
+    }
+
+    /// Attach a validated measured-UKI attestation policy to this authority service.
+    #[must_use]
+    pub fn with_uki_policy(mut self, uki_policy: molten_vault_core::ApprovedUkiPolicy) -> Self {
+        self.uki_policy = std::sync::Arc::new(uki_policy);
+        self
+    }
+
+    /// Borrow the active measured-UKI attestation policy.
+    #[must_use]
+    pub fn uki_policy(&self) -> &molten_vault_core::ApprovedUkiPolicy {
+        &self.uki_policy
     }
 
     /// Borrow the underlying durable store.
@@ -152,6 +188,19 @@ impl VaultAuthorityService {
     /// Handle `POST /v1/secrets/fetch` (HTTP) and direct-LAN Iroh ALPN `/onix/secrets/1`.
     #[must_use]
     pub fn handle_fetch(&self, body: &[u8], verified_machine: Option<&str>, now_ms: u64) -> crate::VaultResponse {
+        self.handle_fetch_with_uki(body, verified_machine, None, now_ms)
+    }
+
+    /// Handle `POST /v1/secrets/fetch` with an optional transport-level `X-Aspen-Measured-Uki`
+    /// header digest alongside any `measured_uki_blake3` field in the JSON request body.
+    #[must_use]
+    pub fn handle_fetch_with_uki(
+        &self,
+        body: &[u8],
+        verified_machine: Option<&str>,
+        header_measured_uki: Option<&str>,
+        now_ms: u64,
+    ) -> crate::VaultResponse {
         let parsed: FetchSecretBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
@@ -188,6 +237,34 @@ impl VaultAuthorityService {
                 return crate::VaultResponse::error(400, "secret_validation", "field `machine` is required");
             }
         };
+
+        let effective_uki = match reconcile_measured_uki(header_measured_uki, parsed.measured_uki_blake3.as_deref()) {
+            Ok(measured) => measured,
+            Err(()) => {
+                let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
+                    machine: String::from(effective_machine),
+                };
+                self.store.record_uki_attestation_denial(
+                    Some(id),
+                    effective_machine,
+                    Some(parsed.unit.as_str()),
+                    denial.reason_code(),
+                    now_ms,
+                );
+                return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
+            }
+        };
+
+        if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
+            self.store.record_uki_attestation_denial(
+                Some(id),
+                effective_machine,
+                Some(parsed.unit.as_str()),
+                denial.reason_code(),
+                now_ms,
+            );
+            return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
+        }
 
         match self.store.authorize_and_open(
             &id,
@@ -314,6 +391,8 @@ impl VaultAuthorityService {
                 "revoked_machine_count": summary.revoked_machine_count,
                 "audit_count": summary.audit_count,
                 "rv": summary.rv,
+                "uki_attestation_required": self.uki_policy.require_uki_attestation,
+                "uki_policy_machine_count": self.uki_policy.machines.len(),
             })),
             Err(err) => crate::VaultResponse::error(500, "secret_store", err),
         }
@@ -406,6 +485,26 @@ impl VaultAuthorityService {
                 "one of `plaintext_b64` or `envelope` is required",
             )),
         }
+    }
+}
+
+fn reconcile_measured_uki<'a>(
+    header_uki: Option<&'a str>,
+    body_uki: Option<&'a str>,
+) -> core::result::Result<Option<&'a str>, ()> {
+    let hdr = header_uki.map(str::trim).filter(|s| !s.is_empty());
+    let body = body_uki.map(str::trim).filter(|s| !s.is_empty());
+    match (hdr, body) {
+        (Some(h), Some(b)) => {
+            if h == b {
+                Ok(Some(h))
+            } else {
+                Err(())
+            }
+        }
+        (Some(h), None) => Ok(Some(h)),
+        (None, Some(b)) => Ok(Some(b)),
+        (None, None) => Ok(None),
     }
 }
 

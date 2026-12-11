@@ -35,7 +35,9 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
         super::spec::VaultSubcommand::Serve {
             listen,
             kek_file,
+            kek_shares,
             state_dir,
+            uki_policy,
             iroh_key_file,
             peer_map,
             iroh_listen,
@@ -43,13 +45,21 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
             serve(ServeArgs {
                 listen,
                 kek_file,
+                kek_shares,
                 state_dir,
+                uki_policy,
                 iroh_key_file,
                 peer_map,
                 iroh_listen,
             })
             .await
         }
+        super::spec::VaultSubcommand::SplitKek {
+            kek_file,
+            threshold,
+            shares,
+            out_dir,
+        } => split_kek(&kek_file, threshold, shares, &out_dir),
         super::spec::VaultSubcommand::Put {
             id,
             file,
@@ -84,8 +94,10 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
 
 struct ServeArgs {
     listen: std::net::SocketAddr,
-    kek_file: std::path::PathBuf,
+    kek_file: Option<std::path::PathBuf>,
+    kek_shares: Option<Vec<std::path::PathBuf>>,
     state_dir: std::path::PathBuf,
+    uki_policy: Option<std::path::PathBuf>,
     iroh_key_file: Option<std::path::PathBuf>,
     peer_map: Option<std::path::PathBuf>,
     iroh_listen: Option<std::net::SocketAddr>,
@@ -101,9 +113,37 @@ struct PutArgs {
     server: String,
 }
 
+fn split_kek(
+    kek_file: &std::path::Path,
+    threshold: u8,
+    shares: u8,
+    out_dir: &std::path::Path,
+) -> core::result::Result<(), String> {
+    let kek = crate::load_kek_file(kek_file)?;
+    let summary = crate::write_kek_shares_dir(&kek, threshold, shares, out_dir)?;
+    drop(kek);
+    println!("{}", serde_json::to_string_pretty(&summary).map_err(|err| err.to_string())?);
+    Ok(())
+}
+
 async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
-    let store = std::sync::Arc::new(crate::VaultStore::open(&args.state_dir, &args.kek_file)?);
-    let service = crate::VaultAuthorityService::new(store);
+    let store = match (args.kek_file.as_deref(), args.kek_shares.as_deref()) {
+        (Some(kek_path), None) => std::sync::Arc::new(crate::VaultStore::open(&args.state_dir, kek_path)?),
+        (None, Some(share_paths)) => {
+            std::sync::Arc::new(crate::VaultStore::open_with_kek_shares(&args.state_dir, share_paths)?)
+        }
+        (Some(_), Some(_)) => {
+            return Err(String::from("--kek-file and --kek-shares are mutually exclusive"));
+        }
+        (None, None) => {
+            return Err(String::from("one of --kek-file or --kek-shares is required"));
+        }
+    };
+    let mut service = crate::VaultAuthorityService::new(store);
+    if let Some(policy_path) = args.uki_policy.as_deref() {
+        let policy = crate::load_uki_policy_file(policy_path)?;
+        service = service.with_uki_policy(policy);
+    }
     let http_server = crate::VaultHttpServer::bind(args.listen, service.clone()).await?;
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 

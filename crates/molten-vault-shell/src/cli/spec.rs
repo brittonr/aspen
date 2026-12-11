@@ -22,11 +22,27 @@ pub enum VaultSubcommand {
         #[arg(long)]
         listen: std::net::SocketAddr,
         /// Path to the 32-byte raw or 64-char lowercase hex Cluster KEK file (kept in memory only).
-        #[arg(long = "kek-file")]
-        kek_file: std::path::PathBuf,
+        #[arg(
+            long = "kek-file",
+            conflicts_with = "kek_shares",
+            required_unless_present = "kek_shares"
+        )]
+        kek_file: Option<std::path::PathBuf>,
+        /// Comma-separated paths to a `k`-of-`n` quorum of Shamir KEK share JSON files (unsealed
+        /// in memory with zero single-file KEK on disk).
+        #[arg(
+            long = "kek-shares",
+            value_delimiter = ',',
+            conflicts_with = "kek_file",
+            required_unless_present = "kek_file"
+        )]
+        kek_shares: Option<Vec<std::path::PathBuf>>,
         /// Durable directory storing encrypted envelopes, ACLs, revocations, and audit log.
         #[arg(long = "state-dir")]
         state_dir: std::path::PathBuf,
+        /// Optional JSON file enforcing approved measured UKI BLAKE3 boot hashes per machine.
+        #[arg(long = "uki-policy")]
+        uki_policy: Option<std::path::PathBuf>,
         /// Optional path to a 32-byte raw or 64-char hex Ed25519 Iroh secret key.
         #[arg(long = "iroh-key-file")]
         iroh_key_file: Option<std::path::PathBuf>,
@@ -36,6 +52,21 @@ pub enum VaultSubcommand {
         /// Optional explicit UDP bind address for the Iroh `/onix/secrets/1` endpoint.
         #[arg(long = "iroh-listen")]
         iroh_listen: Option<std::net::SocketAddr>,
+    },
+    /// Split a 32-byte Cluster KEK into `k`-of-`n` Shamir GF(256) `0600` JSON share files.
+    SplitKek {
+        /// Path to the 32-byte raw or 64-char lowercase hex Cluster KEK file to split.
+        #[arg(long = "kek-file")]
+        kek_file: std::path::PathBuf,
+        /// Quorum threshold `k` (`2 <= k <= shares`).
+        #[arg(long = "threshold")]
+        threshold: u8,
+        /// Total number of shares `n` (`threshold <= n <= 255`).
+        #[arg(long = "shares")]
+        shares: u8,
+        /// Output directory where `share-1.json`..`share-<n>.json` (`0600`) will be written.
+        #[arg(long = "out-dir")]
+        out_dir: std::path::PathBuf,
     },
     /// Create a secret (or update/rotate with explicit ACL) from a file or `/dev/stdin`.
     Put {

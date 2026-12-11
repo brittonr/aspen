@@ -15,6 +15,7 @@ pub enum SecretAuditAction {
     Fetch,
     RevokeMachine,
     RestoreMachine,
+    UkiAttestationDenied,
 }
 
 /// Decision outcome recorded on every audit event.

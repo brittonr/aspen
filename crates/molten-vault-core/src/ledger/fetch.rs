@@ -131,6 +131,30 @@ impl super::SecretCatalog {
         });
     }
 
+    /// Record an explicit measured-UKI boot-hash attestation denial in the audit log.
+    pub fn record_uki_attestation_denial(
+        &mut self,
+        id: Option<crate::identity::SecretId>,
+        machine: &str,
+        unit: Option<&str>,
+        reason: &str,
+        now_ms: u64,
+    ) {
+        self.push_audit(crate::journal::SecretAuditEvent {
+            seq: 0,
+            timestamp_ms: now_ms,
+            action: crate::journal::SecretAuditAction::UkiAttestationDenied,
+            outcome: crate::journal::SecretAuditOutcome::Denied {
+                reason: alloc::string::String::from(reason),
+            },
+            secret_id: id,
+            version: None,
+            machine: Some(alloc::string::String::from(machine)),
+            unit: unit.map(alloc::string::String::from),
+            actor: None,
+        });
+    }
+
     fn verify_optional_capability(
         &mut self,
         input: &super::FetchAuthorizationInput<'_>,

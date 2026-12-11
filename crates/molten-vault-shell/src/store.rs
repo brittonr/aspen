@@ -40,6 +40,20 @@ impl VaultStore {
         Self::open_with_kek(state_dir, kek)
     }
 
+    /// Open or initialize a durable vault store in `state_dir`, reconstructing the Cluster KEK
+    /// strictly in memory from a `k`-of-`n` quorum of Shamir share files.
+    ///
+    /// # Errors
+    /// Returns a diagnostic if share loading, quorum/commitment verification, or existing catalog
+    /// validation fails.
+    pub fn open_with_kek_shares(
+        state_dir: &std::path::Path,
+        share_paths: &[std::path::PathBuf],
+    ) -> core::result::Result<Self, String> {
+        let kek = crate::persist::load_kek_from_shares(share_paths)?;
+        Self::open_with_kek(state_dir, kek)
+    }
+
     /// Open or initialize a durable vault store in `state_dir` with an explicit in-memory KEK.
     ///
     /// # Errors
@@ -207,6 +221,25 @@ impl VaultStore {
     ) {
         if let Ok(mut guard) = self.state.lock() {
             guard.catalog.record_external_fetch_denial(id, machine, unit, reason, now_ms);
+            let next_seq = guard.stage_seq.saturating_add(1);
+            if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
+                guard.stage_seq = next_seq;
+            }
+        }
+    }
+
+    /// Record an explicit measured-UKI attestation denial (`UkiAttestationDenied`) in the audit
+    /// log and persist atomically.
+    pub fn record_uki_attestation_denial(
+        &self,
+        id: Option<molten_vault_core::SecretId>,
+        machine: &str,
+        unit: Option<&str>,
+        reason: &str,
+        now_ms: u64,
+    ) {
+        if let Ok(mut guard) = self.state.lock() {
+            guard.catalog.record_uki_attestation_denial(id, machine, unit, reason, now_ms);
             let next_seq = guard.stage_seq.saturating_add(1);
             if crate::persist::persist_catalog_atomic(&self.file_path, &guard.catalog, next_seq).is_ok() {
                 guard.stage_seq = next_seq;

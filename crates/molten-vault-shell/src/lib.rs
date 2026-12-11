@@ -23,17 +23,24 @@ mod tests;
 
 pub use client::VaultClientReply;
 pub use client::VaultHttpClient;
+pub use http::MEASURED_UKI_HEADER;
 pub use http::VaultHttpServer;
 pub use iroh::ALPN_ONIX_SECRETS_V1;
 pub use iroh::VaultIrohClient;
 pub use iroh::VaultIrohServer;
 pub use iroh::load_iroh_secret_key;
+pub use persist::SplitKekSummary;
 pub use persist::VAULT_CATALOG_FILENAME;
 pub use persist::VAULT_CATALOG_SCHEMA;
 pub use persist::generate_envelope_entropy;
 pub use persist::load_kek_file;
+pub use persist::load_kek_from_shares;
+pub use persist::load_kek_share_file;
+pub use persist::load_uki_policy_file;
 pub use persist::read_bounded_regular_file;
+pub use persist::write_kek_shares_dir;
 pub use service::VaultAuthorityService;
+pub use service::VaultFetchRequest;
 pub use store::VaultHealthSummary;
 pub use store::VaultStore;
 

@@ -12,6 +12,24 @@ pub const VAULT_CATALOG_FILENAME: &str = "vault-catalog.json";
 /// Maximum serialized byte size of `vault-catalog.json` / replicated snapshot (16 MiB).
 pub const MAX_VAULT_CATALOG_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_KEK_FILE_BYTES: u64 = 128;
+const MAX_KEK_SHARE_FILE_BYTES: u64 = 4_096;
+const MAX_UKI_POLICY_BYTES: u64 = 1_048_576;
+
+/// Non-secret summary emitted after splitting a Cluster KEK into Shamir share files.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplitKekSummary {
+    pub schema: String,
+    pub threshold_k: u8,
+    pub total_n: u8,
+    pub commitment_blake3: String,
+    pub share_files: Vec<String>,
+}
 
 #[derive(Clone)]
 #[derive(Debug)]
@@ -93,6 +111,150 @@ pub fn load_kek_file(path: &std::path::Path) -> core::result::Result<molten_vaul
         .map_err(|err| format!("invalid vault KEK file {}: {err}", path.display()));
     zeroize::Zeroize::zeroize(&mut raw);
     kek
+}
+
+/// Load and validate one JSON Shamir [`molten_vault_core::KekShare`] file from disk (refusing
+/// symlinks and unknown fields).
+///
+/// # Errors
+/// Returns a diagnostic if reading, parsing, or validating the share fails.
+pub fn load_kek_share_file(path: &std::path::Path) -> core::result::Result<molten_vault_core::KekShare, String> {
+    let mut raw = read_bounded_regular_file(path, MAX_KEK_SHARE_FILE_BYTES)
+        .map_err(|err| format!("cannot read vault KEK share file: {err}"))?;
+    let parsed: core::result::Result<molten_vault_core::KekShare, String> =
+        serde_json::from_slice(&raw).map_err(|err| format!("invalid vault KEK share JSON {}: {err}", path.display()));
+    zeroize::Zeroize::zeroize(&mut raw);
+    let share = parsed?;
+    share.validate().map_err(|err| format!("invalid vault KEK share {}: {err}", path.display()))?;
+    Ok(share)
+}
+
+/// Load a `k`-of-`n` quorum of Shamir KEK share files and reconstruct the Cluster KEK strictly in
+/// memory with cryptographic BLAKE3 commitment verification.
+///
+/// # Errors
+/// Returns a diagnostic if any share file fails to load, quorum is unmet, indices duplicate, or
+/// the BLAKE3 commitment check fails.
+pub fn load_kek_from_shares(
+    paths: &[std::path::PathBuf],
+) -> core::result::Result<molten_vault_core::ClusterKek, String> {
+    if paths.is_empty() {
+        return Err(String::from("at least two KEK share files are required for threshold unseal"));
+    }
+    let mut shares = Vec::with_capacity(paths.len());
+    for path in paths {
+        shares.push(load_kek_share_file(path)?);
+    }
+    let result =
+        molten_vault_core::combine_cluster_kek(&shares).map_err(|err| format!("threshold KEK unseal failed: {err}"));
+    drop(shares);
+    result
+}
+
+/// Split `kek` into `total_n` Shamir GF(256) shares with threshold `threshold_k` using fresh OS
+/// CSPRNG entropy and write `share-1.json`..`share-<n>.json` with `0600` permissions inside
+/// `out_dir`.
+///
+/// Refuses to overwrite existing share files and zeroizes all temporary entropy and serialized
+/// share buffers immediately after writing.
+///
+/// # Errors
+/// Returns a diagnostic if threshold parameters, OS randomness, directory checks, or file writes
+/// fail.
+pub fn write_kek_shares_dir(
+    kek: &molten_vault_core::ClusterKek,
+    threshold_k: u8,
+    total_n: u8,
+    out_dir: &std::path::Path,
+) -> core::result::Result<SplitKekSummary, String> {
+    if threshold_k < molten_vault_core::MIN_THRESHOLD_K || total_n < threshold_k {
+        return Err(format!(
+            "invalid threshold parameters: require 2 <= threshold ({threshold_k}) <= shares ({total_n})"
+        ));
+    }
+    if let Ok(meta) = std::fs::symlink_metadata(out_dir) {
+        if meta.file_type().is_symlink() {
+            return Err(format!("output directory {} must not be a symlink", out_dir.display()));
+        }
+        if !meta.file_type().is_dir() {
+            return Err(format!("output path {} must be a directory", out_dir.display()));
+        }
+    }
+    let entropy_len_u64 = molten_vault_core::required_split_entropy_bytes(threshold_k)
+        .map_err(|err| format!("invalid threshold: {err}"))?;
+    let entropy_len =
+        usize::try_from(entropy_len_u64).map_err(|_| String::from("entropy length exceeds platform address space"))?;
+    let mut entropy = zeroize::Zeroizing::new(vec![0_u8; entropy_len]);
+    getrandom::fill(&mut entropy).map_err(|_| String::from("failed to generate CSPRNG entropy for KEK split"))?;
+
+    let shares = molten_vault_core::split_kek(kek.as_bytes(), threshold_k, total_n, &entropy)
+        .map_err(|err| format!("failed to split KEK: {err}"))?;
+    drop(entropy);
+
+    std::fs::create_dir_all(out_dir)
+        .map_err(|err| format!("cannot create share output dir {}: {err}", out_dir.display()))?;
+
+    let commitment_hex = shares
+        .first()
+        .map(molten_vault_core::KekShare::commitment_hex)
+        .ok_or_else(|| String::from("split_kek produced zero shares"))?;
+
+    let mut share_files = Vec::with_capacity(shares.len());
+    for share in &shares {
+        let path = out_dir.join(format!("share-{}.json", share.index));
+        let mut encoded =
+            serde_json::to_vec_pretty(share).map_err(|err| format!("cannot serialize share-{}: {err}", share.index))?;
+        encoded.push(b'\n');
+
+        let write_res = write_owner_only_new_file(&path, &encoded);
+        zeroize::Zeroize::zeroize(&mut encoded);
+        write_res?;
+        share_files.push(path.display().to_string());
+    }
+    drop(shares);
+
+    Ok(SplitKekSummary {
+        schema: String::from(molten_vault_core::KEK_SHARE_SCHEMA),
+        threshold_k,
+        total_n,
+        commitment_blake3: commitment_hex,
+        share_files,
+    })
+}
+
+fn write_owner_only_new_file(path: &std::path::Path, bytes: &[u8]) -> core::result::Result<(), String> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path).map_err(|err| format!("cannot create share file {}: {err}", path.display()))?;
+    if let Err(err) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+        drop(file);
+        let _removed = std::fs::remove_file(path);
+        return Err(format!("cannot write share file {}: {err}", path.display()));
+    }
+    Ok(())
+}
+
+/// Load and validate a JSON [`molten_vault_core::ApprovedUkiPolicy`] file from disk (refusing
+/// symlinks and unknown fields).
+///
+/// # Errors
+/// Returns a diagnostic if reading, JSON decoding, or policy validation fails.
+pub fn load_uki_policy_file(
+    path: &std::path::Path,
+) -> core::result::Result<molten_vault_core::ApprovedUkiPolicy, String> {
+    let raw = read_bounded_regular_file(path, MAX_UKI_POLICY_BYTES)
+        .map_err(|err| format!("cannot read UKI attestation policy file: {err}"))?;
+    let policy: molten_vault_core::ApprovedUkiPolicy = serde_json::from_slice(&raw)
+        .map_err(|err| format!("UKI attestation policy {} is invalid JSON: {err}", path.display()))?;
+    policy
+        .validate()
+        .map_err(|err| format!("UKI attestation policy {} failed validation: {err}", path.display()))?;
+    Ok(policy)
 }
 
 pub(crate) fn load_catalog_if_present(

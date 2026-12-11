@@ -34,14 +34,18 @@ mod tests {
             molten_vault_shell::cli::VaultSubcommand::Serve {
                 listen,
                 kek_file,
+                kek_shares,
                 state_dir,
+                uki_policy,
                 iroh_key_file,
                 peer_map,
                 iroh_listen,
             } => {
                 assert_eq!(listen, "127.0.0.1:8443".parse::<std::net::SocketAddr>().expect("addr"));
-                assert_eq!(kek_file, std::path::PathBuf::from("/run/keys/cluster.kek"));
+                assert_eq!(kek_file, Some(std::path::PathBuf::from("/run/keys/cluster.kek")));
+                assert!(kek_shares.is_none());
                 assert_eq!(state_dir, std::path::PathBuf::from("/var/lib/aspen-vault"));
+                assert!(uki_policy.is_none());
                 assert!(iroh_key_file.is_none());
                 assert!(peer_map.is_none());
                 assert!(iroh_listen.is_none());
@@ -221,5 +225,86 @@ mod tests {
 
         let unknown = parse_args(["aspen-vault", "bogus"]);
         assert!(unknown.is_err());
+
+        // --kek-file and --kek-shares are mutually exclusive.
+        let both_kek = parse_args([
+            "aspen-vault",
+            "serve",
+            "--listen",
+            "127.0.0.1:8443",
+            "--kek-file",
+            "/run/keys/cluster.kek",
+            "--kek-shares",
+            "/run/keys/share-1.json,/run/keys/share-2.json",
+            "--state-dir",
+            "/var/lib/aspen-vault",
+        ]);
+        assert!(both_kek.is_err());
+    }
+
+    #[test]
+    fn parses_split_kek_and_serve_threshold_uki_flags() {
+        let split = parse_args([
+            "aspen-vault",
+            "split-kek",
+            "--kek-file",
+            "/run/keys/cluster.kek",
+            "--threshold",
+            "2",
+            "--shares",
+            "3",
+            "--out-dir",
+            "/run/keys/shares",
+        ])
+        .expect("parse split-kek args");
+
+        match split.command {
+            molten_vault_shell::cli::VaultSubcommand::SplitKek {
+                kek_file,
+                threshold,
+                shares,
+                out_dir,
+            } => {
+                assert_eq!(kek_file, std::path::PathBuf::from("/run/keys/cluster.kek"));
+                assert_eq!(threshold, 2);
+                assert_eq!(shares, 3);
+                assert_eq!(out_dir, std::path::PathBuf::from("/run/keys/shares"));
+            }
+            other => panic!("unexpected subcommand: {other:?}"),
+        }
+
+        let serve_threshold = parse_args([
+            "aspen-vault",
+            "serve",
+            "--listen",
+            "127.0.0.1:8443",
+            "--kek-shares",
+            "/run/keys/share-1.json,/run/keys/share-3.json",
+            "--state-dir",
+            "/var/lib/aspen-vault",
+            "--uki-policy",
+            "/etc/aspen-vault/uki-policy.json",
+        ])
+        .expect("parse serve with --kek-shares and --uki-policy");
+
+        match serve_threshold.command {
+            molten_vault_shell::cli::VaultSubcommand::Serve {
+                kek_file,
+                kek_shares,
+                uki_policy,
+                ..
+            } => {
+                assert!(kek_file.is_none());
+                assert_eq!(
+                    kek_shares,
+                    Some(vec![
+                        std::path::PathBuf::from("/run/keys/share-1.json"),
+                        std::path::PathBuf::from("/run/keys/share-3.json"),
+                    ])
+                );
+                assert_eq!(uki_policy, Some(std::path::PathBuf::from("/etc/aspen-vault/uki-policy.json")));
+            }
+            other => panic!("unexpected subcommand: {other:?}"),
+        }
     }
 }
