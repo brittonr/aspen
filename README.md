@@ -63,7 +63,7 @@ Inspect `manifest.preserves`, `status.preserves`, the upgrade/rollback/recovery 
 rm -rf -- "${ASPEN_DEMO_DIR:?Set by the demo above}"
 ```
 
-**Scope of this example:** lifecycle callbacks, bounded restart, checkpoint, upgrade/rollback, and canonical evidence. The `sandboxed-component` fixture invokes an import-free Wasmtime core-module probe; it is not the installed Component Model deployment path. It does not qualify production isolation or durability. The [fixture implementation](src/cli/runtime/system_extension/ops.rs) owns its commands and canonical outputs.
+**Scope of this example:** lifecycle callbacks, bounded restart, checkpoint, upgrade/rollback, and canonical evidence. The `sandboxed-component` fixture invokes an import-free Wasmtime core-module probe; it is not the installed Component Model deployment path. It does not qualify production isolation or durability. The [fixture implementation](crates/molten-cli/src/cli/runtime/system_extension/ops.rs) owns its commands and canonical outputs.
 
 **Not covered yet, with owning issues:**
 

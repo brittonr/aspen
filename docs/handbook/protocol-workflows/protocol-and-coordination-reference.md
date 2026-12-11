@@ -95,5 +95,5 @@ The distinction explains why the README phrase “replay the prior receipt” sh
 - [Protocol operation wire fields](../../../crates/molten-protocol-session-core/src/conversation/steps/records.rs)
 - [Coordination types](../../../crates/molten-coordination-core/src/committed.rs)
 - [Coordination receipt and runtime](../../../crates/molten-coordination-core/src/voucher/mod.rs)
-- [CLI output ownership](../../../src/cli/workflow/coordination/ops.rs)
+- [CLI output ownership](../../../crates/molten-cli/src/cli/workflow/coordination/ops.rs)
 - [Membership helpers](../../../src/raft_membership_core/mod.rs)

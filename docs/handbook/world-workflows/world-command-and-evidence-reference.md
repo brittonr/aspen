@@ -6,7 +6,7 @@ Use this page to route a request or artifact to its owner without confusing orch
 
 ## Standalone workflow surface
 
-The [world declaration](../../../src/cli/runtime/world.rs), exposed through [main aliases](../../../src/main.rs) and [top-level registration](../../../src/main/root/command.rs), determines the following spellings. Entries are command names and argument references, not executable recipes.
+The [world declaration](../../../crates/molten-cli/src/cli/runtime/world.rs), exposed through [main aliases](../../../src/main.rs) and [top-level registration](../../../crates/molten-cli/src/main/root/command.rs), determines the following spellings. Entries are command names and argument references, not executable recipes.
 
 | Surface | Input and output flags | Standalone meaning |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ A handler registry rejects duplicate kinds and crossed component owners. A match
 
 ## Request field dictionary
 
-The JSON shape comes from [document.rs](../../../src/cli/runtime/world/document.rs), whose nested structures also reject unknown fields.
+The JSON shape comes from [document.rs](../../../crates/molten-cli/src/cli/runtime/world/document.rs), whose nested structures also reject unknown fields.
 
 | Field group | Real fields | Review use |
 | --- | --- | --- |
@@ -65,20 +65,20 @@ Canonical Preserves plus the relevant BLAKE3 identity construction define artifa
 
 ## Component command routing
 
-[World Commit](../../../src/cli/runtime/worldcommit.rs) provides `inspect`, `validate`, `explain`, and `plan-restore` over an explicit positional commit and `--state-root`. [World Snapshot](../../../src/cli/runtime/worldsnapshot.rs) consumes descriptor files; compatibility compares the source against the destination descriptor's cohort. Its standalone restore denies without a runtime adapter.
+[World Commit](../../../crates/molten-cli/src/cli/runtime/worldcommit.rs) provides `inspect`, `validate`, `explain`, and `plan-restore` over an explicit positional commit and `--state-root`. [World Snapshot](../../../crates/molten-cli/src/cli/runtime/worldsnapshot.rs) consumes descriptor files; compatibility compares the source against the destination descriptor's cohort. Its standalone restore denies without a runtime adapter.
 
-[World Promotion](../../../src/cli/runtime/worldpromotion.rs) has a separate JSON request format. Its `plan` does not accept the workflow graph. `outbox-inspect` reads reservations; `reconcile` reports unresolved counts without automatic retry. [World Merge](../../../src/cli/runtime/worldmerge/ops.rs), included by [worldmerge.rs](../../../src/cli/runtime/worldmerge.rs), compares explicit base/left/right commits and keeps standalone publication disabled.
+[World Promotion](../../../crates/molten-cli/src/cli/runtime/worldpromotion.rs) has a separate JSON request format. Its `plan` does not accept the workflow graph. `outbox-inspect` reads reservations; `reconcile` reports unresolved counts without automatic retry. [World Merge](../../../crates/molten-cli/src/cli/runtime/worldmerge/ops.rs), included by [worldmerge.rs](../../../crates/molten-cli/src/cli/runtime/worldmerge.rs), compares explicit base/left/right commits and keeps standalone publication disabled.
 
 ## Worked lookup: a misleading successful preview
 
-A reviewer receives the logical fixture's `plan.preserves` and a summary mentioning promote. Route that artifact to the operator planner first. The [fixture test](../../../src/cli/runtime/world/tests.rs) creates its expected artifacts through `plan_world_operator_request`, not through a promotion store or effect adapter. Therefore the next requested evidence is the actual component promotion and persistence evidence, not an external completion claim. If no live embedding exists, the review stops at preview availability. A receipt's existence cannot fill that gap.
+A reviewer receives the logical fixture's `plan.preserves` and a summary mentioning promote. Route that artifact to the operator planner first. The [fixture test](../../../crates/molten-cli/src/cli/runtime/world/tests.rs) creates its expected artifacts through `plan_world_operator_request`, not through a promotion store or effect adapter. Therefore the next requested evidence is the actual component promotion and persistence evidence, not an external completion claim. If no live embedding exists, the review stops at preview availability. A receipt's existence cannot fill that gap.
 
 ## Sources
 
 - [Handbook](../README.md)
 - [World workflow contract](../../world-operator-workflows.md)
 - [Preview-first composition companion](../../technical/world-effects/preview-first-operator-composition.md)
-- [Workflow CLI declarations](../../../src/cli/runtime/world.rs)
-- [Workflow document definitions](../../../src/cli/runtime/world/document.rs)
+- [Workflow CLI declarations](../../../crates/molten-cli/src/cli/runtime/world.rs)
+- [Workflow document definitions](../../../crates/molten-cli/src/cli/runtime/world/document.rs)
 - [Workflow service](../../../src/world_operator/service.rs)
 - [Logical request fixture](../../../tests/fixtures/world-operator/logical/request.json)

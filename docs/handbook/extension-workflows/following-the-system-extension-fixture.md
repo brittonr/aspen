@@ -8,7 +8,7 @@ This walkthrough follows the checked-in `run_executable` from manifest inputs to
 
 ## 1. Choose the actual execution path
 
-The CLI is reached through the `system_extension_port` alias in `src/main.rs`, the root `SystemExtension` variant, and `src/cli/runtime/system_extension/mod.rs`. The fixture implementation is split into two included source files; the small `fixture.rs` wrapper is not the implementation itself.
+The CLI is reached through the `system_extension_port` alias in `src/main.rs`, the root `SystemExtension` variant, and `crates/molten-cli/src/cli/runtime/system_extension/mod.rs`. The fixture implementation is split into two included source files; the small `fixture.rs` wrapper is not the implementation itself.
 
 Choose `sandboxed-component` or `in-process-native`. Although the CLI value enum also contains `native-process`, the deterministic fixture explicitly rejects it. The separate-process integration test is a different path, not another mode of this tutorial.
 
@@ -38,7 +38,7 @@ Next the host checkpoints and uses the resulting checkpoint reference for upgrad
 
 Use a fresh output directory: `write_artifacts` creates directories and writes files, but does not promise exclusive creation or protect earlier evidence from overwriting. Set `EXTENSION_FIXTURE_OUT` to a new location before running this guarded recipe.
 
-Command provenance: [Cargo default binary](../../../Cargo.toml), [main alias](../../../src/main.rs), [root command](../../../src/main/root/command.rs), [profile and option declarations](../../../src/cli/runtime/system_extension/command.rs), and [artifact/readback operations](../../../src/cli/runtime/system_extension/ops.rs). Source-checked; not executed here.
+Command provenance: [Cargo default binary](../../../Cargo.toml), [main alias](../../../src/main.rs), [root command](../../../crates/molten-cli/src/main/root/command.rs), [profile and option declarations](../../../crates/molten-cli/src/cli/runtime/system_extension/command.rs), and [artifact/readback operations](../../../crates/molten-cli/src/cli/runtime/system_extension/ops.rs). Source-checked; not executed here.
 
 ```sh
 : "${EXTENSION_FIXTURE_OUT:?Set a fresh output directory}"
@@ -67,5 +67,5 @@ Do not infer completion from a partially populated directory: artifact writes ar
 - [Generation-fenced lifecycle](../../technical/extensions/generation-fenced-lifecycle.md)
 - [Fixture execution and executor](../../../src/system_extension/fixture/runner.rs)
 - [Fixture manifests and recovery checks](../../../src/system_extension/fixture/manifests.rs)
-- [CLI artifact writing and status parsing](../../../src/cli/runtime/system_extension/ops.rs)
+- [CLI artifact writing and status parsing](../../../crates/molten-cli/src/cli/runtime/system_extension/ops.rs)
 - [Wasm component runtime](../../wasm-component-runtime.md)

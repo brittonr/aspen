@@ -1,3 +1,4 @@
+#[path = "../../../../../../src/cli/runtime/repro/bundle.rs"]
 mod bundle;
 mod command;
 mod io;

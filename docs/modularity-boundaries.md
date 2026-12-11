@@ -171,7 +171,7 @@ Each domain owns its own admission decision; there is no shared boolean planner.
 
 ## CLI imperative shell boundary
 
-The CLI shell owns Clap parsing, path reads, stdout/stderr, process exit, and output files. Command handlers call the domain entry points (`molten::chunk_store`, `molten::retention`, `molten::job_dag`, `molten::node_daemon`, and others) with parsed inputs.
+The CLI shell lives in the dedicated vertical shell workspace crate `crates/molten-cli/` (`molten-cli`), which owns Clap parsing, path reads, stdout/stderr, process exit, output files, the `molten` command binary (`crates/molten-cli/src/main.rs`), and the six CLI integration test suites (`cliharness`, `content_replication`, `outside_in`, `worldpromotioncli`, `worldpromotiondenials`, `worldsnapshot`). Command handlers call the domain entry points in `molten` (`molten::blocks`, `molten::custody`, `molten::workload`, `molten::daemon_core`, and others) with parsed inputs.
 
 ## Semantic module layout
 
@@ -346,6 +346,20 @@ Major `src/` subtrees cleaned in Wave 22:
 | `src/operator/` | 28 | 4 | -24 | Delegated `dogfood.rs` → `dogfood/mod.rs` and promoted 5 groups (keeping 2 pinned `parts/dogfood/` modules in place) |
 | `src/artifacts/`, `src/nixos/`, `src/chunk/`, `src/octet/` | 67 | 12 | -55 | Promoted `artifacts/mod.rs` (3 groups), `nixos/vm/validation.rs` (2 groups) via `vm/mod.rs`, `octet/gate/mod.rs` (2 groups), and `chunk/store/mod.rs` (12 native submodules) |
 | `src/evidence/`, `src/coordination/`, `src/fabric_membership/`, `src/fabric_transport/`, `src/fabric_crypto_identity/`, `src/cluster_harness/`, `src/testing/`, `src/system_extension/`, `src/world_promotion/` | 100 | 47 | -53 | Promoted test/group modules and converted unpinned `direct/mod.rs`, `adapter/mod.rs`, `transport/mod.rs`, `traceability/mod.rs`, and `evidence/chain/tests/mod.rs` |
+
+## Phase 2 vertical shell crate extraction #1: `crates/molten-cli` (Wave 23)
+
+Wave 23 extracted the first vertical shell crate, `crates/molten-cli/` (`molten-cli`), out of the root `molten` crate with zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/cli/{core,evidence,ops,runtime,test,workflow}/**` (266 unpinned files) | `crates/molten-cli/src/cli/**` | Moved into `molten-cli` (`crates/molten-cli/src/lib.rs`) |
+| `src/main/{mod.rs,root/**,tests/**}` (42 unpinned files) | `crates/molten-cli/src/main/**` | Moved into `molten-cli` (`entrypoint` + `#[cfg(test)] mod tests`) |
+| `[[bin]] name = "molten"` (`src/main.rs`) | `crates/molten-cli/src/main.rs` (`molten_cli::run_entrypoint()`) | `molten-cli` owns the sole `molten` binary (`Cargo.toml` sets `autobins = false`; `src/main.rs` remains as an uncompiled legacy path stub for external source-scope gates in `nix/checks/core.nix` and `src/octet/gate/core/scope.rs`) |
+| CLI integration tests (`cliharness`, `content_replication`, `outside_in`, `worldpromotioncli`, `worldpromotiondenials`, `worldsnapshot`) | `crates/molten-cli/Cargo.toml` (`[[test]] path = "../../tests/..."`) | Registered on `molten-cli` so `env!("CARGO_BIN_EXE_molten")` binds cleanly without moving files out of `tests/` (`nix/checks/core.nix` ast-grep paths stay intact) |
+| `src/cli/ops/dogfood/{archive,io}.rs`, `src/cli/runtime/repro/bundle.rs` (+ `bundle/unpack.rs`), `src/cli/ops/node/lifecycle/linuxobservation.rs`, `src/cli/ops/parts/traceability/{command,config,helpers,scan}.rs`, `src/main/tests/ops/helpers.rs` (10 files) | Mounted via `#[path]` from `crates/molten-cli/src/` | Preserved at original paths solely for external `nix/checks/core.nix`, `tools/ast-grep/`, and `src/testing/traceability.rs` path pins |
+
+Registration: `molten-cli` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `moltenPkg`, `buildCandidate`, `molten-kache`), and `license-policy.tsv`.
 
 ## Validation paths
 

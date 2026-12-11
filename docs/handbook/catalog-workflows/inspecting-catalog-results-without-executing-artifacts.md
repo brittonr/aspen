@@ -8,11 +8,11 @@ Inspect an existing local registry's discoverable metadata, resolve a subject us
 
 Set `CATALOG_REGISTRY` to that registry's real directory. Set `CATALOG_REF` only after obtaining a full reference from authorized evidence or a catalog result. The guards below reject unset values; they are not authority checks. Do not substitute illustrative hashes. If output may contain restricted metadata, use an appropriately controlled terminal and do not copy it into shared issue reports.
 
-The actual CLI prefix is `molten test catalog`, not a top-level `molten catalog`. [Main's alias](../../../src/main.rs) routes to the catalog shell; the [root command include](../../../src/main/root/command.rs) reaches the declaration containing `Top::Test` and `Test::Catalog`.
+The actual CLI prefix is `molten test catalog`, not a top-level `molten catalog`. [Main's alias](../../../src/main.rs) routes to the catalog shell; the [root command include](../../../crates/molten-cli/src/main/root/command.rs) reaches the declaration containing `Top::Test` and `Test::Catalog`.
 
 ## 1. Choose summary inspection before a view
 
-Start with listing when the question is “which artifact records are visible?” Do not request payloads simply to learn a reference. The following block is supported by the [root declaration](../../../src/main/root/command.rs), [catalog arguments](../../../src/cli/core/catalog/command.rs), and [list handler](../../../src/cli/core/catalog/ops.rs). Source-checked; not executed.
+Start with listing when the question is “which artifact records are visible?” Do not request payloads simply to learn a reference. The following block is supported by the [root declaration](../../../crates/molten-cli/src/main/root/command.rs), [catalog arguments](../../../crates/molten-cli/src/cli/core/catalog/command.rs), and [list handler](../../../crates/molten-cli/src/cli/core/catalog/ops.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog list --registry "${CATALOG_REGISTRY:?Set an authorized existing registry directory}"
@@ -24,7 +24,7 @@ Omitting `--ledger` intentionally limits this first recipe to registry discovery
 
 ## 2. Narrow using a meaningful question
 
-If the task is to inspect receipt artifacts that represent passing decisions, use the two corresponding filters. The block follows the [search arguments](../../../src/cli/core/catalog/command.rs), [search handler](../../../src/cli/core/catalog/ops.rs), and [filter semantics](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs). Source-checked; not executed.
+If the task is to inspect receipt artifacts that represent passing decisions, use the two corresponding filters. The block follows the [search arguments](../../../crates/molten-cli/src/cli/core/catalog/command.rs), [search handler](../../../crates/molten-cli/src/cli/core/catalog/ops.rs), and [filter semantics](../../../crates/molten-catalog-upgrades-core/src/inventory/scope.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog search \
@@ -38,7 +38,7 @@ For example, the [checked-in search fixture](../../../src/inventory/tests/discov
 
 ## 3. View a known registry artifact without requesting its payload
 
-Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../src/cli/core/catalog/command.rs), [view handler](../../../src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/inventory/walk/render.rs). Source-checked; not executed.
+Copy the full reference of the intended artifact, not the hash of its summary or the catalog receipt. The block follows the [view declaration](../../../crates/molten-cli/src/cli/core/catalog/command.rs), [view handler](../../../crates/molten-cli/src/cli/core/catalog/ops.rs), and [registry view branch](../../../src/inventory/walk/render.rs). Source-checked; not executed.
 
 ```sh
 molten test catalog view \
@@ -50,7 +50,7 @@ No `--payload` is requested. For a registry artifact, the view therefore uses a 
 
 ## 4. Decide whether to preserve evidence files
 
-By default, the shell prints receipt text along with item output. If review requires a receipt file, the declared `--receipt-out` option is available. Choose a fresh, approved output path and preserve the exact request context alongside it. The [output helper](../../../src/cli/core/catalog/io.rs) creates parent directories and uses a file write that can replace an existing file; the option is not collision protection.
+By default, the shell prints receipt text along with item output. If review requires a receipt file, the declared `--receipt-out` option is available. Choose a fresh, approved output path and preserve the exact request context alongside it. The [output helper](../../../crates/molten-cli/src/cli/core/catalog/io.rs) creates parent directories and uses a file write that can replace an existing file; the option is not collision protection.
 
 Do not treat redirected stdout as one canonical result object. The CLI emits individual items, receipt text or a receipt-written notice, and separate diagnostics. MCP calls have a distinct response envelope and optional `--out` file, but their `decision` must still be read rather than inferred from process success.
 
@@ -63,8 +63,8 @@ Stop if the full reference is uncertain, the root is unauthorized, visibility po
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Technical companion: evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
-- [Root CLI declarations](../../../src/main/root/command.rs)
-- [Catalog CLI declarations](../../../src/cli/core/catalog/command.rs)
-- [Catalog CLI handlers](../../../src/cli/core/catalog/ops.rs)
-- [Output and receipt file handling](../../../src/cli/core/catalog/io.rs)
+- [Root CLI declarations](../../../crates/molten-cli/src/main/root/command.rs)
+- [Catalog CLI declarations](../../../crates/molten-cli/src/cli/core/catalog/command.rs)
+- [Catalog CLI handlers](../../../crates/molten-cli/src/cli/core/catalog/ops.rs)
+- [Output and receipt file handling](../../../crates/molten-cli/src/cli/core/catalog/io.rs)
 - [Catalog search and view implementation](../../../src/inventory/walk/mod.rs)

@@ -24,7 +24,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Symptom: a scope artifact disagrees with the name-derived scope
 
-**Discriminating evidence.** The [scope constructor](../../../crates/molten-coordination-core/src/dedup.rs) hashes a scope profile with an empty retention list when resolving by name. The [scope CLI handler](../../../src/cli/workflow/delivery/ops.rs) can construct an artifact with supplied retention references. Those are different canonical values when the list differs. Explicit scope reference also wins over a supplied scope name.
+**Discriminating evidence.** The [scope constructor](../../../crates/molten-coordination-core/src/dedup.rs) hashes a scope profile with an empty retention list when resolving by name. The [scope CLI handler](../../../crates/molten-cli/src/cli/workflow/delivery/ops.rs) can construct an artifact with supplied retention references. Those are different canonical values when the list differs. Explicit scope reference also wins over a supplied scope name.
 
 **Safe next action.** Record which canonical scope was actually used and keep subsequent analysis on that binding. This is a source-review observation relevant to the README's diagnostic examples, not a reproduced failure. The examples' abbreviated references are not current evidence to execute unchanged.
 

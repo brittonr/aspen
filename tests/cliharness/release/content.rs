@@ -5,7 +5,7 @@ use crate::suite::support::*;
 /// library test `committed_cli_fixtures_are_the_generated_runs`): a process restart, a disk loss,
 /// and a replay, membership-probe, runbook and soak run of the `cli-harness-lan` fixture cohort.
 pub(super) fn evidence_fixtures() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/production-evidence")
+    manifest_dir().join("tests/fixtures/production-evidence")
 }
 
 /// The startup source binding every fixture member signed its readiness on.

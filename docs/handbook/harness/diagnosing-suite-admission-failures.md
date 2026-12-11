@@ -8,7 +8,7 @@ Start by preserving the original suite and any generated artifact. Do not broade
 
 The harness has at least three relevant outcomes: input rejected before a suite can execute, execution/report construction failed, or execution completed with a denied step. A valid denial trace can live inside a `harness-report-v1` whose top-level status is `pass`. Conversely, the path requested with `--report-out` can contain `harness-failure-v1` after a handled run failure.
 
-Inspect the artifact's record label, failure phase/kind if present, and command exit status. A filename ending in “report” does not determine its type. The [CLI implementation](../../../src/cli/test/harness.rs) maps initial read/parse errors to preflight; after suite parsing it classifies `InvalidHarness` as preflight and divergence as execute. That phase is useful localization, not proof that no earlier modeled work occurred on every error path.
+Inspect the artifact's record label, failure phase/kind if present, and command exit status. A filename ending in “report” does not determine its type. The [CLI implementation](../../../crates/molten-cli/src/cli/test/harness.rs) maps initial read/parse errors to preflight; after suite parsing it classifies `InvalidHarness` as preflight and divergence as execute. That phase is useful localization, not proof that no earlier modeled work occurred on every error path.
 
 ## Symptom: the text parses, but execution refuses missing evidence
 

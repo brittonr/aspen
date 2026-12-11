@@ -35,7 +35,7 @@ Worker decisions are `pass`, `deny`, and `non-replayable`; worker states are `re
 
 ## CLI lookup
 
-The spelling is source-checked against [root routing](../../../src/main/root/command.rs), [job subcommands](../../../src/cli/workflow/job/command.rs), and [worker](../../../src/cli/workflow/job/command/worker.rs)/[ref](../../../src/cli/workflow/job/command/refs.rs) arguments. No commands were executed.
+The spelling is source-checked against [root routing](../../../crates/molten-cli/src/main/root/command.rs), [job subcommands](../../../crates/molten-cli/src/cli/workflow/job/command.rs), and [worker](../../../crates/molten-cli/src/cli/workflow/job/command/worker.rs)/[ref](../../../crates/molten-cli/src/cli/workflow/job/command/refs.rs) arguments. No commands were executed.
 
 | Under `molten test job` | Role | Evidence owner |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ introduce those operands nor become transferred capabilities. See [recorded exch
 
 ## On-disk output inventory
 
-The [worker writer](../../../src/cli/workflow/job/worker.rs) owns these names beneath its output directory:
+The [worker writer](../../../crates/molten-cli/src/cli/workflow/job/worker.rs) owns these names beneath its output directory:
 
 | Artifact | Meaning and availability |
 | --- | --- |
@@ -82,4 +82,4 @@ Consider an exchange with a passing execution receipt but `non-replayable` worke
 - [DAG fields](../../../crates/molten-job-dag-core/src/graph/mod.rs) and [bounds](../../../crates/molten-job-dag-core/src/limits.rs)
 - [Request and result types](../../../crates/molten-job-dag-core/src/delegation/mod.rs)
 - [Worker result construction](../../../crates/molten-job-dag-core/src/delegation/records.rs)
-- [Worker output filenames](../../../src/cli/workflow/job/worker.rs)
+- [Worker output filenames](../../../crates/molten-cli/src/cli/workflow/job/worker.rs)

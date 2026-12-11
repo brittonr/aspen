@@ -102,7 +102,7 @@ fn cli_ci_run_receipt_binds_nextest_metadata_and_junit_view() -> CliResult<()> {
 
 /// The row of `tests/evidence-matrix.ncl` whose command is `command` (one field per line).
 fn assert_evidence_matrix_row(command: &str, artifact_refs: &[String], receipt_ref: &str) {
-    let matrix = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/evidence-matrix.ncl"));
+    let matrix = include_str!("../../evidence-matrix.ncl");
     let lines: Vec<_> = matrix.lines().map(str::trim).collect();
     let marker = format!("command = \"{command}\",");
     let rows: Vec<_> = lines.iter().enumerate().filter(|(_, line)| **line == marker).map(|(index, _)| index).collect();

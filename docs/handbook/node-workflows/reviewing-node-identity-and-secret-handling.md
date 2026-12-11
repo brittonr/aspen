@@ -55,7 +55,7 @@ Record the entry point, source class, platform permission result, public endpoin
 - [Node-state authority contract](../../node-state-filesystem-authority.md)
 - [Capability-rooted state companion](../../technical/storage/capability-rooted-node-state.md)
 - [Daemon identity entry point](../../../src/node/daemon/lifecycle/bootstrapping.rs)
-- [CLI initialization declarations](../../../src/cli/ops/node/command/base.rs)
+- [CLI initialization declarations](../../../crates/molten-cli/src/cli/ops/node/command/base.rs)
 - [Pure source selection](../../../src/node/identity/types.rs)
 - [Shell resolution and rotation observation](../../../src/node/identity/lifecycle.rs)
 - [Permission and bounded-read helpers](../../../src/node/parts/identity/p004/body.rs)

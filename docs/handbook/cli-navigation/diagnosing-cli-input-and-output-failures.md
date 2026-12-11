@@ -8,17 +8,17 @@ This guide is source-checked; its failure cases are source-review cases and exis
 
 ## Symptom: an expected flag or subcommand is rejected
 
-**Discriminating evidence.** Compare the exact nesting with [root declarations](../../../src/main/root/command.rs), then resolve the alias through [main.rs](../../../src/main.rs). For example, the [world argument structs](../../../src/cli/runtime/world.rs) require `--out` for `world plan`, but `--plan-out` for single-operation variants. Fabric-time `show` takes a positional path, not a `--report` flag.
+**Discriminating evidence.** Compare the exact nesting with [root declarations](../../../crates/molten-cli/src/main/root/command.rs), then resolve the alias through [main.rs](../../../src/main.rs). For example, the [world argument structs](../../../crates/molten-cli/src/cli/runtime/world.rs) require `--out` for `world plan`, but `--plan-out` for single-operation variants. Fabric-time `show` takes a positional path, not a `--report` flag.
 
-**Safe next action.** Correct only the command shape, retaining the same evidence input. Check the parser's variant and the called handler together. The root [parser tests](../../../src/main/root/command/tests.rs) demonstrate acceptance and required arguments, but their made-up pathnames and repeated-character references are parsing fixtures, not runnable operational evidence.
+**Safe next action.** Correct only the command shape, retaining the same evidence input. Check the parser's variant and the called handler together. The root [parser tests](../../../crates/molten-cli/src/main/root/command/tests.rs) demonstrate acceptance and required arguments, but their made-up pathnames and repeated-character references are parsing fixtures, not runnable operational evidence.
 
 **Stop condition.** If the checkout lacks the variant, do not invent an alias or substitute a more powerful verb. Establish the intended source cohort before continuing.
 
 ## Symptom: configuration or request parsing fails
 
-**Discriminating evidence.** `runtime config` reads a file and calls `RuntimeStartupConfig::from_nickel_export_json` in the [root handler](../../../src/main/root.rs). Its input is exported JSON; the handler does not evaluate a raw `.ncl` source. World requests use [JSON deserialization](../../../src/cli/runtime/world/document.rs) with `deny_unknown_fields`, followed by typed-reference and closed-vocabulary conversion.
+**Discriminating evidence.** `runtime config` reads a file and calls `RuntimeStartupConfig::from_nickel_export_json` in the [root handler](../../../crates/molten-cli/src/main/root.rs). Its input is exported JSON; the handler does not evaluate a raw `.ncl` source. World requests use [JSON deserialization](../../../crates/molten-cli/src/cli/runtime/world/document.rs) with `deny_unknown_fields`, followed by typed-reference and closed-vocabulary conversion.
 
-**Safe next action.** Inspect the input's format and producer before changing fields. Distinguish unreadable file, malformed JSON, unknown field, invalid reference, and unsupported operation kind. The [world tests](../../../src/cli/runtime/world/tests.rs) separate an unknown `raw_command` field from a shape-valid but unsupported operation kind.
+**Safe next action.** Inspect the input's format and producer before changing fields. Distinguish unreadable file, malformed JSON, unknown field, invalid reference, and unsupported operation kind. The [world tests](../../../crates/molten-cli/src/cli/runtime/world/tests.rs) separate an unknown `raw_command` field from a shape-valid but unsupported operation kind.
 
 **Stop condition.** Do not replace references with syntactically valid filler, add arbitrary fields, or loosen admission. If the producer/consumer contract cannot be established, preserve the original bytes and stop.
 
@@ -32,7 +32,7 @@ This guide is source-checked; its failure cases are source-review cases and exis
 
 ## Symptom: output files exist although the command failed
 
-**Discriminating evidence.** [World output publication](../../../src/cli/runtime/world/output.rs) writes plan, optional receipt, and optional summary sequentially. The mutation handler publishes these before checking an apply request's required receipt destination. The denial writer can subsequently replace the receipt and return an error. [main.rs](../../../src/main.rs) prints returned errors and exits with status 1.
+**Discriminating evidence.** [World output publication](../../../crates/molten-cli/src/cli/runtime/world/output.rs) writes plan, optional receipt, and optional summary sequentially. The mutation handler publishes these before checking an apply request's required receipt destination. The denial writer can subsequently replace the receipt and return an error. [main.rs](../../../src/main.rs) prints returned errors and exits with status 1.
 
 **Safe next action.** Preserve the complete partial artifact set, input, and terminal diagnostics. Identify the last completed write from the handler order; do not declare the set atomic. Missing parent directories are also significant: this world writer does not create them. Select a new isolated destination for a corrected planning attempt rather than overwriting the evidence under investigation.
 
@@ -48,7 +48,7 @@ This guide is source-checked; its failure cases are source-review cases and exis
 
 ## Symptom: a time artifact cannot be shown
 
-**Discriminating evidence.** The [time reader](../../../src/cli/runtime/fabric_time/ops.rs) checks metadata size, reads UTF-8 text, parses Preserves, and decodes a run report. An individual event is the wrong record type; the [fixture tests](../../../src/fabric_time/tests/fixtures.rs) explicitly reject one as a report.
+**Discriminating evidence.** The [time reader](../../../crates/molten-cli/src/cli/runtime/fabric_time/ops.rs) checks metadata size, reads UTF-8 text, parses Preserves, and decodes a run report. An individual event is the wrong record type; the [fixture tests](../../../src/fabric_time/tests/fixtures.rs) explicitly reject one as a report.
 
 **Safe next action.** Locate the enclosing report and retain the event for its own consumer. Do not assume every `.preserves` file is text: world outputs write canonical bytes while the time fixture uses text rendering.
 
@@ -59,7 +59,7 @@ This guide is source-checked; its failure cases are source-review cases and exis
 - [Handbook](../README.md)
 - [Preview-first operator composition](../../technical/world-effects/preview-first-operator-composition.md)
 - [World workflow contract](../../world-operator-workflows.md)
-- [World argument handling](../../../src/cli/runtime/world.rs)
-- [World output publication](../../../src/cli/runtime/world/output.rs)
-- [Fabric-time readback](../../../src/cli/runtime/fabric_time/ops.rs)
+- [World argument handling](../../../crates/molten-cli/src/cli/runtime/world.rs)
+- [World output publication](../../../crates/molten-cli/src/cli/runtime/world/output.rs)
+- [Fabric-time readback](../../../crates/molten-cli/src/cli/runtime/fabric_time/ops.rs)
 - [Logical request fixture](../../../tests/fixtures/world-operator/logical/request.json)

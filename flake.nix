@@ -764,6 +764,7 @@
           "molten"
           "molten-capability-authority-core"
           "molten-catalog-upgrades-core"
+          "molten-cli"
           "molten-composition-core"
           "molten-coordination-core"
           "molten-core"
@@ -944,7 +945,7 @@
               runHook postInstall
             '';
           };
-        moltenPkg = ws.workspaceMembers."molten".build;
+        moltenPkg = ws.workspaceMembers."molten-cli".build;
         moltenNodeHostPkg = ws.workspaceMembers."molten-node-host".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -993,7 +994,7 @@
           inherit pkgs rustToolchain;
           source = startupBindingSource;
           gateCompiler = startupGateCompiler;
-          buildCandidate = src: (mkUnit2nixWorkspace { inherit src; }).workspaceMembers."molten".build;
+          buildCandidate = src: (mkUnit2nixWorkspace { inherit src; }).workspaceMembers."molten-cli".build;
           buildGate =
             source:
             import ./nix/startup-octet-cohort.nix {
@@ -1259,7 +1260,7 @@
           molten-node-host = moltenNodeHostPkg;
           molten-release-policy = releasePolicyPkg;
           doltlite-oracle = doltliteOracle;
-          molten-kache = kacheWs.workspaceMembers."molten".build;
+          molten-kache = kacheWs.workspaceMembers."molten-cli".build;
           molten-kache-rust = kacheWrappedRust;
           all = ws.allWorkspaceMembers;
         }

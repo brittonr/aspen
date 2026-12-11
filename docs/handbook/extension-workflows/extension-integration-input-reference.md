@@ -89,4 +89,4 @@ An integrator supplies a native outcome containing an effect request reference b
 - [Native protocol fixture and tests](../../../src/system_extension/native_host/tests/mod.rs)
 - [Independent native producer](../../../src/bin/molten-native-extension-fixture.rs)
 - [Component profile template](../../wasm-component-runtime/profile-template.ncl)
-- [CLI artifact inventory](../../../src/cli/runtime/system_extension/ops.rs)
+- [CLI artifact inventory](../../../crates/molten-cli/src/cli/runtime/system_extension/ops.rs)

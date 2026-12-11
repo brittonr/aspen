@@ -7,7 +7,7 @@ Use this checklist at the handoff between an operator requesting a mutation and 
 ## Establish the review packet
 
 - [ ] Does the packet name one immutable request, its exact reviewed preview identity, and the candidate or subject identities? Require actual artifacts, not screenshots of shortened references. Preserve the relationship between workflow and component plans.
-- [ ] Is the proposed mutation classified correctly? Workflow checkpoint, branch, run, promote, and import have mutation argument structures in the [CLI](../../../src/cli/runtime/world.rs). A multi-operation graph belongs to `world plan`; a single-operation command cannot silently discard other operations.
+- [ ] Is the proposed mutation classified correctly? Workflow checkpoint, branch, run, promote, and import have mutation argument structures in the [CLI](../../../crates/molten-cli/src/cli/runtime/world.rs). A multi-operation graph belongs to `world plan`; a single-operation command cannot silently discard other operations.
 - [ ] Is the request native JSON with the declared closed fields? Identify unknown fields, raw commands, missing expected head, duplicate operation identities, unresolved dependencies, and cycles as request problems, not reasons to weaken parsing.
 - [ ] Is the claimed execution surface actually available? Record whether this is standalone planning, an explicit handler embedding, a fixture, or a live adapter. The standalone workflow apply path denies even with a matching preview reference.
 

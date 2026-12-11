@@ -10,7 +10,7 @@ This guide is source-checked, not runtime-verified. The cited negative tests are
 
 **Discriminating evidence:** distinguish malformed identity, absent content, and corrupt materialized bytes. The ledger negative tests separately reject shorthand refs such as `blake3:fixture`, a valid-shaped but absent ref, and altered canonical content stored under an original ref. A filename that looks content-addressed does not prove its contents match.
 
-**Safe next action:** confirm the complete canonical ref from the producer's receipt and identify the intended ledger root. Inventory that root without importing or deleting anything. The guarded command below is supported by the [root declaration](../../../src/main/root/command.rs), [ledger CLI declaration](../../../src/cli/ops/ledger/command.rs), and [list handler](../../../src/cli/ops/ledger/ops.rs), connected by [main aliases](../../../src/main.rs). Source-checked; not executed.
+**Safe next action:** confirm the complete canonical ref from the producer's receipt and identify the intended ledger root. Inventory that root without importing or deleting anything. The guarded command below is supported by the [root declaration](../../../crates/molten-cli/src/main/root/command.rs), [ledger CLI declaration](../../../crates/molten-cli/src/cli/ops/ledger/command.rs), and [list handler](../../../crates/molten-cli/src/cli/ops/ledger/ops.rs), connected by [main aliases](../../../src/main.rs). Source-checked; not executed.
 
 ```sh
 : "${LEDGER_ROOT:?Set the existing evidence ledger root}"
@@ -62,4 +62,4 @@ Listing reads and rehashes recognized content files; corruption can stop the inv
 - [Provenance matching](../../../crates/molten-evidence-proof-core/src/origin/admission.rs)
 - [Build binding and thresholds](../../../crates/molten-evidence-proof-core/src/origin/linkage.rs)
 - [Chain anchor diagnostics](../../../crates/molten-evidence-proof-core/src/chain/inspection/diagnose.rs)
-- [Provenance shell decisions](../../../src/cli/workflow/provenance/ops.rs)
+- [Provenance shell decisions](../../../crates/molten-cli/src/cli/workflow/provenance/ops.rs)

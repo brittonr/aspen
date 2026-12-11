@@ -20,7 +20,7 @@ The inspected [registry initialization](../../../src/artifacts/core/storage.rs) 
 
 A display name is insufficient. Obtain the exact artifact reference that the consuming request, job, or unit has pinned. If investigating a pointer change, retain both the observed pointer and the prior exact reference; do not repeatedly resolve a moving name during the same unit.
 
-For an approved registry, inspect the artifact record and direct dependency list. Set `REGISTRY` to the existing inspection directory and `ARTIFACT_REF` to the evidence-backed reference; the guards intentionally supply no sample hash. The spelling is supported by the [root command declaration](../../../src/main/root/command.rs), [artifact command declaration](../../../src/cli/core/artifact/command.rs), and [view/deps operations](../../../src/cli/core/artifact/ops.rs). Source-checked; not executed:
+For an approved registry, inspect the artifact record and direct dependency list. Set `REGISTRY` to the existing inspection directory and `ARTIFACT_REF` to the evidence-backed reference; the guards intentionally supply no sample hash. The spelling is supported by the [root command declaration](../../../crates/molten-cli/src/main/root/command.rs), [artifact command declaration](../../../crates/molten-cli/src/cli/core/artifact/command.rs), and [view/deps operations](../../../crates/molten-cli/src/cli/core/artifact/ops.rs). Source-checked; not executed:
 
 ```sh
 : "${REGISTRY:?Set the approved existing inspection registry}"
@@ -33,7 +33,7 @@ test -d "$REGISTRY" && molten test artifact deps "$ARTIFACT_REF" --registry "$RE
 
 ## 3. Request the transitive observation
 
-Select a new receipt destination that will not overwrite previous evidence. `RECEIPT_OUT` must name a fresh file under an approved output directory. The [closure declaration](../../../src/cli/core/artifact/command.rs), [operation](../../../src/cli/core/artifact/ops.rs), and [receipt writer](../../../src/cli/core/artifact/io.rs) support this command. Source-checked; not executed:
+Select a new receipt destination that will not overwrite previous evidence. `RECEIPT_OUT` must name a fresh file under an approved output directory. The [closure declaration](../../../crates/molten-cli/src/cli/core/artifact/command.rs), [operation](../../../crates/molten-cli/src/cli/core/artifact/ops.rs), and [receipt writer](../../../crates/molten-cli/src/cli/core/artifact/io.rs) support this command. Source-checked; not executed:
 
 ```sh
 : "${REGISTRY:?Set the approved existing inspection registry}"
@@ -63,7 +63,7 @@ For late binding, one immutable snapshot and exactly one matching supplied closu
 - [Content-reference companion](../../technical/envelopes/content-references-versus-inline-values.md)
 - [Reference execution admission](../../unison-reference-execution.md)
 - [Live binding contract](../../live-artifact-binding-and-semantic-effects.md)
-- [Artifact CLI commands](../../../src/cli/core/artifact/command.rs)
-- [Artifact CLI operations](../../../src/cli/core/artifact/ops.rs)
+- [Artifact CLI commands](../../../crates/molten-cli/src/cli/core/artifact/command.rs)
+- [Artifact CLI operations](../../../crates/molten-cli/src/cli/core/artifact/ops.rs)
 - [Registry traversal](../../../src/artifacts/registry/receipts.rs)
 - [Registry initialization](../../../src/artifacts/core/storage.rs)

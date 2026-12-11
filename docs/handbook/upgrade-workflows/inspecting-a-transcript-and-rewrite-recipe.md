@@ -10,7 +10,7 @@ The [architecture](../../architecture.md) governs canonical identity and admitte
 
 ## 1. Inspect without running or applying
 
-The [root command declaration](../../../src/main/root/command.rs), [transcript declaration](../../../src/cli/core/transcript/command.rs), and [rewrite declaration](../../../src/cli/runtime/rewrite/command.rs) establish these spellings. The [show handlers](../../../src/cli/core/transcript/ops.rs) and [rewrite operations](../../../src/cli/runtime/rewrite/ops.rs) read input rather than apply it. Source-checked; not executed:
+The [root command declaration](../../../crates/molten-cli/src/main/root/command.rs), [transcript declaration](../../../crates/molten-cli/src/cli/core/transcript/command.rs), and [rewrite declaration](../../../crates/molten-cli/src/cli/runtime/rewrite/command.rs) establish these spellings. The [show handlers](../../../crates/molten-cli/src/cli/core/transcript/ops.rs) and [rewrite operations](../../../crates/molten-cli/src/cli/runtime/rewrite/ops.rs) read input rather than apply it. Source-checked; not executed:
 
 ```sh
 molten test transcript show "${TRANSCRIPT_FILE:?Set the reviewed transcript path}"
@@ -47,14 +47,14 @@ Verify roots, dependency inclusion, artifact-kind filters, and hidden references
 
 `apply` recomputes a preview and installs replacement artifacts; it does not consume a previously approved plan file as an immutable execution contract. Preserve the actual applied mapping and reconcile it against what was reviewed.
 
-The [upgrade-plan hook](../../../src/rewrites/apply.rs) creates installation tasks and a transcript task, but uses synthetic source-gate evidence. The [CLI](../../../src/cli/runtime/rewrite/ops.rs) also derives local policy, capability, transcript, and migration references. These are source-review limitations, not observed failures. Do not present that path as release admission or as proof that a migration or replay happened. Require independently resolved evidence before a real cutover review.
+The [upgrade-plan hook](../../../src/rewrites/apply.rs) creates installation tasks and a transcript task, but uses synthetic source-gate evidence. The [CLI](../../../crates/molten-cli/src/cli/runtime/rewrite/ops.rs) also derives local policy, capability, transcript, and migration references. These are source-review limitations, not observed failures. Do not present that path as release admission or as proof that a migration or replay happened. Require independently resolved evidence before a real cutover review.
 
 ## Sources
 
 - [Handbook](../README.md)
 - [Architecture](../../architecture.md)
 - [Migration and rollback theory](../../technical/extensions/upgrade-quarantine-and-migration.md)
-- [Transcript CLI input handling](../../../src/cli/core/transcript/io.rs)
+- [Transcript CLI input handling](../../../crates/molten-cli/src/cli/core/transcript/io.rs)
 - [Transcript execution](../../../src/narratives/runner.rs)
 - [Rewrite preview and types](../../../src/rewrites/preview.rs)
 - [Rewrite application and upgrade hook](../../../src/rewrites/apply.rs)

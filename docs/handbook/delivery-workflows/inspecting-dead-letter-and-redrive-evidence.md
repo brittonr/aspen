@@ -6,7 +6,7 @@ Mode: How-to
 
 Build an evidence packet that distinguishes a dead-lettered item, an admissible redrive plan, and a confirmed redrive commit. This procedure does not issue redrive or cleanup operations. You need the relevant published queue state, request and receipt, admitted policy and manifest, logical-time evidence, and any timer/status observations supplied by the integration owning those ports. Without those inputs, record the missing boundary rather than reconstructing authority from a receipt.
 
-Return to the [Handbook](../README.md). The [coordination contract](../../coordination-delivery.md) governs the operation; the [dead-letter companion](../../technical/replication/dead-letter-redrive-and-recovery.md) explains its mechanics. This guide is source-checked and not runtime-verified. The inspected [delivery CLI](../../../src/cli/workflow/delivery/command.rs) exposes idempotency diagnostics, not a dead-letter inspection or redrive command. Do not substitute its store or `check` operation for this evidence.
+Return to the [Handbook](../README.md). The [coordination contract](../../coordination-delivery.md) governs the operation; the [dead-letter companion](../../technical/replication/dead-letter-redrive-and-recovery.md) explains its mechanics. This guide is source-checked and not runtime-verified. The inspected [delivery CLI](../../../crates/molten-cli/src/cli/workflow/delivery/command.rs) exposes idempotency diagnostics, not a dead-letter inspection or redrive command. Do not substitute its store or `check` operation for this evidence.
 
 ## 1. Decide whether you have item evidence or only a count
 

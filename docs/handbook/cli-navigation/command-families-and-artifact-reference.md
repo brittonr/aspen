@@ -6,7 +6,7 @@ This is a routing and artifact-ownership desk reference, not a replacement for l
 
 ## Root navigation
 
-The executable parser is named `molten`. [main.rs](../../../src/main.rs) maps modules with `#[path]` and re-exports readable `cli_*` aliases. [root.rs](../../../src/main/root.rs) parses and dispatches; [command.rs](../../../src/main/root/command.rs) includes declaration part `p000` and parser-test part `p001`. A filesystem search for the alias name alone can miss the implementation.
+The executable parser is named `molten`. [main.rs](../../../src/main.rs) maps modules with `#[path]` and re-exports readable `cli_*` aliases. [root.rs](../../../crates/molten-cli/src/main/root.rs) parses and dispatches; [command.rs](../../../crates/molten-cli/src/main/root/command.rs) includes declaration part `p000` and parser-test part `p001`. A filesystem search for the alias name alone can miss the implementation.
 
 These rows are navigation keys, not runnable recipes. Family presence proves a parser route, not the behavior of every nested verb.
 
@@ -26,13 +26,13 @@ With no subcommand, the root dispatcher prints a greeting. That is not a daemon 
 
 ## Frequently confused nested routes
 
-The [test enum](../../../src/main/root/command.rs) declares positional suite input for `test run` and positional report input for `test replay`. Their optional destinations are `--report-out` and `--failure-out`, respectively. The same enum also nests `report`, `gate`, `receipt`, `ledger`, `chain`, `chunk`, `storage`, `artifact`, `schema`, `cache`, `transcript`, `catalog`, and additional workflow/runtime families. Their specific leaf contracts are independent; an output option on one is not inherited by another.
+The [test enum](../../../crates/molten-cli/src/main/root/command.rs) declares positional suite input for `test run` and positional report input for `test replay`. Their optional destinations are `--report-out` and `--failure-out`, respectively. The same enum also nests `report`, `gate`, `receipt`, `ledger`, `chain`, `chunk`, `storage`, `artifact`, `schema`, `cache`, `transcript`, `catalog`, and additional workflow/runtime families. Their specific leaf contracts are independent; an output option on one is not inherited by another.
 
 `node` and `test node` dispatch to the same implementation. `receipts` at the root and `test receipt` use distinct command types from the receipts module. `test raft` remains a control-plane-oriented family; its presence does not imply OpenRaft, general actor-message consensus, or exactly-once delivery.
 
 ## Inspected leaf argument shapes
 
-Provenance for the table is [WorldCommand and argument structs](../../../src/cli/runtime/world.rs), [ClockAction](../../../src/cli/runtime/fabric_time/command.rs), and [root Runtime/Test declarations](../../../src/main/root/command.rs).
+Provenance for the table is [WorldCommand and argument structs](../../../crates/molten-cli/src/cli/runtime/world.rs), [ClockAction](../../../crates/molten-cli/src/cli/runtime/fabric_time/command.rs), and [root Runtime/Test declarations](../../../crates/molten-cli/src/main/root/command.rs).
 
 | Route | Required inputs/destinations | Optional or bounded selections |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ The world writer writes canonical record bytes; the time writer renders values u
 
 ## Worked lookup
 
-Suppose an operator has a time event and wants a summary. The table identifies `fabric-time show` as a run-report consumer, so supplying that event is a type-boundary error, not evidence of corrupt time execution. Locate the enclosing `report.preserves` instead. Likewise, the logical world request contains a graph: route it to `world plan`, not `world inspect`. The [retained request tests](../../../src/cli/runtime/world/tests.rs) establish the intended graph-to-record comparison, without authorizing live application.
+Suppose an operator has a time event and wants a summary. The table identifies `fabric-time show` as a run-report consumer, so supplying that event is a type-boundary error, not evidence of corrupt time execution. Locate the enclosing `report.preserves` instead. Likewise, the logical world request contains a graph: route it to `world plan`, not `world inspect`. The [retained request tests](../../../crates/molten-cli/src/cli/runtime/world/tests.rs) establish the intended graph-to-record comparison, without authorizing live application.
 
 ## Sources
 
@@ -69,9 +69,9 @@ Suppose an operator has a time event and wants a summary. The table identifies `
 - [Preview-first operator composition](../../technical/world-effects/preview-first-operator-composition.md)
 - [World operator contract](../../world-operator-workflows.md)
 - [Entrypoint aliases](../../../src/main.rs)
-- [Root declarations](../../../src/main/root/command.rs)
-- [World output writer](../../../src/cli/runtime/world/output.rs)
-- [Fabric-time artifact planner and reader](../../../src/cli/runtime/fabric_time/ops.rs)
+- [Root declarations](../../../crates/molten-cli/src/main/root/command.rs)
+- [World output writer](../../../crates/molten-cli/src/cli/runtime/world/output.rs)
+- [Fabric-time artifact planner and reader](../../../crates/molten-cli/src/cli/runtime/fabric_time/ops.rs)
 - [Runtime and CLI examples](../../runtime-reference.md)
 
 

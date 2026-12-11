@@ -32,7 +32,7 @@ Retain negative evidence beside positive evidence as required by the [proof work
 
 The following guarded recipe uses no sample digest. `REVIEW_OUT` must name a new output file in an isolated review directory; shell variable guards do not authenticate references or guarantee path isolation. Verify those properties before running it.
 
-Source-checked, not executed. The route is declared by [main aliases](../../../src/main.rs), the [included test command enum](../../../src/main/root/command.rs), and [gate arguments](../../../src/cli/evidence/gate/command.rs). The [gate implementation](../../../src/cli/evidence/gate/ops.rs) emits the resulting value before returning a decision-denial error.
+Source-checked, not executed. The route is declared by [main aliases](../../../src/main.rs), the [included test command enum](../../../crates/molten-cli/src/main/root/command.rs), and [gate arguments](../../../crates/molten-cli/src/cli/evidence/gate/command.rs). The [gate implementation](../../../crates/molten-cli/src/cli/evidence/gate/ops.rs) emits the resulting value before returning a decision-denial error.
 
 ```sh
 molten test gate release-profile \

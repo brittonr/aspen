@@ -22,7 +22,7 @@ Ask the owner for the capture receipt and the exact immutable commit, together w
 
 ## 3. Inspect identity and profile before closure
 
-Set `WORLD_STATE_ROOT` to the existing reviewed state root and `WORLD_COMMIT_REF` to its exact evidence-backed reference. These guards prevent empty substitutions, not incorrect operator choices. The following command is source-checked and not executed here; provenance is the [commit declaration and loader](../../../src/cli/runtime/worldcommit.rs), [main alias](../../../src/main.rs), and [top-level command registration](../../../src/main/root/command.rs).
+Set `WORLD_STATE_ROOT` to the existing reviewed state root and `WORLD_COMMIT_REF` to its exact evidence-backed reference. These guards prevent empty substitutions, not incorrect operator choices. The following command is source-checked and not executed here; provenance is the [commit declaration and loader](../../../crates/molten-cli/src/cli/runtime/worldcommit.rs), [main alias](../../../src/main.rs), and [top-level command registration](../../../crates/molten-cli/src/main/root/command.rs).
 
 ```sh
 molten world-commit inspect \
@@ -34,7 +34,7 @@ The loader parses canonical commit bytes against the requested reference. The di
 
 ## 4. Validate closure, then request a plan
 
-Use distinct fresh output paths and continue to planning only after reviewing successful closure validation. Both commands below are source-checked, not executed; their positional commit argument, optional `--out`, and behavior are declared in [worldcommit.rs](../../../src/cli/runtime/worldcommit.rs).
+Use distinct fresh output paths and continue to planning only after reviewing successful closure validation. Both commands below are source-checked, not executed; their positional commit argument, optional `--out`, and behavior are declared in [worldcommit.rs](../../../crates/molten-cli/src/cli/runtime/worldcommit.rs).
 
 ```sh
 molten world-commit validate \
@@ -56,7 +56,7 @@ The CLI maps successful local root readback to both identity and schema-match ob
 
 Execution-snapshot planning is a distinct command family. Its `--destination` argument is another descriptor file, whose cohort is used for comparison; it is not a destination directory or host discovery mechanism. Its `--current-admission` flag supplies a planning boolean, not a live authority adapter. Do not set it just to get a successful plan.
 
-The [snapshot CLI](../../../src/cli/runtime/worldsnapshot.rs) denies standalone restore with an adapter-required receipt. The [snapshot contract](../../world-execution-snapshots.md) requires exact opaque cohort matching, new host handles, and current admission before activation. A commit restore plan cannot discharge those requirements.
+The [snapshot CLI](../../../crates/molten-cli/src/cli/runtime/worldsnapshot.rs) denies standalone restore with an adapter-required receipt. The [snapshot contract](../../world-execution-snapshots.md) requires exact opaque cohort matching, new host handles, and current admission before activation. A commit restore plan cannot discharge those requirements.
 
 ## Worked failure and stop decision
 
@@ -69,5 +69,5 @@ Suppose captured task bytes exist and match their reference, but the task revisi
 - [Execution-snapshot contract](../../world-execution-snapshots.md)
 - [Typed roots and capture companion](../../technical/world-state/typed-world-roots-and-capture.md)
 - [Capture and restore shell](../../../src/worldcommit/shell.rs)
-- [Commit CLI](../../../src/cli/runtime/worldcommit.rs)
-- [Snapshot CLI](../../../src/cli/runtime/worldsnapshot.rs)
+- [Commit CLI](../../../crates/molten-cli/src/cli/runtime/worldcommit.rs)
+- [Snapshot CLI](../../../crates/molten-cli/src/cli/runtime/worldsnapshot.rs)

@@ -8,7 +8,7 @@ Preserve the exact plan, task ID, ledger root, upgrade store, denied receipt, an
 
 ## Establish whether the task ran
 
-Use existing status before attempting another stateful action. This read-only invocation is supported by the [root group](../../../src/main/root/command.rs), [upgrade declaration](../../../src/cli/runtime/upgrade/command.rs), and [status implementation](../../../src/upgrades/lifecycle.rs). Source-checked; not executed:
+Use existing status before attempting another stateful action. This read-only invocation is supported by the [root group](../../../crates/molten-cli/src/main/root/command.rs), [upgrade declaration](../../../crates/molten-cli/src/cli/runtime/upgrade/command.rs), and [status implementation](../../../src/upgrades/lifecycle.rs). Source-checked; not executed:
 
 ```sh
 molten test upgrade status \

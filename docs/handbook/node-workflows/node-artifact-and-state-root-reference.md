@@ -23,7 +23,7 @@ The root names are declared by the [daemon constants](../../../src/node/daemon/v
 | `control/current-run.preserves` | Passing startup and restart | Canonical state-root/startup/previous-run binding. The previous-run chain distinguishes runs with identical startup content. |
 | `control/current-run-shutdown.preserves` | Admitted current shutdown | Exact run/startup/shutdown/control linkage; the referenced immutable control receipt establishes completion, not a later mutable denial file. Removed by a clean restart. |
 
-Optional CLI outputs are copies selected by the caller, not alternate roots used by the daemon. For example, `--startup-out`, `--health-out`, and `--shutdown-out` export their respective values, while status/stop `--receipt-out` exports control evidence. The [CLI declarations](../../../src/cli/ops/node/command/base.rs) and [lifecycle shell](../../../src/cli/ops/node/lifecycle/status.rs) own those options. Use distinct export names when preserving multiple observations.
+Optional CLI outputs are copies selected by the caller, not alternate roots used by the daemon. For example, `--startup-out`, `--health-out`, and `--shutdown-out` export their respective values, while status/stop `--receipt-out` exports control evidence. The [CLI declarations](../../../crates/molten-cli/src/cli/ops/node/command/base.rs) and [lifecycle shell](../../../crates/molten-cli/src/cli/ops/node/lifecycle/status.rs) own those options. Use distinct export names when preserving multiple observations.
 
 Current stopped readback requires matching run and completion records, passing shutdown
 and control receipts, and no current active lock. Exact duplicate requests keep their

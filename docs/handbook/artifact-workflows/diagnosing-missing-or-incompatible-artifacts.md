@@ -16,7 +16,7 @@ This guide is source-checked, not a reproduced incident or executed test report.
 
 ## Symptom: install returns a denial but the process succeeds
 
-**Discriminating evidence:** examine `decision`, `missing_dependencies`, and the install receipt. The [installer](../../../src/artifacts/core/install.rs) can return a successful Rust result containing `deny`; the [CLI operation](../../../src/cli/core/artifact/ops.rs) prints it and returns success. With `--artifact-out`, it can also emit the proposed artifact record even though the registry did not store that artifact.
+**Discriminating evidence:** examine `decision`, `missing_dependencies`, and the install receipt. The [installer](../../../src/artifacts/core/install.rs) can return a successful Rust result containing `deny`; the [CLI operation](../../../crates/molten-cli/src/cli/core/artifact/ops.rs) prints it and returns success. With `--artifact-out`, it can also emit the proposed artifact record even though the registry did not store that artifact.
 
 **Safe next action:** preserve the denial and exact missing set. The [commit helper](../../../src/artifacts/registry/records.rs) stores the receipt but omits the artifact when dependencies are missing. Ask the receiver-owned admission workflow to evaluate the missing objects; do not mistake exported proposed metadata for successful installation.
 
@@ -61,4 +61,4 @@ The useful response is to retain the key, observed record, and mismatch evidence
 - [Malformed and tampered artifact fixtures](../../../src/artifacts/tests/identity.rs)
 - [Name and closure fixtures](../../../src/artifacts/tests/views_and_graph.rs)
 - [Artifact loading and commit](../../../src/artifacts/registry/records.rs)
-- [CLI behavior](../../../src/cli/core/artifact/ops.rs)
+- [CLI behavior](../../../crates/molten-cli/src/cli/core/artifact/ops.rs)

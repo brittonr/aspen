@@ -30,7 +30,7 @@ An acceptable evidence packet preserves the roots, available members, missing me
 ## Current authority and shell ownership acceptance
 
 - [ ] What actually validates policy, capability, provenance, resources, and lifecycle for this use? The [install validator](../../../src/artifacts/release/validation.rs) checks reference shape and requires a capability ref; it is not a current credential verifier.
-- [ ] Has the review excluded local CLI-generated references from live-authority claims? The [CLI](../../../src/cli/core/artifact/ops.rs) constructs policy, evidence, installer, and capability refs through `local_ref`. The [helper](../../../src/cli/core/artifact/io.rs) hashes an `artifact-cli-ref` record; that construction is not release or authorization evidence.
+- [ ] Has the review excluded local CLI-generated references from live-authority claims? The [CLI](../../../crates/molten-cli/src/cli/core/artifact/ops.rs) constructs policy, evidence, installer, and capability refs through `local_ref`. The [helper](../../../crates/molten-cli/src/cli/core/artifact/io.rs) hashes an `artifact-cli-ref` record; that construction is not release or authorization evidence.
 - [ ] Are pure facts distinguished from shell observations? `ProductGateFacts` booleans must have producers and evidence. The pure planner does not load bytes, query authority, publish a revision, or perform an effect.
 - [ ] Does any denial preserve the prior current binding? Link the owning publication operation and its observed outcome. A plan whose `publication_authorized` field is false must not be relabelled a published transition.
 
@@ -56,7 +56,7 @@ Accept only after the importer distinguishes the denial, obtains the exact recei
 - [Live binding and semantic effects](../../live-artifact-binding-and-semantic-effects.md)
 - [Registry installation](../../../src/artifacts/core/install.rs)
 - [Registry validation](../../../src/artifacts/release/validation.rs)
-- [CLI-generated reference helper](../../../src/cli/core/artifact/io.rs)
+- [CLI-generated reference helper](../../../crates/molten-cli/src/cli/core/artifact/io.rs)
 - [Dependency denial fixture](../../../src/artifacts/tests/views_and_graph.rs)
 - [Pure binding checks](../../../crates/molten-core/src/live_binding/binding.rs)
 - [Semantic compatibility admission](../../../crates/molten-core/src/live_binding/operation.rs)

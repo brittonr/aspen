@@ -47,7 +47,8 @@ pub(crate) fn signed_molten_command(
 }
 
 pub(crate) fn manifest_dir() -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let manifest_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    manifest_root.parent().and_then(std::path::Path::parent).unwrap_or(manifest_root).to_path_buf()
 }
 
 pub(crate) fn temp_dir(label: &str) -> CliResult<test_support::ProcessWorkspace> {

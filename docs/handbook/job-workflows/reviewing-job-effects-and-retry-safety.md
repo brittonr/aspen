@@ -24,15 +24,15 @@ A passing local fixture can support content-verification behavior without satisf
 ## Inspect denied and interrupted paths
 
 - [ ] Which storage or transport effects can occur before final denial? The blob-ref path can fetch and pin before deciding whether to run the handler. The local worker publishes and delivers before worker admission checks complete. Do not require or claim “deny means no effects whatsoever.”
-- [ ] What happens after output production but before evidence writing finishes? The [worker shell](../../../src/cli/workflow/job/worker.rs) invokes execution before sequentially writing its output files. A file-writing failure can leave an uncertain evidence boundary even when execution occurred.
+- [ ] What happens after output production but before evidence writing finishes? The [worker shell](../../../crates/molten-cli/src/cli/workflow/job/worker.rs) invokes execution before sequentially writing its output files. A file-writing failure can leave an uncertain evidence boundary even when execution occurred.
 - [ ] Are pin and cleanup claims precise? Blob-ref cleanup records successful input/executable unpins, ignores individual unpin errors, and does not clean the output pin through that list. Ask for per-object evidence when complete release matters.
 - [ ] Are unknown outcomes preserved without automatically invoking the job again? Supply the last observed boundary and the operation owner's resolution procedure. A missing result file is not proof of nonexecution.
 
 ## Review scheduling without exactly-once assumptions
 
-- [ ] Is duplicate suppression scoped to the actual duplicated operation? The [scheduler](../../../src/cli/workflow/job/schedule/run.rs) submits the same enqueue request twice and checks replay of its receipt. That observation is not duplicate suppression for arbitrary external stage effects.
+- [ ] Is duplicate suppression scoped to the actual duplicated operation? The [scheduler](../../../crates/molten-cli/src/cli/workflow/job/schedule/run.rs) submits the same enqueue request twice and checks replay of its receipt. That observation is not duplicate suppression for arbitrary external stage effects.
 - [ ] Does the report identify the newly constructed local fixture coordination runtime? A successful run does not demonstrate a durable queue surviving process restart or coordinating independent hosts.
-- [ ] Is fencing checked before worker invocation, and is a mismatch preserved as denial? The [phase implementation](../../../src/cli/workflow/job/schedule/phase.rs) compares the effective token with the acquired token and returns before execution on mismatch. Never recommend choosing another token simply to evade a denial.
+- [ ] Is fencing checked before worker invocation, and is a mismatch preserved as denial? The [phase implementation](../../../crates/molten-cli/src/cli/workflow/job/schedule/phase.rs) compares the effective token with the acquired token and returns before execution on mismatch. Never recommend choosing another token simply to evade a denial.
 - [ ] Does the review distinguish normal release from error propagation? The normal returned-worker path attempts release; an error propagated by worker execution can exit before that later statement. Do not claim unconditional cleanup or distributed lease recovery from this helper.
 
 ## Check result completeness and replay claims
@@ -54,7 +54,7 @@ Accept a review only with claims matched to evidence scope. Receipts remain evid
 - [Governing effect admission contract](../../effect-manifest-profiles.md)
 - [Deterministic playback companion](../../technical/foundations/deterministic-playback-contract.md)
 - [Blob-ref preflight](../../../crates/molten-job-dag-core/src/outcomes/payloads.rs) and [cleanup](../../../src/job/dag/blobs/handlers.rs)
-- [Worker execution and sequential output writing](../../../src/cli/workflow/job/worker.rs)
-- [Local coordination sequence](../../../src/cli/workflow/job/schedule/run.rs)
-- [Token, execution, and release boundaries](../../../src/cli/workflow/job/schedule/phase.rs)
+- [Worker execution and sequential output writing](../../../crates/molten-cli/src/cli/workflow/job/worker.rs)
+- [Local coordination sequence](../../../crates/molten-cli/src/cli/workflow/job/schedule/run.rs)
+- [Token, execution, and release boundaries](../../../crates/molten-cli/src/cli/workflow/job/schedule/phase.rs)
 - [Stage-receipt pairing](../../../crates/molten-job-dag-core/src/delegation/records.rs)

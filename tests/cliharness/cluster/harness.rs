@@ -20,7 +20,7 @@ fn cli_cluster_harness_executes_checked_fixture_and_verifies_offline() -> CliRes
     let root = temp_dir("cli-cluster-harness-success")?;
     let state_root = root.join("state");
     let run_dir = root.join("run");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CLUSTER_HARNESS_FIXTURE);
+    let fixture = manifest_dir().join(CLUSTER_HARNESS_FIXTURE);
     let run = molten_cmd()
         .args(["cluster", "harness-run", "--fixture"])
         .arg(&fixture)
@@ -136,7 +136,7 @@ fn cli_cluster_harness_exports_sealed_bundle_when_children_cannot_spawn() -> Cli
     let state_root = root.join("state");
     let run_dir = root.join("run");
     let missing_binary = root.join("missing-node-binary");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CLUSTER_HARNESS_FIXTURE);
+    let fixture = manifest_dir().join(CLUSTER_HARNESS_FIXTURE);
     let run = molten_cmd()
         .args(["cluster", "harness-run", "--fixture"])
         .arg(&fixture)
@@ -168,7 +168,7 @@ fn cli_cluster_harness_offline_verifier_denies_tampered_artifact() -> CliResult<
     let root = temp_dir("cli-cluster-harness-tamper")?;
     let state_root = root.join("state");
     let run_dir = root.join("run");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CLUSTER_HARNESS_FIXTURE);
+    let fixture = manifest_dir().join(CLUSTER_HARNESS_FIXTURE);
     let run = molten_cmd()
         .args(["cluster", "harness-run", "--fixture"])
         .arg(&fixture)

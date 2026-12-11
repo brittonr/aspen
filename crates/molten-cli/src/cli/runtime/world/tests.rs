@@ -39,7 +39,7 @@ fn mutation_apply_writes_a_denial_receipt_without_an_admitted_handler() {
     use std::os::fd::AsRawFd;
 
     let mut value: serde_json::Value =
-        serde_json::from_str(include_str!("../../../../tests/fixtures/world-operator/logical/request.json"))
+        serde_json::from_str(include_str!("../../../../../../tests/fixtures/world-operator/logical/request.json"))
             .expect("logical request value");
     let checkpoint = value["operations"]
         .as_array()
@@ -80,16 +80,16 @@ fn mutation_apply_writes_a_denial_receipt_without_an_admitted_handler() {
 #[test]
 fn retained_logical_and_opaque_dogfood_artifacts_are_fresh() {
     assert_fixture_fresh(
-        include_str!("../../../../tests/fixtures/world-operator/logical/request.json"),
-        include_bytes!("../../../../tests/fixtures/world-operator/logical/plan.preserves"),
-        include_bytes!("../../../../tests/fixtures/world-operator/logical/receipt.preserves"),
-        include_bytes!("../../../../tests/fixtures/world-operator/logical/summary.preserves"),
+        include_str!("../../../../../../tests/fixtures/world-operator/logical/request.json"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/logical/plan.preserves"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/logical/receipt.preserves"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/logical/summary.preserves"),
     );
     assert_fixture_fresh(
-        include_str!("../../../../tests/fixtures/world-operator/opaque/request.json"),
-        include_bytes!("../../../../tests/fixtures/world-operator/opaque/plan.preserves"),
-        include_bytes!("../../../../tests/fixtures/world-operator/opaque/receipt.preserves"),
-        include_bytes!("../../../../tests/fixtures/world-operator/opaque/summary.preserves"),
+        include_str!("../../../../../../tests/fixtures/world-operator/opaque/request.json"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/opaque/plan.preserves"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/opaque/receipt.preserves"),
+        include_bytes!("../../../../../../tests/fixtures/world-operator/opaque/summary.preserves"),
     );
 }
 

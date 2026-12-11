@@ -69,4 +69,4 @@ Record all three states separately. Keep the candidate blocked for the correspon
 - [Archive observation and bounds](../../../crates/molten-release-policy/src/observe.rs)
 - [Dependency diagnostic taxonomy](../../../crates/molten-core/src/provenance/model.rs)
 - [Octet source-gate checks](../../../src/octet/gate/validation/source_gate.rs)
-- [Gate artifact emission](../../../src/cli/evidence/gate/ops.rs)
+- [Gate artifact emission](../../../crates/molten-cli/src/cli/evidence/gate/ops.rs)

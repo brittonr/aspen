@@ -26,7 +26,7 @@ If the index is missing or malformed, retain that acquisition result. Ask the pr
 
 ## 3. Run the offline verifier once on the preserved input
 
-Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../src/cli/ops/cluster/ops.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/cliharness/cluster/harness.rs).
+Set `CLUSTER_RUN_DIR` yourself to the reviewed directory. The guard below prevents an empty variable becoming an unintended path. The command is source-checked, not executed; provenance is the [CLI declaration and handler](../../../crates/molten-cli/src/cli/ops/cluster/ops.rs), its [main alias](../../../src/main.rs), and the [offline CLI scenario](../../../tests/cliharness/cluster/harness.rs).
 
 ```sh
 cargo run -- cluster harness-verify \

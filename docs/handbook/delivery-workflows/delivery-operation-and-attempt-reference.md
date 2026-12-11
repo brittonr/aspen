@@ -8,7 +8,7 @@ All entries below are source-checked, not executed verification. Field names in 
 
 ## Diagnostic command surface
 
-The command prefix is `molten test delivery`, declared by the [root command include](../../../src/main/root/command.rs) and routed through [main aliases](../../../src/main.rs) to the [delivery declarations](../../../src/cli/workflow/delivery/command.rs). These are reference spellings, not instructions to mutate an incident store.
+The command prefix is `molten test delivery`, declared by the [root command include](../../../crates/molten-cli/src/main/root/command.rs) and routed through [main aliases](../../../src/main.rs) to the [delivery declarations](../../../crates/molten-cli/src/cli/workflow/delivery/command.rs). These are reference spellings, not instructions to mutate an incident store.
 
 | Subcommand | Relevant inputs | Owner and effect |
 |---|---|---|
@@ -18,7 +18,7 @@ The command prefix is `molten test delivery`, declared by the [root command incl
 | `receipt-show` | Positional receipt reference and `--root` | Looks up a stored diagnostic receipt |
 | `show` | Positional artifact file | Parses a file and prints a diagnostic summary |
 
-In the [handlers](../../../src/cli/workflow/delivery/ops.rs), explicit `--scope-ref` wins if a name is also supplied. Gap policy accepts `deny` or `retry`, defaulting to `deny`. Supported profiles are `actor-turn`, `service-lifecycle`, `protocol-session`, `remote-dataspace-topic`, `job-worker`, and `control-plane-command`.
+In the [handlers](../../../crates/molten-cli/src/cli/workflow/delivery/ops.rs), explicit `--scope-ref` wins if a name is also supplied. Gap policy accepts `deny` or `retry`, defaulting to `deny`. Supported profiles are `actor-turn`, `service-lifecycle`, `protocol-session`, `remote-dataspace-topic`, `job-worker`, and `control-plane-command`.
 
 Do not assume `receipt-show` is a filesystem-neutral probe: its library path opens/ensures the diagnostic database tables. File `show` is the narrower choice for an already exported artifact. Neither command is a coordination-state browser.
 
@@ -64,6 +64,6 @@ Worked failure case: a receipt can name a planned `after-state-ref` while its st
 - [Handbook](../README.md)
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
-- [CLI declaration](../../../src/cli/workflow/delivery/command.rs)
+- [CLI declaration](../../../crates/molten-cli/src/cli/workflow/delivery/command.rs)
 - [Diagnostic receipt parsing](../../../src/dedupe/check.rs)
 - [Coordination receipt encoding](../../../src/coordination_delivery/records.rs)

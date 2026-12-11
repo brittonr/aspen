@@ -145,7 +145,9 @@ impl Harness {
             .as_ref()
             .map_or_else(|| std::path::Path::new(env!("CARGO_BIN_EXE_molten")), |source| source.binary.as_path());
         let mut command = std::process::Command::new(binary);
-        command.current_dir(env!("CARGO_MANIFEST_DIR")).args(arguments);
+        let manifest_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let workspace_root = manifest_root.parent().and_then(std::path::Path::parent).unwrap_or(manifest_root);
+        command.current_dir(workspace_root).args(arguments);
         self.processes.push(LabeledChild::spawn(label, command, self.max_output_bytes)?);
         Ok(ProcessHandle(self.processes.len() - 1))
     }

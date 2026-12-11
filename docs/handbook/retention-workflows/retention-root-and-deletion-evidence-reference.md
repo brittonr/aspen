@@ -24,7 +24,7 @@ The world report contains `retained_refs`, `remote_refs`, `evidence_refs`, and a
 
 ## Destructive evidence fields
 
-These fields belong to [`DestructiveEvidence`](../../../crates/molten-retention-core/src/screen/dossier.rs). CLI argument spellings are declared in [`RetentionEvidenceArgs`](../../../src/main/root.rs); this table is descriptive, not an executable recipe.
+These fields belong to [`DestructiveEvidence`](../../../crates/molten-retention-core/src/screen/dossier.rs). CLI argument spellings are declared in [`RetentionEvidenceArgs`](../../../crates/molten-cli/src/main/root.rs); this table is descriptive, not an executable recipe.
 
 | Field | Planning use and required interpretation |
 | --- | --- |
@@ -44,7 +44,7 @@ Admission kinds are `policy`, `authority`, `supporting-evidence`, `reference-ind
 
 ## Artifact and command boundaries
 
-Subcommands below are under `molten test retention`, as declared by the [root command](../../../src/main/root/command.rs) and [retention command enum](../../../src/cli/workflow/retention/command.rs). Arguments and handlers are linked in Sources. No command in this table was executed for this batch.
+Subcommands below are under `molten test retention`, as declared by the [root command](../../../crates/molten-cli/src/main/root/command.rs) and [retention command enum](../../../crates/molten-cli/src/cli/workflow/retention/command.rs). Arguments and handlers are linked in Sources. No command in this table was executed for this batch.
 
 | Artifact or view | Producer/consumer | Boundary |
 | --- | --- | --- |
@@ -72,6 +72,6 @@ Likewise, a benchmark's planned deletion count is only structural observation. T
 - [World root projection](../../../crates/molten-core/src/world_distribution/retention.rs)
 - [Evidence fields](../../../crates/molten-retention-core/src/screen/dossier.rs)
 - [Admission checks](../../../crates/molten-retention-core/src/screen/sift.rs)
-- [CLI arguments](../../../src/cli/workflow/retention/command/ops.rs)
-- [CLI handlers](../../../src/cli/workflow/retention/ops.rs)
+- [CLI arguments](../../../crates/molten-cli/src/cli/workflow/retention/command/ops.rs)
+- [CLI handlers](../../../crates/molten-cli/src/cli/workflow/retention/ops.rs)
 - [Lifecycle link checks](../../../crates/molten-retention-core/src/sweep/chain.rs)

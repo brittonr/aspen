@@ -71,4 +71,4 @@ Finish with one of: identities and observations consistent; additional named evi
 - [Result admission and uncertainty propagation](../../../src/system_extension/native_host/parts/executor/admit.rs)
 - [Value-port uncertainty and journal tests](../../../src/system_extension/native_host/tests/mod.rs)
 - [Provider-output denial cases](../../../tests/nativesystemextension/outputgate.rs)
-- [Actual CLI surface](../../../src/cli/runtime/system_extension/command.rs)
+- [Actual CLI surface](../../../crates/molten-cli/src/cli/runtime/system_extension/command.rs)

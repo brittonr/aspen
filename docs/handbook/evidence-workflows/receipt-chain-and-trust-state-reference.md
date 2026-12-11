@@ -45,15 +45,15 @@ The public types and parsing code own these fields. Provenance ref collections a
 
 ## Inspection surface lookup
 
-These are source spellings, not executable recipes. Nesting is declared in the [root command parts](../../../src/main/root/command.rs), with module aliases in [main](../../../src/main.rs).
+These are source spellings, not executable recipes. Nesting is declared in the [root command parts](../../../crates/molten-cli/src/main/root/command.rs), with module aliases in [main](../../../src/main.rs).
 
 | Surface | Use | Source owner |
 | --- | --- | --- |
-| `test ledger list` / `export` | Inventory all classified artifacts; materialize a ref as Preserves text | [Ledger declaration and arguments](../../../src/cli/ops/ledger/command.rs) |
-| `test provenance show` | Render provenance-specific artifacts | [Provenance declaration](../../../src/cli/workflow/provenance/command.rs) |
-| `test provenance evaluate` | Produce evaluation evidence from explicit subject/profile inputs | [Provenance handler](../../../src/cli/workflow/provenance/ops.rs) |
-| `receipts list` / `show` / `validate` | Inspect supported dogfood/operator receipt kinds, not every ledger object | [Operator receipt implementation](../../../src/cli/evidence/receipts/operator.rs) |
-| `test chain publish` / `fetch` | Exchange chain segments; not an inspection-only append/verify interface | [Chain declaration](../../../src/cli/ops/ledger/command.rs) |
+| `test ledger list` / `export` | Inventory all classified artifacts; materialize a ref as Preserves text | [Ledger declaration and arguments](../../../crates/molten-cli/src/cli/ops/ledger/command.rs) |
+| `test provenance show` | Render provenance-specific artifacts | [Provenance declaration](../../../crates/molten-cli/src/cli/workflow/provenance/command.rs) |
+| `test provenance evaluate` | Produce evaluation evidence from explicit subject/profile inputs | [Provenance handler](../../../crates/molten-cli/src/cli/workflow/provenance/ops.rs) |
+| `receipts list` / `show` / `validate` | Inspect supported dogfood/operator receipt kinds, not every ledger object | [Operator receipt implementation](../../../crates/molten-cli/src/cli/evidence/receipts/operator.rs) |
+| `test chain publish` / `fetch` | Exchange chain segments; not an inspection-only append/verify interface | [Chain declaration](../../../crates/molten-cli/src/cli/ops/ledger/command.rs) |
 
 ## Worked classification failure
 

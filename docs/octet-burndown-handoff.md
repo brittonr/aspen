@@ -129,7 +129,7 @@ adoption, other change acceptance, and any Molten remote push are not claimed.
 
 ## Historical burn-down snapshot
 
-- Repository: `/home/brittonr/git/OnixResearch/aspen`, branch `molten`, HEAD `de53ab3ba`.
+- Repository: `<workspace>`, branch `molten`, HEAD `de53ab3ba`.
 - Gate config: `dylint.toml` is `[octet] disabled_lints = []`, so every lint is active.
 - Latest probe: `target/octet-burndown/module-layout-b-0/summary.txt`, status `warning-only`,
   3619 warnings, 0 errors, 0 autofixable.
@@ -244,8 +244,8 @@ Close a small family completely before starting a large one.
 3. `underscore_in_module_filename` (21) — 10 remaining `src` files plus three `tests/*.rs` targets.
    Follow the `x_y.rs` to `x/y.rs` pattern and keep the module name with
    `#[path = "x/y.rs"]`. Files with real submodules (`src/fabric_crypto_identity/artifact_auth/mod.rs`,
-   `src/cli/runtime/fabric_time/mod.rs`, `src/cli/runtime/fabric_simulation/mod.rs`,
-   `src/cli/runtime/system_extension/mod.rs`, `src/audit/ast/grep.rs`) need their inner paths adjusted
+   `crates/molten-cli/src/cli/runtime/fabric_time/mod.rs`, `crates/molten-cli/src/cli/runtime/fabric_simulation/mod.rs`,
+   `crates/molten-cli/src/cli/runtime/system_extension/mod.rs`, `src/audit/ast/grep.rs`) need their inner paths adjusted
    too. The three relocated integration sources now have explicit `Cargo.toml` targets preserving their binary names.
    After any move, search for path consumers:
    ```sh
@@ -267,10 +267,10 @@ Close a small family completely before starting a large one.
      the tool stops at the descendant check. A safe tool change is to skip that name in that
      descendant instead of refusing the parent repair.
    - `tests/nativesystemextension.rs` (4) and `tests/content/replication.rs` (3): `#[path]` modules.
-   - `src/main/root/command.rs` (3): `use clap::Parser;` exists only for method resolution on
+   - `crates/molten-cli/src/main/root/command.rs` (3): `use clap::Parser;` exists only for method resolution on
      `Cli::try_parse_from`, so no reference can be qualified.
    - `src/plugin/parts/host/p000/body.rs` (2): shared use group.
-   - `src/cli/runtime/fabric_time/mod.rs` (2) and `src/cli/runtime/fabric_simulation/mod.rs` (2): a
+   - `crates/molten-cli/src/cli/runtime/fabric_time/mod.rs` (2) and `crates/molten-cli/src/cli/runtime/fabric_simulation/mod.rs` (2): a
      `pub(crate) use` re-export feeds a glob re-export in `src/main.rs`, so it needs a module
      re-export instead.
    - `src/retention/parts/mod/tests/m000/p000/body.rs` (1): a part body shares one module scope.

@@ -1,10 +1,10 @@
-#[path = "../parts/traceability/command.rs"]
+#[path = "../../../../../../src/cli/ops/parts/traceability/command.rs"]
 mod command;
-#[path = "../parts/traceability/config.rs"]
+#[path = "../../../../../../src/cli/ops/parts/traceability/config.rs"]
 mod config;
-#[path = "../parts/traceability/helpers.rs"]
+#[path = "../../../../../../src/cli/ops/parts/traceability/helpers.rs"]
 mod helpers;
-#[path = "../parts/traceability/scan.rs"]
+#[path = "../../../../../../src/cli/ops/parts/traceability/scan.rs"]
 mod scan;
 
 pub(crate) use self::command::CiRunReceiptCommandInput;

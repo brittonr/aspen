@@ -32,7 +32,7 @@ The [inspection how-to](inspecting-catalog-results-without-executing-artifacts.m
 
 ## Symptom: MCP denied a call although the process completed
 
-**Discriminating evidence:** parsing happens before allow-list dispatch. A malformed request can return an error immediately. A parsed but unlisted tool produces a deny response. An allowed tool whose catalog operation errors also produces a deny response, carrying diagnostics. The [CLI handler](../../../src/cli/core/catalog/ops.rs) emits a successfully constructed call and returns success without converting its deny decision into a process error.
+**Discriminating evidence:** parsing happens before allow-list dispatch. A malformed request can return an error immediately. A parsed but unlisted tool produces a deny response. An allowed tool whose catalog operation errors also produces a deny response, carrying diagnostics. The [CLI handler](../../../crates/molten-cli/src/cli/core/catalog/ops.rs) emits a successfully constructed call and returns success without converting its deny decision into a process error.
 
 **Worked failure case:** the [MCP negative fixture](../../../src/inventory_api/mcp_tests/trails.rs) asks for `catalog.install`. The tool is not allow-listed, and the fixture expects `deny` plus mutation-denial evidence. This is not a missing credential that should be repaired by adding an arbitrary capability reference. Installation belongs to a different admitted workflow.
 

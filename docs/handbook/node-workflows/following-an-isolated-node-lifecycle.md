@@ -12,7 +12,7 @@ The [regression case](../../../src/node/daemon/tests/lifecycle/startup.rs) obtai
 
 The source path is `src/main.rs` → `cli/ops/node.rs` → the lifecycle shell → `init_local_with_root`. The public shell accepts a host path, opens a `DirectoryRoot`, and passes the acquired capability onward. Descendant operations are not authorized by repeatedly trusting the path string.
 
-The following optional local exercise requires an already-built `molten` on PATH and operator-selected fresh paths. It refuses existing destinations. Command spellings come from the [base declarations](../../../src/cli/ops/node/command/base.rs), [command routing](../../../src/cli/ops/node.rs), and [init shell](../../../src/cli/ops/node/lifecycle/run.rs). Source-checked; not executed.
+The following optional local exercise requires an already-built `molten` on PATH and operator-selected fresh paths. It refuses existing destinations. Command spellings come from the [base declarations](../../../crates/molten-cli/src/cli/ops/node/command/base.rs), [command routing](../../../crates/molten-cli/src/cli/ops/node.rs), and [init shell](../../../crates/molten-cli/src/cli/ops/node/lifecycle/run.rs). Source-checked; not executed.
 
 ```sh
 : "${NODE_ROOT:?Set an unused isolated node root}"
@@ -35,7 +35,7 @@ The regression checks canonical configuration and profile-resolution refs, then 
 
 The next source call is `run_local`. It checks restart state, reads configuration and identity evidence, obtains runtime startup receipts, writes adapter-start receipts, and writes the startup receipt. Only a passing decision proceeds to the startup-bound active lock and startup ledger import. These writes are ordered effects, not one atomic commit.
 
-For an optional exercise, continue only after reviewing successful initialization. These commands use the [same declarations](../../../src/cli/ops/node/command/base.rs) and the [run/status/stop shells](../../../src/cli/ops/node/lifecycle.rs); their effect ordering is in [daemon startup and shutdown](../../../src/node/daemon/lifecycle/running.rs). Source-checked; not executed.
+For an optional exercise, continue only after reviewing successful initialization. These commands use the [same declarations](../../../crates/molten-cli/src/cli/ops/node/command/base.rs) and the [run/status/stop shells](../../../crates/molten-cli/src/cli/ops/node/lifecycle.rs); their effect ordering is in [daemon startup and shutdown](../../../src/node/daemon/lifecycle/running.rs). Source-checked; not executed.
 
 ```sh
 : "${NODE_ROOT:?Use the initialized isolated root}"

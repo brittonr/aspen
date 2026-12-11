@@ -4600,6 +4600,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "molten-cli"
+version = "0.1.0"
+dependencies = [
+ "basalt",
+ "base64 0.22.1",
+ "blake3",
+ "cap-fs-ext 3.4.5",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "clap 4.6.1",
+ "ed25519-dalek 2.2.0",
+ "hex",
+ "iroh",
+ "molten",
+ "molten-coordination-core",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-vault-core",
+ "preserves",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "zeroize",
+ "zstd",
+]
+
+[[package]]
 name = "molten-composition-core"
 version = "0.1.0"
 dependencies = [

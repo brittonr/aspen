@@ -59,5 +59,5 @@ Return the exact blocking pin and owner, the proposed plan reference, and the un
 - [World handoff](../../../src/world_distribution/retention.rs)
 - [Apply recomputation](../../../crates/molten-retention-core/src/sweep/commit/mod.rs)
 - [Lifecycle linkage checks](../../../crates/molten-retention-core/src/sweep/chain.rs)
-- [Retention CLI enum](../../../src/cli/workflow/retention/command.rs)
+- [Retention CLI enum](../../../crates/molten-cli/src/cli/workflow/retention/command.rs)
 - [Plan and clearance regressions](../../../src/retention/tests/sweep/drafting.rs)

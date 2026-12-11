@@ -12,7 +12,7 @@ The [Handbook](../README.md) supplies navigation. The [README coordination UX](.
 
 If someone supplied a report, inspect that report first. Set `COORDINATION_ARTIFACT` to its existing path; do not use a receipt reference as a filesystem path. This command only reads and summarizes the selected artifact.
 
-Spelling is backed by the [root declaration](../../../src/main/root/command.rs), [coordination declaration](../../../src/cli/workflow/coordination/command.rs), and [show handler](../../../src/cli/workflow/coordination/ops.rs). Source-checked, not executed:
+Spelling is backed by the [root declaration](../../../crates/molten-cli/src/main/root/command.rs), [coordination declaration](../../../crates/molten-cli/src/cli/workflow/coordination/command.rs), and [show handler](../../../crates/molten-cli/src/cli/workflow/coordination/ops.rs). Source-checked, not executed:
 
 ```sh
 molten test coordination show "${COORDINATION_ARTIFACT:?Set an existing coordination artifact path}"
@@ -24,7 +24,7 @@ The summary is a navigation aid, not complete verification. Open the Preserves r
 
 For learning the local evidence shape, use `run-fixture`. Set `COORDINATION_OUT` to a new, unused directory reserved for this inspection. Confirm it is unused before execution: the writer creates directories and writes files, rather than enforcing exclusive creation. Do not point it at an earlier investigation or node state directory.
 
-The [CLI declaration](../../../src/cli/workflow/coordination/command.rs), [fixture handler](../../../src/cli/workflow/coordination/ops.rs), and [file writer](../../../src/cli/workflow/coordination/io.rs) support this command. Source-checked, not executed:
+The [CLI declaration](../../../crates/molten-cli/src/cli/workflow/coordination/command.rs), [fixture handler](../../../crates/molten-cli/src/cli/workflow/coordination/ops.rs), and [file writer](../../../crates/molten-cli/src/cli/workflow/coordination/io.rs) support this command. Source-checked, not executed:
 
 ```sh
 molten test coordination run-fixture \
@@ -61,8 +61,8 @@ Conclude with the narrow finding: for example, “the supplied duplicate receipt
 - [Coordination UX](../../../README.md#coordination-control-plane-ux)
 - [Consistency and fast-path non-claims](../../technical/membership/consistency-and-fastpath-nonclaims.md)
 - [Main module aliases](../../../src/main.rs)
-- [Root command dispatch](../../../src/main/root.rs)
-- [Coordination declarations](../../../src/cli/workflow/coordination/command.rs)
-- [CLI apply, fixture, and show handlers](../../../src/cli/workflow/coordination/ops.rs)
+- [Root command dispatch](../../../crates/molten-cli/src/main/root.rs)
+- [Coordination declarations](../../../crates/molten-cli/src/cli/workflow/coordination/command.rs)
+- [CLI apply, fixture, and show handlers](../../../crates/molten-cli/src/cli/workflow/coordination/ops.rs)
 - [Model runtime construction](../../../crates/molten-coordination-core/src/machine.rs)
 - [Duplicate receipt construction](../../../crates/molten-coordination-core/src/pipeline/refusal.rs)

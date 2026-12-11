@@ -1,0 +1,77 @@
+[package]
+name = "molten-cli"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Aspen CLI imperative shell and `molten` command binary"
+default-run = "molten"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "molten"
+path = "src/main.rs"
+
+[features]
+chaoscontrol-conformance = ["molten/chaoscontrol-conformance"]
+profiler = ["molten/profiler"]
+profiler-alloc = ["profiler", "molten/profiler-alloc"]
+profiler-disabled = ["molten/profiler-disabled"]
+profiler-perf = ["profiler", "molten/profiler-perf"]
+spacewasm-pilot = ["molten/spacewasm-pilot"]
+
+[[test]]
+name = "cliharness"
+path = "../../tests/cliharness.rs"
+
+[[test]]
+name = "content_replication"
+path = "../../tests/content_replication/main.rs"
+
+[[test]]
+name = "outside_in"
+path = "../../tests/outside_in/main.rs"
+
+[[test]]
+name = "worldpromotioncli"
+path = "../../tests/worldpromotioncli.rs"
+
+[[test]]
+name = "worldpromotiondenials"
+path = "../../tests/worldpromotiondenials.rs"
+
+[[test]]
+name = "worldsnapshot"
+path = "../../tests/worldsnapshot.rs"
+
+[dependencies]
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+base64 = "0.22"
+blake3 = "1"
+cap-fs-ext = "3"
+cap-std = "3"
+clap = { version = "4", features = ["derive", "env"] }
+ed25519-dalek = "2.2"
+hex = "0.4.3"
+iroh = "1.5.0"
+molten = { path = "../.." }
+molten-coordination-core = { path = "../molten-coordination-core" }
+molten-core = { path = "../molten-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-vault-core = { path = "../molten-vault-core" }
+preserves = "5.0.0-rc.10"
+rustix = { version = "1", features = ["event", "fs", "net", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.9"
+zeroize = "1"
+zstd = "0.13"
+
+[dev-dependencies]
+cap-tempfile = "3"
+molten = { path = "../..", features = ["test-fixtures"] }
+tar = "0.4"

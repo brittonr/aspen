@@ -31,7 +31,7 @@ The [fixture parser](../../../src/playback/journal.rs) and [summary API](../../.
 - [ ] Does the quoted path come from the correct comparison direction and boundary order?
 - [ ] Are missing sides represented as `none`, without a fabricated content ref?
 
-The [core result](../../../src/playback/summary.rs) returns `first_divergence` separately. The [fixture shell](../../../src/cli/test/replayfixture/ops.rs) writes the receipt value, not that separate record. An explain receipt links the comparison and divergence refs but does not resolve the path. Withhold claims about an unavailable path payload; retain the input pair so an integration can recover and preserve the core result.
+The [core result](../../../src/playback/summary.rs) returns `first_divergence` separately. The [fixture shell](../../../crates/molten-cli/src/cli/test/replayfixture/ops.rs) writes the receipt value, not that separate record. An explain receipt links the comparison and divergence refs but does not resolve the path. Withhold claims about an unavailable path payload; retain the input pair so an integration can recover and preserve the core result.
 
 ## 4. Does reuse preserve the intended identity?
 

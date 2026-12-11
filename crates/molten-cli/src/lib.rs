@@ -1,0 +1,218 @@
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
+#[cfg(test)]
+#[path = "../../../src/test/support.rs"]
+mod test_support;
+
+mod cli;
+#[path = "main/mod.rs"]
+mod entrypoint;
+
+mod cli_artifact {
+    pub(crate) use crate::cli::core::artifact::*;
+}
+mod cli_cache {
+    pub(crate) use crate::cli::core::cache::*;
+}
+mod cli_catalog {
+    pub(crate) use crate::cli::core::catalog::*;
+}
+mod cli_chunk {
+    pub(crate) use crate::cli::core::chunk::*;
+}
+mod cli_cluster {
+    pub(crate) use crate::cli::ops::cluster::*;
+}
+mod cli_coordination {
+    pub(crate) use crate::cli::workflow::coordination::*;
+}
+mod cli_delivery {
+    pub(crate) use crate::cli::workflow::delivery::*;
+}
+mod cli_dogfood {
+    pub(crate) use crate::cli::ops::dogfood::*;
+}
+mod cli_drift {
+    pub(crate) use crate::cli::ops::drift::*;
+}
+mod cli_gate {
+    pub(crate) use crate::cli::evidence::gate::*;
+}
+mod cli_gateway {
+    pub(crate) use crate::cli::ops::gateway::*;
+}
+mod cli_harness {
+    pub(crate) use crate::cli::test::harness::*;
+}
+mod cli_job {
+    pub(crate) use crate::cli::workflow::job::*;
+}
+mod cli_ledger {
+    pub(crate) use crate::cli::ops::ledger::*;
+}
+mod cli_nixos_vm {
+    pub(crate) use crate::cli::ops::nixosvm::*;
+}
+mod cli_node {
+    pub(crate) use crate::cli::ops::node::*;
+}
+mod cli_octet {
+    pub(crate) use crate::cli::ops::octet::*;
+}
+mod cli_peer {
+    pub(crate) use crate::cli::ops::peer::*;
+}
+mod cli_plugin {
+    pub(crate) use crate::cli::ops::plugin::*;
+}
+mod cli_prod_soak {
+    pub(crate) use crate::cli::ops::prodsoak::*;
+}
+mod cli_protocol {
+    pub(crate) use crate::cli::workflow::protocol::*;
+}
+mod cli_provenance {
+    pub(crate) use crate::cli::workflow::provenance::*;
+}
+mod cli_raft {
+    pub(crate) use crate::cli::runtime::raft::*;
+}
+#[cfg(feature = "chaoscontrol-conformance")]
+mod cli_chaoscontrol {
+    pub(crate) use crate::cli::evidence::chaoscontrol::*;
+}
+mod cli_receipts {
+    pub(crate) use crate::cli::evidence::receipts::*;
+}
+mod cli_source_binding {
+    pub(crate) use crate::cli::ops::sourcebinding::*;
+}
+mod cli_reliability {
+    pub(crate) use crate::cli::ops::reliability::*;
+}
+mod cli_federation {
+    pub(crate) use crate::cli::workflow::federation::*;
+}
+#[cfg(feature = "spacewasm-pilot")]
+mod cli_pilots {
+    pub(crate) use crate::cli::runtime::pilots::*;
+}
+mod cli_remote {
+    pub(crate) use crate::cli::workflow::remote::*;
+}
+mod cli_replay_fixture {
+    pub(crate) use crate::cli::test::replayfixture::*;
+}
+mod cli_report {
+    pub(crate) use crate::cli::evidence::report::*;
+}
+mod cli_qualification {
+    pub(crate) use crate::cli::evidence::qualification::*;
+}
+mod cli_repro {
+    pub(crate) use crate::cli::runtime::repro::*;
+}
+mod cli_retention {
+    pub(crate) use crate::cli::workflow::retention::*;
+}
+mod cli_rewrite {
+    pub(crate) use crate::cli::runtime::rewrite::*;
+}
+mod cli_root {
+    pub(crate) use crate::entrypoint::root::*;
+}
+mod cli_schema {
+    pub(crate) use crate::cli::core::schema::*;
+}
+mod cli_secrets {
+    pub(crate) use crate::cli::runtime::secrets::*;
+}
+mod cli_vault {
+    pub(crate) use crate::cli::runtime::vault::*;
+}
+mod cli_service {
+    pub(crate) use crate::cli::runtime::service::*;
+}
+mod cli_fabric_time {
+    pub(crate) use crate::cli::runtime::fabric_time::*;
+}
+mod cli_fabric_simulation {
+    pub(crate) use crate::cli::runtime::fabric_simulation::*;
+}
+mod cli_system_extension {
+    pub(crate) use crate::cli::runtime::system_extension::*;
+}
+mod cli_world_commit {
+    pub(crate) use crate::cli::runtime::worldcommit::*;
+}
+mod cli_world_snapshot {
+    pub(crate) use crate::cli::runtime::worldsnapshot::*;
+}
+mod cli_world_authority {
+    pub(crate) use crate::cli::runtime::worldauthority::*;
+}
+mod cli_world_head {
+    pub(crate) use crate::cli::runtime::worldhead::*;
+}
+mod cli_world_distribution {
+    pub(crate) use crate::cli::runtime::worlddistribution::*;
+}
+mod cli_world_merge {
+    pub(crate) use crate::cli::runtime::worldmerge::*;
+}
+mod cli_world_promotion {
+    pub(crate) use crate::cli::runtime::worldpromotion::*;
+}
+mod cli_world_operator {
+    pub(crate) use crate::cli::runtime::world::*;
+}
+mod cli_storage {
+    pub(crate) use crate::cli::core::storage::*;
+}
+mod cli_transcript {
+    pub(crate) use crate::cli::core::transcript::*;
+}
+mod cli_traceability {
+    pub(crate) use crate::cli::ops::traceability::*;
+}
+mod cli_upgrade {
+    pub(crate) use crate::cli::runtime::upgrade::*;
+}
+mod cli_vat {
+    pub(crate) use crate::cli::runtime::vat::*;
+}
+
+pub(crate) type RetentionEvidenceArgs = cli_root::RetentionEvidenceArgs;
+#[cfg(test)]
+pub(crate) type RuntimeCommand = cli_root::RuntimeCommand;
+#[cfg(test)]
+pub(crate) type TestCommand = cli_root::TestCommand;
+
+#[cfg(test)]
+pub(crate) fn run_runtime_command(command: RuntimeCommand) -> molten::failures::Result<()> {
+    cli_root::run_runtime_command(command)
+}
+
+#[cfg(test)]
+pub(crate) fn run_test_command(command: TestCommand) -> molten::failures::Result<()> {
+    cli_root::run_test_command(command)
+}
+
+pub fn run() -> molten::failures::Result<()> {
+    cli_root::run()
+}
+
+pub fn run_entrypoint() -> std::process::ExitCode {
+    // r[impl dev_profiling.placement]
+    molten::profiling::enable_development_profiler();
+    if let Err(error) = run() {
+        eprintln!("error: {error}");
+        return std::process::ExitCode::FAILURE;
+    }
+    std::process::ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+#[path = "main/tests/mod.rs"]
+mod tests;

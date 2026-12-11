@@ -6,7 +6,7 @@ Start with preserved artifacts, not a second execution attempt. This guide separ
 
 ## Triage the boundary first
 
-Preserve the submitted files, target-root locations, output directory, stderr, and process status. Record whether a result exists and whether it contains an execution-receipt reference. In the [worker CLI](../../../src/cli/workflow/job/worker.rs), a returned worker execution is written before the command rejects a nonpassing result. Parsing, transport, execution, or file-writing errors can instead return earlier. A missing final file therefore does not prove that nothing happened.
+Preserve the submitted files, target-root locations, output directory, stderr, and process status. Record whether a result exists and whether it contains an execution-receipt reference. In the [worker CLI](../../../crates/molten-cli/src/cli/workflow/job/worker.rs), a returned worker execution is written before the command rejects a nonpassing result. Parsing, transport, execution, or file-writing errors can instead return earlier. A missing final file therefore does not prove that nothing happened.
 
 Use [the artifact reference](job-dag-and-result-reference.md) to identify file roles. Read copies of evidence if operational policy requires immutable incident originals. Do not remove a ledger, clear a cache, or delete transport state to make the symptom disappear.
 
@@ -61,7 +61,7 @@ For escalation, provide the request, admission, execution request, transport art
 - [Handbook](../README.md)
 - [Evidence and authority separation](../../technical/foundations/evidence-and-authority-separation.md)
 - [Reference-execution contract](../../unison-reference-execution.md)
-- [Worker shell and error boundaries](../../../src/cli/workflow/job/worker.rs)
+- [Worker shell and error boundaries](../../../crates/molten-cli/src/cli/workflow/job/worker.rs)
 - [Binding and recorded-delivery checks](../../../src/job/dag/worker/inspection.rs)
 - [Authority and target-only checks](../../../src/job/dag/worker/inspection.rs)
 - [Negative worker fixtures](../../../src/job/dag/tests/peers/refusals.rs)

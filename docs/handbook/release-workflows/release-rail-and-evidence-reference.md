@@ -18,7 +18,7 @@ These are configuration attribute names or CLI surfaces, not complete executable
 | `molten test gate release-profile` | Gate CLI and release-profile validator | Supplied profile fields to `release-profile-validation-v1` | Execution or authentication of every referenced artifact |
 | `molten test octet source-gate validate` | Octet CLI and source validator | Gate receipt, consumer, subject, optional scope to validation value | A substitute for downstream operation admission |
 
-CLI route ownership starts at [main aliases](../../../src/main.rs), proceeds through the [included test command enum](../../../src/main/root/command.rs), then the [gate declaration](../../../src/cli/evidence/gate/command.rs) or [Octet declaration](../../../src/cli/ops/octet/command.rs). Similar names do not mean these commands consume interchangeable records.
+CLI route ownership starts at [main aliases](../../../src/main.rs), proceeds through the [included test command enum](../../../crates/molten-cli/src/main/root/command.rs), then the [gate declaration](../../../crates/molten-cli/src/cli/evidence/gate/command.rs) or [Octet declaration](../../../crates/molten-cli/src/cli/ops/octet/command.rs). Similar names do not mean these commands consume interchangeable records.
 
 ## Dependency input fields
 

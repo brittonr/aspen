@@ -18,7 +18,7 @@ Acceptance evidence should identify the actual wrapper or adapter enforcing thes
 
 - [ ] **Are both registry and ledger views reviewed?** The [view implementation](../../../src/inventory/walk/render.rs) omits a registry payload when requested, but renders the ledger value in its fallback branch regardless of `include_payload`. A UI promising “metadata only” needs evidence specific to its chosen branch.
 - [ ] **Are summaries and search material reviewed separately?** [Search text construction](../../../src/inventory/walk/render.rs) combines summary text, artifact metadata, and redacted payload text. Do not assume redacting the last component proves confidentiality of the other components.
-- [ ] **Are responses, receipts, diagnostics, and output files included?** A sensitive reference may appear outside an item body. The [CLI IO helper](../../../src/cli/core/catalog/io.rs) prints receipts and optionally writes files; review terminal capture and file destinations as well as the nominal response.
+- [ ] **Are responses, receipts, diagnostics, and output files included?** A sensitive reference may appear outside an item body. The [CLI IO helper](../../../crates/molten-cli/src/cli/core/catalog/io.rs) prints receipts and optionally writes files; review terminal capture and file destinations as well as the nominal response.
 
 Accept only a clearly stated exposure contract: for example, suppression of an artifact as a result item is a narrower promise than suppressing every mention of its reference.
 

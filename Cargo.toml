@@ -12,6 +12,7 @@ license = "AGPL-3.0-or-later"
 [workspace.metadata.octet]
 default_scope = [
   "-p", "molten",
+  "-p", "molten-cli",
   "-p", "molten-core",
   "-p", "molten-release-policy",
   "-p", "molten-node-host",
@@ -43,7 +44,8 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 description = "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay"
-default-run = "molten"
+autobins = false
+autotests = false
 
 [lib]
 path = "src/lib.rs"
@@ -72,29 +74,8 @@ content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time
 test-fixtures = []
 
 [[bin]]
-name = "molten"
-path = "src/main.rs"
-
-[[test]]
-name = "doltlite_oracle"
-path = "tests/doltlite_oracle.rs"
-required-features = ["doltlite-oracle"]
-
-[[test]]
-name = "content_replication"
-path = "tests/content_replication/main.rs"
-
-[[test]]
-name = "executable_extent"
-path = "tests/executable_extent/main.rs"
-
-[[test]]
-name = "fabric_simulation_boundary"
-path = "tests/fabric_simulation_boundary/main.rs"
-
-[[test]]
-name = "outside_in"
-path = "tests/outside_in/main.rs"
+name = "molten-collaboration-scope"
+path = "src/bin/molten-collaboration-scope.rs"
 
 [[bin]]
 name = "molten-native-extension-fixture"
@@ -109,10 +90,67 @@ name = "molten-nickel-eval-worker"
 path = "src/bin/molten-nickel-eval-worker.rs"
 required-features = ["job-dag-construction"]
 
+[[bin]]
+name = "molten-service-host-cohort"
+path = "src/bin/molten-service-host-cohort.rs"
+
+[[bin]]
+name = "world-witness-consumer-pilot"
+path = "src/bin/world-witness-consumer-pilot.rs"
+
+[[bin]]
+name = "world-witness-provider-pilot"
+path = "src/bin/world-witness-provider-pilot.rs"
+
+[[test]]
+name = "collaborationnative"
+path = "tests/collaborationnative.rs"
+
+[[test]]
+name = "devfunctionprofilingboundary"
+path = "tests/devfunctionprofilingboundary.rs"
+
+[[test]]
+name = "directlanstreams"
+path = "tests/directlanstreams.rs"
+
+[[test]]
+name = "doltlite_oracle"
+path = "tests/doltlite_oracle.rs"
+required-features = ["doltlite-oracle"]
+
+[[test]]
+name = "executable_extent"
+path = "tests/executable_extent/main.rs"
+
+[[test]]
+name = "fabric_simulation_boundary"
+path = "tests/fabric_simulation_boundary/main.rs"
+
+[[test]]
+name = "fabricboundarycompat"
+path = "tests/fabricboundarycompat.rs"
+
+[[test]]
+name = "fastpathquint"
+path = "tests/fastpathquint.rs"
+
 [[test]]
 name = "job_dag_construction"
 path = "tests/job_dag_construction/main.rs"
 required-features = ["job-dag-construction"]
+
+[[test]]
+name = "moltennodehostfacade"
+path = "tests/moltennodehostfacade.rs"
+
+[[test]]
+name = "nativesystemextension"
+path = "tests/nativesystemextension.rs"
+
+[[test]]
+name = "worldcommit"
+path = "tests/worldcommit.rs"
 
 [dependencies]
 art = { version = "=1.0.0", optional = true }
@@ -253,6 +291,7 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 molten = { overflow-checks = true }
 molten-capability-authority-core = { overflow-checks = true }
 molten-catalog-upgrades-core = { overflow-checks = true }
+molten-cli = { overflow-checks = true }
 molten-composition-core = { overflow-checks = true }
 molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }

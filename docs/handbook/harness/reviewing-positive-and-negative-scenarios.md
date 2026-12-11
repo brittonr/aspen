@@ -68,5 +68,5 @@ Accept only the bounded claim supported by the actual evidence. Return missing b
 - [Authorized-send and denied-clock tests](../../../src/harness/tests/suite/grants.rs)
 - [Runner admission](../../../src/harness/runner/driver.rs)
 - [Runner resource timing](../../../src/harness/runner/dispatch.rs)
-- [Report validation CLI handler](../../../src/cli/evidence/report/ops.rs)
+- [Report validation CLI handler](../../../crates/molten-cli/src/cli/evidence/report/ops.rs)
 - [Executor classification](../../../src/harness/executor.rs)
