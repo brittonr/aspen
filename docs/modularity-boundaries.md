@@ -397,6 +397,18 @@ Wave 27 extracted the fourth vertical shell crate, `crates/molten-preserves-shel
 
 Registration: `molten-preserves-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-preserves-shell`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `crates/molten-node-host/Cargo.toml` (`molten-core` switched to `default-features = false` so `basalt`/`tokio`/`redb` never enter `molten-node-host` or `molten-preserves-shell`), `license-policy.tsv`, `config/testing/ignored-tests.toml`, `evidence/tracey/runtime-spine-{,content-refs-}direct-repairs.{ncl,json}`, and `docs/technical/{envelopes,foundations}/*.md`.
 
+## Phase 2 vertical shell crate extraction #5: `crates/molten-prolly-map` (Wave 28)
+
+Wave 28 extracted the fifth vertical shell crate, `crates/molten-prolly-map/` (`molten-prolly-map`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/prolly_map/mod.rs` (`pub mod prolly_map;` in `src/lib.rs`) | `crates/molten-prolly-map/src/lib.rs` | Moved into `#![forbid(unsafe_code)]` crate `molten-prolly-map` depending only on `molten-core` (`default-features = false`), `molten-node-host`, `molten-preserves-shell`, `preserves`, `blake3`, `redb`, `serde`, `serde_json`, and optional `art`/`marble` behind `marble-object-store` (with zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_prolly_map as prolly_map;` |
+| `src/prolly_map/{ports,records,service,store,storeretention,storesession}.rs`, `selection/{mod,dispatch}.rs`, `marble/{mod,backend,executor,retention}.rs` | `crates/molten-prolly-map/src/{ports,records,service,store,storeretention,storesession}.rs`, `selection/{mod,dispatch}.rs`, `marble/{mod,backend,executor,retention}.rs` | Moved cleanly (`src/prolly_map/` removed); root `Cargo.toml` drops direct optional `art`/`marble` edges and forwards `marble-object-store = ["molten-prolly-map/marble-object-store"]` |
+| `src/prolly_map/tests/{mod,faults,local,profile,scale_profile,selection,support,uncertain}.rs`, `tests/marble/{mod,faults,measure}.rs` | `crates/molten-prolly-map/src/tests/{mod,faults,local,profile,scale_profile,selection,support,uncertain}.rs`, `tests/marble/{mod,faults,measure}.rs` | Moved cleanly with crate-local `tempfile` workspace helper replacing `crate::test_support::process_workspace` |
+
+Registration: `molten-prolly-map` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[features] marble-object-store`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-prolly-map`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, `config/testing/ignored-tests.toml`, `docs/atlas.{ncl,md,html}`, `docs/source-sensitive-pages.md`, and `docs/technical/world-state/history-independent-semantic-maps.md`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

@@ -1,4 +1,4 @@
-//! Baseline scale profile for `src/prolly_map` at 1k / 4,096 / 10k / 100k entries
+//! Baseline scale profile for `crates/molten-prolly-map` at 1k / 4,096 / 10k / 100k entries
 //! supporting `evaluate-molten-prolly-world-storage-convergence`.
 //!
 //! Measures honest batch-seed, single-key edit, point-lookup latency, and block

@@ -782,6 +782,7 @@
           "molten-node-host"
           "molten-preserves-core"
           "molten-preserves-shell"
+          "molten-prolly-map"
           "molten-protocol-session-core"
           "molten-release-policy"
           "molten-raft-core"
@@ -958,6 +959,7 @@
         moltenNodeHostPkg = ws.workspaceMembers."molten-node-host".build;
         moltenExecutableExtentPkg = ws.workspaceMembers."molten-executable-extent".build;
         moltenPreservesShellPkg = ws.workspaceMembers."molten-preserves-shell".build;
+        moltenProllyMapPkg = ws.workspaceMembers."molten-prolly-map".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1272,6 +1274,7 @@
           molten-node-host = moltenNodeHostPkg;
           molten-executable-extent = moltenExecutableExtentPkg;
           molten-preserves-shell = moltenPreservesShellPkg;
+          molten-prolly-map = moltenProllyMapPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

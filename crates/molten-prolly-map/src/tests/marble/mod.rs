@@ -24,8 +24,8 @@ pub(super) fn marble_profile(block_ids: u64) -> MarbleStoreProfile {
     }
 }
 
-fn heap(label: &str) -> crate::test_support::ProcessWorkspace {
-    crate::test_support::process_workspace(label).expect("marble workspace")
+fn heap(label: &str) -> TestWorkspace {
+    temp_workspace(label)
 }
 
 fn block(label: &str) -> EncodedBlock {

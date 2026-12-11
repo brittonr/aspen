@@ -3,7 +3,7 @@ use molten_node_host::node_state::NamespaceKind;
 
 use super::*;
 
-const SELECTION: &str = include_str!("../../../config/marble-store/generated/selection.json");
+const SELECTION: &str = include_str!("../../../../config/marble-store/generated/selection.json");
 
 fn edited(edit: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut document = serde_json::from_str::<serde_json::Value>(SELECTION).expect("selection JSON");
@@ -79,7 +79,7 @@ fn a_marble_selection_opens_the_spike_backend() {
     let root = DirectoryRoot::from_dir(temporary.try_clone().expect("clone root"));
     root.create_layout().expect("node state layout");
     let storage = root.namespace(NamespaceKind::Storage).expect("storage namespace");
-    let heap = crate::test_support::process_workspace("marble_selection").expect("heap");
+    let heap = temp_workspace("marble_selection");
     let roots = ProllyStoreRoots {
         storage: &storage,
         marble_heap: Some(&heap),
@@ -88,7 +88,7 @@ fn a_marble_selection_opens_the_spike_backend() {
     assert!(matches!(store, SelectedProllyStore::MarbleArt(_)));
 }
 
-const DECISION: &str = include_str!("../../../config/marble-store/generated/decision.json");
+const DECISION: &str = include_str!("../../../../config/marble-store/generated/decision.json");
 
 fn decision_record() -> molten_core::marble_store::SpikeDecision {
     use molten_core::marble_store::*;

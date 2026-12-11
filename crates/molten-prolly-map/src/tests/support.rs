@@ -13,6 +13,36 @@ pub(super) const INITIAL_GENERATION: u64 = 0;
 pub(super) const FIRST_GENERATION: u64 = 1;
 pub(super) const SECOND_GENERATION: u64 = 2;
 
+#[cfg(feature = "marble-object-store")]
+pub(super) struct TestWorkspace {
+    dir: tempfile::TempDir,
+}
+
+#[cfg(feature = "marble-object-store")]
+impl std::ops::Deref for TestWorkspace {
+    type Target = std::path::Path;
+
+    fn deref(&self) -> &Self::Target {
+        self.dir.path()
+    }
+}
+
+#[cfg(feature = "marble-object-store")]
+impl AsRef<std::path::Path> for TestWorkspace {
+    fn as_ref(&self) -> &std::path::Path {
+        self.dir.path()
+    }
+}
+
+#[cfg(feature = "marble-object-store")]
+pub(super) fn temp_workspace(label: &str) -> TestWorkspace {
+    let dir = tempfile::Builder::new()
+        .prefix(&format!("molten-prolly-{label}-"))
+        .tempdir()
+        .expect("temporary prolly workspace");
+    TestWorkspace { dir }
+}
+
 pub(super) fn profile() -> ProllyProfile {
     standard_prolly_profile().expect("profile")
 }

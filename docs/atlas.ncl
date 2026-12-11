@@ -152,7 +152,7 @@
       payload = {
         type = "ProllyPublicationReceipt",
         fields = [ "map_id", "prior_root_ref", "next_root_ref", "generation", "staged_block_refs", "status" ],
-        source = "src/prolly_map/records.rs",
+        source = "crates/molten-prolly-map/src/records.rs",
       },
       chapter = "storage",
     },

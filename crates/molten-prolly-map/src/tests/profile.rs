@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn nickel_profile_and_benchmark_match_the_rust_projection() {
     let profile_json =
-        serde_json::from_str::<serde_json::Value>(include_str!("../../../config/prolly-map/generated/profile.json"))
+        serde_json::from_str::<serde_json::Value>(include_str!("../../../../config/prolly-map/generated/profile.json"))
             .expect("generated profile");
     let profile = profile();
     assert_eq!(
@@ -20,9 +20,10 @@ fn nickel_profile_and_benchmark_match_the_rust_projection() {
     );
     assert_eq!(profile_json.get("extraction_approved").and_then(serde_json::Value::as_bool), Some(false));
 
-    let benchmark =
-        serde_json::from_str::<serde_json::Value>(include_str!("../../../config/prolly-map/generated/benchmark.json"))
-            .expect("generated benchmark");
+    let benchmark = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../../../../config/prolly-map/generated/benchmark.json"
+    ))
+    .expect("generated benchmark");
     assert_eq!(
         benchmark.get("adversarial_node_bytes_maximum").and_then(serde_json::Value::as_u64),
         Some(u64::from(profile.max_node_bytes))
@@ -31,7 +32,7 @@ fn nickel_profile_and_benchmark_match_the_rust_projection() {
     assert_eq!(benchmark.get("creates_repository").and_then(serde_json::Value::as_bool), Some(false));
 
     let proof = serde_json::from_str::<serde_json::Value>(include_str!(
-        "../../../config/prolly-map/generated/proof-obligations.json"
+        "../../../../config/prolly-map/generated/proof-obligations.json"
     ))
     .expect("generated proof obligations");
     assert_eq!(
@@ -62,9 +63,10 @@ fn named_benchmark_thresholds_bind_measured_structural_facts() {
     let gc = plan_gc(&profile, &all_nodes, core::slice::from_ref(&edit.next.snapshot.root.top_node_ref), &[], &facts)
         .expect("gc plan");
     let measured = benchmark_map(&edit.next, &edit, &diff, &gc, true).expect("measurement");
-    let declared =
-        serde_json::from_str::<serde_json::Value>(include_str!("../../../config/prolly-map/generated/benchmark.json"))
-            .expect("benchmark profile");
+    let declared = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../../../../config/prolly-map/generated/benchmark.json"
+    ))
+    .expect("benchmark profile");
     assert_eq!(u64::from(measured.entry_count), json_u64(&declared, "entry_count"));
     assert_eq!(measured.logical_bytes, json_u64(&declared, "observed_logical_bytes"));
     assert_eq!(u64::from(measured.block_count), json_u64(&declared, "observed_block_count"));

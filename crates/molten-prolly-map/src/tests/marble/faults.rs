@@ -31,8 +31,8 @@ fn heap_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
 // r[verify aspen.marble_store.verification]
 #[test]
 fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
-    let target = crate::test_support::process_workspace("marble_interrupted").expect("target");
-    let scratch = crate::test_support::process_workspace("marble_interrupted_scratch").expect("scratch");
+    let target = temp_workspace("marble_interrupted");
+    let scratch = temp_workspace("marble_interrupted_scratch");
     let profile = marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&target, &profile).expect("target store");
     store.stage_blocks(&[block("committed")]).expect("committed batch");
@@ -56,7 +56,7 @@ fn an_interrupted_batch_leaves_no_mapping_after_recovery() {
 // r[verify aspen.marble_store.verification]
 #[test]
 fn a_torn_batch_trailer_refuses_the_open() {
-    let workspace = crate::test_support::process_workspace("marble_torn").expect("workspace");
+    let workspace = temp_workspace("marble_torn");
     let profile = marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("a"), block("b")]).expect("batch");
@@ -74,7 +74,7 @@ fn a_torn_batch_trailer_refuses_the_open() {
 // r[verify aspen.marble_store.identity]
 #[test]
 fn a_failed_write_batch_poisons_the_store_until_reopen() {
-    let workspace = crate::test_support::process_workspace("marble_poison").expect("workspace");
+    let workspace = temp_workspace("marble_poison");
     let profile = marble_profile(64);
     let mut store = MarbleArtBlockStore::open(&workspace, &profile).expect("store");
     store.stage_blocks(&[block("before")]).expect("first batch");
@@ -101,7 +101,7 @@ fn a_failed_write_batch_poisons_the_store_until_reopen() {
 
 #[test]
 fn the_backend_runs_scheduled_and_explicit_maintenance() {
-    let workspace = crate::test_support::process_workspace("marble_maintenance").expect("workspace");
+    let workspace = temp_workspace("marble_maintenance");
     let mut store = MarbleArtBlockStore::open(&workspace, &marble_profile(64)).expect("store");
     for index in 0..9 {
         store.stage_blocks(&[block(&format!("block-{index}"))]).expect("batch");

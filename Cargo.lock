@@ -4474,7 +4474,6 @@ dependencies = [
 name = "molten"
 version = "0.1.0"
 dependencies = [
- "art",
  "artifact-auth-core",
  "artifact-auth-ed25519",
  "artifact-binding-core",
@@ -4510,7 +4509,6 @@ dependencies = [
  "iroh-gossip",
  "kamacite-core",
  "mantle-wasm-consumer-verifier",
- "marble",
  "molten",
  "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
@@ -4525,6 +4523,7 @@ dependencies = [
  "molten-node-host",
  "molten-preserves-core",
  "molten-preserves-shell",
+ "molten-prolly-map",
  "molten-protocol-session-core",
  "molten-raft-core",
  "molten-reliability-model-core",
@@ -4750,6 +4749,25 @@ dependencies = [
  "preserves-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-prolly-map"
+version = "0.1.0"
+dependencies = [
+ "art",
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "marble",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

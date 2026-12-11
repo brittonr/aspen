@@ -108,7 +108,7 @@ pub mod pilot;
 pub mod pilot_readiness;
 pub mod playback;
 pub mod profiling;
-pub mod prolly_map;
+pub use molten_prolly_map as prolly_map;
 pub mod proof_trace_core;
 #[path = "evidence/mod.rs"]
 pub mod proofs;

@@ -1,8 +1,8 @@
 // The measured comparison of the Redb and marble-plus-art Prolly stores.
 //
 // Run explicitly; the numbers are recorded in the spike decision record:
-// `cargo test -p molten --lib --features marble-object-store
-//  prolly_map::tests::marble::measure -- --ignored --nocapture`
+// `cargo test -p molten-prolly-map --lib --features marble-object-store
+//  tests::marble::measure -- --ignored --nocapture`
 // Timings are diagnostic observations of one host, never correctness.
 
 #![cfg_attr(
@@ -173,7 +173,7 @@ fn print(workload_ref: &str, backend: &str, observed: &Observed) {
 fn measure_redb_and_marble_stores() {
     for workload in &WORKLOADS {
         let plans = plans(workload);
-        let redb_root = crate::test_support::process_workspace("measure_redb").expect("redb root");
+        let redb_root = temp_workspace("measure_redb");
         let redb_path = redb_root.to_path_buf();
         let directory = cap_std::fs::Dir::open_ambient_dir(&redb_root, cap_std::ambient_authority()).expect("dir");
         let root = DirectoryRoot::from_dir(directory);
@@ -183,7 +183,7 @@ fn measure_redb_and_marble_stores() {
             measure(&plans, &|| LocalProllyBlockStore::open(&storage).expect("redb"), &|_| redb_file_bytes(&redb_path));
         print(workload.workload_ref, "redb-current", &redb);
 
-        let heap = crate::test_support::process_workspace("measure_marble").expect("marble heap");
+        let heap = temp_workspace("measure_marble");
         let profile = marble_profile(1 << 32);
         let marble = measure(&plans, &|| MarbleArtBlockStore::open(&heap, &profile).expect("marble"), &|store| {
             store.maintain().expect("maintenance");

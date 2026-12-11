@@ -38,9 +38,9 @@ The [diff implementation](../../../crates/molten-core/src/prolly_map/operations.
 
 [Edit planning](../../../crates/molten-core/src/prolly_map/tree/build.rs) reuses the prior leaves before the first changed entry and rechunks from the start of the leaf that holds it. Leaf chunking restarts at every chunk start, so once a new chunk ends at a prior leaf start inside the unchanged suffix, the remaining prior leaves are reused unchanged. Internal levels are rebuilt over the complete leaf level by the same construction as the full rebuild, so the root is the rebuild root. A rechunk work bound falls back to the full rebuild; `plan_edits_reference` keeps the rebuild-first path as the oracle.
 
-[Snapshot loads](../../../src/prolly_map/service.rs) read every block through one bounded read session. The [Redb session](../../../src/prolly_map/storesession.rs) holds one read transaction for the session, enforces its block and byte bounds, and refuses reads after close or exhaustion.
+[Snapshot loads](../../../crates/molten-prolly-map/src/service.rs) read every block through one bounded read session. The [Redb session](../../../crates/molten-prolly-map/src/storesession.rs) holds one read transaction for the session, enforces its block and byte bounds, and refuses reads after close or exhaustion.
 
-[Publication](../../../src/prolly_map/service.rs) stages immutable blocks and then performs compare-and-advance on the map root and generation. An uncertain outcome triggers one durable-root read: exact successor means applied, exact predecessor means not applied, and another state remains unknown. Publication receipts explicitly deny future mutation and deletion authority.
+[Publication](../../../crates/molten-prolly-map/src/service.rs) stages immutable blocks and then performs compare-and-advance on the map root and generation. An uncertain outcome triggers one durable-root read: exact successor means applied, exact predecessor means not applied, and another state remains unknown. Publication receipts explicitly deny future mutation and deletion authority.
 
 ## Review, verification, and limits
 
@@ -54,5 +54,5 @@ History independence is an in-memory deterministic law under the chosen hash ass
 - [World-state diff and merge contract](../../world-state-diff-and-merge.md)
 - [Canonical tree construction and boundaries](../../../crates/molten-core/src/prolly_map/tree/build.rs)
 - [Edit and diff plans](../../../crates/molten-core/src/prolly_map/operations.rs)
-- [Publication, reconciliation, and GC admission](../../../src/prolly_map/service.rs)
+- [Publication, reconciliation, and GC admission](../../../crates/molten-prolly-map/src/service.rs)
 - [Technical companion](../README.md)
