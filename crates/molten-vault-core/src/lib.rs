@@ -14,7 +14,9 @@ pub mod identity;
 pub mod journal;
 pub mod ledger;
 pub mod policy;
+pub mod threshold;
 pub mod tokens;
+pub mod uki_attest;
 
 #[cfg(test)]
 mod tests;
@@ -74,6 +76,17 @@ pub use policy::SecretPlaintext;
 pub use policy::SecretRecord;
 /// Alias naming [`SecretAcl`] as a policy record for Aspen vault callers.
 pub type SecretPolicy = policy::SecretAcl;
+pub use threshold::KEK_COMMITMENT_DOMAIN;
+pub use threshold::KEK_SHARE_PAYLOAD_BYTES;
+pub use threshold::KEK_SHARE_SCHEMA;
+pub use threshold::KekShare;
+pub use threshold::MIN_THRESHOLD_K;
+pub use threshold::ThresholdError;
+pub use threshold::combine_cluster_kek;
+pub use threshold::combine_kek;
+pub use threshold::compute_kek_commitment;
+pub use threshold::required_split_entropy_bytes;
+pub use threshold::split_kek;
 pub use tokens::CAPABILITY_TOKEN_PREFIX;
 pub use tokens::CapabilityAuthorityKey;
 pub use tokens::CapabilityClaims;
@@ -82,3 +95,10 @@ pub use tokens::VerifiedCapabilityClaims;
 pub use tokens::VerifyCapabilityInput;
 pub use tokens::issue_capability_token;
 pub use tokens::verify_capability_token;
+pub use uki_attest::ApprovedUkiHash;
+pub use uki_attest::ApprovedUkiPolicy;
+pub use uki_attest::MAX_APPROVED_UKI_MACHINES;
+pub use uki_attest::MAX_APPROVED_UKIS_PER_MACHINE;
+pub use uki_attest::UKI_BLAKE3_HEX_LEN;
+pub use uki_attest::UkiAttestationDenial;
+pub use uki_attest::UkiAttestationOutcome;

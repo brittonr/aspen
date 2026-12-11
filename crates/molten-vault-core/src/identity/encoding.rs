@@ -2,17 +2,19 @@
 
 const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 
-pub(crate) fn ct_eq_str(a: &str, b: &str) -> bool {
-    let ab = a.as_bytes();
-    let bb = b.as_bytes();
-    if ab.len() != bb.len() {
+pub(crate) fn ct_eq_bytes(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
         return false;
     }
     let mut diff = 0_u8;
-    for (&x, &y) in ab.iter().zip(bb.iter()) {
+    for (&x, &y) in a.iter().zip(b.iter()) {
         diff |= x ^ y;
     }
     diff == 0
+}
+
+pub(crate) fn ct_eq_str(a: &str, b: &str) -> bool {
+    ct_eq_bytes(a.as_bytes(), b.as_bytes())
 }
 
 pub(crate) fn encode_lower_hex(bytes: &[u8]) -> alloc::string::String {
@@ -59,11 +61,18 @@ pub(crate) fn decode_lower_hex_bytes(
 }
 
 pub(crate) fn decode_hex_32(hex: &str) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
+    decode_lower_hex_32(hex, "cluster KEK")
+}
+
+pub(crate) fn decode_lower_hex_32(
+    hex: &str,
+    label: &str,
+) -> core::result::Result<[u8; 32], crate::identity::SecretError> {
     let bytes = hex.as_bytes();
     if bytes.len() != 64 {
-        return Err(crate::identity::SecretError::validation(
-            "hex cluster KEK must be exactly 64 lowercase hex characters",
-        ));
+        return Err(crate::identity::SecretError::validation(alloc::format!(
+            "{label} must be exactly 64 lowercase hex characters"
+        )));
     }
     let mut out = [0_u8; 32];
     for (idx, slot) in out.iter_mut().enumerate() {
@@ -72,15 +81,17 @@ pub(crate) fn decode_hex_32(hex: &str) -> core::result::Result<[u8; 32], crate::
         let hi_b = bytes
             .get(hi_idx)
             .copied()
-            .ok_or_else(|| crate::identity::SecretError::validation("truncated hex KEK"))?;
+            .ok_or_else(|| crate::identity::SecretError::validation(alloc::format!("truncated hex {label}")))?;
         let lo_b = bytes
             .get(lo_idx)
             .copied()
-            .ok_or_else(|| crate::identity::SecretError::validation("truncated hex KEK"))?;
-        let hi = decode_lower_nibble(hi_b)
-            .ok_or_else(|| crate::identity::SecretError::validation("invalid lowercase hex character in KEK"))?;
-        let lo = decode_lower_nibble(lo_b)
-            .ok_or_else(|| crate::identity::SecretError::validation("invalid lowercase hex character in KEK"))?;
+            .ok_or_else(|| crate::identity::SecretError::validation(alloc::format!("truncated hex {label}")))?;
+        let hi = decode_lower_nibble(hi_b).ok_or_else(|| {
+            crate::identity::SecretError::validation(alloc::format!("invalid lowercase hex character in {label}"))
+        })?;
+        let lo = decode_lower_nibble(lo_b).ok_or_else(|| {
+            crate::identity::SecretError::validation(alloc::format!("invalid lowercase hex character in {label}"))
+        })?;
         *slot = (hi << 4) | lo;
     }
     Ok(out)
