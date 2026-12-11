@@ -5,8 +5,8 @@ const MAPPED_DISPOSITION: &str = "mapped-and-unmapped";
 
 pub struct MappedBundle {
     mappings: Vec<Live>,
-    bundle: crate::executable_extent::producer::Bundle,
-    producer: crate::executable_extent::producer::Receipt,
+    bundle: crate::producer::Bundle,
+    producer: crate::producer::Receipt,
     profile: molten_core::executable_extent::ExtentCodeRootProfile,
 }
 
@@ -36,22 +36,22 @@ impl MappedBundle {
     /// # Errors
     ///
     /// Returns the first unmap or receipt serialization failure.
-    pub fn complete(self) -> Result<crate::executable_extent::ConsumerReceipt, super::ConsumeError> {
+    pub fn complete(self) -> Result<crate::ConsumerReceipt, super::ConsumeError> {
         let mut observations = Vec::with_capacity(self.mappings.len());
         for owned in self.mappings {
             let unmap = owned.mapping.unmap().map_err(super::ConsumeError::Linux)?;
             if unmap.final_state != executable_extent_core::PermissionState::Unmapped {
                 return Err(super::ConsumeError::Invariant);
             }
-            observations.push(crate::executable_extent::ConsumerMappingObservation {
+            observations.push(crate::ConsumerMappingObservation {
                 ordinal: owned.ordinal,
-                extent_identity_blake3: crate::executable_extent::producer::encode_digest(&owned.extent_identity),
-                mapping_identity_blake3: crate::executable_extent::producer::encode_digest(&owned.mapping_identity),
+                extent_identity_blake3: crate::producer::encode_digest(&owned.extent_identity),
+                mapping_identity_blake3: crate::producer::encode_digest(&owned.mapping_identity),
                 mapped_state: state_name(owned.mapped_state).to_string(),
                 final_state: state_name(unmap.final_state).to_string(),
             });
         }
-        crate::executable_extent::record::build(crate::executable_extent::record::ReceiptInput {
+        crate::record::build(crate::record::ReceiptInput {
             bundle: &self.bundle,
             producer: &self.producer,
             profile: &self.profile,
@@ -64,25 +64,25 @@ impl MappedBundle {
 }
 
 pub(super) fn prepare(
-    source: &impl crate::executable_extent::BundleSource,
+    source: &impl crate::BundleSource,
     request: &super::ConsumerRequest,
-    bundle: &crate::executable_extent::producer::Bundle,
-    producer: &crate::executable_extent::producer::Receipt,
+    bundle: &crate::producer::Bundle,
+    producer: &crate::producer::Receipt,
 ) -> Result<PreparedFacts, super::ConsumeError> {
-    let source_identity = crate::executable_extent::producer::decode_digest(&bundle.source_artifact_blake3)
-        .map_err(super::ConsumeError::Producer)?;
+    let source_identity =
+        crate::producer::decode_digest(&bundle.source_artifact_blake3).map_err(super::ConsumeError::Producer)?;
     let profile = build_profile(request, bundle, producer, source_identity)?;
     let members = read_members(source, bundle)?;
     let endianness = match bundle.endianness.as_str() {
         "little" => executable_extent_core::Endianness::Little,
         _ => {
-            return Err(super::ConsumeError::Producer(crate::executable_extent::producer::Error::Profile));
+            return Err(super::ConsumeError::Producer(crate::producer::Error::Profile));
         }
     };
     Ok(PreparedFacts {
         producer: molten_core::executable_extent::ProducerBundleFacts {
             code_root: profile,
-            layout_identity: crate::executable_extent::producer::decode_digest(&bundle.layout_identity_blake3)
+            layout_identity: crate::producer::decode_digest(&bundle.layout_identity_blake3)
                 .map_err(super::ConsumeError::Producer)?,
             format: bundle.format.clone(),
             architecture: bundle.architecture.clone(),
@@ -100,20 +100,18 @@ pub(super) fn prepare(
 
 fn build_profile(
     request: &super::ConsumerRequest,
-    bundle: &crate::executable_extent::producer::Bundle,
-    producer: &crate::executable_extent::producer::Receipt,
+    bundle: &crate::producer::Bundle,
+    producer: &crate::producer::Receipt,
     source_identity: [u8; blake3::OUT_LEN],
 ) -> Result<molten_core::executable_extent::ExtentCodeRootProfile, super::ConsumeError> {
     Ok(molten_core::executable_extent::ExtentCodeRootProfile {
         semantic_code: request.semantic_code,
         built_artifact: molten_core::executable_extent::BuiltArtifactIdentity::from_bytes(source_identity),
         extent_manifest: molten_core::executable_extent::ExtentManifestIdentity::from_bytes(
-            crate::executable_extent::producer::decode_digest(&bundle.bundle_identity_blake3)
-                .map_err(super::ConsumeError::Producer)?,
+            crate::producer::decode_digest(&bundle.bundle_identity_blake3).map_err(super::ConsumeError::Producer)?,
         ),
         producer_receipt: molten_core::executable_extent::ProducerReceiptIdentity::from_bytes(
-            crate::executable_extent::producer::decode_digest(&producer.receipt_identity_blake3)
-                .map_err(super::ConsumeError::Producer)?,
+            crate::producer::decode_digest(&producer.receipt_identity_blake3).map_err(super::ConsumeError::Producer)?,
         ),
         runtime_cohort: request.consumer.runtime_cohort,
         policy: request.consumer.policy,
@@ -121,8 +119,8 @@ fn build_profile(
 }
 
 fn read_members(
-    source: &impl crate::executable_extent::BundleSource,
-    bundle: &crate::executable_extent::producer::Bundle,
+    source: &impl crate::BundleSource,
+    bundle: &crate::producer::Bundle,
 ) -> Result<MemberFacts, super::ConsumeError> {
     let mut descriptors = Vec::with_capacity(bundle.extents.len());
     let mut remeasured = Vec::with_capacity(bundle.extents.len());
@@ -138,8 +136,7 @@ fn read_members(
             return Err(super::ConsumeError::ExtentRemeasurement);
         }
         let measured = *blake3::hash(&bytes).as_bytes();
-        let expected = crate::executable_extent::producer::decode_digest(&extent.content_blake3)
-            .map_err(super::ConsumeError::Producer)?;
+        let expected = crate::producer::decode_digest(&extent.content_blake3).map_err(super::ConsumeError::Producer)?;
         if measured != expected {
             return Err(super::ConsumeError::ExtentRemeasurement);
         }
@@ -167,12 +164,12 @@ fn read_members(
 }
 
 pub(super) fn map_admitted(
-    bundle: crate::executable_extent::producer::Bundle,
-    producer: crate::executable_extent::producer::Receipt,
+    bundle: crate::producer::Bundle,
+    producer: crate::producer::Receipt,
     prepared: PreparedFacts,
 ) -> Result<super::ConsumeOutcome, super::ConsumeError> {
-    let bundle_identity = crate::executable_extent::producer::decode_digest(&bundle.bundle_identity_blake3)
-        .map_err(super::ConsumeError::Producer)?;
+    let bundle_identity =
+        crate::producer::decode_digest(&bundle.bundle_identity_blake3).map_err(super::ConsumeError::Producer)?;
     let mut mappings = Vec::with_capacity(bundle.extents.len());
     for (extent, bytes) in bundle.extents.iter().zip(&prepared.payloads) {
         mappings.push(map_one(extent, bytes, &bundle, &prepared.producer.code_root, &bundle_identity)?);
@@ -189,14 +186,14 @@ pub(super) fn map_admitted(
 }
 
 fn map_one(
-    extent: &crate::executable_extent::producer::Member,
+    extent: &crate::producer::Member,
     bytes: &[u8],
-    bundle: &crate::executable_extent::producer::Bundle,
+    bundle: &crate::producer::Bundle,
     profile: &molten_core::executable_extent::ExtentCodeRootProfile,
     bundle_identity: &[u8; blake3::OUT_LEN],
 ) -> Result<Live, super::ConsumeError> {
-    let extent_identity = crate::executable_extent::producer::decode_digest(&extent.content_blake3)
-        .map_err(super::ConsumeError::Producer)?;
+    let extent_identity =
+        crate::producer::decode_digest(&extent.content_blake3).map_err(super::ConsumeError::Producer)?;
     let shared_extents = [executable_extent_core::Extent {
         offset_bytes: extent.virtual_offset_bytes,
         length_bytes: extent.length_bytes,
@@ -229,7 +226,7 @@ fn map_one(
     {
         return Err(super::ConsumeError::Invariant);
     }
-    let mapping_identity = crate::executable_extent::record::mapping_identity(
+    let mapping_identity = crate::record::mapping_identity(
         bundle_identity,
         &extent_identity,
         profile.runtime_cohort.as_bytes(),

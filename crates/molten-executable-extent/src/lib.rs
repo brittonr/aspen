@@ -3,6 +3,8 @@
 //! Molten owns current runtime admission and detached consumer receipts. The
 //! shared component owns layout, compatibility, W^X, and Linux mapping mechanics.
 
+#![forbid(unsafe_code)]
+
 mod orchestrator;
 mod ports;
 pub mod producer;

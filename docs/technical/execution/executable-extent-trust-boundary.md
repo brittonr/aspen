@@ -6,9 +6,9 @@ The executable-extent consumer checks one closed Mantle profile, independently r
 
 The closed profile accepts a single 4096-byte, executable-read-only extent for little-endian `x86_64-linux-gnu`, using `mantle-flat-page-v1` with no relocations. These restrictions are not generic ELF loading support. The optional `executable-extents` feature keeps the pilot outside default release roots until a separate release decision selects it.
 
-The [producer admission code](../../../src/executable_extent/producer/admission.rs) checks the bundle's schema and exact profile facts, its source and page sizes, member count, member offsets, permission, and identity links. It recomputes bundle identity from explicitly selected serialized material under the bundle identity domain. Producer-receipt validation checks linkage back to the bundle, publication observations, exact non-claims, receipt identity, and conformance evidence. A receipt with a valid-looking digest string but incorrect linked material is not sufficient.
+The [producer admission code](../../../crates/molten-executable-extent/src/producer/admission.rs) checks the bundle's schema and exact profile facts, its source and page sizes, member count, member offsets, permission, and identity links. It recomputes bundle identity from explicitly selected serialized material under the bundle identity domain. Producer-receipt validation checks linkage back to the bundle, publication observations, exact non-claims, receipt identity, and conformance evidence. A receipt with a valid-looking digest string but incorrect linked material is not sufficient.
 
-`ExtentCodeRootProfile` keeps semantic code, built artifact bytes, extent manifest, producer receipt, runtime cohort, and policy identities distinct. In [mapping preparation](../../../src/executable_extent/orchestrator/mapping.rs), those identities come from different inputs: semantic code from the request, measured artifact and publication identities from admitted producer material, and runtime/policy from the explicit consumer profile. Collapsing them into one “code hash” would erase which question each identity answers.
+`ExtentCodeRootProfile` keeps semantic code, built artifact bytes, extent manifest, producer receipt, runtime cohort, and policy identities distinct. In [mapping preparation](../../../crates/molten-executable-extent/src/orchestrator/mapping.rs), those identities come from different inputs: semantic code from the request, measured artifact and publication identities from admitted producer material, and runtime/policy from the explicit consumer profile. Collapsing them into one “code hash” would erase which question each identity answers.
 
 ## The shell remeasures rather than delegates belief
 
@@ -22,7 +22,7 @@ The pure compatibility and activation logic receives typed facts, not an instruc
 
 `CurrentAdmissionPort::observe` supplies current artifact, runtime, resource, policy, and execution facts. An unavailable observation is an error, not an optimistic default. A conclusive activation denial yields an `inert` consumer receipt with no mapping observations. Valid immutable bytes can therefore remain inert because current policy or authority differs from the context in which they were produced.
 
-There is a narrowly scoped ordering difference worth retaining during review. The [governing admission sequence](../../executable-extent-consumer.md) lists pure compatibility/W^X admission before asking for current facts. The inspected [orchestrator](../../../src/executable_extent/orchestrator/mod.rs) prepares remeasured facts, calls `admission.observe`, and then invokes `admit_code_profile` with the returned activation facts. This article does not claim a separate pre-observation invocation of that pure admission function. Both sources place mapping after admission, but the exact observable ordering of the current-facts port should be reviewed against these sources rather than inferred from the prose list.
+There is a narrowly scoped ordering difference worth retaining during review. The [governing admission sequence](../../executable-extent-consumer.md) lists pure compatibility/W^X admission before asking for current facts. The inspected [orchestrator](../../../crates/molten-executable-extent/src/orchestrator/mod.rs) prepares remeasured facts, calls `admission.observe`, and then invokes `admit_code_profile` with the returned activation facts. This article does not claim a separate pre-observation invocation of that pure admission function. Both sources place mapping after admission, but the exact observable ordering of the current-facts port should be reviewed against these sources rather than inferred from the prose list.
 
 ## Mapping is not execution, and mapping is not completion
 
@@ -47,8 +47,8 @@ Neither W^X admission nor a consumer receipt proves compiler correctness, code s
 ## Sources
 
 - [Executable-extent consumer contract](../../executable-extent-consumer.md)
-- [Producer identity and publication admission](../../../src/executable_extent/producer/admission.rs)
-- [Application-owned source and current-facts ports](../../../src/executable_extent/ports.rs)
-- [Consumer orchestration and inert outcomes](../../../src/executable_extent/orchestrator/mod.rs)
-- [Independent remeasurement, mapping, and teardown](../../../src/executable_extent/orchestrator/mapping.rs)
+- [Producer identity and publication admission](../../../crates/molten-executable-extent/src/producer/admission.rs)
+- [Application-owned source and current-facts ports](../../../crates/molten-executable-extent/src/ports.rs)
+- [Consumer orchestration and inert outcomes](../../../crates/molten-executable-extent/src/orchestrator/mod.rs)
+- [Independent remeasurement, mapping, and teardown](../../../crates/molten-executable-extent/src/orchestrator/mapping.rs)
 - [Technical companion](../README.md)

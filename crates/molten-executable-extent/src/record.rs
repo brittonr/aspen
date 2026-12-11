@@ -127,10 +127,10 @@ pub(crate) fn build(input: ReceiptInput<'_>) -> Result<ConsumerReceipt, serde_js
         mappings: input.mappings,
         extents_remeasured: true,
         detached_review_admitted: true,
-        executable_extent_repository: crate::executable_extent::EXECUTABLE_EXTENT_REPOSITORY.to_string(),
-        executable_extent_revision: crate::executable_extent::EXECUTABLE_EXTENT_REVISION.to_string(),
-        mantle_producer_repository: crate::executable_extent::MANTLE_PRODUCER_REPOSITORY.to_string(),
-        mantle_producer_revision: crate::executable_extent::MANTLE_PRODUCER_REVISION.to_string(),
+        executable_extent_repository: crate::EXECUTABLE_EXTENT_REPOSITORY.to_string(),
+        executable_extent_revision: crate::EXECUTABLE_EXTENT_REVISION.to_string(),
+        mantle_producer_repository: crate::MANTLE_PRODUCER_REPOSITORY.to_string(),
+        mantle_producer_revision: crate::MANTLE_PRODUCER_REVISION.to_string(),
         non_claims: NON_CLAIMS.iter().map(|claim| (*claim).to_string()).collect(),
     };
     let material = material(&receipt);

@@ -373,6 +373,17 @@ Wave 24 extracted the second vertical shell crate, `crates/molten-vault-shell/` 
 
 Registration: `molten-vault-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-vault-shell`, `packages.aspen-vault`), and `license-policy.tsv`.
 
+## Phase 2 vertical shell crate extraction #3: `crates/molten-executable-extent` (Wave 25)
+
+Wave 25 extracted the third vertical shell crate, `crates/molten-executable-extent/` (`molten-executable-extent`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/executable_extent/mod.rs` | `crates/molten-executable-extent/src/lib.rs` | Moved into `#![forbid(unsafe_code)]` crate `molten-executable-extent` depending only on `molten-core` (`default-features = false, features = ["executable-extents"]`), `executable-extent-{core,conformance,linux}`, `artifact-{auth,binding}-core`, `cap-std`, `cap-fs-ext`, `blake3`, `data-encoding`, and `serde`/`serde_json`; re-exported in `src/lib.rs` behind `#[cfg(feature = "executable-extents")]` via `pub use molten_executable_extent as executable_extent;` |
+| `src/executable_extent/{ports,record,store}.rs`, `orchestrator/{mod,mapping}.rs`, `producer/{mod,admission,conformance,model,review}.rs` | `crates/molten-executable-extent/src/{ports,record,store}.rs`, `orchestrator/{mod,mapping}.rs`, `producer/{mod,admission,conformance,model,review}.rs` | Moved cleanly (`src/executable_extent/` removed); root `Cargo.toml` drops direct `executable-extent-linux` and `executable-extents`→`data-encoding` edges onto `molten-executable-extent`, and standalone integration tests live in `crates/molten-executable-extent/tests/consumer.rs` |
+
+Registration: `molten-executable-extent` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, optional `[dependencies]`, `[features] executable-extents`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `artifactCargoDependencies`, `executableExtentDependencies`, `packages.molten-executable-extent`), `nix/checks/octet-cairn.nix`, `docs/technical/execution/executable-extent-trust-boundary.md`, and `license-policy.tsv`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

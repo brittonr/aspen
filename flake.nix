@@ -211,12 +211,16 @@
         artifactRootDevelopmentDependencies = rootCargoManifest.dev-dependencies;
         moltenCoreDependencies =
           (builtins.fromTOML (builtins.readFile ./crates/molten-core/Cargo.toml)).dependencies;
+        moltenExecutableExtentDependencies =
+          (builtins.fromTOML (builtins.readFile ./crates/molten-executable-extent/Cargo.toml)).dependencies;
         artifactCargoDependencies = [
           artifactRootDependencies.artifact-auth-core
           artifactRootDependencies.artifact-auth-ed25519
           artifactRootDependencies.artifact-binding-core
           moltenCoreDependencies.artifact-auth-core
           moltenCoreDependencies.artifact-binding-core
+          moltenExecutableExtentDependencies.artifact-auth-core
+          moltenExecutableExtentDependencies.artifact-binding-core
         ];
         artifactRequiredPackages = [
           "artifact-auth-core"
@@ -486,7 +490,9 @@
         executableExtentDependencies = [
           artifactRootDependencies.executable-extent-core
           artifactRootDependencies.executable-extent-conformance
-          artifactRootDependencies.executable-extent-linux
+          moltenExecutableExtentDependencies.executable-extent-core
+          moltenExecutableExtentDependencies.executable-extent-conformance
+          moltenExecutableExtentDependencies.executable-extent-linux
           moltenCoreDependencies.executable-extent-core
         ];
         executableExtentExpectedPackages = [
@@ -770,6 +776,7 @@
           "molten-core"
           "molten-dataspace-core"
           "molten-evidence-proof-core"
+          "molten-executable-extent"
           "molten-fastpath-core"
           "molten-job-dag-core"
           "molten-node-host"
@@ -948,6 +955,7 @@
           };
         moltenPkg = ws.workspaceMembers."molten-cli".build;
         moltenNodeHostPkg = ws.workspaceMembers."molten-node-host".build;
+        moltenExecutableExtentPkg = ws.workspaceMembers."molten-executable-extent".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1260,6 +1268,7 @@
           molten-startup-source-attestation = startupSourceBinding.attestation;
           onixos-molten-readiness-verifier = moltenReadinessVerifier;
           molten-node-host = moltenNodeHostPkg;
+          molten-executable-extent = moltenExecutableExtentPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

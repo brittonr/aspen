@@ -40,7 +40,6 @@ let
     cp ${../../checks/executable-extent-octet/Cargo.toml} "$out/Cargo.toml"
     cp ${../../checks/executable-extent-octet/Cargo.lock} "$out/Cargo.lock"
     cp ${../../checks/executable-extent-octet/dylint.toml} "$out/dylint.toml"
-    cp ${../../checks/executable-extent-octet/src/lib.rs} "$out/src/lib.rs"
     substituteInPlace "$out/Cargo.toml" \
       --replace-fail 'vendor/executable-extent' '${executableExtentSource}' \
       --replace-fail 'vendor/artifact' '${artifactSource}'
@@ -48,7 +47,7 @@ let
       "$out/product/molten-core/Cargo.toml"
     cp ${../../checks/executable-extent-octet/molten-core.lib.rs} \
       "$out/product/molten-core/src/lib.rs"
-    cp -R ${../../src/executable_extent} "$out/product/executable_extent"
+    cp -R ${../../crates/molten-executable-extent/src}/. "$out/src/"
     cp -R ${../../crates/molten-core/src/executable_extent} \
       "$out/product/molten-core/src/executable_extent"
   '';

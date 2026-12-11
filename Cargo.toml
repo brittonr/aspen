@@ -24,6 +24,7 @@ default_scope = [
   "-p", "molten-coordination-core",
   "-p", "molten-dataspace-core",
   "-p", "molten-evidence-proof-core",
+  "-p", "molten-executable-extent",
   "-p", "molten-fastpath-core",
   "-p", "molten-job-dag-core",
   "-p", "molten-raft-core",
@@ -55,10 +56,9 @@ path = "src/lib.rs"
 chaoscontrol-conformance = ["dep:chaoscontrol-smr", "dep:data-encoding", "dep:sha2"]
 doltlite-oracle = []
 executable-extents = [
-  "dep:data-encoding",
   "dep:executable-extent-conformance",
   "dep:executable-extent-core",
-  "dep:executable-extent-linux",
+  "dep:molten-executable-extent",
   "molten-core/executable-extents",
 ]
 job-dag-construction = ["dep:choregraph-nickel", "dep:nickel-eval"]
@@ -174,7 +174,6 @@ durable-authority-state-redb = { git = "https://seed.radicle.garden/z3kGDT73ja8r
 ed25519-dalek = "2.2"
 executable-extent-conformance = { git = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git", rev = "025d9636f0161777710dac37b3c210ca0ad9483f", optional = true }
 executable-extent-core = { git = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git", rev = "025d9636f0161777710dac37b3c210ca0ad9483f", optional = true }
-executable-extent-linux = { git = "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git", rev = "025d9636f0161777710dac37b3c210ca0ad9483f", optional = true }
 getrandom = "0.3"
 hex = "0.4.3"
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"], optional = true }
@@ -195,6 +194,7 @@ molten-composition-core = { path = "crates/molten-composition-core" }
 molten-coordination-core = { path = "crates/molten-coordination-core" }
 molten-dataspace-core = { path = "crates/molten-dataspace-core" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
+molten-executable-extent = { path = "crates/molten-executable-extent", optional = true }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
 molten-job-dag-core = { path = "crates/molten-job-dag-core" }
 molten-raft-core = { path = "crates/molten-raft-core" }
@@ -296,6 +296,7 @@ molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
+molten-executable-extent = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }

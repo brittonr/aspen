@@ -30,15 +30,15 @@ pub struct ConsumerRequest {
 #[derive(Debug)]
 pub enum ConsumeError {
     /// Capability-relative member access failed.
-    Source(crate::executable_extent::SourceError),
+    Source(crate::SourceError),
     /// Mantle producer bytes or identities failed admission.
-    Producer(crate::executable_extent::producer::Error),
+    Producer(crate::producer::Error),
     /// Independent extent remeasurement differed.
     ExtentRemeasurement,
     /// Pure Molten admission denied structural or compatibility facts.
     Admission(molten_core::executable_extent::AdmissionError),
     /// Current admission could not be observed conclusively.
-    AdmissionPort(crate::executable_extent::AdmissionPortError),
+    AdmissionPort(crate::AdmissionPortError),
     /// Shared Linux materialization, mapping, or teardown failed.
     Linux(executable_extent_linux::LinuxError),
     /// Detached consumer receipt serialization failed.
@@ -50,7 +50,7 @@ pub enum ConsumeError {
 /// A valid bundle that remains inert, or owned live mappings.
 pub enum ConsumeOutcome {
     /// Current authority denied mapping. No mapping effect occurred.
-    Inert(Box<crate::executable_extent::ConsumerReceipt>),
+    Inert(Box<crate::ConsumerReceipt>),
     /// Current authority admitted owned live mappings.
     Mapped(Box<MappedBundle>),
 }
@@ -63,21 +63,20 @@ pub enum ConsumeOutcome {
 /// mapping, or receipt failure. An unavailable authority observation fails
 /// closed.
 pub fn consume_bundle(
-    source: &impl crate::executable_extent::BundleSource,
-    admission: &impl crate::executable_extent::CurrentAdmissionPort,
+    source: &impl crate::BundleSource,
+    admission: &impl crate::CurrentAdmissionPort,
     request: &ConsumerRequest,
 ) -> Result<ConsumeOutcome, ConsumeError> {
     let bundle_bytes =
         source.read_leaf(&request.bundle_manifest_leaf, MAX_BUNDLE_BYTES).map_err(ConsumeError::Source)?;
-    let bundle = crate::executable_extent::producer::decode_bundle(&bundle_bytes).map_err(ConsumeError::Producer)?;
+    let bundle = crate::producer::decode_bundle(&bundle_bytes).map_err(ConsumeError::Producer)?;
     let producer_bytes =
         source.read_leaf(&request.producer_receipt_leaf, MAX_RECEIPT_BYTES).map_err(ConsumeError::Source)?;
-    let producer =
-        crate::executable_extent::producer::decode_receipt(&producer_bytes, &bundle).map_err(ConsumeError::Producer)?;
+    let producer = crate::producer::decode_receipt(&producer_bytes, &bundle).map_err(ConsumeError::Producer)?;
     if producer.bundle_manifest_leaf != request.bundle_manifest_leaf {
-        return Err(ConsumeError::Producer(crate::executable_extent::producer::Error::Linkage));
+        return Err(ConsumeError::Producer(crate::producer::Error::Linkage));
     }
-    crate::executable_extent::producer::detached_review(&bundle).map_err(ConsumeError::Producer)?;
+    crate::producer::detached_review(&bundle).map_err(ConsumeError::Producer)?;
 
     let prepared = mapping::prepare(source, request, &bundle, &producer)?;
     let activation = admission.observe(&prepared.producer.code_root).map_err(ConsumeError::AdmissionPort)?;
@@ -101,12 +100,12 @@ pub fn consume_bundle(
 }
 
 fn inert(
-    bundle: crate::executable_extent::producer::Bundle,
-    producer: crate::executable_extent::producer::Receipt,
+    bundle: crate::producer::Bundle,
+    producer: crate::producer::Receipt,
     profile: molten_core::executable_extent::ExtentCodeRootProfile,
     denial: molten_core::executable_extent::ActivationDenial,
 ) -> Result<ConsumeOutcome, ConsumeError> {
-    let receipt = crate::executable_extent::record::build(crate::executable_extent::record::ReceiptInput {
+    let receipt = crate::record::build(crate::record::ReceiptInput {
         bundle: &bundle,
         producer: &producer,
         profile: &profile,

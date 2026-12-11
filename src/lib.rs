@@ -48,7 +48,7 @@ pub mod edgeway;
 pub mod effective_config_core;
 pub mod engine;
 #[cfg(feature = "executable-extents")]
-pub mod executable_extent;
+pub use molten_executable_extent as executable_extent;
 pub mod extension;
 pub mod fabric;
 pub mod fabric_consistency;

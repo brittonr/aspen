@@ -4498,7 +4498,6 @@ dependencies = [
  "ed25519-dalek 2.2.0",
  "executable-extent-conformance",
  "executable-extent-core",
- "executable-extent-linux",
  "flux-profiler",
  "getrandom 0.3.4",
  "hardened-wasmtime-runtime",
@@ -4520,6 +4519,7 @@ dependencies = [
  "molten-core",
  "molten-dataspace-core",
  "molten-evidence-proof-core",
+ "molten-executable-extent",
  "molten-fastpath-core",
  "molten-job-dag-core",
  "molten-node-host",
@@ -4678,6 +4678,25 @@ version = "0.1.0"
 dependencies = [
  "hegeltest",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-executable-extent"
+version = "0.1.0"
+dependencies = [
+ "artifact-auth-core",
+ "artifact-binding-core",
+ "blake3",
+ "cap-fs-ext 3.4.5",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "data-encoding",
+ "executable-extent-conformance",
+ "executable-extent-core",
+ "executable-extent-linux",
+ "molten-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

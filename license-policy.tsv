@@ -9,6 +9,7 @@ package	crates/molten-coordination-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-dataspace-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-evidence-proof-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-executable-extent/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-fastpath-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-job-dag-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-node-host/Cargo.toml	AGPL-3.0-or-later
