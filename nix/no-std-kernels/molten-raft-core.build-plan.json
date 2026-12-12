@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0"
+    "path+file:///workspace/crates/molten-raft-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
-    "molten-raft-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0"
+    "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
+    "molten-raft-core": "path+file:///workspace/crates/molten-raft-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "537c3b19d0416fd6cefc7c1dad424fa869a503a3318d3e437389f2b8de288a9a",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "ebd0350b65d88eb1593006e0e95f04ad3f8fcb4590a9e133f92086469305fa95",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",
@@ -244,7 +244,7 @@
       "license": "MIT",
       "repository": "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0": {
+    "path+file:///workspace/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -309,7 +309,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0": {
+    "path+file:///workspace/crates/molten-raft-core#0.1.0": {
       "crateName": "molten-raft-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -321,7 +321,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         }
       ],

@@ -409,6 +409,10 @@ Wave 28 extracted the fifth vertical shell crate, `crates/molten-prolly-map/` (`
 
 Registration: `molten-prolly-map` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[features] marble-object-store`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-prolly-map`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, `config/testing/ignored-tests.toml`, `docs/atlas.{ncl,md,html}`, `docs/source-sensitive-pages.md`, and `docs/technical/world-state/history-independent-semantic-maps.md`.
 
+## Phase 2–3 `unit2nix` 20-plan sync & `license-boundary` green gate (Wave 29)
+
+Wave 29 synchronized all **20** `unit2nix` build plans (`build-plan.json`, `release-policy-build-plan.json`, `molten-core-no-std-build-plan.json`, and all 17 `nix/no-std-kernels/*.build-plan.json` + `.inputs.b3` digests) against the post-extraction `Cargo.lock` (covering all 29 workspace members, including the 5 extracted vertical shell crates `molten-cli`, `molten-vault-shell`, `molten-executable-extent`, `molten-preserves-shell`, and `molten-prolly-map`, with normalized `/workspace` paths and zero host-home path leaks), added the missing `crates/molten-raft-runtime/Cargo.toml` rule to `license-policy.tsv` so `checks.license-boundary` passes 100% green, and added standalone binary integration tests in `crates/molten-vault-shell/tests/clibin.rs` (`env!("CARGO_BIN_EXE_aspen-vault")`) so unmodified `unit2nix --workspace` emits `aspen-vault` in `crateBin` and `nix build .#packages.x86_64-linux.aspen-vault` produces a working standalone `$out/bin/aspen-vault` binary.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0"
+    "path+file:///workspace/crates/molten-resources-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
-    "molten-resources-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0"
+    "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+    "molten-resources-core": "path+file:///workspace/crates/molten-resources-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "05be679d50b7955ab79e43aa4d776823c64fe4f0d43262250b5dce1acc635340",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "a05cc6dd03835ffa7353af8f01738037aa682c940c8b864fe162176884da5fce",
   "crates": {
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
+    "path+file:///workspace/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -40,7 +40,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0": {
+    "path+file:///workspace/crates/molten-resources-core#0.1.0": {
       "crateName": "molten-resources-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -52,7 +52,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],

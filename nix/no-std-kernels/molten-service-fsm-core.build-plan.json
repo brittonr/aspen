@@ -1,19 +1,19 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0"
+    "path+file:///workspace/crates/molten-service-fsm-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-dataspace-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
-    "molten-runtime-admission-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
-    "molten-service-fsm-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0"
+    "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
+    "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+    "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "533d696be1c88077abec3e8a5583a032d7a0313ba50e72ae588442c88be0175e",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "6c28ab84dd30c6541f9eb7e325c4817446ee742094ab34b8125858a7d12103aa",
   "crates": {
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0": {
+    "path+file:///workspace/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -25,11 +25,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
@@ -50,7 +50,7 @@
       "description": "no_std runtime dataspace, turn, predicate, envelope, and spine kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
+    "path+file:///workspace/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -79,7 +79,7 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -103,7 +103,7 @@
       "description": "no_std runtime capability and deny-rule admission for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0": {
+    "path+file:///workspace/crates/molten-service-fsm-core#0.1.0": {
       "crateName": "molten-service-fsm-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -115,11 +115,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],

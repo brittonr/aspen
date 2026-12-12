@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0"
+    "path+file:///workspace/crates/molten-coordination-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-coordination-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0"
+    "molten-coordination-core": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+    "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "cc04e419da6280592952929e11ffdc2cf23bb2eba5367a0f00f544489d6a53d0",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "855836e22ba14373651822bce45d42e403504f351b48e57ee720c0bbfe97168a",
   "crates": {
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0": {
+    "path+file:///workspace/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -23,7 +23,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -40,7 +40,7 @@
       "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
+    "path+file:///workspace/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",

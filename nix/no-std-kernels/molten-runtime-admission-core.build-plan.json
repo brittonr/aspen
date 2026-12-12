@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0"
+    "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten-runtime-admission-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0"
+    "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "45605b25bfb976a28e66013494f0af5bca0c5827c33cf67f34e507327d3b8219",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "a83146a045ae1eb1feb989f51dd7cef385487afff8ec05c63d2abbeac2373f4a",
   "crates": {
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",

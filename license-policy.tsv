@@ -18,6 +18,7 @@ package	crates/molten-preserves-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-prolly-map/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-protocol-session-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-raft-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-raft-runtime/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-release-policy/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-reliability-model-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-resources-core/Cargo.toml	AGPL-3.0-or-later

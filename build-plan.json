@@ -1,66 +1,79 @@
 {
   "version": 1,
-  "workspaceRoot": "/home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps",
+  "workspaceRoot": "/workspace",
   "roots": [
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace#molten@0.1.0",
+    "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
+    "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
+    "path+file:///workspace/crates/molten-cli#0.1.0",
+    "path+file:///workspace/crates/molten-cli#0.1.0",
+    "path+file:///workspace/crates/molten-composition-core#0.1.0",
+    "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+    "path+file:///workspace/crates/molten-core#0.1.0",
+    "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
+    "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
+    "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
+    "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
+    "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+    "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+    "path+file:///workspace/crates/molten-prolly-map#0.1.0",
+    "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
+    "path+file:///workspace/crates/molten-raft-core#0.1.0",
+    "path+file:///workspace/crates/molten-raft-runtime#0.1.0",
+    "path+file:///workspace/crates/molten-release-policy#0.1.0",
+    "path+file:///workspace/crates/molten-release-policy#0.1.0",
+    "path+file:///workspace/crates/molten-reliability-model-core#0.1.0",
+    "path+file:///workspace/crates/molten-resources-core#0.1.0",
+    "path+file:///workspace/crates/molten-retention-core#0.1.0",
+    "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+    "path+file:///workspace/crates/molten-vault-core#0.1.0",
+    "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+    "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+    "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
+    "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
   "workspaceMembers": {
-    "molten": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0",
-    "molten-capability-authority-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
-    "molten-catalog-upgrades-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
-    "molten-composition-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
-    "molten-coordination-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
-    "molten-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
-    "molten-dataspace-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
-    "molten-evidence-proof-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
-    "molten-fastpath-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
-    "molten-job-dag-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
-    "molten-node-host": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
-    "molten-preserves-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
-    "molten-protocol-session-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
-    "molten-raft-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
-    "molten-raft-runtime": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0",
-    "molten-release-policy": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0",
-    "molten-reliability-model-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
-    "molten-resources-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
-    "molten-retention-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
-    "molten-runtime-admission-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
-    "molten-service-fsm-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
-    "molten-wasm-policy-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
-    "vm-cohort-core": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
+    "molten": "path+file:///workspace#molten@0.1.0",
+    "molten-capability-authority-core": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
+    "molten-catalog-upgrades-core": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
+    "molten-cli": "path+file:///workspace/crates/molten-cli#0.1.0",
+    "molten-composition-core": "path+file:///workspace/crates/molten-composition-core#0.1.0",
+    "molten-coordination-core": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+    "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
+    "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
+    "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
+    "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
+    "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
+    "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+    "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+    "molten-prolly-map": "path+file:///workspace/crates/molten-prolly-map#0.1.0",
+    "molten-protocol-session-core": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
+    "molten-raft-core": "path+file:///workspace/crates/molten-raft-core#0.1.0",
+    "molten-raft-runtime": "path+file:///workspace/crates/molten-raft-runtime#0.1.0",
+    "molten-release-policy": "path+file:///workspace/crates/molten-release-policy#0.1.0",
+    "molten-reliability-model-core": "path+file:///workspace/crates/molten-reliability-model-core#0.1.0",
+    "molten-resources-core": "path+file:///workspace/crates/molten-resources-core#0.1.0",
+    "molten-retention-core": "path+file:///workspace/crates/molten-retention-core#0.1.0",
+    "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+    "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
+    "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+    "molten-wasm-policy-core": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
+    "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "26df13be1f1a3b856c7447f4ed85e23d4f0e7dbf0e74d0c20ea9801bacf92728",
-  "inputsHash": "d0d27ee3a92f5661cc33041737639875bd5f431a8949df48c3a0740223362f72",
+  "cargoLockHash": "12de2346db7ffb32739d6cc1a755c9c9bcd17d498599a80da55773f8182c7162",
+  "inputsHash": "927e8255076e6e79a26081aa2016ecd07492b234c69e45bc62976d496cedd7ce",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -1454,6 +1467,114 @@
       "license": "MIT",
       "repository": "https://github.com/tweag/nickel"
     },
+    "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-conformance@0.1.0": {
+      "crateName": "executable-extent-conformance",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git",
+        "rev": "025d9636f0161777710dac37b3c210ca0ad9483f",
+        "subDir": "crates/executable-extent-conformance",
+        "sha256": "sha256-gN8jGxgxwckXu/YyG/p2YGkQnPrsJZPfkCy5t3r3yo4="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0",
+          "externCrateName": "executable_extent_core"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Reusable executable-extent conformance vectors",
+      "license": "MIT OR Apache-2.0"
+    },
+    "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0": {
+      "crateName": "executable-extent-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git",
+        "rev": "025d9636f0161777710dac37b3c210ca0ad9483f",
+        "subDir": "crates/executable-extent-core",
+        "sha256": "sha256-gN8jGxgxwckXu/YyG/p2YGkQnPrsJZPfkCy5t3r3yo4="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Pure executable-extent policy core",
+      "license": "MIT OR Apache-2.0"
+    },
+    "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-linux@0.1.0": {
+      "crateName": "executable-extent-linux",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git",
+        "rev": "025d9636f0161777710dac37b3c210ca0ad9483f",
+        "subDir": "crates/executable-extent-linux",
+        "sha256": "sha256-gN8jGxgxwckXu/YyG/p2YGkQnPrsJZPfkCy5t3r3yo4="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0",
+          "externCrateName": "executable_extent_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.4",
+          "externCrateName": "rustix"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Linux effect shell for executable extents",
+      "license": "AGPL-3.0-or-later"
+    },
     "git+https://seed.radicle.garden/z3hRCegTsS8jpJVgxYfb9psEzxHpG.git?rev=57c834dfd0da2f092e2cbbd0e48bb60b61e2d06e#hardened-wasmtime-runtime@0.1.0": {
       "crateName": "hardened-wasmtime-runtime",
       "version": "0.1.0",
@@ -1998,7 +2119,7 @@
       "license": "AGPL-3.0-or-later",
       "repository": "rad:zqhtZvsteJhxCJE96dMAZSZ9y1PX"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps#molten@0.1.0": {
+    "path+file:///workspace#molten@0.1.0": {
       "crateName": "molten",
       "version": "0.1.0",
       "edition": "2024",
@@ -2032,12 +2153,20 @@
           "externCrateName": "basalt"
         },
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+          "externCrateName": "base64"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
           "externCrateName": "blake3"
         },
         {
           "packageId": "git+https://github.com/OnixResearch/bounded-exec.git?rev=29dac88ecded94457572db3fdfaaaab95fa91525#bounded-exec@0.1.0",
           "externCrateName": "bounded_exec"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
+          "externCrateName": "bytes"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
@@ -2108,79 +2237,95 @@
           "externCrateName": "mantle_wasm_consumer_verifier"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
           "externCrateName": "molten_capability_authority_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
           "externCrateName": "molten_catalog_upgrades_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
           "externCrateName": "molten_coordination_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
           "externCrateName": "molten_fastpath_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
           "externCrateName": "molten_job_dag_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
           "externCrateName": "molten_node_host"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-prolly-map#0.1.0",
+          "externCrateName": "molten_prolly_map"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-raft-core#0.1.0",
           "externCrateName": "molten_raft_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-reliability-model-core#0.1.0",
           "externCrateName": "molten_reliability_model_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-resources-core#0.1.0",
           "externCrateName": "molten_resources_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
           "externCrateName": "molten_service_fsm_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
+          "externCrateName": "molten_vault_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
+          "externCrateName": "molten_vault_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
           "externCrateName": "molten_wasm_policy_core"
         },
         {
@@ -2190,10 +2335,6 @@
         {
           "packageId": "git+https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5fdG9F.git?rev=2d1fb2b59f373967cc69e13ec289759d9cd4df46#nickel-lang@2.2.0",
           "externCrateName": "nickel_lang"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-bigint@0.4.6",
-          "externCrateName": "num_bigint"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
@@ -2304,6 +2445,10 @@
           "externCrateName": "wit_bindgen"
         },
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#zstd@0.13.4",
           "externCrateName": "zstd"
         }
@@ -2339,10 +2484,6 @@
         "lib"
       ],
       "crateBin": [
-        {
-          "name": "molten",
-          "path": "src/main.rs"
-        },
         {
           "name": "molten-addressable-counter",
           "path": "src/addressable_actor/counter/main.rs"
@@ -2388,7 +2529,7 @@
       "description": "Aspen: a Rust runtime for distributed systems with explicit authority, bounded effects, and deterministic replay",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-capability-authority-core#0.1.0": {
+    "path+file:///workspace/crates/molten-capability-authority-core#0.1.0": {
       "crateName": "molten-capability-authority-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2400,11 +2541,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2427,7 +2568,7 @@
       "description": "no_std capability tokens, claim authority, authority currentness and revocation, and effect envelopes for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0": {
+    "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0": {
       "crateName": "molten-catalog-upgrades-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2439,19 +2580,19 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         }
       ],
@@ -2474,7 +2615,143 @@
       "description": "no_std catalog query, upgrade planning, plugin admission, secret policy, and peer bootstrap kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-composition-core#0.1.0": {
+    "path+file:///workspace/crates/molten-cli#0.1.0": {
+      "crateName": "molten-cli",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-cli"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0",
+          "externCrateName": "basalt"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+          "externCrateName": "base64"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
+          "externCrateName": "cap_fs_ext"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#clap@4.6.1",
+          "externCrateName": "clap"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "externCrateName": "ed25519_dalek"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
+          "externCrateName": "hex"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
+          "externCrateName": "iroh"
+        },
+        {
+          "packageId": "path+file:///workspace#molten@0.1.0",
+          "externCrateName": "molten"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+          "externCrateName": "molten_coordination_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
+          "externCrateName": "molten_vault_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.4",
+          "externCrateName": "rustix"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#toml@0.9.12+spec-1.1.0",
+          "externCrateName": "toml"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zstd@0.13.4",
+          "externCrateName": "zstd"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tar@0.4.46",
+          "externCrateName": "tar"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [
+        {
+          "name": "molten",
+          "path": "src/main.rs"
+        }
+      ],
+      "links": null,
+      "description": "Aspen CLI imperative shell and `molten` command binary",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-composition-core#0.1.0": {
       "crateName": "molten-composition-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2504,7 +2781,7 @@
       "description": "no_std service recovery composition vocabulary and property evaluation for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0": {
+    "path+file:///workspace/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2516,7 +2793,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2539,7 +2816,7 @@
       "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0": {
+    "path+file:///workspace/crates/molten-core#0.1.0": {
       "crateName": "molten-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2550,6 +2827,7 @@
       },
       "features": [
         "default",
+        "executable-extents",
         "std"
       ],
       "dependencies": [
@@ -2576,6 +2854,10 @@
         {
           "packageId": "git+https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git?rev=7f55597b5dc879b7601856e8d7fd0dbacaa2a498#content-identity-core@0.1.0",
           "externCrateName": "content_identity_core"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0",
+          "externCrateName": "executable_extent_core"
         },
         {
           "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#kamacite-core@0.1.0",
@@ -2621,7 +2903,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0": {
+    "path+file:///workspace/crates/molten-dataspace-core#0.1.0": {
       "crateName": "molten-dataspace-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2633,11 +2915,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
           "externCrateName": "molten_runtime_admission_core"
         },
         {
@@ -2664,7 +2946,7 @@
       "description": "no_std runtime dataspace, turn, predicate, envelope, and spine kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-evidence-proof-core#0.1.0": {
+    "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2676,7 +2958,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2699,7 +2981,86 @@
       "description": "no_std evidence chains, signed receipts, provenance, proof composition, traceability and drift kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-fastpath-core#0.1.0": {
+    "path+file:///workspace/crates/molten-executable-extent#0.1.0": {
+      "crateName": "molten-executable-extent",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-executable-extent"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0",
+          "externCrateName": "artifact_auth_core"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-binding-core@0.1.0",
+          "externCrateName": "artifact_binding_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
+          "externCrateName": "cap_fs_ext"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#data-encoding@2.11.0",
+          "externCrateName": "data_encoding"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-conformance@0.1.0",
+          "externCrateName": "executable_extent_conformance"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-core@0.1.0",
+          "externCrateName": "executable_extent_core"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z37R1bP1kHcELs89RNbQRaqbCVKxB.git?rev=025d9636f0161777710dac37b3c210ca0ad9483f#executable-extent-linux@0.1.0",
+          "externCrateName": "executable_extent_linux"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Capability-relative executable-extent consumer shell (Mantle bundle admission, remeasurement, Linux W^X mapping, and detached consumer receipts)",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2731,7 +3092,7 @@
       "description": "no_std bounded consensus fast-path design model for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-job-dag-core#0.1.0": {
+    "path+file:///workspace/crates/molten-job-dag-core#0.1.0": {
       "crateName": "molten-job-dag-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2743,7 +3104,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2766,7 +3127,7 @@
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-node-host#0.1.0": {
+    "path+file:///workspace/crates/molten-node-host#0.1.0": {
       "crateName": "molten-node-host",
       "version": "0.1.0",
       "edition": "2024",
@@ -2788,23 +3149,23 @@
           "externCrateName": "cap_std"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-catalog-upgrades-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
           "externCrateName": "molten_catalog_upgrades_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-retention-core#0.1.0",
           "externCrateName": "molten_retention_core"
         }
       ],
@@ -2831,7 +3192,7 @@
       "description": "Capability-rooted node host boundary for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0": {
+    "path+file:///workspace/crates/molten-preserves-core#0.1.0": {
       "crateName": "molten-preserves-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2866,7 +3227,141 @@
       "description": "no_std canonical packed Preserves encoding, BLAKE3 identity, and bounded traversal for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-protocol-session-core#0.1.0": {
+    "path+file:///workspace/crates/molten-preserves-shell#0.1.0": {
+      "crateName": "molten-preserves-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-preserves-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#num-bigint@0.4.6",
+          "externCrateName": "num_bigint"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves-schema@6.0.0-rc.10",
+          "externCrateName": "preserves_schema"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Thin std Preserves bridge, canonical codec rail, and IOValue interop for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-prolly-map#0.1.0": {
+      "crateName": "molten-prolly-map",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-prolly-map"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Capability-rooted Prolly semantic-state map shell, Redb/Marble block stores, publication, and GC admission for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-protocol-session-core#0.1.0": {
       "crateName": "molten-protocol-session-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2878,7 +3373,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -2901,7 +3396,7 @@
       "description": "no_std protocol session projection, endpoint transitions, and sans-I/O protocol core for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0": {
+    "path+file:///workspace/crates/molten-raft-core#0.1.0": {
       "crateName": "molten-raft-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -2913,7 +3408,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         }
       ],
@@ -2940,7 +3435,7 @@
       "description": "no_std replicated Raft state machine, transitions, and effect plans for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-runtime#0.1.0": {
+    "path+file:///workspace/crates/molten-raft-runtime#0.1.0": {
       "crateName": "molten-raft-runtime",
       "version": "0.1.0",
       "edition": "2024",
@@ -2960,15 +3455,15 @@
           "externCrateName": "iroh"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-coordination-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
           "externCrateName": "molten_coordination_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-raft-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-raft-core#0.1.0",
           "externCrateName": "molten_raft_core"
         },
         {
@@ -3007,7 +3502,7 @@
       "description": "Reusable Iroh + Redb replicated Raft runtime around molten-raft-core and molten-coordination-core",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-release-policy#0.1.0": {
+    "path+file:///workspace/crates/molten-release-policy#0.1.0": {
       "crateName": "molten-release-policy",
       "version": "0.1.0",
       "edition": "2024",
@@ -3023,7 +3518,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
         {
@@ -3051,7 +3546,7 @@
       "links": null,
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-reliability-model-core#0.1.0": {
+    "path+file:///workspace/crates/molten-reliability-model-core#0.1.0": {
       "crateName": "molten-reliability-model-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3094,7 +3589,7 @@
       "description": "no_std register workload, history, and fault-profile models for Aspen live reliability",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-resources-core#0.1.0": {
+    "path+file:///workspace/crates/molten-resources-core#0.1.0": {
       "crateName": "molten-resources-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3106,7 +3601,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3129,7 +3624,7 @@
       "description": "no_std resource records, admission, watch, placement, reconcile, and backpressure kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-retention-core#0.1.0": {
+    "path+file:///workspace/crates/molten-retention-core#0.1.0": {
       "crateName": "molten-retention-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3141,7 +3636,7 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3164,7 +3659,7 @@
       "description": "no_std retention, custody, pin, and GC planning kernel for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-runtime-admission-core#0.1.0": {
+    "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3194,7 +3689,7 @@
       "description": "no_std runtime capability and deny-rule admission for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-service-fsm-core#0.1.0": {
+    "path+file:///workspace/crates/molten-service-fsm-core#0.1.0": {
       "crateName": "molten-service-fsm-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3206,11 +3701,11 @@
       "features": [],
       "dependencies": [
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-dataspace-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         }
       ],
@@ -3233,7 +3728,146 @@
       "description": "no_std service record, worker runtime, supervision, node service FSM, node profile and lifecycle kernels for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-wasm-policy-core#0.1.0": {
+    "path+file:///workspace/crates/molten-vault-core#0.1.0": {
+      "crateName": "molten-vault-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-vault-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#aes-gcm@0.10.3",
+          "externCrateName": "aes_gcm"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "no_std envelope-encrypted secret vault authority core for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-vault-shell#0.1.0": {
+      "crateName": "molten-vault-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-vault-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#base64@0.22.1",
+          "externCrateName": "base64"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#bytes@1.11.1",
+          "externCrateName": "bytes"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#clap@4.6.1",
+          "externCrateName": "clap"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.3.4",
+          "externCrateName": "getrandom"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
+          "externCrateName": "hex"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#http-body-util@0.1.3",
+          "externCrateName": "http_body_util"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hyper@1.9.0",
+          "externCrateName": "hyper"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#hyper-util@0.1.20",
+          "externCrateName": "hyper_util"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
+          "externCrateName": "iroh"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
+          "externCrateName": "molten_vault_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.0",
+          "externCrateName": "zeroize"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [
+        {
+          "name": "aspen-vault",
+          "path": "src/bin/aspen-vault.rs"
+        }
+      ],
+      "links": null,
+      "description": "Aspen Vault Authority imperative shell (HTTP, Iroh /onix/secrets/1, durable store, standalone aspen-vault binary)",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0": {
       "crateName": "molten-wasm-policy-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3249,7 +3883,7 @@
           "externCrateName": "blake3"
         },
         {
-          "packageId": "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/crates/molten-preserves-core#0.1.0",
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
         {
@@ -3280,7 +3914,7 @@
       "description": "no_std Wasm component admission, profile, and optimization policy for Aspen",
       "license": "AGPL-3.0-or-later"
     },
-    "path+file:///home/brittonr/.local/state/worktrees/brittonr/aspen/wave14-defrag-deps/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
+    "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {
       "crateName": "vm-cohort-core",
       "version": "0.1.0",
       "edition": "2024",
@@ -3410,7 +4044,9 @@
       "source": {
         "type": "crates-io"
       },
-      "features": [],
+      "features": [
+        "alloc"
+      ],
       "dependencies": [
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7",
@@ -3447,7 +4083,8 @@
         "type": "crates-io"
       },
       "features": [
-        "aes"
+        "aes",
+        "alloc"
       ],
       "dependencies": [
         {
@@ -27440,6 +28077,8 @@
         "net",
         "rt",
         "rt-multi-thread",
+        "signal",
+        "signal-hook-registry",
         "socket2",
         "sync",
         "test-util",
@@ -27462,6 +28101,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#pin-project-lite@0.2.17",
           "externCrateName": "pin_project_lite"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#signal-hook-registry@1.4.8",
+          "externCrateName": "signal_hook_registry"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#socket2@0.6.3",
