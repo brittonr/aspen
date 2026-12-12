@@ -1014,7 +1014,7 @@ in
           9a24814b1023720459092e2fc0126c09ad6af221b6ec876948d0c67c2bcb5452
         test "$(b3sum "$package_root/bin/doltlite" | cut -d ' ' -f 1)" = \
           019983d04bbbd689aec0faac418f99fa49f2f61e888bed8d9e0f34cfc8b3e08b
-        test "$(b3sum src/world_state_oracle/process.rs | cut -d ' ' -f 1)" = \
+        test "$(b3sum crates/molten-world-ops/src/world_state_oracle/process.rs | cut -d ' ' -f 1)" = \
           a4b36a1a46cff61a2c4efb5fa4bbd26778467d65b9cc511197470607ac3e393a
         rg -Fq 'pin_commit_rejected' "$source_root/test/concurrent_commit_test.c"
         rg -Fq 'mp_conflict_detected' "$source_root/test/multi_process_test.c"
@@ -1055,7 +1055,7 @@ in
         rg -Fq 'DOLTLITE_ENABLE_REMOTES=0' flake.nix
         rg -Fq 'DOLTLITE_VEC1=0' flake.nix
         rg -Fq '#[cfg(feature = "doltlite-oracle")]' src/lib.rs
-        rg -Fq 'pub trait SemanticStateOracle' src/world_state_oracle/ports.rs
+        rg -Fq 'pub trait SemanticStateOracle' crates/molten-world-ops/src/world_state_oracle/ports.rs
         if rg -n 'std::fs|std::path|PathBuf|sqlite3|bounded_exec|CommandSpec' \
           crates/molten-core/src/world_state_oracle; then
           echo "effect or vendor type leaked into the oracle core" >&2

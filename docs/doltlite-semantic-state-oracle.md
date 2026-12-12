@@ -23,7 +23,7 @@ The build sets these values:
 - `DOLTLITE_VEC1=0`
 - `DOLTLITE_VERSION=10170ed8`
 
-The root Cargo feature `doltlite-oracle` exposes the test shell. Default product builds do not expose `src/world_state_oracle`.
+The root Cargo feature `doltlite-oracle` exposes the test shell (`crates/molten-world-ops/src/world_state_oracle`). Default product builds do not expose `molten::world_state_oracle`.
 
 ## License and notice boundary
 

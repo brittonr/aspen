@@ -1379,9 +1379,9 @@ in
         test -f ${basalt-src}/.cairn/archive/2026-08-26-add-world-branch-authority-policy/tasks.md
         test -f ${../../.cairn/archive/1970-01-01-bind-world-promotion-to-effect-release/tasks.md}
         test -f ${../../crates/molten-core/src/world_branch_authority/mod.rs}
-        test -f ${../../src/world_branch_authority/promotion.rs}
-        grep -Fq 'dispatch_authorized: false' ${../../src/world_branch_authority/promotion.rs}
-        ! grep -Fq 'fn dispatch' ${../../src/world_branch_authority/ports.rs}
+        test -f ${../../crates/molten-world-ops/src/world_branch_authority/promotion.rs}
+        grep -Fq 'dispatch_authorized: false' ${../../crates/molten-world-ops/src/world_branch_authority/promotion.rs}
+        ! grep -Fq 'fn dispatch' ${../../crates/molten-world-ops/src/world_branch_authority/ports.rs}
         touch "$out"
       '';
 
@@ -1596,7 +1596,7 @@ in
         test -f ${../../.cairn/archive/2026-08-27-add-world-commit-replication-and-retention/tasks.md}
         test -f ${../../.cairn/archive/1970-01-01-add-world-commit-replay-capsules/tasks.md}
         test -f ${../../crates/molten-core/src/world_operator/mod.rs}
-        test -f ${../../src/world_operator/mod.rs}
+        test -f ${../../crates/molten-world-ops/src/world_operator/mod.rs}
         touch "$out"
       '';
 

@@ -14,7 +14,7 @@ The [world declaration](../../../crates/molten-cli/src/cli/runtime/world.rs), ex
 | `world inspect`, `diff`, `conflicts`, `replay`, `simulate`, `verify`, `export`, `gc-plan` | Required `--request`, `--plan-out`; optional receipt and summary outputs | Plan exactly one matching operation; do not infer execution from the verb |
 | `world checkpoint`, `branch`, `run`, `promote`, `import` | Required request and plan output; optional summary, receipt, `--apply-plan-ref` | Preview by default; apply requires explicit receipt output and fails closed without handlers |
 
-The workflow CLI does not compose ambient live handlers even for read-shaped operations. The [service](../../../src/world_operator/service.rs) separately exposes planning, handler preview, handler apply, and record publication APIs. A caller using those APIs must supply reviewed ports; CLI availability is not evidence that such composition exists on a host.
+The workflow CLI does not compose ambient live handlers even for read-shaped operations. The [service](../../../crates/molten-world-ops/src/world_operator/service.rs) separately exposes planning, handler preview, handler apply, and record publication APIs. A caller using those APIs must supply reviewed ports; CLI availability is not evidence that such composition exists on a host.
 
 ## Operation ownership
 
@@ -80,5 +80,5 @@ A reviewer receives the logical fixture's `plan.preserves` and a summary mention
 - [Preview-first composition companion](../../technical/world-effects/preview-first-operator-composition.md)
 - [Workflow CLI declarations](../../../crates/molten-cli/src/cli/runtime/world.rs)
 - [Workflow document definitions](../../../crates/molten-cli/src/cli/runtime/world/document.rs)
-- [Workflow service](../../../src/world_operator/service.rs)
+- [Workflow service](../../../crates/molten-world-ops/src/world_operator/service.rs)
 - [Logical request fixture](../../../tests/fixtures/world-operator/logical/request.json)

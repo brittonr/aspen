@@ -12,7 +12,7 @@ These classes should not be flattened into an “allowed” flag. An allowed pla
 
 ## The shell's linear transfer sequence
 
-[execute_world_branch_authority](../../../src/world_branch_authority/service.rs) observes policy and authority, constructs a plan, and publishes a plan receipt. A denied plan stops before realization. For a linear plan, the shell first observes ownership and rejects crossed capability identity, generation zero, an inactive source, an already active destination, or an invalid observation reference.
+[execute_world_branch_authority](../../../crates/molten-world-ops/src/world_branch_authority/service.rs) observes policy and authority, constructs a plan, and publishes a plan receipt. A denied plan stops before realization. For a linear plan, the shell first observes ownership and rejects crossed capability identity, generation zero, an inactive source, an already active destination, or an invalid observation reference.
 
 The operation identity binds the plan, capability, and observed generation under a dedicated BLAKE3 domain. The expected successor generation is computed with checked addition. The shell then calls `transfer` once with that operation identity and expected generation. A committed observation proceeds; a denied transfer fails; an unknown transfer invokes `reconcile_transfer` rather than issuing another transfer.
 
@@ -50,6 +50,6 @@ Observation-first reconciliation is not an exactly-once guarantee. The generic s
 
 - [World branch authority](../../world-branch-authority.md)
 - [World commits and historical authority observations](../../world-commit.md)
-- [Authority execution and reconciliation shell](../../../src/world_branch_authority/service.rs)
+- [Authority execution and reconciliation shell](../../../crates/molten-world-ops/src/world_branch_authority/service.rs)
 - [Pure activation admission](../../../crates/molten-core/src/world_branch_authority/activation.rs)
 - [Technical companion](../README.md)

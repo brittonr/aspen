@@ -8,9 +8,9 @@ use molten_core::world_head::WorldBranchClass;
 use molten_core::world_head::WorldBranchId;
 use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_promotion::*;
+use molten_node_host::error::Result;
 
 use super::*;
-use crate::failures::Result;
 
 pub(super) const POLICY_GENERATION: u64 = 1;
 pub(super) const SOURCE_GENERATION: u64 = 9;

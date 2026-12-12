@@ -6,7 +6,7 @@ The `molten world` family composes existing world components without introducing
 
 The operator owns typed requests, deterministic ordering, stable preview identities, first-blocker selection, fresh apply admission, receipt links, and summaries. It does not absorb component semantics. World Commit owns inspect and checkpoint; World Head owns branch creation; Fabric Simulation owns run and simulate; World Merge owns diff and conflicts; World Replay owns replay, verify, export, and import; World Promotion owns promote; World Distribution owns garbage-collection planning.
 
-The [shell service](../../../src/world_operator/service.rs) validates the handler registry before preview or apply. Each handler's owner must match its operation kind, and duplicate operation kinds are rejected. This is more precise than accepting any adapter with a compatible method signature: an inspect handler cannot relabel itself as the head owner and thereby change the meaning of its receipt.
+The [shell service](../../../crates/molten-world-ops/src/world_operator/service.rs) validates the handler registry before preview or apply. Each handler's owner must match its operation kind, and duplicate operation kinds are rejected. This is more precise than accepting any adapter with a compatible method signature: an inspect handler cannot relabel itself as the head owner and thereby change the meaning of its receipt.
 
 The functional core operates on supplied facts without performing file, process, network, clock, credential, storage, or component operations. The shell loads requests and composes ports. Therefore deterministic operation ordering is an in-memory property, whereas the accuracy of a current-head observation depends on the explicitly supplied shell adapter.
 
@@ -16,7 +16,7 @@ CLI requests are explicit JSON, reject unknown fields, and name identities, expe
 
 `apply_world_operator_with_handlers` recomputes the plan and compares its reference with the submitted preview reference before execution. A mismatch creates a stale-plan blocker. During execution, each available handler is previewed again. Only a planned preview proceeds. Before each operation classified as mutating, the shell obtains fresh facts and calls core apply admission. A mismatch becomes a mutable-observation-drift blocker before that component's execute call.
 
-Two fences are therefore distinct. Exact preview identity prevents applying a different request from the reviewed one. Fresh mutable observations prevent applying an unchanged request against a changed world. Neither fence alone substitutes for the other. This structure is visible directly in the [apply loop](../../../src/world_operator/service.rs).
+Two fences are therefore distinct. Exact preview identity prevents applying a different request from the reviewed one. Fresh mutable observations prevent applying an unchanged request against a changed world. Neither fence alone substitutes for the other. This structure is visible directly in the [apply loop](../../../crates/molten-world-ops/src/world_operator/service.rs).
 
 ## Illustrative checkpoint race
 
@@ -30,7 +30,7 @@ Now consider a different run where earlier operations finish but promotion retur
 
 The workflow emits canonical request, plan, receipt, and summary records. Receipt links retain operation identity, component reference, evidence role, and completion state. The service builds the aggregate through core validation rather than merely concatenating handler output. Links cannot overclaim authority, deletion authority, or sensitive material under the governing contract.
 
-First-blocker behavior constrains the aggregate's meaning. A stopped prefix is not an all-or-nothing rollback of previous components. Earlier complete operations may have real shell effects; later operations are simply not claimed complete. In the [existing shell tests](../../../src/world_operator/tests.rs), an unknown promotion result prevents even the later export preview from running.
+First-blocker behavior constrains the aggregate's meaning. A stopped prefix is not an all-or-nothing rollback of previous components. Earlier complete operations may have real shell effects; later operations are simply not claimed complete. In the [existing shell tests](../../../crates/molten-world-ops/src/world_operator/tests.rs), an unknown promotion result prevents even the later export preview from running.
 
 Profile states are also explicit: admitted, blocked, unsupported, or unavailable. An unavailable witnessed-head profile is not replaced with local-head behavior. Opaque replay requires its exact profile and rejects semantic diff or conflict comparison. The [snapshot contract](../../world-execution-snapshots.md) explains the underlying incompatibility; workflow composition cannot manufacture equivalence between profiles.
 
@@ -48,6 +48,6 @@ Workflow evidence establishes checked ordering, bindings, and bounded observatio
 - [World promotion and effect release](../../world-promotion-and-effect-release.md)
 - [World execution snapshot profiles](../../world-execution-snapshots.md)
 - [World distribution and retention](../../world-distribution.md)
-- [Operator shell composition](../../../src/world_operator/service.rs)
-- [Operator boundary tests](../../../src/world_operator/tests.rs)
+- [Operator shell composition](../../../crates/molten-world-ops/src/world_operator/service.rs)
+- [Operator boundary tests](../../../crates/molten-world-ops/src/world_operator/tests.rs)
 - [Technical companion](../README.md)

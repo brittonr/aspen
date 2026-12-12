@@ -49,6 +49,25 @@ let
             ) old.dependencies;
         })
       );
+      isWorldOps = dependency: dependency.crateName == "molten-world-ops";
+      worldOpsWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-world-ops".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-world-ops must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-world-ops must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -60,10 +79,10 @@ let
       (workspace.test.workspaceMembers."molten".build).override (old: {
         buildTests = true;
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
-        # molten, molten-preserves-shell, and molten-prolly-map are the only reverse dependencies
-        # of molten-node-host (and molten + molten-prolly-map for molten-preserves-shell), and
-        # molten is the only reverse dependency of molten-fastpath-core, so no second copy of any
-        # of them is linked.
+        # molten, molten-preserves-shell, molten-prolly-map, and molten-world-ops are the only
+        # reverse dependencies of molten-node-host (and molten + molten-prolly-map + molten-world-ops
+        # for molten-preserves-shell), and molten is the only reverse dependency of
+        # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -71,6 +90,8 @@ let
             "molten root tests must depend on molten-preserves-shell";
           assert pkgs.lib.assertMsg (builtins.any isProllyMap old.dependencies)
             "molten root tests must depend on molten-prolly-map";
+          assert pkgs.lib.assertMsg (builtins.any isWorldOps old.dependencies)
+            "molten root tests must depend on molten-world-ops";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -81,6 +102,8 @@ let
               preservesShellWithSeams
             else if isProllyMap dependency then
               prollyMapWithSeams
+            else if isWorldOps dependency then
+              worldOpsWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

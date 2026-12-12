@@ -39,7 +39,7 @@ molten world plan \
 
 ## 4. Separate decoding from planning
 
-[The document adapter](../../../crates/molten-cli/src/cli/runtime/world/document.rs) reads bytes, decodes JSON with unknown-field rejection, and constructs typed references and closed operation/profile values. This is distinct from [the planner service](../../../src/world_operator/service.rs), which calls core planning and constructs a run with no component receipt links.
+[The document adapter](../../../crates/molten-cli/src/cli/runtime/world/document.rs) reads bytes, decodes JSON with unknown-field rejection, and constructs typed references and closed operation/profile values. This is distinct from [the planner service](../../../crates/molten-world-ops/src/world_operator/service.rs), which calls core planning and constructs a run with no component receipt links.
 
 A valid JSON object can therefore fail typed conversion; a typed request can still fail planning. Preserve the original input when diagnosing either boundary. Do not “repair” a reference by substituting a syntactically convenient hash.
 

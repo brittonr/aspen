@@ -9,11 +9,11 @@ use molten_core::world_branch_authority::decide_world_branch_activation;
 use molten_core::world_branch_authority::deny_world_branch_authority_plan;
 use molten_core::world_branch_authority::plan_world_branch_authority;
 use molten_core::world_branch_authority::valid_content_ref;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::ports::*;
 use super::records::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const LINEAR_OPERATION_DOMAIN: &str = "onixresearch.molten.world-branch-authority.linear-operation.v1";
 
@@ -223,7 +223,7 @@ fn linear_operation_ref(plan: &WorldBranchAuthorityPlan, generation: u64) -> Res
 fn publish<R: BranchAuthorityReceiptPort>(
     runtime: &mut R,
     receipt: &WorldBranchAuthorityReceipt,
-    receipt_refs: &mut impl crate::bounded::VecSink<String>,
+    receipt_refs: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<()> {
     let (receipt_ref, bytes) = encode_receipt(receipt)?;
     runtime.publish_receipt(receipt_ref.as_str(), &bytes)?;

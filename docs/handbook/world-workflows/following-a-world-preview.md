@@ -34,7 +34,7 @@ molten world plan \
   --summary-out "${WORLD_PREVIEW_DIR}/summary.preserves"
 ```
 
-The plan records normalized planning facts and ordering. The receipt describes the aggregate planning result; it is not evidence of executed checkpoints or promotions. The summary is a bounded diagnostic view. The [planning service](../../../src/world_operator/service.rs) builds this run without component links by calling `build_run` with an empty link collection. Although the service also constructs a canonical request record, this CLI invocation does not offer a request-record output flag.
+The plan records normalized planning facts and ordering. The receipt describes the aggregate planning result; it is not evidence of executed checkpoints or promotions. The summary is a bounded diagnostic view. The [planning service](../../../crates/molten-world-ops/src/world_operator/service.rs) builds this run without component links by calling `build_run` with an empty link collection. Although the service also constructs a canonical request record, this CLI invocation does not offer a request-record output flag.
 
 **Observable boundary:** filesystem publication of these three artifacts is separate from world mutation. Output files alone cannot establish component completion.
 
@@ -57,4 +57,4 @@ The embedding API is a different boundary: it validates handler ownership, previ
 - [Preview-first composition companion](../../technical/world-effects/preview-first-operator-composition.md)
 - [Logical request fixture](../../../tests/fixtures/world-operator/logical/request.json)
 - [CLI fixture and denial tests](../../../crates/molten-cli/src/cli/runtime/world/tests.rs)
-- [World operator service](../../../src/world_operator/service.rs)
+- [World operator service](../../../crates/molten-world-ops/src/world_operator/service.rs)

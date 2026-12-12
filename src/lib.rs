@@ -144,19 +144,19 @@ pub mod worker_core;
 #[path = "job/dag.rs"]
 pub mod workload;
 pub mod world_benchmark;
-pub mod world_branch_authority;
+pub use molten_world_ops::world_branch_authority;
 #[path = "worldcommit/mod.rs"]
 pub mod world_commit;
 pub mod world_distribution;
 pub mod world_faults;
 pub mod world_head;
 pub mod world_merge;
-pub mod world_operator;
+pub use molten_world_ops::world_operator;
 pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 #[cfg(feature = "doltlite-oracle")]
-pub mod world_state_oracle;
+pub use molten_world_ops::world_state_oracle;
 pub mod world_witness;
 
 #[cfg(test)]

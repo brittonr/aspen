@@ -22,7 +22,7 @@ Acceptance evidence is the retained request and canonical preview plus a named c
 
 ## Verify the actual mutation fence
 
-- [ ] Does the embedding recompute and compare the submitted preview before execution? Inspect the [operator service](../../../src/world_operator/service.rs), not only a UI confirmation dialog.
+- [ ] Does the embedding recompute and compare the submitted preview before execution? Inspect the [operator service](../../../crates/molten-world-ops/src/world_operator/service.rs), not only a UI confirmation dialog.
 - [ ] Is each handler registered once under the correct component owner, and does its preview return a planned outcome before execution?
 - [ ] Which current-facts adapter supplies fresh head, generation, policy, authority, and profile facts immediately before each mutating operation? Require its observation source and lifetime, not just an `admitted` boolean in JSON.
 - [ ] If a later operation blocks or becomes unknown, does the review preserve earlier effects rather than describe a whole-workflow rollback? Require the completed prefix and first blocker; later operations must not be claimed complete.
@@ -63,6 +63,6 @@ Record one bounded decision: planning-only accepted, mutation admission evidence
 - [World branch-head contract](../../world-branch-heads.md)
 - [Promotion and effect-release contract](../../world-promotion-and-effect-release.md)
 - [Preview-first composition companion](../../technical/world-effects/preview-first-operator-composition.md)
-- [Operator service and fresh admission](../../../src/world_operator/service.rs)
+- [Operator service and fresh admission](../../../crates/molten-world-ops/src/world_operator/service.rs)
 - [Promotion transaction store](../../../src/world_promotion/store/transaction.rs)
 - [Logical workflow request fixture](../../../tests/fixtures/world-operator/logical/request.json)

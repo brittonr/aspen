@@ -118,7 +118,7 @@ pkgs.runCommand "molten-feature-matrix"
     MOLTEN_DOLTLITE_ORACLE_BIN=${doltliteOracle}/bin/doltlite \
     MOLTEN_DOLTLITE_ORACLE_WORKSPACE="$doltlite_workspace" \
     MOLTEN_DOLTLITE_BUILD_REF="blake3:$(b3sum --no-names ${doltliteOracle}/bin/doltlite)" \
-    MOLTEN_DOLTLITE_ADAPTER_REF="blake3:$(b3sum --no-names src/world_state_oracle/process.rs)" \
+    MOLTEN_DOLTLITE_ADAPTER_REF="blake3:$(b3sum --no-names crates/molten-world-ops/src/world_state_oracle/process.rs)" \
       cargo test --locked --offline -p molten --features '${unionFeatures}' --test doltlite_oracle \
         -- --ignored --exact ${doltliteTest} | tee "$out/doltlite-oracle-run.txt"
     python3 scripts/ci-coverage.py ignored-rail-evidence --rail nix:feature-matrix \

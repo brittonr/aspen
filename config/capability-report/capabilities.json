@@ -148,7 +148,7 @@
         "src/world_replay/",
         "src/world_snapshot/",
         "src/world_promotion/",
-        "src/world_branch_authority/"
+        "crates/molten-world-ops/src/world_branch_authority/"
       ],
       "profiles": [
         "runtime-spine-committed-turn-v1"

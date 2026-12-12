@@ -413,6 +413,18 @@ Registration: `molten-prolly-map` is registered in root `Cargo.toml` (`[workspac
 
 Wave 29 synchronized all **20** `unit2nix` build plans (`build-plan.json`, `release-policy-build-plan.json`, `molten-core-no-std-build-plan.json`, and all 17 `nix/no-std-kernels/*.build-plan.json` + `.inputs.b3` digests) against the post-extraction `Cargo.lock` (covering all 29 workspace members, including the 5 extracted vertical shell crates `molten-cli`, `molten-vault-shell`, `molten-executable-extent`, `molten-preserves-shell`, and `molten-prolly-map`, with normalized `/workspace` paths and zero host-home path leaks), added the missing `crates/molten-raft-runtime/Cargo.toml` rule to `license-policy.tsv` so `checks.license-boundary` passes 100% green, and added standalone binary integration tests in `crates/molten-vault-shell/tests/clibin.rs` (`env!("CARGO_BIN_EXE_aspen-vault")`) so unmodified `unit2nix --workspace` emits `aspen-vault` in `crateBin` and `nix build .#packages.x86_64-linux.aspen-vault` produces a working standalone `$out/bin/aspen-vault` binary.
 
+## Phase 2 vertical shell crate extraction #6: `crates/molten-world-ops` (Wave 30)
+
+Wave 30 extracted the sixth vertical shell crate, `crates/molten-world-ops/` (`molten-world-ops`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_branch_authority/` (9 files: `mod.rs`, `ports.rs`, `promotion.rs`, `records.rs`, `records/vocabulary.rs`, `service.rs`, `tests.rs`, `tests/{cases,fixture}.rs`) | `crates/molten-world-ops/src/world_branch_authority/` | Moved into `#![forbid(unsafe_code)]` crate `molten-world-ops` depending only on `molten-core`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `preserves`, `blake3`, and `bounded-exec` (dev-only `basalt`, `serde_json`, with zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_world_ops::world_branch_authority;` |
+| `src/world_operator/` (8 files: `mod.rs`, `ports.rs`, `records.rs`, `service.rs`, `tests.rs`, `tests/support.rs`, `tests/support/{handler,request}.rs`) | `crates/molten-world-ops/src/world_operator/` | Moved cleanly (`src/world_operator/` removed); re-exported in `src/lib.rs` via `pub use molten_world_ops::world_operator;` |
+| `src/world_state_oracle/` (5 files: `mod.rs`, `ports.rs`, `process.rs`, `records.rs`, `tests.rs`) | `crates/molten-world-ops/src/world_state_oracle/` | Moved cleanly (`src/world_state_oracle/` removed, preserving exact `process.rs` BLAKE3 digest `a4b36a1a46cff61a2c4efb5fa4bbd26778467d65b9cc511197470607ac3e393a`); re-exported in `src/lib.rs` under `#[cfg(feature = "doltlite-oracle")] pub use molten_world_ops::world_state_oracle;` |
+
+Registration: `molten-world-ops` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-ops`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/{core,policy-and-docs}.nix`, `nix/feature-matrix.nix`, `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

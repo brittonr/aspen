@@ -75,7 +75,7 @@ fn canonical_records_bind_source_observation_comparison_and_consumer() {
 #[test]
 fn nickel_ledger_matches_the_rust_compatibility_projection() {
     let value = serde_json::from_str::<serde_json::Value>(include_str!(
-        "../../config/world-state-oracle/generated/ledger.json"
+        "../../../../config/world-state-oracle/generated/ledger.json"
     ))
     .expect("generated ledger");
     assert_eq!(value.get("source_revision").and_then(serde_json::Value::as_str), Some(DOLTLITE_REVISION));
@@ -102,7 +102,7 @@ fn nickel_ledger_matches_the_rust_compatibility_projection() {
 #[test]
 fn nickel_source_profile_matches_the_rust_source_projection() {
     let value = serde_json::from_str::<serde_json::Value>(include_str!(
-        "../../config/world-state-oracle/generated/source.json"
+        "../../../../config/world-state-oracle/generated/source.json"
     ))
     .expect("generated source profile");
     let source = source_descriptor();

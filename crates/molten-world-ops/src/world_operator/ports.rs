@@ -1,7 +1,7 @@
 use molten_core::world_operator::*;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldOperatorRecord;
-use crate::failures::Result;
 
 /// One narrow adapter for one component-owned world operation kind.
 ///
