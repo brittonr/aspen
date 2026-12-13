@@ -794,6 +794,7 @@
           "molten-runtime-support"
           "molten-service-fsm-core"
           "molten-spacewasm"
+          "molten-transport-fabric"
           "molten-vault-core"
           "molten-vault-shell"
           "molten-wasm-policy-core"
@@ -980,6 +981,7 @@
         moltenWorldCommitMergePkg = ws.workspaceMembers."molten-world-commit-merge".build;
         moltenRuntimeSupportPkg = ws.workspaceMembers."molten-runtime-support".build;
         moltenSpacewasmPkg = ws.workspaceMembers."molten-spacewasm".build;
+        moltenTransportFabricPkg = ws.workspaceMembers."molten-transport-fabric".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1301,6 +1303,7 @@
           molten-world-commit-merge = moltenWorldCommitMergePkg;
           molten-runtime-support = moltenRuntimeSupportPkg;
           molten-spacewasm = moltenSpacewasmPkg;
+          molten-transport-fabric = moltenTransportFabricPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

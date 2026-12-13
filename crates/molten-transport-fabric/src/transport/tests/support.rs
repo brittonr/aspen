@@ -88,9 +88,10 @@ fn stale_router_generation_denies_without_mutation() {
 }
 
 pub(super) fn framed_input(registry: &ProtocolRegistry) -> FramedEnvelopeInput {
-    let envelope = crate::codec::record("node-control-envelope", vec![crate::codec::string("status")]);
-    let bytes = crate::codec::canonical_bytes(&envelope).expect("bytes");
-    let declared = crate::codec::content_ref_from_bytes(&bytes);
+    let envelope =
+        molten_preserves_shell::record("node-control-envelope", vec![molten_preserves_shell::string("status")]);
+    let bytes = molten_preserves_shell::canonical_bytes(&envelope).expect("bytes");
+    let declared = molten_preserves_shell::content_ref_from_bytes(&bytes);
     assert!(registry.handlers.contains_key("molten/node-control/1"));
     FramedEnvelopeInput {
         alpn: "molten/node-control/1".to_string(),
@@ -182,7 +183,7 @@ fn service_session_uses_same_model_for_local_and_remote() {
     };
     let remote_decision = evaluate_service_session(&remote).expect("remote");
     assert_eq!(remote_decision.decision, "pass");
-    let text = crate::codec::to_text(&remote_decision.receipt_value).expect("text");
+    let text = molten_preserves_shell::to_text(&remote_decision.receipt_value).expect("text");
     assert!(text.contains("postcard-not-canonical-boundary"));
 }
 

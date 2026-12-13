@@ -56,7 +56,7 @@ pub fn default_iroh_alpn_registry_inputs() -> Vec<IrohAlpnRegistryInput> {
 
 pub fn validate_iroh_alpn_registry(
     inputs: &[IrohAlpnRegistryInput],
-) -> crate::failures::Result<IrohAlpnRegistryValidation> {
+) -> molten_node_host::error::Result<IrohAlpnRegistryValidation> {
     let mut entries = Vec::new();
     let mut diagnostics = DiagnosticLog::new();
     let mut seen_alpns = std::collections::BTreeSet::new();
@@ -73,7 +73,7 @@ pub fn validate_iroh_alpn_registry(
             )?;
         }
         if let Ok(entry) = iroh_alpn_registry_entry(input) {
-            crate::bounded::push(&mut entries, entry, MAX_REF_COUNT, "ALPN registry entries")?;
+            molten_preserves_core::bounded::push(&mut entries, entry, MAX_REF_COUNT, "ALPN registry entries")?;
         }
     }
     let diagnostics = diagnostics.into_values();
@@ -87,13 +87,13 @@ pub fn validate_iroh_alpn_registry(
     })
 }
 
-pub fn default_iroh_alpn_registry() -> crate::failures::Result<IrohAlpnRegistryValidation> {
+pub fn default_iroh_alpn_registry() -> molten_node_host::error::Result<IrohAlpnRegistryValidation> {
     validate_iroh_alpn_registry(&default_iroh_alpn_registry_inputs())
 }
 
 pub(super) fn iroh_alpn_registry_entry(
     input: &IrohAlpnRegistryInput,
-) -> crate::failures::Result<IrohAlpnRegistryEntry> {
+) -> molten_node_host::error::Result<IrohAlpnRegistryEntry> {
     validate_alpn(&input.alpn)?;
     validate_handler_kind(&input.symbolic_name)?;
     validate_handler_kind(&input.owner_namespace)?;
@@ -114,7 +114,7 @@ pub(super) fn iroh_alpn_registry_entry(
         limit_refs: input.limit_refs.clone(),
         required_evidence_refs: input.required_evidence_refs.clone(),
         receipt_schema_refs: input.receipt_schema_refs.clone(),
-        entry_ref: crate::codec::canonical_hash(&value)?,
+        entry_ref: molten_preserves_shell::canonical_hash(&value)?,
         value,
     })
 }
@@ -122,7 +122,7 @@ pub(super) fn iroh_alpn_registry_entry(
 pub(super) fn collect_alpn_entry_diagnostics(
     input: &IrohAlpnRegistryInput,
     diagnostics: &mut impl DiagnosticSink,
-) -> crate::failures::Result<()> {
+) -> molten_node_host::error::Result<()> {
     if validate_alpn(&input.alpn).is_err() {
         push_diagnostic(diagnostics, format!("malformed ALPN registry value {}", input.alpn))?;
     }
@@ -149,18 +149,18 @@ pub(super) fn collect_alpn_entry_diagnostics(
 
 pub(super) fn iroh_alpn_registry_entry_value(
     input: &IrohAlpnRegistryInput,
-) -> crate::failures::Result<preserves::IOValue> {
-    Ok(crate::codec::record("iroh-alpn-registry-entry-v1", vec![
-        crate::codec::string("molten.node.iroh-alpn-registry-entry.v1"),
-        crate::codec::record("symbol", vec![crate::codec::string(&input.symbolic_name)]),
-        crate::codec::record("alpn", vec![crate::codec::string(&input.alpn)]),
-        crate::codec::record("owner", vec![crate::codec::string(&input.owner_namespace)]),
-        crate::codec::record("handler-profile", vec![crate::codec::string(&input.handler_profile)]),
-        crate::codec::record("lifecycle", vec![crate::codec::string(&input.lifecycle_state)]),
-        crate::codec::record("schema-profiles", vec![strings_value(&input.supported_schema_profiles)?]),
-        crate::codec::record("limits", vec![refs_value(&input.limit_refs)?]),
-        crate::codec::record("required-evidence", vec![refs_value(&input.required_evidence_refs)?]),
-        crate::codec::record("receipt-schemas", vec![refs_value(&input.receipt_schema_refs)?]),
+) -> molten_node_host::error::Result<preserves::IOValue> {
+    Ok(molten_preserves_shell::record("iroh-alpn-registry-entry-v1", vec![
+        molten_preserves_shell::string("molten.node.iroh-alpn-registry-entry.v1"),
+        molten_preserves_shell::record("symbol", vec![molten_preserves_shell::string(&input.symbolic_name)]),
+        molten_preserves_shell::record("alpn", vec![molten_preserves_shell::string(&input.alpn)]),
+        molten_preserves_shell::record("owner", vec![molten_preserves_shell::string(&input.owner_namespace)]),
+        molten_preserves_shell::record("handler-profile", vec![molten_preserves_shell::string(&input.handler_profile)]),
+        molten_preserves_shell::record("lifecycle", vec![molten_preserves_shell::string(&input.lifecycle_state)]),
+        molten_preserves_shell::record("schema-profiles", vec![strings_value(&input.supported_schema_profiles)?]),
+        molten_preserves_shell::record("limits", vec![refs_value(&input.limit_refs)?]),
+        molten_preserves_shell::record("required-evidence", vec![refs_value(&input.required_evidence_refs)?]),
+        molten_preserves_shell::record("receipt-schemas", vec![refs_value(&input.receipt_schema_refs)?]),
         checks_value(&[
             ("canonical-alpn-registry-entry", "pass"),
             ("routes-only-not-authority", "pass"),
@@ -173,13 +173,13 @@ pub(super) fn iroh_alpn_registry_validation_value(
     decision: &str,
     entries: &[IrohAlpnRegistryEntry],
     diagnostics: &[String],
-) -> crate::failures::Result<preserves::IOValue> {
+) -> molten_node_host::error::Result<preserves::IOValue> {
     let entry_refs = entries.iter().map(|entry| entry.entry_ref.clone()).collect::<Vec<_>>();
-    Ok(crate::codec::record("iroh-alpn-registry-validation-v1", vec![
-        crate::codec::string("molten.node.iroh-alpn-registry-validation.v1"),
-        crate::codec::record("decision", vec![crate::codec::string(decision)]),
-        crate::codec::record("entries", vec![refs_value(&entry_refs)?]),
-        crate::codec::record("diagnostics", vec![strings_value(diagnostics)?]),
+    Ok(molten_preserves_shell::record("iroh-alpn-registry-validation-v1", vec![
+        molten_preserves_shell::string("molten.node.iroh-alpn-registry-validation.v1"),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(decision)]),
+        molten_preserves_shell::record("entries", vec![refs_value(&entry_refs)?]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(diagnostics)?]),
         checks_value(&[
             ("unique-alpn", if diagnostics.is_empty() { "pass" } else { "fail" }),
             ("deterministic-encoding", "pass"),
@@ -188,7 +188,7 @@ pub(super) fn iroh_alpn_registry_validation_value(
     ]))
 }
 
-pub(super) fn validate_schema_profiles(values: &[String]) -> crate::failures::Result<()> {
+pub(super) fn validate_schema_profiles(values: &[String]) -> molten_node_host::error::Result<()> {
     validate_bounded_value_count(values.len(), MAX_REF_COUNT, "ALPN registry schema/profile versions")?;
     for value in values {
         validate_handler_kind(value)?;
@@ -196,44 +196,44 @@ pub(super) fn validate_schema_profiles(values: &[String]) -> crate::failures::Re
     Ok(())
 }
 
-pub(super) fn validate_alpn_registry_refs(refs: &[String], label: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_alpn_registry_refs(refs: &[String], label: &str) -> molten_node_host::error::Result<()> {
     validate_bounded_value_count(refs.len(), MAX_REF_COUNT, label)?;
     for reference in refs {
-        crate::codec::validate_content_ref(reference).map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("invalid {label} {reference}: {error}"))
+        molten_preserves_shell::validate_content_ref(reference).map_err(|error| {
+            molten_node_host::error::Failure::invalid_harness(format!("invalid {label} {reference}: {error}"))
         })?;
     }
     Ok(())
 }
 
-pub(super) fn validate_alpn_lifecycle(value: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_alpn_lifecycle(value: &str) -> molten_node_host::error::Result<()> {
     match value {
         "proposed" | "active" | "deprecated" | "migration-only" | "removed" => Ok(()),
-        _ => Err(crate::failures::Failure::invalid_harness("unsupported ALPN lifecycle state")),
+        _ => Err(molten_node_host::error::Failure::invalid_harness("unsupported ALPN lifecycle state")),
     }
 }
 
-pub(super) fn validate_alpn(value: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_alpn(value: &str) -> molten_node_host::error::Result<()> {
     let mut diagnostics = DiagnosticLog::new();
     collect_alpn_diagnostic(value, &mut diagnostics)?;
     if diagnostics.is_empty() {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness("invalid ALPN"))
+        Err(molten_node_host::error::Failure::invalid_harness("invalid ALPN"))
     }
 }
 
-pub(super) fn validate_handler_kind(value: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_handler_kind(value: &str) -> molten_node_host::error::Result<()> {
     let mut diagnostics = DiagnosticLog::new();
     collect_handler_diagnostic(value, &mut diagnostics)?;
     if diagnostics.is_empty() {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness("invalid handler kind"))
+        Err(molten_node_host::error::Failure::invalid_harness("invalid handler kind"))
     }
 }
 
-pub(super) fn lookup_alpn_registry_entry(alpn: &str) -> crate::failures::Result<Option<IrohAlpnRegistryEntry>> {
+pub(super) fn lookup_alpn_registry_entry(alpn: &str) -> molten_node_host::error::Result<Option<IrohAlpnRegistryEntry>> {
     let registry = default_iroh_alpn_registry()?;
     Ok(registry.entries.into_iter().find(|entry| entry.alpn == alpn))
 }

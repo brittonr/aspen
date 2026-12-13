@@ -1,6 +1,8 @@
 use super::*;
 
-pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::failures::Result<DiagnosticDecision> {
+pub fn connectivity_probe_receipt(
+    input: &ConnectivityProbeInput,
+) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.source_node, "source node", &mut diagnostics)?;
     validate_text(&input.target_node, "target node", &mut diagnostics)?;
@@ -39,19 +41,23 @@ pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::fail
         "pass"
     }
     .to_string();
-    let receipt_value = crate::codec::record("network-connectivity-probe-receipt-v1", vec![
-        crate::codec::string(NETWORK_CONNECTIVITY_PROBE_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
-        crate::codec::record("source", vec![crate::codec::string(&input.source_node)]),
-        crate::codec::record("target", vec![crate::codec::string(&input.target_node)]),
-        crate::codec::record("path", vec![crate::codec::string(path_status)]),
-        crate::codec::record("expected-endpoint", vec![crate::codec::string(&input.expected_endpoint_ref)]),
-        crate::codec::record("observed-endpoint", vec![optional_string_value(input.observed_endpoint_ref.as_deref())]),
-        crate::codec::record("authority", vec![refs_value(&input.authority_refs)?]),
-        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::codec::record("resource", vec![refs_value(&input.resource_refs)?]),
-        crate::codec::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = molten_preserves_shell::record("network-connectivity-probe-receipt-v1", vec![
+        molten_preserves_shell::string(NETWORK_CONNECTIVITY_PROBE_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
+        molten_preserves_shell::record("source", vec![molten_preserves_shell::string(&input.source_node)]),
+        molten_preserves_shell::record("target", vec![molten_preserves_shell::string(&input.target_node)]),
+        molten_preserves_shell::record("path", vec![molten_preserves_shell::string(path_status)]),
+        molten_preserves_shell::record("expected-endpoint", vec![molten_preserves_shell::string(
+            &input.expected_endpoint_ref,
+        )]),
+        molten_preserves_shell::record("observed-endpoint", vec![optional_string_value(
+            input.observed_endpoint_ref.as_deref(),
+        )]),
+        molten_preserves_shell::record("authority", vec![refs_value(&input.authority_refs)?]),
+        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
+        molten_preserves_shell::record("resource", vec![refs_value(&input.resource_refs)?]),
+        molten_preserves_shell::record("evidence", vec![refs_value(&input.evidence_refs)?]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("connectivity-diagnostic-only", "pass"),
             ("no-state-mutation", pass_fail(decision != "pass" || !input.evidence_refs.is_empty())),
@@ -65,7 +71,7 @@ pub fn connectivity_probe_receipt(input: &ConnectivityProbeInput) -> crate::fail
     })
 }
 
-pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::failures::Result<DiagnosticDecision> {
+pub fn port_mapping_receipt(input: &PortMappingInput) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_status(&input.mode, &["probe", "mutate"], "port mapping mode")?;
     validate_bounded_value_count(input.available_protocols.len(), MAX_NETWORK_OBSERVATIONS, "available protocol")?;
@@ -96,24 +102,24 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::failures::Result
         "deny"
     }
     .to_string();
-    let receipt_value = crate::codec::record("network-port-mapping-receipt-v1", vec![
-        crate::codec::string(NETWORK_PORT_MAPPING_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
-        crate::codec::record("mode", vec![crate::codec::string(&input.mode)]),
-        crate::codec::record("protocol", vec![crate::codec::string(&input.protocol)]),
-        crate::codec::record("requester", vec![optional_string_value(input.requester_ref.as_deref())]),
-        crate::codec::record("node", vec![optional_string_value(input.identity_ref.as_deref())]),
-        crate::codec::record("external-port", vec![optional_u64_value(input.external_port)]),
-        crate::codec::record("internal-port", vec![optional_u64_value(input.internal_port)]),
-        crate::codec::record("duration-seconds", vec![optional_u64_value(input.duration_seconds)]),
-        crate::codec::record("available-protocols", vec![crate::codec::sequence(
-            input.available_protocols.iter().map(crate::codec::string).collect(),
+    let receipt_value = molten_preserves_shell::record("network-port-mapping-receipt-v1", vec![
+        molten_preserves_shell::string(NETWORK_PORT_MAPPING_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
+        molten_preserves_shell::record("mode", vec![molten_preserves_shell::string(&input.mode)]),
+        molten_preserves_shell::record("protocol", vec![molten_preserves_shell::string(&input.protocol)]),
+        molten_preserves_shell::record("requester", vec![optional_string_value(input.requester_ref.as_deref())]),
+        molten_preserves_shell::record("node", vec![optional_string_value(input.identity_ref.as_deref())]),
+        molten_preserves_shell::record("external-port", vec![optional_u64_value(input.external_port)]),
+        molten_preserves_shell::record("internal-port", vec![optional_u64_value(input.internal_port)]),
+        molten_preserves_shell::record("duration-seconds", vec![optional_u64_value(input.duration_seconds)]),
+        molten_preserves_shell::record("available-protocols", vec![molten_preserves_shell::sequence(
+            input.available_protocols.iter().map(molten_preserves_shell::string).collect(),
         )]),
-        crate::codec::record("authority", vec![refs_value(&input.authority_refs)?]),
-        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::codec::record("resource", vec![refs_value(&input.resource_refs)?]),
-        crate::codec::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        molten_preserves_shell::record("authority", vec![refs_value(&input.authority_refs)?]),
+        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
+        molten_preserves_shell::record("resource", vec![refs_value(&input.resource_refs)?]),
+        molten_preserves_shell::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("probe-does-not-mutate", pass_fail(input.mode == "probe")),
             ("mutation-deny-by-default", pass_fail(input.mode != "mutate" || decision == "pass")),
@@ -127,7 +133,7 @@ pub fn port_mapping_receipt(input: &PortMappingInput) -> crate::failures::Result
     })
 }
 
-pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::failures::Result<DiagnosticDecision> {
+pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.node, "watcher node", &mut diagnostics)?;
     validate_text(&input.interface_state, "interface state", &mut diagnostics)?;
@@ -139,26 +145,30 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::failures::R
         push_diagnostic(&mut diagnostics, "retained watcher event count exceeds observed event count")?;
     }
     let retained_event_count = usize::try_from(input.retained_event_count).map_err(|error| {
-        crate::failures::Failure::invalid_harness(format!("retained watcher event count unsupported: {error}"))
+        molten_node_host::error::Failure::invalid_harness(format!("retained watcher event count unsupported: {error}"))
     })?;
     if retained_event_count > MAX_WATCHER_ITEMS {
         push_diagnostic(&mut diagnostics, "retained watcher events exceed latest-state bound")?;
     }
     collect_ref_diagnostics(&input.evidence_refs, "watcher evidence", &mut diagnostics)?;
     let decision = if diagnostics.is_empty() { "pass" } else { "degraded" }.to_string();
-    let receipt_value = crate::codec::record("network-watcher-snapshot-v1", vec![
-        crate::codec::string(NETWORK_WATCHER_SNAPSHOT_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
-        crate::codec::record("node", vec![crate::codec::string(&input.node)]),
-        crate::codec::record("interface", vec![crate::codec::string(&input.interface_state)]),
-        crate::codec::record("address", vec![crate::codec::string(&input.address_state)]),
-        crate::codec::record("default-route", vec![crate::codec::string(&input.default_route)]),
-        crate::codec::record("relay", vec![crate::codec::string(&input.relay_state)]),
-        crate::codec::record("endpoint", vec![crate::codec::string(&input.endpoint_state)]),
-        crate::codec::record("observed-events", vec![crate::codec::u64_value(input.observed_event_count)]),
-        crate::codec::record("retained-events", vec![crate::codec::u64_value(input.retained_event_count)]),
-        crate::codec::record("evidence", vec![refs_value(&input.evidence_refs)?]),
-        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = molten_preserves_shell::record("network-watcher-snapshot-v1", vec![
+        molten_preserves_shell::string(NETWORK_WATCHER_SNAPSHOT_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
+        molten_preserves_shell::record("node", vec![molten_preserves_shell::string(&input.node)]),
+        molten_preserves_shell::record("interface", vec![molten_preserves_shell::string(&input.interface_state)]),
+        molten_preserves_shell::record("address", vec![molten_preserves_shell::string(&input.address_state)]),
+        molten_preserves_shell::record("default-route", vec![molten_preserves_shell::string(&input.default_route)]),
+        molten_preserves_shell::record("relay", vec![molten_preserves_shell::string(&input.relay_state)]),
+        molten_preserves_shell::record("endpoint", vec![molten_preserves_shell::string(&input.endpoint_state)]),
+        molten_preserves_shell::record("observed-events", vec![molten_preserves_shell::u64_value(
+            input.observed_event_count,
+        )]),
+        molten_preserves_shell::record("retained-events", vec![molten_preserves_shell::u64_value(
+            input.retained_event_count,
+        )]),
+        molten_preserves_shell::record("evidence", vec![refs_value(&input.evidence_refs)?]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("latest-state-only", "pass"),
             ("bounded-event-buffer", pass_fail(retained_event_count <= MAX_WATCHER_ITEMS)),
@@ -172,7 +182,7 @@ pub fn watcher_snapshot_value(input: &NetworkWatcherInput) -> crate::failures::R
     })
 }
 
-pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::failures::Result<MetricsSnapshotDecision> {
+pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> molten_node_host::error::Result<MetricsSnapshotDecision> {
     let mut diagnostics = Vec::new();
     validate_text(&input.node, "metrics node", &mut diagnostics)?;
     collect_ref_diagnostics(std::slice::from_ref(&input.scrape_ref), "scrape", &mut diagnostics)?;
@@ -188,25 +198,25 @@ pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::failures::Result
         .samples
         .iter()
         .map(|sample| {
-            crate::codec::record("metric", vec![
-                crate::codec::string(&sample.name),
-                crate::codec::string(&sample.kind),
-                crate::codec::u64_value(sample.value),
+            molten_preserves_shell::record("metric", vec![
+                molten_preserves_shell::string(&sample.name),
+                molten_preserves_shell::string(&sample.kind),
+                molten_preserves_shell::u64_value(sample.value),
             ])
         })
         .collect();
-    let receipt_value = crate::codec::record("metrics-snapshot-receipt-v1", vec![
-        crate::codec::string(METRICS_SNAPSHOT_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
-        crate::codec::record("node", vec![crate::codec::string(&input.node)]),
-        crate::codec::record("scrape", vec![crate::codec::string(&input.scrape_ref)]),
-        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::codec::record("redaction", vec![refs_value(&input.redaction_refs)?]),
-        crate::codec::record("metrics", vec![crate::codec::sequence(metric_refs)]),
-        crate::codec::record("openmetrics-ref", vec![crate::codec::string(crate::codec::content_ref_from_bytes(
-            openmetrics.as_bytes(),
-        ))]),
-        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
+    let receipt_value = molten_preserves_shell::record("metrics-snapshot-receipt-v1", vec![
+        molten_preserves_shell::string(METRICS_SNAPSHOT_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
+        molten_preserves_shell::record("node", vec![molten_preserves_shell::string(&input.node)]),
+        molten_preserves_shell::record("scrape", vec![molten_preserves_shell::string(&input.scrape_ref)]),
+        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
+        molten_preserves_shell::record("redaction", vec![refs_value(&input.redaction_refs)?]),
+        molten_preserves_shell::record("metrics", vec![molten_preserves_shell::sequence(metric_refs)]),
+        molten_preserves_shell::record("openmetrics-ref", vec![molten_preserves_shell::string(
+            molten_preserves_shell::content_ref_from_bytes(openmetrics.as_bytes()),
+        )]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("labels-bounded", pass_fail(diagnostics.is_empty())),
             ("labels-redacted", pass_fail(diagnostics.is_empty())),
@@ -223,7 +233,7 @@ pub fn metrics_snapshot(input: &MetricsSnapshotInput) -> crate::failures::Result
 
 pub fn external_diagnostics_bridge_receipt(
     input: &ExternalDiagnosticsBridgeInput,
-) -> crate::failures::Result<DiagnosticDecision> {
+) -> molten_node_host::error::Result<DiagnosticDecision> {
     let mut diagnostics = Vec::new();
     validate_status(&input.mode, &["push", "remote-request"], "external diagnostics mode")?;
     if !input.enabled {
@@ -247,21 +257,27 @@ pub fn external_diagnostics_bridge_receipt(
         "deny"
     }
     .to_string();
-    let receipt_value = crate::codec::record("external-diagnostics-bridge-receipt-v1", vec![
-        crate::codec::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(&decision)]),
-        crate::codec::record("mode", vec![crate::codec::string(&input.mode)]),
-        crate::codec::record("enabled", vec![crate::codec::string(if input.enabled { "true" } else { "false" })]),
-        crate::codec::record("target-service", vec![optional_string_value(input.target_service_ref.as_deref())]),
-        crate::codec::record("capability", vec![refs_value(&input.capability_refs)?]),
-        crate::codec::record("policy", vec![refs_value(&input.policy_refs)?]),
-        crate::codec::record("redaction-policy", vec![refs_value(&input.redaction_policy_refs)?]),
-        crate::codec::record("api-secret-provenance", vec![optional_string_value(
+    let receipt_value = molten_preserves_shell::record("external-diagnostics-bridge-receipt-v1", vec![
+        molten_preserves_shell::string(EXTERNAL_DIAGNOSTICS_BRIDGE_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(&decision)]),
+        molten_preserves_shell::record("mode", vec![molten_preserves_shell::string(&input.mode)]),
+        molten_preserves_shell::record("enabled", vec![molten_preserves_shell::string(if input.enabled {
+            "true"
+        } else {
+            "false"
+        })]),
+        molten_preserves_shell::record("target-service", vec![optional_string_value(
+            input.target_service_ref.as_deref(),
+        )]),
+        molten_preserves_shell::record("capability", vec![refs_value(&input.capability_refs)?]),
+        molten_preserves_shell::record("policy", vec![refs_value(&input.policy_refs)?]),
+        molten_preserves_shell::record("redaction-policy", vec![refs_value(&input.redaction_policy_refs)?]),
+        molten_preserves_shell::record("api-secret-provenance", vec![optional_string_value(
             input.api_secret_provenance_ref.as_deref(),
         )]),
-        crate::codec::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
-        crate::codec::record("expiry", vec![optional_string_value(input.expiry_ref.as_deref())]),
-        crate::codec::record("diagnostics", vec![strings_value(&diagnostics)?]),
+        molten_preserves_shell::record("operator-evidence", vec![refs_value(&input.operator_evidence_refs)?]),
+        molten_preserves_shell::record("expiry", vec![optional_string_value(input.expiry_ref.as_deref())]),
+        molten_preserves_shell::record("diagnostics", vec![strings_value(&diagnostics)?]),
         checks_value(&[
             ("disabled-by-default", pass_fail(!input.enabled || decision == "pass")),
             ("secret-redacted", "pass"),

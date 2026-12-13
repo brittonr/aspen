@@ -480,6 +480,17 @@ Wave 36 extracted the eleventh vertical shell crate, `crates/molten-spacewasm/` 
 
 Registration: `molten-spacewasm` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, optional `[dependencies]`, `[features] spacewasm-pilot`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-spacewasm`), `license-policy.tsv`, `config/testing/ignored-tests.toml`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #12: `crates/molten-transport-fabric` (Wave 37)
+
+Wave 37 extracted the twelfth vertical shell crate, `crates/molten-transport-fabric/` (`molten-transport-fabric`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/transport/` (15 files: `mod.rs`, `catalog.rs`, `codec.rs`, `export.rs`, `intake.rs`, `marks.rs`, `routing.rs`, `samples.rs`, `sessions.rs`, `telemetry.rs`, `types.rs`, `tests/{mod,cases,probes,support}.rs`) | `crates/molten-transport-fabric/src/transport/` | Moved into `#![forbid(unsafe_code)]` crate `molten-transport-fabric` depending only on `molten-core` (`default-features = false`), `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, and `preserves` (zero dev-dependencies, zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_transport_fabric::transport;` |
+| `src/fabric/` (6 files: `mod.rs`, `audit.rs`, `canonical.rs`, `encode.rs`, `port.rs`, `tests.rs`) | `crates/molten-transport-fabric/src/fabric/` | Moved cleanly (`src/fabric/` removed); re-exported in `src/lib.rs` via `pub use molten_transport_fabric::fabric;` |
+
+Registration: `molten-transport-fabric` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-transport-fabric`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, `config/testing/safety-suppressions.toml`, `crates/molten-runtime-support/src/ast_grep_runtime_authority_core/catalog.rs`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

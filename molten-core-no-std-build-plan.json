@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0"
   },
-  "cargoLockHash": "951c06599233cbcab8171a1fa96f2427c7941096d3c1b68cabd283ee6a5ffc5f",
-  "inputsHash": "b278f8a309aff31a5ad011e7212c36130f1cc8340c8481c7c1a85d4480b15846",
+  "cargoLockHash": "1f6f95dfb1f7b03d8a5674b142b95a1e1f6f12aa1b312e0389f111e691eafdd0",
+  "inputsHash": "01f25a4148712f5fd1c5b055c13484ef6a676196c1f77cfb8955ce7024ba712f",
   "crates": {
     "git+https://github.com/OnixResearch/choregraph.git?rev=318d4932d743fe4a583691efb54c070e351b0c1b#choregraph-history@0.1.0": {
       "crateName": "choregraph-history",

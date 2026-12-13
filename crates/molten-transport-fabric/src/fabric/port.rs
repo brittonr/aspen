@@ -9,8 +9,8 @@
     )
 )]
 
-use crate::failures::Failure;
-use crate::failures::FailureClass;
+use molten_node_host::error::Failure;
+use molten_node_host::error::FailureClass;
 
 /// Infrastructure failures that can cross a maintained fabric port boundary.
 // r[impl molten.modularity.fabric_boundary.errors]

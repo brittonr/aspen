@@ -13,7 +13,7 @@ r[impl aspen.ast_grep_runtime_authority_audits.profile] The `runtime-authority` 
 | `effect-handlers` | `src/actions/**/*.rs`, `crates/molten-runtime-support/src/supplies/**/*.rs`, `crates/molten-resources-core/src/**/*.rs` |
 | `plugin-host` | `src/extension/**/*.rs`, `crates/molten-catalog-upgrades-core/src/**/*.rs`, `docs/plugin-extension-contracts/**/*.ncl` |
 | `sealed-repro` | `src/harness/**/*.rs`, `src/cli/runtime/repro/**/*.rs` |
-| `iroh-transport` | `src/iroh/**/*.rs`, `src/transport/mod.rs` |
+| `iroh-transport` | `src/iroh/**/*.rs`, `crates/molten-transport-fabric/src/transport/**/*.rs` |
 | `policy-evidence-gates` | `src/evidence/**/*.rs`, `cairn-policy/**/*.ncl` |
 | `operator-workflow` | `src/operator/**/*.rs`, `docs/production-*.ncl` |
 | `local-store-adapters` | Converted artifact, chunk, retention, dataspace, and exchange adapter pages |

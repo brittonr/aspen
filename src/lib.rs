@@ -49,7 +49,7 @@ pub mod engine;
 #[cfg(feature = "executable-extents")]
 pub use molten_executable_extent as executable_extent;
 pub mod extension;
-pub mod fabric;
+pub use molten_transport_fabric::fabric;
 pub mod fabric_consistency;
 pub mod fabric_crypto_identity;
 pub mod fabric_durability;
@@ -133,7 +133,7 @@ pub mod testbed;
 pub mod trace_core;
 #[path = "rewrites/mod.rs"]
 pub mod transforms;
-pub mod transport;
+pub use molten_transport_fabric::transport;
 pub mod vault;
 pub use molten_vault_shell as vault_authority;
 pub mod wasm_component;

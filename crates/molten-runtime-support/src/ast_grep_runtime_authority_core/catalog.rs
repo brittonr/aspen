@@ -41,7 +41,10 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
         ]),
         surface("plugin-host", PLUGIN_HOST_GLOBS),
         surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
-        surface("iroh-transport", &["src/iroh/**/*.rs", "src/transport/**/*.rs"]),
+        surface("iroh-transport", &[
+            "src/iroh/**/*.rs",
+            "crates/molten-transport-fabric/src/transport/**/*.rs",
+        ]),
         surface("policy-evidence-gates", &[
             "src/evidence/**/*.rs",
             "crates/molten-evidence-proof-core/src/**/*.rs",

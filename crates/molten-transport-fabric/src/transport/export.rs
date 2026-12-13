@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn render_openmetrics(
     input: &MetricsSnapshotInput,
     diagnostics: &mut impl DiagnosticSink,
-) -> crate::failures::Result<String> {
+) -> molten_node_host::error::Result<String> {
     let mut output = String::new();
     let mut names = std::collections::BTreeSet::new();
     for sample in &input.samples {
@@ -41,7 +41,7 @@ pub(super) fn render_openmetrics(
 pub(super) fn validate_metric_sample(
     sample: &MetricSample,
     diagnostics: &mut impl DiagnosticSink,
-) -> crate::failures::Result<()> {
+) -> molten_node_host::error::Result<()> {
     validate_bounded_text(&sample.name, "metric name", MAX_METRIC_NAME_BYTES, diagnostics)?;
     if !sample.name.bytes().all(is_metric_name_byte) {
         push_diagnostic(diagnostics, "metric name contains unsupported characters")?;
@@ -76,7 +76,7 @@ pub(super) fn label_leaks_sensitive_value(key: &str, value: &str) -> bool {
 }
 
 pub fn fixture_ref(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
 pub fn default_limit_profile_ref() -> String {

@@ -4534,6 +4534,7 @@ dependencies = [
  "molten-runtime-support",
  "molten-service-fsm-core",
  "molten-spacewasm",
+ "molten-transport-fabric",
  "molten-vault-core",
  "molten-vault-shell",
  "molten-wasm-policy-core",
@@ -4900,6 +4901,17 @@ dependencies = [
  "tempfile",
  "wasmparser 0.240.0",
  "wat",
+]
+
+[[package]]
+name = "molten-transport-fabric"
+version = "0.1.0"
+dependencies = [
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
 ]
 
 [[package]]

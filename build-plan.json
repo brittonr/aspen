@@ -38,6 +38,7 @@
     "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "path+file:///workspace/crates/molten-spacewasm#0.1.0",
+    "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
     "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
@@ -76,6 +77,7 @@
     "molten-runtime-support": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "molten-spacewasm": "path+file:///workspace/crates/molten-spacewasm#0.1.0",
+    "molten-transport-fabric": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
     "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "molten-wasm-policy-core": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
@@ -84,8 +86,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "951c06599233cbcab8171a1fa96f2427c7941096d3c1b68cabd283ee6a5ffc5f",
-  "inputsHash": "a56f8c9ee9e4c56c8024f2b0c4b7fc8288a8c19b752446682d9d73bad4a4e03b",
+  "cargoLockHash": "1f6f95dfb1f7b03d8a5674b142b95a1e1f6f12aa1b312e0389f111e691eafdd0",
+  "inputsHash": "8dad79409300e5b7468d8a5c158c8639400a72276cb8ff0b5498ac53c2cdef67",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2372,6 +2374,10 @@
           "externCrateName": "molten_service_fsm_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-vault-core#0.1.0",
           "externCrateName": "molten_vault_core"
         },
@@ -3960,6 +3966,51 @@
       "crateBin": [],
       "links": null,
       "description": "Non-default NASA SpaceWasm interpreter pilot shell with bounded allocator, UCAN authority, deterministic replay, and evidence verification for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-transport-fabric#0.1.0": {
+      "crateName": "molten-transport-fabric",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-transport-fabric"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Canonical Preserves fabric boundary projection, port vocabulary, and Iroh ALPN protocol transport routing shell for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-vault-core#0.1.0": {

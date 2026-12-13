@@ -144,6 +144,25 @@ let
             ) old.dependencies;
         })
       );
+      isTransportFabric = dependency: dependency.crateName == "molten-transport-fabric";
+      transportFabricWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-transport-fabric".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-transport-fabric must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-transport-fabric must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -156,12 +175,13 @@ let
         buildTests = true;
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
         # molten, molten-preserves-shell, molten-prolly-map, molten-world-ops,
-        # molten-world-verification, molten-launch-peering, molten-world-commit-merge, and
-        # molten-runtime-support are the only reverse dependencies of molten-node-host (and
-        # molten + molten-prolly-map + molten-world-ops + molten-world-verification +
-        # molten-launch-peering + molten-world-commit-merge + molten-runtime-support for
-        # molten-preserves-shell), and molten is the only reverse dependency of
-        # molten-fastpath-core, so no second copy of any of them is linked.
+        # molten-world-verification, molten-launch-peering, molten-world-commit-merge,
+        # molten-runtime-support, and molten-transport-fabric are the only reverse dependencies of
+        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
+        # molten-runtime-support + molten-transport-fabric for molten-preserves-shell), and molten
+        # is the only reverse dependency of molten-fastpath-core, so no second copy of any of them
+        # is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -179,6 +199,8 @@ let
             "molten root tests must depend on molten-world-commit-merge";
           assert pkgs.lib.assertMsg (builtins.any isRuntimeSupport old.dependencies)
             "molten root tests must depend on molten-runtime-support";
+          assert pkgs.lib.assertMsg (builtins.any isTransportFabric old.dependencies)
+            "molten root tests must depend on molten-transport-fabric";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -199,6 +221,8 @@ let
               worldCommitMergeWithSeams
             else if isRuntimeSupport dependency then
               runtimeSupportWithSeams
+            else if isTransportFabric dependency then
+              transportFabricWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else
