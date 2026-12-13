@@ -786,6 +786,7 @@
           "molten-node-host"
           "molten-preserves-core"
           "molten-preserves-shell"
+          "molten-profile-config-core"
           "molten-prolly-map"
           "molten-protocol-session-core"
           "molten-release-policy"
@@ -988,6 +989,7 @@
         moltenFabricExecutionPkg = ws.workspaceMembers."molten-fabric-execution".build;
         moltenLocalMaterializationPkg = ws.workspaceMembers."molten-local-materialization".build;
         moltenDedupePkg = ws.workspaceMembers."molten-dedupe".build;
+        moltenProfileConfigCorePkg = ws.workspaceMembers."molten-profile-config-core".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1313,6 +1315,7 @@
           molten-fabric-execution = moltenFabricExecutionPkg;
           molten-local-materialization = moltenLocalMaterializationPkg;
           molten-dedupe = moltenDedupePkg;
+          molten-profile-config-core = moltenProfileConfigCorePkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

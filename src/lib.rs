@@ -23,10 +23,10 @@ pub use molten_preserves_shell as codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
 pub mod compute_capacity;
-pub mod config_portability_core;
+pub use molten_profile_config_core::config_portability_core;
 pub mod content_replication;
 pub mod content_store_adapter;
-pub mod context_profile_core;
+pub use molten_profile_config_core::context_profile_core;
 #[path = "protocol/session.rs"]
 pub mod conversation;
 pub mod coordination_delivery;
@@ -44,7 +44,7 @@ pub mod descriptor;
 pub mod distributed_core;
 pub mod drift_core;
 pub mod edgeway;
-pub mod effective_config_core;
+pub use molten_profile_config_core::effective_config_core;
 pub mod engine;
 #[cfg(feature = "executable-extents")]
 pub use molten_executable_extent as executable_extent;
@@ -105,9 +105,9 @@ pub use molten_launch_peering::peering;
 pub mod phases;
 #[path = "operator/dogfood.rs"]
 pub mod pilot;
-pub mod pilot_readiness;
+pub use molten_profile_config_core::pilot_readiness;
 pub mod playback;
-pub mod profiling;
+pub use molten_profile_config_core::profiling;
 pub use molten_prolly_map as prolly_map;
 pub mod proof_trace_core;
 #[path = "evidence/mod.rs"]
@@ -119,7 +119,7 @@ pub mod quorum;
 pub mod raft_membership_core;
 #[path = "service/records.rs"]
 pub mod registry;
-pub mod release_profile_core;
+pub use molten_profile_config_core::release_profile_core;
 pub mod remediator;
 pub mod sans_io_protocol_core;
 pub mod schema_identity_core_pilot;

@@ -5,8 +5,8 @@ mod tests;
 use self::selection::*;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
-type MoltenError = crate::failures::Failure;
+type Result<T> = molten_node_host::error::Result<T>;
+type MoltenError = molten_node_host::error::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 
@@ -104,7 +104,7 @@ pub fn build_readback(input: &Input) -> Result<Readback> {
         DECISION_DENY
     };
     let value = value(input, decision, &diagnostics, &fields)?;
-    let fingerprint_ref = crate::codec::canonical_hash(&value)?;
+    let fingerprint_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Readback {
         decision: decision.to_string(),
         diagnostics,
@@ -171,7 +171,7 @@ pub fn diff_readbacks(left: &Readback, right: &Readback) -> Result<Diff> {
         DECISION_DENY
     };
     let value = diff_value(left, right, decision, &diagnostics)?;
-    let diff_ref = crate::codec::canonical_hash(&value)?;
+    let diff_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Diff {
         decision: decision.to_string(),
         diagnostics,

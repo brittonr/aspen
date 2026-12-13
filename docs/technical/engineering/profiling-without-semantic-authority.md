@@ -14,7 +14,7 @@ The inspected placement includes a timed CLI vat command, dataspace routing, and
 
 The [Cargo configuration](../../../Cargo.toml) pins optional `flux-profiler` to a reviewed commit and separates four features: `profiler`, `profiler-perf`, `profiler-alloc`, and `profiler-disabled`. The ordinary profiler feature enables the optional dependency. Hardware counters and allocation counting are additional choices, not implicit properties of every capture.
 
-For `x86_64-linux`, the dependency uses its supported profiling configuration. Other targets enable the upstream `disable-profiling` feature. In the [startup implementation](../../../src/profiling.rs), `enable_development_profiler` calls the upstream startup function only when both the `profiler` feature and supported target conditions hold; otherwise its body is empty. The disabled feature supports compiling annotated sites to plain bodies, as the guide states.
+For `x86_64-linux`, the dependency uses its supported profiling configuration. Other targets enable the upstream `disable-profiling` feature. In the [startup implementation](../../../crates/molten-profile-config-core/src/profiling.rs), `enable_development_profiler` calls the upstream startup function only when both the `profiler` feature and supported target conditions hold; otherwise its body is empty. The disabled feature supports compiling annotated sites to plain bodies, as the guide states.
 
 `profiler-alloc` installs the upstream `CountingAllocator` around `std::alloc::System` through a global allocator declaration. Therefore an allocation-counting build is a specific experimental configuration, not evidence about the allocator behavior of an uninstrumented default build. The guide likewise requires host permission for hardware-counter access and treats missing permission as an error rather than silently omitting requested counters.
 
@@ -59,6 +59,6 @@ A trace remains one machine-local observation. It grants no execution authority,
 - [Development function profiling](../../development-function-profiling.md)
 - [Modularity boundary inventory](../../modularity-boundaries.md)
 - [Cargo features and target dependencies](../../../Cargo.toml)
-- [Profiler startup, artifact-role checks, and tests](../../../src/profiling.rs)
+- [Profiler startup, artifact-role checks, and tests](../../../crates/molten-profile-config-core/src/profiling.rs)
 - [Bounded profiler probe](../../../examples/profilerprobe.rs)
 - [Technical companion](../README.md)

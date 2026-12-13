@@ -28,6 +28,7 @@
     "path+file:///workspace/crates/molten-node-host#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+    "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
     "path+file:///workspace/crates/molten-prolly-map#0.1.0",
     "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
     "path+file:///workspace/crates/molten-raft-core#0.1.0",
@@ -71,6 +72,7 @@
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+    "molten-profile-config-core": "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
     "molten-prolly-map": "path+file:///workspace/crates/molten-prolly-map#0.1.0",
     "molten-protocol-session-core": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
     "molten-raft-core": "path+file:///workspace/crates/molten-raft-core#0.1.0",
@@ -92,8 +94,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "b17acbbc761a42ce86b31c02c6d873fedd13b229c3268430a40802aef28aa8be",
-  "inputsHash": "2b6b1ac7282b609739b028eca336dbac61f78885932f0a6799b2dbd1b7edf914",
+  "cargoLockHash": "afb1c031e7443d1f2061d7d9ac7382d0f477cc04143cfeb1d5ac6121bd69e994",
+  "inputsHash": "b7dcc2b20913c558b8b168b170b5419c74d08e8abd03498814504ecfc99a3074",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2356,6 +2358,10 @@
           "externCrateName": "molten_preserves_shell"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
+          "externCrateName": "molten_profile_config_core"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-prolly-map#0.1.0",
           "externCrateName": "molten_prolly_map"
         },
@@ -3605,6 +3611,47 @@
       "crateBin": [],
       "links": null,
       "description": "Thin std Preserves bridge, canonical codec rail, and IOValue interop for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-profile-config-core#0.1.0": {
+      "crateName": "molten-profile-config-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-profile-config-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Context profile expansion, release profile validation, effective config readback, config portability, pilot readiness, and development profiling boundary for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-prolly-map#0.1.0": {

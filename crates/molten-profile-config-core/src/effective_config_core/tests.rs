@@ -1,7 +1,7 @@
 use super::*;
 
 fn local_ref(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
 fn source(field: &str, value: &str, source_class: &str, source_ref: Option<String>) -> SourceInput {

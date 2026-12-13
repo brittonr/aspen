@@ -29,6 +29,7 @@ default_scope = [
   "-p", "molten-fabric-execution",
   "-p", "molten-local-materialization",
   "-p", "molten-dedupe",
+  "-p", "molten-profile-config-core",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -75,10 +76,10 @@ executable-extents = [
 ]
 job-dag-construction = ["dep:choregraph-nickel", "dep:nickel-eval"]
 marble-object-store = ["molten-prolly-map/marble-object-store"]
-profiler = ["dep:flux-profiler"]
-profiler-alloc = ["profiler", "flux-profiler/alloc-profile"]
-profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling"]
-profiler-perf = ["profiler", "flux-profiler/perf"]
+profiler = ["dep:flux-profiler", "molten-profile-config-core/profiler"]
+profiler-alloc = ["profiler", "flux-profiler/alloc-profile", "molten-profile-config-core/profiler-alloc"]
+profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling", "molten-profile-config-core/profiler-disabled"]
+profiler-perf = ["profiler", "flux-profiler/perf", "molten-profile-config-core/profiler-perf"]
 spacewasm-pilot = ["dep:molten-spacewasm", "dep:spacewasm"]
 world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
@@ -209,6 +210,7 @@ molten-transport-fabric = { path = "crates/molten-transport-fabric" }
 molten-fabric-execution = { path = "crates/molten-fabric-execution" }
 molten-local-materialization = { path = "crates/molten-local-materialization" }
 molten-dedupe = { path = "crates/molten-dedupe" }
+molten-profile-config-core = { path = "crates/molten-profile-config-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -326,6 +328,7 @@ molten-local-materialization = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }
+molten-profile-config-core = { overflow-checks = true }
 molten-prolly-map = { overflow-checks = true }
 molten-protocol-session-core = { overflow-checks = true }
 molten-raft-core = { overflow-checks = true }

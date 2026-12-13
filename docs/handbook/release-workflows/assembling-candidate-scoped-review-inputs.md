@@ -72,7 +72,7 @@ Likewise, a passing profile with equal export refs cannot cure an unrelated stal
 - [Production operator runbooks](../../production-operator-runbooks.md)
 - [Proof workflow](../../proof-workflow.md)
 - [Readiness and proof-scope companion](../../technical/proof/release-readiness-and-proof-scope.md)
-- [Release-profile validator](../../../src/release_profile_core/validate.rs)
+- [Release-profile validator](../../../crates/molten-profile-config-core/src/release_profile_core/validate.rs)
 - [Candidate input types](../../../crates/molten-launch-peering/src/launch/types.rs)
 - [Candidate-binding implementation](../../../crates/molten-launch-peering/src/launch/candidate.rs)
 - [Conformance rails, not candidate approval](../../../flake.nix)

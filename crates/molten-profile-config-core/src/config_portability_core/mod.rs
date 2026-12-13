@@ -1,6 +1,6 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
-type MoltenError = crate::failures::Failure;
+type Result<T> = molten_node_host::error::Result<T>;
+type MoltenError = molten_node_host::error::Failure;
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 type OrderedSet<T> = std::collections::BTreeSet<T>;
 
@@ -72,7 +72,7 @@ pub fn build_report(input: &Input) -> Result<Report> {
         DECISION_DENY
     };
     let value = value(input, decision, &diagnostics, &compared_source_pins)?;
-    let report_ref = crate::codec::canonical_hash(&value)?;
+    let report_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Report {
         decision: decision.to_string(),
         diagnostics,
@@ -164,7 +164,7 @@ fn file_record_values(files: &[FileRecord]) -> Result<Vec<IoValue>> {
         .map(|file| {
             Ok(record("file", vec![
                 field_string("path", &file.path),
-                field_string("contents-ref", &crate::codec::content_ref_from_bytes(file.contents.as_bytes())),
+                field_string("contents-ref", &molten_preserves_shell::content_ref_from_bytes(file.contents.as_bytes())),
                 record("release-scoped", vec![bool_value(file.release_scoped)]),
             ]))
         })
@@ -184,7 +184,7 @@ fn source_pin_values(pins: &[SourcePinRecord]) -> Result<Vec<IoValue>> {
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn field_string(label: &'static str, value: &str) -> IoValue {
@@ -192,11 +192,11 @@ fn field_string(label: &'static str, value: &str) -> IoValue {
 }
 
 fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
-    record(label, vec![crate::codec::sequence(values)])
+    record(label, vec![molten_preserves_shell::sequence(values)])
 }
 
 fn string(value: &str) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
@@ -205,7 +205,7 @@ fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
 }
 
 fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 fn validate_text(label: &str, value: &str) -> Result<()> {

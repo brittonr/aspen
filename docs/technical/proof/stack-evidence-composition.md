@@ -40,5 +40,5 @@ For consumers, review both the mapping table and the underlying artifacts. Check
 - [Proof workflow](../../proof-workflow.md)
 - [Replay coverage readiness](../../replay-coverage-readiness.md)
 - [Stack roles and mappings](../../../crates/molten-core/src/stack/mod.rs), [validators](../../../crates/molten-core/src/stack/checks.rs), and [tests](../../../crates/molten-core/src/stack/tests.rs)
-- [Release profile validation](../../../src/release_profile_core/validate.rs)
+- [Release profile validation](../../../crates/molten-profile-config-core/src/release_profile_core/validate.rs)
 - [Technical companion](../README.md)

@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn field_string(label: &'static str, value: &str) -> IoValue {
@@ -9,11 +9,11 @@ pub(super) fn field_string(label: &'static str, value: &str) -> IoValue {
 }
 
 pub(super) fn field_sequence(label: &'static str, values: Vec<IoValue>) -> IoValue {
-    record(label, vec![crate::codec::sequence(values)])
+    record(label, vec![molten_preserves_shell::sequence(values)])
 }
 
 pub(super) fn string(value: &str) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
@@ -22,11 +22,11 @@ pub(super) fn string_values(values: &[String]) -> Result<Vec<IoValue>> {
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 pub(super) fn validate_ref(reference: &str, label: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference)
+    molten_preserves_shell::validate_content_ref(reference)
         .map_err(|error| MoltenError::invalid_harness(format!("invalid {label} ref {reference}: {error}")))
 }
 
@@ -59,7 +59,7 @@ mod tests {
     use super::*;
 
     fn local_ref(label: &str) -> String {
-        crate::codec::content_ref_from_bytes(label.as_bytes())
+        molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
     }
 
     fn refs() -> EvidenceRefs {
@@ -123,7 +123,7 @@ mod tests {
         let release = validate(&input()).expect("release");
         assert_eq!(release.decision, DECISION_PASS);
         assert!(
-            crate::codec::to_text(&release.value)
+            molten_preserves_shell::to_text(&release.value)
                 .expect("release profile text")
                 .contains("release-profile-validation-v1")
         );

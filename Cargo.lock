@@ -4527,6 +4527,7 @@ dependencies = [
  "molten-node-host",
  "molten-preserves-core",
  "molten-preserves-shell",
+ "molten-profile-config-core",
  "molten-prolly-map",
  "molten-protocol-session-core",
  "molten-raft-core",
@@ -4813,6 +4814,17 @@ dependencies = [
  "preserves-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-profile-config-core"
+version = "0.1.0"
+dependencies = [
+ "flux-profiler",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
 ]
 
 [[package]]

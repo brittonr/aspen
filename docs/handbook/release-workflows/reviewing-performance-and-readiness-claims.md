@@ -24,7 +24,7 @@ This checklist is source-checked and was not executed against a candidate for th
 - [ ] Are new annotations confined to the runtime shell, with no profiling side effects introduced into `molten-core` or `aspen-core`?
 - [ ] Is the `.fxt` artifact classified only as a development observation, excluded from Cairn receipts, Valence evidence, determinism claims, and release-readiness inputs?
 
-The [artifact-role helper](../../../src/profiling.rs) checks the `.fxt` extension and requested enum role. It does not parse trace contents or enforce every possible artifact-upload path. A review must therefore inspect actual evidence handling; helper tests are not a repository-wide guarantee.
+The [artifact-role helper](../../../crates/molten-profile-config-core/src/profiling.rs) checks the `.fxt` extension and requested enum role. It does not parse trace contents or enforce every possible artifact-upload path. A review must therefore inspect actual evidence handling; helper tests are not a repository-wide guarantee.
 
 ## Candidate and evidence truth
 
@@ -63,6 +63,6 @@ Record accepted claims, rejected or unsupported claims, evidence references, exe
 - [Profiling companion](../../technical/engineering/profiling-without-semantic-authority.md)
 - [Readiness companion](../../technical/proof/release-readiness-and-proof-scope.md)
 - [Feature and platform configuration](../../../Cargo.toml)
-- [Profiler role gate and allocator](../../../src/profiling.rs)
+- [Profiler role gate and allocator](../../../crates/molten-profile-config-core/src/profiling.rs)
 - [Bounded probe implementation](../../../examples/profilerprobe.rs)
 - [Candidate binding and non-claims](../../../crates/molten-launch-peering/src/launch/candidate.rs)

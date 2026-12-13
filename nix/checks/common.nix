@@ -228,6 +228,25 @@ let
             ) old.dependencies;
         })
       );
+      isProfileConfigCore = dependency: dependency.crateName == "molten-profile-config-core";
+      profileConfigCoreWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-profile-config-core".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-profile-config-core must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-profile-config-core must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -242,14 +261,15 @@ let
         # molten, molten-preserves-shell, molten-prolly-map, molten-world-ops,
         # molten-world-verification, molten-launch-peering, molten-world-commit-merge,
         # molten-runtime-support, molten-transport-fabric, molten-fabric-execution,
-        # molten-local-materialization, and molten-dedupe are the only reverse dependencies of
-        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
-        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
-        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
-        # molten-local-materialization + molten-dedupe for molten-preserves-shell; molten +
-        # molten-fabric-execution for molten-transport-fabric; molten + molten-dedupe for
-        # molten-local-materialization), and molten is the only reverse dependency of
-        # molten-fastpath-core, so no second copy of any of them is linked.
+        # molten-local-materialization, molten-dedupe, and molten-profile-config-core are the only
+        # reverse dependencies of molten-node-host (and molten + molten-prolly-map +
+        # molten-world-ops + molten-world-verification + molten-launch-peering +
+        # molten-world-commit-merge + molten-runtime-support + molten-transport-fabric +
+        # molten-fabric-execution + molten-local-materialization + molten-dedupe +
+        # molten-profile-config-core for molten-preserves-shell; molten + molten-fabric-execution
+        # for molten-transport-fabric; molten + molten-dedupe for molten-local-materialization),
+        # and molten is the only reverse dependency of molten-fastpath-core, so no second copy of
+        # any of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -275,6 +295,8 @@ let
             "molten root tests must depend on molten-local-materialization";
           assert pkgs.lib.assertMsg (builtins.any isDedupe old.dependencies)
             "molten root tests must depend on molten-dedupe";
+          assert pkgs.lib.assertMsg (builtins.any isProfileConfigCore old.dependencies)
+            "molten root tests must depend on molten-profile-config-core";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -303,6 +325,8 @@ let
               localMaterializationWithSeams
             else if isDedupe dependency then
               dedupeWithSeams
+            else if isProfileConfigCore dependency then
+              profileConfigCoreWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

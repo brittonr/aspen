@@ -522,6 +522,21 @@ Wave 40 extracted the fifteenth vertical shell crate, `crates/molten-dedupe/` (`
 
 Registration: `molten-dedupe` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-dedupe`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #16: `crates/molten-profile-config-core` (Wave 41)
+
+Wave 41 extracted the sixteenth vertical shell crate, `crates/molten-profile-config-core/` (`molten-profile-config-core`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/config_portability_core/` (2 files: `mod.rs`, `tests.rs`) | `crates/molten-profile-config-core/src/config_portability_core/` | Moved into `#![forbid(unsafe_code)]` crate `molten-profile-config-core` depending only on `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `preserves`, and optional target-gated `flux-profiler` (zero dev-dependencies, zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_profile_config_core::config_portability_core;` |
+| `src/context_profile_core/` (4 files: `mod.rs`, `model.rs`, `codec.rs`, `tests.rs`) | `crates/molten-profile-config-core/src/context_profile_core/` | Moved cleanly (`src/context_profile_core/` removed); re-exported in `src/lib.rs` via `pub use molten_profile_config_core::context_profile_core;` |
+| `src/effective_config_core/` (3 files: `mod.rs`, `selection.rs`, `tests.rs`) | `crates/molten-profile-config-core/src/effective_config_core/` | Moved cleanly (`src/effective_config_core/` removed); re-exported in `src/lib.rs` via `pub use molten_profile_config_core::effective_config_core;` |
+| `src/release_profile_core/` (3 files: `mod.rs`, `helpers.rs`, `validate.rs`) | `crates/molten-profile-config-core/src/release_profile_core/` | Moved cleanly (`src/release_profile_core/` removed); re-exported in `src/lib.rs` via `pub use molten_profile_config_core::release_profile_core;` |
+| `src/pilot_readiness.rs` (1 file) | `crates/molten-profile-config-core/src/pilot_readiness.rs` | Moved cleanly (`src/pilot_readiness.rs` removed); re-exported in `src/lib.rs` via `pub use molten_profile_config_core::pilot_readiness;` |
+| `src/profiling.rs` (1 file) | `crates/molten-profile-config-core/src/profiling.rs` | Moved cleanly (`src/profiling.rs` removed); optional `profiler`/`profiler-alloc`/`profiler-disabled`/`profiler-perf` features forwarded from root `Cargo.toml`; re-exported in `src/lib.rs` via `pub use molten_profile_config_core::profiling;` |
+
+Registration: `molten-profile-config-core` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[features]`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-profile-config-core`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:
