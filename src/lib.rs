@@ -123,9 +123,9 @@ pub mod release_profile_core;
 pub mod remediator;
 pub mod sans_io_protocol_core;
 pub mod schema_identity_core_pilot;
-#[cfg(feature = "spacewasm-pilot")]
-pub mod spacewasm;
 pub use molten_runtime_support::supplies;
+#[cfg(feature = "spacewasm-pilot")]
+pub use molten_spacewasm as spacewasm;
 pub mod system_extension;
 #[path = "harness/mod.rs"]
 pub mod testbed;

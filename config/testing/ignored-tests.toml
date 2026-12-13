@@ -168,7 +168,7 @@ disposition = "reviewed-exclusion"
 prerequisite = "storage measurement whose output is recorded manually; not a pass/deny test"
 
 [[test]]
-path = "src/spacewasm/operator/smoke.rs"
+path = "crates/molten-spacewasm/src/operator/smoke.rs"
 test = "configured_replay_smoke"
 category = "external-artifact-cohort"
 disposition = "environment-blocked"

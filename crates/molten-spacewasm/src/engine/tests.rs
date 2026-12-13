@@ -37,17 +37,17 @@ fn at_retention_limit() -> (Engine, ResumeContext) {
 
 fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext) {
     // Run the actual engine under explicitly local admission; no provider evidence or live effects.
-    let value = crate::codec::record("retention-probe", Vec::new());
-    let input = crate::codec::canonical_bytes(&value).unwrap();
+    let value = molten_preserves_shell::record("retention-probe", Vec::new());
+    let input = molten_preserves_shell::canonical_bytes(&value).unwrap();
     let binding = Binding {
         actor: "fixture".into(),
         generation: 1,
-        artifact: crate::codec::content_ref_from_bytes(wasm),
+        artifact: molten_preserves_shell::content_ref_from_bytes(wasm),
         profile: profile.content_ref().unwrap(),
-        input: crate::codec::canonical_hash(&value).unwrap(),
+        input: molten_preserves_shell::canonical_hash(&value).unwrap(),
         authority: String::new(),
-        resource: crate::codec::content_ref_from_bytes(b"local retention resources"),
-        effects: crate::codec::content_ref_from_bytes(b"no fixture effects"),
+        resource: molten_preserves_shell::content_ref_from_bytes(b"local retention resources"),
+        effects: molten_preserves_shell::content_ref_from_bytes(b"no fixture effects"),
     };
     let current = rc::Rc::new(fixtureauthority::Authority::new(binding).unwrap());
     let binding = current.current().unwrap();
@@ -59,7 +59,7 @@ fn start_local(wasm: &[u8], profile: profile::Profile) -> (Engine, ResumeContext
         generation: binding.generation,
         authority_ref: binding.authority.clone(),
         resource_ref: binding.resource.clone(),
-        evidence_ref: crate::codec::content_ref_from_bytes(b"local test only"),
+        evidence_ref: molten_preserves_shell::content_ref_from_bytes(b"local test only"),
         fixture_name: "local-retention-probe".into(),
         input_ref: binding.input.clone(),
         hostcalls: Vec::new(),

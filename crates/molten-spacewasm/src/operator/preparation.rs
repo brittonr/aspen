@@ -22,14 +22,14 @@ pub(super) fn prepare(request: &super::Request<'_>) -> Result<Ready, String> {
     let verified = evidence::verify(request.trust, &request.sources)?;
     let bytes = super::read(request.sources.root, request.sources.module, 65536)?;
     let input = super::read(request.sources.root, request.sources.input, 64512)?;
-    let input_value = crate::codec::parse_canonical_bytes(&input).map_err(|e| e.to_string())?;
+    let input_value = molten_preserves_shell::parse_canonical_bytes(&input).map_err(|e| e.to_string())?;
     let binding = continuation::Binding {
         actor: "fixture".into(),
         generation: 1,
-        artifact: crate::codec::content_ref_from_bytes(&bytes),
+        artifact: molten_preserves_shell::content_ref_from_bytes(&bytes),
         profile: request.profile.content_ref()?,
-        input: crate::codec::canonical_hash(&input_value).map_err(|e| e.to_string())?,
-        authority: crate::codec::content_ref_from_bytes(b"unissued-fixture-authority"),
+        input: molten_preserves_shell::canonical_hash(&input_value).map_err(|e| e.to_string())?,
+        authority: molten_preserves_shell::content_ref_from_bytes(b"unissued-fixture-authority"),
         resource: resource(&request.profile)?,
         effects: effects(request.name, &request.scenario)?,
     };
@@ -100,28 +100,30 @@ fn resource(profile: &profile::Profile) -> Result<String, String> {
         l.continuation_bytes,
         l.retention_turns,
     ];
-    crate::codec::canonical_hash(&crate::codec::record("spacewasm-fixture-resource-v1", vec![crate::codec::sequence(
-        bounds.into_iter().map(crate::codec::u64_value).collect(),
-    )]))
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-fixture-resource-v1", vec![
+        molten_preserves_shell::sequence(bounds.into_iter().map(molten_preserves_shell::u64_value).collect()),
+    ]))
     .map_err(|e| e.to_string())
 }
 
 fn effects(name: &str, scenario: &fixture::Scenario) -> Result<String, String> {
     let scenario = match scenario {
-        fixture::Scenario::Standard => crate::codec::record("standard", Vec::new()),
-        fixture::Scenario::StaleGeneration => crate::codec::record("stale-generation", Vec::new()),
-        fixture::Scenario::HostPause => crate::codec::record("host-pause", Vec::new()),
-        fixture::Scenario::HostTrap { reason } => crate::codec::record("host-trap", vec![crate::codec::string(reason)]),
-        fixture::Scenario::HostUncertain { reason } => {
-            crate::codec::record("host-uncertain", vec![crate::codec::string(reason)])
+        fixture::Scenario::Standard => molten_preserves_shell::record("standard", Vec::new()),
+        fixture::Scenario::StaleGeneration => molten_preserves_shell::record("stale-generation", Vec::new()),
+        fixture::Scenario::HostPause => molten_preserves_shell::record("host-pause", Vec::new()),
+        fixture::Scenario::HostTrap { reason } => {
+            molten_preserves_shell::record("host-trap", vec![molten_preserves_shell::string(reason)])
         }
-        fixture::Scenario::Cancel { after_segments, reason } => crate::codec::record("cancel", vec![
-            crate::codec::u64_value(*after_segments as u64),
-            crate::codec::string(reason),
+        fixture::Scenario::HostUncertain { reason } => {
+            molten_preserves_shell::record("host-uncertain", vec![molten_preserves_shell::string(reason)])
+        }
+        fixture::Scenario::Cancel { after_segments, reason } => molten_preserves_shell::record("cancel", vec![
+            molten_preserves_shell::u64_value(*after_segments as u64),
+            molten_preserves_shell::string(reason),
         ]),
     };
-    crate::codec::canonical_hash(&crate::codec::record("spacewasm-fixture-effect-plan-v1", vec![
-        crate::codec::string(name),
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-fixture-effect-plan-v1", vec![
+        molten_preserves_shell::string(name),
         scenario,
     ]))
     .map_err(|e| e.to_string())
@@ -164,7 +166,7 @@ fn rejected_bytes(hex: &str) -> Result<Vec<u8>, String> {
             Ok((high * 16 + low) as u8)
         })
         .collect::<Result<Vec<_>, String>>()?;
-    if crate::codec::parse_canonical_bytes(&bytes).is_ok() {
+    if molten_preserves_shell::parse_canonical_bytes(&bytes).is_ok() {
         return Err("rejected output is canonical".into());
     }
     Ok(bytes)
@@ -213,7 +215,7 @@ mod tests {
     fn rejected_bytes_deny_malformed_hex_and_canonical_values() {
         assert!(super::rejected_bytes("0").is_err());
         assert!(super::rejected_bytes("zz").is_err());
-        let canonical = crate::codec::canonical_bytes(&crate::codec::string("accepted")).unwrap();
+        let canonical = molten_preserves_shell::canonical_bytes(&molten_preserves_shell::string("accepted")).unwrap();
         let hex: String = canonical.iter().map(|byte| format!("{byte:02x}")).collect();
         assert!(super::rejected_bytes(&hex).is_err());
     }

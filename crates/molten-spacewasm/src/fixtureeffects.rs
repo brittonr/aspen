@@ -18,8 +18,11 @@ impl Effects {
         }
     }
     pub fn response() -> Result<Vec<u8>, String> {
-        crate::codec::canonical_bytes(&crate::codec::record("spacewasm-fixture-accepted-v1", Vec::new()))
-            .map_err(|e| e.to_string())
+        molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record(
+            "spacewasm-fixture-accepted-v1",
+            Vec::new(),
+        ))
+        .map_err(|e| e.to_string())
     }
 }
 impl authority::EffectPort for Effects {
@@ -63,7 +66,7 @@ mod tests {
         let effects = super::Effects::new(fixture::Scenario::HostUncertain {
             reason: "after-commit".into(),
         });
-        let request = crate::codec::canonical_bytes(&crate::codec::string("assertion")).unwrap();
+        let request = molten_preserves_shell::canonical_bytes(&molten_preserves_shell::string("assertion")).unwrap();
         let result = authority::EffectPort::perform(&effects, "assert", &request);
         assert!(matches!(result, Err(continuation::Failure::Uncertain(reason)) if reason == "after-commit"));
         assert_eq!(*effects.assertions.borrow(), vec![request]);

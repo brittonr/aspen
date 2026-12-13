@@ -126,7 +126,9 @@ fn expected_calls(request: &Request<'_>, binding: &continuation::Binding) -> Res
         fixture::Scenario::HostUncertain { reason } => {
             receipt::Response::Failed(continuation::Failure::Uncertain(reason.clone()))
         }
-        _ => receipt::Response::Returned(crate::codec::content_ref_from_bytes(&fixtureeffects::Effects::response()?)),
+        _ => receipt::Response::Returned(molten_preserves_shell::content_ref_from_bytes(
+            &fixtureeffects::Effects::response()?,
+        )),
     };
     Ok(vec![receipt::Hostcall {
         name: "assert".into(),
@@ -165,7 +167,7 @@ fn read(root: &cap_std::fs::Dir, relative: &path::Path, limit: u64) -> Result<Ve
 }
 
 fn publish(output: &cap_std::fs::Dir, value: &preserves::IOValue) -> Result<(), String> {
-    let bytes = crate::codec::canonical_bytes(value).map_err(|e| e.to_string())?;
+    let bytes = molten_preserves_shell::canonical_bytes(value).map_err(|e| e.to_string())?;
     if bytes.len() > 1_048_576 {
         return Err("fixture status byte bound".into());
     }

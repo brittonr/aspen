@@ -194,13 +194,16 @@ fn is_nominal_actor(actor: &str) -> bool {
 /// the exact Basalt policy text and the actor resource. Only the isolated fixture issues SpaceWasm
 /// authority today, so the identity carries its non-production marker.
 pub(crate) fn authority_ref(issuer: &str, holder: &str, policy_json: &str, resource: &str) -> Result<String, String> {
-    crate::codec::canonical_hash(&crate::codec::record("spacewasm-isolated-fixture-authority-v1", vec![
-        crate::codec::string(issuer),
-        crate::codec::string(holder),
-        crate::codec::string(policy_json),
-        crate::codec::string(resource),
-        crate::codec::string("not-production-authority"),
-    ]))
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record(
+        "spacewasm-isolated-fixture-authority-v1",
+        vec![
+            molten_preserves_shell::string(issuer),
+            molten_preserves_shell::string(holder),
+            molten_preserves_shell::string(policy_json),
+            molten_preserves_shell::string(resource),
+            molten_preserves_shell::string("not-production-authority"),
+        ],
+    ))
     .map_err(|error| error.to_string())
 }
 

@@ -162,8 +162,8 @@ mod uncertainreplay {
 
     #[test]
     fn signed_committed_uncertainty_is_recorded_and_replayed_without_live_effects() {
-        let reference = |bytes: &[u8]| crate::codec::content_ref_from_bytes(bytes);
-        let request = crate::codec::canonical_bytes(&crate::codec::string("assertion")).unwrap();
+        let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
+        let request = molten_preserves_shell::canonical_bytes(&molten_preserves_shell::string("assertion")).unwrap();
         let binding = continuation::Binding {
             actor: "fixture".into(),
             generation: 1,

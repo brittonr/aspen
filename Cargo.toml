@@ -24,6 +24,7 @@ default_scope = [
   "-p", "molten-launch-peering",
   "-p", "molten-world-commit-merge",
   "-p", "molten-runtime-support",
+  "-p", "molten-spacewasm",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -74,7 +75,7 @@ profiler = ["dep:flux-profiler"]
 profiler-alloc = ["profiler", "flux-profiler/alloc-profile"]
 profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling"]
 profiler-perf = ["profiler", "flux-profiler/perf"]
-spacewasm-pilot = ["dep:spacewasm"]
+spacewasm-pilot = ["dep:molten-spacewasm", "dep:spacewasm"]
 world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
 # Test-only fixtures (fabricated evidence for tests). Enabled only through the self
@@ -199,6 +200,7 @@ molten-world-verification = { path = "crates/molten-world-verification" }
 molten-launch-peering = { path = "crates/molten-launch-peering" }
 molten-world-commit-merge = { path = "crates/molten-world-commit-merge" }
 molten-runtime-support = { path = "crates/molten-runtime-support" }
+molten-spacewasm = { path = "crates/molten-spacewasm", optional = true }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -324,6 +326,7 @@ molten-retention-core = { overflow-checks = true }
 molten-runtime-admission-core = { overflow-checks = true }
 molten-runtime-support = { overflow-checks = true }
 molten-service-fsm-core = { overflow-checks = true }
+molten-spacewasm = { overflow-checks = true }
 molten-vault-core = { overflow-checks = true }
 molten-vault-shell = { overflow-checks = true }
 molten-wasm-policy-core = { overflow-checks = true }

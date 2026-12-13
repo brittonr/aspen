@@ -90,13 +90,13 @@ fn invoke(
         return Err(continuation::Failure::Memory);
     }
     let bytes = state.memory.load(*ptr as usize, *len as usize).map_err(|_| continuation::Failure::Memory)?;
-    let request = crate::codec::parse_canonical_bytes(bytes)
+    let request = molten_preserves_shell::parse_canonical_bytes(bytes)
         .map_err(|_| continuation::Failure::Trap("noncanonical-hostcall-request".into()))?;
     if shared.current.current().map_err(continuation::Failure::Denied)? != shared.binding {
         return Err(continuation::Failure::Denied("stale hostcall authority".into()));
     }
     let request_ref =
-        crate::codec::canonical_hash(&request).map_err(|e| continuation::Failure::Harness(e.to_string()))?;
+        molten_preserves_shell::canonical_hash(&request).map_err(|e| continuation::Failure::Harness(e.to_string()))?;
     shared
         .calls
         .borrow_mut()
@@ -104,7 +104,7 @@ fn invoke(
         .map_err(|_| continuation::Failure::Allocation("hostcall-log".into()))?;
     let result = shared.port.dispatch(&shared.binding, name, bytes);
     let response = match &result {
-        Ok(reply) => receipt::Response::Returned(crate::codec::content_ref_from_bytes(&reply.bytes)),
+        Ok(reply) => receipt::Response::Returned(molten_preserves_shell::content_ref_from_bytes(&reply.bytes)),
         Err(error) => receipt::Response::Failed(error.clone()),
     };
     shared.calls.borrow_mut().push(receipt::Hostcall {
@@ -117,7 +117,7 @@ fn invoke(
     if reply.bytes.len() > shared.limit {
         return Err(continuation::Failure::Uncertain("post-effect-response-budget".into()));
     }
-    crate::codec::parse_canonical_bytes(&reply.bytes)
+    molten_preserves_shell::parse_canonical_bytes(&reply.bytes)
         .map_err(|_| continuation::Failure::Uncertain("post-effect-noncanonical-response".into()))?;
     state
         .memory

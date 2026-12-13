@@ -45,17 +45,17 @@ impl ucan::OperationProfileAdmission for ExactProfile {
 }
 
 fn operation(binding: &continuation::Binding, name: &str, bytes: &[u8]) -> Result<ucan::OperationBinding, String> {
-    let profile = crate::codec::record("spacewasm-host-operation-profile-v1", vec![
-        crate::codec::string(super::profile::REVISION),
-        crate::codec::string(super::profile::ABI),
+    let profile = molten_preserves_shell::record("spacewasm-host-operation-profile-v1", vec![
+        molten_preserves_shell::string(super::profile::REVISION),
+        molten_preserves_shell::string(super::profile::ABI),
     ]);
-    let request = crate::codec::record("spacewasm-host-operation-v1", vec![
-        crate::codec::string(binding.identity()?),
-        crate::codec::string(name),
-        crate::codec::string(crate::codec::content_ref_from_bytes(bytes)),
+    let request = molten_preserves_shell::record("spacewasm-host-operation-v1", vec![
+        molten_preserves_shell::string(binding.identity()?),
+        molten_preserves_shell::string(name),
+        molten_preserves_shell::string(molten_preserves_shell::content_ref_from_bytes(bytes)),
     ]);
-    let profile = crate::codec::canonical_bytes(&profile).map_err(|e| e.to_string())?;
-    let request = crate::codec::canonical_bytes(&request).map_err(|e| e.to_string())?;
+    let profile = molten_preserves_shell::canonical_bytes(&profile).map_err(|e| e.to_string())?;
+    let request = molten_preserves_shell::canonical_bytes(&request).map_err(|e| e.to_string())?;
     Ok(ucan::OperationBinding::new(
         ucan::OperationProfileId::from_bytes(*blake3::hash(&profile).as_bytes()),
         ucan::RequestBindingDigest::from_bytes(*blake3::hash(&request).as_bytes()),

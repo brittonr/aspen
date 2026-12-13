@@ -470,6 +470,16 @@ Wave 35 extracted the tenth vertical shell crate, `crates/molten-runtime-support
 
 Registration: `molten-runtime-support` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-runtime-support`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #11: `crates/molten-spacewasm` (Wave 36)
+
+Wave 36 extracted the eleventh vertical shell crate, `crates/molten-spacewasm/` (`molten-spacewasm`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/spacewasm/` (27 files: `mod.rs`, `admission.rs`, `allocation.rs`, `authority.rs`, `continuation.rs`, `engine.rs`, `engine/{state,terminal,tests}.rs`, `evidence.rs`, `evidencetests.rs`, `fixture.rs`, `fixtureauthority.rs`, `fixtureeffects.rs`, `host.rs`, `inspection.rs`, `machine.rs`, `operator.rs`, `operator/{preparation,smoke}.rs`, `process.rs`, `profile.rs`, `receipt.rs`, `replay.rs`, `status.rs`, `stream.rs`, `tests.rs`) | `crates/molten-spacewasm/src/` | Moved into workspace crate `molten-spacewasm` (`#[forbid(unsafe_code)]` enforced on all 16 safe modules; `unsafe` confined solely to NASA SpaceWasm's `extern "C"` allocator/stream FFI modules `allocation`/`stream` and verifier process-group `kill` in `process`) depending only on `basalt`, `blake3`, `cap-std`, `molten-preserves-shell`, `preserves`, `serde`, `serde_json`, `spacewasm`, and `wasmparser` (dev-only `tempfile`, `wat`, with zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` behind `#[cfg(feature = "spacewasm-pilot")]` via `pub use molten_spacewasm as spacewasm;` |
+
+Registration: `molten-spacewasm` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, optional `[dependencies]`, `[features] spacewasm-pilot`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-spacewasm`), `license-policy.tsv`, `config/testing/ignored-tests.toml`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

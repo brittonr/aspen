@@ -100,7 +100,7 @@ pub fn run(mut request: Request<'_>) -> Result<Report, String> {
         inner: request.start.host,
         dispatches: dispatches.clone(),
     });
-    crate::codec::parse_canonical_bytes(&request.start.input).map_err(|error| error.to_string())?;
+    molten_preserves_shell::parse_canonical_bytes(&request.start.input).map_err(|error| error.to_string())?;
     let binding = request.start.binding.clone();
     let evidence = request.start.plan.evidence_ref().to_owned();
     let mut report = Report {

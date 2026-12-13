@@ -61,10 +61,10 @@ impl Engine {
         if start.input.len() as u64 > limits.input_bytes {
             return Err(continuation::Failure::Memory);
         }
-        let input =
-            crate::codec::parse_canonical_bytes(&start.input).map_err(|_| continuation::Failure::InvalidOutput)?;
-        let input_ref =
-            crate::codec::canonical_hash(&input).map_err(|e| continuation::Failure::Harness(e.to_string()))?;
+        let input = molten_preserves_shell::parse_canonical_bytes(&start.input)
+            .map_err(|_| continuation::Failure::InvalidOutput)?;
+        let input_ref = molten_preserves_shell::canonical_hash(&input)
+            .map_err(|e| continuation::Failure::Harness(e.to_string()))?;
         if start.binding.artifact != start.plan.artifact_ref
             || start.binding.profile != start.plan.profile_ref
             || start.binding.authority != start.plan.authority_ref
@@ -78,7 +78,7 @@ impl Engine {
             return Err(continuation::Failure::Denied("execution binding mismatch".into()));
         }
         super::inspection::inspect(bytes, &start.plan.profile).map_err(continuation::Failure::Denied)?;
-        if crate::codec::content_ref_from_bytes(bytes) != start.plan.artifact_ref {
+        if molten_preserves_shell::content_ref_from_bytes(bytes) != start.plan.artifact_ref {
             return Err(continuation::Failure::Denied("artifact changed after admission".into()));
         }
         let budget = allocation::Budget::enter(limits.allocation_bytes as usize)
@@ -308,7 +308,7 @@ impl Engine {
                     .try_reserve_exact(length)
                     .map_err(|_| continuation::Failure::Allocation("output-capture".into()))?;
                 captured.extend_from_slice(bytes);
-                if crate::codec::parse_canonical_bytes(&captured).is_err() {
+                if molten_preserves_shell::parse_canonical_bytes(&captured).is_err() {
                     self.output = receipt::Output::Rejected {
                         bytes: captured,
                         issue: "canonical-validation-failed".into(),

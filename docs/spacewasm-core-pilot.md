@@ -269,7 +269,7 @@ ordered hostcall, resource class, or final-state identity must deny replay.
 
 ## Runnable negative fixtures
 
-`src/spacewasm/tests.rs` covers missing/oversized memory maxima, growth, start,
+`crates/molten-spacewasm/src/tests.rs` covers missing/oversized memory maxima, growth, start,
 tables, ambient imports, undeclared hostcalls, wrong hostcall/run signatures,
 post-MVP instructions, and promotion. Admission-local tests cover absent-profile
 fallback denial and deterministic aggregation of stale currentness/resource and
@@ -278,4 +278,4 @@ publication pins, hostless member substitution, unsupported outcomes and invalid
 canonical output. Operator boundary regressions additionally cover resource identity
 across scheduling-only changes, cancellation/uncertainty scenario binding, malformed
 rejected-byte hex, and actual assertion commit-before-uncertainty versus trap-before-commit.
-The focused command is `cargo test spacewasm::`.
+The focused command is `cargo test -p molten-spacewasm`.

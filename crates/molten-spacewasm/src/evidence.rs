@@ -103,7 +103,7 @@ pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> 
         return Err("differential probe is not authority-pinned".into());
     }
     let input = read_bounded(sources.root, sources.input, 65_536)?;
-    crate::codec::parse_canonical_bytes(&input).map_err(|error| error.to_string())?;
+    molten_preserves_shell::parse_canonical_bytes(&input).map_err(|error| error.to_string())?;
     let input_digest = blake3::hash(&input).to_hex().to_string();
     run(&trust.chaos, &[
         probe_path.as_os_str(),
@@ -115,14 +115,16 @@ pub fn verify(trust: &Trust, sources: &Sources<'_>) -> Result<Verified, String> 
     verify_chaos(&chaos, trust, &digest, &input_digest)?;
     let reports = [manifest, octet, chaos]
         .iter()
-        .map(|report| serde_json::to_string(report).map(crate::codec::string).map_err(|error| error.to_string()))
+        .map(|report| {
+            serde_json::to_string(report).map(molten_preserves_shell::string).map_err(|error| error.to_string())
+        })
         .collect::<Result<Vec<_>, _>>()?;
-    let value = crate::codec::record("molten-spacewasm-verified-external-evidence-v1", reports);
+    let value = molten_preserves_shell::record("molten-spacewasm-verified-external-evidence-v1", reports);
     Ok(Verified {
         artifact_ref: format!("blake3:{digest}"),
         fixture_name,
         input_ref: format!("blake3:{input_digest}"),
-        evidence_ref: crate::codec::canonical_hash(&value).map_err(|error| error.to_string())?,
+        evidence_ref: molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())?,
     })
 }
 
@@ -304,7 +306,7 @@ fn validate_row(row: &serde_json::Value) -> Result<(), String> {
     if matches!(outcome, "completed" | "invalid-output") {
         let hex = row.get("output_hex").and_then(serde_json::Value::as_str).ok_or("missing guest output bytes")?;
         let bytes = decode_hex(hex)?;
-        let canonical = crate::codec::parse_canonical_bytes(&bytes);
+        let canonical = molten_preserves_shell::parse_canonical_bytes(&bytes);
         if (outcome == "completed") != canonical.is_ok() {
             return Err("differential canonical-output classification mismatch".into());
         }

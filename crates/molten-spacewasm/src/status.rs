@@ -13,22 +13,22 @@ fn scenario(value: &fixture::Scenario) -> preserves::IOValue {
         fixture::Scenario::Standard => ("standard", Vec::new()),
         fixture::Scenario::StaleGeneration => ("stale-generation", Vec::new()),
         fixture::Scenario::HostPause => ("host-pause", Vec::new()),
-        fixture::Scenario::HostTrap { reason } => ("host-trap", vec![crate::codec::string(reason)]),
-        fixture::Scenario::HostUncertain { reason } => ("host-uncertain", vec![crate::codec::string(reason)]),
+        fixture::Scenario::HostTrap { reason } => ("host-trap", vec![molten_preserves_shell::string(reason)]),
+        fixture::Scenario::HostUncertain { reason } => ("host-uncertain", vec![molten_preserves_shell::string(reason)]),
         fixture::Scenario::Cancel { after_segments, reason } => ("cancel", vec![
-            crate::codec::u64_value(*after_segments as u64),
-            crate::codec::string(reason),
+            molten_preserves_shell::u64_value(*after_segments as u64),
+            molten_preserves_shell::string(reason),
         ]),
     };
-    crate::codec::record(tag, fields)
+    molten_preserves_shell::record(tag, fields)
 }
 
 fn outcome(value: &fixture::Outcome) -> preserves::IOValue {
     match value {
-        fixture::Outcome::Finished => crate::codec::record("finished", Vec::new()),
-        fixture::Outcome::ScheduleExhausted => crate::codec::record("schedule-exhausted", Vec::new()),
-        fixture::Outcome::Failed(error) => crate::codec::record("failed", vec![error.value()]),
-        fixture::Outcome::ProofFailed(error) => crate::codec::record("proof-failed", vec![error.value()]),
+        fixture::Outcome::Finished => molten_preserves_shell::record("finished", Vec::new()),
+        fixture::Outcome::ScheduleExhausted => molten_preserves_shell::record("schedule-exhausted", Vec::new()),
+        fixture::Outcome::Failed(error) => molten_preserves_shell::record("failed", vec![error.value()]),
+        fixture::Outcome::ProofFailed(error) => molten_preserves_shell::record("proof-failed", vec![error.value()]),
     }
 }
 
@@ -45,77 +45,80 @@ fn blocker(value: &admission::Blocker) -> preserves::IOValue {
         admission::Blocker::MissingEvidence => ("missing-evidence", None),
         admission::Blocker::EvidenceArtifactMismatch => ("evidence-artifact-mismatch", None),
     };
-    crate::codec::record(tag, detail.map(|value| vec![crate::codec::string(value)]).unwrap_or_default())
+    molten_preserves_shell::record(
+        tag,
+        detail.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default(),
+    )
 }
 
 /// A diagnostic reference never upgrades consumer-owned observations to release evidence.
 pub fn value(report: &fixture::Report, diagnostic: Option<&str>) -> preserves::IOValue {
     let observation = report.observation.as_ref().map(|value| vec![value.value()]).unwrap_or_default();
     let events = report.events.iter().map(|event| event.value()).collect();
-    let blockers = report.blockers.iter().map(crate::codec::string).collect();
-    let diagnostic = diagnostic.map(|value| vec![crate::codec::string(value)]).unwrap_or_default();
-    crate::codec::record(EXECUTION_SCHEMA, vec![
-        crate::codec::string(profile::ID),
-        crate::codec::string(profile::REVISION),
-        crate::codec::string(&report.name),
+    let blockers = report.blockers.iter().map(molten_preserves_shell::string).collect();
+    let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
+    molten_preserves_shell::record(EXECUTION_SCHEMA, vec![
+        molten_preserves_shell::string(profile::ID),
+        molten_preserves_shell::string(profile::REVISION),
+        molten_preserves_shell::string(&report.name),
         scenario(&report.scenario),
-        crate::codec::string(&report.binding.artifact),
-        crate::codec::string(&report.binding.profile),
-        crate::codec::string(&report.evidence),
-        crate::codec::string(&report.binding.actor),
-        crate::codec::u64_value(report.binding.generation),
-        crate::codec::string(&report.binding.input),
-        crate::codec::string(&report.binding.authority),
-        crate::codec::string(&report.binding.resource),
-        crate::codec::string(&report.binding.effects),
-        crate::codec::bool_value(report.passed),
+        molten_preserves_shell::string(&report.binding.artifact),
+        molten_preserves_shell::string(&report.binding.profile),
+        molten_preserves_shell::string(&report.evidence),
+        molten_preserves_shell::string(&report.binding.actor),
+        molten_preserves_shell::u64_value(report.binding.generation),
+        molten_preserves_shell::string(&report.binding.input),
+        molten_preserves_shell::string(&report.binding.authority),
+        molten_preserves_shell::string(&report.binding.resource),
+        molten_preserves_shell::string(&report.binding.effects),
+        molten_preserves_shell::bool_value(report.passed),
         outcome(&report.outcome),
-        crate::codec::sequence(observation),
-        crate::codec::sequence(events),
-        crate::codec::u64_value(report.host_dispatches as u64),
-        crate::codec::u64_value(report.host_pauses as u64),
-        crate::codec::bool_value(report.cleanup),
-        crate::codec::bool_value(report.stale_generation_observed),
-        crate::codec::sequence(blockers),
-        crate::codec::sequence(diagnostic),
-        crate::codec::bool_value(false),
-        crate::codec::string("experimental-not-release-evidence"),
+        molten_preserves_shell::sequence(observation),
+        molten_preserves_shell::sequence(events),
+        molten_preserves_shell::u64_value(report.host_dispatches as u64),
+        molten_preserves_shell::u64_value(report.host_pauses as u64),
+        molten_preserves_shell::bool_value(report.cleanup),
+        molten_preserves_shell::bool_value(report.stale_generation_observed),
+        molten_preserves_shell::sequence(blockers),
+        molten_preserves_shell::sequence(diagnostic),
+        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }
 
 pub fn identity(report: &fixture::Report, diagnostic: Option<&str>) -> Result<String, String> {
-    crate::codec::canonical_hash(&value(report, diagnostic)).map_err(|error| error.to_string())
+    molten_preserves_shell::canonical_hash(&value(report, diagnostic)).map_err(|error| error.to_string())
 }
 
 pub fn denial_value(report: &fixture::DeniedReport, diagnostic: Option<&str>) -> preserves::IOValue {
     let blockers = report.blockers.iter().map(blocker).collect();
-    let diagnostic = diagnostic.map(|value| vec![crate::codec::string(value)]).unwrap_or_default();
-    crate::codec::record("molten-spacewasm-fixture-admission-status-v1", vec![
-        crate::codec::string(profile::ID),
-        crate::codec::string(profile::REVISION),
-        crate::codec::string(&report.name),
-        crate::codec::string(&report.artifact),
-        crate::codec::string(&report.profile),
-        crate::codec::string(&report.evidence),
-        crate::codec::string(&report.actor),
-        crate::codec::u64_value(report.generation),
-        crate::codec::string(&report.authority),
-        crate::codec::string(&report.resource),
-        crate::codec::bool_value(report.passed),
-        crate::codec::sequence(blockers),
-        crate::codec::sequence(diagnostic),
-        crate::codec::bool_value(false),
-        crate::codec::string("experimental-not-release-evidence"),
+    let diagnostic = diagnostic.map(|value| vec![molten_preserves_shell::string(value)]).unwrap_or_default();
+    molten_preserves_shell::record("molten-spacewasm-fixture-admission-status-v1", vec![
+        molten_preserves_shell::string(profile::ID),
+        molten_preserves_shell::string(profile::REVISION),
+        molten_preserves_shell::string(&report.name),
+        molten_preserves_shell::string(&report.artifact),
+        molten_preserves_shell::string(&report.profile),
+        molten_preserves_shell::string(&report.evidence),
+        molten_preserves_shell::string(&report.actor),
+        molten_preserves_shell::u64_value(report.generation),
+        molten_preserves_shell::string(&report.authority),
+        molten_preserves_shell::string(&report.resource),
+        molten_preserves_shell::bool_value(report.passed),
+        molten_preserves_shell::sequence(blockers),
+        molten_preserves_shell::sequence(diagnostic),
+        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }
 
 pub fn replay_value(replay: &fixture::Replay, diagnostic: Option<&str>) -> preserves::IOValue {
-    crate::codec::record(REPLAY_SCHEMA, vec![
+    molten_preserves_shell::record(REPLAY_SCHEMA, vec![
         value(&replay.segmented, diagnostic),
         value(&replay.uninterrupted, diagnostic),
-        crate::codec::string(&replay.receipt),
-        crate::codec::bool_value(false),
-        crate::codec::string("experimental-not-release-evidence"),
+        molten_preserves_shell::string(&replay.receipt),
+        molten_preserves_shell::bool_value(false),
+        molten_preserves_shell::string("experimental-not-release-evidence"),
     ])
 }
 
@@ -179,8 +182,8 @@ pub fn readback(root: &cap_std::fs::Dir, relative: &path::Path, expected: Expect
     if bytes.len() as u64 > MAX_BYTES {
         return Err("status receipt exceeds readback bound".into());
     }
-    let value = crate::codec::parse_canonical_bytes(&bytes).map_err(|error| error.to_string())?;
-    let identity = crate::codec::canonical_hash(&value).map_err(|error| error.to_string())?;
+    let value = molten_preserves_shell::parse_canonical_bytes(&bytes).map_err(|error| error.to_string())?;
+    let identity = molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())?;
     if identity != expected.receipt {
         return Err("status receipt identity mismatch".into());
     }
@@ -198,15 +201,17 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
         if profiles.len() != 2 {
             return Err("replay requires both expected profiles".into());
         }
-        let fields = crate::codec::simple_record_fields(value, REPLAY_SCHEMA, 5).map_err(|error| error.to_string())?;
+        let fields =
+            molten_preserves_shell::simple_record_fields(value, REPLAY_SCHEMA, 5).map_err(|error| error.to_string())?;
         if fields[3].as_boolean() != Some(false)
             || fields[4].as_string().as_deref() != Some("experimental-not-release-evidence")
         {
             return Err("production evidence overclaim".into());
         }
-        crate::codec::required_content_ref_string(&fields[2], "replay receipt").map_err(|error| error.to_string())?;
-        let left = validate(&crate::codec::value_to_iovalue(&fields[0]), Kind::Execution, &profiles[..1])?;
-        let right = validate(&crate::codec::value_to_iovalue(&fields[1]), Kind::Execution, &profiles[1..])?;
+        molten_preserves_shell::required_content_ref_string(&fields[2], "replay receipt")
+            .map_err(|error| error.to_string())?;
+        let left = validate(&molten_preserves_shell::value_to_iovalue(&fields[0]), Kind::Execution, &profiles[..1])?;
+        let right = validate(&molten_preserves_shell::value_to_iovalue(&fields[1]), Kind::Execution, &profiles[1..])?;
         if left.0 != right.0 {
             return Err("replay fixture identities differ".into());
         }
@@ -220,7 +225,8 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
         Kind::AdmissionDenial => ("molten-spacewasm-fixture-admission-status-v1", 15, 4, 10, 13),
         Kind::Replay => return Err("invalid nested replay".into()),
     };
-    let fields = crate::codec::simple_record_fields(value, label, arity).map_err(|error| error.to_string())?;
+    let fields =
+        molten_preserves_shell::simple_record_fields(value, label, arity).map_err(|error| error.to_string())?;
     if fields[0].as_string().as_deref() != Some(profile::ID)
         || fields[1].as_string().as_deref() != Some(profile::REVISION)
         || fields[profile_index].as_string().as_deref() != Some(profiles[0])
@@ -232,7 +238,8 @@ fn validate(value: &preserves::IOValue, kind: Kind, profiles: &[&str]) -> Result
     {
         return Err("production evidence overclaim".into());
     }
-    let name = crate::codec::required_string_field(&fields[2], "fixture").map_err(|error| error.to_string())?;
+    let name =
+        molten_preserves_shell::required_string_field(&fields[2], "fixture").map_err(|error| error.to_string())?;
     if !fixture::NAMES.contains(&name.as_str()) {
         return Err("unknown fixture identity".into());
     }
@@ -246,13 +253,13 @@ mod tests {
     fn sample() -> super::fixture::DeniedReport {
         super::fixture::DeniedReport {
             name: "molten-abi-memory-limit".into(),
-            artifact: crate::codec::content_ref_from_bytes(b"artifact"),
-            profile: crate::codec::content_ref_from_bytes(b"profile"),
-            evidence: crate::codec::content_ref_from_bytes(b"evidence"),
+            artifact: molten_preserves_shell::content_ref_from_bytes(b"artifact"),
+            profile: molten_preserves_shell::content_ref_from_bytes(b"profile"),
+            evidence: molten_preserves_shell::content_ref_from_bytes(b"evidence"),
             actor: "actor".into(),
             generation: 7,
-            authority: crate::codec::content_ref_from_bytes(b"authority"),
-            resource: crate::codec::content_ref_from_bytes(b"resource"),
+            authority: molten_preserves_shell::content_ref_from_bytes(b"authority"),
+            resource: molten_preserves_shell::content_ref_from_bytes(b"resource"),
             blockers: vec![super::admission::Blocker::Module(
                 "explicit bounded MVP memory maximum required".into(),
             )],
@@ -267,8 +274,8 @@ mod tests {
     }
 
     fn store(root: &cap_std::fs::Dir, value: &preserves::IOValue) -> String {
-        root.write("receipt", crate::codec::canonical_bytes(value).unwrap()).unwrap();
-        crate::codec::canonical_hash(value).unwrap()
+        root.write("receipt", molten_preserves_shell::canonical_bytes(value).unwrap()).unwrap();
+        molten_preserves_shell::canonical_hash(value).unwrap()
     }
 
     #[test]
@@ -306,7 +313,7 @@ mod tests {
             })
             .is_err()
         );
-        let mut bytes = crate::codec::canonical_bytes(&value).unwrap();
+        let mut bytes = molten_preserves_shell::canonical_bytes(&value).unwrap();
         bytes.push(0);
         root.write("receipt", bytes).unwrap();
         assert!(super::readback(&root, path, expected()).is_err());
@@ -337,13 +344,13 @@ mod tests {
         let report = sample();
         let value = super::denial_value(&report, None);
         let mut fields: Vec<_> =
-            crate::codec::simple_record_fields(&value, "molten-spacewasm-fixture-admission-status-v1", 15)
+            molten_preserves_shell::simple_record_fields(&value, "molten-spacewasm-fixture-admission-status-v1", 15)
                 .unwrap()
                 .fields_iter()
-                .map(crate::codec::value_to_iovalue)
+                .map(molten_preserves_shell::value_to_iovalue)
                 .collect();
-        fields[13] = crate::codec::bool_value(true);
-        let overclaim = crate::codec::record("molten-spacewasm-fixture-admission-status-v1", fields);
+        fields[13] = molten_preserves_shell::bool_value(true);
+        let overclaim = molten_preserves_shell::record("molten-spacewasm-fixture-admission-status-v1", fields);
         let identity = store(&root, &overclaim);
         assert!(
             super::readback(&root, std::path::Path::new("receipt"), super::Expected {
@@ -395,10 +402,10 @@ mod tests {
             .iter()
             .map(|failure| {
                 let value = super::outcome(&super::fixture::Outcome::Failed(failure.clone()));
-                let packed = crate::codec::canonical_bytes(&value).unwrap();
-                assert_eq!(crate::codec::parse_canonical_bytes(&packed).unwrap(), value);
-                let fields = crate::codec::simple_record_fields(&value, "failed", 1).unwrap();
-                assert_eq!(crate::codec::value_to_iovalue(&fields[0]), failure.value());
+                let packed = molten_preserves_shell::canonical_bytes(&value).unwrap();
+                assert_eq!(molten_preserves_shell::parse_canonical_bytes(&packed).unwrap(), value);
+                let fields = molten_preserves_shell::simple_record_fields(&value, "failed", 1).unwrap();
+                assert_eq!(molten_preserves_shell::value_to_iovalue(&fields[0]), failure.value());
                 value
             })
             .collect();
@@ -425,7 +432,7 @@ mod tests {
         }
         .value();
         let canonical = super::super::receipt::Output::Canonical(
-            crate::codec::canonical_bytes(&crate::codec::bool_value(false)).unwrap(),
+            molten_preserves_shell::canonical_bytes(&molten_preserves_shell::bool_value(false)).unwrap(),
         )
         .value();
         assert_ne!(absent, rejected);

@@ -37,6 +37,7 @@
     "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
     "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+    "path+file:///workspace/crates/molten-spacewasm#0.1.0",
     "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
@@ -74,6 +75,7 @@
     "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
     "molten-runtime-support": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+    "molten-spacewasm": "path+file:///workspace/crates/molten-spacewasm#0.1.0",
     "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "molten-wasm-policy-core": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
@@ -82,8 +84,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "82d125eb4944856bffcdd02f58b13c66647529c683977c48815ffea6f3f49d25",
-  "inputsHash": "82266a04f59fb277b2f80a2d5824c85b5a7d07ca681d540218c4ceb131964511",
+  "cargoLockHash": "951c06599233cbcab8171a1fa96f2427c7941096d3c1b68cabd283ee6a5ffc5f",
+  "inputsHash": "a56f8c9ee9e4c56c8024f2b0c4b7fc8288a8c19b752446682d9d73bad4a4e03b",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -1075,6 +1077,41 @@
       "homepage": "http://hegel.dev",
       "license": "MIT",
       "repository": "https://github.com/hegeldev/hegel-rust"
+    },
+    "git+https://github.com/nasa/spacewasm?rev=e24cf09355a90497148eb5029fdb8e3400bd63e3#0.0.0": {
+      "crateName": "spacewasm",
+      "version": "0.0.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "git",
+        "url": "https://github.com/nasa/spacewasm",
+        "rev": "e24cf09355a90497148eb5029fdb8e3400bd63e3",
+        "sha256": "sha256-14SWYERoXP+M6lmfTXdPzB30E0eI+FL/81xnM89PlIE="
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#libm@0.2.16",
+          "externCrateName": "libm"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "authors": [
+        "Andrei Tumbar"
+      ],
+      "description": "A no_std WebAssembly 1.0 decoder, validator, and interpreter for on-board spacecraft use",
+      "license": "Apache-2.0",
+      "repository": "https://github.com/nasa/spacewasm"
     },
     "git+https://github.com/quint-co/quint-connect.git?rev=4f018f54fc7dd4cef341d10111427bab59d3b307#quint-connect-macros@0.1.2": {
       "crateName": "quint-connect-macros",
@@ -3852,6 +3889,77 @@
       "crateBin": [],
       "links": null,
       "description": "no_std service record, worker runtime, supervision, node service FSM, node profile and lifecycle kernels for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-spacewasm#0.1.0": {
+      "crateName": "molten-spacewasm",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-spacewasm"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0",
+          "externCrateName": "basalt"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "git+https://github.com/nasa/spacewasm?rev=e24cf09355a90497148eb5029fdb8e3400bd63e3#0.0.0",
+          "externCrateName": "spacewasm"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#wasmparser@0.240.0",
+          "externCrateName": "wasmparser"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#wat@1.263.0",
+          "externCrateName": "wat"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Non-default NASA SpaceWasm interpreter pilot shell with bounded allocator, UCAN authority, deterministic replay, and evidence verification for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-vault-core#0.1.0": {

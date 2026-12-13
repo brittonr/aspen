@@ -9,7 +9,7 @@ use super::authority;
 use super::continuation;
 
 pub(crate) const POLICY: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/config/spacewasm/fixturepolicy.json"));
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/spacewasm/fixturepolicy.json"));
 static PROOFS: ucan::ProofCollection = ucan::ProofCollection::empty();
 struct Caveats;
 impl ucan::CaveatPolicySet for Caveats {
@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     fn fixture() -> Authority {
-        let reference = |bytes: &[u8]| crate::codec::content_ref_from_bytes(bytes);
+        let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
         Authority::new(continuation::Binding {
             actor: "fixture".into(),
             generation: 1,

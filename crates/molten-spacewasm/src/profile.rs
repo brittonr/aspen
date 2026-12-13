@@ -210,17 +210,19 @@ impl Profile {
             l.continuation_bytes,
             l.retention_turns,
         ];
-        let value = crate::codec::record("molten-spacewasm-profile-v1", vec![
-            crate::codec::string(&self.name),
-            crate::codec::string(&self.source_revision),
-            crate::codec::string(&self.abi),
-            crate::codec::sequence(self.cohort.fields().into_iter().map(crate::codec::string).collect()),
-            crate::codec::sequence(bounds.into_iter().map(crate::codec::u64_value).collect()),
-            crate::codec::bool_value(self.production),
-            crate::codec::bool_value(self.release),
-            crate::codec::sequence(self.non_claims.iter().map(crate::codec::string).collect()),
+        let value = molten_preserves_shell::record("molten-spacewasm-profile-v1", vec![
+            molten_preserves_shell::string(&self.name),
+            molten_preserves_shell::string(&self.source_revision),
+            molten_preserves_shell::string(&self.abi),
+            molten_preserves_shell::sequence(
+                self.cohort.fields().into_iter().map(molten_preserves_shell::string).collect(),
+            ),
+            molten_preserves_shell::sequence(bounds.into_iter().map(molten_preserves_shell::u64_value).collect()),
+            molten_preserves_shell::bool_value(self.production),
+            molten_preserves_shell::bool_value(self.release),
+            molten_preserves_shell::sequence(self.non_claims.iter().map(molten_preserves_shell::string).collect()),
         ]);
-        crate::codec::canonical_hash(&value).map_err(|error| error.to_string())
+        molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())
     }
 }
 

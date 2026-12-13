@@ -38,16 +38,16 @@ impl Binding {
             return Err("invalid continuation reference domain".into());
         }
         let fields = vec![
-            crate::codec::string(&self.actor),
-            crate::codec::u64_value(self.generation),
-            crate::codec::string(&self.artifact),
-            crate::codec::string(&self.profile),
-            crate::codec::string(&self.input),
-            crate::codec::string(&self.authority),
-            crate::codec::string(&self.resource),
-            crate::codec::string(&self.effects),
+            molten_preserves_shell::string(&self.actor),
+            molten_preserves_shell::u64_value(self.generation),
+            molten_preserves_shell::string(&self.artifact),
+            molten_preserves_shell::string(&self.profile),
+            molten_preserves_shell::string(&self.input),
+            molten_preserves_shell::string(&self.authority),
+            molten_preserves_shell::string(&self.resource),
+            molten_preserves_shell::string(&self.effects),
         ];
-        crate::codec::canonical_hash(&crate::codec::record("spacewasm-continuation-v1", fields))
+        molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("spacewasm-continuation-v1", fields))
             .map_err(|error| error.to_string())
     }
 }
@@ -143,13 +143,13 @@ impl SegmentObservation {
     }
 
     pub(super) fn value(&self) -> preserves::IOValue {
-        crate::codec::record("spacewasm-segment-v1", vec![
-            crate::codec::u64_value(self.plan.logical_turn),
-            crate::codec::u64_value(self.plan.segment_ceiling),
-            crate::codec::u64_value(self.plan.total_ceiling),
-            crate::codec::u64_value(self.plan.grant),
-            crate::codec::u64_value(self.plan.prior_spent),
-            crate::codec::u64_value(self.post_spent),
+        molten_preserves_shell::record("spacewasm-segment-v1", vec![
+            molten_preserves_shell::u64_value(self.plan.logical_turn),
+            molten_preserves_shell::u64_value(self.plan.segment_ceiling),
+            molten_preserves_shell::u64_value(self.plan.total_ceiling),
+            molten_preserves_shell::u64_value(self.plan.grant),
+            molten_preserves_shell::u64_value(self.plan.prior_spent),
+            molten_preserves_shell::u64_value(self.post_spent),
         ])
     }
 }
@@ -217,12 +217,12 @@ impl Failure {
             | Self::Harness(reason)
             | Self::Uncertain(reason)
             | Self::Cancelled(reason)
-            | Self::Proof(reason) => vec![crate::codec::string(reason)],
+            | Self::Proof(reason) => vec![molten_preserves_shell::string(reason)],
             Self::Memory | Self::InvalidOutput | Self::Stack | Self::TotalFuel => Vec::new(),
         };
-        crate::codec::record("spacewasm-failure-v1", vec![
-            crate::codec::string(self.class()),
-            crate::codec::sequence(detail),
+        molten_preserves_shell::record("spacewasm-failure-v1", vec![
+            molten_preserves_shell::string(self.class()),
+            molten_preserves_shell::sequence(detail),
         ])
     }
 }

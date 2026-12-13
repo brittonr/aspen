@@ -10,7 +10,7 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, continu
     let bytes = memory
         .load(0, memory.size() as usize * 65536)
         .map_err(|_| continuation::Failure::Proof("terminal-memory-state-unavailable".into()))?;
-    let memory_ref = crate::codec::content_ref_from_bytes(bytes);
+    let memory_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     let globals = store.modules()[0]
         .globals
         .iter()
@@ -21,16 +21,17 @@ pub(super) fn identity(store: &mut ::spacewasm::Store) -> Result<String, continu
                 ::spacewasm::ValType::F32 => ("f32", u64::from(global.value.read_32())),
                 ::spacewasm::ValType::F64 => ("f64", global.value.read_64()),
             };
-            crate::codec::record("global", vec![
-                crate::codec::string(kind),
-                crate::codec::bool_value(global.type_.mutable),
-                crate::codec::u64_value(bits),
+            molten_preserves_shell::record("global", vec![
+                molten_preserves_shell::string(kind),
+                molten_preserves_shell::bool_value(global.type_.mutable),
+                molten_preserves_shell::u64_value(bits),
             ])
         })
         .collect();
-    let value = crate::codec::record("spacewasm-final-state-v1", vec![
-        crate::codec::string(memory_ref),
-        crate::codec::sequence(globals),
+    let value = molten_preserves_shell::record("spacewasm-final-state-v1", vec![
+        molten_preserves_shell::string(memory_ref),
+        molten_preserves_shell::sequence(globals),
     ]);
-    crate::codec::canonical_hash(&value).map_err(|_| continuation::Failure::Proof("terminal-state-identity".into()))
+    molten_preserves_shell::canonical_hash(&value)
+        .map_err(|_| continuation::Failure::Proof("terminal-state-identity".into()))
 }

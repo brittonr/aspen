@@ -4533,6 +4533,7 @@ dependencies = [
  "molten-runtime-admission-core",
  "molten-runtime-support",
  "molten-service-fsm-core",
+ "molten-spacewasm",
  "molten-vault-core",
  "molten-vault-shell",
  "molten-wasm-policy-core",
@@ -4882,6 +4883,23 @@ dependencies = [
  "hegeltest",
  "molten-dataspace-core",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-spacewasm"
+version = "0.1.0"
+dependencies = [
+ "basalt",
+ "blake3",
+ "cap-std 3.4.5",
+ "molten-preserves-shell",
+ "preserves",
+ "serde",
+ "serde_json",
+ "spacewasm",
+ "tempfile",
+ "wasmparser 0.240.0",
+ "wat",
 ]
 
 [[package]]

@@ -28,20 +28,21 @@ fn configured_replay_smoke() {
         super::configuration(&root, &right).unwrap().profile.content_ref().unwrap(),
     ];
     let value = super::replay_configuration(&root, &left, &right, &output).expect("actual NASA replay");
-    let identity = crate::codec::canonical_hash(&value).unwrap();
-    let replay = crate::codec::simple_record_fields(&value, status::REPLAY_SCHEMA, 5).unwrap();
+    let identity = molten_preserves_shell::canonical_hash(&value).unwrap();
+    let replay = molten_preserves_shell::simple_record_fields(&value, status::REPLAY_SCHEMA, 5).unwrap();
     for side in [0, 1] {
-        let report = crate::codec::value_to_iovalue(&replay[side]);
-        let report = crate::codec::simple_record_fields(&report, status::EXECUTION_SCHEMA, 25).unwrap();
+        let report = molten_preserves_shell::value_to_iovalue(&replay[side]);
+        let report = molten_preserves_shell::simple_record_fields(&report, status::EXECUTION_SCHEMA, 25).unwrap();
         assert_eq!(report[13].as_boolean(), Some(true), "actual fixture acceptance");
         assert_eq!(report[19].as_boolean(), Some(true), "actual post-terminal cleanup");
-        let outcome = crate::codec::value_to_iovalue(&report[14]);
+        let outcome = molten_preserves_shell::value_to_iovalue(&report[14]);
         if expected_terminal == "finished" {
-            crate::codec::simple_record_fields(&outcome, "finished", 0).expect("actual successful terminal");
+            molten_preserves_shell::simple_record_fields(&outcome, "finished", 0).expect("actual successful terminal");
         } else {
-            let failure = crate::codec::simple_record_fields(&outcome, "failed", 1).expect("actual failure terminal");
-            let failure = crate::codec::value_to_iovalue(&failure[0]);
-            let failure = crate::codec::simple_record_fields(&failure, "spacewasm-failure-v1", 2).unwrap();
+            let failure =
+                molten_preserves_shell::simple_record_fields(&outcome, "failed", 1).expect("actual failure terminal");
+            let failure = molten_preserves_shell::value_to_iovalue(&failure[0]);
+            let failure = molten_preserves_shell::simple_record_fields(&failure, "spacewasm-failure-v1", 2).unwrap();
             assert_eq!(failure[0].as_string().as_deref(), Some(expected_terminal.as_str()));
         }
     }

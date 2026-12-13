@@ -793,6 +793,7 @@
           "molten-runtime-admission-core"
           "molten-runtime-support"
           "molten-service-fsm-core"
+          "molten-spacewasm"
           "molten-vault-core"
           "molten-vault-shell"
           "molten-wasm-policy-core"
@@ -851,6 +852,14 @@
             // {
               inherit features;
               CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # Embeds `../../config/spacewasm/fixturepolicy.json` from the repository root.
+          molten-spacewasm =
+            attrs:
+            (overflowCheckedCrate attrs)
+            // {
+              src = sourceForConfigChecks;
+              sourceRoot = "source/crates/molten-spacewasm";
             };
           # nickel-lang-core's Nix FFI is disabled in this workspace.
           nickel-lang-core = attrs: { };
@@ -970,6 +979,7 @@
         moltenLaunchPeeringPkg = ws.workspaceMembers."molten-launch-peering".build;
         moltenWorldCommitMergePkg = ws.workspaceMembers."molten-world-commit-merge".build;
         moltenRuntimeSupportPkg = ws.workspaceMembers."molten-runtime-support".build;
+        moltenSpacewasmPkg = ws.workspaceMembers."molten-spacewasm".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1290,6 +1300,7 @@
           molten-launch-peering = moltenLaunchPeeringPkg;
           molten-world-commit-merge = moltenWorldCommitMergePkg;
           molten-runtime-support = moltenRuntimeSupportPkg;
+          molten-spacewasm = moltenSpacewasmPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

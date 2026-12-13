@@ -15,8 +15,10 @@ pub enum Response {
 impl Response {
     pub fn value(&self) -> preserves::IOValue {
         match self {
-            Self::Returned(reference) => crate::codec::record("reply-returned", vec![crate::codec::string(reference)]),
-            Self::Failed(failure) => crate::codec::record("reply-failed", vec![failure.value()]),
+            Self::Returned(reference) => {
+                molten_preserves_shell::record("reply-returned", vec![molten_preserves_shell::string(reference)])
+            }
+            Self::Failed(failure) => molten_preserves_shell::record("reply-failed", vec![failure.value()]),
         }
     }
     pub fn capacity(&self) -> usize {
@@ -42,29 +44,29 @@ impl Observation {
             .hostcalls
             .iter()
             .map(|call| {
-                crate::codec::record("hostcall", vec![
-                    crate::codec::string(&call.name),
-                    crate::codec::string(&call.request),
+                molten_preserves_shell::record("hostcall", vec![
+                    molten_preserves_shell::string(&call.name),
+                    molten_preserves_shell::string(&call.request),
                     call.response.value(),
-                    crate::codec::string(&call.authority),
+                    molten_preserves_shell::string(&call.authority),
                 ])
             })
             .collect();
-        crate::codec::record("spacewasm-observation-v1", vec![
+        molten_preserves_shell::record("spacewasm-observation-v1", vec![
             self.terminal.value(),
             self.output.value(),
-            crate::codec::sequence(calls),
-            crate::codec::string(&self.resource_class),
-            crate::codec::string(&self.final_state),
+            molten_preserves_shell::sequence(calls),
+            molten_preserves_shell::string(&self.resource_class),
+            molten_preserves_shell::string(&self.final_state),
         ])
     }
 
     pub fn identity(&self) -> Result<String, String> {
-        crate::codec::canonical_hash(&self.value()).map_err(|error| error.to_string())
+        molten_preserves_shell::canonical_hash(&self.value()).map_err(|error| error.to_string())
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        crate::codec::validate_content_ref(&self.final_state).map_err(|e| e.to_string())?;
+        molten_preserves_shell::validate_content_ref(&self.final_state).map_err(|e| e.to_string())?;
         if let Terminal::Failed(failure) = &self.terminal {
             if failure.is_proof_error() {
                 return Err("harness/proof failure is not replay agreement".into());
@@ -83,11 +85,11 @@ impl Observation {
             if !matches!(call.name.as_str(), "assert" | "send") {
                 return Err("unknown terminal hostcall".into());
             }
-            crate::codec::validate_content_ref(&call.request).map_err(|e| e.to_string())?;
-            crate::codec::validate_content_ref(&call.authority).map_err(|e| e.to_string())?;
+            molten_preserves_shell::validate_content_ref(&call.request).map_err(|e| e.to_string())?;
+            molten_preserves_shell::validate_content_ref(&call.authority).map_err(|e| e.to_string())?;
             match &call.response {
                 Response::Returned(reference) => {
-                    crate::codec::validate_content_ref(reference).map_err(|e| e.to_string())?;
+                    molten_preserves_shell::validate_content_ref(reference).map_err(|e| e.to_string())?;
                 }
                 Response::Failed(error) => {
                     if index + 1 != self.hostcalls.len() || self.terminal != Terminal::Failed(error.clone()) {
@@ -99,10 +101,10 @@ impl Observation {
         match &self.output {
             Output::Absent => {}
             Output::Canonical(bytes) => {
-                crate::codec::parse_canonical_bytes(bytes).map_err(|e| e.to_string())?;
+                molten_preserves_shell::parse_canonical_bytes(bytes).map_err(|e| e.to_string())?;
             }
             Output::Rejected { bytes, issue } => {
-                if issue.is_empty() || crate::codec::parse_canonical_bytes(bytes).is_ok() {
+                if issue.is_empty() || molten_preserves_shell::parse_canonical_bytes(bytes).is_ok() {
                     return Err("rejected output is not an actual canonical validation failure".into());
                 }
             }
@@ -156,12 +158,12 @@ impl Event {
     }
 
     pub fn value(&self) -> preserves::IOValue {
-        crate::codec::record("spacewasm-event-v2", vec![
-            crate::codec::string(self.phase()),
-            crate::codec::string(&self.binding),
-            crate::codec::u64_value(self.sequence),
-            crate::codec::sequence(self.segment().map(|segment| vec![segment.value()]).unwrap_or_default()),
-            crate::codec::string(self.detail()),
+        molten_preserves_shell::record("spacewasm-event-v2", vec![
+            molten_preserves_shell::string(self.phase()),
+            molten_preserves_shell::string(&self.binding),
+            molten_preserves_shell::u64_value(self.sequence),
+            molten_preserves_shell::sequence(self.segment().map(|segment| vec![segment.value()]).unwrap_or_default()),
+            molten_preserves_shell::string(self.detail()),
             self.resource.value(),
         ])
     }
@@ -190,13 +192,13 @@ pub fn replay(expected: &Observation, actual: &Observation) -> Result<String, St
     expected.validate()?;
     actual.validate()?;
     let class = if expected == actual { "match" } else { "mismatch" };
-    let value = crate::codec::record("spacewasm-replay-v1", vec![
-        crate::codec::string(class),
-        crate::codec::string(expected.identity()?),
-        crate::codec::string(actual.identity()?),
-        crate::codec::string("experimental-not-release-evidence"),
+    let value = molten_preserves_shell::record("spacewasm-replay-v1", vec![
+        molten_preserves_shell::string(class),
+        molten_preserves_shell::string(expected.identity()?),
+        molten_preserves_shell::string(actual.identity()?),
+        molten_preserves_shell::string("experimental-not-release-evidence"),
     ]);
-    let identity = crate::codec::canonical_hash(&value).map_err(|error| error.to_string())?;
+    let identity = molten_preserves_shell::canonical_hash(&value).map_err(|error| error.to_string())?;
     if expected == actual {
         Ok(identity)
     } else {
@@ -218,14 +220,14 @@ pub struct Resource {
 
 impl Resource {
     fn value(&self) -> preserves::IOValue {
-        crate::codec::record("spacewasm-resource-v1", vec![
-            crate::codec::u64_value(self.interpreter_bytes),
-            crate::codec::u64_value(self.interpreter_peak),
-            crate::codec::u64_value(self.ir_bytes),
-            crate::codec::u64_value(self.ir_peak),
-            crate::codec::u64_value(self.stack_bytes),
-            crate::codec::u64_value(self.linear_bytes),
-            crate::codec::u64_value(self.instruction_bound),
+        molten_preserves_shell::record("spacewasm-resource-v1", vec![
+            molten_preserves_shell::u64_value(self.interpreter_bytes),
+            molten_preserves_shell::u64_value(self.interpreter_peak),
+            molten_preserves_shell::u64_value(self.ir_bytes),
+            molten_preserves_shell::u64_value(self.ir_peak),
+            molten_preserves_shell::u64_value(self.stack_bytes),
+            molten_preserves_shell::u64_value(self.linear_bytes),
+            molten_preserves_shell::u64_value(self.instruction_bound),
         ])
     }
 }
@@ -238,8 +240,8 @@ pub enum Terminal {
 impl Terminal {
     pub fn value(&self) -> preserves::IOValue {
         match self {
-            Self::Finished => crate::codec::record("finished", Vec::new()),
-            Self::Failed(failure) => crate::codec::record("failed", vec![failure.value()]),
+            Self::Finished => molten_preserves_shell::record("finished", Vec::new()),
+            Self::Failed(failure) => molten_preserves_shell::record("failed", vec![failure.value()]),
         }
     }
 }
@@ -266,15 +268,15 @@ impl Output {
     }
     pub fn value(&self) -> preserves::IOValue {
         match self {
-            Self::Absent => crate::codec::record("output-absent", Vec::new()),
-            Self::Canonical(bytes) => crate::codec::record("canonical-output", vec![
-                crate::codec::string(crate::codec::content_ref_from_bytes(bytes)),
-                crate::codec::u64_value(bytes.len() as u64),
+            Self::Absent => molten_preserves_shell::record("output-absent", Vec::new()),
+            Self::Canonical(bytes) => molten_preserves_shell::record("canonical-output", vec![
+                molten_preserves_shell::string(molten_preserves_shell::content_ref_from_bytes(bytes)),
+                molten_preserves_shell::u64_value(bytes.len() as u64),
             ]),
-            Self::Rejected { bytes, issue } => crate::codec::record("rejected-output", vec![
-                crate::codec::string(crate::codec::content_ref_from_bytes(bytes)),
-                crate::codec::u64_value(bytes.len() as u64),
-                crate::codec::string(issue),
+            Self::Rejected { bytes, issue } => molten_preserves_shell::record("rejected-output", vec![
+                molten_preserves_shell::string(molten_preserves_shell::content_ref_from_bytes(bytes)),
+                molten_preserves_shell::u64_value(bytes.len() as u64),
+                molten_preserves_shell::string(issue),
             ]),
         }
     }
@@ -305,7 +307,7 @@ mod tests {
     // r[verify molten.spacewasm_core.receipts]
     #[test]
     fn early_finish_receipt_distinguishes_grant_and_cumulative_work() {
-        let reference = crate::codec::content_ref_from_bytes(b"facts");
+        let reference = molten_preserves_shell::content_ref_from_bytes(b"facts");
         let binding = continuation::Binding {
             actor: "actor".into(),
             generation: 2,
@@ -340,18 +342,18 @@ mod tests {
         ];
         assert!(validate_events(&events, &identity).is_ok());
         let encoded = events[2].value();
-        let fields = crate::codec::simple_record_fields(&encoded, "spacewasm-event-v2", 6).unwrap();
+        let fields = molten_preserves_shell::simple_record_fields(&encoded, "spacewasm-event-v2", 6).unwrap();
         assert_eq!(fields[1].as_string().as_deref(), Some(identity.as_str()));
         assert_eq!(
-            crate::codec::value_to_iovalue(&fields[3]),
-            crate::codec::sequence(vec![crate::codec::record(
+            molten_preserves_shell::value_to_iovalue(&fields[3]),
+            molten_preserves_shell::sequence(vec![molten_preserves_shell::record(
                 "spacewasm-segment-v1",
-                [9, 8, 24, 8, 8, 10].into_iter().map(crate::codec::u64_value).collect(),
+                [9, 8, 24, 8, 8, 10].into_iter().map(molten_preserves_shell::u64_value).collect(),
             )])
         );
         let encoded = events[1].value();
-        let fields = crate::codec::simple_record_fields(&encoded, "spacewasm-event-v2", 6).unwrap();
-        assert_eq!(crate::codec::value_to_iovalue(&fields[3]), crate::codec::sequence(Vec::new()));
+        let fields = molten_preserves_shell::simple_record_fields(&encoded, "spacewasm-event-v2", 6).unwrap();
+        assert_eq!(molten_preserves_shell::value_to_iovalue(&fields[3]), molten_preserves_shell::sequence(Vec::new()));
 
         let changed = continuation::Binding {
             generation: 3,
@@ -378,8 +380,9 @@ mod tests {
     }
 
     fn observation() -> Observation {
-        let reference = |bytes: &[u8]| crate::codec::content_ref_from_bytes(bytes);
-        let output = crate::codec::canonical_bytes(&crate::codec::record("answer", Vec::new())).unwrap();
+        let reference = |bytes: &[u8]| molten_preserves_shell::content_ref_from_bytes(bytes);
+        let output =
+            molten_preserves_shell::canonical_bytes(&molten_preserves_shell::record("answer", Vec::new())).unwrap();
         Observation {
             terminal: Terminal::Finished,
             output: Output::Canonical(output),
@@ -416,7 +419,7 @@ mod tests {
         let expected = observation();
         assert!(replay(&expected, &expected).is_ok());
         let mut actual = expected.clone();
-        actual.final_state = crate::codec::content_ref_from_bytes(b"state-b");
+        actual.final_state = molten_preserves_shell::content_ref_from_bytes(b"state-b");
         assert!(replay(&expected, &actual).is_err());
         actual = expected.clone();
         actual.resource_class = "allocation-exhausted".into();
@@ -437,7 +440,7 @@ mod terminaltests {
             terminal: Terminal::Failed(failure),
             output,
             hostcalls: Vec::new(),
-            final_state: crate::codec::content_ref_from_bytes(b"observed-memory-and-globals"),
+            final_state: molten_preserves_shell::content_ref_from_bytes(b"observed-memory-and-globals"),
         }
     }
 
@@ -466,13 +469,13 @@ mod terminaltests {
         let mut observation = failed(cause.clone(), Output::Absent);
         observation.hostcalls.push(Hostcall {
             name: "assert".into(),
-            request: crate::codec::content_ref_from_bytes(b"canonical-request"),
+            request: molten_preserves_shell::content_ref_from_bytes(b"canonical-request"),
             response: Response::Failed(cause),
-            authority: crate::codec::content_ref_from_bytes(b"verified-authority"),
+            authority: molten_preserves_shell::content_ref_from_bytes(b"verified-authority"),
         });
         assert!(replay(&observation, &observation).is_ok());
         let mut drift = observation.clone();
-        drift.final_state = crate::codec::content_ref_from_bytes(b"different-observed-state");
+        drift.final_state = molten_preserves_shell::content_ref_from_bytes(b"different-observed-state");
         assert!(replay(&observation, &drift).is_err());
         drift = observation.clone();
         drift.hostcalls[0].response = Response::Failed(super::super::continuation::Failure::Trap("host".into()));
