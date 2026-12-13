@@ -1,8 +1,10 @@
 use super::*;
 
 pub(super) fn fake_ref(label: &str) -> String {
-    crate::codec::canonical_hash(&crate::codec::record("fake-ref", vec![crate::codec::string(label)]))
-        .expect("hash fake ref")
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("fake-ref", vec![
+        molten_preserves_shell::string(label),
+    ]))
+    .expect("hash fake ref")
 }
 
 pub(super) fn scope(actor_ref: Option<String>) -> EffectScope {
@@ -79,7 +81,7 @@ pub(super) fn binding_and_handle(operation: &str) -> (IoValue, IoValue, EffectSc
         evidence_refs: vec![fake_ref("evidence")],
     })
     .expect("handler binding");
-    let binding_ref = crate::codec::canonical_hash(&binding).expect("binding ref");
+    let binding_ref = molten_preserves_shell::canonical_hash(&binding).expect("binding ref");
     let handle = effect_handle_value(&EffectHandleInput {
         kind: "hostcall".to_string(),
         scope: scope.clone(),
@@ -123,7 +125,7 @@ pub(super) fn storage_pair(
     let handle = effect_handle_value(&EffectHandleInput {
         kind: "storage".to_string(),
         scope: scope.clone(),
-        handler_binding_ref: crate::codec::canonical_hash(&binding).expect("storage binding ref"),
+        handler_binding_ref: molten_preserves_shell::canonical_hash(&binding).expect("storage binding ref"),
         operations: vec!["read".to_string()],
         capability_context_ref: capability_ref.to_string(),
         context_ref: None,
@@ -235,8 +237,11 @@ fn handle_identity_is_canonical_and_replayable() {
         revoked_refs: &[],
     };
     let validation = validate_handle_for_request(&binding, &handle, &request).expect("validate handle");
-    assert_eq!(validation.handler_binding_ref, crate::codec::canonical_hash(&binding).expect("binding ref"));
-    assert_eq!(validation.handle_ref, crate::codec::canonical_hash(&handle).expect("handle ref"));
+    assert_eq!(
+        validation.handler_binding_ref,
+        molten_preserves_shell::canonical_hash(&binding).expect("binding ref")
+    );
+    assert_eq!(validation.handle_ref, molten_preserves_shell::canonical_hash(&handle).expect("handle ref"));
     assert!(validation.checks.iter().any(|check| check == "handle-not-authority"));
 }
 

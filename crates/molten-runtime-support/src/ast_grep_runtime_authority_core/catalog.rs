@@ -34,7 +34,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
         surface("core-runtime", CORE_RUNTIME_SCAN_SCOPES),
         surface("node-control", NODE_CONTROL_SCAN_SCOPES),
         surface("effect-handlers", &[
-            "src/actions/**/*.rs",
+            "crates/molten-actions/src/**/*.rs",
             "crates/molten-runtime-support/src/supplies/**/*.rs",
             "crates/molten-capability-authority-core/src/**/*.rs",
             "crates/molten-resources-core/src/**/*.rs",

@@ -452,6 +452,25 @@ let
             ) old.dependencies;
         })
       );
+      isActions = dependency: dependency.crateName == "molten-actions";
+      actionsWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-actions".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-actions must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-actions must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -470,16 +489,16 @@ let
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
-        # molten-world-head, and molten-world-promotion are the only reverse dependencies of
-        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-head, molten-world-promotion, and molten-actions are the only reverse
+        # dependencies of molten-node-host (and molten + molten-prolly-map + molten-world-ops +
         # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
         # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
         # molten-local-materialization + molten-dedupe + molten-profile-config-core +
         # molten-protocol-cluster-core + molten-evidence-cluster-shell +
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
-        # molten-world-head + molten-world-promotion for molten-preserves-shell; molten +
-        # molten-distributed-multinode-core + molten-service-hardening-shell +
+        # molten-world-head + molten-world-promotion + molten-actions for molten-preserves-shell;
+        # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity for
         # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
@@ -532,6 +551,8 @@ let
             "molten root tests must depend on molten-world-head";
           assert pkgs.lib.assertMsg (builtins.any isWorldPromotion old.dependencies)
             "molten root tests must depend on molten-world-promotion";
+          assert pkgs.lib.assertMsg (builtins.any isActions old.dependencies)
+            "molten root tests must depend on molten-actions";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -580,6 +601,8 @@ let
               worldHeadWithSeams
             else if isWorldPromotion dependency then
               worldPromotionWithSeams
+            else if isActions dependency then
+              actionsWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

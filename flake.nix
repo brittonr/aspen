@@ -768,6 +768,7 @@
         # package overrides; buildRustCrate does not read Cargo profiles.
         moltenOwnedCrates = [
           "molten"
+          "molten-actions"
           "molten-capability-authority-core"
           "molten-catalog-upgrades-core"
           "molten-cli"
@@ -1016,6 +1017,7 @@
         moltenFabricCryptoIdentityPkg = ws.workspaceMembers."molten-fabric-crypto-identity".build;
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
+        moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1351,6 +1353,7 @@
           molten-fabric-crypto-identity = moltenFabricCryptoIdentityPkg;
           molten-world-head = moltenWorldHeadPkg;
           molten-world-promotion = moltenWorldPromotionPkg;
+          molten-actions = moltenActionsPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

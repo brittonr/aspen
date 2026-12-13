@@ -8,7 +8,7 @@ mod bounded;
 
 pub mod addressable_actor;
 
-pub mod actions;
+pub use molten_actions as actions;
 pub use molten_runtime_support::ast_grep_runtime_authority_core;
 #[path = "chunk/store.rs"]
 pub mod blocks;

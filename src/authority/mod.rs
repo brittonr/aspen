@@ -12,14 +12,7 @@ mod parity;
 #[cfg(test)]
 mod tests;
 
-/// Converts a capability-authority kernel denial into the shell failure it always was: every
-/// kernel variant is classified as an invalid-harness denial whose `Display` is the shell's
-/// pre-extraction message.
-pub(crate) fn authority_kernel_failure(
-    error: molten_capability_authority_core::denial::AuthorityError,
-) -> crate::failures::Failure {
-    crate::failures::Failure::from_kernel(error)
-}
+pub(crate) use molten_actions::authority_kernel_failure;
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;

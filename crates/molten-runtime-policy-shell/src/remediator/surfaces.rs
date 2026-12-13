@@ -99,7 +99,7 @@ pub(super) const SURFACES: &[SurfaceDefinition] = &[
         files: &[
             "src/harness/wasm/executor.rs",
             "src/harness/steel/executor.rs",
-            "src/actions/mod.rs",
+            "crates/molten-actions/src/lib.rs",
             "src/remote/dataspace.rs",
             "src/engine/envelope/mod.rs",
             "src/engine/envelope/tests.rs",

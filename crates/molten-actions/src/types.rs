@@ -1,6 +1,6 @@
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type PackedValue = molten_preserves_core::model::PackedValue;
-pub(super) type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+pub(super) type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_BLOB;
 pub use molten_capability_authority_core::actions::ADAPTER_KIND_DATASPACE;
@@ -58,16 +58,25 @@ pub type HandlerProfileAdmissionReceipt =
     molten_capability_authority_core::actions::HandlerProfileAdmissionReceipt<IoValue>;
 pub type EffectProfileReplayBinding = molten_capability_authority_core::actions::EffectProfileReplayBinding<IoValue>;
 
+/// Converts a capability-authority kernel denial into the shell failure it always was: every
+/// kernel variant is classified as an invalid-harness denial whose `Display` is the shell's
+/// pre-extraction message.
+pub fn authority_kernel_failure(
+    error: molten_capability_authority_core::denial::AuthorityError,
+) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::from_kernel(error)
+}
+
 pub(super) fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::delegation::authority_kernel_failure)
+    result.map_err(authority_kernel_failure)
 }
 
 pub(super) fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
 pub(super) fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+    molten_preserves_shell::iovalue_from_packed(value)
 }
 
 /// Builds a record in the kernel and hands it to `IOValue` callers.

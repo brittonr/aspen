@@ -4510,6 +4510,7 @@ dependencies = [
  "kamacite-core",
  "mantle-wasm-consumer-verifier",
  "molten",
+ "molten-actions",
  "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
  "molten-composition-core",
@@ -4594,6 +4595,18 @@ dependencies = [
  "wit-bindgen 0.46.0",
  "zeroize",
  "zstd",
+]
+
+[[package]]
+name = "molten-actions"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-capability-authority-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
 ]
 
 [[package]]
