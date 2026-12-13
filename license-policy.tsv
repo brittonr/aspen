@@ -44,6 +44,7 @@ package	crates/molten-vault-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-vault-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-wasm-policy-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-commit-merge/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-world-head/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-ops/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-verification/Cargo.toml	AGPL-3.0-or-later
 artifact	LICENSE	GNU AFFERO GENERAL PUBLIC LICENSE

@@ -37,6 +37,7 @@ default_scope = [
   "-p", "molten-runtime-policy-shell",
   "-p", "molten-compute-capacity",
   "-p", "molten-fabric-crypto-identity",
+  "-p", "molten-world-head",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -225,6 +226,7 @@ molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
+molten-world-head = { path = "crates/molten-world-head" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -367,6 +369,7 @@ molten-vault-core = { overflow-checks = true }
 molten-vault-shell = { overflow-checks = true }
 molten-wasm-policy-core = { overflow-checks = true }
 molten-world-commit-merge = { overflow-checks = true }
+molten-world-head = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
 molten-world-verification = { overflow-checks = true }
 

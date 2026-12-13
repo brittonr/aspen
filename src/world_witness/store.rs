@@ -2,7 +2,7 @@ mod complete;
 mod finalize;
 mod read;
 
-pub(crate) const HIGHEST: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_highest_v1");
+pub(crate) use molten_world_head::store::WITNESS_HIGHEST as HIGHEST;
 const STAGES: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_stages_v1");
 const CLAIMS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_claims_v1");
 const RESERVATIONS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_reservations_v1");
@@ -12,7 +12,7 @@ const RECONCILIATION: redb::TableDefinition<&str, &[u8]> =
 const TRANSITIONS: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_head_transitions_v1");
 const WORLD_WITNESS_RECEIPTS: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_witness_receipts_v1");
-pub(crate) const REQUIRED: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_required_v1");
+pub(crate) use molten_world_head::store::WITNESS_REQUIRED as REQUIRED;
 
 pub struct Database<'a> {
     heads: &'a mut crate::world_head::LocalWorldHeadStore,

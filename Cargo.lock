@@ -4550,6 +4550,7 @@ dependencies = [
  "molten-vault-shell",
  "molten-wasm-policy-core",
  "molten-world-commit-merge",
+ "molten-world-head",
  "molten-world-ops",
  "molten-world-verification",
  "n0-future",
@@ -5140,6 +5141,24 @@ dependencies = [
  "preserves",
  "preserves-schema",
  "valence-core",
+]
+
+[[package]]
+name = "molten-world-head"
+version = "0.1.0"
+dependencies = [
+ "artifact-auth-core",
+ "artifact-auth-ed25519",
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "iroh",
+ "molten-core",
+ "molten-fabric-crypto-identity",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
 ]
 
 [[package]]

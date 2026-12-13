@@ -1,3 +1,8 @@
+//! World branch-head claims, detached Artifact Auth verification, and atomic local Redb storage.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 #![cfg_attr(
     molten_nightly,
     allow(
@@ -17,7 +22,7 @@ mod ports;
 mod records;
 mod service;
 mod signing;
-mod store;
+pub mod store;
 
 pub use ports::*;
 pub use records::*;

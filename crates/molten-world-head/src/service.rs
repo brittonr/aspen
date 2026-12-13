@@ -18,6 +18,8 @@ use molten_core::world_head::WorldHeadStatementRef;
 use molten_core::world_head::WorldHeadTransitionPlan;
 use molten_core::world_head::classify_world_head_conflict;
 use molten_core::world_head::plan_world_head_transition;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldHeadClaim;
 use super::CanonicalWorldHeadConflict;
@@ -41,8 +43,6 @@ use super::canonical_world_head_transition_receipt;
 use super::world_head_artifact_statement;
 use super::world_head_authentication_scope;
 use super::world_head_signer_role;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 mod admission;
 mod execute;

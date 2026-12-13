@@ -625,6 +625,16 @@ Wave 48 extracted the twenty-third vertical shell crate, `crates/molten-fabric-c
 
 Registration: `molten-fabric-crypto-identity` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-crypto-identity`, `tpm2SealedIdentity`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override and `moltenFabricCryptoIdentityTestBinaries`), `nix/tpm2-identity.nix`, `config/testing/ignored-tests.toml`, `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #24: `crates/molten-world-head` (Wave 51)
+
+Wave 51 extracted the twenty-fourth vertical shell crate, `crates/molten-world-head/` (`molten-world-head`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_head/` (all 16 files: `mod.rs`, `ports.rs`, `records.rs`, `records/{claim,encoding}.rs`, `service.rs`, `service/{admission,execute,receipts}.rs`, `signing.rs`, `store.rs`, `tests.rs`, `tests/{conflicts,lifecycle,schemas,support}.rs`) | `crates/molten-world-head/src/` (`lib.rs`, `ports.rs`, `records*`, `service*`, `signing.rs`, `store.rs`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-world-head` depending only on `artifact-auth-core`, `artifact-auth-ed25519`, `blake3`, `iroh`, `molten-core`, `molten-fabric-crypto-identity`, `molten-node-host`, `molten-preserves-shell`, `preserves`, and `redb` (dev-only `cap-std`, `cap-tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, or Hyper); `WITNESS_HIGHEST` and `WITNESS_REQUIRED` table definitions live in `molten_world_head::store` and are re-exported by `src/world_witness/store.rs` to break the store cycle without duplication; `src/world_head/` removed completely; re-exported in `src/lib.rs` via `pub use molten_world_head as world_head;` |
+
+Registration: `molten-world-head` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-head`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

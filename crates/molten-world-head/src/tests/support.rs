@@ -13,9 +13,9 @@ pub(super) const SCHEMA_ID_FIELD_INDEX: usize = 4;
 pub(super) const TRANSITION_RECEIPT_FIELD_COUNT: u64 = 13;
 pub(super) const RECEIPT_DECISION_FIELD_INDEX: usize = 1;
 pub(super) const WORLD_HEAD_SCHEMA_ARTIFACTS: [&str; WORLD_HEAD_SCHEMA_COUNT] = [
-    include_str!("../../../schemas/preserves-boundaries/molten-world-head-claim-v1.preserves"),
-    include_str!("../../../schemas/preserves-boundaries/molten-world-head-conflict-v1.preserves"),
-    include_str!("../../../schemas/preserves-boundaries/molten-world-head-transition-receipt-v1.preserves"),
+    include_str!("../../../../schemas/preserves-boundaries/molten-world-head-claim-v1.preserves"),
+    include_str!("../../../../schemas/preserves-boundaries/molten-world-head-conflict-v1.preserves"),
+    include_str!("../../../../schemas/preserves-boundaries/molten-world-head-transition-receipt-v1.preserves"),
 ];
 
 pub(super) fn reference(label: &str) -> String {

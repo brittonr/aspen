@@ -51,13 +51,13 @@ impl WorldHeadReconciliationPort for ScriptedStore {
 }
 
 pub(super) fn receipt_decision(receipt: &CanonicalWorldHeadTransitionReceipt) -> String {
-    let fields = crate::codec::simple_record_fields(
+    let fields = molten_preserves_shell::simple_record_fields(
         &receipt.value,
         WORLD_HEAD_TRANSITION_RECEIPT_RECORD,
         TRANSITION_RECEIPT_FIELD_COUNT,
     )
     .expect("transition receipt fields");
-    crate::codec::record_string_field(&fields[RECEIPT_DECISION_FIELD_INDEX], "decision", "decision")
+    molten_preserves_shell::record_string_field(&fields[RECEIPT_DECISION_FIELD_INDEX], "decision", "decision")
         .expect("receipt decision")
 }
 
@@ -65,22 +65,30 @@ pub(super) fn receipt_decision(receipt: &CanonicalWorldHeadTransitionReceipt) ->
 fn checked_schema_artifacts_match_world_head_boundary_specs() {
     // r[verify molten.world_heads.authentication]
     for (source, spec) in WORLD_HEAD_SCHEMA_ARTIFACTS.iter().zip(WORLD_HEAD_BOUNDARY_SCHEMAS) {
-        let value = crate::codec::parse_text(source).expect("schema artifact");
-        let fields = crate::codec::simple_record_fields(
+        let value = molten_preserves_shell::parse_text(source).expect("schema artifact");
+        let fields = molten_preserves_shell::simple_record_fields(
             &value,
             "preserves-boundary-schema-artifact-v1",
             WORLD_HEAD_SCHEMA_FIELD_COUNT,
         )
         .expect("schema fields");
-        assert_eq!(crate::codec::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
-        assert_eq!(crate::codec::record_string_field(&fields[1], "version", "version").unwrap(), spec.version);
+        assert_eq!(molten_preserves_shell::record_string_field(&fields[0], "family", "family").unwrap(), spec.family);
         assert_eq!(
-            crate::codec::record_string_field(&fields[RECORD_LABEL_FIELD_INDEX], "record-label", "record label")
-                .unwrap(),
+            molten_preserves_shell::record_string_field(&fields[1], "version", "version").unwrap(),
+            spec.version
+        );
+        assert_eq!(
+            molten_preserves_shell::record_string_field(
+                &fields[RECORD_LABEL_FIELD_INDEX],
+                "record-label",
+                "record label"
+            )
+            .unwrap(),
             spec.record_label
         );
         assert_eq!(
-            crate::codec::record_string_field(&fields[SCHEMA_ID_FIELD_INDEX], "schema-id", "schema id",).unwrap(),
+            molten_preserves_shell::record_string_field(&fields[SCHEMA_ID_FIELD_INDEX], "schema-id", "schema id",)
+                .unwrap(),
             spec.schema_id
         );
     }
@@ -106,7 +114,7 @@ fn invalid_bounds_denial_receipt_carries_closed_kebab_case_codes() {
     assert!(denied.issues.contains(&molten_core::world_head::WorldHeadIssue::InvalidBounds(
         molten_core::world_head::WorldHeadBound::MaxSigners
     )));
-    let text = crate::codec::to_text(&denied.receipt.value).expect("receipt text");
+    let text = molten_preserves_shell::to_text(&denied.receipt.value).expect("receipt text");
     assert!(text.contains("\"invalid-bounds:max-signers\""), "{text}");
     assert!(text.contains("\"invalid-bounds:signature-threshold\""), "{text}");
     assert!(!text.contains("max_signers"), "{text}");

@@ -21,10 +21,9 @@ use molten_core::world_head::WorldHeadPurpose;
 use molten_core::world_head::WorldHeadState;
 use molten_core::world_head::WorldHeadStatementRef;
 use molten_core::world_head::WorldHeadTransitionPlan;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
-
-use crate::failures::Failure;
-use crate::failures::Result;
 
 mod claim;
 mod encoding;

@@ -2,6 +2,8 @@ use molten_core::world_head::WorldBranchId;
 use molten_core::world_head::WorldHeadConflictSet;
 use molten_core::world_head::WorldHeadState;
 use molten_core::world_head::WorldHeadTransitionPlan;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use molten_node_host::node_state::NamespaceKind;
 use molten_node_host::node_state::RelativePath;
 use molten_node_host::node_state::Scope;
@@ -18,8 +20,6 @@ use super::WorldHeadReconciliationPort;
 use super::WorldHeadStatePort;
 use super::canonical_world_head_state;
 use super::parse_canonical_world_head_state;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const WORLD_HEAD_DATABASE_FILE: &str = "world-heads.redb";
 const WORLD_HEADS_TABLE: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_heads_v1");
@@ -29,10 +29,13 @@ const WORLD_HEAD_CONFLICTS_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_head_conflicts_v1");
 const WORLD_HEAD_UNCERTAIN_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("world_head_uncertain_v1");
+pub const WITNESS_HIGHEST: redb::TableDefinition<&str, &[u8]> = redb::TableDefinition::new("world_witness_highest_v1");
+pub const WITNESS_REQUIRED: redb::TableDefinition<&str, &[u8]> =
+    redb::TableDefinition::new("world_witness_required_v1");
 const CONFLICT_KEY_SEPARATOR: &str = ":";
 /// Conflict sets retained for manual review per branch; reads deny rather than materialize an
 /// unbounded list.
-pub(super) const MAX_WORLD_HEAD_CONFLICT_RECORDS: usize = 256;
+pub(crate) const MAX_WORLD_HEAD_CONFLICT_RECORDS: usize = 256;
 
 pub struct LocalWorldHeadStore {
     database: redb::Database,
@@ -56,7 +59,7 @@ impl LocalWorldHeadStore {
         table.get(receipt_ref).map_err(store_error).map(|value| value.map(|guard| guard.value().to_vec()))
     }
 
-    pub(crate) const fn database(&self) -> &redb::Database {
+    pub const fn database(&self) -> &redb::Database {
         &self.database
     }
 }
@@ -193,8 +196,8 @@ fn initialize_tables(database: &redb::Database) -> Result<()> {
         write.open_table(WORLD_HEAD_TRANSITIONS_TABLE).map_err(store_error)?;
         write.open_table(WORLD_HEAD_CONFLICTS_TABLE).map_err(store_error)?;
         write.open_table(WORLD_HEAD_UNCERTAIN_TABLE).map_err(store_error)?;
-        write.open_table(crate::world_witness::store::HIGHEST).map_err(store_error)?;
-        write.open_table(crate::world_witness::store::REQUIRED).map_err(store_error)?;
+        write.open_table(WITNESS_HIGHEST).map_err(store_error)?;
+        write.open_table(WITNESS_REQUIRED).map_err(store_error)?;
     }
     write.commit().map_err(store_error)
 }
@@ -233,8 +236,8 @@ fn port_molten_error(error: Failure) -> WorldHeadPortError {
 }
 
 fn require_local_profile(write: &redb::WriteTransaction, branch: &str) -> std::result::Result<(), WorldHeadPortError> {
-    let highest = write.open_table(crate::world_witness::store::HIGHEST).map_err(port_store_error)?;
-    let required = write.open_table(crate::world_witness::store::REQUIRED).map_err(port_store_error)?;
+    let highest = write.open_table(WITNESS_HIGHEST).map_err(port_store_error)?;
+    let required = write.open_table(WITNESS_REQUIRED).map_err(port_store_error)?;
     if highest.get(branch).map_err(port_store_error)?.is_some()
         || required.get(branch).map_err(port_store_error)?.is_some()
     {

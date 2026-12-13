@@ -4,15 +4,15 @@ use artifact_auth_core::ArtifactStatement;
 use molten_core::fabric_crypto_identity::KeyPurpose;
 use molten_core::world_head::WorldHeadPolicyRef;
 use molten_core::world_head::WorldHeadSignerRole;
+use molten_fabric_crypto_identity::IrohEd25519;
+use molten_fabric_crypto_identity::production_ed25519_profile;
+use molten_fabric_crypto_identity::profile;
 use molten_node_host::node_state::Scope;
 
 use super::WorldHeadPortError;
 use super::WorldHeadSignatureCarrier;
 use super::WorldHeadSignerIdentity;
 use super::WorldHeadSigningPort;
-use crate::fabric_crypto_identity::IrohEd25519;
-use crate::fabric_crypto_identity::production_ed25519_profile;
-use crate::fabric_crypto_identity::profile;
 
 pub struct LocalWorldHeadSigningAdapter<'a> {
     adapter: IrohEd25519<'a>,
@@ -30,7 +30,7 @@ pub struct SignerIdentity {
 }
 
 impl<'a> LocalWorldHeadSigningAdapter<'a> {
-    pub fn new(namespace: &'a Scope, identity: SignerIdentity) -> crate::failures::Result<Self> {
+    pub fn new(namespace: &'a Scope, identity: SignerIdentity) -> molten_node_host::error::Result<Self> {
         let SignerIdentity {
             profile_ref,
             entropy_profile_ref,
@@ -50,7 +50,7 @@ impl<'a> LocalWorldHeadSigningAdapter<'a> {
     fn resolve(
         &self,
         policy_ref: &WorldHeadPolicyRef,
-    ) -> Result<crate::fabric_crypto_identity::ResolvedProductionKey, WorldHeadPortError> {
+    ) -> Result<molten_fabric_crypto_identity::ResolvedProductionKey, WorldHeadPortError> {
         self.adapter
             .resolve_or_generate(KeyPurpose::Authority, policy_ref.as_str(), self.allow_generation)
             .map_err(signing_error)
@@ -110,6 +110,6 @@ pub fn world_head_signer_role(key_id: &str) -> Option<WorldHeadSignerRole> {
     WorldHeadSignerRole::parse(role).ok()
 }
 
-fn signing_error(error: crate::failures::Failure) -> WorldHeadPortError {
+fn signing_error(error: molten_node_host::error::Failure) -> WorldHeadPortError {
     WorldHeadPortError::new("world-head-signing", error.to_string())
 }
