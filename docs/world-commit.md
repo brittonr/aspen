@@ -19,7 +19,7 @@ It does not claim compatibility with any external `RealmCommit` design.
 The pure model is in `crates/molten-core/src/worldcommit/`.
 It owns validation, bounds, capture plans, revision comparison, closure checks, replay classes, and restore plans.
 
-The canonical codec and shell are in `src/worldcommit/`.
+The canonical codec and shell are in `crates/molten-world-commit-merge/src/world_commit/`.
 They own Preserves projection, BLAKE3 identity, narrow ports, local publication, detached evidence mapping, and operator readback.
 
 Subsystem owners retain these responsibilities:
@@ -152,7 +152,7 @@ The focused rails are:
 
 ```sh
 cargo test -p molten-core world_commit
-cargo test --lib world_commit
+cargo test -p molten-world-commit-merge world_commit
 cargo check --bin molten
 cargo clippy --workspace --all-targets -- -D warnings
 cargo octet check

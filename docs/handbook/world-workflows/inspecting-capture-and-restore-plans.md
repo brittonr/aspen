@@ -16,7 +16,7 @@ If you have only the logical workflow fixture, stop before local-store inspectio
 
 ## 2. Inspect the capture boundary first
 
-There is no `world-commit capture` subcommand in the inspected declaration. For an embedding, trace `capture_world_commit` in the [capture shell](../../../src/worldcommit/shell.rs): preflight and observation precede pure planning; missing roots are persisted; durable bytes are verified; revision and inventory fences are rechecked; commit publication happens last.
+There is no `world-commit capture` subcommand in the inspected declaration. For an embedding, trace `capture_world_commit` in the [capture shell](../../../crates/molten-world-commit-merge/src/world_commit/shell.rs): preflight and observation precede pure planning; missing roots are persisted; durable bytes are verified; revision and inventory fences are rechecked; commit publication happens last.
 
 Ask the owner for the capture receipt and the exact immutable commit, together with adapter evidence for observed revisions and inventory completeness. The shell returns no successful commit on drift or uncertain publication. Root files left by an interrupted capture do not demonstrate that the final coherent cut was published. Do not delete those files as an incident-repair shortcut.
 
@@ -68,6 +68,6 @@ Suppose captured task bytes exist and match their reference, but the task revisi
 - [World-commit contract](../../world-commit.md)
 - [Execution-snapshot contract](../../world-execution-snapshots.md)
 - [Typed roots and capture companion](../../technical/world-state/typed-world-roots-and-capture.md)
-- [Capture and restore shell](../../../src/worldcommit/shell.rs)
+- [Capture and restore shell](../../../crates/molten-world-commit-merge/src/world_commit/shell.rs)
 - [Commit CLI](../../../crates/molten-cli/src/cli/runtime/worldcommit.rs)
 - [Snapshot CLI](../../../crates/molten-cli/src/cli/runtime/worldsnapshot.rs)

@@ -1,0 +1,18 @@
+[package]
+name = "molten-world-commit-merge"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "World commit canonical codec/capture-restore shell and typed world diff/merge shell facades for Aspen"
+
+[dependencies]
+artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
+blake3 = "1"
+molten-core = { path = "../molten-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+preserves = "5.0.0-rc.10"
+valence = { git = "https://github.com/OnixResearch/valence.git", rev = "9201074343cd9da0ffaf6ec9db690af5b445d663", package = "valence-core" }
+
+[dev-dependencies]
+preserves-schema = "6.0.0-rc.6"

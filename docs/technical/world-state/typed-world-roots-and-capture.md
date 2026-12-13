@@ -16,7 +16,7 @@ In [capture.rs](../../../crates/molten-core/src/worldcommit/capture.rs), `RootOb
 
 For mutable material, `RevisionFence` binds a root kind, source identifier, and observed revision. `plan_capture` validates collection bounds, rejects duplicate fence sources, normalizes the candidate core, and returns the roots requiring persistence plus the fences requiring recheck. Its determinism concerns supplied facts and returned plans; it does not turn independent stores into a shared transactional snapshot service.
 
-The [shell](../../../src/worldcommit/shell.rs) supplies the operational sequence:
+The [shell](../../../crates/molten-world-commit-merge/src/world_commit/shell.rs) supplies the operational sequence:
 
 1. Observe requested root material and consult storage for durability.
 2. Invoke the pure planner before attempting root publication.
@@ -52,6 +52,6 @@ This is a fenced coherent local cut, not atomicity across independent services. 
 - [World-commit contract](../../world-commit.md)
 - [Branch-head contract](../../world-branch-heads.md)
 - [Capture planning and revision comparison](../../../crates/molten-core/src/worldcommit/capture.rs)
-- [Capture and restore shell](../../../src/worldcommit/shell.rs)
+- [Capture and restore shell](../../../crates/molten-world-commit-merge/src/world_commit/shell.rs)
 - [Core capture and closure tests](../../../crates/molten-core/src/worldcommit/tests.rs)
 - [Technical companion](../README.md)

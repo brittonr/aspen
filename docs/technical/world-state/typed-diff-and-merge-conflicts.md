@@ -33,7 +33,7 @@ The union of keys and the number of conflicts are bounded. Conflicts are ordered
 
 ## Schema materialization and publish-last behavior
 
-The [shell](../../../src/world_merge/service.rs) loads root bytes and asks the migration port to materialize admitted source-to-target conversions before invoking the pure planner. A migration binding is not executable evidence by itself. The shell currently supports at most one application-handler profile in a plan; this is an inspected implementation limit, not a universal property of semantic merge.
+The [shell](../../../crates/molten-world-commit-merge/src/world_merge/service.rs) loads root bytes and asks the migration port to materialize admitted source-to-target conversions before invoking the pure planner. A migration binding is not executable evidence by itself. The shell currently supports at most one application-handler profile in a plan; this is an inspected implementation limit, not a universal property of semantic merge.
 
 During publication, conflicts take the conflict-persistence path and return no result commit. Otherwise the shell rechecks merge authority, persists generated roots, verifies returned identities, and only then asks the commit port to publish with the declared source heads. Existing selected roots are reused. A root publication failure can leave unreferenced immutable objects but does not reach the later commit publication call.
 
@@ -56,5 +56,5 @@ The standalone `merge-publish` command remains fail-closed without composed adap
 - [Conservative root classifier](../../../crates/molten-core/src/world_merge/diff.rs)
 - [Merge admission and root reduction](../../../crates/molten-core/src/world_merge/admission.rs)
 - [Three-way keyed merge and handler interface](../../../crates/molten-core/src/world_merge/handlers.rs)
-- [Loading, migration, conflicts, and publication shell](../../../src/world_merge/service.rs)
+- [Loading, migration, conflicts, and publication shell](../../../crates/molten-world-commit-merge/src/world_merge/service.rs)
 - [Technical companion](../README.md)

@@ -1,5 +1,6 @@
+use molten_preserves_shell as codec;
+
 use super::*;
-use crate::codec;
 
 mod cases;
 mod fixture;

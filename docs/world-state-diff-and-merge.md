@@ -123,7 +123,7 @@ World-merge maintainers can repeat the focused core and shell checks from the re
 
 ```sh
 cargo test -p molten-core world_merge
-cargo test -p molten --lib world_merge
+cargo test -p molten-world-commit-merge world_merge
 ```
 
 The public preparation/publication path is the integration proof boundary: record adapter calls and publications, deny an unadmitted binding before any call, accept an admitted conversion with retained canonical evidence, reject stale or substituted results, and publish converted bytes under a new target-schema root. Repeat with mixed source/target inputs and keyed outputs so schema normalization cannot hide a retained source map or old root identity. A `merge-plan` CLI run without a migration adapter is not proof that conversion execution worked, and a serialized v2 plan is evidence rather than a transferable execution capability. These commands describe the repeatability path, not a claim that all validation rails have passed.

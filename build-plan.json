@@ -40,6 +40,7 @@
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
+    "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
@@ -74,12 +75,13 @@
     "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
     "molten-wasm-policy-core": "path+file:///workspace/crates/molten-wasm-policy-core#0.1.0",
+    "molten-world-commit-merge": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "molten-world-ops": "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "e1850b26dbf27ae2fa70ec08ff2196274cff2d3f8c404c7cc47b7d26afea23ed",
-  "inputsHash": "57aecf174189824128a6f9d142e358ce3f772d8ea1e318ca4b21c815725c1548",
+  "cargoLockHash": "8fcb2b23390540acc45ba5f0f6e2e49eb819d36a6272304403b258c3954f8cf2",
+  "inputsHash": "4b445a82cfc5ecc32c12462bed601cb92f60193b39c2f37e7790a85cbe813723",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2339,6 +2341,10 @@
           "externCrateName": "molten_wasm_policy_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
+          "externCrateName": "molten_world_commit_merge"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-world-ops#0.1.0",
           "externCrateName": "molten_world_ops"
         },
@@ -3975,6 +3981,65 @@
       "crateBin": [],
       "links": null,
       "description": "no_std Wasm component admission, profile, and optimization policy for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-world-commit-merge#0.1.0": {
+      "crateName": "molten-world-commit-merge",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-world-commit-merge"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0",
+          "externCrateName": "artifact_auth_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/valence.git?rev=9201074343cd9da0ffaf6ec9db690af5b445d663#valence-core@0.1.0",
+          "externCrateName": "valence"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves-schema@6.0.0-rc.10",
+          "externCrateName": "preserves_schema"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "World commit canonical codec/capture-restore shell and typed world diff/merge shell facades for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-world-ops#0.1.0": {

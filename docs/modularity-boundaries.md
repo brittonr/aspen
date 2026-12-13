@@ -447,6 +447,17 @@ Wave 33 extracted the eighth vertical shell crate, `crates/molten-launch-peering
 
 Registration: `molten-launch-peering` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-launch-peering`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #9: `crates/molten-world-commit-merge` (Wave 34)
+
+Wave 34 extracted the ninth vertical shell crate, `crates/molten-world-commit-merge/` (`molten-world-commit-merge`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_merge/` (12 files: `mod.rs`, `ports.rs`, `records.rs`, `service.rs`, `tests.rs`, `tests/{core,failures,publication}.rs`, `tests/migrations/{mod,cases,fixture,tamper}.rs`) | `crates/molten-world-commit-merge/src/world_merge/` | Moved into `#![forbid(unsafe_code)]` crate `molten-world-commit-merge` depending only on `artifact-auth-core`, `blake3`, `molten-core`, `molten-node-host`, `molten-preserves-shell`, `preserves`, and `valence` (dev-only `preserves-schema`, with zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_world_commit_merge::world_merge;` |
+| `src/worldcommit/` (7 files: `mod.rs`, `codec.rs`, `records.rs`, `shell.rs`, `store.rs`, `wire.rs`, `tests.rs`) | `crates/molten-world-commit-merge/src/world_commit/` | Moved cleanly (`src/worldcommit/` removed and the `#[path = "worldcommit/mod.rs"]` remap in `src/lib.rs` eliminated); re-exported in `src/lib.rs` via `pub use molten_world_commit_merge::world_commit;` |
+
+Registration: `molten-world-commit-merge` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-commit-merge`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/` (including `docs/atlas.ncl`, `docs/atlas.md`, and `docs/atlas.html`).
+
 ## Validation paths
 
 Focused checks for this boundary slice:

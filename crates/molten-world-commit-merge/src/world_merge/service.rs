@@ -10,6 +10,8 @@ use molten_core::world_merge::admit_world_migrations;
 use molten_core::world_merge::plan_world_merge;
 use molten_core::world_merge::validate_world_merge_plan;
 use molten_core::world_merge::validate_world_migration_result;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldMergeConflict;
 use super::CanonicalWorldMergeResult;
@@ -24,8 +26,6 @@ use super::WorldMergeResultInput;
 use super::canonical_generated_world_root;
 use super::canonical_world_merge_conflict;
 use super::canonical_world_merge_result;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const DECISION_PUBLISHED: &str = "published";
 const DECISION_CONFLICT: &str = "conflict";

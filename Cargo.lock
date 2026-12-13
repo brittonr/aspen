@@ -4535,6 +4535,7 @@ dependencies = [
  "molten-vault-core",
  "molten-vault-shell",
  "molten-wasm-policy-core",
+ "molten-world-commit-merge",
  "molten-world-ops",
  "molten-world-verification",
  "n0-future",
@@ -4911,6 +4912,20 @@ dependencies = [
  "molten-preserves-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-world-commit-merge"
+version = "0.1.0"
+dependencies = [
+ "artifact-auth-core",
+ "blake3",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "preserves-schema",
+ "valence-core",
 ]
 
 [[package]]

@@ -79,7 +79,7 @@
       id = "world",
       label = "World lifecycle",
       summary = "Commit, branch heads, diff/merge, promotion, and logical restore boundaries.",
-      source = "src/worldcommit/",
+      source = "crates/molten-world-commit-merge/src/world_commit/",
       chapter = "storage",
     },
     {
@@ -163,7 +163,7 @@
       payload = {
         type = "CaptureReceipt",
         fields = [ "decision", "commit_ref", "persisted_roots", "revision_fences", "publication" ],
-        source = "src/worldcommit/wire.rs",
+        source = "crates/molten-world-commit-merge/src/world_commit/wire.rs",
       },
       chapter = "storage",
     },
