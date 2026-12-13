@@ -72,7 +72,7 @@ fn identity_checks(input: &ScanInput, measurement: &ScanMeasurement<'_>) -> Vec<
 fn measured_identity_diagnostics(
     label: &str,
     supplied: &str,
-    measured: crate::failures::Result<String>,
+    measured: molten_node_host::error::Result<String>,
 ) -> Vec<String> {
     match measured {
         Err(error) => vec![format!("{label} {supplied:?} cannot be measured: {error}")],

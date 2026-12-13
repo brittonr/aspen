@@ -34,7 +34,7 @@ macro_rules! rule_file {
             concat!("tools/ast-grep/runtime-authority/rules/", $id, ".yml"),
             include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/tools/ast-grep/runtime-authority/rules/",
+                "/../../tools/ast-grep/runtime-authority/rules/",
                 $id,
                 ".yml"
             ))

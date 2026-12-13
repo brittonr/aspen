@@ -1,13 +1,13 @@
 //! The shell's binding of the `molten-resources-core` grant, backpressure, and runtime-limit
-//! kernels: each keeps the root `crate::failures::Result` signature and converts a kernel refusal
-//! with `Failure::from_kernel`, so its class (`InvalidHarness`) and exact text are unchanged.
-//! Values are canonical `PackedValue`s; `preserves_rail::iovalue_from_packed` bridges them to
-//! `IOValue`.
+//! kernels: each keeps the `molten_node_host::error::Result` signature and converts a kernel
+//! refusal with `Failure::from_kernel`, so its class (`InvalidHarness`) and exact text are
+//! unchanged. Values are canonical `PackedValue`s; `molten_preserves_shell::iovalue_from_packed`
+//! bridges them to `IOValue`.
 
 use molten_resources_core::budgets::*;
 use molten_resources_core::grants::*;
 
-type Failure = crate::failures::Failure;
+type Failure = molten_node_host::error::Failure;
 type PackedValue = molten_preserves_core::model::PackedValue;
 type Result<T, E = Failure> = std::result::Result<T, E>;
 

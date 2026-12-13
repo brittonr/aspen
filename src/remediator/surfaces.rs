@@ -68,7 +68,11 @@ pub(super) const SURFACES: &[SurfaceDefinition] = &[
     },
     SurfaceDefinition {
         name: "node-runtime-startup",
-        files: &["src/node/runtime.rs", "src/node/identity.rs", "src/supplies/mod.rs"],
+        files: &[
+            "src/node/runtime.rs",
+            "src/node/identity.rs",
+            "crates/molten-runtime-support/src/supplies/mod.rs",
+        ],
         reason: "node startup binds identity, resources, adapters, and source gates before side effects",
     },
     SurfaceDefinition {

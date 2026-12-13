@@ -791,6 +791,7 @@
           "molten-resources-core"
           "molten-retention-core"
           "molten-runtime-admission-core"
+          "molten-runtime-support"
           "molten-service-fsm-core"
           "molten-vault-core"
           "molten-vault-shell"
@@ -968,6 +969,7 @@
         moltenWorldVerificationPkg = ws.workspaceMembers."molten-world-verification".build;
         moltenLaunchPeeringPkg = ws.workspaceMembers."molten-launch-peering".build;
         moltenWorldCommitMergePkg = ws.workspaceMembers."molten-world-commit-merge".build;
+        moltenRuntimeSupportPkg = ws.workspaceMembers."molten-runtime-support".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1287,6 +1289,7 @@
           molten-world-verification = moltenWorldVerificationPkg;
           molten-launch-peering = moltenLaunchPeeringPkg;
           molten-world-commit-merge = moltenWorldCommitMergePkg;
+          molten-runtime-support = moltenRuntimeSupportPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

@@ -1,34 +1,34 @@
 use super::*;
 
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type MoltenError = molten_node_host::error::Failure;
+pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
-pub(super) const DURABILITY_SCHEMA: &str = crate::codec::PROD_SOAK_DURABILITY_SCHEMA;
-pub(super) const EVIDENCE_EXPORT_SCHEMA: &str = crate::codec::PROD_SOAK_EVIDENCE_EXPORT_SCHEMA;
-pub(super) const FAULT_CASE_SCHEMA: &str = crate::codec::PROD_SOAK_FAULT_CASE_SCHEMA;
-pub(super) const FAULT_MATRIX_SCHEMA: &str = crate::codec::PROD_SOAK_FAULT_MATRIX_SCHEMA;
-pub(super) const RESOURCE_ENVELOPE_SCHEMA: &str = crate::codec::PROD_SOAK_RESOURCE_ENVELOPE_SCHEMA;
-pub(super) const RUN_SCHEMA: &str = crate::codec::PROD_SOAK_RUN_SCHEMA;
+pub(super) const DURABILITY_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_DURABILITY_SCHEMA;
+pub(super) const EVIDENCE_EXPORT_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_EVIDENCE_EXPORT_SCHEMA;
+pub(super) const FAULT_CASE_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_FAULT_CASE_SCHEMA;
+pub(super) const FAULT_MATRIX_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_FAULT_MATRIX_SCHEMA;
+pub(super) const RESOURCE_ENVELOPE_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_RESOURCE_ENVELOPE_SCHEMA;
+pub(super) const RUN_SCHEMA: &str = molten_preserves_shell::PROD_SOAK_RUN_SCHEMA;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
+    molten_preserves_shell::validate_content_ref(value)
 }
 
 pub(super) const MAX_REFS: usize = 512;

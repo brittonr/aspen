@@ -16,19 +16,19 @@ type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
 
 fn io_record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn io_string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 fn io_u64(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 fn io_sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn io_strings(values: &[String]) -> IoValue {
@@ -55,11 +55,11 @@ fn io_checks(names: &[&str]) -> IoValue {
 /// The kernel value and the oracle have the same canonical bytes, and the bridge maps one onto
 /// the other.
 fn assert_same_bytes(packed: &PackedValue, oracle: &IoValue) {
-    let oracle_ref = crate::codec::canonical_hash(oracle).expect("oracle canonical hash");
+    let oracle_ref = molten_preserves_shell::canonical_hash(oracle).expect("oracle canonical hash");
     assert_eq!(molten_preserves_core::build::canonical_hash(packed), oracle_ref);
-    assert_eq!(&crate::codec::packed_from_iovalue(oracle).expect("bridge oracle"), packed);
+    assert_eq!(&molten_preserves_shell::packed_from_iovalue(oracle).expect("bridge oracle"), packed);
 }
 
 fn ref_for(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }

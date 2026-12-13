@@ -23,6 +23,7 @@ default_scope = [
   "-p", "molten-world-verification",
   "-p", "molten-launch-peering",
   "-p", "molten-world-commit-merge",
+  "-p", "molten-runtime-support",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -197,6 +198,7 @@ molten-world-ops = { path = "crates/molten-world-ops" }
 molten-world-verification = { path = "crates/molten-world-verification" }
 molten-launch-peering = { path = "crates/molten-launch-peering" }
 molten-world-commit-merge = { path = "crates/molten-world-commit-merge" }
+molten-runtime-support = { path = "crates/molten-runtime-support" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -320,6 +322,7 @@ molten-reliability-model-core = { overflow-checks = true }
 molten-resources-core = { overflow-checks = true }
 molten-retention-core = { overflow-checks = true }
 molten-runtime-admission-core = { overflow-checks = true }
+molten-runtime-support = { overflow-checks = true }
 molten-service-fsm-core = { overflow-checks = true }
 molten-vault-core = { overflow-checks = true }
 molten-vault-shell = { overflow-checks = true }

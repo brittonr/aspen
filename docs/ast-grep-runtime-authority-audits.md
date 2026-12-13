@@ -10,7 +10,7 @@ r[impl aspen.ast_grep_runtime_authority_audits.profile] The `runtime-authority` 
 | --- | --- |
 | `core-runtime` | `src/engine/**/*.rs`, `src/node/runtime.rs` |
 | `node-control` | `src/node/**/*.rs`, `src/cli/ops/node/**/*.rs` |
-| `effect-handlers` | `src/actions/**/*.rs`, `src/supplies/**/*.rs`, `crates/molten-resources-core/src/**/*.rs` |
+| `effect-handlers` | `src/actions/**/*.rs`, `crates/molten-runtime-support/src/supplies/**/*.rs`, `crates/molten-resources-core/src/**/*.rs` |
 | `plugin-host` | `src/extension/**/*.rs`, `crates/molten-catalog-upgrades-core/src/**/*.rs`, `docs/plugin-extension-contracts/**/*.ncl` |
 | `sealed-repro` | `src/harness/**/*.rs`, `src/cli/runtime/repro/**/*.rs` |
 | `iroh-transport` | `src/iroh/**/*.rs`, `src/transport/mod.rs` |

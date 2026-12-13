@@ -35,7 +35,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
         surface("node-control", NODE_CONTROL_SCAN_SCOPES),
         surface("effect-handlers", &[
             "src/actions/**/*.rs",
-            "src/supplies/**/*.rs",
+            "crates/molten-runtime-support/src/supplies/**/*.rs",
             "crates/molten-capability-authority-core/src/**/*.rs",
             "crates/molten-resources-core/src/**/*.rs",
         ]),
@@ -202,7 +202,7 @@ pub(super) fn require_items<'a>(
     label: &str,
     required: &[&str],
     actual: impl Iterator<Item = &'a str>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let actual = actual.collect::<std::collections::BTreeSet<_>>();
     for required_item in required {

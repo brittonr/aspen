@@ -1,5 +1,5 @@
 // Scan-scope, fixture, and receipt-check tests; helpers live in
-// `src/ast_grep_runtime_authority_core/tests/mod.rs`.
+// `crates/molten-runtime-support/src/ast_grep_runtime_authority_core/tests/mod.rs`.
 
 use super::*;
 #[test]

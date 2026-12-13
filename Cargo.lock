@@ -4531,6 +4531,7 @@ dependencies = [
  "molten-resources-core",
  "molten-retention-core",
  "molten-runtime-admission-core",
+ "molten-runtime-support",
  "molten-service-fsm-core",
  "molten-vault-core",
  "molten-vault-shell",
@@ -4860,6 +4861,18 @@ name = "molten-runtime-admission-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-runtime-support"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-resources-core",
+ "preserves",
 ]
 
 [[package]]

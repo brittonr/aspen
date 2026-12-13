@@ -9,10 +9,10 @@ mod bounded;
 pub mod addressable_actor;
 
 pub mod actions;
-pub mod ast_grep_runtime_authority_core;
+pub use molten_runtime_support::ast_grep_runtime_authority_core;
 #[path = "chunk/store.rs"]
 pub mod blocks;
-pub mod burnin;
+pub use molten_runtime_support::burnin;
 #[path = "capability/mod.rs"]
 pub mod capabilities_core;
 pub mod capability_qualification;
@@ -125,7 +125,7 @@ pub mod sans_io_protocol_core;
 pub mod schema_identity_core_pilot;
 #[cfg(feature = "spacewasm-pilot")]
 pub mod spacewasm;
-pub mod supplies;
+pub use molten_runtime_support::supplies;
 pub mod system_extension;
 #[path = "harness/mod.rs"]
 pub mod testbed;

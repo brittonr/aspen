@@ -35,6 +35,7 @@
     "path+file:///workspace/crates/molten-resources-core#0.1.0",
     "path+file:///workspace/crates/molten-retention-core#0.1.0",
     "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "path+file:///workspace/crates/molten-vault-shell#0.1.0",
@@ -71,6 +72,7 @@
     "molten-resources-core": "path+file:///workspace/crates/molten-resources-core#0.1.0",
     "molten-retention-core": "path+file:///workspace/crates/molten-retention-core#0.1.0",
     "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "molten-runtime-support": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "molten-vault-core": "path+file:///workspace/crates/molten-vault-core#0.1.0",
     "molten-vault-shell": "path+file:///workspace/crates/molten-vault-shell#0.1.0",
@@ -80,8 +82,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "8fcb2b23390540acc45ba5f0f6e2e49eb819d36a6272304403b258c3954f8cf2",
-  "inputsHash": "4b445a82cfc5ecc32c12462bed601cb92f60193b39c2f37e7790a85cbe813723",
+  "cargoLockHash": "82d125eb4944856bffcdd02f58b13c66647529c683977c48815ffea6f3f49d25",
+  "inputsHash": "82266a04f59fb277b2f80a2d5824c85b5a7d07ca681d540218c4ceb131964511",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2325,6 +2327,10 @@
           "externCrateName": "molten_runtime_admission_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
+          "externCrateName": "molten_runtime_support"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
           "externCrateName": "molten_service_fsm_core"
         },
@@ -3756,6 +3762,57 @@
       "crateBin": [],
       "links": null,
       "description": "no_std runtime capability and deny-rule admission for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-runtime-support#0.1.0": {
+      "crateName": "molten-runtime-support",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-runtime-support"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-resources-core#0.1.0",
+          "externCrateName": "molten_resources_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Resource governance shell facade, production soak verification, and ast-grep runtime-authority audit core for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-service-fsm-core#0.1.0": {
@@ -9939,12 +9996,12 @@
           "externCrateName": "block_buffer"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7",
-          "externCrateName": "crypto_common"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.9.6",
           "externCrateName": "const_oid"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7",
+          "externCrateName": "crypto_common"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
@@ -12732,20 +12789,20 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#foldhash@0.2.0",
-          "externCrateName": "foldhash"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_core@1.0.228",
-          "externCrateName": "serde_core"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#allocator-api2@0.2.21",
           "externCrateName": "allocator_api2"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#equivalent@1.0.2",
           "externCrateName": "equivalent"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#foldhash@0.2.0",
+          "externCrateName": "foldhash"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_core@1.0.228",
+          "externCrateName": "serde_core"
         }
       ],
       "buildDependencies": [],
@@ -19814,10 +19871,6 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#memchr@2.8.1",
-          "externCrateName": "memchr"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#crc32fast@1.5.0",
           "externCrateName": "crc32fast"
         },
@@ -19828,6 +19881,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
           "externCrateName": "indexmap"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#memchr@2.8.1",
+          "externCrateName": "memchr"
         }
       ],
       "buildDependencies": [],
@@ -24427,6 +24484,10 @@
       ],
       "dependencies": [
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
+          "externCrateName": "indexmap"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#itoa@1.0.18",
           "externCrateName": "itoa"
         },
@@ -24441,10 +24502,6 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.21",
           "externCrateName": "zmij"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
-          "externCrateName": "indexmap"
         }
       ],
       "buildDependencies": [],
@@ -30942,6 +30999,10 @@
       ],
       "dependencies": [
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104",
+          "externCrateName": "anyhow"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#hashbrown@0.17.1",
           "externCrateName": "hashbrown"
         },
@@ -30952,10 +31013,6 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
           "externCrateName": "serde"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104",
-          "externCrateName": "anyhow"
         }
       ],
       "buildDependencies": [],
