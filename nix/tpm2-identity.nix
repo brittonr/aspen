@@ -39,7 +39,7 @@ pkgs.runCommand "molten-tpm2-sealed-identity"
     done
     test "$ready" -eq 1
     ${pkgs.lib.optionalString (rustLibDir != null) ''export LD_LIBRARY_PATH=${pkgs.lib.escapeShellArg rustLibDir}''}
-    test_name=fabric_crypto_identity::tpm2::tests::sealed::load_pcr_denial_secrecy_and_rotation
+    test_name=tpm2::tests::sealed::load_pcr_denial_secrecy_and_rotation
     selected=
     count=0
     for binary in "$testBinaries"/tests/*; do

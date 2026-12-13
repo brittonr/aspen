@@ -383,6 +383,29 @@ let
             ) old.dependencies;
         })
       );
+      isFabricCryptoIdentity = dependency: dependency.crateName == "molten-fabric-crypto-identity";
+      fabricCryptoIdentityWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-fabric-crypto-identity".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-fabric-crypto-identity must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-fabric-crypto-identity must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isTransportFabric old.dependencies)
+              "molten-fabric-crypto-identity must depend on molten-transport-fabric";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isTransportFabric dependency then
+                transportFabricWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -400,20 +423,21 @@ let
         # molten-local-materialization, molten-dedupe, molten-profile-config-core,
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
         # molten-distributed-multinode-core, molten-service-hardening-shell,
-        # molten-runtime-policy-shell, and molten-compute-capacity are the only reverse dependencies
-        # of molten-node-host (and molten + molten-prolly-map + molten-world-ops +
-        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
-        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
-        # molten-local-materialization + molten-dedupe + molten-profile-config-core +
-        # molten-protocol-cluster-core + molten-evidence-cluster-shell +
+        # molten-runtime-policy-shell, molten-compute-capacity, and molten-fabric-crypto-identity
+        # are the only reverse dependencies of molten-node-host (and molten + molten-prolly-map +
+        # molten-world-ops + molten-world-verification + molten-launch-peering +
+        # molten-world-commit-merge + molten-runtime-support + molten-transport-fabric +
+        # molten-fabric-execution + molten-local-materialization + molten-dedupe +
+        # molten-profile-config-core + molten-protocol-cluster-core +
+        # molten-evidence-cluster-shell + molten-distributed-multinode-core +
+        # molten-service-hardening-shell + molten-runtime-policy-shell + molten-compute-capacity +
+        # molten-fabric-crypto-identity for molten-preserves-shell; molten +
         # molten-distributed-multinode-core + molten-service-hardening-shell +
-        # molten-runtime-policy-shell + molten-compute-capacity for molten-preserves-shell;
-        # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
-        # molten-fabric-execution + molten-compute-capacity for molten-transport-fabric; molten +
-        # molten-dedupe + molten-compute-capacity for molten-local-materialization), and
-        # molten is the only reverse dependency of molten-fastpath-core, so no second copy of any
-        # of them is linked.
+        # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity for
+        # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
+        # molten-local-materialization), and molten is the only reverse dependency of
+        # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -453,6 +477,8 @@ let
             "molten root tests must depend on molten-runtime-policy-shell";
           assert pkgs.lib.assertMsg (builtins.any isComputeCapacity old.dependencies)
             "molten root tests must depend on molten-compute-capacity";
+          assert pkgs.lib.assertMsg (builtins.any isFabricCryptoIdentity old.dependencies)
+            "molten root tests must depend on molten-fabric-crypto-identity";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -495,8 +521,76 @@ let
               runtimePolicyShellWithSeams
             else if isComputeCapacity dependency then
               computeCapacityWithSeams
+            else if isFabricCryptoIdentity dependency then
+              fabricCryptoIdentityWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
+            else
+              dependency
+          ) old.dependencies;
+      })
+    );
+
+  moltenFabricCryptoIdentityTestBinaries =
+    let
+      withCargoFeatureEnv =
+        drv:
+        drv.overrideAttrs (old: {
+          CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," old.crateFeatures;
+        });
+      isNodeHost = dependency: dependency.crateName == "molten-node-host";
+      nodeHostWithSeams = withCargoFeatureEnv (
+        ws.workspaceMembers."molten-node-host".build.override (old: {
+          features = (old.features or [ ]) ++ [ "test-seams" ];
+        })
+      );
+      isPreservesShell = dependency: dependency.crateName == "molten-preserves-shell";
+      preservesShellWithSeams = withCargoFeatureEnv (
+        ws.workspaceMembers."molten-preserves-shell".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-preserves-shell must depend on molten-node-host";
+            map (dependency: if isNodeHost dependency then nodeHostWithSeams else dependency) old.dependencies;
+        })
+      );
+      isTransportFabric = dependency: dependency.crateName == "molten-transport-fabric";
+      transportFabricWithSeams = withCargoFeatureEnv (
+        ws.workspaceMembers."molten-transport-fabric".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-transport-fabric must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-transport-fabric must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
+    in
+    withCargoFeatureEnv (
+      (ws.test.workspaceMembers."molten-fabric-crypto-identity".build).override (old: {
+        buildTests = true;
+        dependencies =
+          assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+            "molten-fabric-crypto-identity tests must depend on molten-node-host";
+          assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+            "molten-fabric-crypto-identity tests must depend on molten-preserves-shell";
+          assert pkgs.lib.assertMsg (builtins.any isTransportFabric old.dependencies)
+            "molten-fabric-crypto-identity tests must depend on molten-transport-fabric";
+          map (
+            dependency:
+            if isNodeHost dependency then
+              nodeHostWithSeams
+            else if isPreservesShell dependency then
+              preservesShellWithSeams
+            else if isTransportFabric dependency then
+              transportFabricWithSeams
             else
               dependency
           ) old.dependencies;
@@ -506,5 +600,5 @@ let
   moltenTestBinaries = moltenRootTestBinaries ws;
 in
 {
-  inherit moltenRootTestBinaries moltenTestBinaries;
+  inherit moltenRootTestBinaries moltenTestBinaries moltenFabricCryptoIdentityTestBinaries;
 }

@@ -67,12 +67,12 @@ disposition = "reviewed-exclusion"
 prerequisite = "opt-in read-index trace for manual diagnosis; asserts no pass/deny claim"
 
 [[test]]
-path = "src/fabric_crypto_identity/tpm2/tests/sealed.rs"
+path = "crates/molten-fabric-crypto-identity/src/tpm2/tests/sealed.rs"
 test = "load_pcr_denial_secrecy_and_rotation"
 category = "swtpm-disposable"
 disposition = "rail"
 rail = "nix:tpm2-sealed-identity"
-selector = "fabric_crypto_identity::tpm2::tests::sealed::load_pcr_denial_secrecy_and_rotation"
+selector = "tpm2::tests::sealed::load_pcr_denial_secrecy_and_rotation"
 prerequisite = "disposable swtpm emulator and pinned tpm2-tools from nix/tpm2-identity.nix"
 
 [[test]]

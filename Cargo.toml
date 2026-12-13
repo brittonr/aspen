@@ -36,6 +36,7 @@ default_scope = [
   "-p", "molten-service-hardening-shell",
   "-p", "molten-runtime-policy-shell",
   "-p", "molten-compute-capacity",
+  "-p", "molten-fabric-crypto-identity",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -223,6 +224,7 @@ molten-distributed-multinode-core = { path = "crates/molten-distributed-multinod
 molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell" }
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
+molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -335,6 +337,7 @@ molten-distributed-multinode-core = { overflow-checks = true }
 molten-evidence-cluster-shell = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
+molten-fabric-crypto-identity = { overflow-checks = true }
 molten-fabric-execution = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }

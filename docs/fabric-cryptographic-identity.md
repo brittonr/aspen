@@ -1,6 +1,6 @@
 # Fabric cryptographic identity adapters
 
-Molten's cryptographic identity boundary keeps key lifecycle and signature semantics separate from extensions, transport, and authority. Pure contracts live in `crates/molten-core/src/fabric_crypto_identity/`; capability-rooted persistence, Ed25519 effects, canonical Preserves evidence, and Iroh endpoint construction live in `src/fabric_crypto_identity/`.
+Molten's cryptographic identity boundary keeps key lifecycle and signature semantics separate from extensions, transport, and authority. Pure contracts live in `crates/molten-core/src/fabric_crypto_identity/`; capability-rooted persistence, Ed25519 effects, canonical Preserves evidence, and Iroh endpoint construction live in `crates/molten-fabric-crypto-identity/src/`.
 
 ## Production profile
 

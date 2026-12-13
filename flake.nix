@@ -781,6 +781,7 @@
           "molten-evidence-cluster-shell"
           "molten-evidence-proof-core"
           "molten-executable-extent"
+          "molten-fabric-crypto-identity"
           "molten-fabric-execution"
           "molten-fastpath-core"
           "molten-job-dag-core"
@@ -1010,6 +1011,7 @@
         moltenServiceHardeningShellPkg = ws.workspaceMembers."molten-service-hardening-shell".build;
         moltenRuntimePolicyShellPkg = ws.workspaceMembers."molten-runtime-policy-shell".build;
         moltenComputeCapacityPkg = ws.workspaceMembers."molten-compute-capacity".build;
+        moltenFabricCryptoIdentityPkg = ws.workspaceMembers."molten-fabric-crypto-identity".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1146,7 +1148,7 @@
         '';
         tpm2SealedIdentity = import ./nix/tpm2-identity.nix {
           inherit pkgs rustLibDir;
-          testBinaries = moltenTestBinaries;
+          testBinaries = checksCommon.moltenFabricCryptoIdentityTestBinaries;
           source = sourceForConfigChecks;
         };
         vmSignedSourceCheck = import ./nix/vm-signed-source-check.nix {
@@ -1342,6 +1344,7 @@
           molten-service-hardening-shell = moltenServiceHardeningShellPkg;
           molten-runtime-policy-shell = moltenRuntimePolicyShellPkg;
           molten-compute-capacity = moltenComputeCapacityPkg;
+          molten-fabric-crypto-identity = moltenFabricCryptoIdentityPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

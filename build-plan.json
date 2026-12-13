@@ -23,6 +23,7 @@
     "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0",
     "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
@@ -73,6 +74,7 @@
     "molten-evidence-cluster-shell": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "molten-fabric-crypto-identity": "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0",
     "molten-fabric-execution": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
@@ -106,8 +108,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "b806a1994e1b85fe4ced9576781c78ae871861749941edb30a722a0edc752f10",
-  "inputsHash": "9024a26e0cf1b8a9b792d02fbe313390c05465f605f43dced16a9eeada083d0d",
+  "cargoLockHash": "2370db6af05a45bb915317b1b27e5ebe61d21db596e43d7795f324498030803a",
+  "inputsHash": "c892c1d21d577ee3ee8ff2b3c364f1c5201026c12eb7bf71f05695d9b1b5c83a",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2350,6 +2352,10 @@
           "externCrateName": "molten_evidence_proof_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0",
+          "externCrateName": "molten_fabric_crypto_identity"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
           "externCrateName": "molten_fabric_execution"
         },
@@ -3429,6 +3435,81 @@
       "crateBin": [],
       "links": null,
       "description": "Capability-relative executable-extent consumer shell (Mantle bundle admission, remeasurement, Linux W^X mapping, and detached consumer receipts)",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0": {
+      "crateName": "molten-fabric-crypto-identity",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-fabric-crypto-identity"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0",
+          "externCrateName": "artifact_auth_core"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-ed25519@0.1.0",
+          "externCrateName": "artifact_auth_ed25519"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/bounded-exec.git?rev=29dac88ecded94457572db3fdfaaaab95fa91525#bounded-exec@0.1.0",
+          "externCrateName": "bounded_exec"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
+          "externCrateName": "iroh"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Production cryptographic identity adapter shells, TPM2 sealed transport keys, and canonical Preserves evidence for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-fabric-execution#0.1.0": {

@@ -615,6 +615,16 @@ Wave 47 extracted the twenty-second vertical shell crate, `crates/molten-compute
 
 Registration: `molten-compute-capacity` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-compute-capacity`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #23: `crates/molten-fabric-crypto-identity` (Wave 48)
+
+Wave 48 extracted the twenty-third vertical shell crate, `crates/molten-fabric-crypto-identity/` (`molten-fabric-crypto-identity`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/fabric_crypto_identity/` (all 28 files: `mod.rs`, `artifact_auth/{mod,operational}.rs`, `artifact_auth/operational/{checks,receipt}.rs`, `canonical.rs`, `canonical/{records,status}.rs`, `file/adapter/{mod,checks,records,revocation,rotation,signing,types}.rs`, `integration.rs`, `tpm2.rs`, `tpm2/{process,tests}.rs`, `tpm2/tests/{fixture,sealed}.rs`, `tests.rs`, `tests/{artifactauth,concurrency,production,receipts,revocation,status}.rs`) | `crates/molten-fabric-crypto-identity/src/` (`lib.rs`, `artifact_auth*`, `canonical*`, `file/adapter/*`, `integration.rs`, `tpm2*`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-fabric-crypto-identity` depending only on `artifact-auth-core`, `artifact-auth-ed25519`, `bounded-exec`, `iroh`, `molten-core`, `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, `serde`, and `serde_json` (dev-only `molten-node-host/test-seams`, `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Redb); `src/fabric_crypto_identity/` removed completely; re-exported in `src/lib.rs` via `pub use molten_fabric_crypto_identity as fabric_crypto_identity;` |
+
+Registration: `molten-fabric-crypto-identity` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-crypto-identity`, `tpm2SealedIdentity`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override and `moltenFabricCryptoIdentityTestBinaries`), `nix/tpm2-identity.nix`, `config/testing/ignored-tests.toml`, `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

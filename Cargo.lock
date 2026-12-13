@@ -4522,6 +4522,7 @@ dependencies = [
  "molten-evidence-cluster-shell",
  "molten-evidence-proof-core",
  "molten-executable-extent",
+ "molten-fabric-crypto-identity",
  "molten-fabric-execution",
  "molten-fastpath-core",
  "molten-job-dag-core",
@@ -4770,6 +4771,24 @@ dependencies = [
  "molten-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-fabric-crypto-identity"
+version = "0.1.0"
+dependencies = [
+ "artifact-auth-core",
+ "artifact-auth-ed25519",
+ "bounded-exec",
+ "iroh",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

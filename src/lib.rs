@@ -51,7 +51,7 @@ pub use molten_executable_extent as executable_extent;
 pub mod extension;
 pub use molten_transport_fabric::fabric;
 pub mod fabric_consistency;
-pub mod fabric_crypto_identity;
+pub use molten_fabric_crypto_identity as fabric_crypto_identity;
 pub mod fabric_durability;
 pub use molten_fabric_execution as fabric_execution;
 pub mod fabric_membership;
