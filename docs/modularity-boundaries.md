@@ -203,7 +203,7 @@ The chunk store (`src/chunk/store.rs`) is converted. The entrypoint mounts each 
 
 Cross-module references use `crate::blocks::` owner paths. The former local aliases and wrappers now use the owner paths `crate::preserves_rail::`, `crate::bounded::`, `crate::error::`, `preserves::`, and `redb::`. Only trait imports (`redb::Readable*`) remain as `use`. Unit tests live in `store/tests/` and call the public API through `crate::chunk_store::`. Chunk, manifest, and receipt refs, Redb table names, and the on-disk layout are unchanged. No chunk-store source file is hashed into an identity.
 
-Physical source groups also keep domain directories below eight sibling Rust files without adding lexical modules. Coordination-delivery profile and canonical-record tests live in `src/coordination_delivery/tests/contracts/`. The Wasm performance profile and optimization rules live in `molten-wasm-policy-core`. Their shells, which embed the profile export and bind the component profile, live in `src/wasm/performance/policy/`, and the shell tests live in `src/wasm/performance/tests/policy/`. World-benchmark port and canonical-record contracts live in `src/world_benchmark/contracts/`. World-distribution catalog loading and synchronization execution live in `src/world_distribution/sync/`. Existing `mod.rs` loaders use `#[path]` to retain the original module names, visibility, and `super` relationships.
+Physical source groups also keep domain directories below eight sibling Rust files without adding lexical modules. Coordination-delivery profile and canonical-record tests live in `src/coordination_delivery/tests/contracts/`. The Wasm performance profile and optimization rules live in `molten-wasm-policy-core`. Their shells, which embed the profile export and bind the component profile, live in `src/wasm/performance/policy/`, and the shell tests live in `src/wasm/performance/tests/policy/`. World-benchmark port and canonical-record contracts live in `crates/molten-world-verification/src/world_benchmark/contracts/`. World-distribution catalog loading and synchronization execution live in `src/world_distribution/sync/`. Existing `mod.rs` loaders use `#[path]` to retain the original module names, visibility, and `super` relationships.
 
 ### Node daemon layout
 
@@ -424,6 +424,17 @@ Wave 30 extracted the sixth vertical shell crate, `crates/molten-world-ops/` (`m
 | `src/world_state_oracle/` (5 files: `mod.rs`, `ports.rs`, `process.rs`, `records.rs`, `tests.rs`) | `crates/molten-world-ops/src/world_state_oracle/` | Moved cleanly (`src/world_state_oracle/` removed, preserving exact `process.rs` BLAKE3 digest `a4b36a1a46cff61a2c4efb5fa4bbd26778467d65b9cc511197470607ac3e393a`); re-exported in `src/lib.rs` under `#[cfg(feature = "doltlite-oracle")] pub use molten_world_ops::world_state_oracle;` |
 
 Registration: `molten-world-ops` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-ops`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/{core,policy-and-docs}.nix`, `nix/feature-matrix.nix`, `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
+## Phase 2 vertical shell crate extraction #7: `crates/molten-world-verification` (Wave 32)
+
+Wave 32 extracted the seventh vertical shell crate, `crates/molten-world-verification/` (`molten-world-verification`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_faults/` (8 files: `mod.rs`, `ports.rs`, `records.rs`, `records/subscriber.rs`, `service.rs`, `tests/{mod,harness,support}.rs`) | `crates/molten-world-verification/src/world_faults/` | Moved into `#![forbid(unsafe_code)]` crate `molten-world-verification` depending only on `molten-core`, `molten-node-host`, `molten-preserves-shell`, `preserves`, `blake3`, `chaoscontrol-snapshot-descriptor`, `serde`, and `serde_json` (dev-only `tempfile`, with zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_world_verification::world_faults;` |
+| `src/world_benchmark/` (11 files: `mod.rs`, `chaoscontrol.rs`, `contracts/{ports,records}.rs`, `fixture.rs`, `instrumentation.rs`, `projection.rs`, `service.rs`, `tests.rs`, `tests/{service,support}.rs`) | `crates/molten-world-verification/src/world_benchmark/` | Moved cleanly (`src/world_benchmark/` removed); re-exported in `src/lib.rs` via `pub use molten_world_verification::world_benchmark;` |
+
+Registration: `molten-world-verification` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-verification`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
 ## Validation paths
 

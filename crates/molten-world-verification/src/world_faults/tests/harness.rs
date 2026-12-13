@@ -14,18 +14,18 @@ use super::support::*;
 fn full_harness_reopens_local_state_and_publishes_bounded_receipt_last() {
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
-    let workspace = crate::test_support::process_workspace("world-fault-restart").expect("process workspace");
-    let root = DirectoryRoot::open(&workspace).expect("node state root");
+    let workspace = tempfile::Builder::new().prefix("world-fault-restart-").tempdir().expect("process workspace");
+    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
     let events = Rc::new(RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         restarts: 0,
         events: events.clone(),
     };
     let mut durable = LocalDurableObservationPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         events: events.clone(),
     };
     let mut owner = ExpectedOwnerCore {
@@ -63,18 +63,18 @@ fn full_harness_reopens_local_state_and_publishes_bounded_receipt_last() {
 fn owner_core_misclassification_is_recorded_as_failure_without_shell_compensation() {
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
-    let workspace = crate::test_support::process_workspace("world-fault-owner-negative").expect("workspace");
-    let root = DirectoryRoot::open(&workspace).expect("node state root");
+    let workspace = tempfile::Builder::new().prefix("world-fault-owner-negative-").tempdir().expect("workspace");
+    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
     let events = Rc::new(RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         restarts: 0,
         events: events.clone(),
     };
     let mut durable = LocalDurableObservationPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         events: events.clone(),
     };
     let mut owner = ExpectedOwnerCore {
@@ -121,18 +121,18 @@ fn owner_core_misclassification_is_recorded_as_failure_without_shell_compensatio
 fn receipt_port_cannot_cross_the_canonical_identity() {
     let inventory = standard_world_mutation_inventory();
     let profile = standard_world_fault_profile(TEST_SOURCE_REVISION).expect("fault profile");
-    let workspace = crate::test_support::process_workspace("world-fault-crossed-receipt").expect("workspace");
-    let root = DirectoryRoot::open(&workspace).expect("node state root");
+    let workspace = tempfile::Builder::new().prefix("world-fault-crossed-receipt-").tempdir().expect("workspace");
+    let root = DirectoryRoot::open(workspace.path()).expect("node state root");
     root.create_layout().expect("node state layout");
     let events = Rc::new(RefCell::new(Vec::new()));
     let mut control = DeterministicFaultControl { events: events.clone() };
     let mut restart = LocalRestartPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         restarts: 0,
         events: events.clone(),
     };
     let mut durable = LocalDurableObservationPort {
-        root: workspace.to_path_buf(),
+        root: workspace.path().to_path_buf(),
         events: events.clone(),
     };
     let mut owner = ExpectedOwnerCore {

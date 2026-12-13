@@ -6,11 +6,11 @@ Molten's world-benchmark rail measures bounded structural facts without becoming
 
 The functional core validates plans, datasets, measurements, comparisons, thresholds, and decisions. Application-owned shell ports prepare datasets, observe operations and resources, bind snapshots, and publish records. Existing world, content, replication, and retention adapters retain their operation authority. A count of planned deletions is not permission to delete; an accepted benchmark is not a replacement for storage correctness evidence.
 
-This distinction is visible in [instrumentation.rs](../../../src/world_benchmark/instrumentation.rs). `instrument_world_benchmark_facts` projects supplied exact counters into metric observations. It rejects empty adapter identity, collapsed logical/physical measurement sources, and any protected deletion candidate in a retention-plan observation. It does not perform the retention operation or discover protected objects itself. Correctly identifying reachable, pinned, witnessed, quarantined, and policy-retained objects remains an obligation of the supplying operation owner.
+This distinction is visible in [instrumentation.rs](../../../crates/molten-world-verification/src/world_benchmark/instrumentation.rs). `instrument_world_benchmark_facts` projects supplied exact counters into metric observations. It rejects empty adapter identity, collapsed logical/physical measurement sources, and any protected deletion candidate in a retention-plan observation. It does not perform the retention operation or discover protected objects itself. Correctly identifying reachable, pinned, witnessed, quarantined, and policy-retained objects remains an obligation of the supplying operation owner.
 
 ## Preparation is part of the cohort
 
-The reviewed profiles bind source revision, dataset, preparation, logical or opaque class, operation sequence, repetitions, adapters, hardware cohort, finite bounds, and named thresholds. Rust [projection decoding](../../../src/world_benchmark/projection.rs) denies unknown fields, decodes the exported JSON, and invokes profile and dataset validation before returning the typed inputs. The benchmark is therefore not defined by an operation name and dataset size alone.
+The reviewed profiles bind source revision, dataset, preparation, logical or opaque class, operation sequence, repetitions, adapters, hardware cohort, finite bounds, and named thresholds. Rust [projection decoding](../../../crates/molten-world-verification/src/world_benchmark/projection.rs) denies unknown fields, decodes the exported JSON, and invokes profile and dataset validation before returning the typed inputs. The benchmark is therefore not defined by an operation name and dataset size alone.
 
 The [result validator](../../../crates/molten-core/src/world_benchmark/validation/result.rs) checks the preparation observation against dataset and source identities, rejects unknown preparation, and detects preparation drift. A cold plan with prior objects available is hidden prepopulation. Declared warm preparation is legitimate precisely because prior availability is explicit rather than smuggled into an apparently cold experiment.
 
@@ -22,7 +22,7 @@ Every result contains all metric classes, including zeros: logical bytes, physic
 
 Logical and physical bytes remain distinct even if numerically equal. Duration and peak memory are optional secondary observations, not substitutes for structural metrics. Result validation checks adapter membership, operation membership, repetition range, resource bounds, and the independent-physical-measurement flag.
 
-The [deterministic fixture](../../../src/world_benchmark/fixture.rs) makes the evidence limit unusually concrete. Its resource port returns no duration or peak-memory measurements. Its root-branch fixture assigns 64 logical bytes, 64 physical bytes, one new object, and reuse of the dataset's object count. These are synthetic fixture facts, not measurements of a production store's actual writes. Equal counts and an independence flag do not turn synthetic input into live telemetry; the governing guide explicitly requires a live adapter to supply its own physical-byte, duration, and peak-memory observations.
+The [deterministic fixture](../../../crates/molten-world-verification/src/world_benchmark/fixture.rs) makes the evidence limit unusually concrete. Its resource port returns no duration or peak-memory measurements. Its root-branch fixture assigns 64 logical bytes, 64 physical bytes, one new object, and reuse of the dataset's object count. These are synthetic fixture facts, not measurements of a production store's actual writes. Equal counts and an independence flag do not turn synthetic input into live telemetry; the governing guide explicitly requires a live adapter to supply its own physical-byte, duration, and peak-memory observations.
 
 ## Worked threshold example
 
@@ -49,9 +49,9 @@ The evidence discipline resembles [distributed testing](../../distributed-testin
 - [World benchmark sharing and retention](../../world-benchmark-sharing-and-retention.md)
 - [Distributed testing evidence](../../distributed-testing.md)
 - [World crash and concurrency conformance](../../world-fault-conformance.md)
-- [Input projection and revalidation](../../../src/world_benchmark/projection.rs)
-- [Instrumentation and protected-deletion checks](../../../src/world_benchmark/instrumentation.rs)
-- [Deterministic count-only fixture](../../../src/world_benchmark/fixture.rs)
+- [Input projection and revalidation](../../../crates/molten-world-verification/src/world_benchmark/projection.rs)
+- [Instrumentation and protected-deletion checks](../../../crates/molten-world-verification/src/world_benchmark/instrumentation.rs)
+- [Deterministic count-only fixture](../../../crates/molten-world-verification/src/world_benchmark/fixture.rs)
 - [Result and preparation validation](../../../crates/molten-core/src/world_benchmark/validation/result.rs)
 - [Receipt finalization, thresholds, and comparison](../../../crates/molten-core/src/world_benchmark/validation/receipt.rs)
 - [Technical companion](../README.md)

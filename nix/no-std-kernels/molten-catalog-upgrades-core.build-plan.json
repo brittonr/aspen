@@ -11,8 +11,8 @@
     "molten-protocol-session-core": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
     "molten-retention-core": "path+file:///workspace/crates/molten-retention-core#0.1.0"
   },
-  "cargoLockHash": "4a359a9706b6e1374b290d296aeb034788a96f257b8c9d117253f46ffbcd3fff",
-  "inputsHash": "61447f8f9721e78d3e8add09e49249255e10c399295982513c311d3008146a41",
+  "cargoLockHash": "b5dc1c3565cf4dbd1fff29ccfa5c1d9fcd52e4b0b3504325aa9326fa5a324be5",
+  "inputsHash": "7d2e154543b7fa961982d0e09ddd6d41d233f2af6b83e694629e40d960a058ef",
   "crates": {
     "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0": {
       "crateName": "molten-catalog-upgrades-core",

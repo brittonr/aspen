@@ -12,9 +12,9 @@ The [reviewed local profile](../../../config/world-faults/profiles/local-determi
 
 ## Shell sequencing without decision appropriation
 
-The [shell service](../../../src/world_faults/service.rs) validates inventory and profile before iterating supported cases. It calls the fault-control port, invokes restart for process-restart and recovery-read-back phases subject to the restart bound, obtains durable observations, and passes those observations plus the interruption to the owner-decision port. The resulting observation records the case and operation identities, phase, submission and response observations, durable read-back, owner decision, rollback flag, and cleanup flag.
+The [shell service](../../../crates/molten-world-verification/src/world_faults/service.rs) validates inventory and profile before iterating supported cases. It calls the fault-control port, invokes restart for process-restart and recovery-read-back phases subject to the restart bound, obtains durable observations, and passes those observations plus the interruption to the owner-decision port. The resulting observation records the case and operation identities, phase, submission and response observations, durable read-back, owner decision, rollback flag, and cleanup flag.
 
-This orchestration establishes call ordering, not a concrete operating-system restart implementation. The [port contract](../../../src/world_faults/ports.rs) delegates restart, durable read-back, and owner classification to distinct application-owned interfaces. The governing requirement is that the shell reopen local node state before supplying durable read-back. Reviewing the generic service alone cannot demonstrate that a particular adapter actually reopens a store; that requires adapter and execution evidence.
+This orchestration establishes call ordering, not a concrete operating-system restart implementation. The [port contract](../../../crates/molten-world-verification/src/world_faults/ports.rs) delegates restart, durable read-back, and owner classification to distinct application-owned interfaces. The governing requirement is that the shell reopen local node state before supplying durable read-back. Reviewing the generic service alone cannot demonstrate that a particular adapter actually reopens a store; that requires adapter and execution evidence.
 
 After case and schedule evaluation, the shell canonicalizes and publishes the receipt. It rejects a publication port returning a different record identity. Artifact publication is therefore tied to the expected canonical record rather than accepted merely because some file or log was produced.
 
@@ -45,8 +45,8 @@ A passing receipt establishes bounded agreement for its exercised cohort. It doe
 - [World crash and concurrency conformance](../../world-fault-conformance.md)
 - [Distributed testing evidence](../../distributed-testing.md)
 - [Reviewed local fault profile](../../../config/world-faults/profiles/local-deterministic.ncl)
-- [Shell conformance orchestration](../../../src/world_faults/service.rs)
-- [Shell port contracts](../../../src/world_faults/ports.rs)
+- [Shell conformance orchestration](../../../crates/molten-world-verification/src/world_faults/service.rs)
+- [Shell port contracts](../../../crates/molten-world-verification/src/world_faults/ports.rs)
 - [Conservative observation comparison](../../../crates/molten-core/src/world_faults/conformance/comparison.rs)
 - [Concurrent schedule evaluation](../../../crates/molten-core/src/world_faults/schedule.rs)
 - [Technical companion](../README.md)

@@ -4,14 +4,14 @@ use std::rc::Rc;
 
 use molten_core::fabric_simulation::EligibleChoice;
 use molten_core::world_faults::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use molten_node_host::node_state::DirectoryRoot;
 use molten_node_host::node_state::MAX_NODE_STATE_FILE_BYTES;
 use molten_node_host::node_state::NamespaceKind;
 use molten_node_host::node_state::RelativePath;
 
 use super::super::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 pub(super) const TEST_SOURCE_REVISION: &str = "06cd7ca465550d2a35e0511cbbd7989e434d8f51";
 pub(super) const RESTART_MARKER_PATH: &str = "world-fault-restart.marker";

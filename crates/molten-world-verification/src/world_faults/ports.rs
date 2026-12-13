@@ -1,8 +1,8 @@
 use molten_core::fabric_simulation::EligibleChoice;
 use molten_core::world_faults::*;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldFaultReceipt;
-use crate::failures::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WorldFaultInterruption {

@@ -4535,6 +4535,7 @@ dependencies = [
  "molten-vault-shell",
  "molten-wasm-policy-core",
  "molten-world-ops",
+ "molten-world-verification",
  "n0-future",
  "nickel-eval",
  "nickel-lang",
@@ -4913,6 +4914,21 @@ dependencies = [
  "molten-preserves-shell",
  "preserves",
  "serde_json",
+]
+
+[[package]]
+name = "molten-world-verification"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chaoscontrol-snapshot-descriptor",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

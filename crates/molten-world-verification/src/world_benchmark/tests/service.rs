@@ -15,7 +15,7 @@ const SNAPSHOT_PHYSICAL_BYTES: u64 = SNAPSHOT_PAGE_BYTES * SNAPSHOT_COPIED_PAGES
 #[test]
 fn nickel_projection_is_revalidated_by_rust_before_execution() {
     let (profile, dataset) = decode_world_benchmark_input(
-        include_bytes!("../../../config/world-benchmark/generated/logical-synthetic.json"),
+        include_bytes!("../../../../../config/world-benchmark/generated/logical-synthetic.json"),
         SOURCE_REVISION,
     )
     .expect("checked logical projection");
@@ -23,7 +23,7 @@ fn nickel_projection_is_revalidated_by_rust_before_execution() {
     assert_eq!(profile.preparation, dataset.preparation);
 
     let (opaque, _) = decode_world_benchmark_input(
-        include_bytes!("../../../config/world-benchmark/generated/opaque-chaoscontrol.json"),
+        include_bytes!("../../../../../config/world-benchmark/generated/opaque-chaoscontrol.json"),
         SOURCE_REVISION,
     )
     .expect("checked opaque projection");
@@ -94,7 +94,7 @@ fn hidden_prepopulation_and_protected_deletion_candidates_fail_closed() {
 #[test]
 fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     let descriptor: SnapshotDescriptor = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/world-benchmark/chaoscontrol-snapshot-descriptor.valid.json"
+        "../../../../../tests/fixtures/world-benchmark/chaoscontrol-snapshot-descriptor.valid.json"
     ))
     .expect("published descriptor fixture");
     let observed =
@@ -123,7 +123,7 @@ fn published_chaoscontrol_descriptor_binds_one_exact_opaque_cohort() {
     );
 }
 
-fn run(profile: &WorldBenchmarkProfile) -> crate::failures::Result<WorldBenchmarkRunOutcome> {
+fn run(profile: &WorldBenchmarkProfile) -> molten_node_host::error::Result<WorldBenchmarkRunOutcome> {
     let mut dataset_port = fixture(profile);
     let mut operation_port = fixture(profile);
     let mut resource_port = fixture(profile);

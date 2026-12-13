@@ -1,8 +1,8 @@
 use molten_core::world_benchmark::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::WorldBenchmarkOperationObservation;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkOperationFacts {

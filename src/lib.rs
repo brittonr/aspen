@@ -143,12 +143,12 @@ pub mod watchdog;
 pub mod worker_core;
 #[path = "job/dag.rs"]
 pub mod workload;
-pub mod world_benchmark;
 pub use molten_world_ops::world_branch_authority;
+pub use molten_world_verification::world_benchmark;
 #[path = "worldcommit/mod.rs"]
 pub mod world_commit;
 pub mod world_distribution;
-pub mod world_faults;
+pub use molten_world_verification::world_faults;
 pub mod world_head;
 pub mod world_merge;
 pub use molten_world_ops::world_operator;

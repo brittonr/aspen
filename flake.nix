@@ -795,6 +795,7 @@
           "molten-vault-shell"
           "molten-wasm-policy-core"
           "molten-world-ops"
+          "molten-world-verification"
         ];
         overflowCheckedCrate = attrs: {
           extraRustcOpts = (attrs.extraRustcOpts or [ ]) ++ [
@@ -962,6 +963,7 @@
         moltenPreservesShellPkg = ws.workspaceMembers."molten-preserves-shell".build;
         moltenProllyMapPkg = ws.workspaceMembers."molten-prolly-map".build;
         moltenWorldOpsPkg = ws.workspaceMembers."molten-world-ops".build;
+        moltenWorldVerificationPkg = ws.workspaceMembers."molten-world-verification".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1278,6 +1280,7 @@
           molten-preserves-shell = moltenPreservesShellPkg;
           molten-prolly-map = moltenProllyMapPkg;
           molten-world-ops = moltenWorldOpsPkg;
+          molten-world-verification = moltenWorldVerificationPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

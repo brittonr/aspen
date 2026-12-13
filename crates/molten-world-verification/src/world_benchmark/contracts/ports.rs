@@ -1,7 +1,7 @@
 use molten_core::world_benchmark::*;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldBenchmarkRecord;
-use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldBenchmarkResourceObservation {

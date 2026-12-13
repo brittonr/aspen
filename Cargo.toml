@@ -20,6 +20,7 @@ default_scope = [
   "-p", "molten-preserves-shell",
   "-p", "molten-prolly-map",
   "-p", "molten-world-ops",
+  "-p", "molten-world-verification",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -191,6 +192,7 @@ molten-preserves-core = { path = "crates/molten-preserves-core" }
 molten-preserves-shell = { path = "crates/molten-preserves-shell" }
 molten-prolly-map = { path = "crates/molten-prolly-map" }
 molten-world-ops = { path = "crates/molten-world-ops" }
+molten-world-verification = { path = "crates/molten-world-verification" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -318,6 +320,7 @@ molten-vault-core = { overflow-checks = true }
 molten-vault-shell = { overflow-checks = true }
 molten-wasm-policy-core = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
+molten-world-verification = { overflow-checks = true }
 
 # The live execution adapter measures each executable's full bytes before its first spawn; debug native
 # callback fixtures are hundreds of MB, and unoptimized BLAKE3 turns that into tens of seconds per test.

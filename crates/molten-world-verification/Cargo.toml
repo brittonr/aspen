@@ -1,0 +1,19 @@
+[package]
+name = "molten-world-verification"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "World crash-restart fault conformance and structural benchmark shells for Aspen"
+
+[dependencies]
+blake3 = "1"
+chaoscontrol-snapshot-descriptor = { git = "https://github.com/brittonr/chaoscontrol.git", rev = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7", version = "0.1.0" }
+molten-core = { path = "../molten-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+preserves = "5.0.0-rc.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

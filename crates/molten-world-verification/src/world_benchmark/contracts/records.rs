@@ -1,8 +1,7 @@
 use molten_core::world_benchmark::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
-
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const WORLD_BENCHMARK_RECORD_CONTEXT: &str = "onixresearch.molten.world-benchmark.record.v1";
 const PLAN_RECORD: &str = "molten-world-benchmark-plan-v1";
@@ -156,7 +155,7 @@ fn bounds_value(bounds: &WorldBenchmarkBounds) -> IOValue {
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalWorldBenchmarkRecord> {
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(WORLD_BENCHMARK_RECORD_CONTEXT);
     update(&mut hasher, kind)?;
     let length = u64::try_from(bytes.len())
@@ -202,17 +201,17 @@ fn boolean(value: bool) -> IOValue {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::codec::string(value.as_ref())
+    molten_preserves_shell::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
