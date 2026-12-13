@@ -1,0 +1,18 @@
+[package]
+name = "molten-protocol-cluster-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Raft membership preflight/commit receipts, eventual propagation surface validation, node service FSM IOValue facade, sans-I/O protocol facade, and schema identity pilot for Aspen"
+
+[dependencies]
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-protocol-session-core = { path = "../molten-protocol-session-core" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
+preserves = "5.0.0-rc.10"
+schema-identity-core = { git = "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git", rev = "2562c8aa38a034061f9af9f3e17280494a5b8de2" }
+
+[dev-dependencies]
+schema-identity-conformance = { git = "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git", rev = "2562c8aa38a034061f9af9f3e17280494a5b8de2" }

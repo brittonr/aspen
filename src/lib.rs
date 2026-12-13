@@ -91,7 +91,7 @@ pub mod nativehostnode;
 #[path = "iroh/exchange.rs"]
 pub mod netlink;
 pub mod node_profile_config_core;
-pub mod node_service_fsm_core;
+pub use molten_protocol_cluster_core::node_service_fsm_core;
 #[path = "node/servicehost/mod.rs"]
 pub mod node_service_host;
 #[path = "node/servicehosting/mod.rs"]
@@ -112,17 +112,17 @@ pub use molten_prolly_map as prolly_map;
 pub mod proof_trace_core;
 #[path = "evidence/mod.rs"]
 pub mod proofs;
-pub mod propagation_core;
+pub use molten_protocol_cluster_core::propagation_core;
 #[path = "octet/gate.rs"]
 pub mod quality;
 pub mod quorum;
-pub mod raft_membership_core;
+pub use molten_protocol_cluster_core::raft_membership_core;
 #[path = "service/records.rs"]
 pub mod registry;
 pub use molten_profile_config_core::release_profile_core;
 pub mod remediator;
-pub mod sans_io_protocol_core;
-pub mod schema_identity_core_pilot;
+pub use molten_protocol_cluster_core::sans_io_protocol_core;
+pub use molten_protocol_cluster_core::schema_identity_core_pilot;
 pub use molten_runtime_support::supplies;
 #[cfg(feature = "spacewasm-pilot")]
 pub use molten_spacewasm as spacewasm;

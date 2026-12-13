@@ -1,5 +1,5 @@
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 const EVENTUAL_SURFACE_SCHEMA: &str = "molten.eventual-surface-manifest.v1";
 const EVENTUAL_SURFACE_RECEIPT_SCHEMA: &str = "molten.eventual-surface-receipt.v1";
@@ -37,7 +37,7 @@ pub struct EventualReceipt {
 }
 
 pub fn eventual_manifest_value(manifest: &EventualManifest) -> IoValue {
-    crate::codec::record("eventual-surface-manifest-v1", vec![
+    molten_preserves_shell::record("eventual-surface-manifest-v1", vec![
         string(EVENTUAL_SURFACE_SCHEMA),
         field("scope", &manifest.scope),
         field("carrier", &manifest.carrier),
@@ -70,7 +70,7 @@ pub fn validate_eventual(input: &EventualInput) -> Result<EventualReceipt> {
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" };
     let value = receipt_value(decision, &diagnostics, input);
-    let receipt_ref = crate::codec::canonical_hash(&value)?;
+    let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(EventualReceipt {
         decision: decision.to_string(),
         diagnostics,
@@ -80,7 +80,7 @@ pub fn validate_eventual(input: &EventualInput) -> Result<EventualReceipt> {
 }
 
 pub fn anti_entropy_status_assertion(input: &EventualInput) -> IoValue {
-    crate::codec::record("eventual-surface-status-v1", vec![
+    molten_preserves_shell::record("eventual-surface-status-v1", vec![
         field("scope", &input.manifest.scope),
         list_field("delivered-refs", &input.delivered_refs),
         list_field("merged-refs", &input.merged_refs),
@@ -90,7 +90,7 @@ pub fn anti_entropy_status_assertion(input: &EventualInput) -> IoValue {
 }
 
 fn receipt_value(decision: &str, diagnostics: &[String], input: &EventualInput) -> IoValue {
-    crate::codec::record("eventual-surface-receipt-v1", vec![
+    molten_preserves_shell::record("eventual-surface-receipt-v1", vec![
         string(EVENTUAL_SURFACE_RECEIPT_SCHEMA),
         field("decision", decision),
         field("scope", &input.manifest.scope),
@@ -103,15 +103,15 @@ fn receipt_value(decision: &str, diagnostics: &[String], input: &EventualInput) 
 }
 
 fn field(label: &'static str, value: &str) -> IoValue {
-    crate::codec::record(label, vec![string(value)])
+    molten_preserves_shell::record(label, vec![string(value)])
 }
 
 fn list_field(label: &'static str, values: &[String]) -> IoValue {
-    crate::codec::record(label, vec![crate::codec::sequence(values.iter().map(string).collect())])
+    molten_preserves_shell::record(label, vec![molten_preserves_shell::sequence(values.iter().map(string).collect())])
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 #[cfg(test)]
@@ -124,7 +124,7 @@ mod tests {
         let receipt = validate_eventual(&input).expect("surface");
         assert_eq!(receipt.decision, "pass");
         assert!(
-            crate::codec::to_text(&anti_entropy_status_assertion(&input))
+            molten_preserves_shell::to_text(&anti_entropy_status_assertion(&input))
                 .expect("status")
                 .contains("delivered-refs")
         );
@@ -170,6 +170,7 @@ mod tests {
     }
 
     fn test_ref(label: &str) -> String {
-        crate::codec::canonical_hash(&crate::codec::record("surface-test-ref", vec![string(label)])).expect("test ref")
+        molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("surface-test-ref", vec![string(label)]))
+            .expect("test ref")
     }
 }

@@ -30,6 +30,7 @@ default_scope = [
   "-p", "molten-local-materialization",
   "-p", "molten-dedupe",
   "-p", "molten-profile-config-core",
+  "-p", "molten-protocol-cluster-core",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -211,6 +212,7 @@ molten-fabric-execution = { path = "crates/molten-fabric-execution" }
 molten-local-materialization = { path = "crates/molten-local-materialization" }
 molten-dedupe = { path = "crates/molten-dedupe" }
 molten-profile-config-core = { path = "crates/molten-profile-config-core" }
+molten-protocol-cluster-core = { path = "crates/molten-protocol-cluster-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -330,6 +332,7 @@ molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }
 molten-profile-config-core = { overflow-checks = true }
 molten-prolly-map = { overflow-checks = true }
+molten-protocol-cluster-core = { overflow-checks = true }
 molten-protocol-session-core = { overflow-checks = true }
 molten-raft-core = { overflow-checks = true }
 molten-raft-runtime = { overflow-checks = true }

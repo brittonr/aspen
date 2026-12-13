@@ -31,7 +31,7 @@ The governing [architecture](../../architecture.md#consensus-layer-in-tree-raft-
 
 - [ ] **Is connectivity separated from membership admission?** Evidence: `peer_session_scope` is `raft-membership`, and the requested role is one of `voter`, `non-voter`, or `learner`. A connected peer alone is insufficient; the [connectivity companion](../../technical/membership/connectivity-versus-membership.md) explains the broader distinction.
 - [ ] **Who resolves the ten evidence categories?** Preflight checks nonempty authority, policy, resource, source-gate, provenance, compatibility, snapshot, replay, quorum-safety, and operator-evidence collections. Evidence: their legitimate producers and the caller's validation path. The helper's presence checks are not independent verification of their content or currentness.
-- [ ] **Is preflight bound to the intended commit?** In [membership source](../../../src/raft_membership_core/mod.rs), membership receipts carry `request-ref`, a canonical digest of every request field including all ten evidence categories. `commit` requires a passing preflight whose receipt digest matches its value and whose schema, group, target peer and session, role, configuration, quorum evidence, and `request-ref` equal a fresh preflight of the same request; a passing receipt for any other request, including one differing only in an evidence collection, denies with field-level diagnostics. Group, peer, session, and configuration references must be canonical BLAKE3 refs. Evidence content and currentness still come from the caller.
+- [ ] **Is preflight bound to the intended commit?** In [membership source](../../../crates/molten-protocol-cluster-core/src/raft_membership_core/mod.rs), membership receipts carry `request-ref`, a canonical digest of every request field including all ten evidence categories. `commit` requires a passing preflight whose receipt digest matches its value and whose schema, group, target peer and session, role, configuration, quorum evidence, and `request-ref` equal a fresh preflight of the same request; a passing receipt for any other request, including one differing only in an evidence collection, denies with field-level diagnostics. Group, peer, session, and configuration references must be canonical BLAKE3 refs. Evidence content and currentness still come from the caller.
 
 ## Worked review outcome
 
@@ -50,4 +50,4 @@ Final acceptance should state exactly what was executed, what was only inspected
 - [Connectivity versus membership](../../technical/membership/connectivity-versus-membership.md)
 - [Coordination model constructor](../../../crates/molten-coordination-core/src/machine.rs)
 - [Duplicate evidence implementation](../../../crates/molten-coordination-core/src/pipeline/refusal.rs)
-- [Membership preflight, commit, and tests](../../../src/raft_membership_core/mod.rs)
+- [Membership preflight, commit, and tests](../../../crates/molten-protocol-cluster-core/src/raft_membership_core/mod.rs)

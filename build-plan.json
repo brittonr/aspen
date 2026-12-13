@@ -30,6 +30,7 @@
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
     "path+file:///workspace/crates/molten-prolly-map#0.1.0",
+    "path+file:///workspace/crates/molten-protocol-cluster-core#0.1.0",
     "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
     "path+file:///workspace/crates/molten-raft-core#0.1.0",
     "path+file:///workspace/crates/molten-raft-runtime#0.1.0",
@@ -74,6 +75,7 @@
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "molten-profile-config-core": "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
     "molten-prolly-map": "path+file:///workspace/crates/molten-prolly-map#0.1.0",
+    "molten-protocol-cluster-core": "path+file:///workspace/crates/molten-protocol-cluster-core#0.1.0",
     "molten-protocol-session-core": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
     "molten-raft-core": "path+file:///workspace/crates/molten-raft-core#0.1.0",
     "molten-raft-runtime": "path+file:///workspace/crates/molten-raft-runtime#0.1.0",
@@ -94,8 +96,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "afb1c031e7443d1f2061d7d9ac7382d0f477cc04143cfeb1d5ac6121bd69e994",
-  "inputsHash": "b7dcc2b20913c558b8b168b170b5419c74d08e8abd03498814504ecfc99a3074",
+  "cargoLockHash": "07443f879b6361e9121ef5e9eaa0b00e40cdfa38c4cb29235235ef458a302ff8",
+  "inputsHash": "5c68ca59588717eaa513860bdbd06d6b23b12dc137f78e0ff5ff4003676d284e",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2366,6 +2368,10 @@
           "externCrateName": "molten_prolly_map"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-protocol-cluster-core#0.1.0",
+          "externCrateName": "molten_protocol_cluster_core"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
           "externCrateName": "molten_protocol_session_core"
         },
@@ -3723,6 +3729,65 @@
       "crateBin": [],
       "links": null,
       "description": "Capability-rooted Prolly semantic-state map shell, Redb/Marble block stores, publication, and GC admission for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-protocol-cluster-core#0.1.0": {
+      "crateName": "molten-protocol-cluster-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-protocol-cluster-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-protocol-session-core#0.1.0",
+          "externCrateName": "molten_protocol_session_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+          "externCrateName": "molten_service_fsm_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git?rev=2562c8aa38a034061f9af9f3e17280494a5b8de2#schema-identity-core@0.1.0",
+          "externCrateName": "schema_identity_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git?rev=2562c8aa38a034061f9af9f3e17280494a5b8de2#schema-identity-conformance@0.1.0",
+          "externCrateName": "schema_identity_conformance"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Raft membership preflight/commit receipts, eventual propagation surface validation, node service FSM IOValue facade, sans-I/O protocol facade, and schema identity pilot for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-protocol-session-core#0.1.0": {

@@ -4529,6 +4529,7 @@ dependencies = [
  "molten-preserves-shell",
  "molten-profile-config-core",
  "molten-prolly-map",
+ "molten-protocol-cluster-core",
  "molten-protocol-session-core",
  "molten-raft-core",
  "molten-reliability-model-core",
@@ -4844,6 +4845,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "molten-protocol-cluster-core"
+version = "0.1.0"
+dependencies = [
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-protocol-session-core",
+ "molten-service-fsm-core",
+ "preserves",
+ "schema-identity-conformance",
+ "schema-identity-core",
 ]
 
 [[package]]
