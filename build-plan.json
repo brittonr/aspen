@@ -23,6 +23,7 @@
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "path+file:///workspace/crates/molten-launch-peering#0.1.0",
+    "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "path+file:///workspace/crates/molten-node-host#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -64,6 +65,7 @@
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
+    "molten-local-materialization": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -88,8 +90,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "64081602fdc6f673a721880234a9914b049c75a4c5944bac13dda1815d2da015",
-  "inputsHash": "395b57c360572fdaff8a85b1a279ce23eeebf12852cf3ba16344aee62eaea145",
+  "cargoLockHash": "56a8a6f21b163683c2caed79cb57f38491336a78ef0f2c89d5e404da02a1a567",
+  "inputsHash": "f495819729a47897ce3b8e4bdaa3044c61d53c2b37bd66e3e1b739e8673a8917",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2332,6 +2334,10 @@
           "externCrateName": "molten_launch_peering"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
+          "externCrateName": "molten_local_materialization"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
           "externCrateName": "molten_node_host"
         },
@@ -3312,6 +3318,65 @@
       "crateBin": [],
       "links": null,
       "description": "Production launch readiness and peer bootstrap/session shell facades for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-local-materialization#0.1.0": {
+      "crateName": "molten-local-materialization",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-local-materialization"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-fs-ext@3.4.5",
+          "externCrateName": "cap_fs_ext"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tar@0.4.46",
+          "externCrateName": "tar"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Typed capability-scoped local store facade and bounded filesystem materialization shell for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-node-host#0.1.0": {

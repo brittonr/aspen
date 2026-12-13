@@ -73,10 +73,10 @@ pub mod lineage;
 pub mod lineage_meta;
 pub mod live_binding_adoption;
 pub mod live_reliability;
-pub mod local_store;
+pub use molten_local_materialization::local_store;
 #[path = "nixos/vm.rs"]
 pub mod machine;
-pub mod materialization;
+pub use molten_local_materialization::materialization;
 pub mod memo;
 #[path = "federation/mod.rs"]
 pub mod mesh;

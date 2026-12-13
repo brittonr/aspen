@@ -3,49 +3,51 @@ pub(super) fn plan_value(
     policy: &Policy,
     members: &[Member],
     total_bytes: u64,
-) -> crate::failures::Result<preserves::IOValue> {
+) -> molten_node_host::error::Result<preserves::IOValue> {
     let member_count =
         u64::try_from(members.len()).map_err(|_| invalid("materialization member count does not fit u64"))?;
     let maximum_members =
         u64::try_from(policy.max_members).map_err(|_| invalid("materialization member bound does not fit u64"))?;
     let maximum_path_bytes =
         u64::try_from(policy.max_path_bytes).map_err(|_| invalid("materialization path bound does not fit u64"))?;
-    Ok(crate::codec::record("filesystem-materialization-plan-v1", vec![
-        crate::codec::string(MATERIALIZATION_PLAN_SCHEMA),
-        crate::codec::record("profile", vec![crate::codec::string(&policy.profile)]),
-        crate::codec::record("replacement", vec![crate::codec::string(policy.replacement.as_str())]),
-        crate::codec::record("members", vec![crate::codec::sequence(
+    Ok(molten_preserves_shell::record("filesystem-materialization-plan-v1", vec![
+        molten_preserves_shell::string(MATERIALIZATION_PLAN_SCHEMA),
+        molten_preserves_shell::record("profile", vec![molten_preserves_shell::string(&policy.profile)]),
+        molten_preserves_shell::record("replacement", vec![molten_preserves_shell::string(
+            policy.replacement.as_str(),
+        )]),
+        molten_preserves_shell::record("members", vec![molten_preserves_shell::sequence(
             members
                 .iter()
                 .map(|member| {
-                    crate::codec::record("member", vec![
-                        crate::codec::string(member.logical_path.as_str()),
-                        crate::codec::string(member.kind.as_str()),
-                        crate::codec::string(&member.expected_content_ref),
-                        crate::codec::u64_value(member.expected_size),
+                    molten_preserves_shell::record("member", vec![
+                        molten_preserves_shell::string(member.logical_path.as_str()),
+                        molten_preserves_shell::string(member.kind.as_str()),
+                        molten_preserves_shell::string(&member.expected_content_ref),
+                        molten_preserves_shell::u64_value(member.expected_size),
                     ])
                 })
                 .collect(),
         )]),
-        crate::codec::record("summary", vec![
-            crate::codec::u64_value(member_count),
-            crate::codec::u64_value(total_bytes),
+        molten_preserves_shell::record("summary", vec![
+            molten_preserves_shell::u64_value(member_count),
+            molten_preserves_shell::u64_value(total_bytes),
         ]),
-        crate::codec::record("reserved-top-level", vec![crate::codec::sequence(
-            policy.reserved_top_level_names.iter().map(crate::codec::string).collect(),
+        molten_preserves_shell::record("reserved-top-level", vec![molten_preserves_shell::sequence(
+            policy.reserved_top_level_names.iter().map(molten_preserves_shell::string).collect(),
         )]),
-        crate::codec::record("bounds", vec![
-            crate::codec::u64_value(maximum_members),
-            crate::codec::u64_value(policy.max_member_bytes),
-            crate::codec::u64_value(policy.max_total_bytes),
-            crate::codec::u64_value(maximum_path_bytes),
+        molten_preserves_shell::record("bounds", vec![
+            molten_preserves_shell::u64_value(maximum_members),
+            molten_preserves_shell::u64_value(policy.max_member_bytes),
+            molten_preserves_shell::u64_value(policy.max_total_bytes),
+            molten_preserves_shell::u64_value(maximum_path_bytes),
         ]),
     ]))
 }
 
 pub(super) fn parse_receipt_member_refs(
     value: &preserves::Value<preserves::IOValue>,
-) -> crate::failures::Result<Vec<(String, String)>> {
+) -> molten_node_host::error::Result<Vec<(String, String)>> {
     let fields = required_record_fields(value, "members", 1)?;
     let entries = fields[0]
         .collect_sequence()
@@ -55,7 +57,7 @@ pub(super) fn parse_receipt_member_refs(
     }
     let mut members = Vec::with_capacity(entries.len());
     for entry in entries.iter() {
-        let entry = crate::codec::value_to_iovalue(entry);
+        let entry = molten_preserves_shell::value_to_iovalue(entry);
         let member = entry
             .collect_simple_record("member", Some(MATERIALIZATION_RECEIPT_MEMBER_FIELD_COUNT))
             .ok_or_else(|| invalid("expected materialization receipt member"))?;
@@ -71,7 +73,7 @@ pub(super) fn parse_receipt_member_refs(
     Ok(members)
 }
 
-pub(super) fn parse_replacement_policy(value: &str) -> crate::failures::Result<ReplacementPolicy> {
+pub(super) fn parse_replacement_policy(value: &str) -> molten_node_host::error::Result<ReplacementPolicy> {
     match value {
         "no-replace" => Ok(ReplacementPolicy::NoReplace),
         "replace-regular-files" => Ok(ReplacementPolicy::ReplaceRegularFiles),
@@ -79,7 +81,7 @@ pub(super) fn parse_replacement_policy(value: &str) -> crate::failures::Result<R
     }
 }
 
-pub(super) fn build_receipt(plan: &Plan) -> crate::failures::Result<Receipt> {
+pub(super) fn build_receipt(plan: &Plan) -> molten_node_host::error::Result<Receipt> {
     // r[impl molten.filesystem_materialization.receipt]
     validate_plan(plan)?;
     let member_refs = plan
@@ -101,7 +103,7 @@ pub(super) fn build_receipt(plan: &Plan) -> crate::failures::Result<Receipt> {
         diagnostics: &[],
         non_claims: &non_claims,
     })?;
-    let receipt_ref = crate::codec::canonical_hash(&value)?;
+    let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Receipt {
         receipt_ref,
         decision: DECISION_PASS.to_string(),
@@ -133,34 +135,42 @@ pub(super) struct ReceiptValueInput<'a> {
     pub(super) non_claims: &'a [String],
 }
 
-pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> crate::failures::Result<preserves::IOValue> {
+pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> molten_node_host::error::Result<preserves::IOValue> {
     let member_count =
         u64::try_from(input.member_count).map_err(|_| invalid("materialization member count does not fit u64"))?;
-    Ok(crate::codec::record("filesystem-materialization-receipt-v1", vec![
-        crate::codec::string(MATERIALIZATION_RECEIPT_SCHEMA),
-        crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
-        crate::codec::record("profile", vec![crate::codec::string(input.profile)]),
-        crate::codec::record("plan", vec![crate::codec::string(input.plan_ref), input.plan_value.clone()]),
-        crate::codec::record("replacement", vec![crate::codec::string(input.replacement.as_str())]),
-        crate::codec::record("destination-authority", vec![crate::codec::string(input.destination_authority)]),
-        crate::codec::record("members", vec![crate::codec::sequence(
+    Ok(molten_preserves_shell::record("filesystem-materialization-receipt-v1", vec![
+        molten_preserves_shell::string(MATERIALIZATION_RECEIPT_SCHEMA),
+        molten_preserves_shell::record("decision", vec![molten_preserves_shell::string(input.decision)]),
+        molten_preserves_shell::record("profile", vec![molten_preserves_shell::string(input.profile)]),
+        molten_preserves_shell::record("plan", vec![
+            molten_preserves_shell::string(input.plan_ref),
+            input.plan_value.clone(),
+        ]),
+        molten_preserves_shell::record("replacement", vec![molten_preserves_shell::string(input.replacement.as_str())]),
+        molten_preserves_shell::record("destination-authority", vec![molten_preserves_shell::string(
+            input.destination_authority,
+        )]),
+        molten_preserves_shell::record("members", vec![molten_preserves_shell::sequence(
             input
                 .member_refs
                 .iter()
                 .map(|(path, reference)| {
-                    crate::codec::record("member", vec![crate::codec::string(path), crate::codec::string(reference)])
+                    molten_preserves_shell::record("member", vec![
+                        molten_preserves_shell::string(path),
+                        molten_preserves_shell::string(reference),
+                    ])
                 })
                 .collect(),
         )]),
-        crate::codec::record("summary", vec![
-            crate::codec::u64_value(member_count),
-            crate::codec::u64_value(input.total_bytes),
+        molten_preserves_shell::record("summary", vec![
+            molten_preserves_shell::u64_value(member_count),
+            molten_preserves_shell::u64_value(input.total_bytes),
         ]),
-        crate::codec::record("diagnostics", vec![crate::codec::sequence(
-            input.diagnostics.iter().map(crate::codec::string).collect(),
+        molten_preserves_shell::record("diagnostics", vec![molten_preserves_shell::sequence(
+            input.diagnostics.iter().map(molten_preserves_shell::string).collect(),
         )]),
-        crate::codec::record("non-claims", vec![crate::codec::sequence(
-            input.non_claims.iter().map(crate::codec::string).collect(),
+        molten_preserves_shell::record("non-claims", vec![molten_preserves_shell::sequence(
+            input.non_claims.iter().map(molten_preserves_shell::string).collect(),
         )]),
     ]))
 }
@@ -168,7 +178,7 @@ pub(super) fn receipt_value(input: &ReceiptValueInput<'_>) -> crate::failures::R
 pub(super) fn validate_payloads<'a>(
     plan: &Plan,
     payloads: &'a [Payload],
-) -> crate::failures::Result<std::collections::BTreeMap<Path, &'a [u8]>> {
+) -> molten_node_host::error::Result<std::collections::BTreeMap<Path, &'a [u8]>> {
     validate_plan(plan)?;
     let planned_paths = plan
         .members
@@ -196,7 +206,7 @@ pub(super) fn validate_payloads<'a>(
     Ok(payload_map)
 }
 
-pub(super) fn verify_payload_bytes(member: &Member, bytes: &[u8]) -> crate::failures::Result<()> {
+pub(super) fn verify_payload_bytes(member: &Member, bytes: &[u8]) -> molten_node_host::error::Result<()> {
     let size = u64::try_from(bytes.len()).map_err(|_| invalid("materialization payload size does not fit u64"))?;
     if size != member.expected_size {
         return Err(invalid(format!(
@@ -205,7 +215,7 @@ pub(super) fn verify_payload_bytes(member: &Member, bytes: &[u8]) -> crate::fail
             member.expected_size
         )));
     }
-    let observed_ref = crate::codec::content_ref_from_bytes(bytes);
+    let observed_ref = molten_preserves_shell::content_ref_from_bytes(bytes);
     if observed_ref != member.expected_content_ref {
         return Err(invalid(format!(
             "materialization payload {} ref mismatch: expected {} observed {observed_ref}",
@@ -220,19 +230,19 @@ pub(super) fn verify_member_bytes(
     member: &Member,
     dir: &cap_std::fs::Dir,
     path: &std::path::Path,
-) -> crate::failures::Result<()> {
+) -> molten_node_host::error::Result<()> {
     let bytes = read_regular_file_bounded(dir, path, member.expected_size)?;
     verify_payload_bytes(member, &bytes)
 }
 
-pub(super) fn verify_published_members(dir: &cap_std::fs::Dir, plan: &Plan) -> crate::failures::Result<()> {
+pub(super) fn verify_published_members(dir: &cap_std::fs::Dir, plan: &Plan) -> molten_node_host::error::Result<()> {
     for member in &plan.members {
         verify_member_bytes(member, dir, member.logical_path.as_path())?;
     }
     Ok(())
 }
 
-pub(super) fn validate_policy(policy: &Policy) -> crate::failures::Result<()> {
+pub(super) fn validate_policy(policy: &Policy) -> molten_node_host::error::Result<()> {
     validate_profile(&policy.profile)?;
     validate_bounds(policy.max_members, policy.max_member_bytes, policy.max_total_bytes, policy.max_path_bytes)?;
     let mut reserved = std::collections::BTreeSet::new();
@@ -250,7 +260,7 @@ pub(super) fn validate_bounds(
     max_member_bytes: u64,
     max_total_bytes: u64,
     max_path_bytes: usize,
-) -> crate::failures::Result<()> {
+) -> molten_node_host::error::Result<()> {
     if max_members == 0 || max_member_bytes == 0 || max_total_bytes == 0 || max_path_bytes == 0 {
         return Err(invalid("materialization bounds must be non-zero"));
     }
@@ -267,7 +277,7 @@ pub(super) fn validate_bounds(
     Ok(())
 }
 
-pub(super) fn validate_profile(profile: &str) -> crate::failures::Result<()> {
+pub(super) fn validate_profile(profile: &str) -> molten_node_host::error::Result<()> {
     if profile.is_empty() {
         return Err(invalid("materialization profile cannot be empty"));
     }
@@ -280,7 +290,7 @@ pub(super) fn validate_profile(profile: &str) -> crate::failures::Result<()> {
     Ok(())
 }
 
-fn validate_reserved_name(name: &str) -> crate::failures::Result<()> {
+fn validate_reserved_name(name: &str) -> molten_node_host::error::Result<()> {
     if name.is_empty() || name.contains('/') || name.contains('\\') || name == "." || name == ".." {
         return Err(invalid("materialization reserved name must be one logical component"));
     }

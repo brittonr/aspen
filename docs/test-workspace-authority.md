@@ -43,7 +43,7 @@ r[impl molten.testing.cap_std_cleanup] Normal drop cleans the owned workspace. S
 
 The first enforced migration includes the shared library and binary test shell, all integration CLI/cluster/process fixtures using the common `temp_dir` bridge, the local-store tests, the shared chunk, dataspace, exchange, and evidence-chain helpers, a retention capability workflow, and node lifecycle plus async live-Iroh workflows. Unconverted module-local helpers may still use legacy predictable roots, but the former shared process-wide stale-prefix scanner is now an intentional no-op. Those helpers are outside the blocking rule until migrated; they receive no broad cleanup authority.
 
-The local-store rule target is `src/local_store/tests.rs`; the Nix structural
+The local-store rule target is `crates/molten-local-materialization/src/local_store/tests.rs`; the Nix structural
 rail follows that current module location without changing the authority rule
 or its positive and negative fixtures.
 

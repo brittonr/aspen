@@ -27,6 +27,7 @@ default_scope = [
   "-p", "molten-spacewasm",
   "-p", "molten-transport-fabric",
   "-p", "molten-fabric-execution",
+  "-p", "molten-local-materialization",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -205,6 +206,7 @@ molten-runtime-support = { path = "crates/molten-runtime-support" }
 molten-spacewasm = { path = "crates/molten-spacewasm", optional = true }
 molten-transport-fabric = { path = "crates/molten-transport-fabric" }
 molten-fabric-execution = { path = "crates/molten-fabric-execution" }
+molten-local-materialization = { path = "crates/molten-local-materialization" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -317,6 +319,7 @@ molten-fabric-execution = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }
+molten-local-materialization = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }

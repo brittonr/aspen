@@ -6,7 +6,7 @@ pub(super) const REDACTED_DIR: &str = "redacted";
 /// A bundle-relative path admitted by the materialization path rules.
 pub(super) fn bundle_path(path: &str) -> crate::failures::Result<crate::local_store::Locator> {
     // r[impl molten.filesystem_materialization.archive_members]
-    crate::materialization::Path::parse_within(path, crate::materialization::DEFAULT_MAX_MATERIALIZATION_PATH_BYTES)?;
+    crate::materialization::Path::parse_default(path)?;
     crate::local_store::Locator::parse(path)
 }
 

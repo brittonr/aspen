@@ -4522,6 +4522,7 @@ dependencies = [
  "molten-fastpath-core",
  "molten-job-dag-core",
  "molten-launch-peering",
+ "molten-local-materialization",
  "molten-node-host",
  "molten-preserves-core",
  "molten-preserves-shell",
@@ -4745,6 +4746,20 @@ dependencies = [
  "molten-preserves-core",
  "molten-preserves-shell",
  "preserves",
+]
+
+[[package]]
+name = "molten-local-materialization"
+version = "0.1.0"
+dependencies = [
+ "cap-fs-ext 3.4.5",
+ "cap-std 3.4.5",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "tar",
+ "tempfile",
 ]
 
 [[package]]

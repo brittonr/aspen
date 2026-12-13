@@ -501,6 +501,17 @@ Wave 38 extracted the thirteenth vertical shell crate, `crates/molten-fabric-exe
 
 Registration: `molten-fabric-execution` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-execution`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/policy-and-docs.nix`, `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #14: `crates/molten-local-materialization` (Wave 39)
+
+Wave 39 extracted the fourteenth vertical shell crate, `crates/molten-local-materialization/` (`molten-local-materialization`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/local_store/` (2 files: `mod.rs`, `tests.rs`) | `crates/molten-local-materialization/src/local_store/` | Moved into `#![forbid(unsafe_code)]` crate `molten-local-materialization` depending only on `cap-fs-ext`, `cap-std`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `preserves`, and `tar` (dev-only `tempfile`, zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_local_materialization::local_store;` |
+| `src/materialization.rs` + `src/materialization/` (10 files: `mod.rs`, `archive.rs`, `codec.rs`, `fs.rs`, `plan.rs`, `receipt.rs`, `root.rs`, `tests.rs`, `tests/{archive,core}.rs`) | `crates/molten-local-materialization/src/materialization/` | Moved cleanly (`src/materialization.rs` and `src/materialization/` removed); re-exported in `src/lib.rs` via `pub use molten_local_materialization::materialization;` |
+
+Registration: `molten-local-materialization` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-local-materialization`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`cap-std-test-workspaces`), `tools/ast-grep/runtime-authority/rules/test-ambient-temp-workspace.yml`, `crates/molten-runtime-support/src/ast_grep_runtime_authority_core/catalog.rs`, `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

@@ -781,6 +781,7 @@
           "molten-fastpath-core"
           "molten-job-dag-core"
           "molten-launch-peering"
+          "molten-local-materialization"
           "molten-node-host"
           "molten-preserves-core"
           "molten-preserves-shell"
@@ -984,6 +985,7 @@
         moltenSpacewasmPkg = ws.workspaceMembers."molten-spacewasm".build;
         moltenTransportFabricPkg = ws.workspaceMembers."molten-transport-fabric".build;
         moltenFabricExecutionPkg = ws.workspaceMembers."molten-fabric-execution".build;
+        moltenLocalMaterializationPkg = ws.workspaceMembers."molten-local-materialization".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1307,6 +1309,7 @@
           molten-spacewasm = moltenSpacewasmPkg;
           molten-transport-fabric = moltenTransportFabricPkg;
           molten-fabric-execution = moltenFabricExecutionPkg;
+          molten-local-materialization = moltenLocalMaterializationPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

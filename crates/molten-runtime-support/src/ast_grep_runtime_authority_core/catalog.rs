@@ -64,7 +64,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
             "src/test/support.rs",
             "src/test/parts/support/p*/body.rs",
             "src/main/tests/ops/helpers.rs",
-            "src/local_store.rs",
+            "crates/molten-local-materialization/src/local_store/tests.rs",
             "src/chunk/store/tests/mod.rs",
             "src/retention/tests/verdicts.rs",
             "src/retention/tests/screening/forgery.rs",
