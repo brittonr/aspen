@@ -10,6 +10,7 @@
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace/crates/molten-actions#0.1.0",
+    "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
     "path+file:///workspace/crates/molten-cli#0.1.0",
@@ -65,6 +66,7 @@
   "workspaceMembers": {
     "molten": "path+file:///workspace#molten@0.1.0",
     "molten-actions": "path+file:///workspace/crates/molten-actions#0.1.0",
+    "molten-capabilities-shell": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "molten-capability-authority-core": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "molten-catalog-upgrades-core": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
     "molten-cli": "path+file:///workspace/crates/molten-cli#0.1.0",
@@ -114,8 +116,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "151a6399d9f41fc97415dedfc138f613654a7577a4a8a2fa83cd69d4ebb19bca",
-  "inputsHash": "b576f1a9341162d5386a0fd45fb5f34d63bf4733b247a0acd7f3991762d5f748",
+  "cargoLockHash": "d7dabef31389d38704148d1c26f44a46dc582a38e19165edef142a878cdf42c9",
+  "inputsHash": "4827435c9dcd3fbed729a9221cf7dd988a2649501b104f6e000e1a2ca1b319bf",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2318,6 +2320,10 @@
           "externCrateName": "molten_actions"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
+          "externCrateName": "molten_capabilities_shell"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
           "externCrateName": "molten_capability_authority_core"
         },
@@ -2735,6 +2741,61 @@
       "crateBin": [],
       "links": null,
       "description": "Effect manifests, handler profiles, effect handles, and IOValue admission shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-capabilities-shell#0.1.0": {
+      "crateName": "molten-capabilities-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-capabilities-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-actions#0.1.0",
+          "externCrateName": "molten_actions"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
+          "externCrateName": "molten_capability_authority_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Capability token admission, UCAN verification receipts, and claim authority IOValue shell for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-capability-authority-core#0.1.0": {

@@ -12,9 +12,8 @@ pub use molten_actions as actions;
 pub use molten_runtime_support::ast_grep_runtime_authority_core;
 #[path = "chunk/store.rs"]
 pub mod blocks;
+pub use molten_capabilities_shell as capabilities_core;
 pub use molten_runtime_support::burnin;
-#[path = "capability/mod.rs"]
-pub mod capabilities_core;
 pub mod capability_qualification;
 pub mod cells;
 pub use molten_evidence_cluster_shell::cluster;

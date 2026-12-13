@@ -40,6 +40,7 @@ default_scope = [
   "-p", "molten-world-head",
   "-p", "molten-world-promotion",
   "-p", "molten-actions",
+  "-p", "molten-capabilities-shell",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -231,6 +232,7 @@ molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" 
 molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-actions = { path = "crates/molten-actions" }
+molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -331,6 +333,7 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 [profile.release.package]
 molten = { overflow-checks = true }
 molten-actions = { overflow-checks = true }
+molten-capabilities-shell = { overflow-checks = true }
 molten-capability-authority-core = { overflow-checks = true }
 molten-catalog-upgrades-core = { overflow-checks = true }
 molten-cli = { overflow-checks = true }

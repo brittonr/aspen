@@ -1,5 +1,5 @@
 type IoValue = preserves::IOValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
 pub use molten_capability_authority_core::credential::claim::RequestInput;
 pub use molten_capability_authority_core::credential::claim::Statement;
@@ -13,15 +13,15 @@ pub type PeerDiagnosticInput = molten_capability_authority_core::credential::cla
 pub type PeerDiagnostic = molten_capability_authority_core::credential::claim::PeerDiagnostic<IoValue>;
 
 fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::delegation::authority_kernel_failure)
+    result.map_err(molten_actions::authority_kernel_failure)
 }
 
 fn shell_value(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+    molten_preserves_shell::iovalue_from_packed(value)
 }
 
 // r[impl molten.claim_authority.capability_profile]
-pub fn capability_request(input: RequestInput<'_>) -> Result<crate::capabilities_core::CapabilityRequest> {
+pub fn capability_request(input: RequestInput<'_>) -> Result<crate::CapabilityRequest> {
     kernel(molten_capability_authority_core::credential::claim::capability_request(input))
 }
 
@@ -47,7 +47,8 @@ pub fn admit(input: &AdmissionInput) -> Result<Admission> {
 /// `<scope ...>` field of the admission record.
 // r[impl molten.claim_authority.downstream_consumption]
 pub fn decide_use(input: &UseInput) -> Result<UseDecision> {
-    let admission = input.admission.clone().try_map_value(|value| crate::codec::packed_from_iovalue(&value))?;
+    let admission =
+        input.admission.clone().try_map_value(|value| molten_preserves_shell::packed_from_iovalue(&value))?;
     let input = molten_capability_authority_core::credential::claim::UseInput {
         admission,
         required_selector_ref: input.required_selector_ref.clone(),
@@ -71,7 +72,7 @@ pub fn peer_diagnostic(input: &PeerDiagnosticInput) -> Result<PeerDiagnostic> {
 
 // r[impl molten.claim_authority.registry_readback]
 pub fn readback_summary(value: &IoValue) -> Result<Option<String>> {
-    let packed = crate::codec::packed_from_iovalue(value)?;
+    let packed = molten_preserves_shell::packed_from_iovalue(value)?;
     Ok(molten_capability_authority_core::credential::claim::readback_summary(&packed).map(str::to_string))
 }
 
