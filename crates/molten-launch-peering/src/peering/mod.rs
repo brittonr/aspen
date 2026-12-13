@@ -31,16 +31,16 @@ type PackedValue = molten_preserves_core::model::PackedValue;
 pub type HandshakeRecord = molten_catalog_upgrades_core::peering::HandshakeRecord<IoValue>;
 pub type PeerAgreement = molten_catalog_upgrades_core::peering::PeerAgreement<IoValue>;
 
-pub fn bootstrap_input_value(input: &BootstrapInput) -> crate::failures::Result<IoValue> {
+pub fn bootstrap_input_value(input: &BootstrapInput) -> molten_node_host::error::Result<IoValue> {
     shell_value(molten_catalog_upgrades_core::peering::bootstrap_input_value(input)?)
 }
 
-pub fn handshake_value(input: &HandshakeValueInput<'_>) -> crate::failures::Result<IoValue> {
+pub fn handshake_value(input: &HandshakeValueInput<'_>) -> molten_node_host::error::Result<IoValue> {
     shell_value(molten_catalog_upgrades_core::peering::handshake_value(input)?)
 }
 
 /// Parses a handshake in the kernel; the record keeps the caller's `IOValue`.
-pub fn parse_handshake(value: &IoValue) -> crate::failures::Result<HandshakeRecord> {
+pub fn parse_handshake(value: &IoValue) -> molten_node_host::error::Result<HandshakeRecord> {
     let handshake = molten_catalog_upgrades_core::peering::parse_handshake(&packed(value)?)?;
     let Ok(handshake) = handshake.try_map_value(|_| Ok::<_, core::convert::Infallible>(value.clone()));
     Ok(handshake)
@@ -50,21 +50,21 @@ pub fn negotiate_peers(
     local_value: &IoValue,
     remote_value: &IoValue,
     policy: &NegotiationPolicy,
-) -> crate::failures::Result<PeerAgreement> {
+) -> molten_node_host::error::Result<PeerAgreement> {
     let agreement =
         molten_catalog_upgrades_core::peering::negotiate_peers(&packed(local_value)?, &packed(remote_value)?, policy)?;
     agreement.try_map_value(shell_value)
 }
 
-pub fn bootstrap_receipt_value(input: &ReceiptValueInput<'_>) -> crate::failures::Result<IoValue> {
+pub fn bootstrap_receipt_value(input: &ReceiptValueInput<'_>) -> molten_node_host::error::Result<IoValue> {
     shell_value(molten_catalog_upgrades_core::peering::bootstrap_receipt_value(input))
 }
 
-fn packed(value: &IoValue) -> crate::failures::Result<PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+fn packed(value: &IoValue) -> molten_node_host::error::Result<PackedValue> {
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
 /// The `IOValue` of a kernel-built value, for callers that take `IOValue`.
-fn shell_value(value: PackedValue) -> crate::failures::Result<IoValue> {
-    crate::codec::iovalue_from_packed(&value)
+fn shell_value(value: PackedValue) -> molten_node_host::error::Result<IoValue> {
+    molten_preserves_shell::iovalue_from_packed(&value)
 }

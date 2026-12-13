@@ -1,51 +1,55 @@
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type MoltenError = molten_node_host::error::Failure;
+pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
-pub(super) const PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA: &str = crate::codec::PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA;
-pub(super) const PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA: &str = crate::codec::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA;
-pub(super) const PROD_OPS_OBSERVABILITY_SLO_SCHEMA: &str = crate::codec::PROD_OPS_OBSERVABILITY_SLO_SCHEMA;
-pub(super) const PROD_OPS_RUNBOOK_CHECK_SCHEMA: &str = crate::codec::PROD_OPS_RUNBOOK_CHECK_SCHEMA;
-pub(super) const PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA: &str = crate::codec::PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA;
-pub(super) const PROD_RELEASE_CANDIDATE_GATE_SCHEMA: &str = crate::codec::PROD_RELEASE_CANDIDATE_GATE_SCHEMA;
-pub(super) const PROD_RELEASE_PILOT_DECISION_SCHEMA: &str = crate::codec::PROD_RELEASE_PILOT_DECISION_SCHEMA;
+pub(super) const PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA: &str =
+    molten_preserves_shell::PROD_OPS_BACKUP_RESTORE_DRILL_SCHEMA;
+pub(super) const PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA: &str = molten_preserves_shell::PROD_OPS_DEPLOYMENT_PROFILE_SCHEMA;
+pub(super) const PROD_OPS_OBSERVABILITY_SLO_SCHEMA: &str = molten_preserves_shell::PROD_OPS_OBSERVABILITY_SLO_SCHEMA;
+pub(super) const PROD_OPS_RUNBOOK_CHECK_SCHEMA: &str = molten_preserves_shell::PROD_OPS_RUNBOOK_CHECK_SCHEMA;
+pub(super) const PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA: &str =
+    molten_preserves_shell::PROD_OPS_UPGRADE_ROLLBACK_DRILL_SCHEMA;
+pub(super) const PROD_RELEASE_CANDIDATE_GATE_SCHEMA: &str = molten_preserves_shell::PROD_RELEASE_CANDIDATE_GATE_SCHEMA;
+pub(super) const PROD_RELEASE_PILOT_DECISION_SCHEMA: &str = molten_preserves_shell::PROD_RELEASE_PILOT_DECISION_SCHEMA;
 pub(super) const PROD_SECURITY_BOUNDARY_NEGATIVE_SUITE_SCHEMA: &str =
-    crate::codec::PROD_SECURITY_BOUNDARY_NEGATIVE_SUITE_SCHEMA;
-pub(super) const PROD_SECURITY_DRILL_SCHEMA: &str = crate::codec::PROD_SECURITY_DRILL_SCHEMA;
-pub(super) const PROD_SECURITY_READINESS_REPORT_SCHEMA: &str = crate::codec::PROD_SECURITY_READINESS_REPORT_SCHEMA;
-pub(super) const PROD_SECURITY_REDACTION_AUDIT_SCHEMA: &str = crate::codec::PROD_SECURITY_REDACTION_AUDIT_SCHEMA;
+    molten_preserves_shell::PROD_SECURITY_BOUNDARY_NEGATIVE_SUITE_SCHEMA;
+pub(super) const PROD_SECURITY_DRILL_SCHEMA: &str = molten_preserves_shell::PROD_SECURITY_DRILL_SCHEMA;
+pub(super) const PROD_SECURITY_READINESS_REPORT_SCHEMA: &str =
+    molten_preserves_shell::PROD_SECURITY_READINESS_REPORT_SCHEMA;
+pub(super) const PROD_SECURITY_REDACTION_AUDIT_SCHEMA: &str =
+    molten_preserves_shell::PROD_SECURITY_REDACTION_AUDIT_SCHEMA;
 pub(super) const PROD_SECURITY_SUPPLY_CHAIN_REVIEW_SCHEMA: &str =
-    crate::codec::PROD_SECURITY_SUPPLY_CHAIN_REVIEW_SCHEMA;
-pub(super) const PROD_SECURITY_THREAT_MODEL_SCHEMA: &str = crate::codec::PROD_SECURITY_THREAT_MODEL_SCHEMA;
+    molten_preserves_shell::PROD_SECURITY_SUPPLY_CHAIN_REVIEW_SCHEMA;
+pub(super) const PROD_SECURITY_THREAT_MODEL_SCHEMA: &str = molten_preserves_shell::PROD_SECURITY_THREAT_MODEL_SCHEMA;
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
+    molten_preserves_shell::validate_content_ref(value)
 }
 
 #[cfg(test)]
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 #[cfg(test)]
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
+    molten_preserves_shell::to_text(value)
 }
 
 pub(super) const MAX_PROD_REFS: usize = 512;

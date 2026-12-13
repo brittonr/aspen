@@ -779,6 +779,7 @@
           "molten-executable-extent"
           "molten-fastpath-core"
           "molten-job-dag-core"
+          "molten-launch-peering"
           "molten-node-host"
           "molten-preserves-core"
           "molten-preserves-shell"
@@ -964,6 +965,7 @@
         moltenProllyMapPkg = ws.workspaceMembers."molten-prolly-map".build;
         moltenWorldOpsPkg = ws.workspaceMembers."molten-world-ops".build;
         moltenWorldVerificationPkg = ws.workspaceMembers."molten-world-verification".build;
+        moltenLaunchPeeringPkg = ws.workspaceMembers."molten-launch-peering".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1281,6 +1283,7 @@
           molten-prolly-map = moltenProllyMapPkg;
           molten-world-ops = moltenWorldOpsPkg;
           molten-world-verification = moltenWorldVerificationPkg;
+          molten-launch-peering = moltenLaunchPeeringPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

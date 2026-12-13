@@ -4520,6 +4520,7 @@ dependencies = [
  "molten-executable-extent",
  "molten-fastpath-core",
  "molten-job-dag-core",
+ "molten-launch-peering",
  "molten-node-host",
  "molten-preserves-core",
  "molten-preserves-shell",
@@ -4713,6 +4714,17 @@ version = "0.1.0"
 dependencies = [
  "hegeltest",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-launch-peering"
+version = "0.1.0"
+dependencies = [
+ "molten-catalog-upgrades-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
 ]
 
 [[package]]

@@ -87,6 +87,25 @@ let
             ) old.dependencies;
         })
       );
+      isLaunchPeering = dependency: dependency.crateName == "molten-launch-peering";
+      launchPeeringWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-launch-peering".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-launch-peering must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-launch-peering must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -98,11 +117,12 @@ let
       (workspace.test.workspaceMembers."molten".build).override (old: {
         buildTests = true;
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
-        # molten, molten-preserves-shell, molten-prolly-map, molten-world-ops, and
-        # molten-world-verification are the only reverse dependencies of molten-node-host (and
-        # molten + molten-prolly-map + molten-world-ops + molten-world-verification for
-        # molten-preserves-shell), and molten is the only reverse dependency of
-        # molten-fastpath-core, so no second copy of any of them is linked.
+        # molten, molten-preserves-shell, molten-prolly-map, molten-world-ops,
+        # molten-world-verification, and molten-launch-peering are the only reverse dependencies of
+        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-verification + molten-launch-peering for molten-preserves-shell), and molten
+        # is the only reverse dependency of molten-fastpath-core, so no second copy of any of them
+        # is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -114,6 +134,8 @@ let
             "molten root tests must depend on molten-world-ops";
           assert pkgs.lib.assertMsg (builtins.any isWorldVerification old.dependencies)
             "molten root tests must depend on molten-world-verification";
+          assert pkgs.lib.assertMsg (builtins.any isLaunchPeering old.dependencies)
+            "molten root tests must depend on molten-launch-peering";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -128,6 +150,8 @@ let
               worldOpsWithSeams
             else if isWorldVerification dependency then
               worldVerificationWithSeams
+            else if isLaunchPeering dependency then
+              launchPeeringWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

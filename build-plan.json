@@ -21,6 +21,7 @@
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
+    "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "path+file:///workspace/crates/molten-node-host#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -56,6 +57,7 @@
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
+    "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -76,8 +78,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "b5dc1c3565cf4dbd1fff29ccfa5c1d9fcd52e4b0b3504325aa9326fa5a324be5",
-  "inputsHash": "3fe46b12b1db300a84919f700d6940d92015e3529340dfc5145bcda574c5e0fa",
+  "cargoLockHash": "e1850b26dbf27ae2fa70ec08ff2196274cff2d3f8c404c7cc47b7d26afea23ed",
+  "inputsHash": "57aecf174189824128a6f9d142e358ce3f772d8ea1e318ca4b21c815725c1548",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2277,6 +2279,10 @@
           "externCrateName": "molten_job_dag_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
+          "externCrateName": "molten_launch_peering"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
           "externCrateName": "molten_node_host"
         },
@@ -3137,6 +3143,51 @@
       "crateBin": [],
       "links": null,
       "description": "no_std job DAG model, validation, topological planning, routing, and remote-execution admission kernels for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-launch-peering#0.1.0": {
+      "crateName": "molten-launch-peering",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-launch-peering"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
+          "externCrateName": "molten_catalog_upgrades_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Production launch readiness and peer bootstrap/session shell facades for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-node-host#0.1.0": {

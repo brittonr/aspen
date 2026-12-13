@@ -10,19 +10,22 @@ pub use molten_catalog_upgrades_core::peering::transition_decision;
 
 pub type TransitionReceipt = molten_catalog_upgrades_core::peering::TransitionReceipt<preserves::IOValue>;
 
-pub fn profile_value(profile: &Profile) -> crate::failures::Result<preserves::IOValue> {
+pub fn profile_value(profile: &Profile) -> molten_node_host::error::Result<preserves::IOValue> {
     super::shell_value(molten_catalog_upgrades_core::peering::profile_value(profile))
 }
 
-pub fn record_value(session: &Record) -> crate::failures::Result<preserves::IOValue> {
+pub fn record_value(session: &Record) -> molten_node_host::error::Result<preserves::IOValue> {
     super::shell_value(molten_catalog_upgrades_core::peering::record_value(session))
 }
 
-pub fn apply_transition(input: &TransitionInput) -> crate::failures::Result<TransitionReceipt> {
+pub fn apply_transition(input: &TransitionInput) -> molten_node_host::error::Result<TransitionReceipt> {
     molten_catalog_upgrades_core::peering::apply_transition(input)?.try_map_value(super::shell_value)
 }
 
-pub fn record_as_authority_denial(session_ref: &str, operation: &str) -> crate::failures::Result<TransitionReceipt> {
+pub fn record_as_authority_denial(
+    session_ref: &str,
+    operation: &str,
+) -> molten_node_host::error::Result<TransitionReceipt> {
     molten_catalog_upgrades_core::peering::record_as_authority_denial(session_ref, operation)?
         .try_map_value(super::shell_value)
 }

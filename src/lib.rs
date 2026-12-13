@@ -67,7 +67,7 @@ pub mod inventory_api;
 pub mod journal;
 #[path = "node/runtime.rs"]
 pub mod kernel;
-pub mod launch;
+pub use molten_launch_peering::launch;
 #[path = "evidence/chain.rs"]
 pub mod lineage;
 pub mod lineage_meta;
@@ -101,7 +101,7 @@ pub mod node_state;
 pub mod objects;
 #[path = "coordination/mod.rs"]
 pub mod orchestration;
-pub mod peering;
+pub use molten_launch_peering::peering;
 pub mod phases;
 #[path = "operator/dogfood.rs"]
 pub mod pilot;
