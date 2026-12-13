@@ -86,7 +86,7 @@ fn strict_semantic_is_canonical_and_rejects_drift() {
 fn governed_semantic_mapping_fixtures_cover_exact_and_drift_cases() {
     let positive: SemanticMappingFixture = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/fixtures/semantic-operation/mapping-default.json"
+        "/../../fixtures/semantic-operation/mapping-default.json"
     )))
     .expect("parse positive semantic mapping fixture");
     assert_eq!(positive.schema, SEMANTIC_MAPPING_SCHEMA);
@@ -97,7 +97,7 @@ fn governed_semantic_mapping_fixtures_cover_exact_and_drift_cases() {
 
     let negative: SemanticMappingFixture = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/fixtures/semantic-operation/mapping-drift.json"
+        "/../../fixtures/semantic-operation/mapping-drift.json"
     )))
     .expect("parse negative semantic mapping fixture");
     assert!(negative.surface_hexes.iter().any(|identity| identity != &negative.operation_hex));

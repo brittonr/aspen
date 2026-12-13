@@ -32,7 +32,7 @@ The archived Cairn change [`harden-traceability-proof-composition-and-static-aud
 
 ## Verification and review guidance
 
-The [aggregate and layer tests](../../../src/testing/traceability/parts/tests/p001/body.rs) demonstrate a positive aggregate, a missing required child, a permitted layer chain, readback pass rejection, an accepted diamond with shared descendants, cycle reporting limited to cycle members (including a self-loop), transitive denied-child propagation, and denied or forged-pass aggregate manifests yielding no coverage. Run them with `cargo test -p molten --lib trace_core`; inspect assertions rather than inferring coverage from a test name.
+The [aggregate and layer tests](../../../crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs) demonstrate a positive aggregate, a missing required child, a permitted layer chain, readback pass rejection, an accepted diamond with shared descendants, cycle reporting limited to cycle members (including a self-loop), transitive denied-child propagation, and denied or forged-pass aggregate manifests yielding no coverage. Run them with `cargo test -p molten-evidence-cluster-shell --lib trace_core`; inspect assertions rather than inferring coverage from a test name.
 
 Review the required-obligation set against the actual workflow claim, follow prerequisite and receipt references, and keep subject equality separate from artifact authenticity. For negative mutation claims, follow state-preservation evidence rather than accepting a denial label alone. Aggregate manifests are evidence indexes with validation, not formal proofs, transitive trust engines, or authority tokens. Their canonical identity makes a particular composition referencable; it does not enlarge the claims of its children.
 
@@ -43,5 +43,5 @@ Review the required-obligation set against the actual workflow claim, follow pre
 - [Aggregate builder and diagnostics](../../../crates/molten-evidence-proof-core/src/traceability/composition/obligations.rs)
 - [Layered proof builder and validation](../../../crates/molten-evidence-proof-core/src/traceability/composition/tiers.rs)
 - [Obligation decisions](../../../crates/molten-evidence-proof-core/src/traceability/checks.rs)
-- [Aggregate and layer regression tests](../../../src/testing/traceability/parts/tests/p001/body.rs)
+- [Aggregate and layer regression tests](../../../crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs)
 - [Technical companion](../README.md)

@@ -16,26 +16,26 @@ pub use molten_evidence_proof_core::attestation::VerifySignedReceiptKeyringPolic
 pub use molten_evidence_proof_core::attestation::VerifySignedReceiptPolicy;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 /// The receipt to sign, in the shell's `IOValue` form.
 pub type SignReceiptInput<'a> = molten_evidence_proof_core::attestation::SignReceiptInput<'a, IoValue>;
 
-pub(crate) fn packed(value: &IoValue) -> Result<molten_preserves_core::model::PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+pub fn packed(value: &IoValue) -> Result<molten_preserves_core::model::PackedValue> {
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
-pub(crate) fn unpacked(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+pub fn unpacked(value: &molten_preserves_core::model::PackedValue) -> Result<IoValue> {
+    molten_preserves_shell::iovalue_from_packed(value)
 }
 
 /// Converts a kernel refusal into the shell's `Failure`, keeping its class and text: invalid
 /// artifacts stay `InvalidHarness` (through `Failure::from_kernel`) and divergences stay
 /// `HarnessDivergence`.
-pub(crate) fn evidence_failure(error: molten_evidence_proof_core::denial::EvidenceError) -> crate::failures::Failure {
+pub fn evidence_failure(error: molten_evidence_proof_core::denial::EvidenceError) -> molten_node_host::error::Failure {
     match error {
         molten_evidence_proof_core::denial::EvidenceError::Divergence(divergence) => {
-            crate::failures::Failure::harness_divergence(crate::failures::HarnessDivergence::new(
+            molten_node_host::error::Failure::harness_divergence(molten_node_host::error::HarnessDivergence::new(
                 divergence.kind,
                 divergence.step,
                 divergence.expected,
@@ -43,7 +43,7 @@ pub(crate) fn evidence_failure(error: molten_evidence_proof_core::denial::Eviden
                 divergence.detail,
             ))
         }
-        invalid => crate::failures::Failure::from_kernel(invalid),
+        invalid => molten_node_host::error::Failure::from_kernel(invalid),
     }
 }
 

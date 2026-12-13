@@ -84,35 +84,37 @@ pub struct Artifact {
     pub value: preserves::IOValue,
 }
 
-fn validate_field(field: &CanonicalField) -> crate::failures::Result<()> {
+fn validate_field(field: &CanonicalField) -> molten_node_host::error::Result<()> {
     if field.name.is_empty() || field.value.is_empty() {
-        return Err(crate::failures::Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "adoption artifact field name and value must not be empty",
         ));
     }
     if !field.name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-') {
-        return Err(crate::failures::Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "adoption artifact field name must be a lowercase token",
         ));
     }
     Ok(())
 }
 
-fn normalize_fields(fields: &[CanonicalField]) -> crate::failures::Result<Vec<CanonicalField>> {
+fn normalize_fields(fields: &[CanonicalField]) -> molten_node_host::error::Result<Vec<CanonicalField>> {
     let mut normalized = fields.to_vec();
     for field in &normalized {
         validate_field(field)?;
     }
     normalized.sort();
     if normalized.windows(2).any(|pair| pair[0].name == pair[1].name) {
-        return Err(crate::failures::Failure::invalid_harness("adoption artifact contains a duplicate field"));
+        return Err(molten_node_host::error::Failure::invalid_harness("adoption artifact contains a duplicate field"));
     }
     Ok(normalized)
 }
 
-fn normalize_non_claims(non_claims: &[String]) -> crate::failures::Result<Vec<String>> {
+fn normalize_non_claims(non_claims: &[String]) -> molten_node_host::error::Result<Vec<String>> {
     if non_claims.is_empty() || non_claims.iter().any(String::is_empty) {
-        return Err(crate::failures::Failure::invalid_harness("adoption artifact requires non-empty non-claims"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "adoption artifact requires non-empty non-claims",
+        ));
     }
     let mut normalized = non_claims.to_vec();
     normalized.sort();
@@ -121,21 +123,21 @@ fn normalize_non_claims(non_claims: &[String]) -> crate::failures::Result<Vec<St
 }
 
 fn artifact_value(kind: ArtifactKind, fields: &[CanonicalField], non_claims: &[String]) -> preserves::IOValue {
-    crate::codec::record(kind.label(), vec![
-        crate::codec::string(kind.schema()),
-        crate::codec::record("fields", vec![crate::codec::sequence(
+    molten_preserves_shell::record(kind.label(), vec![
+        molten_preserves_shell::string(kind.schema()),
+        molten_preserves_shell::record("fields", vec![molten_preserves_shell::sequence(
             fields
                 .iter()
                 .map(|field| {
-                    crate::codec::record("field", vec![
-                        crate::codec::string(&field.name),
-                        crate::codec::string(&field.value),
+                    molten_preserves_shell::record("field", vec![
+                        molten_preserves_shell::string(&field.name),
+                        molten_preserves_shell::string(&field.value),
                     ])
                 })
                 .collect(),
         )]),
-        crate::codec::record("non-claims", vec![crate::codec::sequence(
-            non_claims.iter().map(crate::codec::string).collect(),
+        molten_preserves_shell::record("non-claims", vec![molten_preserves_shell::sequence(
+            non_claims.iter().map(molten_preserves_shell::string).collect(),
         )]),
     ])
 }
@@ -147,13 +149,13 @@ pub fn build_artifact(
     kind: ArtifactKind,
     fields: &[CanonicalField],
     non_claims: &[String],
-) -> crate::failures::Result<Artifact> {
+) -> molten_node_host::error::Result<Artifact> {
     let fields = normalize_fields(fields)?;
     let non_claims = normalize_non_claims(non_claims)?;
     let value = artifact_value(kind, &fields, &non_claims);
     Ok(Artifact {
         kind,
-        artifact_ref: crate::codec::canonical_hash(&value)?,
+        artifact_ref: molten_preserves_shell::canonical_hash(&value)?,
         fields,
         non_claims,
         value,
@@ -169,9 +171,11 @@ fn semantic_identity_text(identity: &kamacite_core::Identity) -> String {
 pub fn build_strict_semantic_operation(
     declared_operation: &kamacite_core::Identity,
     surfaces: &molten_core::live_binding::SemanticSurfaceBindings,
-) -> crate::failures::Result<Artifact> {
+) -> molten_node_host::error::Result<Artifact> {
     molten_core::live_binding::validate_semantic_surfaces(declared_operation, surfaces).map_err(|error| {
-        crate::failures::Failure::invalid_harness(format!("strict semantic operation binding denied: {error:?}"))
+        molten_node_host::error::Failure::invalid_harness(format!(
+            "strict semantic operation binding denied: {error:?}"
+        ))
     })?;
     let mut fields = Vec::with_capacity(molten_core::live_binding::SEMANTIC_SURFACE_COUNT + 1);
     fields.push(CanonicalField {
@@ -194,27 +198,30 @@ pub fn build_strict_semantic_operation(
     )
 }
 
-fn required_string(value: &preserves::Value<preserves::IOValue>, field: &str) -> crate::failures::Result<String> {
+fn required_string(
+    value: &preserves::Value<preserves::IOValue>,
+    field: &str,
+) -> molten_node_host::error::Result<String> {
     value
         .as_string()
         .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {field}")))
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness(format!("expected string for {field}")))
 }
 
-fn parse_fields(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<CanonicalField>> {
-    let value = crate::codec::value_to_iovalue(value);
+fn parse_fields(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<Vec<CanonicalField>> {
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let record = value
         .collect_simple_record("fields", Some(1))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected adoption fields record"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected adoption fields record"))?;
     let values = record[0]
         .collect_sequence()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected adoption field sequence"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected adoption field sequence"))?;
     let mut fields = Vec::with_capacity(values.len());
     for value in values.iter() {
-        let value = crate::codec::value_to_iovalue(value);
+        let value = molten_preserves_shell::value_to_iovalue(value);
         let field = value
             .collect_simple_record("field", Some(FIELD_ARITY))
-            .ok_or_else(|| crate::failures::Failure::invalid_harness("expected adoption field record"))?;
+            .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected adoption field record"))?;
         fields.push(CanonicalField {
             name: required_string(&field[0], "adoption field name")?,
             value: required_string(&field[1], "adoption field value")?,
@@ -223,14 +230,14 @@ fn parse_fields(value: &preserves::Value<preserves::IOValue>) -> crate::failures
     normalize_fields(&fields)
 }
 
-fn parse_non_claims(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
+fn parse_non_claims(value: &preserves::Value<preserves::IOValue>) -> molten_node_host::error::Result<Vec<String>> {
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let record = value
         .collect_simple_record("non-claims", Some(1))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected non-claims record"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected non-claims record"))?;
     let values = record[0]
         .collect_sequence()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("expected non-claims sequence"))?;
+        .ok_or_else(|| molten_node_host::error::Failure::invalid_harness("expected non-claims sequence"))?;
     let mut non_claims = Vec::with_capacity(values.len());
     for value in values.iter() {
         non_claims.push(required_string(value, "adoption non-claim")?);
@@ -238,25 +245,25 @@ fn parse_non_claims(value: &preserves::Value<preserves::IOValue>) -> crate::fail
     normalize_non_claims(&non_claims)
 }
 
-pub fn parse_artifact(
-    kind: ArtifactKind,
-    value: &preserves::IOValue,
-) -> crate::failures::Result<Artifact> {
-    let record = value
-        .collect_simple_record(kind.label(), Some(ADOPTION_ARTIFACT_ARITY))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness("unexpected adoption artifact label or arity"))?;
+pub fn parse_artifact(kind: ArtifactKind, value: &preserves::IOValue) -> molten_node_host::error::Result<Artifact> {
+    let record = value.collect_simple_record(kind.label(), Some(ADOPTION_ARTIFACT_ARITY)).ok_or_else(|| {
+        molten_node_host::error::Failure::invalid_harness("unexpected adoption artifact label or arity")
+    })?;
     let schema = required_string(&record[0], "adoption artifact schema")?;
     if schema != kind.schema() {
-        return Err(crate::failures::Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "unsupported adoption schema {schema}; expected {}",
             kind.schema()
         )));
     }
     Ok(Artifact {
         kind,
-        artifact_ref: crate::codec::canonical_hash(value)?,
+        artifact_ref: molten_preserves_shell::canonical_hash(value)?,
         fields: parse_fields(&record[1])?,
         non_claims: parse_non_claims(&record[2])?,
         value: value.clone(),
     })
 }
+
+#[cfg(test)]
+mod tests;

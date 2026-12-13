@@ -4517,6 +4517,7 @@ dependencies = [
  "molten-core",
  "molten-dataspace-core",
  "molten-dedupe",
+ "molten-evidence-cluster-shell",
  "molten-evidence-proof-core",
  "molten-executable-extent",
  "molten-fabric-execution",
@@ -4695,6 +4696,22 @@ dependencies = [
  "redb 4.1.0",
  "tempfile",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-evidence-cluster-shell"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "kamacite-core",
+ "molten-core",
+ "molten-evidence-proof-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

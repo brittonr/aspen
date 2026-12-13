@@ -24,7 +24,7 @@ pub use molten_evidence_proof_core::conformance::VerificationRunInput;
 pub use molten_evidence_proof_core::conformance::compatibility_evidence;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 pub type TraceabilityManifest = molten_evidence_proof_core::conformance::TraceabilityManifest<IoValue>;
 pub type VerificationRunReceipt = molten_evidence_proof_core::conformance::VerificationRunReceipt<IoValue>;
@@ -116,5 +116,4 @@ pub fn render_proof_readback(readback: &ProofReadback) -> Result<String> {
 }
 
 #[cfg(test)]
-#[path = "tests/traceability/mod.rs"]
 mod tests;

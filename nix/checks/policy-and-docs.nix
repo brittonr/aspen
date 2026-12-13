@@ -1350,7 +1350,7 @@ in
         grep -Fq 'r[impl molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack/mod.rs
         grep -Fq 'r[verify molten.evidence.valence_stack_adapter.docs]' crates/molten-core/src/stack/tests.rs
         grep -Fq 'r[impl molten.testing.receipt_driven_traceability.coverage_derivation]' crates/molten-evidence-proof-core/src/traceability/tracking/runs.rs
-        grep -Fq 'r[verify molten.testing.receipt_driven_traceability.coverage_derivation]' src/testing/traceability/parts/tests/p001/body.rs
+        grep -Fq 'r[verify molten.testing.receipt_driven_traceability.coverage_derivation]' crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs
         touch "$out"
       '';
 

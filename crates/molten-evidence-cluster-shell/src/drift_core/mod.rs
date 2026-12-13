@@ -10,7 +10,7 @@ pub use molten_evidence_proof_core::drift::EvidenceField;
 pub use molten_evidence_proof_core::drift::EvidenceSummary;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 pub type Comparison = molten_evidence_proof_core::drift::Comparison<IoValue>;
 

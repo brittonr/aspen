@@ -5,7 +5,7 @@ fn node_names(values: &[&str]) -> Vec<String> {
 }
 
 fn local_ref(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(format!("cluster-lifecycle:{label}").as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(format!("cluster-lifecycle:{label}").as_bytes())
 }
 
 fn phase(name: &str) -> LifecyclePhaseObservation {
@@ -60,7 +60,7 @@ fn lifecycle_input() -> LifecycleRunInput {
 fn lifecycle_run_receipt_binds_complete_two_node_workflow() {
     // r[verify molten.testing.cluster_lifecycle_receipt.run_receipt]
     let receipt = build_lifecycle_run_receipt(&lifecycle_input()).expect("cluster lifecycle receipt");
-    let rendered = crate::codec::to_text(&receipt.value).expect("render lifecycle receipt");
+    let rendered = molten_preserves_shell::to_text(&receipt.value).expect("render lifecycle receipt");
 
     assert_eq!(receipt.decision, CLUSTER_LIFECYCLE_PASS);
     assert!(receipt.diagnostics.is_empty());

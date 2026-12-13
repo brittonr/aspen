@@ -30,7 +30,7 @@ Example receipt emission from explicit refs:
 molten test traceability verification-run \
   --requirement molten.testing.receipt_driven_traceability.coverage_derivation \
   --coverage-kind positive \
-  --target src/testing/traceability.rs \
+  --target crates/molten-evidence-cluster-shell/src/trace_core/mod.rs \
   --argv cargo --argv test --argv trace_core::tests \
   --profile-ref blake3:profile \
   --toolchain-ref blake3:toolchain \

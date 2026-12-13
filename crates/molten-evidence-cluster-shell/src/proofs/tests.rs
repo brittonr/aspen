@@ -1,11 +1,11 @@
 use super::*;
 
 fn receipt_value() -> IoValue {
-    crate::codec::parse_text("<gate-receipt-placeholder \"ok\">").expect("parse receipt")
+    molten_preserves_shell::parse_text("<gate-receipt-placeholder \"ok\">").expect("parse receipt")
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 #[test]
@@ -117,15 +117,15 @@ fn signed_receipt_bytes_match_the_rail_encoding() {
         parents: &parents,
     })
     .expect("sign receipt");
-    let mut material = crate::codec::canonical_bytes(&receipt).expect("receipt bytes");
+    let mut material = molten_preserves_shell::canonical_bytes(&receipt).expect("receipt bytes");
     material.extend_from_slice(b"local\0pass-evidence\0root\0key");
     let check = |name: &str| record("check", vec![string(name), string("pass")]);
     let expected = record("signed-receipt-v1", vec![
-        string(crate::codec::EVIDENCE_SIGNED_RECEIPT_SCHEMA),
+        string(molten_preserves_shell::EVIDENCE_SIGNED_RECEIPT_SCHEMA),
         record("subject", vec![string(canonical_hash(&receipt).expect("subject")), receipt.clone()]),
         record("signer", vec![string("local"), string(PASS_EVIDENCE_PURPOSE), string("root")]),
         record("algorithm", vec![string(SIGNATURE_ALGORITHM)]),
-        record("signature", vec![string(crate::codec::content_ref_from_bytes(&material))]),
+        record("signature", vec![string(molten_preserves_shell::content_ref_from_bytes(&material))]),
         record("parents", vec![sequence(vec![string("blake3:parent")])]),
         record("checks", vec![sequence(vec![
             check("subject-ref-binding"),
@@ -135,8 +135,8 @@ fn signed_receipt_bytes_match_the_rail_encoding() {
         ])]),
     ]);
     assert_eq!(
-        crate::codec::canonical_bytes(&signed).expect("kernel bytes"),
-        crate::codec::canonical_bytes(&expected).expect("rail bytes")
+        molten_preserves_shell::canonical_bytes(&signed).expect("kernel bytes"),
+        molten_preserves_shell::canonical_bytes(&expected).expect("rail bytes")
     );
 }
 
@@ -166,14 +166,17 @@ fn signed_receipt_key_and_revocation_bytes_match_the_rail_encoding() {
         };
         let key_value = signed_receipt_key_value(&input).expect("key value");
         let rail_key = record("signed-receipt-key-v1", vec![
-            string(crate::codec::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA),
+            string(molten_preserves_shell::EVIDENCE_SIGNED_RECEIPT_KEY_SCHEMA),
             record("identity", vec![
                 string("release-key-2"),
                 string("release-signer"),
                 string("release-root"),
             ]),
             record("verification-key", vec![string(SIGNATURE_ALGORITHM), string("release-key")]),
-            record("status", vec![string(SIGNED_RECEIPT_KEY_STATUS_CURRENT), crate::codec::u64_value(2)]),
+            record("status", vec![
+                string(SIGNED_RECEIPT_KEY_STATUS_CURRENT),
+                molten_preserves_shell::u64_value(2),
+            ]),
             record("predecessor", vec![optional_ref_value(predecessor_ref)]),
             record("checks", vec![sequence(vec![
                 pass("key-id-bound"),
@@ -182,8 +185,8 @@ fn signed_receipt_key_and_revocation_bytes_match_the_rail_encoding() {
             ])]),
         ]);
         assert_eq!(
-            crate::codec::canonical_bytes(&key_value).expect("kernel key bytes"),
-            crate::codec::canonical_bytes(&rail_key).expect("rail key bytes")
+            molten_preserves_shell::canonical_bytes(&key_value).expect("kernel key bytes"),
+            molten_preserves_shell::canonical_bytes(&rail_key).expect("rail key bytes")
         );
         let key = parse_signed_receipt_key(&key_value).expect("parse key");
         assert_eq!(key.key_ref, canonical_hash(&rail_key).expect("rail key ref"));
@@ -199,7 +202,7 @@ fn assert_revocation_matches_the_rail_encoding(key: &SignedReceiptKey, supersede
     })
     .expect("revocation value");
     let rail_revocation = record("signed-receipt-key-revocation-v1", vec![
-        string(crate::codec::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA),
+        string(molten_preserves_shell::EVIDENCE_SIGNED_RECEIPT_KEY_REVOCATION_SCHEMA),
         record("key", vec![
             string(&key.key_ref),
             string(&key.key_id),
@@ -215,21 +218,21 @@ fn assert_revocation_matches_the_rail_encoding(key: &SignedReceiptKey, supersede
         ])]),
     ]);
     assert_eq!(
-        crate::codec::canonical_bytes(&revocation_value).expect("kernel revocation bytes"),
-        crate::codec::canonical_bytes(&rail_revocation).expect("rail revocation bytes")
+        molten_preserves_shell::canonical_bytes(&revocation_value).expect("kernel revocation bytes"),
+        molten_preserves_shell::canonical_bytes(&rail_revocation).expect("rail revocation bytes")
     );
     let revocation = parse_signed_receipt_key_revocation(&revocation_value).expect("parse revocation");
     assert_eq!(revocation.revocation_ref, canonical_hash(&rail_revocation).expect("rail revocation ref"));
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }

@@ -87,7 +87,11 @@ pub(super) const SURFACES: &[SurfaceDefinition] = &[
     },
     SurfaceDefinition {
         name: "ledger-and-evidence",
-        files: &["src/ledger/mod.rs", "src/evidence/mod.rs", "src/evidence/chain.rs"],
+        files: &[
+            "src/ledger/mod.rs",
+            "crates/molten-evidence-cluster-shell/src/proofs/mod.rs",
+            "src/evidence/chain.rs",
+        ],
         reason: "ledger imports and chain receipts are the evidence substrate",
     },
     SurfaceDefinition {

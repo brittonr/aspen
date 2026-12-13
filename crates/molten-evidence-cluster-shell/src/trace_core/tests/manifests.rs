@@ -22,13 +22,13 @@ fn status(is_passing: bool) -> &'static str {
 }
 
 fn flag(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 pub(super) fn assert_same_bytes(kernel: &IoValue, rail: &IoValue) {
     assert_eq!(
-        crate::codec::canonical_bytes(kernel).expect("kernel bytes"),
-        crate::codec::canonical_bytes(rail).expect("rail bytes")
+        molten_preserves_shell::canonical_bytes(kernel).expect("kernel bytes"),
+        molten_preserves_shell::canonical_bytes(rail).expect("rail bytes")
     );
 }
 
@@ -120,7 +120,7 @@ fn assert_manifest_and_gate_parity(input: &TraceabilityInput, decision: &str) {
     assert_eq!(manifest.decision, decision);
     let rail = rail_manifest(&manifest, input.require_receipt_backed);
     assert_same_bytes(&manifest.value, &rail);
-    assert_eq!(manifest.manifest_ref, crate::codec::canonical_hash(&rail).expect("rail ref"));
+    assert_eq!(manifest.manifest_ref, molten_preserves_shell::canonical_hash(&rail).expect("rail ref"));
     let gate = traceability_gate_value(&manifest).expect("traceability gate");
     assert_same_bytes(&gate, &rail_gate(&manifest));
 }

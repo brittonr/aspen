@@ -17,7 +17,7 @@ pub use molten_runtime_support::burnin;
 pub mod capabilities_core;
 pub mod capability_qualification;
 pub mod cells;
-pub mod cluster;
+pub use molten_evidence_cluster_shell::cluster;
 pub mod cluster_harness;
 pub use molten_preserves_shell as codec;
 #[path = "collaborationscope/mod.rs"]
@@ -42,7 +42,7 @@ pub use molten_dedupe as dedupe;
 pub mod delegation;
 pub mod descriptor;
 pub mod distributed_core;
-pub mod drift_core;
+pub use molten_evidence_cluster_shell::drift_core;
 pub mod edgeway;
 pub use molten_profile_config_core::effective_config_core;
 pub mod engine;
@@ -71,7 +71,7 @@ pub use molten_launch_peering::launch;
 #[path = "evidence/chain.rs"]
 pub mod lineage;
 pub mod lineage_meta;
-pub mod live_binding_adoption;
+pub use molten_evidence_cluster_shell::live_binding_adoption;
 pub mod live_reliability;
 pub use molten_local_materialization::local_store;
 #[path = "nixos/vm.rs"]
@@ -110,8 +110,7 @@ pub mod playback;
 pub use molten_profile_config_core::profiling;
 pub use molten_prolly_map as prolly_map;
 pub mod proof_trace_core;
-#[path = "evidence/mod.rs"]
-pub mod proofs;
+pub use molten_evidence_cluster_shell::proofs;
 pub use molten_protocol_cluster_core::propagation_core;
 #[path = "octet/gate.rs"]
 pub mod quality;
@@ -129,8 +128,7 @@ pub use molten_spacewasm as spacewasm;
 pub mod system_extension;
 #[path = "harness/mod.rs"]
 pub mod testbed;
-#[path = "testing/traceability.rs"]
-pub mod trace_core;
+pub use molten_evidence_cluster_shell::trace_core;
 #[path = "rewrites/mod.rs"]
 pub mod transforms;
 pub use molten_transport_fabric::transport;

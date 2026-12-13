@@ -6022,14 +6022,7 @@
             "extensions": [
               "rs"
             ],
-            "root": "src/live_binding_adoption.rs",
-            "source_kind": "rust_source"
-          },
-          {
-            "extensions": [
-              "rs"
-            ],
-            "root": "src/parts/live_binding_adoption",
+            "root": "crates/molten-evidence-cluster-shell/src/live_binding_adoption",
             "source_kind": "rust_source"
           },
           {

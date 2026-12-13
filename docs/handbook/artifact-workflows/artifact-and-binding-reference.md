@@ -74,4 +74,4 @@ Suppose a local install returns a proposed artifact and a denial receipt because
 - [Canonical records and commit](../../../src/artifacts/registry/records.rs)
 - [Dependency edge taxonomy](../../../src/artifacts/registry/graph.rs)
 - [Binding model](../../../crates/molten-core/src/live_binding/model.rs)
-- [Canonical binding envelope labels](../../../src/parts/live_binding_adoption/p000/body.rs)
+- [Canonical binding envelope labels](../../../crates/molten-evidence-cluster-shell/src/live_binding_adoption/mod.rs)

@@ -34,7 +34,7 @@ If the executable instead fails to start, a nonzero status answers neither the s
 
 ## Verification and review guidance
 
-The [receipt tests](../../../src/testing/traceability/parts/tests/p001/body.rs) cover receipt-backed derivation, compatibility-only rejection under the strict policy, diagnostics for a negative run with the wrong exit status, strict-manifest refusal of a negative run that exited zero or produced no artifact, and rejection of a receipt whose run diagnostic was removed. Focused checks are `cargo test --lib verification_run_receipts_derive_receipt_backed_coverage`, `cargo test --lib invalid_negative_runs_never_qualify_as_negative_coverage` and `cargo test --lib a_receipt_with_a_dropped_run_diagnostic_is_rejected`.
+The [receipt tests](../../../crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs) cover receipt-backed derivation, compatibility-only rejection under the strict policy, diagnostics for a negative run with the wrong exit status, strict-manifest refusal of a negative run that exited zero or produced no artifact, and rejection of a receipt whose run diagnostic was removed. Focused checks are `cargo test -p molten-evidence-cluster-shell --lib verification_run_receipts_derive_receipt_backed_coverage`, `cargo test -p molten-evidence-cluster-shell --lib invalid_negative_runs_never_qualify_as_negative_coverage` and `cargo test -p molten-evidence-cluster-shell --lib a_receipt_with_a_dropped_run_diagnostic_is_rejected`.
 
 Review the canonical receipt before rendered summaries. Preserve argument boundaries, relate profile and toolchain references to the actual execution, and follow artifact references to the intended semantic outcome. Logs can explain failures, but their presence is not a substitute for the receipt or the subsystem claim. This contract supplies reproducible evidence structure, not a formal proof of program correctness, authenticated provenance of arbitrary supplied bytes, or release authorization.
 
@@ -44,5 +44,5 @@ Review the canonical receipt before rendered summaries. Preserve argument bounda
 - [Distributed testing evidence](../../distributed-testing.md)
 - [Receipt validation, parsing and coverage conversion](../../../crates/molten-evidence-proof-core/src/traceability/tracking/runs.rs)
 - [Receipt serialization](../../../crates/molten-evidence-proof-core/src/traceability/encode.rs)
-- [Receipt regression tests](../../../src/testing/traceability/parts/tests/p001/body.rs)
+- [Receipt regression tests](../../../crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs)
 - [Technical companion](../README.md)

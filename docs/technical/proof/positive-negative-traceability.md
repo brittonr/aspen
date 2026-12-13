@@ -42,5 +42,5 @@ A useful review starts with the requirement set, then examines purpose-separated
 - [Evidence and exemption validation](../../../crates/molten-evidence-proof-core/src/traceability/tracking/entries.rs)
 - [Summary decisions](../../../crates/molten-evidence-proof-core/src/traceability/tracking/assembly.rs)
 - [Canonical manifest values](../../../crates/molten-evidence-proof-core/src/traceability/encode.rs)
-- [Receipt conversion and regression tests](../../../src/testing/traceability/parts/tests/p001/body.rs)
+- [Receipt conversion and regression tests](../../../crates/molten-evidence-cluster-shell/src/trace_core/tests/ledger.rs)
 - [Technical companion](../README.md)

@@ -18,6 +18,7 @@
     "path+file:///workspace/crates/molten-core#0.1.0",
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
@@ -63,6 +64,7 @@
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-dedupe": "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "molten-evidence-cluster-shell": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "molten-fabric-execution": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
@@ -96,8 +98,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "07443f879b6361e9121ef5e9eaa0b00e40cdfa38c4cb29235235ef458a302ff8",
-  "inputsHash": "5c68ca59588717eaa513860bdbd06d6b23b12dc137f78e0ff5ff4003676d284e",
+  "cargoLockHash": "f271325895311f0f8d8df305c61c44977fba01144f6ba6cc1183a454e0f13fe5",
+  "inputsHash": "80f5f5d201cee41baafc1f418bd2527e7c181bc6c8cee083ff5fcf1a032abd52",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2324,6 +2326,10 @@
           "externCrateName": "molten_dedupe"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
+          "externCrateName": "molten_evidence_cluster_shell"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
           "externCrateName": "molten_evidence_proof_core"
         },
@@ -3106,6 +3112,73 @@
       "crateBin": [],
       "links": null,
       "description": "Canonical delivery idempotency, deduplication window, and publication-intent shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0": {
+      "crateName": "molten-evidence-cluster-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-evidence-cluster-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/kamacite.git?rev=d76fe4abe543724d8fc0ac4b362187caf2e27622#kamacite-core@0.1.0",
+          "externCrateName": "kamacite_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
+          "externCrateName": "molten_evidence_proof_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Signed evidence receipts/keyrings, deterministic drift comparison, cluster planning/lifecycle receipts, requirement traceability/proof composition, and live-binding adoption artifacts for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0": {

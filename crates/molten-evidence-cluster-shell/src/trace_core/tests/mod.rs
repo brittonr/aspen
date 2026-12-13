@@ -2,7 +2,7 @@
 //! byte-parity guards.
 
 type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
-type MoltenError = crate::failures::Failure;
+type MoltenError = molten_node_host::error::Failure;
 
 fn verification_run_receipt_value(
     input: &VerificationRunInput,
@@ -22,22 +22,21 @@ fn layer_cycles(by_id: &OrderedMap<String, &ProofLayerInput>) -> Result<Vec<Stri
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 use super::*;
 
 mod audit;
 mod laws;
-#[path = "../../traceability/parts/tests/p001/body.rs"]
 mod ledger;
 mod manifests;
 mod proofs;

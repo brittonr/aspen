@@ -9,10 +9,10 @@ use self::cases::*;
 // r[verify molten.evidence_gates.no_std_evidence_proof_kernel]
 #[test]
 fn comparison_receipt_bytes_match_the_rail_encoding() {
-    let bool_value = crate::codec::bool_value;
-    let record = crate::codec::record;
-    let sequence = crate::codec::sequence;
-    let string = |value: &str| crate::codec::string(value);
+    let bool_value = molten_preserves_shell::bool_value;
+    let record = molten_preserves_shell::record;
+    let sequence = molten_preserves_shell::sequence;
+    let string = |value: &str| molten_preserves_shell::string(value);
 
     let field = EvidenceField {
         path: "bundle".to_string(),
@@ -38,7 +38,7 @@ fn comparison_receipt_bytes_match_the_rail_encoding() {
         ])]),
     ]);
     assert_eq!(
-        crate::codec::canonical_bytes(&kernel).expect("kernel bytes"),
-        crate::codec::canonical_bytes(&expected).expect("rail bytes")
+        molten_preserves_shell::canonical_bytes(&kernel).expect("kernel bytes"),
+        molten_preserves_shell::canonical_bytes(&expected).expect("rail bytes")
     );
 }
