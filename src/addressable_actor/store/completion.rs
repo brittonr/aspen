@@ -1,3 +1,4 @@
+use redb::ReadableDatabase;
 use redb::ReadableTable;
 
 use super::*;
@@ -90,7 +91,7 @@ impl Local {
         if bytes.len() > MAX_ACTOR_STATE_BYTES {
             return Err(port_error("actor-completion-bound", "actor completion evidence exceeds its byte bound"));
         }
-        let write = self.database.begin_write().map_err(redb_error)?;
+        let write = self.database().begin_write().map_err(redb_error)?;
         {
             let mut table = write.open_table(COMPLETION_TABLE).map_err(redb_error)?;
             if let Some(prior) = table.get(key.as_str()).map_err(redb_error)? {
@@ -108,7 +109,7 @@ impl Local {
     }
 
     pub(crate) fn completion(&self, actor_key_ref: &str, ingress_ref: &str) -> PortResult<Option<Evidence>> {
-        let read = self.database.begin_read().map_err(redb_error)?;
+        let read = self.database().begin_read().map_err(redb_error)?;
         let table = read.open_table(COMPLETION_TABLE).map_err(redb_error)?;
         let Some(bytes) = table.get(key(actor_key_ref, ingress_ref).as_str()).map_err(redb_error)? else {
             return Ok(None);

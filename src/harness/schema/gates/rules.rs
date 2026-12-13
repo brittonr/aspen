@@ -144,49 +144,24 @@ pub(in super::super) fn optional_policy_runtime_value(
 }
 
 fn policy_gate_checks_value() -> preserves::IOValue {
-    crate::codec::record("checks", vec![crate::codec::sequence(
-        [
-            "policy-schema",
-            "canonical-policy-snapshot",
-            "nickel-static-boundary",
-            "nickel-policy-source",
-            "nickel-export-normalization",
-            "basalt-preflight",
-            "basalt-receipt-binding",
-            "steel-predicate-review",
-        ]
-        .iter()
-        .map(|name| crate::codec::record("check", vec![crate::codec::string(*name), crate::codec::string("pass")]))
-        .collect(),
-    )])
+    crate::codec::passing_checks_value(&[
+        "policy-schema",
+        "canonical-policy-snapshot",
+        "nickel-static-boundary",
+        "nickel-policy-source",
+        "nickel-export-normalization",
+        "basalt-preflight",
+        "basalt-receipt-binding",
+        "steel-predicate-review",
+    ])
 }
 
 fn parse_policy_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::super::fields::required_sequence(&checks_record[0], "policy gate checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::super::fields::required_string(&check[0], "policy gate check name")?;
-        let status = super::super::fields::required_string(&check[1], "policy gate check status")?;
-        if status != "pass" {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "policy gate check {name} status is {status}"
-            )));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "checks", "policy gate")
 }
 
 fn require_policy_gate_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(crate::failures::Failure::invalid_harness(format!("policy gate missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "policy gate")
 }
 
 pub fn parse_policy(value: &preserves::IOValue) -> crate::failures::Result<crate::engine::AdmissionPolicy> {

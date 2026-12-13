@@ -111,6 +111,47 @@ pub fn required_string_field(value: &Value<IoValue>, field: &str) -> Result<Stri
     })
 }
 
+pub fn required_u64_field(value: &Value<IoValue>, field: &str) -> Result<u64> {
+    value
+        .as_u64()
+        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
+        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+}
+
+pub fn require_schema_field(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
+    let actual = required_string_field(value, context)?;
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
+    }
+}
+
+pub fn require_expected_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
+    let actual = required_string_field(value, field)?;
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")))
+    }
+}
+
+pub fn validate_non_empty(value: &str, field: &str) -> Result<()> {
+    if value.is_empty() {
+        Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
+    } else {
+        Ok(())
+    }
+}
+
+pub fn validate_non_blank(value: &str, field: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
+    } else {
+        Ok(())
+    }
+}
+
 pub fn required_content_ref(value: &Value<IoValue>, field: &str) -> Result<ContentRef> {
     let reference = required_string_field(value, field)?;
     match molten_preserves_core::identity::validate_ref(&reference) {

@@ -26,10 +26,7 @@ pub(super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
 ) -> crate::failures::Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {label}")))
+    crate::codec::required_string_field(value, label)
 }
 
 pub(super) fn validation_error<T: std::fmt::Debug>(label: &str, issues: &[T]) -> crate::failures::Failure {

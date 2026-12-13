@@ -22,11 +22,7 @@ pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
-    } else {
-        Ok(())
-    }
+    crate::codec::validate_non_empty(value, field)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]

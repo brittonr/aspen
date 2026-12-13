@@ -96,10 +96,6 @@ pub(super) fn string(value: impl AsRef<str>) -> IoValue {
     crate::codec::string(value)
 }
 
-pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
-}
-
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }

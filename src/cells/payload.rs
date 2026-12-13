@@ -289,13 +289,5 @@ pub(super) fn push_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    let total = values
-        .item_count()
-        .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
-    if total > maximum {
-        return Err(MoltenError::invalid_harness(format!("{label} count {total} exceeds bound {maximum}")));
-    }
-    values.push_item(value);
-    Ok(())
+    crate::bounded::push(values, value, maximum, label)
 }

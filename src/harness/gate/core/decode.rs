@@ -123,9 +123,7 @@ pub(in super::super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<Cow<'a, Record<Value<IoValue>>>> {
-    value
-        .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
 #[allow(clippy::owned_cow)]
@@ -133,29 +131,19 @@ pub(in super::super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
 ) -> Result<Cow<'a, Vec<Value<IoValue>>>> {
-    value
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))
+    crate::codec::required_sequence_field(value, field)
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 pub(in super::super) fn required_hash(value: &Value<IoValue>, field: &str) -> Result<String> {
     let hash = required_string(value, field)?;
-    validate_content_ref(&hash).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {hash}: {error}"))
-    })?;
+    crate::codec::require_content_ref_field(&hash, field)?;
     Ok(hash)
 }
 
 pub(in super::super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    crate::codec::required_u64_field(value, field)
 }

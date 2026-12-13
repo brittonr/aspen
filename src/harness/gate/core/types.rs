@@ -35,10 +35,6 @@ pub(in super::super) fn u64_value(value: u64) -> IoValue {
     crate::codec::u64_value(value)
 }
 
-pub(in super::super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
-}
-
 pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
     crate::codec::value_to_iovalue(value)
 }

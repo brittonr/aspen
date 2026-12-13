@@ -129,24 +129,15 @@ pub(super) fn validate_resource(resource: &Resource) -> Result<()> {
 }
 
 pub(super) fn validate_peer(peer: &str) -> Result<()> {
-    if peer.trim().is_empty() {
-        Err(MoltenError::invalid_harness("federation peer must not be empty"))
-    } else {
-        Ok(())
-    }
+    crate::codec::validate_non_blank(peer, "federation peer")
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    for reference in refs {
-        require_ref(reference, field)?;
-    }
-    Ok(())
+    crate::codec::validate_content_ref_fields(refs, field)
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
-    })
+    crate::codec::require_content_ref_field(reference, field)
 }
 
 pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
@@ -168,31 +159,11 @@ pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record("checks", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected federation checks"))?;
-    let values = record[0]
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("federation checks must be a sequence"))?;
-    values
-        .iter()
-        .map(|check| {
-            let check = value_to_iovalue(check);
-            let fields = check
-                .collect_simple_record("check", Some(2))
-                .ok_or_else(|| MoltenError::invalid_harness("expected federation check"))?;
-            Ok((required_string(&fields[0], "check name")?, required_string(&fields[1], "check status")?))
-        })
-        .collect()
+    crate::codec::parse_check_pairs(value, "checks", None, "federation")
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("federation evidence missing passing {name} check")))
-    }
+    crate::codec::require_passing_check(checks, name, "federation evidence")
 }
 
 pub(super) fn record_value(value: &Value<IoValue>, label: &str) -> Result<IoValue> {
@@ -212,18 +183,11 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
-    if actual != expected {
-        return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
-    }
-    Ok(())
+    crate::codec::require_expected_schema(value, expected, field)
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 pub(super) fn ensure_count_at_most(count: usize, maximum: usize, label: &str) -> Result<()> {
@@ -240,11 +204,5 @@ pub(super) fn push_bounded<T>(
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    let count = values
-        .item_count()
-        .checked_add(1)
-        .ok_or_else(|| MoltenError::invalid_harness(format!("{label} count overflow")))?;
-    ensure_count_at_most(count, maximum, label)?;
-    values.push_item(value);
-    Ok(())
+    crate::bounded::push(values, value, maximum, label)
 }

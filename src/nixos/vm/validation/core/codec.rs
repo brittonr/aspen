@@ -13,10 +13,7 @@ pub(in super::super) fn required_record_string(value: &Value<IoValue>, label: &s
 
 pub(in super::super) fn required_record_u64(value: &Value<IoValue>, label: &str, context: &str) -> Result<u64> {
     let record = simple_field_record(value, label, context)?;
-    record[0]
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {context}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {context}: {error}")))
+    crate::codec::required_u64_field(&record[0], context)
 }
 
 pub(in super::super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
@@ -33,9 +30,7 @@ pub(in super::super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, Record<Value<IoValue>>>> {
-    value
-        .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
 pub(in super::super) fn simple_field_record<'a>(
@@ -49,10 +44,7 @@ pub(in super::super) fn simple_field_record<'a>(
 }
 
 pub(in super::super) fn required_string(value: &Value<IoValue>, context: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {context}")))
+    crate::codec::required_string_field(value, context)
 }
 
 pub(in super::super) fn validate_ref_list(label: &str, refs: &[String]) -> Result<()> {
@@ -82,11 +74,7 @@ pub(in super::super) fn validate_strings(label: &str, values: &[String]) -> Resu
 }
 
 pub(in super::super) fn validate_text(label: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("VM {label} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::codec::validate_non_blank(value, &format!("VM {label}"))
 }
 
 pub(in super::super) fn validate_decision(decision: &str) -> Result<()> {

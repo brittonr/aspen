@@ -219,7 +219,7 @@ fn non_claims() -> IOValue {
 }
 
 fn optional(value: Option<&str>) -> IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_string_value(value)
 }
 
 fn refs<'a>(values: impl Iterator<Item = &'a str>) -> IOValue {

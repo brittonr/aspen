@@ -1,10 +1,7 @@
 use super::*;
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    for reference in refs {
-        require_ref(reference, field)?;
-    }
-    Ok(())
+    crate::codec::validate_content_ref_fields(refs, field)
 }
 
 pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()> {
@@ -15,9 +12,7 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
-    })
+    crate::codec::require_content_ref_field(reference, field)
 }
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
@@ -27,30 +22,23 @@ pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String
 }
 
 pub(super) fn checks_value(checks: &[&str]) -> IoValue {
-    record("checks", vec![sequence(
-        checks.iter().map(|check| record("check", vec![string(*check), string("pass")])).collect(),
-    )])
+    crate::codec::passing_checks_value(checks)
 }
 
 pub(super) fn checks_record(checks: Vec<(&str, &str)>) -> IoValue {
-    record("checks", vec![sequence(
-        checks
-            .into_iter()
-            .map(|(check, status)| record("check", vec![string(check), string(status)]))
-            .collect(),
-    )])
+    crate::codec::checks_value(&checks)
 }
 
 pub(super) fn refs_record(label: &'static str, refs: &[String]) -> IoValue {
-    record(label, vec![sequence(refs.iter().map(string).collect())])
+    record(label, vec![crate::codec::refs_sequence(refs)])
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_ref_value(value)
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_string_value(value)
 }
 
 pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
@@ -74,9 +62,7 @@ pub(super) fn parse_optional_string_value(value: &Value<IoValue>) -> Result<Opti
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = value_to_iovalue(value);
-    let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], label)
+    crate::codec::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -109,38 +95,15 @@ pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
-    let value = value_to_iovalue(value);
-    let checks = simple_record(&value, "checks", 1)?;
-    let items = required_sequence(&checks[0], "checks")?;
-    let mut parsed = Vec::with_capacity(items.len());
-    for item in items.iter() {
-        let item = value_to_iovalue(item);
-        let check = simple_record(&item, "check", 2)?;
-        let name = required_string(&check[0], "check name")?;
-        let status = required_string(&check[1], "check status")?;
-        if status != "pass" && status != "fail" {
-            return Err(MoltenError::invalid_harness(format!("typed storage check {name} has status {status}")));
-        }
-        parsed.push(name);
-    }
-    Ok(parsed)
+    crate::codec::parse_status_checks(value, &["pass", "fail"], None, "typed storage")
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, context)
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    let actual = required_string(value, context)?;
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
-    }
+    crate::codec::require_schema_field(value, expected, context)
 }
 
 pub(super) fn simple_record<'a>(
@@ -148,9 +111,7 @@ pub(super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, preserves::Record<Value<IoValue>>>> {
-    value
-        .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
 #[allow(clippy::owned_cow)]
@@ -158,23 +119,15 @@ pub(super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
 ) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
-    value
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected sequence for {field}")))
+    crate::codec::required_sequence_field(value, field)
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 pub(super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    crate::codec::required_u64_field(value, field)
 }
 
 pub(super) fn validate_handler_profile(profile: &str) -> Result<()> {

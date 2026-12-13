@@ -187,7 +187,7 @@ fn hash_bytes(domain: &'static str, bytes: &[u8]) -> String {
 }
 
 fn optional_text(value: Option<&str>) -> preserves::IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_string_value(value)
 }
 
 fn boolean(value: bool) -> preserves::IOValue {

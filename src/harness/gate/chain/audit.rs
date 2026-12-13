@@ -217,29 +217,11 @@ pub(in super::super) fn validate_harness_replay_verify_value(
 }
 
 pub(in super::super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
-    let value = value_to_iovalue(value);
-    let checks_record = simple_record(&value, "checks", 1)?;
-    let check_values = required_sequence(&checks_record[0], "gate checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = value_to_iovalue(check_value);
-        let check = simple_record(&check_value, "check", 2)?;
-        let name = required_string(&check[0], "gate check name")?;
-        let status = required_string(&check[1], "gate check status")?;
-        if status != "pass" {
-            return Err(MoltenError::invalid_harness(format!("gate check {name} status is {status}")));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "checks", "gate")
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("gate receipt missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "gate receipt")
 }
 
 pub(in super::super) fn require_all_checks(checks: &[String]) -> Result<()> {

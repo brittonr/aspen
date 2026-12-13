@@ -252,32 +252,12 @@ fn optional_executor_hash(
 pub(in super::super) fn parse_executor_preflight_checks(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::super::fields::required_sequence(&checks_record[0], "executor preflight checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::super::fields::required_string(&check[0], "executor preflight check name")?;
-        let status = super::super::fields::required_string(&check[1], "executor preflight check status")?;
-        if status != "pass" {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "executor preflight check {name} status is {status}"
-            )));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "checks", "executor preflight")
 }
 
 pub(in super::super) fn require_executor_preflight_check(
     checks: &[String],
     expected: &str,
 ) -> crate::failures::Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(crate::failures::Failure::invalid_harness(format!("executor preflight missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "executor preflight")
 }

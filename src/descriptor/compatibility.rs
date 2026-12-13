@@ -252,7 +252,7 @@ pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_ref_value(value)
 }
 
 fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
@@ -266,9 +266,7 @@ fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = value_to_iovalue(value);
-    let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], label)
+    crate::codec::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {

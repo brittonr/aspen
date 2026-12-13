@@ -114,20 +114,14 @@ pub(in super::super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
 ) -> crate::failures::Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {label}")))
+    crate::codec::required_string_field(value, label)
 }
 
 pub(in super::super) fn required_u64(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
 ) -> crate::failures::Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|error| crate::failures::Failure::invalid_harness(format!("u64 out of range for {label}: {error}")))
+    crate::codec::required_u64_field(value, label)
 }
 
 pub(in super::super) fn required_bool(

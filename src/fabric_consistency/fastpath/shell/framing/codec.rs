@@ -38,10 +38,7 @@ pub(in super::super) fn fields(value: &Value, label: &str, arity: usize) -> crat
 }
 
 pub(in super::super) fn string_of(value: &Value, what: &str) -> crate::failures::Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for fast-path {what}")))
+    crate::codec::required_string_field(value, &format!("fast-path {what}"))
 }
 
 pub(in super::super) fn count_of(value: &Value, what: &str) -> crate::failures::Result<u64> {

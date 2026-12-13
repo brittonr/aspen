@@ -43,20 +43,15 @@ pub(in super::super) fn redaction_gate_value(
 }
 
 fn redaction_gate_checks_value() -> preserves::IOValue {
-    crate::codec::record("checks", vec![crate::codec::sequence(
-        [
-            "redaction-policy",
-            "canonical-report-scan",
-            "no-secret-markers",
-            "no-confidential-markers",
-            "no-credential-markers",
-            "no-private-markers",
-            "no-unvalidated-encrypted-refs",
-        ]
-        .iter()
-        .map(|name| crate::codec::record("check", vec![crate::codec::string(*name), crate::codec::string("pass")]))
-        .collect(),
-    )])
+    crate::codec::passing_checks_value(&[
+        "redaction-policy",
+        "canonical-report-scan",
+        "no-secret-markers",
+        "no-confidential-markers",
+        "no-credential-markers",
+        "no-private-markers",
+        "no-unvalidated-encrypted-refs",
+    ])
 }
 
 pub(in super::super) fn validate_redaction_evidence(
@@ -173,31 +168,11 @@ fn parse_redaction_gate(
 pub(in super::super) fn parse_redaction_gate_checks(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::super::fields::required_sequence(&checks_record[0], "redaction gate checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::super::fields::required_string(&check[0], "redaction gate check name")?;
-        let status = super::super::fields::required_string(&check[1], "redaction gate check status")?;
-        if status != "pass" {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "redaction gate check {name} status is {status}"
-            )));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "checks", "redaction gate")
 }
 
 pub(in super::super) fn require_redaction_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(crate::failures::Failure::invalid_harness(format!("redaction gate missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "redaction gate")
 }
 
 pub(in super::super) fn is_sensitive_record_label(label: &str) -> bool {

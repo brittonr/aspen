@@ -137,7 +137,7 @@ fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
 }
 
 fn optional_string(value: Option<&str>) -> preserves::IOValue {
-    value.map_or_else(|| record("none", Vec::new()), |present| record("some", vec![string(present)]))
+    crate::codec::optional_string_value(value)
 }
 
 fn strings(values: &[String]) -> preserves::IOValue {

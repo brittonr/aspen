@@ -1,10 +1,7 @@
 //! Preserves record field readers.
 
 pub(in super::super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![crate::codec::string(value)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_string_value(value)
 }
 
 pub(in super::super) fn optional_value(value: Option<&preserves::IOValue>) -> preserves::IOValue {

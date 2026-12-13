@@ -151,10 +151,7 @@ fn refs_sequence(refs: &[String]) -> preserves::IOValue {
 }
 
 fn optional_ref_value(reference: Option<&str>) -> preserves::IOValue {
-    match reference {
-        Some(reference) => crate::codec::record("some", vec![crate::codec::string(reference)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_ref_value(reference)
 }
 
 pub(in super::super) fn checks_value_for_names(names: &[&str]) -> preserves::IOValue {

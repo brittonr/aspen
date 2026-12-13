@@ -1,5 +1,3 @@
-use preserves::ValueImpl;
-
 pub(in super::super) fn parse_failure_repro_bundle(
     bundle_value: &preserves::IOValue,
     bundle: &preserves::Record<preserves::Value<preserves::IOValue>>,
@@ -109,31 +107,11 @@ pub(in super::super) fn parse_repro_seal(
 pub(in super::super) fn parse_seal_checks(
     value: &preserves::Value<preserves::IOValue>,
 ) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::super::fields::simple_record(&value, "seal-checks", 1)?;
-    let check_values = super::super::fields::required_sequence(&checks_record[0], "repro seal checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::super::fields::required_string(&check[0], "repro seal check name")?;
-        let status = super::super::fields::required_string(&check[1], "repro seal check status")?;
-        if status != "pass" {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "repro seal check {name} status is {status}"
-            )));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "seal-checks", "repro seal")
 }
 
 pub(in super::super) fn require_seal_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(crate::failures::Failure::invalid_harness(format!("repro seal missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "repro seal")
 }
 
 pub(in super::super) struct ReproReportMatchInput<'a> {
@@ -213,24 +191,19 @@ pub(in super::super) fn repro_seal_value(
 }
 
 pub(in super::super) fn sealed_repro_checks_value() -> preserves::IOValue {
-    crate::codec::record("seal-checks", vec![crate::codec::sequence(
-        [
-            "sealed-report",
-            "embedded-gate-receipt",
-            "report-ref-binding",
-            "suite-ref-binding",
-            "actor-registry-binding",
-            "effect-log-binding",
-            "policy-gate-ref-binding",
-            "capability-gate-ref-binding",
-            "budget-gate-ref-binding",
-            "redaction-preflight",
-            "redaction-gate-ref-binding",
-            "no-sensitive-markers",
-            "replay-metadata-binding",
-        ]
-        .iter()
-        .map(|name| crate::codec::record("check", vec![crate::codec::string(*name), crate::codec::string("pass")]))
-        .collect(),
-    )])
+    crate::codec::checks_value_with_label("seal-checks", &[
+        "sealed-report",
+        "embedded-gate-receipt",
+        "report-ref-binding",
+        "suite-ref-binding",
+        "actor-registry-binding",
+        "effect-log-binding",
+        "policy-gate-ref-binding",
+        "capability-gate-ref-binding",
+        "budget-gate-ref-binding",
+        "redaction-preflight",
+        "redaction-gate-ref-binding",
+        "no-sensitive-markers",
+        "replay-metadata-binding",
+    ])
 }

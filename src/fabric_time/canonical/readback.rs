@@ -208,17 +208,11 @@ pub(super) fn strings_value<'a>(values: impl Iterator<Item = &'a str>) -> preser
 }
 
 pub(super) fn optional_u64(value: Option<u64>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![crate::codec::u64_value(value)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_u64_value(value)
 }
 
 pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![crate::codec::string(value)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_string_value(value)
 }
 
 pub(super) fn timer_action(action: super::TimerAction) -> &'static str {

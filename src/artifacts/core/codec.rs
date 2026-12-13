@@ -52,7 +52,7 @@ pub(in super::super) fn optional_ref_value(value: Option<&str>) -> IoValue {
 }
 
 pub(in super::super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_string_value(value)
 }
 
 pub(in super::super) fn parse_optional_ref_value(value: &RailValue) -> Result<Option<String>> {
@@ -70,9 +70,7 @@ pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result
 }
 
 pub(in super::super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
-    let value = value_to_iovalue(value);
-    let record = simple_record(&value, label, 1)?;
-    required_string(&record[0], label)
+    crate::codec::record_string_field(value, label, label)
 }
 
 pub(in super::super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
@@ -123,7 +121,7 @@ pub(in super::super) fn parse_ref_sequence_value(value: &RailValue, label: &str)
 }
 
 pub(in super::super) fn checks_value(names: &[&str]) -> IoValue {
-    checks_value_from_pairs(&names.iter().map(|name| (*name, "pass")).collect::<Vec<_>>())
+    crate::codec::passing_checks_value(names)
 }
 
 pub(in super::super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
@@ -150,20 +148,11 @@ pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("{context} missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, context)
 }
 
 pub(in super::super) fn require_schema(value: &RailValue, expected: &str, context: &str) -> Result<()> {
-    let actual = required_string(value, context)?;
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("unsupported {context} schema {actual}; expected {expected}")))
-    }
+    crate::codec::require_schema_field(value, expected, context)
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -171,7 +160,7 @@ pub(in super::super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, preserves::Record<RailValue>>> {
-    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "artifact record arity")?)
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
 #[allow(clippy::owned_cow)]
@@ -191,10 +180,7 @@ pub(in super::super) fn required_ref(value: &RailValue, field: &str) -> Result<S
 }
 
 pub(in super::super) fn required_u64(value: &RailValue, field: &str) -> Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    crate::codec::required_u64_field(value, field)
 }
 
 pub(in super::super) fn validate_name_view_input(input: &ArtifactNameViewInput) -> Result<()> {

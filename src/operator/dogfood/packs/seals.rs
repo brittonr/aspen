@@ -174,11 +174,7 @@ pub(in super::super) fn validate_replay_status(value: &str) -> Result<()> {
 }
 
 pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} must not be empty")))
-    } else {
-        Ok(())
-    }
+    crate::codec::validate_non_blank(value, field)
 }
 
 pub(in super::super) fn validate_ref(value: &str, field: &str) -> Result<()> {

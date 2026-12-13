@@ -179,24 +179,15 @@ pub(in super::super) fn admission_request_value(
 }
 
 pub(in super::super) fn optional_string_value(value: Option<&str>) -> preserves::IOValue {
-    value.map_or_else(
-        || crate::codec::record("none", Vec::new()),
-        |value| crate::codec::record("some", vec![crate::codec::string(value)]),
-    )
+    crate::codec::optional_string_value(value)
 }
 
 fn optional_runtime_value(value: Option<&crate::testbed::nucleus::RuntimeValue>) -> Result<preserves::IOValue> {
-    Ok(match value {
-        None => crate::codec::record("none", Vec::new()),
-        Some(value) => crate::codec::record("some", vec![embedded(value)?]),
-    })
+    Ok(crate::codec::optional_value(value.map(embedded).transpose()?))
 }
 
 fn optional_u64_value(value: Option<u64>) -> preserves::IOValue {
-    value.map_or_else(
-        || crate::codec::record("none", Vec::new()),
-        |value| crate::codec::record("some", vec![crate::codec::u64_value(value)]),
-    )
+    crate::codec::optional_u64_value(value)
 }
 
 pub fn snapshot_value(snapshot: &crate::testbed::nucleus::RuntimeSnapshot) -> Result<preserves::IOValue> {

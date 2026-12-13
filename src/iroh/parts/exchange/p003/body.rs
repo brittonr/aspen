@@ -21,7 +21,7 @@ pub(super) fn chain_scope_value(chain: &crate::lineage::ChainScope) -> IoValue {
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_ref_value(value)
 }
 
 pub(super) fn parse_optional_ref_field(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
@@ -73,11 +73,7 @@ pub(super) fn parse_check_names(value: &Value<IoValue>) -> Result<Vec<String>> {
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str) -> Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("chain bundle missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "chain bundle")
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -88,18 +84,11 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
-    if actual != expected {
-        return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
-    }
-    Ok(())
+    crate::codec::require_expected_schema(value, expected, field)
 }
 
 pub(super) fn push_bounded<T>(

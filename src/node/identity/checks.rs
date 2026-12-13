@@ -1,18 +1,11 @@
 use super::*;
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, field: &str) -> Result<()> {
-    let actual = required_string(value, field)?;
-    if actual != expected {
-        return Err(MoltenError::invalid_harness(format!("expected {field} {expected}, got {actual}")));
-    }
-    Ok(())
+    crate::codec::require_expected_schema(value, expected, field)
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 #[cfg(test)]

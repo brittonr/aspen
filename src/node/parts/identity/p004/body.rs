@@ -98,24 +98,19 @@ pub(super) fn secret_file_permission_status(
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_ref_value(value)
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    value.map_or_else(|| record("none", Vec::new()), |value| record("some", vec![string(value)]))
+    crate::codec::optional_string_value(value)
 }
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    for reference in refs {
-        require_ref(reference, field)?;
-    }
-    Ok(())
+    crate::codec::validate_content_ref_fields(refs, field)
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference).map_err(|error| {
-        MoltenError::invalid_harness(format!("expected canonical content ref for {field}, got {reference}: {error}"))
-    })
+    crate::codec::require_content_ref_field(reference, field)
 }
 
 pub(super) fn validate_endpoint_id(endpoint_id: &str, field: &str) -> Result<()> {
@@ -144,31 +139,11 @@ pub(super) fn parse_ref_sequence(value: &Value<IoValue>, label: &str) -> Result<
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    let value = value_to_iovalue(value);
-    let record = value
-        .collect_simple_record("checks", Some(1))
-        .ok_or_else(|| MoltenError::invalid_harness("expected node identity checks"))?;
-    let values = record[0]
-        .collect_sequence()
-        .ok_or_else(|| MoltenError::invalid_harness("node identity checks must be a sequence"))?;
-    values
-        .iter()
-        .map(|check| {
-            let check = value_to_iovalue(check);
-            let fields = check
-                .collect_simple_record("check", Some(2))
-                .ok_or_else(|| MoltenError::invalid_harness("expected node identity check"))?;
-            Ok((required_string(&fields[0], "check name")?, required_string(&fields[1], "check status")?))
-        })
-        .collect()
+    crate::codec::parse_check_pairs(value, "checks", None, "node identity")
 }
 
 pub(super) fn require_check(checks: &[(String, String)], name: &str) -> Result<()> {
-    if checks.iter().any(|(check, status)| check == name && status == "pass") {
-        Ok(())
-    } else {
-        Err(MoltenError::invalid_harness(format!("node identity evidence missing passing {name} check")))
-    }
+    crate::codec::require_passing_check(checks, name, "node identity evidence")
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {

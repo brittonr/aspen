@@ -139,17 +139,11 @@ pub(super) fn strings_value<'a>(values: impl IntoIterator<Item = &'a str>) -> pr
 }
 
 pub(super) fn optional_string(value: Option<&str>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![crate::codec::string(value)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_string_value(value)
 }
 
 pub(super) fn optional_u64(value: Option<u64>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![crate::codec::u64_value(value)]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_u64_value(value)
 }
 
 pub(super) fn record_string_field(
@@ -163,10 +157,7 @@ pub(super) fn record_u64_field(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
 ) -> crate::failures::Result<u64> {
-    named_field_value(value, label)?
-        .as_u64()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for {label}")))?
-        .map_err(|error| crate::failures::Failure::invalid_harness(format!("u64 out of range for {label}: {error}")))
+    crate::codec::required_u64_field(&named_field_value(value, label)?, label)
 }
 
 pub(super) fn record_string_sequence_field(
@@ -194,8 +185,5 @@ pub(super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     label: &str,
 ) -> crate::failures::Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {label}")))
+    crate::codec::required_string_field(value, label)
 }

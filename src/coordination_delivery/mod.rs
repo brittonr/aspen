@@ -10,7 +10,7 @@ mod ports;
 mod records;
 mod service;
 mod simulation;
-mod store;
+pub(crate) mod store;
 
 pub use host::*;
 pub use ports::*;

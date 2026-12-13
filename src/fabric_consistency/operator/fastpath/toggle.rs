@@ -208,10 +208,7 @@ fn preflight(
 }
 
 fn optional(value: Option<preserves::IOValue>) -> preserves::IOValue {
-    match value {
-        Some(value) => crate::codec::record("some", vec![value]),
-        None => crate::codec::record("none", Vec::new()),
-    }
+    crate::codec::optional_value(value)
 }
 
 pub(super) fn preflight_ref(

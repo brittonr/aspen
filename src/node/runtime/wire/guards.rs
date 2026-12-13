@@ -32,10 +32,7 @@ pub(in super::super) fn validate_ref(value_ref: &str, field: &str) -> Result<()>
 }
 
 pub(in super::super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    for value_ref in refs {
-        validate_ref(value_ref, field)?;
-    }
-    Ok(())
+    refs.iter().try_for_each(|value_ref| validate_ref(value_ref, field))
 }
 
 pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, field: &str) -> Result<()> {
@@ -52,11 +49,7 @@ pub(in super::super) fn push_bounded<T>(
 }
 
 pub(in super::super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    if value.is_empty() {
-        Err(MoltenError::invalid_harness(format!("{field} cannot be empty")))
-    } else {
-        Ok(())
-    }
+    crate::codec::validate_non_empty(value, field)
 }
 
 pub(in super::super) fn status(ok: bool) -> &'static str {

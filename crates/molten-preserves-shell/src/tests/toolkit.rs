@@ -182,3 +182,71 @@ fn hegel_optional_content_refs_reject_bare_and_uppercase_digests(tc: hegel::Test
         assert!(super::optional_content_ref_string(&wrapped, "optional ref").is_err());
     }
 }
+
+#[test]
+fn field_schema_and_check_helpers_preserve_contract_messages() {
+    let schema = preserves::Value::from(super::string("molten.demo.v1"));
+    super::require_schema_field(&schema, "molten.demo.v1", "demo").expect("matching schema");
+    let unsupported = super::require_schema_field(&schema, "molten.other.v1", "demo").expect_err("wrong schema");
+    assert!(unsupported.to_string().contains("unsupported demo schema molten.demo.v1; expected molten.other.v1"));
+
+    super::require_expected_schema(&schema, "molten.demo.v1", "demo schema").expect("expected schema");
+    let expected = super::require_expected_schema(&schema, "molten.other.v1", "demo schema").expect_err("mismatch");
+    assert!(expected.to_string().contains("expected demo schema molten.other.v1, got molten.demo.v1"));
+
+    assert_eq!(super::required_u64_field(&preserves::Value::from(super::u64_value(7)), "count").expect("u64"), 7);
+    assert!(
+        super::required_u64_field(&schema, "count")
+            .expect_err("not u64")
+            .to_string()
+            .contains("expected u64")
+    );
+
+    super::validate_non_empty("x", "field").expect("non-empty");
+    assert!(
+        super::validate_non_empty("", "field")
+            .expect_err("empty")
+            .to_string()
+            .contains("field cannot be empty")
+    );
+    super::validate_non_blank("x", "field").expect("non-blank");
+    assert!(
+        super::validate_non_blank("  ", "field")
+            .expect_err("blank")
+            .to_string()
+            .contains("field must not be empty")
+    );
+
+    assert_eq!(super::optional_string_value(None), super::record("none", Vec::new()));
+    assert_eq!(super::optional_string_value(Some("hi")), super::record("some", vec![super::string("hi")]));
+    assert_eq!(super::optional_u64_value(Some(3)), super::record("some", vec![super::u64_value(3)]));
+
+    let pass_checks = preserves::Value::from(super::passing_checks_value(&["a", "b"]));
+    let parsed_pass = super::parse_pass_checks(&pass_checks, "checks", "gate").expect("pass checks");
+    assert_eq!(parsed_pass, vec!["a".to_string(), "b".to_string()]);
+    super::require_check_name(&parsed_pass, "a", "gate").expect("present");
+    assert!(
+        super::require_check_name(&parsed_pass, "c", "gate")
+            .expect_err("missing")
+            .to_string()
+            .contains("gate missing c check")
+    );
+
+    let mixed = preserves::Value::from(super::checks_value(&[("a", "pass"), ("b", "fail")]));
+    assert!(
+        super::parse_pass_checks(&mixed, "checks", "gate")
+            .expect_err("fail status")
+            .to_string()
+            .contains("gate check b status is fail")
+    );
+    let status_names = super::parse_status_checks(&mixed, &["pass", "fail"], Some(4), "demo").expect("status checks");
+    assert_eq!(status_names, vec!["a".to_string(), "b".to_string()]);
+    let pairs = super::parse_check_pairs(&mixed, "checks", None, "demo").expect("pairs");
+    super::require_passing_check(&pairs, "a", "demo").expect("passing");
+    assert!(
+        super::require_passing_check(&pairs, "b", "demo")
+            .expect_err("not passing")
+            .to_string()
+            .contains("demo missing passing b check")
+    );
+}

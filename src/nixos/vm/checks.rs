@@ -100,17 +100,11 @@ pub(super) fn ref_values(refs: &[String]) -> Result<Vec<IoValue>> {
 }
 
 pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
-    match reference {
-        Some(value) => record("some", vec![string(value)]),
-        None => record("none", Vec::new()),
-    }
+    crate::codec::optional_ref_value(reference)
 }
 
 pub(super) fn optional_text_value(value: Option<&str>) -> IoValue {
-    match value {
-        Some(value) => record("some", vec![string(value)]),
-        None => record("none", Vec::new()),
-    }
+    crate::codec::optional_string_value(value)
 }
 
 pub(super) fn check_value(name: &'static str, status: &'static str) -> IoValue {

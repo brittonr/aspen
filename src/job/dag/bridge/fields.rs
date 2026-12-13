@@ -34,26 +34,18 @@ pub(in super::super) fn required_sequence<'a>(
     value: &'a super::super::Value<super::super::IoValue>,
     field: &str,
 ) -> super::super::Result<Cow<'a, Vec<super::super::Value<super::super::IoValue>>>> {
-    value
-        .collect_sequence()
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("expected sequence for {field}")))
+    crate::codec::required_sequence_field(value, field)
 }
 
 pub(in super::super) fn required_string(
     value: &super::super::Value<super::super::IoValue>,
     field: &str,
 ) -> super::super::Result<String> {
-    value
-        .as_string()
-        .map(Cow::into_owned)
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 pub(in super::super) fn required_u64_value(value: &super::super::IoValue, field: &str) -> super::super::Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| super::super::MoltenError::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| super::super::MoltenError::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    crate::codec::required_u64_field(value, field)
 }
 
 pub(in super::super) fn ensure_count_at_most(actual: usize, maximum: usize, label: &str) -> super::super::Result<()> {

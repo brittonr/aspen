@@ -110,9 +110,7 @@ pub(in super::super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> crate::failures::Result<std::borrow::Cow<'a, preserves::Record<preserves::Value<preserves::IOValue>>>> {
-    value
-        .collect_simple_record(label, Some(arity))
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected <{label} ...> with arity {arity}")))
+    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
 }
 
 pub(in super::super) fn value_has_record_label(value: &preserves::Value<preserves::IOValue>, label: &str) -> bool {
@@ -124,19 +122,14 @@ pub(in super::super) fn required_sequence<'a>(
     value: &'a preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<std::borrow::Cow<'a, Vec<preserves::Value<preserves::IOValue>>>> {
-    value
-        .collect_sequence()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected sequence for {field}")))
+    crate::codec::required_sequence_field(value, field)
 }
 
 pub(in super::super) fn required_string(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<String> {
-    value
-        .as_string()
-        .map(|value| value.into_owned())
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected string for {field}")))
+    crate::codec::required_string_field(value, field)
 }
 
 fn required_bool(value: &preserves::Value<preserves::IOValue>, field: &str) -> crate::failures::Result<bool> {
@@ -224,11 +217,7 @@ pub(in super::super) fn required_hash(
     field: &str,
 ) -> crate::failures::Result<String> {
     let hash = required_string(value, field)?;
-    crate::codec::validate_content_ref(&hash).map_err(|error| {
-        crate::failures::Failure::invalid_harness(format!(
-            "expected canonical content ref for {field}, got {hash}: {error}"
-        ))
-    })?;
+    crate::codec::require_content_ref_field(&hash, field)?;
     Ok(hash)
 }
 
@@ -243,8 +232,5 @@ pub(in super::super) fn required_u64(
     value: &preserves::Value<preserves::IOValue>,
     field: &str,
 ) -> crate::failures::Result<u64> {
-    value
-        .as_u64()
-        .ok_or_else(|| crate::failures::Failure::invalid_harness(format!("expected u64 for {field}")))?
-        .map_err(|error| crate::failures::Failure::invalid_harness(format!("u64 out of range for {field}: {error}")))
+    crate::codec::required_u64_field(value, field)
 }

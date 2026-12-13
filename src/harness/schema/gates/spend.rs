@@ -1,5 +1,3 @@
-use preserves::ValueImpl;
-
 pub fn validate_budget_fixture_evidence(suite: &super::super::model::Suite) -> crate::failures::Result<()> {
     if suite.budget_explicit {
         Ok(())
@@ -133,49 +131,24 @@ pub(in super::super) fn nickel_budget_source(budget: &super::super::model::Budge
 }
 
 fn budget_gate_checks_value() -> preserves::IOValue {
-    crate::codec::record("checks", vec![crate::codec::sequence(
-        [
-            "budget-schema",
-            "canonical-budget-snapshot",
-            "explicit-budget-fixture",
-            "no-default-resource-policy",
-            "resource-policy-preflight",
-            "nickel-resource-policy",
-            "nickel-resource-export",
-            "basalt-resource-preflight",
-            "basalt-resource-receipt",
-            "budget-usage-binding",
-        ]
-        .iter()
-        .map(|name| crate::codec::record("check", vec![crate::codec::string(*name), crate::codec::string("pass")]))
-        .collect(),
-    )])
+    crate::codec::passing_checks_value(&[
+        "budget-schema",
+        "canonical-budget-snapshot",
+        "explicit-budget-fixture",
+        "no-default-resource-policy",
+        "resource-policy-preflight",
+        "nickel-resource-policy",
+        "nickel-resource-export",
+        "basalt-resource-preflight",
+        "basalt-resource-receipt",
+        "budget-usage-binding",
+    ])
 }
 
 fn parse_budget_gate_checks(value: &preserves::Value<preserves::IOValue>) -> crate::failures::Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
-    let checks_record = super::super::fields::simple_record(&value, "checks", 1)?;
-    let check_values = super::super::fields::required_sequence(&checks_record[0], "budget gate checks")?;
-    let mut checks = Vec::with_capacity(check_values.len());
-    for check_value in check_values.iter() {
-        let check_value = crate::codec::value_to_iovalue(&check_value);
-        let check = super::super::fields::simple_record(&check_value, "check", 2)?;
-        let name = super::super::fields::required_string(&check[0], "budget gate check name")?;
-        let status = super::super::fields::required_string(&check[1], "budget gate check status")?;
-        if status != "pass" {
-            return Err(crate::failures::Failure::invalid_harness(format!(
-                "budget gate check {name} status is {status}"
-            )));
-        }
-        checks.push(name);
-    }
-    Ok(checks)
+    crate::codec::parse_pass_checks(value, "checks", "budget gate")
 }
 
 fn require_budget_gate_check(checks: &[String], expected: &str) -> crate::failures::Result<()> {
-    if checks.iter().any(|check| check == expected) {
-        Ok(())
-    } else {
-        Err(crate::failures::Failure::invalid_harness(format!("budget gate missing {expected} check")))
-    }
+    crate::codec::require_check_name(checks, expected, "budget gate")
 }
