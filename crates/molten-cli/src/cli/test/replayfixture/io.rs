@@ -1,33 +1,18 @@
 pub(super) fn read_preserves_file(path: &std::path::Path) -> molten::failures::Result<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::parse_text(&text)
+    crate::cli::shared::io::read_preserves_file(path)
 }
 
 pub(super) fn write_optional_preserves(
     out: Option<&std::path::PathBuf>,
     value: &preserves::IOValue,
 ) -> molten::failures::Result<bool> {
-    let text = molten::codec::to_text(value)?;
-    if let Some(path) = out {
-        write_file(path, &text)?;
-        Ok(true)
-    } else {
-        println!("{text}");
-        Ok(false)
-    }
+    crate::cli::shared::io::write_optional_preserves(out, value)
 }
 
 pub(super) fn write_file(path: &std::path::Path, contents: &str) -> molten::failures::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-    }
-    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
+    crate::cli::shared::io::write_file(path, contents)
 }
 
 pub(super) fn print_or_log_summary(is_written_to_file: bool, summary: &str) {
-    if is_written_to_file {
-        println!("{summary}");
-    } else {
-        eprintln!("{summary}");
-    }
+    crate::cli::shared::io::print_or_log_summary(is_written_to_file, summary);
 }

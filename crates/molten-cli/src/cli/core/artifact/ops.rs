@@ -12,7 +12,7 @@ pub(super) fn install(command: super::Command) -> molten::failures::Result<()> {
     else {
         return dispatch_mismatch("install");
     };
-    let payload = super::io::read_preserves_file(&payload)?;
+    let payload = crate::cli::shared::io::read_preserves_file(&payload)?;
     let schemas = if schema_refs.is_empty() {
         vec![super::io::local_ref("schema", &kind)?]
     } else {
@@ -30,9 +30,9 @@ pub(super) fn install(command: super::Command) -> molten::failures::Result<()> {
         capability_refs: vec![super::io::local_ref("capability", &kind)?],
     })?;
     if let Some(path) = artifact_out.as_ref() {
-        super::io::write_file(path, &molten::codec::to_text(&install.artifact.value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&install.artifact.value)?)?;
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &install.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &install.receipt_value)?;
     println!(
         "artifact install {} artifact={} kind={} registry={}",
         install.decision,
@@ -92,7 +92,7 @@ pub(super) fn name_set(command: super::Command) -> molten::failures::Result<()> 
         evidence_refs: &evidence_refs,
     })?;
     let receipt = molten::objects::read_receipt(&registry, &pointer.receipt_ref)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &receipt.value)?;
     println!(
         "artifact name-set ok kind={} name={} artifact={} pointer={}",
         pointer.pointer_kind, pointer.name, pointer.artifact_ref, pointer.pointer_ref
@@ -131,7 +131,7 @@ pub(super) fn closure(command: super::Command) -> molten::failures::Result<()> {
         return dispatch_mismatch("closure");
     };
     let closure = molten::objects::dependency_closure(&registry, &[artifact_ref])?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &closure.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &closure.receipt_value)?;
     for reference in &closure.closure_refs {
         println!("{reference}");
     }
@@ -152,7 +152,7 @@ pub(super) fn impact(command: super::Command) -> molten::failures::Result<()> {
         return dispatch_mismatch("impact");
     };
     let impact = molten::objects::impact(&registry, &[artifact_ref])?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &impact.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &impact.receipt_value)?;
     for reference in &impact.impacted_refs {
         println!("{reference}");
     }
@@ -165,7 +165,7 @@ pub(super) fn index_rebuild(command: super::Command) -> molten::failures::Result
         return dispatch_mismatch("index-rebuild");
     };
     let rebuild = molten::objects::rebuild_index(&registry)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &rebuild.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "artifact receipt", &rebuild.receipt_value)?;
     println!(
         "artifact index-rebuild ok artifacts={} names={} registry={}",
         rebuild.artifacts,

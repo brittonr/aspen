@@ -12,7 +12,7 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
         resource_refs,
         evidence_refs,
     } = input;
-    let request_value = super::super::core::read_preserves_file(&request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
     let envelope = molten::daemon_core::control_ingress_envelope(&molten::daemon_core::ControlIngressEnvelopeInput {
         request_value: &request_value,
         from_peer: &from_peer,
@@ -25,7 +25,7 @@ pub(crate) fn build(input: super::super::command::control::IngressBuild) -> molt
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::super::core::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
     println!(
         "node control ingress envelope={} request={} written to {}",
         envelope.envelope_ref,
@@ -49,7 +49,7 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
         resource_refs,
         evidence_refs,
     } = input;
-    let request_value = super::super::core::read_preserves_file(&request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
     let envelope =
         molten::daemon_core::control_live_ingress_envelope(&molten::daemon_core::ControlIngressEnvelopeInput {
             request_value: &request_value,
@@ -63,7 +63,7 @@ pub(crate) fn live_build(input: super::super::command::control::IngressLiveBuild
             resource_refs: &resource_refs,
             evidence_refs: &evidence_refs,
         })?;
-    super::super::core::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
     println!(
         "node control live ingress envelope={} request={} written to {}",
         envelope.envelope_ref,
@@ -91,7 +91,7 @@ pub(crate) fn live_loopback(
         publish_receipt_out,
         receive_receipt_out,
     } = input;
-    let request_value = super::super::core::read_preserves_file(&request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -112,9 +112,9 @@ pub(crate) fn live_loopback(
         },
     ))?;
     if let Some(path) = publish_receipt_out.as_ref() {
-        super::super::core::write_file(path, &molten::codec::to_text(&loopback.publish_receipt_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&loopback.publish_receipt_value)?)?;
     }
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receive_receipt_out.as_ref(),
         "node control live transport receipt",
         &loopback.receive_receipt_value,
@@ -144,8 +144,8 @@ struct LiveSendValues {
 
 impl LiveSendValues {
     fn read(input: &super::super::command::control::IngressLiveSend) -> molten::failures::Result<Self> {
-        let request_value = super::super::core::read_preserves_file(&input.request)?;
-        let ticket_value = super::super::core::read_preserves_file(&input.ticket)?;
+        let request_value = crate::cli::shared::io::read_preserves_file(&input.request)?;
+        let ticket_value = crate::cli::shared::io::read_preserves_file(&input.ticket)?;
         Ok(Self {
             request_value,
             ticket_value,
@@ -223,11 +223,11 @@ fn write_live_send_outputs(
         std::fs::create_dir_all(dir).map_err(molten::failures::Failure::from)?;
         for (reference, value) in sent.retry_receipt_refs.iter().zip(sent.retry_receipt_values.iter()) {
             let path = dir.join(format!("{}.preserves", reference.replace(':', "-")));
-            super::super::core::write_file(&path, &molten::codec::to_text(value)?)?;
+            crate::cli::shared::io::write_file(&path, &molten::codec::to_text(value)?)?;
         }
     }
     write_optional_receipt(input.duplicate_receipt_out.as_ref(), sent.duplicate_receipt_value.as_ref())?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "node control live send receipt",
         &sent.send_receipt_value,
@@ -251,7 +251,7 @@ fn write_optional_receipt(
     value: Option<&preserves::IOValue>,
 ) -> molten::failures::Result<()> {
     if let (Some(path), Some(value)) = (path, value) {
-        super::super::core::write_file(path, &molten::codec::to_text(value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }
@@ -262,12 +262,12 @@ pub(crate) fn publish(input: super::super::command::control::IngressPublish) -> 
         envelope,
         receipt_out,
     } = input;
-    let envelope_value = super::super::core::read_preserves_file(&envelope)?;
+    let envelope_value = crate::cli::shared::io::read_preserves_file(&envelope)?;
     let published = molten::daemon_core::publish_control_ingress(&molten::daemon_core::ControlIngressPublishInput {
         state_root: &state_root,
         envelope_value: &envelope_value,
     })?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control ingress receipt",
         &published.receipt_value,

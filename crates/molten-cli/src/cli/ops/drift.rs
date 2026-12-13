@@ -113,8 +113,8 @@ struct CompareSummaryInput {
 }
 
 fn run_compare(workflow: String, left: FilePath, right: FilePath, out: Option<FilePath>) -> Outcome<()> {
-    let left_value = read_preserves_file(&left)?;
-    let right_value = read_preserves_file(&right)?;
+    let left_value = crate::cli::shared::io::read_preserves_file(&left)?;
+    let right_value = crate::cli::shared::io::read_preserves_file(&right)?;
     let comparison = molten::drift_core::compare(&molten::drift_core::ComparisonInput {
         left: molten::drift_core::artifact_summary(&workflow, &left_value)?,
         right: molten::drift_core::artifact_summary(&workflow, &right_value)?,
@@ -149,7 +149,7 @@ fn run_rerun(input: RerunInput) -> Outcome<()> {
 }
 
 fn finish_comparison(comparison: molten::drift_core::Comparison, out: Option<FilePath>) -> Outcome<()> {
-    write_optional_preserves(out.as_ref(), &comparison.value)?;
+    let _ = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &comparison.value)?;
     println!(
         "deterministic-drift ref={} decision={} diagnostics={}",
         comparison.receipt_ref,
@@ -240,22 +240,4 @@ fn split_pair(pair: &str, label: &str) -> Outcome<(String, String)> {
         return Err(molten::failures::Failure::invalid_harness(format!("{label} path and value must not be empty")));
     }
     Ok((key.to_string(), value.to_string()))
-}
-
-fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::parse_text(&text)
-}
-
-fn write_optional_preserves(path: Option<&FilePath>, value: &preserves::IOValue) -> Outcome<()> {
-    let text = molten::codec::to_text(value)?;
-    if let Some(path) = path {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-        }
-        std::fs::write(path, text).map_err(molten::failures::Failure::from)?;
-    } else {
-        println!("{text}");
-    }
-    Ok(())
 }

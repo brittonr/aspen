@@ -61,7 +61,7 @@ fn plan_name_move(command: Command) -> Outcome<()> {
     }
     let source_gate_receipt_values = source_gate_receipts
         .iter()
-        .map(|path| super::io::read_preserves_file(path))
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .collect::<Outcome<Vec<_>>>()?;
     let plan = molten::migrations::name_move_plan_value_with_registry(
         registry.as_deref(),
@@ -79,16 +79,16 @@ fn plan_name_move(command: Command) -> Outcome<()> {
         },
     )?;
     let plan_ref = molten::codec::canonical_hash(&plan)?;
-    super::io::write_file(&out, &molten::codec::to_text(&plan)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&plan)?)?;
     println!("upgrade plan-name-move ok plan={} out={}", plan_ref, out.display());
     Ok(())
 }
 
 fn create(plan: FilePath, store: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
-    let plan_value = super::io::read_preserves_file(&plan)?;
+    let plan_value = crate::cli::shared::io::read_preserves_file(&plan)?;
     let created =
         molten::migrations::create_session(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_value)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &created.receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &created.receipt.value)?;
     println!(
         "upgrade create ok session={} plan={} tasks={} store={}",
         created.plan.session_id,
@@ -105,7 +105,7 @@ fn set_name(store: FilePath, name: String, artifact_ref: String, receipt_out: Op
         &name,
         &artifact_ref,
     )?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!("upgrade set-name ok name={} artifact={} store={}", name, artifact_ref, store.display());
     Ok(())
 }
@@ -123,7 +123,7 @@ fn run_task(
         &plan_ref,
         &task_id,
     )?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &executed.receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &executed.receipt.value)?;
     println!(
         "upgrade run-task ok plan={} task={} kind={} decision={}",
         executed.plan_ref, executed.task_id, executed.task_kind, executed.receipt.decision
@@ -134,7 +134,7 @@ fn run_task(
 fn rollback(store: FilePath, plan_ref: String, task_id: String, receipt_out: Option<FilePath>) -> Outcome<()> {
     let receipt =
         molten::migrations::rollback_task(&molten::local_store::UpgradeStoreRoot::open(&store)?, &plan_ref, &task_id)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade rollback {} plan={} task={} receipt={}",
         receipt.decision, plan_ref, task_id, receipt.receipt_ref
@@ -175,7 +175,7 @@ fn cleanup_check(
         registry.as_deref(),
         &artifact_ref,
     )?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "upgrade receipt", &receipt.value)?;
     println!(
         "upgrade cleanup-check {} artifact={} receipt={}",
         receipt.decision, artifact_ref, receipt.receipt_ref

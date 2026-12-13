@@ -63,7 +63,7 @@ fn manifest(command: Command) -> Outcome<()> {
     )?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    super::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
+    crate::cli::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination manifest ref={reference}"));
     Ok(())
 }
 
@@ -99,15 +99,18 @@ fn request(command: Command) -> Outcome<()> {
     })?;
     let reference = molten_preserves_core::build::canonical_hash(&value);
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    super::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
+    crate::cli::shared::io::print_or_log_summary(is_written_to_file, &format!("coordination request ref={reference}"));
     Ok(())
 }
 
 fn run_fixture(out: FilePath) -> Outcome<()> {
     let run = molten::orchestration::run_coordination_fixture()?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&run.report_value)?)?;
-    super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
+    crate::cli::shared::io::write_file(
+        &out.join("report.preserves"),
+        &crate::cli::shared::io::packed_text(&run.report_value)?,
+    )?;
+    crate::cli::shared::io::write_indexed_packed_values(&out, "evidence", &run.evidence_values)?;
     println!(
         "coordination fixture decision={} manifest={} state={} receipts={} assertions={} out={}",
         run.decision,
@@ -177,8 +180,11 @@ fn run_apply(manifest: FilePath, requests: Vec<FilePath>, out: FilePath) -> Outc
             evidence_refs: &evidence_refs,
         })?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &super::io::to_text(&report_value)?)?;
-    super::io::write_indexed_values(&out, "evidence", &evidence_values)?;
+    crate::cli::shared::io::write_file(
+        &out.join("report.preserves"),
+        &crate::cli::shared::io::packed_text(&report_value)?,
+    )?;
+    crate::cli::shared::io::write_indexed_packed_values(&out, "evidence", &evidence_values)?;
     println!(
         "coordination apply decision={} manifest={} state={} receipts={} assertions={} evidence={} out={}",
         decision,

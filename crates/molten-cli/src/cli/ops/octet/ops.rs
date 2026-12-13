@@ -16,7 +16,11 @@ pub(super) fn run(command: Command) -> Outcome<()> {
                 artifacts_dir: artifacts.clone(),
                 profile,
             })?;
-            super::io::emit_named_receipt(receipt_out.as_ref(), "octet gate receipt", &evaluation.receipt_value)?;
+            crate::cli::shared::io::emit_named_receipt(
+                receipt_out.as_ref(),
+                "octet gate receipt",
+                &evaluation.receipt_value,
+            )?;
             if evaluation.decision != "pass" {
                 return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet gate denied receipt={} artifacts={}",
@@ -48,7 +52,7 @@ fn run_remediation(command: Remediation) -> Outcome<()> {
                 lib_artifacts_dir: lib_artifacts,
                 focused_object_corpus,
             })?;
-            super::io::emit_named_receipt(receipt_out.as_ref(), "octet remediation plan", &plan.value)?;
+            crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "octet remediation plan", &plan.value)?;
             println!("octet remediation plan receipt={}", plan.plan_ref);
             Ok(())
         }
@@ -64,7 +68,7 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
             source_scope,
             receipt_out,
         } => {
-            let receipt_value = super::io::read_preserves_file(&gate_receipt)?;
+            let receipt_value = crate::cli::shared::io::read_preserves_file(&gate_receipt)?;
             let validation =
                 molten::quality::validate_octet_source_gate(&molten::quality::OctetSourceGateValidationInput {
                     consumer,
@@ -72,7 +76,11 @@ fn run_source_gate(command: SourceGate) -> Outcome<()> {
                     receipt_value: Some(receipt_value),
                     source_scope,
                 })?;
-            super::io::emit_named_receipt(receipt_out.as_ref(), "octet source gate validation", &validation.value)?;
+            crate::cli::shared::io::emit_named_receipt(
+                receipt_out.as_ref(),
+                "octet source gate validation",
+                &validation.value,
+            )?;
             if validation.decision != "pass" {
                 return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet source gate validation denied receipt={}",
@@ -97,7 +105,7 @@ fn run_artifacts(command: Artifacts) -> Outcome<()> {
                     artifacts_dir: artifacts,
                     ledger_root: ledger.clone(),
                 })?;
-            super::io::emit_named_receipt(
+            crate::cli::shared::io::emit_named_receipt(
                 receipt_out.as_ref(),
                 "octet artifact ledger receipt",
                 &imported.receipt_value,
@@ -129,7 +137,7 @@ fn run_review(command: Review) -> Outcome<()> {
                 finding_keys,
                 rationale,
             })?;
-            super::io::write_file(&out, &molten::codec::to_text(&review.review_value)?)?;
+            crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&review.review_value)?)?;
             println!("octet review manifest {} written to {}", review.review_ref, out.display());
             Ok(())
         }

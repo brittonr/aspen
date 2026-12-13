@@ -4,42 +4,16 @@ type PackedValue = molten_preserves_core::model::PackedValue;
 
 /// Coordination artifacts are packed values; the CLI reads and writes their Preserves text form.
 pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<PackedValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::packed_from_iovalue(&molten::codec::parse_text(&text)?)
-}
-
-pub(super) fn to_text(value: &PackedValue) -> Outcome<String> {
-    molten::codec::to_text(&molten::codec::iovalue_from_packed(value)?)
-}
-
-pub(super) fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[PackedValue]) -> Outcome<()> {
-    for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index}.preserves")), &to_text(value)?)?;
-    }
-    Ok(())
+    molten::codec::packed_from_iovalue(&crate::cli::shared::io::read_preserves_file(path)?)
 }
 
 pub(super) fn write_optional_preserves(out: Option<&FilePath>, value: &PackedValue) -> Outcome<bool> {
+    let text = crate::cli::shared::io::packed_text(value)?;
     if let Some(path) = out {
-        write_file(path, &to_text(value)?)?;
+        crate::cli::shared::io::write_file(path, &text)?;
         Ok(true)
     } else {
-        println!("{}", to_text(value)?);
+        println!("{text}");
         Ok(false)
     }
-}
-
-pub(super) fn print_or_log_summary(is_written_to_file: bool, summary: &str) {
-    if is_written_to_file {
-        println!("{summary}");
-    } else {
-        eprintln!("{summary}");
-    }
-}
-
-pub(super) fn write_file(path: &std::path::Path, contents: &str) -> Outcome<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-    }
-    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
 }

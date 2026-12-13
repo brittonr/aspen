@@ -16,14 +16,14 @@ pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::fail
         import_out,
         receipt_out,
     } = args;
-    let request_value = super::io::read_preserves_file(&request)?;
-    let response_value = super::io::read_preserves_file(&response)?;
-    let request_control_value = super::io::read_preserves_file(&request_control)?;
-    let request_send_receipt_value = super::io::read_preserves_file(&request_send_receipt)?;
-    let request_receive_receipt_value = super::io::read_preserves_file(&request_receive_receipt)?;
-    let response_control_value = super::io::read_preserves_file(&response_control)?;
-    let response_send_receipt_value = super::io::read_preserves_file(&response_send_receipt)?;
-    let response_receive_receipt_value = super::io::read_preserves_file(&response_receive_receipt)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
+    let response_value = crate::cli::shared::io::read_preserves_file(&response)?;
+    let request_control_value = crate::cli::shared::io::read_preserves_file(&request_control)?;
+    let request_send_receipt_value = crate::cli::shared::io::read_preserves_file(&request_send_receipt)?;
+    let request_receive_receipt_value = crate::cli::shared::io::read_preserves_file(&request_receive_receipt)?;
+    let response_control_value = crate::cli::shared::io::read_preserves_file(&response_control)?;
+    let response_send_receipt_value = crate::cli::shared::io::read_preserves_file(&response_send_receipt)?;
+    let response_receive_receipt_value = crate::cli::shared::io::read_preserves_file(&response_receive_receipt)?;
     let imported = molten::custody::import_remote_gc_clearance_live_workflow(
         molten::custody::RemoteGcClearanceLiveImportWorkflowInput {
             root: &root,
@@ -43,7 +43,7 @@ pub(crate) fn import(args: super::command::live::ImportWorkflow) -> molten::fail
     )?;
     super::io::write_optional_preserves(import_out.as_ref(), &imported.import.value)?;
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &imported.workflow.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance live import-workflow ref={} decision={} import={} clearance={} request-send={} response-send={} diagnostics={}",
@@ -133,7 +133,7 @@ fn runtime() -> molten::failures::Result<tokio::runtime::Runtime> {
 
 fn emit_summary(path: Option<&std::path::PathBuf>, summary: Summary<'_>) -> molten::failures::Result<()> {
     let is_written_to_file = super::io::write_optional_preserves(path, summary.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance live workflow ref={} decision={} request={} response={} import={} clearance={} diagnostics={}",
@@ -154,7 +154,7 @@ fn write_optional_value(
     value: &dyn molten::custody::ArtifactValue,
 ) -> molten::failures::Result<()> {
     if let Some(path) = path {
-        super::io::write_file(path, &molten::codec::to_text(&value.io_value()?)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&value.io_value()?)?)?;
     }
     Ok(())
 }

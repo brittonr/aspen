@@ -83,7 +83,7 @@ fn run_release_profile(args: ReleaseProfileArgs) -> Outcome<()> {
         accepted_valence_policy_hashes: args.accepted_valence_policy_hashes,
         caveats: args.caveats,
     })?;
-    super::io::emit_gate_receipt(args.out.as_ref(), &validation.value)?;
+    crate::cli::shared::io::emit_named_receipt(args.out.as_ref(), "gate receipt", &validation.value)?;
     if validation.decision == "deny" {
         return Err(molten::failures::Failure::invalid_harness(format!(
             "release profile denied: {}",
@@ -99,17 +99,28 @@ fn run_check(
     failure_out: Option<std::path::PathBuf>,
     receipt_out: Option<std::path::PathBuf>,
 ) -> Outcome<()> {
-    let artifact_value = super::io::read_preserves_file_with_failure(&artifact, failure_out.as_ref(), "validate")?;
+    let artifact_value =
+        crate::cli::shared::io::read_preserves_file_with_failure(&artifact, failure_out.as_ref(), "validate")?;
     let check = match molten::testbed::check_value(&artifact_value) {
         Ok(check) => check,
         Err(error) => {
-            super::io::write_optional_artifact_failure(failure_out.as_ref(), "validate", &error, &artifact_value)?;
+            crate::cli::shared::io::write_optional_artifact_failure(
+                failure_out.as_ref(),
+                "validate",
+                &error,
+                &artifact_value,
+            )?;
             return Err(error);
         }
     };
     let receipt = molten::testbed::receipt_value(&check);
-    if let Err(error) = super::io::emit_gate_receipt(receipt_out.as_ref(), &receipt) {
-        super::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &artifact_value)?;
+    if let Err(error) = crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "gate receipt", &receipt) {
+        crate::cli::shared::io::write_optional_artifact_failure(
+            failure_out.as_ref(),
+            "export",
+            &error,
+            &artifact_value,
+        )?;
         return Err(error);
     }
     Ok(())

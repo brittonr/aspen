@@ -1,4 +1,3 @@
-type FilePath = std::path::PathBuf;
 type Outcome<T> = molten::failures::Result<T>;
 
 pub(super) fn write_service_runtime_run(
@@ -7,14 +6,14 @@ pub(super) fn write_service_runtime_run(
     run: &molten::worker_core::Run,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
-    write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.value)?)?;
-    write_file(&out.join("summary.txt"), &molten::worker_core::summary(&run.value)?)?;
-    write_indexed_values(out, "lifecycle", &run.lifecycle_receipts)?;
-    write_indexed_values(out, "status", &run.statuses)?;
-    write_indexed_values(out, "readiness", &run.readiness_assertions)?;
-    write_indexed_values(out, "replay-identity", &run.replay_identities)?;
-    write_indexed_values(out, "turn-context", &run.turn_contexts)
+    crate::cli::shared::io::write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
+    crate::cli::shared::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.value)?)?;
+    crate::cli::shared::io::write_file(&out.join("summary.txt"), &molten::worker_core::summary(&run.value)?)?;
+    crate::cli::shared::io::write_indexed_values(out, "lifecycle", &run.lifecycle_receipts)?;
+    crate::cli::shared::io::write_indexed_values(out, "status", &run.statuses)?;
+    crate::cli::shared::io::write_indexed_values(out, "readiness", &run.readiness_assertions)?;
+    crate::cli::shared::io::write_indexed_values(out, "replay-identity", &run.replay_identities)?;
+    crate::cli::shared::io::write_indexed_values(out, "turn-context", &run.turn_contexts)
 }
 
 pub(super) fn write_service_supervision_run(
@@ -23,58 +22,20 @@ pub(super) fn write_service_supervision_run(
     run: &molten::watchdog::ServiceSupervisionRun,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
+    crate::cli::shared::io::write_file(&out.join("suite.preserves"), &molten::codec::to_text(suite_value)?)?;
     let report = molten::codec::iovalue_from_packed(&run.value)?;
-    write_file(&out.join("report.preserves"), &molten::codec::to_text(&report)?)?;
-    write_file(&out.join("summary.txt"), &molten::watchdog::service_supervision_summary(&report)?)?;
-    write_indexed_packed_values(out, "failure", &run.failure_markers)?;
-    write_indexed_packed_values(out, "status", &run.statuses)?;
-    write_indexed_packed_values(out, "lifecycle", &run.lifecycle_receipts)?;
-    write_indexed_packed_values(out, "monitor-notification", &run.monitor_notifications)?;
-    write_indexed_packed_values(out, "restart-decision", &run.restart_decisions)?;
-    write_indexed_packed_values(out, "scheduled-demand", &run.scheduled_demands)?;
-    write_indexed_packed_values(out, "cleanup", &run.cleanup_receipts)?;
-    write_indexed_packed_values(out, "retraction", &run.retractions)?;
-    write_indexed_packed_values(out, "retention", &run.retention_inputs)
-}
-
-fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[preserves::IOValue]) -> Outcome<()> {
-    for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index}.preserves")), &molten::codec::to_text(value)?)?;
-    }
-    Ok(())
-}
-
-fn write_indexed_packed_values(
-    out: &std::path::Path,
-    prefix: &str,
-    values: &[molten_preserves_core::model::PackedValue],
-) -> Outcome<()> {
-    let values = values.iter().map(molten::codec::iovalue_from_packed).collect::<Outcome<Vec<_>>>()?;
-    write_indexed_values(out, prefix, &values)
-}
-
-pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::parse_text(&text)
-}
-
-pub(super) fn emit_named_receipt(path: Option<&FilePath>, label: &str, receipt: &preserves::IOValue) -> Outcome<()> {
-    let receipt_text = molten::codec::to_text(receipt)?;
-    let receipt_ref = molten::codec::canonical_hash(receipt)?;
-    if let Some(path) = path {
-        write_file(path, &receipt_text)?;
-        println!("{label} {receipt_ref} written to {}", path.display());
-    } else {
-        println!("{receipt_text}");
-        eprintln!("{label} {receipt_ref}");
-    }
-    Ok(())
-}
-
-fn write_file(path: &std::path::Path, contents: &str) -> Outcome<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-    }
-    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
+    crate::cli::shared::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&report)?)?;
+    crate::cli::shared::io::write_file(
+        &out.join("summary.txt"),
+        &molten::watchdog::service_supervision_summary(&report)?,
+    )?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "failure", &run.failure_markers)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "status", &run.statuses)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "lifecycle", &run.lifecycle_receipts)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "monitor-notification", &run.monitor_notifications)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "restart-decision", &run.restart_decisions)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "scheduled-demand", &run.scheduled_demands)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "cleanup", &run.cleanup_receipts)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "retraction", &run.retractions)?;
+    crate::cli::shared::io::write_indexed_packed_values(out, "retention", &run.retention_inputs)
 }

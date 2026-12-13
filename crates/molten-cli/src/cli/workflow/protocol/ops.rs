@@ -11,7 +11,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn run_install(manifest: std::path::PathBuf, out: std::path::PathBuf) -> Outcome<()> {
-    let manifest_value = super::io::read_preserves_file(&manifest)?;
+    let manifest_value = crate::cli::shared::io::read_preserves_file(&manifest)?;
     let install =
         molten::conversation::install_protocol_manifest_value(&molten::codec::packed_from_iovalue(&manifest_value)?)?;
     super::io::write_install(&out, &manifest_value, &install)?;
@@ -54,7 +54,7 @@ fn run_gate_lifecycle(dir: std::path::PathBuf, receipt_out: Option<std::path::Pa
 }
 
 fn run_show(receipt: std::path::PathBuf) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&receipt)?;
+    let value = crate::cli::shared::io::read_preserves_file(&receipt)?;
     let packed = molten::codec::packed_from_iovalue(&value)?;
     println!("{}", molten::conversation::protocol_summary(&packed)?);
     Ok(())

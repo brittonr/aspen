@@ -44,7 +44,7 @@ pub(super) fn router_fixture(input: super::command::iroh::RouterFixture) -> Outc
         molten::codec::record("remove", vec![remove.receipt_value]),
         molten::codec::record("unsupported", vec![unsupported.receipt_value]),
     ]);
-    super::core::emit_named_receipt(input.out.as_ref(), "node-iroh-router-fixture", &value)
+    crate::cli::shared::io::emit_named_receipt(input.out.as_ref(), "node-iroh-router-fixture", &value)
 }
 
 pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcome<()> {
@@ -96,7 +96,7 @@ pub(super) fn frame_fixture(input: super::command::iroh::FrameFixture) -> Outcom
         molten::codec::record("frame", vec![frame.receipt_value]),
         molten::codec::record("service-session", vec![service.receipt_value]),
     ]);
-    super::core::emit_named_receipt(input.out.as_ref(), "node-iroh-frame-fixture", &value)
+    crate::cli::shared::io::emit_named_receipt(input.out.as_ref(), "node-iroh-frame-fixture", &value)
 }
 
 pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixture) -> Outcome<()> {
@@ -140,7 +140,7 @@ pub(super) fn diagnostics_fixture(input: super::command::iroh::DiagnosticsFixtur
         molten::codec::record("probe", vec![probe.receipt_value]),
         molten::codec::record("watcher", vec![watcher.receipt_value]),
     ]);
-    super::core::emit_named_receipt(input.out.as_ref(), "node-network-diagnostics-fixture", &value)
+    crate::cli::shared::io::emit_named_receipt(input.out.as_ref(), "node-network-diagnostics-fixture", &value)
 }
 
 pub(super) fn metrics_fixture(input: super::command::iroh::MetricsFixture) -> Outcome<()> {
@@ -156,7 +156,7 @@ pub(super) fn metrics_fixture(input: super::command::iroh::MetricsFixture) -> Ou
             labels: vec![("route".to_string(), "redacted".to_string())],
         }],
     })?;
-    super::core::emit_named_receipt(input.out.as_ref(), "node-metrics-snapshot", &metrics.receipt_value)
+    crate::cli::shared::io::emit_named_receipt(input.out.as_ref(), "node-metrics-snapshot", &metrics.receipt_value)
 }
 
 pub(super) fn port_mapping_fixture(input: super::command::iroh::PortMappingFixture) -> Outcome<()> {
@@ -174,7 +174,7 @@ pub(super) fn port_mapping_fixture(input: super::command::iroh::PortMappingFixtu
         operator_evidence_refs: if input.attempt { refs("operator") } else { Vec::new() },
         available_protocols: vec!["pcp".to_string()],
     })?;
-    super::core::emit_named_receipt(input.out.as_ref(), "node-port-mapping-fixture", &receipt.receipt_value)
+    crate::cli::shared::io::emit_named_receipt(input.out.as_ref(), "node-port-mapping-fixture", &receipt.receipt_value)
 }
 
 pub(super) fn external_bridge_fixture(input: super::command::iroh::ExternalBridgeFixture) -> Outcome<()> {
@@ -190,7 +190,11 @@ pub(super) fn external_bridge_fixture(input: super::command::iroh::ExternalBridg
             operator_evidence_refs: if input.enable { refs("operator") } else { Vec::new() },
             expiry_ref: input.enable.then(|| fixture_ref("expiry")),
         })?;
-    super::core::emit_named_receipt(input.out.as_ref(), "node-external-diagnostics-bridge", &receipt.receipt_value)
+    crate::cli::shared::io::emit_named_receipt(
+        input.out.as_ref(),
+        "node-external-diagnostics-bridge",
+        &receipt.receipt_value,
+    )
 }
 
 fn router_input(operation: &str, generation: u64) -> molten::transport::RouterOperationInput {

@@ -1,6 +1,5 @@
 mod command;
 mod input;
-mod io;
 mod ops;
 
 const PROVENANCE_CLI_EVIDENCE_LIMIT: usize = 64;

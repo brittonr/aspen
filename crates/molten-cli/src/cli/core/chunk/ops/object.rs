@@ -10,12 +10,12 @@ pub(super) fn put(command: super::super::Top) -> super::Outcome<()> {
     else {
         return super::wrong_handler("put");
     };
-    let bytes = super::read_bytes(&input)?;
+    let bytes = crate::cli::shared::io::read_bytes(&input)?;
     let put = molten::blocks::put_bytes(&store, &kind, &bytes, chunk_size)?;
     if let Some(path) = manifest_out.as_ref() {
-        super::super::io::write_file(path, &molten::codec::to_text(&put.manifest_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&put.manifest_value)?)?;
     }
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &put.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &put.receipt_value)?;
     println!(
         "chunk put ok manifest={} chunks={} bytes={} store={}",
         put.manifest_ref,
@@ -36,7 +36,7 @@ pub(super) fn verify(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("verify");
     };
     let verified = molten::blocks::verify_manifest(&store, &manifest_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &verified.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &verified.receipt_value)?;
     println!(
         "chunk verify ok manifest={} chunks={} bytes={}",
         verified.manifest_ref,
@@ -57,8 +57,8 @@ pub(super) fn read(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("read");
     };
     let read = molten::blocks::read_object(&store, &manifest_ref)?;
-    super::write_bytes(&out, &read.bytes)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
+    crate::cli::shared::io::write_bytes(&out, &read.bytes)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!("chunk read ok manifest={} bytes={} out={}", read.manifest_ref, read.bytes.len(), out.display());
     Ok(())
 }
@@ -76,8 +76,8 @@ pub(super) fn range(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("range");
     };
     let read = molten::blocks::range_read(&store, &manifest_ref, offset, length)?;
-    super::write_bytes(&out, &read.bytes)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
+    crate::cli::shared::io::write_bytes(&out, &read.bytes)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &read.receipt_value)?;
     println!(
         "chunk range ok manifest={} offset={} length={} out={}",
         read.manifest_ref,
@@ -99,7 +99,7 @@ pub(super) fn sync(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("sync");
     };
     let sync = molten::blocks::sync_missing_chunks(&from, &store, &manifest_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &sync.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &sync.receipt_value)?;
     println!(
         "chunk sync ok manifest={} missing_before={} fetched={}",
         sync.manifest_ref,
@@ -121,7 +121,7 @@ pub(super) fn iroh_publish(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("iroh publish");
     };
     let published = molten::blocks::publish_iroh_blobs(&store, &iroh_store, &manifest_ref, &node)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &published.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &published.receipt_value)?;
     println!(
         "chunk iroh-publish ok manifest={} chunks={} ticket={} iroh_store={}",
         published.manifest_ref,
@@ -146,7 +146,7 @@ pub(super) fn iroh_fetch(command: super::super::Top) -> super::Outcome<()> {
     };
     let fetched =
         molten::blocks::fetch_iroh_blobs(&iroh_store, &store, &ticket, expected_manifest_ref.as_deref(), &peer)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &fetched.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &fetched.receipt_value)?;
     println!(
         "chunk iroh-fetch ok manifest={} missing_before={} fetched={} store={}",
         fetched.manifest_ref,
@@ -174,7 +174,7 @@ pub(super) fn gc(command: super::super::Top) -> super::Outcome<()> {
         retention_evidence: &retention_evidence,
         apply_refs: &apply_refs,
     })?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &gc.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &gc.receipt_value)?;
     println!(
         "chunk gc ok decision={} dry_run={} removed_manifests={} removed_chunks={} retention_receipts={}",
         gc.decision,

@@ -55,8 +55,9 @@ struct PutValueParts {
 }
 
 fn prepare_put(args: CachePutArgs) -> CacheResult<PreparedPut> {
-    let input_value = super::super::io::read_preserves_file(&args.input)?;
-    let output_value = args.output.as_ref().map(|path| super::super::io::read_preserves_file(path)).transpose()?;
+    let input_value = crate::cli::shared::io::read_preserves_file(&args.input)?;
+    let output_value =
+        args.output.as_ref().map(|path| crate::cli::shared::io::read_preserves_file(path)).transpose()?;
     let tool_ref = resolve_tool_ref(args.tool_ref, &args.operation)?;
     let assumption_refs = extend_denial_assumptions(args.assumption_refs, &args.status, GuardRefs {
         evidence: &args.evidence_refs,
@@ -192,12 +193,12 @@ fn emit_put_result(
     put: &EvalCachePut,
 ) -> CacheResult<()> {
     if let Some(path) = key_out {
-        super::super::io::write_file(path, &molten::codec::to_text(&put.key.value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&put.key.value)?)?;
     }
     if let Some(path) = value_out {
-        super::super::io::write_file(path, &molten::codec::to_text(&put.value.value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&put.value.value)?)?;
     }
-    super::super::io::emit_named_receipt(receipt_out, "eval cache receipt", &put.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out, "eval cache receipt", &put.receipt_value)?;
     println!(
         "cache put ok key={} value={} operation={} tier={} status={} cache={}",
         put.key.key_ref,

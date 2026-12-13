@@ -14,9 +14,9 @@ pub(crate) fn run(input: super::super::command::live::Gate) -> molten::failures:
         as_of_epoch,
         receipt_out,
     } = input;
-    let bundle_value = super::super::core::read_preserves_file(&bundle)?;
+    let bundle_value = crate::cli::shared::io::read_preserves_file(&bundle)?;
     let verify_receipt_value =
-        verify_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
+        verify_receipt.as_ref().map(|path| crate::cli::shared::io::read_preserves_file(path)).transpose()?;
     let gated = molten::daemon_core::gate_control_live_workflow_bundle(
         &molten::daemon_core::ControlLiveWorkflowBundleGateInput {
             bundle_value: &bundle_value,
@@ -33,7 +33,7 @@ pub(crate) fn run(input: super::super::command::live::Gate) -> molten::failures:
             as_of_epoch,
         },
     )?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle gate receipt",
         &gated.receipt_value,

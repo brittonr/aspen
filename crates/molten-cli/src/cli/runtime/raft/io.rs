@@ -9,36 +9,47 @@ pub(super) fn write_fixture(
     recovery: &PackedValue,
 ) -> Outcome<()> {
     std::fs::create_dir_all(out).map_err(molten::failures::Failure::from)?;
-    write_file(out.join("manifest.preserves"), &packed_text(&runtime.manifest.value)?)?;
-    write_file(out.join("state.preserves"), &packed_text(&runtime.state.value)?)?;
-    write_file(out.join("read-receipt.preserves"), &packed_text(read_receipt)?)?;
-    write_file(out.join("snapshot.preserves"), &packed_text(snapshot)?)?;
-    write_file(out.join("recovery-receipt.preserves"), &packed_text(recovery)?)?;
-    write_file(out.join("summary.txt"), &molten::quorum::control_registry_summary(runtime))?;
-    write_indexed_values(
+    crate::cli::shared::io::write_file(
+        &out.join("manifest.preserves"),
+        &crate::cli::shared::io::packed_text(&runtime.manifest.value)?,
+    )?;
+    crate::cli::shared::io::write_file(
+        &out.join("state.preserves"),
+        &crate::cli::shared::io::packed_text(&runtime.state.value)?,
+    )?;
+    crate::cli::shared::io::write_file(
+        &out.join("read-receipt.preserves"),
+        &crate::cli::shared::io::packed_text(read_receipt)?,
+    )?;
+    crate::cli::shared::io::write_file(
+        &out.join("snapshot.preserves"),
+        &crate::cli::shared::io::packed_text(snapshot)?,
+    )?;
+    crate::cli::shared::io::write_file(
+        &out.join("recovery-receipt.preserves"),
+        &crate::cli::shared::io::packed_text(recovery)?,
+    )?;
+    crate::cli::shared::io::write_file(&out.join("summary.txt"), &molten::quorum::control_registry_summary(runtime))?;
+    crate::cli::shared::io::write_indexed_packed_values(
         out,
         "log-entry",
         &runtime.log_entries.iter().map(|entry| entry.value.clone()).collect::<Vec<_>>(),
     )?;
-    write_indexed_values(
+    crate::cli::shared::io::write_indexed_packed_values(
         out,
         "commit-receipt",
         &runtime.commit_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),
     )?;
-    write_indexed_values(
+    crate::cli::shared::io::write_indexed_packed_values(
         out,
         "registry-receipt",
         &runtime.registry_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),
     )?;
-    write_indexed_values(
+    crate::cli::shared::io::write_indexed_packed_values(
         out,
         "predicate-receipt",
         &runtime.predicate_receipts.iter().map(|receipt| receipt.value.clone()).collect::<Vec<_>>(),
     )
-}
-
-fn packed_text(value: &PackedValue) -> Outcome<String> {
-    molten::codec::to_text(&molten::codec::iovalue_from_packed(value)?)
 }
 
 pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String> {
@@ -99,23 +110,4 @@ pub(super) fn artifact_summary(io_value: &preserves::IOValue) -> Outcome<String>
         }
         kind => Ok(format!("raft artifact kind={} ref={}", kind, molten::codec::canonical_hash(io_value)?)),
     }
-}
-
-pub(super) fn read_preserves_file(path: &std::path::Path) -> Outcome<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::parse_text(&text)
-}
-
-fn write_indexed_values(out: &std::path::Path, prefix: &str, values: &[PackedValue]) -> Outcome<()> {
-    for (index, value) in values.iter().enumerate() {
-        write_file(out.join(format!("{prefix}-{index}.preserves")), &packed_text(value)?)?;
-    }
-    Ok(())
-}
-
-fn write_file(path: std::path::PathBuf, contents: &str) -> Outcome<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-    }
-    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
 }

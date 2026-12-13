@@ -20,8 +20,8 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 fn scope(scope_profile: String, scope_name: String, retention_refs: Vec<String>, out: Option<FilePath>) -> Outcome<()> {
     let value = molten::dedupe::scope_profile_value(&scope_profile, &scope_name, &retention_refs)?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("delivery scope ref={reference} profile={scope_profile} name={scope_name}"),
     );
@@ -54,8 +54,8 @@ fn operation_id(command: Command) -> Outcome<()> {
         payload_ref,
         policy_refs,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &operation.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out.as_ref(), &operation.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "delivery operation ref={} scope={} sequence={} intent={}",
@@ -100,8 +100,9 @@ fn check(command: Command) -> Outcome<()> {
         semantic_result_ref: semantic_result_ref.as_deref(),
         gap_policy: parse_delivery_gap_policy(&gap_policy)?,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &delivery.receipt.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file =
+        crate::cli::shared::io::write_optional_preserves(receipt_out.as_ref(), &delivery.receipt.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "delivery idempotency decision={} operation={} receipt={} side_effect={} prior={}",
@@ -122,7 +123,7 @@ fn receipt_show(receipt_ref: String, root: FilePath) -> Outcome<()> {
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     println!("{}", molten::dedupe::summary(&value)?);
     Ok(())
 }

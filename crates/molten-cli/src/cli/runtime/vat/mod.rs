@@ -1,5 +1,4 @@
 pub(crate) mod command;
-mod io;
 mod ops;
 
 pub(crate) type VatCommand = command::Top;

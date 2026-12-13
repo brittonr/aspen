@@ -8,7 +8,7 @@ pub(super) fn pin(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("pin");
     };
     let pin = molten::blocks::pin_manifest(&store, &manifest_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
     println!("chunk pin ok manifest={} store={}", manifest_ref, store.display());
     Ok(())
 }
@@ -23,7 +23,7 @@ pub(super) fn unpin(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("unpin");
     };
     let pin = molten::blocks::unpin_manifest(&store, &manifest_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
     println!("chunk unpin ok manifest={} store={}", manifest_ref, store.display());
     Ok(())
 }
@@ -38,7 +38,7 @@ pub(super) fn pin_one(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("pin chunk");
     };
     let pin = molten::blocks::pin_chunk(&store, &chunk_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
     println!("chunk pin-chunk ok chunk={} store={}", chunk_ref, store.display());
     Ok(())
 }
@@ -53,7 +53,7 @@ pub(super) fn unpin_one(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("unpin chunk");
     };
     let pin = molten::blocks::unpin_chunk(&store, &chunk_ref)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &pin.receipt_value)?;
     println!("chunk unpin-chunk ok chunk={} store={}", chunk_ref, store.display());
     Ok(())
 }
@@ -83,7 +83,7 @@ pub(super) fn index_rebuild(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("index rebuild");
     };
     let rebuild = molten::blocks::rebuild_index(&store)?;
-    super::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &rebuild.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "chunk store receipt", &rebuild.receipt_value)?;
     println!(
         "chunk index rebuild ok manifests={} chunks={} available={} missing={} receipts={} store={}",
         rebuild.status.manifests,
@@ -135,7 +135,7 @@ pub(super) fn lineage(command: super::super::Top) -> super::Outcome<()> {
         return super::wrong_handler("lineage");
     };
     let lineage = molten::blocks::build_chunk_lineage(&store, &manifest_ref)?;
-    super::emit_named_receipt(lineage_out.as_ref(), "chunk lineage", &lineage.value)?;
+    crate::cli::shared::io::emit_named_receipt(lineage_out.as_ref(), "chunk lineage", &lineage.value)?;
     println!(
         "chunk lineage ok lineage={} manifest={} links={} receipts={} predicates={}",
         lineage.lineage_ref,

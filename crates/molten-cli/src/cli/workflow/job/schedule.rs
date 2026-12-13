@@ -94,9 +94,9 @@ struct FinalizeInput<'a> {
 }
 
 pub(crate) fn local(args: ScheduleLocal) -> Result<()> {
-    let request_value = super::io::read_preserves_file(&args.request)?;
-    let admission_value = super::io::read_preserves_file(&args.admission_receipt)?;
-    let execution_request_value = super::io::read_preserves_file(&args.execution_request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&args.request)?;
+    let admission_value = crate::cli::shared::io::read_preserves_file(&args.admission_receipt)?;
+    let execution_request_value = crate::cli::shared::io::read_preserves_file(&args.execution_request)?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.target_registry.join("job-chunks"));
     let result = run::execute(LocalInput {
         request_value: &request_value,

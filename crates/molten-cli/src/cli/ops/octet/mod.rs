@@ -1,6 +1,5 @@
 mod baseline;
 mod command;
-mod io;
 mod ops;
 
 pub(crate) type OctetCommand = command::Command;

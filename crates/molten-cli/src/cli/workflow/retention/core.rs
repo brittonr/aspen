@@ -22,7 +22,7 @@ pub(crate) fn class(args: super::command::base::Class) -> molten::failures::Resu
     })?;
     let profile = molten::custody::parse_class_profile(&value)?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("retention class ref={} class={}", profile.profile_ref, profile.class_name),
     );
@@ -59,7 +59,7 @@ pub(crate) fn pin(args: super::command::base::Pin) -> molten::failures::Result<(
     })?;
     super::io::write_optional_preserves(pin_out.as_ref(), &operation.pin.value)?;
     let is_receipt_written = super::io::write_optional_preserves(receipt_out.as_ref(), &operation.receipt.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_receipt_written,
         &format!(
             "retention pin decision={} pin={} receipt={}",
@@ -88,7 +88,7 @@ pub(crate) fn unpin(args: super::command::base::Unpin) -> molten::failures::Resu
         has_authority,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &receipt.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("retention unpin decision={} pin={} receipt={}", receipt.decision, pin_ref, receipt.receipt_ref),
     );
@@ -131,7 +131,7 @@ pub(crate) fn admit(args: super::command::base::Admit) -> molten::failures::Resu
         diagnostics: &diagnostics,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &admission.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention admission ref={} kind={} decision={}",

@@ -12,7 +12,7 @@ pub(crate) fn plan(args: Plan) -> Result<()> {
     let request = input::request(&args.source_registry, &args.job, &args.stages, &args.target_peer, &[])?;
     let plan = molten::workload::sync_plan_value(&args.source_registry, &args.target_registry, &request)?;
     super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &plan.receipt_value)?;
     eprintln!(
         "job sync-plan ok job={} plan={} missing={}",
         plan.request.job_ref,
@@ -36,7 +36,7 @@ pub(crate) fn loopback(args: Loopback) -> Result<()> {
         build_verification_values: &build_verification_values,
     })?;
     super::io::emit_job_analysis(&synced.plan.value, args.plan_out.as_ref())?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &synced.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job sync receipt", &synced.receipt_value)?;
     eprintln!(
         "job sync-loopback decision={} job={} installed={} already_present={}",
         synced.decision,
@@ -61,7 +61,11 @@ pub(crate) fn admit_plan(args: AdmitPlan) -> Result<()> {
     })?;
     let plan = molten::workload::admission_plan_value(&args.target_registry, &request)?;
     super::io::emit_job_analysis(&plan.value, args.out.as_ref())?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job admission receipt", &plan.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        args.receipt_out.as_ref(),
+        "job admission receipt",
+        &plan.receipt_value,
+    )?;
     eprintln!(
         "job admit-plan {} job={} plan={} stages={}",
         plan.decision,
@@ -86,7 +90,11 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
     })?;
     let admitted = molten::workload::admission_loopback(&args.target_registry, &request)?;
     super::io::emit_job_analysis(&admitted.plan.value, args.plan_out.as_ref())?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job admission receipt", &admitted.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        args.receipt_out.as_ref(),
+        "job admission receipt",
+        &admitted.receipt_value,
+    )?;
     eprintln!(
         "job admit-loopback {} job={} receipt={} stages={}",
         admitted.plan.decision,
@@ -98,7 +106,7 @@ pub(crate) fn admit_loopback(args: AdmitLoopback) -> Result<()> {
 }
 
 pub(crate) fn execute_loopback(args: ExecuteLoopback) -> Result<()> {
-    let admission_value = match super::io::read_preserves_file(&args.admission_receipt) {
+    let admission_value = match crate::cli::shared::io::read_preserves_file(&args.admission_receipt) {
         Ok(value) => value,
         Err(error) => return missing_admission(args, error),
     };
@@ -139,13 +147,13 @@ fn missing_admission(args: ExecuteLoopback, error: MoltenError) -> Result<()> {
     })?;
     emit_request(args.request_out.as_ref(), &request)?;
     let receipt = molten::workload::missing_admission_execution_receipt_value(&request, &error.to_string())?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job execution receipt", &receipt)?;
+    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job execution receipt", &receipt)?;
     Err(error)
 }
 
 fn emit_request(path: Option<&std::path::PathBuf>, request: &preserves::IOValue) -> Result<()> {
     if let Some(path) = path {
-        super::io::write_file(path, &molten::codec::to_text(request)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(request)?)?;
     }
     Ok(())
 }
@@ -161,7 +169,7 @@ fn finish_execution(
     receipt_out: Option<&std::path::PathBuf>,
     executed: molten::workload::JobExecutionLoopback,
 ) -> Result<()> {
-    super::io::emit_named_receipt(receipt_out, "job execution receipt", &executed.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out, "job execution receipt", &executed.receipt_value)?;
     if executed.decision == "pass" {
         eprintln!(
             "job execute-loopback pass job={} receipt={} outputs={}",

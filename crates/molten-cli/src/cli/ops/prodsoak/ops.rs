@@ -27,9 +27,9 @@ fn evidence_export(args: soak::EvidenceExportArgs) -> Outcome<()> {
         logs,
         out,
     } = args;
-    let node_evidence_ref = super::io::preserves_file_ref(&node_evidence)?;
-    let artifact_refs = super::io::preserves_file_refs(&artifacts)?;
-    let log_refs = super::io::raw_file_refs(&logs)?;
+    let node_evidence_ref = crate::cli::shared::io::preserves_file_ref(&node_evidence)?;
+    let artifact_refs = crate::cli::shared::io::preserves_file_refs(&artifacts)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&logs)?;
     let value = molten::burnin::evidence_export_value(&molten::burnin::EvidenceExportInput {
         node: &node,
         node_evidence_ref: &node_evidence_ref,
@@ -164,7 +164,7 @@ fn fault_matrix(args: soak::FaultMatrixArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let fault_case_refs = super::io::preserves_file_refs(&fault_cases)?;
+    let fault_case_refs = crate::cli::shared::io::preserves_file_refs(&fault_cases)?;
     let value = molten::burnin::fault_matrix_value(&molten::burnin::FaultMatrixInput {
         decision: &decision,
         scenario: &scenario,
@@ -203,10 +203,10 @@ fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
         caveats,
         out,
     } = args;
-    let topology_ref = super::io::preserves_file_ref(&topology)?;
-    let node_evidence_refs = super::io::preserves_file_refs(&node_evidence)?;
-    let evidence_export_refs = super::io::preserves_file_refs(&evidence_exports)?;
-    let log_refs = super::io::raw_file_refs(&logs)?;
+    let topology_ref = crate::cli::shared::io::preserves_file_ref(&topology)?;
+    let node_evidence_refs = crate::cli::shared::io::preserves_file_refs(&node_evidence)?;
+    let evidence_export_refs = crate::cli::shared::io::preserves_file_refs(&evidence_exports)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&logs)?;
     let value = molten::burnin::run_value(&molten::burnin::RunInput {
         decision: &decision,
         scenario: &scenario,
@@ -236,13 +236,13 @@ fn run_receipt(args: soak::RunReceiptArgs) -> Outcome<()> {
 }
 
 fn emit_value(out: Option<&FilePath>, value: &preserves::IOValue, summary: &str) -> Outcome<()> {
-    let is_written_to_file = super::io::write_optional_preserves(out, value)?;
-    super::io::print_or_log_summary(is_written_to_file, summary);
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(out, value)?;
+    crate::cli::shared::io::print_or_log_summary(is_written_to_file, summary);
     Ok(())
 }
 
 fn show(artifact: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     let reference = molten::codec::canonical_hash(&value)?;
     let rendered = molten::codec::to_text(&value)?;
     let kind = super::command::artifact_kind(&rendered);

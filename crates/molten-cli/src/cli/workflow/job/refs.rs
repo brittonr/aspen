@@ -32,13 +32,13 @@ pub(crate) fn submit(args: super::command::refs::Submit) -> molten::failures::Re
 }
 
 pub(crate) fn execute(args: super::command::refs::Execute) -> molten::failures::Result<()> {
-    let submission_value = super::io::read_preserves_file(&args.submission)?;
+    let submission_value = crate::cli::shared::io::read_preserves_file(&args.submission)?;
     let executed = molten::workload::execute_blob_ref_job(molten::workload::BlobRefJobExecuteInput {
         chunk_root: &args.chunks,
         submission_value: &submission_value,
         ledger_root: args.ledger.as_deref(),
     })?;
-    super::io::emit_named_receipt(args.receipt_out.as_ref(), "job ref receipt", &executed.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(args.receipt_out.as_ref(), "job ref receipt", &executed.receipt_value)?;
     eprintln!(
         "job ref-execute {} job={} receipt={} output={}",
         executed.decision,

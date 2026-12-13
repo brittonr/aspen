@@ -1,5 +1,5 @@
 pub(crate) fn request(args: super::command::live::RequestSend) -> molten::failures::Result<()> {
-    let ticket_value = super::io::read_preserves_file(&args.peer_ticket)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&args.peer_ticket)?;
     let runtime = runtime()?;
     let sent = runtime.block_on(molten::custody::send_remote_gc_clearance_live_request(
         molten::custody::RemoteGcClearanceLiveRequestSendInput {
@@ -43,8 +43,8 @@ pub(crate) fn request(args: super::command::live::RequestSend) -> molten::failur
 }
 
 pub(crate) fn response(args: super::command::live::ResponseSend) -> molten::failures::Result<()> {
-    let ticket_value = super::io::read_preserves_file(&args.requester_ticket)?;
-    let request_value = super::io::read_preserves_file(&args.request)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&args.requester_ticket)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&args.request)?;
     let runtime = runtime()?;
     let sent = runtime.block_on(molten::custody::send_remote_gc_clearance_live_response(
         molten::custody::RemoteGcClearanceLiveResponseSendInput {
@@ -106,7 +106,7 @@ fn emit_summary(
 ) -> molten::failures::Result<()> {
     let is_written_to_file = super::io::write_optional_preserves(path, receipt)?;
     let diagnostics = molten::daemon_core::parse_control_live_send_receipt(receipt)?.diagnostics.len();
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance live {} {}={} control={} send={} transport={} diagnostics={}",
@@ -129,7 +129,7 @@ fn write_transport_receipt(
     if let Some(path) = path
         && let Some(value) = value
     {
-        super::io::write_file(path, &molten::codec::to_text(value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(value)?)?;
     }
     Ok(())
 }

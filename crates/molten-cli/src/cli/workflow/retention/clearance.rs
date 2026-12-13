@@ -36,7 +36,7 @@ pub(crate) fn record(args: super::command::base::Record) -> molten::failures::Re
         diagnostics: &diagnostics,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &clearance.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance ref={} peer={} remote={} decision={}",
@@ -75,7 +75,7 @@ pub(crate) fn request(args: super::command::base::Request) -> molten::failures::
             evidence_refs: &evidence_refs,
         })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &request.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance request ref={} peer={} remote={} object={}",
@@ -96,7 +96,7 @@ pub(crate) fn respond(args: super::command::base::Respond) -> molten::failures::
         diagnostics,
         out,
     } = args;
-    let request_value = super::io::read_preserves_file(&request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
     let response =
         molten::custody::store_remote_gc_clearance_response(molten::custody::RemoteGcClearanceResponseInput {
             root: &root,
@@ -108,7 +108,7 @@ pub(crate) fn respond(args: super::command::base::Respond) -> molten::failures::
             diagnostics: &diagnostics,
         })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &response.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance response ref={} decision={} request={} clearance={}",
@@ -127,8 +127,8 @@ pub(crate) fn import(args: super::command::base::Import) -> molten::failures::Re
         expected_remote_ref,
         out,
     } = args;
-    let request_value = super::io::read_preserves_file(&request)?;
-    let response_value = super::io::read_preserves_file(&response)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&request)?;
+    let response_value = crate::cli::shared::io::read_preserves_file(&response)?;
     let import = molten::custody::import_remote_gc_clearance_response(molten::custody::RemoteGcClearanceImportInput {
         root: &root,
         request_value: &request_value,
@@ -137,7 +137,7 @@ pub(crate) fn import(args: super::command::base::Import) -> molten::failures::Re
         expected_remote_ref: expected_remote_ref.as_deref(),
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &import.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention remote clearance import ref={} decision={} clearance={}",

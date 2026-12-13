@@ -10,7 +10,7 @@ pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> 
     else {
         return dispatch_mismatch("identity");
     };
-    let shape = super::io::read_preserves_file(&shape)?;
+    let shape = crate::cli::shared::io::read_preserves_file(&shape)?;
     let value = molten::descriptor::identity_value(&molten::descriptor::IdentityInput {
         mode,
         schema_ref,
@@ -33,8 +33,8 @@ pub(super) fn identity(command: super::Command) -> molten::failures::Result<()> 
             deny_by_policy: false,
         })?,
     )?;
-    super::io::write_file(&out, &molten::codec::to_text(&value)?)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     println!(
         "schema identity ok identity={} schema={} fingerprint={} out={}",
         identity.identity_ref,
@@ -76,8 +76,8 @@ pub(super) fn alias(command: super::Command) -> molten::failures::Result<()> {
         deny_by_policy: false,
     })?;
     let receipt = molten::descriptor::compatibility_receipt_value("alias-admit", &compatibility)?;
-    super::io::write_file(&out, &molten::codec::to_text(&value)?)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     println!(
         "schema alias ok alias={} from={} to={} out={}",
         alias.alias_ref,
@@ -100,11 +100,14 @@ pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
     else {
         return dispatch_mismatch("compat");
     };
-    let expected = molten::descriptor::parse_identity(&super::io::read_preserves_file(&expected_identity)?)?;
-    let actual = molten::descriptor::parse_identity(&super::io::read_preserves_file(&actual_identity)?)?;
+    let expected =
+        molten::descriptor::parse_identity(&crate::cli::shared::io::read_preserves_file(&expected_identity)?)?;
+    let actual = molten::descriptor::parse_identity(&crate::cli::shared::io::read_preserves_file(&actual_identity)?)?;
     let alias = alias
         .as_ref()
-        .map(|path| super::io::read_preserves_file(path).and_then(|value| molten::descriptor::parse_alias(&value)))
+        .map(|path| {
+            crate::cli::shared::io::read_preserves_file(path).and_then(|value| molten::descriptor::parse_alias(&value))
+        })
         .transpose()?;
     let compatibility = molten::descriptor::compatibility_decision_value(&molten::descriptor::CompatibilityInput {
         expected,
@@ -118,11 +121,11 @@ pub(super) fn compat(command: super::Command) -> molten::failures::Result<()> {
     let parsed = molten::descriptor::parse_compatibility(&compatibility)?;
     let receipt = molten::descriptor::compatibility_receipt_value("compatibility", &compatibility)?;
     if let Some(path) = out.as_ref() {
-        super::io::write_file(path, &molten::codec::to_text(&compatibility)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&compatibility)?)?;
     } else {
         println!("{}", molten::codec::to_text(&compatibility)?);
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "schema compatibility receipt", &receipt)?;
     eprintln!("schema compat ok decision={} compatibility={}", parsed.decision, parsed.compatibility_ref);
     Ok(())
 }

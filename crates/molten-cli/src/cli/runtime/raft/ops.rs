@@ -76,7 +76,7 @@ fn run_membership_preflight(out: std::path::PathBuf, peer: &str) -> Outcome<()> 
 }
 
 fn run_show(artifact: std::path::PathBuf) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     println!("{}", super::io::artifact_summary(&value)?);
     Ok(())
 }

@@ -1,5 +1,4 @@
 mod command;
-mod io;
 mod ops;
 
 pub(crate) type UpgradeCommand = command::Command;

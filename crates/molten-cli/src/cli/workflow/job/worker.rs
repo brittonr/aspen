@@ -39,8 +39,8 @@ pub(super) struct RunInput<'a> {
 }
 
 pub(crate) fn request(args: RequestCommand) -> Result<(), CliError> {
-    let admission_value = super::io::read_preserves_file(&args.admission_receipt)?;
-    let execution_request_value = super::io::read_preserves_file(&args.execution_request)?;
+    let admission_value = crate::cli::shared::io::read_preserves_file(&args.admission_receipt)?;
+    let execution_request_value = crate::cli::shared::io::read_preserves_file(&args.execution_request)?;
     let request_value = request_value(RequestInput {
         admission_value: &admission_value,
         execution_request_value: &execution_request_value,
@@ -66,9 +66,9 @@ pub(crate) fn request(args: RequestCommand) -> Result<(), CliError> {
 }
 
 pub(crate) fn run_local(args: RunLocalCommand) -> Result<(), CliError> {
-    let request_value = super::io::read_preserves_file(&args.request)?;
-    let admission_value = super::io::read_preserves_file(&args.admission_receipt)?;
-    let execution_request_value = super::io::read_preserves_file(&args.execution_request)?;
+    let request_value = crate::cli::shared::io::read_preserves_file(&args.request)?;
+    let admission_value = crate::cli::shared::io::read_preserves_file(&args.admission_receipt)?;
+    let execution_request_value = crate::cli::shared::io::read_preserves_file(&args.execution_request)?;
     let chunk_root = args.chunks.unwrap_or_else(|| args.target_registry.join("job-chunks"));
     let executed = run_local_execution(RunInput {
         request_value: &request_value,
@@ -243,40 +243,46 @@ struct WriteInput<'a> {
 
 fn write_execution(input: WriteInput<'_>) -> Result<(), CliError> {
     std::fs::create_dir_all(input.run.out).map_err(CliError::from)?;
-    super::io::write_file(&input.run.out.join("request.preserves"), &molten::codec::to_text(input.run.request_value)?)?;
-    super::io::write_file(&input.run.out.join("envelope.preserves"), &molten::codec::to_text(&input.envelope.value)?)?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
+        &input.run.out.join("request.preserves"),
+        &molten::codec::to_text(input.run.request_value)?,
+    )?;
+    crate::cli::shared::io::write_file(
+        &input.run.out.join("envelope.preserves"),
+        &molten::codec::to_text(&input.envelope.value)?,
+    )?;
+    crate::cli::shared::io::write_file(
         &input.run.out.join("publish-receipt.preserves"),
         &molten::codec::to_text(&input.published.receipt_value)?,
     )?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &input.run.out.join("delivery-receipt.preserves"),
         &molten::codec::to_text(&input.delivery.receipt_value)?,
     )?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &input.run.out.join("delivery-log.preserves"),
         &molten::codec::to_text(&input.delivery_log.value)?,
     )?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &input.run.out.join("assignment.preserves"),
         &molten::codec::to_text(&input.executed.assignment_value)?,
     )?;
     super::io::write_indexed_values(input.run.out, "status", &input.executed.status_values)?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &input.run.out.join("result.preserves"),
         &molten::codec::to_text(&input.executed.result.value)?,
     )?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &input.run.out.join("worker-receipt.preserves"),
         &molten::codec::to_text(&input.executed.receipt_value)?,
     )?;
     if let Some(execution) = input.executed.execution.as_ref() {
-        super::io::write_file(
+        crate::cli::shared::io::write_file(
             &input.run.out.join("execution-receipt.preserves"),
             &molten::codec::to_text(&execution.receipt_value)?,
         )?;
         if let Some(run) = execution.run.as_ref() {
-            super::io::write_file(
+            crate::cli::shared::io::write_file(
                 &input.run.out.join("output.preserves"),
                 &molten::codec::to_text(&run.output_value)?,
             )?;

@@ -17,7 +17,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn run_runtime_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
-    let suite_value = super::io::read_preserves_file(&suite)?;
+    let suite_value = crate::cli::shared::io::read_preserves_file(&suite)?;
     let run = molten::worker_core::run_suite_value(&suite_value)?;
     super::io::write_service_runtime_run(&out, &suite_value, &run)?;
     println!(
@@ -47,7 +47,7 @@ fn run_two_service(out: FilePath) -> Outcome<()> {
 }
 
 fn supervise_suite(suite: FilePath, out: FilePath) -> Outcome<()> {
-    let suite_value = super::io::read_preserves_file(&suite)?;
+    let suite_value = crate::cli::shared::io::read_preserves_file(&suite)?;
     let run = molten::watchdog::run_service_supervision_suite_value(&suite_value)?;
     super::io::write_service_supervision_run(&out, &suite_value, &run)?;
     println!(
@@ -77,22 +77,22 @@ fn run_supervision_fixture(out: FilePath) -> Outcome<()> {
 }
 
 fn show_runtime(report: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&report)?;
+    let value = crate::cli::shared::io::read_preserves_file(&report)?;
     println!("{}", molten::worker_core::summary(&value)?);
     Ok(())
 }
 
 fn show_supervision(report: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&report)?;
+    let value = crate::cli::shared::io::read_preserves_file(&report)?;
     println!("{}", molten::watchdog::service_supervision_summary(&value)?);
     Ok(())
 }
 
 fn gate_supervision(report: FilePath, receipt_out: Option<FilePath>) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&report)?;
+    let value = crate::cli::shared::io::read_preserves_file(&report)?;
     let gate = molten::watchdog::gate_service_supervision_report(&value)?;
     let receipt = molten::codec::iovalue_from_packed(&gate.value)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "service supervision gate receipt", &receipt)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "service supervision gate receipt", &receipt)?;
     println!(
         "service supervision gate {} report={} suite={} restart={} monitors={} cleanup={} diagnostics={}",
         gate.decision,
@@ -107,7 +107,7 @@ fn gate_supervision(report: FilePath, receipt_out: Option<FilePath>) -> Outcome<
 }
 
 fn replay_runtime(report: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&report)?;
+    let value = crate::cli::shared::io::read_preserves_file(&report)?;
     let replay = molten::worker_core::replay_report(&value)?;
     println!(
         "service runtime replay {} expected={} actual={}",
@@ -117,7 +117,7 @@ fn replay_runtime(report: FilePath) -> Outcome<()> {
 }
 
 fn replay_supervision(report: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&report)?;
+    let value = crate::cli::shared::io::read_preserves_file(&report)?;
     let replay = molten::watchdog::replay_service_supervision_report(&value)?;
     println!(
         "service supervision replay {} expected={} actual={}",

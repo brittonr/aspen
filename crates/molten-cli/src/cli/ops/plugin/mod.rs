@@ -1,5 +1,4 @@
 pub(crate) mod command;
-mod io;
 mod ops;
 
 pub(crate) type PluginCommand = command::Top;

@@ -106,7 +106,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
         } => {
             let (sender, store) = open(&roots)?;
             let sender_id = identity(&sender)?;
-            let payload = super::io::read_preserves_file(&payload)?;
+            let payload = crate::cli::shared::io::read_preserves_file(&payload)?;
             let operation = super::ops::parse_remote_operation(&operation)?;
             let outcome = store.commit_with_evidence(&sender_id, &roots.topic, generation, operation, &payload)?;
             emit_outcome(outcome, roots.receipt_out.as_ref())
@@ -124,7 +124,7 @@ pub(super) fn run(command: Command) -> Outcome<()> {
         } => {
             let receiver = molten::node_state::DirectoryRoot::open_existing(&receiver_state_root)?;
             let store = molten::meshspace::RecordedSessionStore::open(&receiver)?;
-            let value = super::io::read_preserves_file(&envelope)?;
+            let value = crate::cli::shared::io::read_preserves_file(&envelope)?;
             let envelope = molten::meshspace::parse_envelope(&value)?;
             emit_outcome(store.receive_with_evidence(generation, &envelope)?, receipt_out.as_ref())
         }
@@ -145,7 +145,7 @@ fn identity(root: &molten::node_state::DirectoryRoot) -> Outcome<String> {
 }
 
 fn emit_commit(commit: molten::meshspace::RecordedSessionCommit, out: Option<&FilePath>) -> Outcome<()> {
-    super::io::emit_named_receipt(out, "local recorded session receipt", &commit.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(out, "local recorded session receipt", &commit.receipt_value)?;
     println!(
         "local recorded session={} generation={} observation={}",
         commit.session_ref, commit.generation, commit.observation_ref
@@ -160,7 +160,7 @@ fn emit_outcome(outcome: molten::meshspace::RecordedSessionOutcome, out: Option<
             receipt_value,
             diagnostics,
         } => {
-            super::io::emit_named_receipt(out, "local recorded session denial", &receipt_value)?;
+            crate::cli::shared::io::emit_named_receipt(out, "local recorded session denial", &receipt_value)?;
             Err(molten::failures::Failure::invalid_harness(diagnostics.join("; ")))
         }
     }

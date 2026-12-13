@@ -45,7 +45,7 @@ pub(super) fn run(command: super::command::Top) -> molten::failures::Result<()> 
             write_fixture(&out, &storage.value, &storage.fixture_ref, "vat portable storage fixture")
         }
         super::command::Top::Show { report } => {
-            let value = super::io::read_preserves_file(&report)?;
+            let value = crate::cli::shared::io::read_preserves_file(&report)?;
             println!("{}", molten::engine::vat_fixture_summary(&value)?);
             Ok(())
         }
@@ -58,7 +58,7 @@ fn write_fixture(
     reference: &str,
     label: &str,
 ) -> molten::failures::Result<()> {
-    super::io::write_file(out, &molten::codec::to_text(value)?)?;
+    crate::cli::shared::io::write_file(out, &molten::codec::to_text(value)?)?;
     println!("{label}: {reference}");
     Ok(())
 }

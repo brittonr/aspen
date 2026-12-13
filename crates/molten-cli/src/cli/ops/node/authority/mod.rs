@@ -18,14 +18,14 @@ pub(crate) fn control_request(input: super::command::authority::Request) -> molt
         resource_refs: &resource_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     println!("node control request {} written to {}", molten::codec::canonical_hash(&value)?, out.display());
     Ok(())
 }
 
 pub(crate) fn provenance_fixture(input: super::command::authority::Provenance) -> molten::failures::Result<()> {
     let value = molten::lineage_meta::synthetic_reviewed_record(&input.artifact_ref)?;
-    super::core::write_file(&input.out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::write_file(&input.out, &molten::codec::to_text(&value)?)?;
     println!(
         "node provenance fixture {} written to {}",
         molten::codec::canonical_hash(&value)?,
@@ -67,7 +67,7 @@ pub(crate) fn grant_fixture(input: super::command::authority::GrantFixture) -> m
         evidence_refs: &evidence_refs,
     })?;
     let grant_ref = molten::codec::canonical_hash(&value)?;
-    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     if let Some(state_root) = state_root.as_ref() {
         molten::daemon_core::import_control_authority_grant(state_root, &value)?;
     }
@@ -87,7 +87,7 @@ pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> mol
         as_of_epoch,
         receipt_out,
     } = input;
-    let grant_value = super::core::read_preserves_file(&grant)?;
+    let grant_value = crate::cli::shared::io::read_preserves_file(&grant)?;
     let imported = molten::daemon_core::import_control_authority_grant_checked(
         &molten::daemon_core::ControlAuthorityGrantImportInput {
             state_root: &state_root,
@@ -100,7 +100,7 @@ pub(crate) fn grant_import(input: super::command::authority::GrantImport) -> mol
             as_of_epoch,
         },
     )?;
-    super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node authority grant import receipt",
         &imported.receipt_value,
@@ -138,7 +138,7 @@ pub(crate) fn policy_fixture(input: super::command::authority::PolicyFixture) ->
             evidence_refs: &evidence_refs,
         })?;
     let policy_ref = molten::codec::canonical_hash(&value)?;
-    super::core::write_file(&out, &molten::codec::to_text(&value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&value)?)?;
     if let Some(state_root) = state_root.as_ref() {
         molten::daemon_core::import_control_supervisor_policy(state_root, &value)?;
     }
@@ -160,7 +160,7 @@ pub(crate) fn ticket_export(input: super::command::authority::TicketExport) -> m
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::core::write_file(&out, &molten::codec::to_text(&ticket.value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&ticket.value)?)?;
     println!("node live ticket {} written to {}", ticket.ticket_ref, out.display());
     Ok(())
 }
@@ -177,9 +177,9 @@ pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> m
         as_of_sequence,
         receipt_out,
     } = input;
-    let ticket_value = super::core::read_preserves_file(&ticket)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&ticket)?;
     let peer_admission_value =
-        peer_admission.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
+        peer_admission.as_ref().map(|path| crate::cli::shared::io::read_preserves_file(path)).transpose()?;
     let imported =
         molten::daemon_core::import_control_live_ticket(&molten::daemon_core::ControlLiveTicketImportInput {
             state_root: &state_root,
@@ -191,7 +191,11 @@ pub(crate) fn ticket_import(input: super::command::authority::TicketImport) -> m
             expected_peer: expected_peer.as_deref(),
             as_of_sequence,
         })?;
-    super::core::emit_named_receipt(receipt_out.as_ref(), "node live ticket import receipt", &imported.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        receipt_out.as_ref(),
+        "node live ticket import receipt",
+        &imported.receipt_value,
+    )?;
     println!(
         "node live ticket import decision={} ticket={} admission={} imported={} diagnostics={}",
         imported.decision,
@@ -214,7 +218,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
         receipt_out,
         ticket,
     } = input;
-    let ticket_value = super::core::read_preserves_file(&ticket)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&ticket)?;
     let admission = molten::daemon_core::admit_control_live_peer(&molten::daemon_core::ControlLivePeerAdmitInput {
         state_root: &state_root,
         ticket_value: &ticket_value,
@@ -224,7 +228,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
         policy_refs: &policy_refs,
         evidence_refs: &evidence_refs,
     })?;
-    super::core::emit_named_receipt(receipt_out.as_ref(), "node live peer admission", &admission.value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "node live peer admission", &admission.value)?;
     println!(
         "node live peer admit decision={} admission={} peer={} node={} topic={}",
         admission.decision, admission.admission_ref, admission.peer_id, admission.node_id, admission.topic

@@ -33,7 +33,7 @@ fn publish_local(
     receipt_out: Option<FilePath>,
     source: super::session::SourceArgs,
 ) -> Outcome<()> {
-    let envelope_value = super::io::read_preserves_file(&envelope)?;
+    let envelope_value = crate::cli::shared::io::read_preserves_file(&envelope)?;
     let envelope = molten::meshspace::parse_envelope(&envelope_value)?;
     let source = super::session::source(&source)?;
     let view = source.as_ref().map(|source| source.view(&envelope.topic)).transpose()?;
@@ -45,11 +45,15 @@ fn publish_local(
     )? {
         molten::meshspace::EnvelopePublication::Published(published) => published,
         molten::meshspace::EnvelopePublication::Denied { receipt_value } => {
-            super::io::emit_named_receipt(receipt_out.as_ref(), "remote sender denial", &receipt_value)?;
+            crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "remote sender denial", &receipt_value)?;
             return Err(molten::failures::Failure::invalid_harness("remote sender introduction denied"));
         }
     };
-    super::io::emit_named_receipt(receipt_out.as_ref(), "remote dataspace publish receipt", &published.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        receipt_out.as_ref(),
+        "remote dataspace publish receipt",
+        &published.receipt_value,
+    )?;
     println!("remote publish-local ok envelope={} root={}", published.envelope_ref, transport_root.display());
     Ok(())
 }
@@ -68,10 +72,14 @@ fn deliver_local(command: Command) -> Outcome<()> {
     };
     let delivered = molten::meshspace::deliver_local_gossip(&transport_root, &topic, &envelope_ref, &receiver_peer)?;
     if let Some(out) = out {
-        super::io::write_file(&out, &molten::codec::to_text(&delivered.envelope.value)?)?;
+        crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&delivered.envelope.value)?)?;
         println!("remote delivered envelope {} written to {}", delivered.envelope.envelope_ref, out.display());
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "remote dataspace deliver receipt", &delivered.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        receipt_out.as_ref(),
+        "remote dataspace deliver receipt",
+        &delivered.receipt_value,
+    )?;
     println!(
         "remote deliver-local ok envelope={} topic={} receiver={}",
         delivered.envelope.envelope_ref, topic, receiver_peer
@@ -93,19 +101,25 @@ fn run_two_peer(transport_root: FilePath, out: FilePath) -> Outcome<()> {
 }
 
 fn write_two_peer_outputs(out: &FilePathRef, harness: &molten::meshspace::TwoPeerHarness) -> Outcome<()> {
-    super::io::write_file(&out.join("delivery-log.preserves"), &molten::codec::to_text(&harness.delivery_log.value)?)?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
+        &out.join("delivery-log.preserves"),
+        &molten::codec::to_text(&harness.delivery_log.value)?,
+    )?;
+    crate::cli::shared::io::write_file(
         &out.join("admission-receipt.preserves"),
         &molten::codec::to_text(&harness.admission_receipt_value)?,
     )?;
-    super::io::write_file(&out.join("gate-receipt.preserves"), &molten::codec::to_text(&harness.receipt_value)?)?;
+    crate::cli::shared::io::write_file(
+        &out.join("gate-receipt.preserves"),
+        &molten::codec::to_text(&harness.receipt_value)?,
+    )?;
     let turn_context_ref = remote_gate_turn_context_ref(&harness.receipt_value)?;
     let summary = two_peer_summary(harness, &turn_context_ref)?;
-    super::io::write_file(
+    crate::cli::shared::io::write_file(
         &out.join("turn-context-ref.preserves"),
         &molten::codec::to_text(&molten::codec::string(&turn_context_ref))?,
     )?;
-    super::io::write_file(&out.join("summary.preserves"), &molten::codec::to_text(&summary)?)
+    crate::cli::shared::io::write_file(&out.join("summary.preserves"), &molten::codec::to_text(&summary)?)
 }
 
 fn two_peer_summary(
@@ -130,14 +144,14 @@ fn gate(
     turn_context_refs: Vec<String>,
     receipt_out: Option<FilePath>,
 ) -> Outcome<()> {
-    let log_value = super::io::read_preserves_file(&delivery_log)?;
+    let log_value = crate::cli::shared::io::read_preserves_file(&delivery_log)?;
     let log = molten::meshspace::parse_delivery_log(&log_value)?;
     let receipts = admission_receipts
         .iter()
-        .map(|path| super::io::read_preserves_file(path))
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .collect::<Outcome<Vec<_>>>()?;
     let receipt = molten::meshspace::gate_receipt_value(&log, &receipts, &turn_context_refs)?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "remote dataspace gate receipt", &receipt)
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "remote dataspace gate receipt", &receipt)
 }
 
 fn run_remote_envelope_command(command: EnvelopeCommand) -> Outcome<()> {
@@ -156,7 +170,7 @@ fn run_remote_envelope_command(command: EnvelopeCommand) -> Outcome<()> {
             source,
             receipt_out,
         } => {
-            let payload = super::io::read_preserves_file(&payload)?;
+            let payload = crate::cli::shared::io::read_preserves_file(&payload)?;
             let operation = parse_remote_operation(&operation)?;
             let source = super::session::source(&source)?;
             let view = source.as_ref().map(|source| source.view(&topic)).transpose()?;
@@ -180,11 +194,15 @@ fn run_remote_envelope_command(command: EnvelopeCommand) -> Outcome<()> {
                     receipt_value,
                     diagnostics,
                 } => {
-                    super::io::emit_named_receipt(receipt_out.as_ref(), "remote sender denial", &receipt_value)?;
+                    crate::cli::shared::io::emit_named_receipt(
+                        receipt_out.as_ref(),
+                        "remote sender denial",
+                        &receipt_value,
+                    )?;
                     return Err(molten::failures::Failure::invalid_harness(diagnostics.join("; ")));
                 }
             };
-            super::io::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
+            crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&envelope.value)?)?;
             println!("remote envelope {} written to {}", envelope.envelope_ref, out.display());
             Ok(())
         }

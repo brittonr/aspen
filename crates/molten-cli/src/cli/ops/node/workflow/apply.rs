@@ -14,11 +14,14 @@ struct Loaded {
 
 impl Loaded {
     fn read(input: &super::super::command::live::Apply) -> molten::failures::Result<Self> {
-        let bundle_value = super::super::core::read_preserves_file(&input.bundle)?;
-        let receipt_value =
-            input.gate_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
+        let bundle_value = crate::cli::shared::io::read_preserves_file(&input.bundle)?;
+        let receipt_value = input
+            .gate_receipt
+            .as_ref()
+            .map(|path| crate::cli::shared::io::read_preserves_file(path))
+            .transpose()?;
         let request_value =
-            input.request.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
+            input.request.as_ref().map(|path| crate::cli::shared::io::read_preserves_file(path)).transpose()?;
         Ok(Self {
             bundle_value,
             receipt_value,
@@ -128,9 +131,9 @@ fn write_outputs(
     applied: &molten::daemon_core::ControlLiveWorkflowBundleApply,
 ) -> molten::failures::Result<()> {
     if let (Some(path), Some(value)) = (input.send_receipt_out.as_ref(), applied.send_receipt_value.as_ref()) {
-        super::super::core::write_file(path, &molten::codec::to_text(value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(value)?)?;
     }
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "node control live workflow bundle apply receipt",
         &applied.receipt_value,

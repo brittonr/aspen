@@ -43,13 +43,13 @@ pub(crate) fn init(input: super::command::base::Init) -> molten::failures::Resul
     });
     let init = init_node(&state_root, &node_id, profile, override_state_root_ref)?;
     if let Some(path) = config_out.as_ref() {
-        super::core::write_file(path, &molten::codec::to_text(&init.config_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&init.config_value)?)?;
     }
     if let Some(path) = identity_receipt_out.as_ref() {
-        super::core::write_file(path, &molten::codec::to_text(&init.identity_receipt_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&init.identity_receipt_value)?)?;
     }
     if let Some(path) = profile_resolution_out.as_ref() {
-        super::core::write_file(path, &molten::codec::to_text(&init.profile_resolution_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&init.profile_resolution_value)?)?;
     }
     println!(
         "node init config={} identity={} identity_receipt={} profile_resolution={} state_root={}",
@@ -159,7 +159,7 @@ pub(crate) fn run(input: super::command::base::Run) -> molten::failures::Result<
         unclean_restart,
     )?;
     if let Some(path) = startup_out.as_ref() {
-        super::core::write_file(path, &molten::codec::to_text(&run.startup_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&run.startup_value)?)?;
     }
     println!(
         "node run startup={} adapters={} unclean_classification={} state_root={}",
@@ -187,9 +187,13 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::failures
     })?;
     drop(hosted);
     if let Some(path) = heartbeat_out.as_ref() {
-        super::core::write_file(path, &molten::codec::to_text(&loop_run.heartbeat_receipt_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&loop_run.heartbeat_receipt_value)?)?;
     }
-    super::core::emit_named_receipt(receipt_out.as_ref(), "node control loop receipt", &loop_run.loop_receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        receipt_out.as_ref(),
+        "node control loop receipt",
+        &loop_run.loop_receipt_value,
+    )?;
     println!(
         "node run-loop loop_receipt={} heartbeat={} processed={} stopped={}",
         loop_run.loop_receipt_ref,
@@ -201,8 +205,11 @@ pub(crate) fn run_loop(input: super::command::base::RunLoop) -> molten::failures
 }
 
 pub(crate) fn serve(input: super::command::base::Serve) -> molten::failures::Result<()> {
-    let supervisor_policy_value =
-        input.supervisor_policy.as_ref().map(|path| super::core::read_preserves_file(path)).transpose()?;
+    let supervisor_policy_value = input
+        .supervisor_policy
+        .as_ref()
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .transpose()?;
     if input.live_iroh {
         serve_live(input, supervisor_policy_value.as_ref())
     } else {
@@ -228,7 +235,7 @@ fn serve_local(
         stop_marker: input.stop_marker.as_deref(),
     })?;
     drop(hosted);
-    super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "node control service run receipt",
         &served.service_receipt_value,

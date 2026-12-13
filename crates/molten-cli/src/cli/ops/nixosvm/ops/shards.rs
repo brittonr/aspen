@@ -1,13 +1,13 @@
 use super::*;
 
 pub(super) fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()> {
-    let topology = super::io::read_preserves_file(&input.topology)?;
+    let topology = crate::cli::shared::io::read_preserves_file(&input.topology)?;
     let node_evidence = read_preserves_files(&input.node_evidence)?;
     let node_receipts = read_preserves_files(&input.node_receipts)?;
     let transport_receipts = read_preserves_files(&input.transport_receipts)?;
-    let test_run = super::io::read_preserves_file(&input.test_run)?;
+    let test_run = crate::cli::shared::io::read_preserves_file(&input.test_run)?;
     let child_artifacts = read_preserves_files(&input.child_artifacts)?;
-    let log_refs = super::io::raw_file_refs(&input.logs)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&input.logs)?;
     let shard = molten::machine::evaluate_vm_shard_run(&molten::machine::NixosVmShardRunInput {
         shard_id: &input.shard_id,
         topology_value: &topology,
@@ -21,8 +21,8 @@ pub(super) fn run_shard_run(input: super::command::ShardRunInput) -> Outcome<()>
         unavailable: input.unavailable,
         caveats: &input.caveats,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &shard.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &shard.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "nixos-vm shard-run ref={} decision={} scope={} diagnostics={}",
@@ -52,8 +52,8 @@ pub(super) fn run_aggregate(input: super::command::AggregateInput) -> Outcome<()
         shard_values: &shards,
         caveats: &input.caveats,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &aggregate.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &aggregate.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "nixos-vm aggregate ref={} decision={} diagnostics={}",
@@ -75,7 +75,7 @@ pub(super) fn run_aggregate(input: super::command::AggregateInput) -> Outcome<()
 pub(super) fn read_preserves_files(paths: &[FilePath]) -> Outcome<Vec<preserves::IOValue>> {
     let mut values = Vec::with_capacity(paths.len());
     for path in paths {
-        values.push(super::io::read_preserves_file(path)?);
+        values.push(crate::cli::shared::io::read_preserves_file(path)?);
     }
     Ok(values)
 }
@@ -170,7 +170,7 @@ pub(super) fn manifest_path(root: Option<&FilePath>, path: &std::path::Path) -> 
 }
 
 pub(super) fn run_show(artifact: FilePath) -> Outcome<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     let reference = molten::codec::canonical_hash(&value)?;
     let rendered = molten::codec::to_text(&value)?;
     let kind = super::io::kind(&rendered);

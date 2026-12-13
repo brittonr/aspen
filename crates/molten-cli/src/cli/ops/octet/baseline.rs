@@ -44,7 +44,7 @@ pub(super) fn run(command: Command) -> molten::failures::Result<()> {
                     expires_at,
                     target_next,
                 })?;
-            super::io::write_file(&out, &molten::codec::to_text(&baseline.baseline_value)?)?;
+            crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&baseline.baseline_value)?)?;
             println!(
                 "octet warning baseline {} written to {} findings={} critical={}",
                 baseline.baseline_ref,
@@ -62,10 +62,10 @@ pub(super) fn run(command: Command) -> molten::failures::Result<()> {
             receipt_out,
             reviews,
         } => {
-            let baseline_value = super::io::read_preserves_file(&baseline)?;
+            let baseline_value = crate::cli::shared::io::read_preserves_file(&baseline)?;
             let review_values = reviews
                 .iter()
-                .map(|path| super::io::read_preserves_file(path))
+                .map(|path| crate::cli::shared::io::read_preserves_file(path))
                 .collect::<molten::failures::Result<Vec<_>>>()?;
             let evaluation =
                 molten::quality::check_octet_warning_baseline(&molten::quality::OctetBaselineCheckInput {
@@ -75,7 +75,11 @@ pub(super) fn run(command: Command) -> molten::failures::Result<()> {
                     as_of,
                     review_values,
                 })?;
-            super::io::emit_named_receipt(receipt_out.as_ref(), "octet baseline receipt", &evaluation.receipt_value)?;
+            crate::cli::shared::io::emit_named_receipt(
+                receipt_out.as_ref(),
+                "octet baseline receipt",
+                &evaluation.receipt_value,
+            )?;
             if evaluation.decision != "pass" {
                 return Err(molten::failures::Failure::invalid_harness(format!(
                     "octet baseline denied receipt={} artifacts={}",

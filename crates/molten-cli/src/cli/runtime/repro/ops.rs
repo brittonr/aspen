@@ -62,11 +62,17 @@ pub(super) fn run(command: Command) -> Outcome<()> {
 }
 
 fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<FilePath>) -> Outcome<()> {
-    let artifact_value = super::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "export")?;
+    let artifact_value =
+        crate::cli::shared::io::read_preserves_file_with_failure(&report, failure_out.as_ref(), "export")?;
     let export_profile = match molten::testbed::ReproExportProfile::parse(&profile) {
         Ok(profile) => profile,
         Err(error) => {
-            super::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &artifact_value)?;
+            crate::cli::shared::io::write_optional_artifact_failure(
+                failure_out.as_ref(),
+                "export",
+                &error,
+                &artifact_value,
+            )?;
             return Err(error);
         }
     };
@@ -89,16 +95,24 @@ fn export(report: FilePath, out: FilePath, profile: String, failure_out: Option<
 }
 
 fn verify(bundle: FilePath, failure_out: Option<FilePath>, receipt_out: Option<FilePath>) -> Outcome<()> {
-    let bundle_value = super::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "verify")?;
+    let bundle_value =
+        crate::cli::shared::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "verify")?;
     let receipt = match molten::testbed::repro_verify_receipt_value(&bundle_value) {
         Ok(receipt) => receipt,
         Err(error) => {
-            super::io::write_optional_artifact_failure(failure_out.as_ref(), "verify", &error, &bundle_value)?;
+            crate::cli::shared::io::write_optional_artifact_failure(
+                failure_out.as_ref(),
+                "verify",
+                &error,
+                &bundle_value,
+            )?;
             return Err(error);
         }
     };
-    if let Err(error) = super::io::emit_verify_receipt(receipt_out.as_ref(), &receipt) {
-        super::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &bundle_value)?;
+    if let Err(error) =
+        crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "repro verify receipt", &receipt)
+    {
+        crate::cli::shared::io::write_optional_artifact_failure(failure_out.as_ref(), "export", &error, &bundle_value)?;
         return Err(error);
     }
     Ok(())
@@ -110,10 +124,11 @@ fn unpack(
     reveal_receipts: Vec<FilePath>,
     failure_out: Option<FilePath>,
 ) -> Outcome<()> {
-    let bundle_value = super::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "unpack")?;
+    let bundle_value =
+        crate::cli::shared::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "unpack")?;
     let reveal_receipt_values = reveal_receipts
         .iter()
-        .map(|path| super::io::read_preserves_file(path))
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .collect::<Outcome<Vec<_>>>()?;
     super::bundle::unpack_report(&bundle_value, &out, &reveal_receipt_values, failure_out.as_ref())
 }
@@ -125,15 +140,25 @@ fn publish(
     receipt_out: Option<FilePath>,
     failure_out: Option<FilePath>,
 ) -> Outcome<()> {
-    let bundle_value = super::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "publish")?;
+    let bundle_value =
+        crate::cli::shared::io::read_preserves_file_with_failure(&bundle, failure_out.as_ref(), "publish")?;
     let published = match molten::netlink::publish_bundle(&store, &bundle_value, &node) {
         Ok(published) => published,
         Err(error) => {
-            super::io::write_optional_artifact_failure(failure_out.as_ref(), "publish", &error, &bundle_value)?;
+            crate::cli::shared::io::write_optional_artifact_failure(
+                failure_out.as_ref(),
+                "publish",
+                &error,
+                &bundle_value,
+            )?;
             return Err(error);
         }
     };
-    super::io::emit_named_receipt(receipt_out.as_ref(), "iroh repro exchange receipt", &published.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        receipt_out.as_ref(),
+        "iroh repro exchange receipt",
+        &published.receipt_value,
+    )?;
     println!("repro publish ok ticket={} bundle={}", published.ticket, published.bundle_ref);
     Ok(())
 }
@@ -149,11 +174,15 @@ fn fetch(input: FetchInput) -> Outcome<()> {
     }) {
         Ok(fetched) => fetched,
         Err(error) => {
-            super::io::write_optional_failure(input.failure_out.as_ref(), "fetch", &error, None)?;
+            crate::cli::shared::io::write_optional_failure(input.failure_out.as_ref(), "fetch", &error, None)?;
             return Err(error);
         }
     };
-    super::io::emit_named_receipt(input.receipt_out.as_ref(), "iroh repro exchange receipt", &fetched.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        input.receipt_out.as_ref(),
+        "iroh repro exchange receipt",
+        &fetched.receipt_value,
+    )?;
     println!("repro fetch ok ticket={} bundle={}", fetched.ticket, fetched.bundle_ref);
     Ok(())
 }

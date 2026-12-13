@@ -12,7 +12,7 @@ pub(super) fn put(command: super::Command) -> molten::failures::Result<()> {
     else {
         return dispatch_mismatch("put");
     };
-    let value = super::io::read_preserves_file(&value)?;
+    let value = crate::cli::shared::io::read_preserves_file(&value)?;
     let producer_ref = match producer_ref {
         Some(producer_ref) => producer_ref,
         None => super::io::local_ref("producer", &namespace, &key)?,
@@ -29,9 +29,9 @@ pub(super) fn put(command: super::Command) -> molten::failures::Result<()> {
         admission,
     })?;
     if let Some(path) = ref_out.as_ref() {
-        super::io::write_file(path, &molten::codec::to_text(&put.typed_ref_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&put.typed_ref_value)?)?;
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &put.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &put.receipt_value)?;
     println!(
         "storage put ok namespace={} key={} storage_ref={} schema_ref={} value_ref={} store={}",
         namespace,
@@ -62,7 +62,7 @@ pub(super) fn get(command: super::Command) -> molten::failures::Result<()> {
         let expected_schema_ref = schema_ref.as_deref().ok_or_else(|| {
             molten::failures::Failure::invalid_harness("storage get --migration-recipe requires --schema-ref target")
         })?;
-        let recipe_value = super::io::read_preserves_file(migration_recipe)?;
+        let recipe_value = crate::cli::shared::io::read_preserves_file(migration_recipe)?;
         molten::cells::get_value_with_migration(molten::cells::MigrationGetInput {
             root: &store,
             namespace: &namespace,
@@ -76,11 +76,11 @@ pub(super) fn get(command: super::Command) -> molten::failures::Result<()> {
     };
     let text = molten::codec::to_text(&get.value)?;
     if let Some(path) = out.as_ref() {
-        super::io::write_file(path, &text)?;
+        crate::cli::shared::io::write_file(path, &text)?;
     } else {
         println!("{text}");
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &get.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &get.receipt_value)?;
     eprintln!(
         "storage get ok namespace={} key={} storage_ref={} schema_ref={} store={}",
         namespace,
@@ -113,7 +113,7 @@ pub(super) fn recipe(command: super::Command) -> molten::failures::Result<()> {
         policy_refs: vec![super::io::local_ref("migration-policy", "recipe", "policy")?],
         evidence_refs: vec![super::io::local_ref("migration-evidence", "recipe", "evidence")?],
     })?;
-    super::io::write_file(&out, &molten::codec::to_text(&recipe)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&recipe)?)?;
     println!("storage recipe ok recipe_ref={} out={}", molten::codec::canonical_hash(&recipe)?, out.display());
     Ok(())
 }
@@ -130,13 +130,13 @@ pub(super) fn migrate(command: super::Command) -> molten::failures::Result<()> {
     else {
         return dispatch_mismatch("migrate");
     };
-    let recipe = super::io::read_preserves_file(&recipe)?;
+    let recipe = crate::cli::shared::io::read_preserves_file(&recipe)?;
     let admission = molten::cells::Admission::local_fixture(&format!("cli:{namespace}:{key}"));
     let migrated = molten::cells::migrate_value(&store, &namespace, &key, &recipe, &admission)?;
     if let Some(path) = ref_out.as_ref() {
-        super::io::write_file(path, &molten::codec::to_text(&migrated.typed_ref_value)?)?;
+        crate::cli::shared::io::write_file(path, &molten::codec::to_text(&migrated.typed_ref_value)?)?;
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &migrated.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &migrated.receipt_value)?;
     println!(
         "storage migrate ok namespace={} key={} old_ref={} new_ref={} recipe={} store={}",
         namespace,
@@ -160,7 +160,7 @@ pub(super) fn verify(command: super::Command) -> molten::failures::Result<()> {
         return dispatch_mismatch("verify");
     };
     let verified = molten::cells::verify_ref(&store, &storage_ref, schema_ref.as_deref())?;
-    super::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &verified.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "typed storage receipt", &verified.receipt_value)?;
     println!(
         "storage verify ok storage_ref={} namespace={} key={} schema_ref={} store={}",
         verified.storage_ref,

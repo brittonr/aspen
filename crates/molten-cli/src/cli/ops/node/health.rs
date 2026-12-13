@@ -15,7 +15,7 @@ pub(crate) fn shutdown(input: super::command::health::Shutdown) -> molten::failu
         index_receipt_refs: &index_receipt_refs,
         diagnostics: &[],
     })?;
-    super::core::emit_named_receipt(receipt_out.as_ref(), "node shutdown receipt", &receipt)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "node shutdown receipt", &receipt)?;
     println!("node shutdown receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())
 }
@@ -29,7 +29,7 @@ pub(crate) fn restart(input: super::command::health::Restart) -> molten::failure
         open_job_refs,
         receipt_out,
     } = input;
-    let startup_value = super::core::read_preserves_file(&startup_receipt)?;
+    let startup_value = crate::cli::shared::io::read_preserves_file(&startup_receipt)?;
     let startup = molten::kernel::parse_node_startup_receipt(&startup_value)?;
     let receipt = molten::kernel::node_restart_health_receipt_value(&molten::kernel::RestartHealthReceiptValueInput {
         startup_receipt: &startup,
@@ -39,7 +39,7 @@ pub(crate) fn restart(input: super::command::health::Restart) -> molten::failure
         open_job_refs: &open_job_refs,
         diagnostics: &[],
     })?;
-    super::core::emit_named_receipt(receipt_out.as_ref(), "node health receipt", &receipt)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "node health receipt", &receipt)?;
     println!("node health receipt={}", molten::codec::canonical_hash(&receipt)?);
     Ok(())
 }

@@ -10,7 +10,7 @@ pub(crate) fn deliver(input: super::super::super::command::control::IngressDeliv
         topic: &topic,
         envelope_ref: &envelope_ref,
     })?;
-    super::super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control ingress receipt",
         &delivered.ingress_receipt_value,

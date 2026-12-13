@@ -1,5 +1,4 @@
 mod command;
-mod io;
 mod keyring;
 mod keys;
 mod operator;

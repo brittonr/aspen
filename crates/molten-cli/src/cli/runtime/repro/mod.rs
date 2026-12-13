@@ -1,7 +1,6 @@
 #[path = "../../../../../../src/cli/runtime/repro/bundle.rs"]
 mod bundle;
 mod command;
-mod io;
 mod ops;
 
 pub(crate) type ReproCommand = command::Top;

@@ -37,7 +37,7 @@ pub(super) fn parse(command: super::Command) -> molten::failures::Result<()> {
         expected_refs,
         resolution_refs,
     })?;
-    super::io::write_file(&out, &molten::codec::to_text(&transcript.value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&transcript.value)?)?;
     println!(
         "transcript parse ok transcript={} stanzas={} out={}",
         transcript.transcript_ref,
@@ -63,7 +63,7 @@ pub(super) fn run(command: super::Command) -> molten::failures::Result<()> {
     let artifact = match super::io::read_transcript_input(&transcript) {
         Ok(artifact) => artifact,
         Err(error) => {
-            super::io::write_optional_failure(failure_out.as_ref(), "parse", &error, None)?;
+            crate::cli::shared::io::write_optional_failure(failure_out.as_ref(), "parse", &error, None)?;
             return Err(error);
         }
     };
@@ -78,16 +78,21 @@ pub(super) fn run(command: super::Command) -> molten::failures::Result<()> {
         allocate_state_root,
     )?;
     if let Some(path) = out.as_ref() {
-        super::io::write_file(path, &molten::narratives::render_transcript(&artifact, Some(&run))?)?;
+        crate::cli::shared::io::write_file(path, &molten::narratives::render_transcript(&artifact, Some(&run))?)?;
     }
-    super::io::emit_named_receipt(receipt_out.as_ref(), "transcript run receipt", &run.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(receipt_out.as_ref(), "transcript run receipt", &run.receipt_value)?;
     eprintln!(
         "transcript run decision={} transcript={} receipt={}",
         run.decision, run.transcript_ref, run.receipt_ref
     );
     if run.decision == "deny" || run.decision == "error" {
         let error = molten::failures::Failure::invalid_harness(format!("transcript run decision {}", run.decision));
-        super::io::write_optional_failure(failure_out.as_ref(), "run", &error, Some(vec![run.receipt_value]))?;
+        crate::cli::shared::io::write_optional_failure(
+            failure_out.as_ref(),
+            "run",
+            &error,
+            Some(vec![run.receipt_value]),
+        )?;
         return Err(error);
     }
     Ok(())
@@ -122,7 +127,7 @@ pub(super) fn render(command: super::Command) -> molten::failures::Result<()> {
     let run = receipt
         .as_ref()
         .map(|path| {
-            let receipt_value = super::io::read_preserves_file(path)?;
+            let receipt_value = crate::cli::shared::io::read_preserves_file(path)?;
             let receipt = molten::narratives::parse_transcript_run_receipt(&receipt_value)?;
             Ok::<molten::narratives::TranscriptRun, molten::failures::Failure>(molten::narratives::TranscriptRun {
                 transcript_ref: receipt.transcript_ref,
@@ -135,7 +140,7 @@ pub(super) fn render(command: super::Command) -> molten::failures::Result<()> {
             })
         })
         .transpose()?;
-    super::io::write_file(&out, &molten::narratives::render_transcript(&artifact, run.as_ref())?)?;
+    crate::cli::shared::io::write_file(&out, &molten::narratives::render_transcript(&artifact, run.as_ref())?)?;
     println!("transcript render ok transcript={} out={}", artifact.transcript_ref, out.display());
     Ok(())
 }

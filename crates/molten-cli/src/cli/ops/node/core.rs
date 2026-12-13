@@ -1,32 +1,3 @@
-pub(crate) fn read_preserves_file(path: &std::path::Path) -> molten::failures::Result<preserves::IOValue> {
-    let text = std::fs::read_to_string(path).map_err(molten::failures::Failure::from)?;
-    molten::codec::parse_text(&text)
-}
-
-pub(crate) fn emit_named_receipt(
-    path: Option<&std::path::PathBuf>,
-    label: &str,
-    receipt: &preserves::IOValue,
-) -> molten::failures::Result<()> {
-    let receipt_text = molten::codec::to_text(receipt)?;
-    let receipt_ref = molten::codec::canonical_hash(receipt)?;
-    if let Some(path) = path {
-        write_file(path, &receipt_text)?;
-        println!("{label} {receipt_ref} written to {}", path.display());
-    } else {
-        println!("{receipt_text}");
-        eprintln!("{label} {receipt_ref}");
-    }
-    Ok(())
-}
-
-pub(crate) fn write_file(path: &std::path::Path, contents: &str) -> molten::failures::Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
-    }
-    std::fs::write(path, contents).map_err(molten::failures::Failure::from)
-}
-
 /// Write a file through a sibling staging file and a rename, so a reader that
 /// waits for the path never observes partial contents.
 pub(crate) fn write_file_replace(path: &std::path::Path, contents: &str) -> molten::failures::Result<()> {
@@ -40,6 +11,6 @@ pub(crate) fn write_file_replace(path: &std::path::Path, contents: &str) -> molt
     staging_name.push(name);
     staging_name.push(".staging");
     let staging = path.with_file_name(staging_name);
-    write_file(&staging, contents)?;
+    crate::cli::shared::io::write_file(&staging, contents)?;
     std::fs::rename(&staging, path).map_err(molten::failures::Failure::from)
 }

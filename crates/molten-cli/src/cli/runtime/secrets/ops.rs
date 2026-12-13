@@ -17,17 +17,20 @@ pub(super) fn run_fixture(out: std::path::PathBuf) -> molten::failures::Result<(
         ("private-bundle-profile", &run.private_bundle.value),
     ];
     for (name, value) in records {
-        super::io::write_file(&out.join(format!("{name}.preserves")), &super::io::packed_text(value)?)?;
+        crate::cli::shared::io::write_file(
+            &out.join(format!("{name}.preserves")),
+            &crate::cli::shared::io::packed_text(value)?,
+        )?;
     }
-    super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
+    crate::cli::shared::io::write_indexed_packed_values(&out, "evidence", &run.evidence_values)?;
     let report = molten::codec::iovalue_from_packed(&run.value)?;
-    super::io::write_file(&out.join("summary.txt"), &molten::vault::fixture_report_summary(&report)?)?;
+    crate::cli::shared::io::write_file(&out.join("summary.txt"), &molten::vault::fixture_report_summary(&report)?)?;
     println!("secrets fixture ok report={} out={}", run.report_ref, out.display());
     Ok(())
 }
 
 pub(super) fn show(artifact: std::path::PathBuf) -> molten::failures::Result<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     match molten::vault::fixture_report_summary(&value) {
         Ok(summary) => println!("{summary}"),
         Err(_) => println!("{}", molten::vault::secrets_summary(&value)?),

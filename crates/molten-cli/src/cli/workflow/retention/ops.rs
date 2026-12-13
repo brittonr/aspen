@@ -17,7 +17,7 @@ pub(crate) fn explain(args: super::command::ops::Explain) -> molten::failures::R
         subsystem: subsystem.as_deref(),
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &explain.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention explain ref={} object={} pins={} admissions={} clearances={} plans={} applies={} executes={} audits={} receipts={} tombstones={} diagnostics={}",
@@ -45,7 +45,7 @@ pub(crate) fn bundle_export(args: super::command::ops::BundleExport) -> molten::
         out,
         profile,
     } = args;
-    let explain_value = super::io::read_preserves_file(&explain)?;
+    let explain_value = crate::cli::shared::io::read_preserves_file(&explain)?;
     let profile = molten::custody::CandidateBundleExportProfile::parse(&profile)?;
     let bundle = molten::custody::export_candidate_bundle(molten::custody::CandidateBundleExportInput {
         root: &root,
@@ -71,7 +71,7 @@ pub(crate) fn bundle_verify(args: super::command::ops::BundleVerify) -> molten::
         molten::custody::verify_candidate_bundle(molten::custody::CandidateBundleVerifyInput { bundle_dir: &bundle })?;
     let text = molten::codec::to_text(&molten::codec::iovalue_from_packed(&verify.value)?)?;
     if let Some(path) = receipt_out {
-        super::io::write_file(&path, &text)?;
+        crate::cli::shared::io::write_file(&path, &text)?;
         eprintln!("retention bundle verify receipt {} written to {}", verify.verify_ref, path.display());
     } else {
         println!("{text}");
@@ -109,7 +109,7 @@ pub(crate) fn gc_plan(args: super::command::ops::GcPlan) -> molten::failures::Re
         evidence: &evidence,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &plan.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention gc plan ref={} decision={} subsystem={} action={} object={} gates={} diagnostics={}",
@@ -136,7 +136,7 @@ pub(crate) fn gc_apply_plan(args: super::command::ops::GcApplyPlan) -> molten::f
         plan_ref: &plan_ref,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &apply.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention gc apply ref={} decision={} plan={} recomputed={} receipt={} tombstone={} diagnostics={}",
@@ -163,7 +163,7 @@ pub(crate) fn gc_audit(args: super::command::ops::GcAudit) -> molten::failures::
         execution_ref: &execution_ref,
     })?;
     let is_written_to_file = super::io::write_optional_preserves(out.as_ref(), &audit.value)?;
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention gc audit ref={} decision={} plan={} apply={} execution={} receipt={} tombstone={} diagnostics={}",
@@ -215,7 +215,7 @@ pub(crate) fn check(args: super::command::ops::Check) -> molten::failures::Resul
     let is_written_to_file = super::io::write_optional_preserves(receipt_out.as_ref(), &evaluation.receipt.value)?;
     let tombstone_ref =
         evaluation.tombstone.as_ref().map(|tombstone| tombstone.tombstone_ref.as_str()).unwrap_or("none");
-    super::io::print_or_log_summary(
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "retention decision={} action={} object={} receipt={} tombstone={}",
@@ -238,7 +238,7 @@ pub(crate) fn run_fixture(args: super::command::ops::RunFixture) -> molten::fail
 
 pub(crate) fn show(args: super::command::ops::Show) -> molten::failures::Result<()> {
     let super::command::ops::Show { artifact } = args;
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     println!("{}", molten::custody::summary(&value)?);
     Ok(())
 }

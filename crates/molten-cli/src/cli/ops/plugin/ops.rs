@@ -3,10 +3,10 @@ pub(super) fn install(
     registry: std::path::PathBuf,
     out: std::path::PathBuf,
 ) -> molten::failures::Result<()> {
-    let manifest_value = super::io::read_preserves_file(&manifest)?;
+    let manifest_value = crate::cli::shared::io::read_preserves_file(&manifest)?;
     let receipt = molten::extension::install_plugin(&registry, &manifest_value)?;
     let receipt_value = molten::codec::iovalue_from_packed(&receipt.value)?;
-    super::io::write_file(&out, &molten::codec::to_text(&receipt_value)?)?;
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&receipt_value)?)?;
     println!(
         "plugin install decision={} receipt={} manifest={} out={}",
         receipt.decision,
@@ -20,8 +20,8 @@ pub(super) fn install(
 pub(super) fn run_fixture(state_root: std::path::PathBuf, out: std::path::PathBuf) -> molten::failures::Result<()> {
     let run = molten::extension::minimal_plugin_fixture(&state_root)?;
     std::fs::create_dir_all(&out).map_err(molten::failures::Failure::from)?;
-    super::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.report_value)?)?;
-    super::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
+    crate::cli::shared::io::write_file(&out.join("report.preserves"), &molten::codec::to_text(&run.report_value)?)?;
+    crate::cli::shared::io::write_indexed_values(&out, "evidence", &run.evidence_values)?;
     println!(
         "plugin fixture decision={} manifest={} install={} health={} removal={} out={}",
         run.decision,
@@ -35,7 +35,7 @@ pub(super) fn run_fixture(state_root: std::path::PathBuf, out: std::path::PathBu
 }
 
 pub(super) fn show(artifact: std::path::PathBuf) -> molten::failures::Result<()> {
-    let value = super::io::read_preserves_file(&artifact)?;
+    let value = crate::cli::shared::io::read_preserves_file(&artifact)?;
     println!("{}", molten::extension::plugin_summary(&value)?);
     Ok(())
 }

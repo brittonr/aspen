@@ -12,14 +12,10 @@ pub(crate) fn emit_job_analysis(value: &IoValue, out: Option<&FsPathBuf>) -> Res
     emit_analysis(value, out)
 }
 
-pub(crate) fn read_preserves_file(path: &FsPath) -> Result<IoValue, CliError> {
-    molten::codec::parse_text(&std::fs::read_to_string(path)?)
-}
-
 pub(crate) fn read_preserves_files(paths: &[FsPathBuf]) -> Result<Vec<IoValue>, CliError> {
     let mut values = super::core::Items::new(super::JOB_CLI_EVIDENCE_LIMIT, "Preserves input files");
     for path in paths {
-        values.push(read_preserves_file(path)?)?;
+        values.push(crate::cli::shared::io::read_preserves_file(path)?)?;
     }
     Ok(values.into_vec())
 }
@@ -32,40 +28,22 @@ pub(crate) fn values_canonical_refs(values: &[IoValue]) -> Result<Vec<String>, C
     Ok(refs.into_vec())
 }
 
-pub(crate) fn emit_named_receipt(path: Option<&FsPathBuf>, label: &str, receipt: &IoValue) -> Result<(), CliError> {
-    let receipt_text = molten::codec::to_text(receipt)?;
-    let receipt_ref = molten::codec::canonical_hash(receipt)?;
-    if let Some(path) = path {
-        write_file(path, &receipt_text)?;
-        println!("{label} {receipt_ref} written to {}", path.display());
-    } else {
-        println!("{receipt_text}");
-        eprintln!("{label} {receipt_ref}");
-    }
-    Ok(())
-}
-
 pub(crate) fn write_indexed_values(out: &FsPath, prefix: &str, values: &[IoValue]) -> Result<(), CliError> {
     for (index, value) in values.iter().enumerate() {
-        write_file(&out.join(format!("{prefix}-{index:02}.preserves")), &molten::codec::to_text(value)?)?;
+        crate::cli::shared::io::write_file(
+            &out.join(format!("{prefix}-{index:02}.preserves")),
+            &molten::codec::to_text(value)?,
+        )?;
     }
     Ok(())
 }
 
 pub(crate) fn write_optional_output(out: Option<&FsPathBuf>, contents: &str) -> Result<(), CliError> {
     if let Some(path) = out {
-        write_file(path, contents)?;
+        crate::cli::shared::io::write_file(path, contents)?;
     } else {
         println!("{contents}");
     }
-    Ok(())
-}
-
-pub(crate) fn write_file(path: &FsPath, contents: &str) -> Result<(), CliError> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(path, contents)?;
     Ok(())
 }
 

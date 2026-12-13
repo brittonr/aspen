@@ -21,11 +21,11 @@ pub(super) struct Verify {
 }
 
 pub(super) fn run_operator_sign(input: Sign) -> molten::failures::Result<()> {
-    let receipt_value = super::io::read_preserves_file(&input.receipt)?;
+    let receipt_value = crate::cli::shared::io::read_preserves_file(&input.receipt)?;
     let signed = sign(&input, &receipt_value)?;
     let signed_ref = molten::codec::canonical_hash(&signed)?;
     let subject_ref = molten::codec::canonical_hash(&receipt_value)?;
-    super::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
+    crate::cli::shared::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
     println!(
         "receipts sign ok signed={} subject={} signer={} purpose={} out={} evidence-only=pass",
         signed_ref,
@@ -38,15 +38,15 @@ pub(super) fn run_operator_sign(input: Sign) -> molten::failures::Result<()> {
 }
 
 pub(super) fn run_test_sign(input: Sign) -> molten::failures::Result<()> {
-    let receipt_value = super::io::read_preserves_file(&input.receipt)?;
+    let receipt_value = crate::cli::shared::io::read_preserves_file(&input.receipt)?;
     let signed = sign(&input, &receipt_value)?;
-    super::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
+    crate::cli::shared::io::write_file(&input.out, &molten::codec::to_text(&signed)?)?;
     println!("signed receipt written to {}", input.out.display());
     Ok(())
 }
 
 pub(super) fn run_operator_verify(input: Verify) -> molten::failures::Result<()> {
-    let signed_value = super::io::read_preserves_file(&input.signed_receipt)?;
+    let signed_value = crate::cli::shared::io::read_preserves_file(&input.signed_receipt)?;
     super::ensure_keyring_selector_has_ledger(
         input.key_ledger.as_deref(),
         input.key_ref.as_deref(),
@@ -96,7 +96,7 @@ pub(super) fn run_operator_verify(input: Verify) -> molten::failures::Result<()>
 }
 
 pub(super) fn run_test_verify(input: Verify) -> molten::failures::Result<()> {
-    let signed_value = super::io::read_preserves_file(&input.signed_receipt)?;
+    let signed_value = crate::cli::shared::io::read_preserves_file(&input.signed_receipt)?;
     super::ensure_keyring_selector_has_ledger(
         input.key_ledger.as_deref(),
         input.key_ref.as_deref(),

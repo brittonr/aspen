@@ -31,8 +31,8 @@ fn run_topology(input: super::command::TopologyInput) -> Outcome<()> {
         caveats: &input.caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("nixos-vm topology ref={reference} nodes={} network={}", input.nodes.len(), input.network),
     );
@@ -41,12 +41,12 @@ fn run_topology(input: super::command::TopologyInput) -> Outcome<()> {
 
 fn run_node(input: super::command::NodeInput) -> Outcome<()> {
     let identity_ref = super::io::optional_preserves_ref(input.identity.as_ref())?;
-    let startup_ref = super::io::preserves_file_ref(&input.startup)?;
-    let health_ref = super::io::preserves_file_ref(&input.health)?;
-    let control_loop_ref = super::io::preserves_file_ref(&input.control_loop)?;
-    let heartbeat_ref = super::io::preserves_file_ref(&input.heartbeat)?;
+    let startup_ref = crate::cli::shared::io::preserves_file_ref(&input.startup)?;
+    let health_ref = crate::cli::shared::io::preserves_file_ref(&input.health)?;
+    let control_loop_ref = crate::cli::shared::io::preserves_file_ref(&input.control_loop)?;
+    let heartbeat_ref = crate::cli::shared::io::preserves_file_ref(&input.heartbeat)?;
     let shutdown_ref = super::io::optional_preserves_ref(input.shutdown.as_ref())?;
-    let log_refs = super::io::raw_file_refs(&input.logs)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&input.logs)?;
     let state_root_text = input.state_root.display().to_string();
     let value = molten::machine::node_evidence_value(&molten::machine::NixosVmNodeEvidenceInput {
         node: &input.node,
@@ -60,8 +60,8 @@ fn run_node(input: super::command::NodeInput) -> Outcome<()> {
         log_refs: &log_refs,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("nixos-vm node-evidence ref={reference} node={}", input.node),
     );
@@ -69,9 +69,9 @@ fn run_node(input: super::command::NodeInput) -> Outcome<()> {
 }
 
 fn run_receipt(input: super::command::ReceiptInput) -> Outcome<()> {
-    let topology_ref = super::io::preserves_file_ref(&input.topology)?;
-    let node_evidence_refs = super::io::preserves_file_refs(&input.node_evidence)?;
-    let log_refs = super::io::raw_file_refs(&input.logs)?;
+    let topology_ref = crate::cli::shared::io::preserves_file_ref(&input.topology)?;
+    let node_evidence_refs = crate::cli::shared::io::preserves_file_refs(&input.node_evidence)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&input.logs)?;
     let value = molten::machine::test_run_value(&molten::machine::NixosVmTestRunInput {
         decision: &input.decision,
         topology_ref: &topology_ref,
@@ -85,8 +85,8 @@ fn run_receipt(input: super::command::ReceiptInput) -> Outcome<()> {
         caveats: &input.caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("nixos-vm test-run ref={reference} decision={} scenario={}", input.decision, input.scenario),
     );
@@ -94,9 +94,9 @@ fn run_receipt(input: super::command::ReceiptInput) -> Outcome<()> {
 }
 
 fn run_validate(input: super::command::ValidateInput) -> Outcome<()> {
-    let topology = super::io::read_preserves_file(&input.topology)?;
+    let topology = crate::cli::shared::io::read_preserves_file(&input.topology)?;
     let node_evidence = read_preserves_files(&input.node_evidence)?;
-    let test_run = super::io::read_preserves_file(&input.test_run)?;
+    let test_run = crate::cli::shared::io::read_preserves_file(&input.test_run)?;
     let prod_soak = read_preserves_files(&input.prod_soak)?;
     let child_artifacts = read_preserves_files(&input.child_artifacts)?;
     let expected_child_receipts = parse_expected_child_receipts(&input.expected_child_receipts)?;
@@ -111,8 +111,8 @@ fn run_validate(input: super::command::ValidateInput) -> Outcome<()> {
         expected_child_refs: &input.expected_child_refs,
         expected_child_receipts: &expected_child_receipts,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &validation.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &validation.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "nixos-vm validation ref={} decision={} diagnostics={}",
@@ -134,7 +134,7 @@ fn run_validate(input: super::command::ValidateInput) -> Outcome<()> {
 fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
     let mut entries = Vec::with_capacity(input.artifacts.len() + input.logs.len());
     for artifact in &input.artifacts {
-        let value = super::io::read_preserves_file(artifact)?;
+        let value = crate::cli::shared::io::read_preserves_file(artifact)?;
         let rendered = molten::codec::to_text(&value)?;
         entries.push(molten::machine::VmEvidenceManifestEntry {
             path: manifest_path(input.root.as_ref(), artifact),
@@ -147,7 +147,7 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
         entries.push(molten::machine::VmEvidenceManifestEntry {
             path: manifest_path(input.root.as_ref(), log),
             kind: "log".to_string(),
-            content_ref: super::io::raw_file_ref(log)?,
+            content_ref: crate::cli::shared::io::raw_file_ref(log)?,
             diagnostic_only: true,
         });
     }
@@ -157,8 +157,8 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
         required_artifacts: &required_artifacts,
         caveats: &input.caveats,
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &manifest.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &manifest.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "nixos-vm manifest ref={} decision={} entries={} diagnostics={}",
@@ -179,8 +179,8 @@ fn run_manifest(input: super::command::ManifestInput) -> Outcome<()> {
 }
 
 fn run_fault_descriptor(input: super::command::FaultDescriptorInput) -> Outcome<()> {
-    let topology_ref = super::io::preserves_file_ref(&input.topology)?;
-    let preflight_refs = super::io::preserves_file_refs(&input.preflight)?;
+    let topology_ref = crate::cli::shared::io::preserves_file_ref(&input.topology)?;
+    let preflight_refs = crate::cli::shared::io::preserves_file_refs(&input.preflight)?;
     let value = molten::machine::vm_fault_descriptor_value(&molten::machine::NixosVmFaultDescriptorInput {
         fault_id: &input.fault_id,
         topology_ref: &topology_ref,
@@ -195,8 +195,8 @@ fn run_fault_descriptor(input: super::command::FaultDescriptorInput) -> Outcome<
         caveats: &input.caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("nixos-vm fault-descriptor ref={reference} fault={}", input.fault_id),
     );
@@ -204,12 +204,12 @@ fn run_fault_descriptor(input: super::command::FaultDescriptorInput) -> Outcome<
 }
 
 fn run_fault_receipt(input: super::command::FaultReceiptInput) -> Outcome<()> {
-    let descriptor_ref = super::io::preserves_file_ref(&input.descriptor)?;
-    let pre_fault_refs = super::io::preserves_file_refs(&input.pre_fault)?;
-    let injection_refs = super::io::preserves_file_refs(&input.injection)?;
-    let child_refs = super::io::preserves_file_refs(&input.children)?;
-    let post_fault_refs = super::io::preserves_file_refs(&input.post_fault)?;
-    let log_refs = super::io::raw_file_refs(&input.logs)?;
+    let descriptor_ref = crate::cli::shared::io::preserves_file_ref(&input.descriptor)?;
+    let pre_fault_refs = crate::cli::shared::io::preserves_file_refs(&input.pre_fault)?;
+    let injection_refs = crate::cli::shared::io::preserves_file_refs(&input.injection)?;
+    let child_refs = crate::cli::shared::io::preserves_file_refs(&input.children)?;
+    let post_fault_refs = crate::cli::shared::io::preserves_file_refs(&input.post_fault)?;
+    let log_refs = crate::cli::shared::io::raw_file_refs(&input.logs)?;
     let value = molten::machine::vm_fault_receipt_value(&molten::machine::NixosVmFaultReceiptInput {
         decision: &input.decision,
         descriptor_ref: &descriptor_ref,
@@ -224,8 +224,8 @@ fn run_fault_receipt(input: super::command::FaultReceiptInput) -> Outcome<()> {
         caveats: &input.caveats,
     })?;
     let reference = molten::codec::canonical_hash(&value)?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!("nixos-vm fault-receipt ref={reference} decision={}", input.decision),
     );
@@ -233,12 +233,12 @@ fn run_fault_receipt(input: super::command::FaultReceiptInput) -> Outcome<()> {
 }
 
 fn run_fault_validate(input: super::command::FaultValidateInput) -> Outcome<()> {
-    let topology = super::io::read_preserves_file(&input.topology)?;
+    let topology = crate::cli::shared::io::read_preserves_file(&input.topology)?;
     let descriptors = read_preserves_files(&input.descriptors)?;
     let receipts = read_preserves_files(&input.receipts)?;
-    let attempt = input.attempt_artifact.as_deref().map(super::io::read_preserves_file).transpose()?;
-    let pre = input.pre_observation.as_deref().map(super::io::read_preserves_file).transpose()?;
-    let post = input.post_observation.as_deref().map(super::io::read_preserves_file).transpose()?;
+    let attempt = input.attempt_artifact.as_deref().map(crate::cli::shared::io::read_preserves_file).transpose()?;
+    let pre = input.pre_observation.as_deref().map(crate::cli::shared::io::read_preserves_file).transpose()?;
+    let post = input.post_observation.as_deref().map(crate::cli::shared::io::read_preserves_file).transpose()?;
     let validation = molten::machine::validate_nixos_vm_fault_evidence(&molten::machine::NixosVmFaultEvidenceInput {
         topology_value: &topology,
         descriptor_values: &descriptors,
@@ -247,8 +247,8 @@ fn run_fault_validate(input: super::command::FaultValidateInput) -> Outcome<()> 
         pre_observation_value: pre.as_ref(),
         post_observation_value: post.as_ref(),
     })?;
-    let is_written_to_file = super::io::write_optional_preserves(input.out.as_ref(), &validation.value)?;
-    super::io::print_or_log_summary(
+    let is_written_to_file = crate::cli::shared::io::write_optional_preserves(input.out.as_ref(), &validation.value)?;
+    crate::cli::shared::io::print_or_log_summary(
         is_written_to_file,
         &format!(
             "nixos-vm fault-validation ref={} decision={} diagnostics={}",

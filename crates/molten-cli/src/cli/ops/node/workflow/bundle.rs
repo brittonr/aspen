@@ -10,18 +10,20 @@ pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::failure
         service_receipt,
         receipt_out,
     } = input;
-    let ticket_value = super::super::core::read_preserves_file(&ticket)?;
-    let peer_admission_value = super::super::core::read_preserves_file(&peer_admission)?;
-    let authority_grant_value = super::super::core::read_preserves_file(&authority_grant)?;
-    let send_receipt_value = super::super::core::read_preserves_file(&send_receipt)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&ticket)?;
+    let peer_admission_value = crate::cli::shared::io::read_preserves_file(&peer_admission)?;
+    let authority_grant_value = crate::cli::shared::io::read_preserves_file(&authority_grant)?;
+    let send_receipt_value = crate::cli::shared::io::read_preserves_file(&send_receipt)?;
     let receive_values = receive_receipts
         .iter()
-        .map(|path| super::super::core::read_preserves_file(path))
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .collect::<molten::failures::Result<Vec<_>>>()?;
     let receive_value_refs = receive_values.iter().collect::<Vec<_>>();
-    let listener_value =
-        listener_receipt.as_ref().map(|path| super::super::core::read_preserves_file(path)).transpose()?;
-    let service_receipt_value = super::super::core::read_preserves_file(&service_receipt)?;
+    let listener_value = listener_receipt
+        .as_ref()
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
+        .transpose()?;
+    let service_receipt_value = crate::cli::shared::io::read_preserves_file(&service_receipt)?;
     let workflow =
         molten::daemon_core::control_live_workflow_receipt(&molten::daemon_core::ControlLiveWorkflowInput {
             state_root: state_root.as_deref(),
@@ -33,7 +35,7 @@ pub(crate) fn run(input: super::super::command::live::Bundle) -> molten::failure
             listener_receipt_value: listener_value.as_ref(),
             service_receipt_value: &service_receipt_value,
         })?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow receipt",
         &workflow.receipt_value,
@@ -56,12 +58,12 @@ pub(crate) fn export(input: super::super::command::live::Export) -> molten::fail
         out,
         receipt_out,
     } = input;
-    let ticket_value = super::super::core::read_preserves_file(&ticket)?;
-    let peer_admission_value = super::super::core::read_preserves_file(&peer_admission)?;
-    let authority_grant_value = super::super::core::read_preserves_file(&authority_grant)?;
+    let ticket_value = crate::cli::shared::io::read_preserves_file(&ticket)?;
+    let peer_admission_value = crate::cli::shared::io::read_preserves_file(&peer_admission)?;
+    let authority_grant_value = crate::cli::shared::io::read_preserves_file(&authority_grant)?;
     let receipt_values = receipt_values
         .iter()
-        .map(|path| super::super::core::read_preserves_file(path))
+        .map(|path| crate::cli::shared::io::read_preserves_file(path))
         .collect::<molten::failures::Result<Vec<_>>>()?;
     let receipt_value_refs = receipt_values.iter().collect::<Vec<_>>();
     let exported = molten::daemon_core::export_control_live_workflow_bundle(
@@ -72,8 +74,8 @@ pub(crate) fn export(input: super::super::command::live::Export) -> molten::fail
             receipt_values: &receipt_value_refs,
         },
     )?;
-    super::super::core::write_file(&out, &molten::codec::to_text(&exported.bundle.bundle_value)?)?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::write_file(&out, &molten::codec::to_text(&exported.bundle.bundle_value)?)?;
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle export receipt",
         &exported.receipt_value,
@@ -104,7 +106,7 @@ pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::fail
         as_of_epoch,
         receipt_out,
     } = input;
-    let bundle_value = super::super::core::read_preserves_file(&bundle)?;
+    let bundle_value = crate::cli::shared::io::read_preserves_file(&bundle)?;
     let verified = molten::daemon_core::verify_control_live_workflow_bundle(
         &molten::daemon_core::ControlLiveWorkflowBundleVerifyInput {
             bundle_value: &bundle_value,
@@ -119,7 +121,7 @@ pub(crate) fn verify(input: super::super::command::live::Verify) -> molten::fail
             as_of_epoch,
         },
     )?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle verify receipt",
         &verified.receipt_value,
@@ -151,7 +153,7 @@ pub(crate) fn import(input: super::super::command::live::Import) -> molten::fail
         as_of_epoch,
         receipt_out,
     } = input;
-    let bundle_value = super::super::core::read_preserves_file(&bundle)?;
+    let bundle_value = crate::cli::shared::io::read_preserves_file(&bundle)?;
     let imported = molten::daemon_core::import_control_live_workflow_bundle(
         &molten::daemon_core::ControlLiveWorkflowBundleImportInput {
             state_root: &state_root,
@@ -167,7 +169,7 @@ pub(crate) fn import(input: super::super::command::live::Import) -> molten::fail
             as_of_epoch,
         },
     )?;
-    super::super::core::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         receipt_out.as_ref(),
         "node control live workflow bundle import receipt",
         &imported.receipt_value,

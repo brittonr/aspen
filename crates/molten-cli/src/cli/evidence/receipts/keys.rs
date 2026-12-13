@@ -85,7 +85,11 @@ fn import(input: ImportInput) -> Outcome<()> {
         predecessor_ref: None,
     })?;
     let imported = molten::journal::import_artifact(&input.ledger, &key_value)?;
-    super::io::emit_named_receipt(input.receipt_out.as_ref(), "receipts key import receipt", &imported.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        input.receipt_out.as_ref(),
+        "receipts key import receipt",
+        &imported.receipt_value,
+    )?;
     println!(
         "receipts key import ok key={} key-id={} signer={} trust-root={} status=current evidence-only=pass",
         imported.artifact_ref, input.key_id, input.signer, input.trust_root
@@ -147,7 +151,11 @@ fn revoke(input: RevokeInput) -> Outcome<()> {
             superseded_by: None,
         })?;
     let imported = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
-    super::io::emit_named_receipt(input.receipt_out.as_ref(), "receipts key revoke receipt", &imported.receipt_value)?;
+    crate::cli::shared::io::emit_named_receipt(
+        input.receipt_out.as_ref(),
+        "receipts key revoke receipt",
+        &imported.receipt_value,
+    )?;
     println!(
         "receipts key revoke ok revocation={} key={} key-id={} signer={} reason={} evidence-only=pass",
         imported.artifact_ref, key.key_ref, key.key_id, key.signer, input.reason
@@ -185,7 +193,7 @@ fn rotate(input: RotateInput) -> Outcome<()> {
             superseded_by: Some(&new_import.artifact_ref),
         })?;
     let revocation_import = molten::journal::import_artifact(&input.ledger, &revocation_value)?;
-    super::io::emit_named_receipt(
+    crate::cli::shared::io::emit_named_receipt(
         input.receipt_out.as_ref(),
         "receipts key rotate receipt",
         &revocation_import.receipt_value,
