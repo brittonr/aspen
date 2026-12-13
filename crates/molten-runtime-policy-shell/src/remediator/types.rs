@@ -2,33 +2,33 @@ use super::*;
 
 pub(super) type Map<K, V> = std::collections::BTreeMap<K, V>;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type MoltenError = molten_node_host::error::Failure;
 pub(super) type Path = std::path::Path;
 pub(super) type PathBuf = std::path::PathBuf;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::codec::content_ref_from_bytes(bytes)
+    molten_preserves_shell::content_ref_from_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) mod fs {

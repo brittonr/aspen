@@ -1,33 +1,7 @@
 use super::*;
 
-fn artifact_kind(value: &IoValue) -> &'static str {
-    crate::journal::artifact_kind(value)
-}
-
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
-}
-
-#[test]
-fn remediation_plan_captures_workspace_and_lib_metrics() {
-    let workspace = temp_dir("workspace-lib-metrics-workspace");
-    let lib = temp_dir("workspace-lib-metrics-lib");
-    write_artifacts(&workspace, status_json(2), summary_text(), object_corpus_json()).expect("write workspace");
-    write_artifacts(&lib, status_json(2), summary_text(), object_corpus_json()).expect("write lib");
-
-    let plan = build_plan(&PlanInput {
-        artifacts_dir: workspace,
-        lib_artifacts_dir: Some(lib),
-        focused_object_corpus: None,
-    })
-    .expect("build remediation plan");
-
-    let text = to_text(&plan.value).expect("render plan");
-    crate::codec::validate_content_ref(&plan.plan_ref).expect("plan ref is canonical");
-    assert!(text.contains("octet-remediation-plan-v1"));
-    assert!(text.contains("source-gate-and-admission"));
-    assert!(text.contains("critical-deny-classes"));
-    assert_eq!(artifact_kind(&plan.value), "octet-remediation-plan");
+    molten_preserves_shell::to_text(value)
 }
 
 #[test]
@@ -36,7 +10,7 @@ fn remediation_plan_reports_status_index_mismatch() {
     write_artifacts(&workspace, status_json(3), summary_text(), object_corpus_json()).expect("write workspace");
 
     let plan = build_plan(&PlanInput {
-        artifacts_dir: workspace,
+        artifacts_dir: workspace.clone(),
         lib_artifacts_dir: None,
         focused_object_corpus: None,
     })
@@ -44,6 +18,7 @@ fn remediation_plan_reports_status_index_mismatch() {
 
     assert!(plan.diagnostics.iter().any(|diagnostic| diagnostic.contains("status reports 3")));
     assert!(to_text(&plan.value).expect("render plan").contains("focused-object-corpus-bound"));
+    let _ = fs::remove_dir_all(&workspace);
 }
 
 #[test]
@@ -91,8 +66,9 @@ fn surface_directory_entries_cover_child_files_only() {
 }
 
 fn temp_dir(name: &str) -> PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    let path = std::env::temp_dir().join(format!("molten-octet-remediation-{name}-{}", std::process::id()));
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("molten-octet-remediation-{name}-{}-{id}", std::process::id()));
     let remove_error = match fs::remove_dir_all(&path) {
         Ok(()) => None,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,

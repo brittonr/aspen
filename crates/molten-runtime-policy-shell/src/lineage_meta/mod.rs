@@ -18,7 +18,7 @@ pub use molten_evidence_proof_core::origin::evaluate_build_verification_binding;
 pub use molten_evidence_proof_core::origin::operation_profile_threshold;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 pub type Record = molten_evidence_proof_core::origin::Record<IoValue>;
 pub type Evaluation = molten_evidence_proof_core::origin::Evaluation<IoValue>;
@@ -29,11 +29,11 @@ pub type EvaluationInput<'a> = molten_evidence_proof_core::origin::EvaluationInp
 pub type BuildVerificationInput<'a> = molten_evidence_proof_core::origin::BuildVerificationInput<'a, IoValue>;
 
 fn unpack(value: molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    crate::proofs::unpacked(&value)
+    molten_evidence_cluster_shell::proofs::unpacked(&value)
 }
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::proofs::evidence_failure)
+    result.map_err(molten_evidence_cluster_shell::proofs::evidence_failure)
 }
 
 pub fn record_value(input: &RecordInput<'_>) -> Result<IoValue> {
@@ -51,7 +51,7 @@ pub fn build_record_value(input: &BuildRecordInput<'_>) -> Result<IoValue> {
 }
 
 pub fn verify_build(input: &BuildVerificationInput<'_>) -> Result<BuildVerification> {
-    let build_record_value = crate::proofs::packed(input.build_record_value)?;
+    let build_record_value = molten_evidence_cluster_shell::proofs::packed(input.build_record_value)?;
     let verification =
         molten_evidence_proof_core::origin::verify_build(&molten_evidence_proof_core::origin::BuildVerificationInput {
             build_record_value: &build_record_value,
@@ -78,27 +78,31 @@ pub fn evaluate(input: &EvaluationInput<'_>) -> Result<Evaluation> {
 }
 
 fn packed_all(values: &[IoValue]) -> Result<Vec<molten_preserves_core::model::PackedValue>> {
-    values.iter().map(crate::proofs::packed).collect()
+    values.iter().map(molten_evidence_cluster_shell::proofs::packed).collect()
 }
 
 pub fn parse_record(value: &IoValue) -> Result<Record> {
-    kernel(molten_evidence_proof_core::origin::parse_record(&crate::proofs::packed(value)?))?
-        .try_map_value(|_| Ok(value.clone()))
+    kernel(molten_evidence_proof_core::origin::parse_record(&molten_evidence_cluster_shell::proofs::packed(
+        value,
+    )?))?
+    .try_map_value(|_| Ok(value.clone()))
 }
 
 pub fn parse_build_record(value: &IoValue) -> Result<BuildRecord> {
-    kernel(molten_evidence_proof_core::origin::parse_build_record(&crate::proofs::packed(value)?))?
-        .try_map_value(|_| Ok(value.clone()))
+    kernel(molten_evidence_proof_core::origin::parse_build_record(
+        &molten_evidence_cluster_shell::proofs::packed(value)?,
+    ))?
+    .try_map_value(|_| Ok(value.clone()))
 }
 
 pub fn parse_build_verification_receipt(value: &IoValue) -> Result<BuildVerificationReceipt> {
-    let value_packed = crate::proofs::packed(value)?;
+    let value_packed = molten_evidence_cluster_shell::proofs::packed(value)?;
     kernel(molten_evidence_proof_core::origin::parse_build_verification_receipt(&value_packed))?
         .try_map_value(|_| Ok(value.clone()))
 }
 
 pub fn summary(value: &IoValue) -> Result<String> {
-    kernel(molten_evidence_proof_core::origin::summary(&crate::proofs::packed(value)?))
+    kernel(molten_evidence_proof_core::origin::summary(&molten_evidence_cluster_shell::proofs::packed(value)?))
 }
 
 pub fn evaluate_evidence_only_boundary(input: &EvidenceOnlyBoundaryInput<'_>) -> Result<EvidenceOnlyBoundaryDecision> {

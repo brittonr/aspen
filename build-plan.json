@@ -42,6 +42,7 @@
     "path+file:///workspace/crates/molten-resources-core#0.1.0",
     "path+file:///workspace/crates/molten-retention-core#0.1.0",
     "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "path+file:///workspace/crates/molten-runtime-policy-shell#0.1.0",
     "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "path+file:///workspace/crates/molten-service-hardening-shell#0.1.0",
@@ -89,6 +90,7 @@
     "molten-resources-core": "path+file:///workspace/crates/molten-resources-core#0.1.0",
     "molten-retention-core": "path+file:///workspace/crates/molten-retention-core#0.1.0",
     "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0",
+    "molten-runtime-policy-shell": "path+file:///workspace/crates/molten-runtime-policy-shell#0.1.0",
     "molten-runtime-support": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
     "molten-service-fsm-core": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
     "molten-service-hardening-shell": "path+file:///workspace/crates/molten-service-hardening-shell#0.1.0",
@@ -102,8 +104,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "53da96b9feadebb1fd51422593b351fc5d97f1d4785e07f49b0e9f9fdb0fc11d",
-  "inputsHash": "8a03e31600b271958d719348d0190de34c303927d195cb66bd63f440649cdd6f",
+  "cargoLockHash": "5fd2ea0d157efd5dac71078acd549b9c6b8c033f0f73727a9e7760c50fd5fe34",
+  "inputsHash": "47fa3fdcfa8d58b0ad05ba2e967a158168c2a927b78581219b90b28ec6ba91b3",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2410,6 +2412,10 @@
           "externCrateName": "molten_runtime_admission_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-runtime-policy-shell#0.1.0",
+          "externCrateName": "molten_runtime_policy_shell"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-runtime-support#0.1.0",
           "externCrateName": "molten_runtime_support"
         },
@@ -4250,6 +4256,81 @@
       "crateBin": [],
       "links": null,
       "description": "no_std runtime capability and deny-rule admission for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-runtime-policy-shell#0.1.0": {
+      "crateName": "molten-runtime-policy-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-runtime-policy-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+          "externCrateName": "molten_coordination_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
+          "externCrateName": "molten_evidence_cluster_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
+          "externCrateName": "molten_evidence_proof_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+          "externCrateName": "molten_service_fsm_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Octet remediation planning, control-registry quorum persistence, service supervision facade, provenance lineage admission, and node profile config resolution for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-runtime-support#0.1.0": {

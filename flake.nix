@@ -798,6 +798,7 @@
           "molten-resources-core"
           "molten-retention-core"
           "molten-runtime-admission-core"
+          "molten-runtime-policy-shell"
           "molten-runtime-support"
           "molten-service-fsm-core"
           "molten-service-hardening-shell"
@@ -1006,6 +1007,7 @@
         moltenEvidenceClusterShellPkg = ws.workspaceMembers."molten-evidence-cluster-shell".build;
         moltenDistributedMultinodeCorePkg = ws.workspaceMembers."molten-distributed-multinode-core".build;
         moltenServiceHardeningShellPkg = ws.workspaceMembers."molten-service-hardening-shell".build;
+        moltenRuntimePolicyShellPkg = ws.workspaceMembers."molten-runtime-policy-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1336,6 +1338,7 @@
           molten-evidence-cluster-shell = moltenEvidenceClusterShellPkg;
           molten-distributed-multinode-core = moltenDistributedMultinodeCorePkg;
           molten-service-hardening-shell = moltenServiceHardeningShellPkg;
+          molten-runtime-policy-shell = moltenRuntimePolicyShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

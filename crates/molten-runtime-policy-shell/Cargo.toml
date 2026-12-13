@@ -1,0 +1,22 @@
+[package]
+name = "molten-runtime-policy-shell"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Octet remediation planning, control-registry quorum persistence, service supervision facade, provenance lineage admission, and node profile config resolution for Aspen"
+
+[dependencies]
+molten-coordination-core = { path = "../molten-coordination-core" }
+molten-evidence-cluster-shell = { path = "../molten-evidence-cluster-shell" }
+molten-evidence-proof-core = { path = "../molten-evidence-proof-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }

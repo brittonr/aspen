@@ -17,18 +17,18 @@ pub use molten_service_fsm_core::watchdog::ServiceSupervisionSuiteInput;
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
 fn kernel<T>(result: molten_service_fsm_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::failures::Failure::from_kernel)
+    result.map_err(molten_node_host::error::Failure::from_kernel)
 }
 
 fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
 fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+    molten_preserves_shell::iovalue_from_packed(value)
 }
 
 pub fn service_owned_state_value(input: &ServiceOwnedStateInput) -> Result<IoValue> {

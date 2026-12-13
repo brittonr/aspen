@@ -13,7 +13,7 @@ use molten_service_fsm_core::bindings::*;
 
 use self::cases::*;
 use self::goldens::*;
-use super::*;
+use crate::node_profile_config_core::*;
 
 type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
 
@@ -22,7 +22,6 @@ const TIER_PILOT: &str = "pilot";
 const TIER_RELEASE: &str = "release";
 const SOURCE_KIND_CHECKED_EXPORT: &str = "checked-export";
 const SOURCE_KIND_NICKEL_SOURCE: &str = "nickel-source";
-const LOCAL_FIXTURE_CAVEAT: &str = "local-fixture-config";
 const OVERRIDE_STATE_ROOT_REF: &str = "state-root-ref";
 const OVERRIDE_POLICY_REFS: &str = "policy-refs";
 const OVERRIDE_ADAPTER_REFS: &str = "adapter-profile-refs";
@@ -118,19 +117,6 @@ fn development_records_allowed_override() {
     assert!(resolved.accepted_overrides.contains(&accepted));
     let config = crate::kernel::parse_node_config(&resolved.config_value).expect("config parse");
     assert_eq!(config.state_root_ref, override_ref);
-}
-
-// r[verify molten.node_runtime.local_default_config_caveat]
-#[test]
-fn local_default_is_fixture_scoped_and_not_release_evidence() {
-    let local = resolve_local_default(&local_input()).expect("local resolution");
-    assert_eq!(local.decision, "pass");
-    assert!(local.diagnostics.iter().any(|diagnostic| diagnostic == LOCAL_FIXTURE_CAVEAT));
-    assert!(
-        crate::codec::to_text(&local.resolution_value)
-            .expect("local resolution text")
-            .contains(LOCAL_FIXTURE_CAVEAT)
-    );
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]

@@ -2,8 +2,8 @@
 //!
 //! The registry itself is the `no_std` kernel `molten_coordination_core::roster`; this module
 //! re-exports its types and keeps the shell around it: functions under their old names returning
-//! `crate::failures::Result`, the text [`TextCommandScreen`] proposals classify unknown commands
-//! with, the serde form of [`ClusterConsensusConfig`], and Redb persistence.
+//! `molten_node_host::error::Result`, the text [`TextCommandScreen`] proposals classify unknown
+//! commands with, the serde form of [`ClusterConsensusConfig`], and Redb persistence.
 
 mod durable;
 
@@ -22,7 +22,7 @@ pub use molten_coordination_core::vocab::READ_CONSISTENCY_LOCAL_COMMITTED;
 pub use molten_coordination_core::vocab::READ_CONSISTENCY_LOCAL_STALE;
 
 type PackedValue = molten_preserves_core::model::PackedValue;
-type Failure = crate::failures::Failure;
+type Failure = molten_node_host::error::Failure;
 type Result<T, E = Failure> = core::result::Result<T, E>;
 
 /// Payload markers of actor, protocol, gossip, docs, blob, script and choreography traffic, which
@@ -46,8 +46,8 @@ pub struct TextCommandScreen;
 
 impl CommandScreen for TextCommandScreen {
     fn carries_non_control_plane_payload(&self, command: &PackedValue) -> bool {
-        let text = crate::codec::iovalue_from_packed(command)
-            .and_then(|value| crate::codec::to_text(&value))
+        let text = molten_preserves_shell::iovalue_from_packed(command)
+            .and_then(|value| molten_preserves_shell::to_text(&value))
             .unwrap_or_else(|_| "<unrenderable>".to_owned());
         NON_CONTROL_PLANE_MARKERS.iter().any(|marker| text.contains(marker))
     }
@@ -149,8 +149,8 @@ pub fn run_control_registry_fixture() -> Result<ControlRegistryRuntime> {
     kernel::run_control_registry_fixture(&TextCommandScreen).map_err(Failure::from_kernel)
 }
 
-/// Kernel functions under their old names, returning `crate::failures::Result` with the kernel's
-/// failure class and message.
+/// Kernel functions under their old names, returning `molten_node_host::error::Result` with the
+/// kernel's failure class and message.
 macro_rules! shell_results {
     ($(fn $name:ident($($arg:ident: $ty:ty),* $(,)?) -> $ret:ty;)+) => {
         $(

@@ -70,8 +70,8 @@ pub mod kernel;
 pub use molten_launch_peering::launch;
 #[path = "evidence/chain.rs"]
 pub mod lineage;
-pub mod lineage_meta;
 pub use molten_evidence_cluster_shell::live_binding_adoption;
+pub use molten_runtime_policy_shell::lineage_meta;
 pub mod live_reliability;
 pub use molten_local_materialization::local_store;
 #[path = "nixos/vm.rs"]
@@ -90,8 +90,8 @@ pub mod narratives;
 pub mod nativehostnode;
 #[path = "iroh/exchange.rs"]
 pub mod netlink;
-pub mod node_profile_config_core;
 pub use molten_protocol_cluster_core::node_service_fsm_core;
+pub use molten_runtime_policy_shell::node_profile_config_core;
 #[path = "node/servicehost/mod.rs"]
 pub mod node_service_host;
 #[path = "node/servicehosting/mod.rs"]
@@ -114,14 +114,14 @@ pub use molten_evidence_cluster_shell::proofs;
 pub use molten_protocol_cluster_core::propagation_core;
 #[path = "octet/gate.rs"]
 pub mod quality;
-pub mod quorum;
 pub use molten_profile_config_core::release_profile_core;
 pub use molten_protocol_cluster_core::raft_membership_core;
-pub use molten_service_hardening_shell::registry;
-pub mod remediator;
 pub use molten_protocol_cluster_core::sans_io_protocol_core;
 pub use molten_protocol_cluster_core::schema_identity_core_pilot;
+pub use molten_runtime_policy_shell::quorum;
+pub use molten_runtime_policy_shell::remediator;
 pub use molten_runtime_support::supplies;
+pub use molten_service_hardening_shell::registry;
 #[cfg(feature = "spacewasm-pilot")]
 pub use molten_spacewasm as spacewasm;
 pub mod system_extension;
@@ -136,7 +136,7 @@ pub use molten_vault_shell as vault_authority;
 pub mod wasm_component;
 #[path = "wasm/performance/mod.rs"]
 pub mod wasm_performance;
-pub mod watchdog;
+pub use molten_runtime_policy_shell::watchdog;
 pub use molten_service_hardening_shell::worker_core;
 #[path = "job/dag.rs"]
 pub mod workload;
@@ -156,11 +156,23 @@ pub use molten_world_ops::world_state_oracle;
 pub mod world_witness;
 
 #[cfg(test)]
+#[path = "lineage_meta/tests/evaluation.rs"]
+mod lineage_meta_tests;
+#[cfg(test)]
+#[path = "node_profile_config_core/tests.rs"]
+mod node_profile_config_core_tests;
+#[cfg(test)]
+mod quorum_tests;
+#[cfg(test)]
 #[path = "service/records_tests.rs"]
 mod registry_tests;
 #[cfg(test)]
+mod remediator_tests;
+#[cfg(test)]
 #[path = "test/support.rs"]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod watchdog_tests;
 // Loopback port claims for the library's tests: Linux abstract Unix sockets and the kernel's
 // ephemeral range. Mounted here, not in `test_support`, which the integration test crates share.
 #[cfg(all(test, target_os = "linux"))]

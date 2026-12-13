@@ -7,19 +7,19 @@ fn synthetic_ref(kind: &str, label: &str) -> Result<String> {
 }
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 /// The kernel's provenance record is byte-identical to the record the shell built with the rail's
@@ -45,7 +45,7 @@ fn provenance_record_bytes_match_the_rail_encoding() {
     .expect("record value");
     let seq = |values: &[String]| sequence(values.iter().map(string).collect());
     let expected = record("provenance-record-v1", vec![
-        string(crate::codec::PROVENANCE_RECORD_SCHEMA),
+        string(molten_preserves_shell::PROVENANCE_RECORD_SCHEMA),
         record("artifact", vec![string(&artifact_ref)]),
         record("trust-state", vec![string(TRUST_STATE_REVIEWED)]),
         record("source", vec![seq(&refs)]),
@@ -59,7 +59,8 @@ fn provenance_record_bytes_match_the_rail_encoding() {
         record("build-records", vec![seq(&[])]),
     ]);
     assert_eq!(canonical_hash(&kernel).expect("kernel ref"), canonical_hash(&expected).expect("rail ref"));
-    let synthetic = crate::codec::record("provenance-synthetic-ref-v1", vec![string("source"), string("parity")]);
+    let synthetic =
+        molten_preserves_shell::record("provenance-synthetic-ref-v1", vec![string("source"), string("parity")]);
     assert_eq!(refs[0], canonical_hash(&synthetic).expect("synthetic ref"));
 }
 

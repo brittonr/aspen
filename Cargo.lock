@@ -4538,6 +4538,7 @@ dependencies = [
  "molten-resources-core",
  "molten-retention-core",
  "molten-runtime-admission-core",
+ "molten-runtime-policy-shell",
  "molten-runtime-support",
  "molten-service-fsm-core",
  "molten-service-hardening-shell",
@@ -4967,6 +4968,24 @@ name = "molten-runtime-admission-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-runtime-policy-shell"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-coordination-core",
+ "molten-evidence-cluster-shell",
+ "molten-evidence-proof-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-service-fsm-core",
+ "preserves",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
