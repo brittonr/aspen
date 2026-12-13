@@ -246,12 +246,12 @@ in
           echo 'mutable Bounded Exec path dependency is not admitted' >&2
           exit 1
         fi
-        if rg -n 'std::process::Command|Command::new' src/fabric_execution; then
+        if rg -n 'std::process::Command|Command::new' crates/molten-fabric-execution/src; then
           echo 'execution adapter bypasses the pinned Bounded Exec mechanism' >&2
           exit 1
         fi
-        test "$(rg -l 'pub trait ExecutionFabricPort' src/fabric_execution | wc -l)" -eq 1
-        rg -Fq 'pub trait ExecutionFabricPort' src/fabric_execution/ports.rs
+        test "$(rg -l 'pub trait ExecutionFabricPort' crates/molten-fabric-execution/src | wc -l)" -eq 1
+        rg -Fq 'pub trait ExecutionFabricPort' crates/molten-fabric-execution/src/ports.rs
         touch "$out"
       '';
 

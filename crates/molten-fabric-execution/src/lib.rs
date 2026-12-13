@@ -1,3 +1,8 @@
+//! Canonical bounded-execution fabric port and adapters.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 #![cfg_attr(
     molten_nightly,
     allow(
@@ -5,8 +10,6 @@
         reason = "execution separates canonical contracts, application ports, live mechanics, simulation, and tests"
     )
 )]
-
-//! Canonical bounded-execution fabric port and adapters.
 
 mod canonical;
 mod handle;
@@ -16,7 +19,7 @@ mod ports;
 mod simulation;
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
 
 pub use canonical::*;
 pub use live::*;

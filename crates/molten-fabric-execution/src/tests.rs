@@ -1,7 +1,7 @@
 use super::*;
 
 mod binding;
-pub(crate) mod interpreter;
+mod interpreter;
 mod live;
 mod simulation;
 mod stdin;
@@ -51,9 +51,9 @@ impl ExecutionOutputPublisher for MemoryPublisher {
         if self.fail {
             return Err(OutputPublicationError::Unavailable);
         }
-        let content_ref = crate::codec::content_ref_from_bytes(&stream.retained_bytes);
+        let content_ref = molten_preserves_shell::content_ref_from_bytes(&stream.retained_bytes);
         let receipt_material = format!("{operation_ref}\0{}\0{content_ref}", stream.role);
-        let publication_receipt_ref = crate::codec::content_ref_from_bytes(receipt_material.as_bytes());
+        let publication_receipt_ref = molten_preserves_shell::content_ref_from_bytes(receipt_material.as_bytes());
         self.published.push((operation_ref.to_string(), stream.role.clone(), stream.retained_bytes.clone()));
         Ok(PublishedStream {
             content_ref,
@@ -92,7 +92,7 @@ fn descriptor(kind: ExecutionProfileKind) -> ExecutionProfileDescriptor {
         component_license: BOUNDED_EXEC_LICENSE.to_string(),
         component_package: BOUNDED_EXEC_PACKAGE.to_string(),
         conformance_refs: vec![HASH_B.to_string()],
-        fabric_non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        fabric_non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         non_claims: REQUIRED_EXECUTION_NON_CLAIMS.to_vec(),
     }
 }
@@ -121,7 +121,7 @@ fn request(arguments: Vec<String>) -> ExecutionRequest {
         executable_resolution: ExecutableResolutionMode::ExactArtifact,
         workspace_ref: HASH_D.to_string(),
         workspace_mode: WorkspaceMode::CapabilityRoot,
-        stdin_ref: Some(crate::codec::content_ref_from_bytes(INPUT_BYTES)),
+        stdin_ref: Some(molten_preserves_shell::content_ref_from_bytes(INPUT_BYTES)),
         limits: ExecutionRequestLimits {
             timeout_ms: TIMEOUT_MS,
             stdin_max_bytes: STREAM_BYTES,
@@ -199,7 +199,7 @@ fn shell_path() -> std::path::PathBuf {
 
 /// The BLAKE3 content identity of the fixture shell, as the admitted executable measurement.
 fn shell_identity_ref() -> String {
-    crate::codec::content_ref_from_bytes(&std::fs::read(shell_path()).expect("read fixture shell"))
+    molten_preserves_shell::content_ref_from_bytes(&std::fs::read(shell_path()).expect("read fixture shell"))
 }
 
 fn resolved(stdin_bytes: Option<Vec<u8>>) -> ResolvedContext {
@@ -209,7 +209,7 @@ fn resolved(stdin_bytes: Option<Vec<u8>>) -> ResolvedContext {
         executable_identity_ref: shell_identity_ref(),
         workspace_path: std::path::PathBuf::from("/"),
         workspace_ref: HASH_D.to_string(),
-        stdin_ref: stdin_bytes.as_deref().map(crate::codec::content_ref_from_bytes),
+        stdin_ref: stdin_bytes.as_deref().map(molten_preserves_shell::content_ref_from_bytes),
         stdin_bytes,
     }
 }
@@ -261,36 +261,37 @@ fn source_cohort_and_exact_port_binding_are_canonical() {
 
     let profile = admit_profile(&descriptor(ExecutionProfileKind::LiveBoundedProcess)).expect("live profile");
     let descriptor = fabric_execution_port_descriptor(&profile);
-    let registry =
-        crate::fabric::build_fabric_port_registry(std::slice::from_ref(&descriptor)).expect("execution registry");
-    let requirement = crate::fabric::FabricPortRequirement {
+    let registry = molten_transport_fabric::fabric::build_fabric_port_registry(std::slice::from_ref(&descriptor))
+        .expect("execution registry");
+    let requirement = molten_transport_fabric::fabric::FabricPortRequirement {
         port_id: EXECUTION_PORT_ID.to_string(),
         version: EXECUTION_PORT_VERSION.to_string(),
-        class: crate::fabric::FabricPortClass::Execution,
+        class: molten_transport_fabric::fabric::FabricPortClass::Execution,
         operation_classes: descriptor.operation_classes.clone(),
         input_schema_refs: descriptor.input_schema_refs.clone(),
         output_schema_refs: descriptor.output_schema_refs.clone(),
         allowed_authorities: vec![
-            crate::fabric::FabricAuthority::Execution,
-            crate::fabric::FabricAuthority::Resources,
-            crate::fabric::FabricAuthority::Evidence,
+            molten_transport_fabric::fabric::FabricAuthority::Execution,
+            molten_transport_fabric::fabric::FabricAuthority::Resources,
+            molten_transport_fabric::fabric::FabricAuthority::Evidence,
         ],
         available_resources: vec![
-            crate::fabric::FabricResource::Memory,
-            crate::fabric::FabricResource::StorageBytes,
-            crate::fabric::FabricResource::ExecutionMillis,
-            crate::fabric::FabricResource::InputBytes,
-            crate::fabric::FabricResource::OutputBytes,
-            crate::fabric::FabricResource::Concurrency,
-            crate::fabric::FabricResource::QueueDepth,
-            crate::fabric::FabricResource::LogicalTime,
-            crate::fabric::FabricResource::Diagnostics,
+            molten_transport_fabric::fabric::FabricResource::Memory,
+            molten_transport_fabric::fabric::FabricResource::StorageBytes,
+            molten_transport_fabric::fabric::FabricResource::ExecutionMillis,
+            molten_transport_fabric::fabric::FabricResource::InputBytes,
+            molten_transport_fabric::fabric::FabricResource::OutputBytes,
+            molten_transport_fabric::fabric::FabricResource::Concurrency,
+            molten_transport_fabric::fabric::FabricResource::QueueDepth,
+            molten_transport_fabric::fabric::FabricResource::LogicalTime,
+            molten_transport_fabric::fabric::FabricResource::Diagnostics,
         ],
-        expected_determinism: crate::fabric::DeterminismClass::ExternalEffect,
-        expected_replay: crate::fabric::ReplayClass::RecordedEffectRequired,
+        expected_determinism: molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+        expected_replay: molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
         expected_profile: "bounded-process-live-v1".to_string(),
     };
-    let binding = crate::fabric::resolve_fabric_port_binding(&registry, &requirement).expect("exact execution binding");
-    assert_eq!(binding.class, crate::fabric::FabricPortClass::Execution);
+    let binding = molten_transport_fabric::fabric::resolve_fabric_port_binding(&registry, &requirement)
+        .expect("exact execution binding");
+    assert_eq!(binding.class, molten_transport_fabric::fabric::FabricPortClass::Execution);
     assert_eq!(binding.implementation_profile, "bounded-process-live-v1");
 }

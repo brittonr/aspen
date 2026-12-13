@@ -13,7 +13,7 @@ mod host;
 mod native_host;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use canonical::*;
 pub use component::Binding;

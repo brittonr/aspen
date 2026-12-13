@@ -4518,6 +4518,7 @@ dependencies = [
  "molten-dataspace-core",
  "molten-evidence-proof-core",
  "molten-executable-extent",
+ "molten-fabric-execution",
  "molten-fastpath-core",
  "molten-job-dag-core",
  "molten-launch-peering",
@@ -4703,6 +4704,21 @@ dependencies = [
  "molten-core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "molten-fabric-execution"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "bounded-exec",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "rustix",
+ "tempfile",
 ]
 
 [[package]]

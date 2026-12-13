@@ -46,7 +46,7 @@
       ],
       "owners": [
         "src/system_extension/",
-        "src/fabric_execution/"
+        "crates/molten-fabric-execution/src/"
       ],
       "profiles": [
         "native-process",

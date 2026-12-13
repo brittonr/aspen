@@ -46,7 +46,7 @@ impl Programs {
     pub(in crate::capability_qualification) fn test_harness() -> Self {
         Self {
             peer: Launcher::test_harness(),
-            effect_shell: crate::fabric_execution::tests::interpreter::non_multicall_shell(),
+            effect_shell: crate::system_extension::tests::interpreter::non_multicall_shell(),
         }
     }
 }

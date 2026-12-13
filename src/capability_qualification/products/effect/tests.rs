@@ -5,7 +5,7 @@
 #[test]
 fn no_started_child_or_untyped_failure_is_not_uncertain_effect_evidence() {
     let attempts = std::rc::Rc::new(std::cell::Cell::new(0_u64));
-    let shell = crate::fabric_execution::tests::interpreter::non_multicall_shell();
+    let shell = crate::system_extension::tests::interpreter::non_multicall_shell();
     let mut runtime = super::host::ProcessRuntime::new(attempts.clone(), &shell).expect("effect runtime");
     let missing = runtime
         .effect

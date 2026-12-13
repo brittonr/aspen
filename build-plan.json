@@ -19,6 +19,7 @@
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "path+file:///workspace/crates/molten-launch-peering#0.1.0",
@@ -59,6 +60,7 @@
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
+    "molten-fabric-execution": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
@@ -86,8 +88,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "1f6f95dfb1f7b03d8a5674b142b95a1e1f6f12aa1b312e0389f111e691eafdd0",
-  "inputsHash": "8dad79409300e5b7468d8a5c158c8639400a72276cb8ff0b5498ac53c2cdef67",
+  "cargoLockHash": "64081602fdc6f673a721880234a9914b049c75a4c5944bac13dda1815d2da015",
+  "inputsHash": "395b57c360572fdaff8a85b1a279ce23eeebf12852cf3ba16344aee62eaea145",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2314,6 +2316,10 @@
           "externCrateName": "molten_evidence_proof_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
+          "externCrateName": "molten_fabric_execution"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
           "externCrateName": "molten_fastpath_core"
         },
@@ -3131,6 +3137,69 @@
       "crateBin": [],
       "links": null,
       "description": "Capability-relative executable-extent consumer shell (Mantle bundle admission, remeasurement, Linux W^X mapping, and detached consumer receipts)",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-fabric-execution#0.1.0": {
+      "crateName": "molten-fabric-execution",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-fabric-execution"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/bounded-exec.git?rev=29dac88ecded94457572db3fdfaaaab95fa91525#bounded-exec@0.1.0",
+          "externCrateName": "bounded_exec"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#rustix@1.1.4",
+          "externCrateName": "rustix"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Canonical bounded-execution fabric port, live process adapter, and deterministic simulation shell for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0": {

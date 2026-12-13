@@ -491,6 +491,16 @@ Wave 37 extracted the twelfth vertical shell crate, `crates/molten-transport-fab
 
 Registration: `molten-transport-fabric` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-transport-fabric`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, `config/testing/safety-suppressions.toml`, `crates/molten-runtime-support/src/ast_grep_runtime_authority_core/catalog.rs`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #13: `crates/molten-fabric-execution` (Wave 38)
+
+Wave 38 extracted the thirteenth vertical shell crate, `crates/molten-fabric-execution/` (`molten-fabric-execution`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/fabric_execution/` (14 files: `mod.rs`, `canonical/{mod,records}.rs`, `handle.rs`, `live.rs`, `mechanics.rs`, `ports.rs`, `simulation.rs`, `tests.rs`, `tests/{binding,interpreter,live,simulation,stdin}.rs`) | `crates/molten-fabric-execution/src/` | Moved into `#![forbid(unsafe_code)]` crate `molten-fabric-execution` depending only on `blake3`, `bounded-exec`, `molten-core` (`default-features = false`), `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, and `rustix` (`fs`) (dev-only `tempfile`, zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_fabric_execution as fabric_execution;`; the two `system_extension::compose_execution_fabric`-coupled tests from `tests/simulation.rs` relocated to `src/system_extension/tests/execution.rs` so all tests pass with zero crate cycle |
+
+Registration: `molten-fabric-execution` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-execution`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/policy-and-docs.nix`, `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

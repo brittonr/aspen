@@ -26,6 +26,7 @@ default_scope = [
   "-p", "molten-runtime-support",
   "-p", "molten-spacewasm",
   "-p", "molten-transport-fabric",
+  "-p", "molten-fabric-execution",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -203,6 +204,7 @@ molten-world-commit-merge = { path = "crates/molten-world-commit-merge" }
 molten-runtime-support = { path = "crates/molten-runtime-support" }
 molten-spacewasm = { path = "crates/molten-spacewasm", optional = true }
 molten-transport-fabric = { path = "crates/molten-transport-fabric" }
+molten-fabric-execution = { path = "crates/molten-fabric-execution" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -311,6 +313,7 @@ molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
+molten-fabric-execution = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }

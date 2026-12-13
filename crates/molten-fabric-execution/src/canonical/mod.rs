@@ -46,21 +46,26 @@ pub struct BoundedExecSourceCohort {
 }
 
 // r[impl molten.fabric_execution.component_pin]
-pub fn bounded_exec_source_cohort(platform: ExecutionPlatform) -> crate::failures::Result<BoundedExecSourceCohort> {
-    let value = crate::codec::record(EXECUTION_SOURCE_RECORD, vec![
-        field("repository", crate::codec::string(BOUNDED_EXEC_REPOSITORY)),
-        field("revision", crate::codec::string(BOUNDED_EXEC_REVISION)),
-        field("license", crate::codec::string(BOUNDED_EXEC_LICENSE)),
-        field("package", crate::codec::string(BOUNDED_EXEC_PACKAGE)),
-        field("platform", crate::codec::string(platform.as_str())),
+pub fn bounded_exec_source_cohort(
+    platform: ExecutionPlatform,
+) -> molten_node_host::error::Result<BoundedExecSourceCohort> {
+    let value = molten_preserves_shell::record(EXECUTION_SOURCE_RECORD, vec![
+        field("repository", molten_preserves_shell::string(BOUNDED_EXEC_REPOSITORY)),
+        field("revision", molten_preserves_shell::string(BOUNDED_EXEC_REVISION)),
+        field("license", molten_preserves_shell::string(BOUNDED_EXEC_LICENSE)),
+        field("package", molten_preserves_shell::string(BOUNDED_EXEC_PACKAGE)),
+        field("platform", molten_preserves_shell::string(platform.as_str())),
         field(
             "non-claims",
-            crate::codec::sequence(
-                REQUIRED_EXECUTION_NON_CLAIMS.iter().map(|claim| crate::codec::string(claim.as_str())).collect(),
+            molten_preserves_shell::sequence(
+                REQUIRED_EXECUTION_NON_CLAIMS
+                    .iter()
+                    .map(|claim| molten_preserves_shell::string(claim.as_str()))
+                    .collect(),
             ),
         ),
     ]);
-    let source_ref = crate::codec::canonical_hash(&value)?;
+    let source_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(BoundedExecSourceCohort {
         repository: BOUNDED_EXEC_REPOSITORY.to_string(),
         revision: BOUNDED_EXEC_REVISION.to_string(),
@@ -75,11 +80,11 @@ pub fn bounded_exec_source_cohort(platform: ExecutionPlatform) -> crate::failure
 
 // r[impl molten.fabric_execution.port_contract]
 // r[impl molten.fabric_execution.nonclaims]
-pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> crate::failures::Result<Profile> {
+pub fn admit_profile(descriptor: &ExecutionProfileDescriptor) -> molten_node_host::error::Result<Profile> {
     let profile =
         admit_execution_profile(descriptor).map_err(|issues| validation_error("execution profile", &issues))?;
     let value = profile_value(&profile);
-    let profile_ref = crate::codec::canonical_hash(&value)?;
+    let profile_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Profile {
         profile,
         profile_ref,
@@ -95,11 +100,11 @@ pub fn admit_request(
     authority: &ExecutionAuthorityFacts,
     resources: ExecutionResourceGrant,
     active_generation: u64,
-) -> crate::failures::Result<Request> {
+) -> molten_node_host::error::Result<Request> {
     let plan = admit_execution_request(&profile.profile, request, authority, resources, active_generation)
         .map_err(|issues| validation_error("execution request", &issues))?;
     let value = request_value(&plan, &profile.profile_ref);
-    let request_ref = crate::codec::canonical_hash(&value)?;
+    let request_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Request {
         plan,
         request_ref,
@@ -115,7 +120,7 @@ pub fn receipt(
     process: ProcessObservation,
     stdout_publication: StreamPublication,
     stderr_publication: StreamPublication,
-) -> crate::failures::Result<Receipt> {
+) -> molten_node_host::error::Result<Receipt> {
     admit_execution_completion(
         &request.plan.request.identity(),
         &request.plan.request.identity(),
@@ -124,7 +129,7 @@ pub fn receipt(
     )
     .map_err(|issues| validation_error("execution completion", &issues))?;
     let value = receipt_value(request, profile, &process, &stdout_publication, &stderr_publication);
-    let receipt_ref = crate::codec::canonical_hash(&value)?;
+    let receipt_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Receipt {
         receipt_ref,
         request_ref: request.request_ref.clone(),
@@ -140,21 +145,22 @@ pub fn receipt(
 }
 
 // r[impl molten.fabric_execution.port_contract]
-pub fn fabric_execution_port_descriptor(profile: &Profile) -> crate::fabric::FabricPortDescriptor {
+pub fn fabric_execution_port_descriptor(profile: &Profile) -> molten_transport_fabric::fabric::FabricPortDescriptor {
     let (determinism, replay) = match profile.profile.descriptor.kind {
-        ExecutionProfileKind::LiveBoundedProcess => {
-            (crate::fabric::DeterminismClass::ExternalEffect, crate::fabric::ReplayClass::RecordedEffectRequired)
-        }
+        ExecutionProfileKind::LiveBoundedProcess => (
+            molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+            molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
+        ),
         ExecutionProfileKind::DeterministicSimulation => (
-            crate::fabric::DeterminismClass::DeterministicWithRecordedInputs,
-            crate::fabric::ReplayClass::Recompute,
+            molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
+            molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
     };
-    crate::fabric::FabricPortDescriptor {
-        schema: crate::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+    molten_transport_fabric::fabric::FabricPortDescriptor {
+        schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: EXECUTION_PORT_ID.to_string(),
         version: EXECUTION_PORT_VERSION.to_string(),
-        class: crate::fabric::FabricPortClass::Execution,
+        class: molten_transport_fabric::fabric::FabricPortClass::Execution,
         operation_classes: vec![
             "cancel".to_string(),
             "execute".to_string(),
@@ -164,30 +170,30 @@ pub fn fabric_execution_port_descriptor(profile: &Profile) -> crate::fabric::Fab
         input_schema_refs: vec![EXECUTION_INPUT_SCHEMA.to_string()],
         output_schema_refs: vec![EXECUTION_OUTPUT_SCHEMA.to_string()],
         authority_requirements: vec![
-            crate::fabric::FabricAuthority::Execution,
-            crate::fabric::FabricAuthority::Resources,
-            crate::fabric::FabricAuthority::Evidence,
+            molten_transport_fabric::fabric::FabricAuthority::Execution,
+            molten_transport_fabric::fabric::FabricAuthority::Resources,
+            molten_transport_fabric::fabric::FabricAuthority::Evidence,
         ],
         resource_requirements: vec![
-            crate::fabric::FabricResource::Memory,
-            crate::fabric::FabricResource::StorageBytes,
-            crate::fabric::FabricResource::ExecutionMillis,
-            crate::fabric::FabricResource::InputBytes,
-            crate::fabric::FabricResource::OutputBytes,
-            crate::fabric::FabricResource::Concurrency,
-            crate::fabric::FabricResource::QueueDepth,
-            crate::fabric::FabricResource::LogicalTime,
-            crate::fabric::FabricResource::Diagnostics,
+            molten_transport_fabric::fabric::FabricResource::Memory,
+            molten_transport_fabric::fabric::FabricResource::StorageBytes,
+            molten_transport_fabric::fabric::FabricResource::ExecutionMillis,
+            molten_transport_fabric::fabric::FabricResource::InputBytes,
+            molten_transport_fabric::fabric::FabricResource::OutputBytes,
+            molten_transport_fabric::fabric::FabricResource::Concurrency,
+            molten_transport_fabric::fabric::FabricResource::QueueDepth,
+            molten_transport_fabric::fabric::FabricResource::LogicalTime,
+            molten_transport_fabric::fabric::FabricResource::Diagnostics,
         ],
         determinism,
         replay,
         implementation_profile: profile.profile.descriptor.profile_id.clone(),
         conformance_refs: profile.profile.descriptor.conformance_refs.clone(),
-        non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         enabled: true,
     }
 }
 
-fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> crate::failures::Failure {
-    crate::failures::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
+fn validation_error(label: &str, issues: &impl std::fmt::Debug) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("{label} denied: {issues:?}"))
 }

@@ -1,7 +1,9 @@
 use super::*;
 
+mod execution;
 #[path = "goldens.rs"]
 mod goldens;
+pub(crate) mod interpreter;
 
 const EXPECTED_FIRST_EFFECT_COUNT: usize = 1;
 const EXPECTED_RESTART_ATTEMPTS: u64 = 1;

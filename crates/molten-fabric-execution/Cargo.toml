@@ -1,0 +1,19 @@
+[package]
+name = "molten-fabric-execution"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Canonical bounded-execution fabric port, live process adapter, and deterministic simulation shell for Aspen"
+
+[dependencies]
+blake3 = "1"
+bounded-exec = { git = "https://github.com/OnixResearch/bounded-exec.git", rev = "29dac88ecded94457572db3fdfaaaab95fa91525", version = "0.1.0" }
+molten-core = { path = "../molten-core", default-features = false }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-transport-fabric = { path = "../molten-transport-fabric" }
+preserves = "5.0.0-rc.10"
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tempfile = "3"
