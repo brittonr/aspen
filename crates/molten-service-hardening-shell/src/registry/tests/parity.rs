@@ -4,7 +4,7 @@
 //! `molten-service-fsm-core`; the facade must still build, read and summarise them unchanged. The
 //! goldens are the kernel's own parity table, mounted here rather than copied.
 
-#[path = "../../../../crates/molten-service-fsm-core/src/service/records/tests/parity/goldens.rs"]
+#[path = "../../../../molten-service-fsm-core/src/service/records/tests/parity/goldens.rs"]
 mod goldens;
 
 use self::goldens::*;
@@ -63,12 +63,12 @@ fn facade_denials_keep_the_shell_failure_class_and_message() {
     let mut input = manifest_input();
     input.target_ref = "blake3:short".to_string();
     let error = service_manifest_value(&input).expect_err("short target denied");
-    assert!(matches!(error, crate::failures::Failure::InvalidHarness(_)));
+    assert!(matches!(error, molten_node_host::error::Failure::InvalidHarness(_)));
     assert_eq!(
         error.to_string(),
         "invalid harness artifact: expected canonical content ref for service manifest target ref, got \
          blake3:short: invalid harness artifact: content ref must be blake3:<64 lowercase hex chars>, got blake3:short"
     );
-    let unknown = parse_service_record(&crate::codec::string("text")).expect_err("not a record");
+    let unknown = parse_service_record(&molten_preserves_shell::string("text")).expect_err("not a record");
     assert_eq!(unknown.to_string(), "invalid harness artifact: unknown service record schema");
 }

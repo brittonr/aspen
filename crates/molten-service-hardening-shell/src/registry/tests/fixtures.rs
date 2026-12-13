@@ -3,11 +3,11 @@
 use super::super::*;
 
 pub(super) fn canonical_hash(value: &IoValue) -> String {
-    crate::codec::canonical_hash(value).expect("canonical hash")
+    molten_preserves_shell::canonical_hash(value).expect("canonical hash")
 }
 
 pub(super) fn test_ref(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
 pub(super) fn manifest_input() -> ServiceManifestInput {

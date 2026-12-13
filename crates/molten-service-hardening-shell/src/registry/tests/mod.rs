@@ -1,25 +1,21 @@
-//! Shell tests of the service record facade: text round trips and text-built denials, ledger and
-//! catalog classification, summary redaction, and byte parity through the `IOValue` wrappers. The
-//! pure record tests live with the kernel in `molten-service-fsm-core`.
+//! Shell tests of the service record facade: text round trips and text-built denials, summary
+//! redaction, and byte parity through the `IOValue` wrappers. The pure record tests live with the
+//! kernel in `molten-service-fsm-core`, and the ledger/catalog classification integration test
+//! stays in the root crate (`src/service/records_tests.rs`).
 
 use super::*;
 
-#[path = "tests/fixtures.rs"]
 mod fixtures;
-#[path = "tests/parity.rs"]
 mod parity;
 
 use fixtures::*;
 
-type ListInput = crate::inventory::ListInput;
-type VisibilityInput = crate::inventory::VisibilityInput;
-
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::codec::parse_text(source)
+    molten_preserves_shell::parse_text(source)
 }
 
 fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
+    molten_preserves_shell::to_text(value)
 }
 
 #[test]
@@ -63,30 +59,6 @@ fn service_manifest_requires_explicit_boundaries() {
 }
 
 #[test]
-fn ledger_and_catalog_classify_service_records() {
-    let dir = temp_dir("service-catalog");
-    let catalog_root = dir.join("registry");
-    let ledger_root = dir.join("ledger");
-    let manifest = service_manifest_value(&manifest_input()).expect("manifest");
-    let imported = crate::journal::import_artifact(&ledger_root, &manifest).expect("ledger import");
-    assert_eq!(imported.artifact_kind, "service-manifest");
-    let listed = crate::inventory::list(&catalog_root, Some(&ledger_root), &ListInput {
-        kind: Some("service-manifest".to_string()),
-        visibility: VisibilityInput::default(),
-    })
-    .expect("catalog list service manifest");
-    assert_eq!(listed.items.len(), 1);
-    let rendered = to_text(&listed.value).expect("render catalog result");
-    assert!(rendered.contains("ledger-kind:service-manifest"));
-    let kind = crate::codec::record("kind", vec![crate::codec::string("service-manifest")]);
-    let request = crate::inventory_api::mcp_request_value("catalog.list", vec![kind]).expect("MCP request");
-    let mcp =
-        crate::inventory_api::call(&catalog_root, Some(&ledger_root), &request).expect("MCP list service manifest");
-    assert_eq!(mcp.decision, "pass");
-    assert!(to_text(&mcp.response_value).expect("render MCP response").contains("service-manifest"));
-}
-
-#[test]
 // r[verify molten.sam_service_records_ledger.spec.catalog_redaction]
 fn service_summary_redacts_secret_markers_and_is_not_parseable_evidence() {
     let lifecycle = parse_text(
@@ -103,16 +75,4 @@ fn service_summary_redacts_secret_markers_and_is_not_parseable_evidence() {
     assert!(!summary.contains("do-not-render"));
     let summary_value = parse_text(&format!("\"{summary}\"")).expect("parse summary string");
     assert!(parse_service_record(&summary_value).is_err());
-}
-
-fn temp_dir(label: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("molten-{label}-{}-{id}", std::process::id()));
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).expect("remove stale temp dir");
-    }
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
 }

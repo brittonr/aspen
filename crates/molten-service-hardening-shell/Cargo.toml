@@ -1,0 +1,15 @@
+[package]
+name = "molten-service-hardening-shell"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Canonical service record and worker runtime IOValue facades, checked-in evidence-matrix readback, and testing-hardening receipt builders for Aspen"
+
+[dependencies]
+molten-evidence-cluster-shell = { path = "../molten-evidence-cluster-shell" }
+molten-evidence-proof-core = { path = "../molten-evidence-proof-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
+preserves = "5.0.0-rc.10"

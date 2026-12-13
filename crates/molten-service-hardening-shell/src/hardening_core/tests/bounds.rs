@@ -7,11 +7,11 @@ pub(super) const FAIL_COUNT: u64 = 1;
 pub(super) const SKIP_COUNT: u64 = 0;
 
 pub(super) fn local_ref(label: &str) -> String {
-    crate::codec::content_ref_from_bytes(label.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(label.as_bytes())
 }
 
-pub(super) fn requirement(id: &str, changed: bool) -> crate::trace_core::RequirementInput {
-    crate::trace_core::RequirementInput {
+pub(super) fn requirement(id: &str, changed: bool) -> molten_evidence_cluster_shell::trace_core::RequirementInput {
+    molten_evidence_cluster_shell::trace_core::RequirementInput {
         id: id.to_string(),
         source: "cairn/specs/testing-harness/spec.md".to_string(),
         kind: "evidence".to_string(),
@@ -199,7 +199,7 @@ pub(super) fn assert_checked_in_row(
     entries: &[EvidenceMatrixEntryInput],
     manifest: &EvidenceMatrixManifest,
 ) {
-    let row = crate::capability_qualification::matrix::entry(&format!("hardening_core::tests::{test} "));
+    let row = crate::evidence_matrix::entry(&format!("hardening_core::tests::{test} "));
     let mut artifact_refs: Vec<_> = entries.iter().flat_map(|entry| entry.artifact_refs.clone()).collect();
     artifact_refs.sort();
     assert_eq!(row.artifact_refs, artifact_refs, "matrix artifact refs for {test}");

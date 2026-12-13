@@ -4540,6 +4540,7 @@ dependencies = [
  "molten-runtime-admission-core",
  "molten-runtime-support",
  "molten-service-fsm-core",
+ "molten-service-hardening-shell",
  "molten-spacewasm",
  "molten-transport-fabric",
  "molten-vault-core",
@@ -4987,6 +4988,19 @@ dependencies = [
  "hegeltest",
  "molten-dataspace-core",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-service-hardening-shell"
+version = "0.1.0"
+dependencies = [
+ "molten-evidence-cluster-shell",
+ "molten-evidence-proof-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-service-fsm-core",
+ "preserves",
 ]
 
 [[package]]

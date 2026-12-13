@@ -28,23 +28,22 @@ pub use molten_service_fsm_core::roster::ServiceSupervisor;
 pub use molten_service_fsm_core::roster::ServiceSupervisorInput;
 
 type IoValue = preserves::IOValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
 #[cfg(test)]
-#[path = "records/tests.rs"]
 mod tests;
 
 /// Converts a service record kernel denial into the shell failure it always was, keeping its class
 /// and message.
-pub(crate) fn records_failure(error: molten_service_fsm_core::denial::ServiceFsmError) -> crate::failures::Failure {
-    crate::failures::Failure::from_kernel(error)
+pub fn records_failure(error: molten_service_fsm_core::denial::ServiceFsmError) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::from_kernel(error)
 }
 
 /// Encodes a kernel-built record as the shell's `IOValue`.
 fn shell_value(
     value: molten_service_fsm_core::denial::Result<molten_preserves_core::model::PackedValue>,
 ) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(&value.map_err(records_failure)?)
+    molten_preserves_shell::iovalue_from_packed(&value.map_err(records_failure)?)
 }
 
 /// Reads a shell `IOValue` with a kernel reader.
@@ -52,7 +51,7 @@ fn read<T>(
     value: &IoValue,
     reader: fn(&molten_preserves_core::model::PackedValue) -> molten_service_fsm_core::denial::Result<T>,
 ) -> Result<T> {
-    reader(&crate::codec::packed_from_iovalue(value)?).map_err(records_failure)
+    reader(&molten_preserves_shell::packed_from_iovalue(value)?).map_err(records_failure)
 }
 
 // r[impl molten.sam_service_records_ledger.spec.explicit_boundaries]
@@ -144,12 +143,12 @@ pub fn parse_service_record(value: &IoValue) -> Result<ServiceRecord> {
 // r[impl molten.sam_service_records_ledger.spec.catalog_redaction]
 pub fn service_summary(value: &IoValue) -> Result<String> {
     let has_sensitive_marker = is_sensitive_marker_present(value)?;
-    let packed = crate::codec::packed_from_iovalue(value)?;
+    let packed = molten_preserves_shell::packed_from_iovalue(value)?;
     molten_service_fsm_core::roster::service_summary_text(&packed, has_sensitive_marker).map_err(records_failure)
 }
 
 fn is_sensitive_marker_present(value: &IoValue) -> Result<bool> {
-    let text = crate::codec::to_text(value)?;
+    let text = molten_preserves_shell::to_text(value)?;
     Ok(["<secret", "<confidential", "<credential", "<private", "<encrypted-ref"]
         .iter()
         .any(|marker| text.contains(marker)))

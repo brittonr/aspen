@@ -34,6 +34,7 @@ package	crates/molten-retention-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-runtime-admission-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-runtime-support/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-service-fsm-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-service-hardening-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-spacewasm/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-transport-fabric/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-vault-core/Cargo.toml	AGPL-3.0-or-later

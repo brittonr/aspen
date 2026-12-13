@@ -3,7 +3,7 @@
 //!
 //! The goldens are the kernel's own parity table, mounted here rather than copied.
 
-#[path = "../../crates/molten-service-fsm-core/src/service/runtime/tests/goldens.rs"]
+#[path = "../../../molten-service-fsm-core/src/service/runtime/tests/goldens.rs"]
 mod goldens;
 
 use goldens::*;
@@ -13,23 +13,23 @@ use super::*;
 type ServiceLifecycleReceipt = crate::registry::ServiceLifecycleReceipt;
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn refs(values: &[String]) -> IoValue {
-    crate::codec::refs_sequence(values)
+    molten_preserves_shell::refs_sequence(values)
 }
 
 fn hash(value: &IoValue) -> String {
-    crate::codec::canonical_hash(value).expect("canonical hash")
+    molten_preserves_shell::canonical_hash(value).expect("canonical hash")
 }
 
 fn labelled_ref(label: &'static str, text: &str) -> String {
-    hash(&crate::codec::record(label, vec![crate::codec::string(text)]))
+    hash(&molten_preserves_shell::record(label, vec![molten_preserves_shell::string(text)]))
 }
 
 fn test_ref(text: &str) -> String {
@@ -101,7 +101,7 @@ fn cycle_suite() -> IoValue {
 
 /// The shell rendering of the kernel's suite evidence record.
 fn evidence_value(evidence: &EvidenceInput) -> IoValue {
-    let scheduler = crate::codec::optional_ref_value(evidence.scheduler_ref.as_deref());
+    let scheduler = molten_preserves_shell::optional_ref_value(evidence.scheduler_ref.as_deref());
     record("evidence", vec![
         record("authority", vec![refs(&evidence.authority_refs)]),
         record("policy", vec![refs(&evidence.policy_refs)]),
@@ -120,12 +120,12 @@ fn run_with_missing_evidence(update: impl FnOnce(&mut EvidenceInput)) -> Run {
     let mut evidence = evidence();
     update(&mut evidence);
     let suite = record("service-runtime-suite-v1", vec![
-        crate::codec::string(crate::codec::SERVICE_RUNTIME_SUITE_SCHEMA),
+        molten_preserves_shell::string(molten_preserves_shell::SERVICE_RUNTIME_SUITE_SCHEMA),
         record("manifests", vec![sequence(vec![backend])]),
         record("demands", vec![sequence(vec![backend_demand])]),
         record("statuses", vec![sequence(Vec::new())]),
         evidence_value(&evidence),
-        crate::codec::checks_value(&[
+        molten_preserves_shell::checks_value(&[
             ("canonical-service-runtime-suite", "pass"),
             ("explicit-startup-evidence", "pass"),
         ]),
@@ -203,9 +203,10 @@ fn capture_admission_denials(capture: &mut Capture) {
 }
 
 fn capture_denials(capture: &mut Capture, two: &IoValue, run: &Run) {
-    let malformed =
-        crate::codec::parse_text("<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:x\">>")
-            .expect("malformed manifest shape parses");
+    let malformed = molten_preserves_shell::parse_text(
+        "<service-manifest-v1 \"molten.service.manifest.v1\" <service-id \"svc:x\">>",
+    )
+    .expect("malformed manifest shape parses");
     let malformed_suite = SuiteInput {
         manifests: vec![malformed],
         demands: Vec::new(),
@@ -232,14 +233,14 @@ fn tampered_report(two: &IoValue, run: &Run) -> IoValue {
     let mut statuses = run.statuses.clone();
     statuses.pop();
     record("service-runtime-report-v1", vec![
-        crate::codec::string(crate::codec::SERVICE_RUNTIME_REPORT_SCHEMA),
+        molten_preserves_shell::string(molten_preserves_shell::SERVICE_RUNTIME_REPORT_SCHEMA),
         record("suite", vec![two.clone()]),
         record("lifecycle", vec![sequence(run.lifecycle_receipts.clone())]),
         record("statuses", vec![sequence(statuses)]),
         record("readiness", vec![sequence(run.readiness_assertions.clone())]),
         record("replay-identities", vec![sequence(run.replay_identities.clone())]),
         record("turn-contexts", vec![sequence(run.turn_contexts.clone())]),
-        crate::codec::checks_value(&[
+        molten_preserves_shell::checks_value(&[
             ("canonical-service-runtime-report", "pass"),
             ("replayable-suite-embedded", "pass"),
             ("no-text-evidence", "pass"),

@@ -8,7 +8,7 @@ use super::gates::*;
 use super::*;
 
 fn schema(value: &str) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 #[test]

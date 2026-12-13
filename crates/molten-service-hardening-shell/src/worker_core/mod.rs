@@ -4,7 +4,7 @@
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
 
 pub use molten_service_fsm_core::worker::EvidenceInput;
 pub use molten_service_fsm_core::worker::Replay;
@@ -16,11 +16,11 @@ pub type SuiteInput = molten_service_fsm_core::worker::SuiteInput<IoValue>;
 pub type Run = molten_service_fsm_core::worker::Run<IoValue>;
 
 fn kernel<T>(result: molten_service_fsm_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::failures::Failure::from_kernel)
+    result.map_err(molten_node_host::error::Failure::from_kernel)
 }
 
 fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
 fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
@@ -28,7 +28,7 @@ fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
 }
 
 fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+    molten_preserves_shell::iovalue_from_packed(value)
 }
 
 fn shell_run(run: molten_service_fsm_core::worker::Run) -> Result<Run> {

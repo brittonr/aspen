@@ -60,7 +60,7 @@ pub mod fabric_simulation;
 pub mod fabric_time;
 pub mod fabric_transport;
 pub mod failures;
-pub mod hardening_core;
+pub use molten_service_hardening_shell::hardening_core;
 pub mod inventory;
 pub mod inventory_api;
 #[path = "ledger/mod.rs"]
@@ -115,10 +115,9 @@ pub use molten_protocol_cluster_core::propagation_core;
 #[path = "octet/gate.rs"]
 pub mod quality;
 pub mod quorum;
-pub use molten_protocol_cluster_core::raft_membership_core;
-#[path = "service/records.rs"]
-pub mod registry;
 pub use molten_profile_config_core::release_profile_core;
+pub use molten_protocol_cluster_core::raft_membership_core;
+pub use molten_service_hardening_shell::registry;
 pub mod remediator;
 pub use molten_protocol_cluster_core::sans_io_protocol_core;
 pub use molten_protocol_cluster_core::schema_identity_core_pilot;
@@ -138,7 +137,7 @@ pub mod wasm_component;
 #[path = "wasm/performance/mod.rs"]
 pub mod wasm_performance;
 pub mod watchdog;
-pub mod worker_core;
+pub use molten_service_hardening_shell::worker_core;
 #[path = "job/dag.rs"]
 pub mod workload;
 pub use molten_world_commit_merge::world_commit;
@@ -156,6 +155,9 @@ pub mod world_snapshot;
 pub use molten_world_ops::world_state_oracle;
 pub mod world_witness;
 
+#[cfg(test)]
+#[path = "service/records_tests.rs"]
+mod registry_tests;
 #[cfg(test)]
 #[path = "test/support.rs"]
 pub(crate) mod test_support;

@@ -26,7 +26,7 @@ pub use molten_evidence_proof_core::hardening::is_placeholder_ref;
 pub use molten_evidence_proof_core::hardening::reviewed_nextest_profile_rows;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 pub type BoundaryCoverageGate = molten_evidence_proof_core::hardening::BoundaryCoverageGate<IoValue>;
 pub type EvidenceMatrixManifest = molten_evidence_proof_core::hardening::EvidenceMatrixManifest<IoValue>;
@@ -38,11 +38,11 @@ pub type NextestProfileMatrix = molten_evidence_proof_core::hardening::NextestPr
 pub type CliReceiptFirstGate = molten_evidence_proof_core::hardening::CliReceiptFirstGate<IoValue>;
 
 fn kernel<T>(result: molten_evidence_proof_core::denial::Result<T>) -> Result<T> {
-    result.map_err(crate::proofs::evidence_failure)
+    result.map_err(molten_evidence_cluster_shell::proofs::evidence_failure)
 }
 
 fn unpack(value: molten_preserves_core::model::PackedValue) -> Result<IoValue> {
-    crate::proofs::unpacked(&value)
+    molten_evidence_cluster_shell::proofs::unpacked(&value)
 }
 
 pub fn build_boundary_coverage_gate(input: &BoundaryCoverageGateInput) -> Result<BoundaryCoverageGate> {

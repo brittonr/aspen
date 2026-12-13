@@ -800,6 +800,7 @@
           "molten-runtime-admission-core"
           "molten-runtime-support"
           "molten-service-fsm-core"
+          "molten-service-hardening-shell"
           "molten-spacewasm"
           "molten-transport-fabric"
           "molten-vault-core"
@@ -860,6 +861,14 @@
             // {
               inherit features;
               CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # Embeds `../../tests/evidence-matrix.ncl` from the repository root.
+          molten-service-hardening-shell =
+            attrs:
+            (overflowCheckedCrate attrs)
+            // {
+              src = sourceForConfigChecks;
+              sourceRoot = "source/crates/molten-service-hardening-shell";
             };
           # Embeds `../../config/spacewasm/fixturepolicy.json` from the repository root.
           molten-spacewasm =
@@ -996,6 +1005,7 @@
         moltenProtocolClusterCorePkg = ws.workspaceMembers."molten-protocol-cluster-core".build;
         moltenEvidenceClusterShellPkg = ws.workspaceMembers."molten-evidence-cluster-shell".build;
         moltenDistributedMultinodeCorePkg = ws.workspaceMembers."molten-distributed-multinode-core".build;
+        moltenServiceHardeningShellPkg = ws.workspaceMembers."molten-service-hardening-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1325,6 +1335,7 @@
           molten-protocol-cluster-core = moltenProtocolClusterCorePkg;
           molten-evidence-cluster-shell = moltenEvidenceClusterShellPkg;
           molten-distributed-multinode-core = moltenDistributedMultinodeCorePkg;
+          molten-service-hardening-shell = moltenServiceHardeningShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;
