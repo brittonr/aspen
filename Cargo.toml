@@ -35,6 +35,7 @@ default_scope = [
   "-p", "molten-distributed-multinode-core",
   "-p", "molten-service-hardening-shell",
   "-p", "molten-runtime-policy-shell",
+  "-p", "molten-compute-capacity",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -221,6 +222,7 @@ molten-evidence-cluster-shell = { path = "crates/molten-evidence-cluster-shell" 
 molten-distributed-multinode-core = { path = "crates/molten-distributed-multinode-core" }
 molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell" }
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
+molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -324,6 +326,7 @@ molten-capability-authority-core = { overflow-checks = true }
 molten-catalog-upgrades-core = { overflow-checks = true }
 molten-cli = { overflow-checks = true }
 molten-composition-core = { overflow-checks = true }
+molten-compute-capacity = { overflow-checks = true }
 molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }

@@ -22,7 +22,7 @@ pub mod cluster_harness;
 pub use molten_preserves_shell as codec;
 #[path = "collaborationscope/mod.rs"]
 pub mod collaboration_scope;
-pub mod compute_capacity;
+pub use molten_compute_capacity as compute_capacity;
 pub use molten_profile_config_core::config_portability_core;
 pub mod content_replication;
 pub mod content_store_adapter;

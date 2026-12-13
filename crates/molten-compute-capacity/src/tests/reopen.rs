@@ -59,7 +59,7 @@ struct FailSecondCommit {
 }
 
 impl ComputeStorePort for FailSecondCommit {
-    fn load(&self) -> crate::fabric::FabricPortResult<CapacityState> {
+    fn load(&self) -> molten_transport_fabric::fabric::FabricPortResult<CapacityState> {
         self.store.load()
     }
     fn selected_authority_id(&self) -> &str {
@@ -69,10 +69,10 @@ impl ComputeStorePort for FailSecondCommit {
         &mut self,
         expected: &CapacityState,
         next: &CapacityState,
-    ) -> crate::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
         self.writes += 1;
         if self.writes == 2 {
-            return Err(crate::fabric::FabricPortError::uncertain(
+            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
                 "simulated interruption after possible backend start",
             ));
         }
@@ -144,7 +144,7 @@ fn reopen_after_ack_and_lost_stop_keeps_charge_until_release_evidence() {
     assert!(readback.allocations[0].is_logically_fenced);
     let record = after_stop.inspect_record("host-a", 20).unwrap().unwrap();
     assert_eq!(canonical::parse_readback(&record.value).unwrap(), readback);
-    assert_eq!(record.reference, crate::codec::canonical_hash(&record.value).unwrap());
+    assert_eq!(record.reference, molten_preserves_shell::canonical_hash(&record.value).unwrap());
     let next = after_stop.reserve(&fixture_request("operation-2")).unwrap();
     assert!(matches!(next, ReserveOutcome::Denied(CapacityIssue::InsufficientCapacity)));
     assert!(matches!(after_stop.reconcile_release(&owner()).unwrap(), ReleaseOutcome::Released(_)));

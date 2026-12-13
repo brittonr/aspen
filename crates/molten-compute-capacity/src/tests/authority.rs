@@ -80,7 +80,7 @@ fn admitted_grant_clock_label_and_selected_owner_precede_backend() {
     drop(store);
     assert!(matches!(
         persistence::Redb::open(&root, "other-owner"),
-        Err(crate::fabric::FabricPortError::CapabilityUnavailable { .. })
+        Err(molten_transport_fabric::fabric::FabricPortError::CapabilityUnavailable { .. })
     ));
     let mut store = persistence::Redb::open(&root, "owner-a").unwrap();
     let current = store.load().unwrap();
@@ -119,7 +119,7 @@ fn admitted_grant_clock_label_and_selected_owner_precede_backend() {
     let mut service = make_service(other, RecordingBackend::default());
     assert!(matches!(
         service.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::PortDenied(crate::fabric::FabricPortError::CapabilityUnavailable { .. })
+        ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::CapabilityUnavailable { .. })
     ));
     assert_eq!(service.backend.activations, 0);
     assert!(service.store.load().unwrap().allocations.is_empty());

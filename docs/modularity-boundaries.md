@@ -605,6 +605,16 @@ Wave 46 extracted the twenty-first vertical shell crate, `crates/molten-runtime-
 
 Registration: `molten-runtime-policy-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-runtime-policy-shell`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #22: `crates/molten-compute-capacity` (Wave 47)
+
+Wave 47 extracted the twenty-second vertical shell crate, `crates/molten-compute-capacity/` (`molten-compute-capacity`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/compute_capacity/` (all 20 files: `mod.rs`, `canonical.rs`, `canonical/{allocations,enums,offers,readbacks,tests}.rs`, `canonical/tests/{accepted,denials}.rs`, `persistence.rs`, `persistence/codec.rs`, `ports.rs`, `shell.rs`, `shell/reconciliation.rs`, `fixture/{tests,overlap}.rs`, `tests.rs`, `tests/{authority,reconciliation,reopen}.rs`) | `crates/molten-compute-capacity/src/` (`lib.rs`, `canonical*`, `persistence*`, `ports.rs`, `shell*`, `fixture*`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-compute-capacity` depending only on `molten-core`, `molten-local-materialization`, `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, and `redb` (dev-only `serde_json`, `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); `src/compute_capacity/` removed completely; re-exported in `src/lib.rs` via `pub use molten_compute_capacity as compute_capacity;` |
+
+Registration: `molten-compute-capacity` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-compute-capacity`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

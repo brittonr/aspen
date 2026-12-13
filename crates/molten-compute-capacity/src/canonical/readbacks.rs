@@ -3,14 +3,14 @@ use super::enums::*;
 use super::*;
 
 fn allocation_readback_value(row: &molten_core::compute_capacity::AllocationReadback) -> preserves::IOValue {
-    crate::codec::record("compute-allocation-readback-v1", vec![
-        crate::codec::string(&row.id),
-        crate::codec::string(&row.consumer_id),
-        crate::codec::u64_value(row.owner_generation),
-        crate::codec::string(granularity_name(row.granularity)),
-        crate::codec::string(status_name(row.status)),
-        crate::codec::bool_value(row.is_logically_fenced),
-        crate::codec::string(enforcement_name(row.enforcement)),
+    molten_preserves_shell::record("compute-allocation-readback-v1", vec![
+        molten_preserves_shell::string(&row.id),
+        molten_preserves_shell::string(&row.consumer_id),
+        molten_preserves_shell::u64_value(row.owner_generation),
+        molten_preserves_shell::string(granularity_name(row.granularity)),
+        molten_preserves_shell::string(status_name(row.status)),
+        molten_preserves_shell::bool_value(row.is_logically_fenced),
+        molten_preserves_shell::string(enforcement_name(row.enforcement)),
     ])
 }
 
@@ -51,13 +51,13 @@ fn validate_readback(readback: &molten_core::compute_capacity::CapacityReadback)
 // r[impl molten.compute_capacity.readback]
 pub fn readback(readback: &molten_core::compute_capacity::CapacityReadback) -> Result<Record> {
     validate_readback(readback)?;
-    materialize(crate::codec::record(READBACK_RECORD, vec![
-        crate::codec::string(&readback.host_id),
-        crate::codec::u64_value(readback.revision),
-        crate::codec::bool_value(readback.is_fresh),
-        crate::codec::string(health_name(readback.health)),
+    materialize(molten_preserves_shell::record(READBACK_RECORD, vec![
+        molten_preserves_shell::string(&readback.host_id),
+        molten_preserves_shell::u64_value(readback.revision),
+        molten_preserves_shell::bool_value(readback.is_fresh),
+        molten_preserves_shell::string(health_name(readback.health)),
         strings(&readback.qualification_refs),
-        crate::codec::sequence(readback.allocations.iter().map(allocation_readback_value).collect()),
+        molten_preserves_shell::sequence(readback.allocations.iter().map(allocation_readback_value).collect()),
     ]))
 }
 

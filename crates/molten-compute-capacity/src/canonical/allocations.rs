@@ -3,9 +3,9 @@ use super::enums::*;
 use super::*;
 
 fn claim_value(claim: &molten_core::compute_capacity::Claim) -> preserves::IOValue {
-    crate::codec::record("compute-claim-v1", vec![
-        crate::codec::string(&claim.pool_id),
-        crate::codec::u64_value(claim.quantity),
+    molten_preserves_shell::record("compute-claim-v1", vec![
+        molten_preserves_shell::string(&claim.pool_id),
+        molten_preserves_shell::u64_value(claim.quantity),
     ])
 }
 
@@ -79,31 +79,31 @@ fn validate_allocation(allocation: &molten_core::compute_capacity::Allocation) -
 // r[impl molten.compute_capacity.uncertainty_release]
 pub fn allocation(allocation: &molten_core::compute_capacity::Allocation) -> Result<Record> {
     validate_allocation(allocation)?;
-    materialize(crate::codec::record(ALLOCATION_RECORD, vec![
-        crate::codec::string(&allocation.schema),
-        crate::codec::string(&allocation.id),
-        crate::codec::string(&allocation.host_id),
-        crate::codec::string(&allocation.host_incarnation),
-        crate::codec::string(&allocation.device_incarnation),
-        crate::codec::u64_value(allocation.offer_revision),
-        crate::codec::u64_value(allocation.topology_generation),
-        crate::codec::u64_value(allocation.charge_cursor),
-        crate::codec::u64_value(allocation.charge_at),
-        crate::codec::u64_value(allocation.valid_until),
+    materialize(molten_preserves_shell::record(ALLOCATION_RECORD, vec![
+        molten_preserves_shell::string(&allocation.schema),
+        molten_preserves_shell::string(&allocation.id),
+        molten_preserves_shell::string(&allocation.host_id),
+        molten_preserves_shell::string(&allocation.host_incarnation),
+        molten_preserves_shell::string(&allocation.device_incarnation),
+        molten_preserves_shell::u64_value(allocation.offer_revision),
+        molten_preserves_shell::u64_value(allocation.topology_generation),
+        molten_preserves_shell::u64_value(allocation.charge_cursor),
+        molten_preserves_shell::u64_value(allocation.charge_at),
+        molten_preserves_shell::u64_value(allocation.valid_until),
         strings(&allocation.authority_ids),
-        crate::codec::string(&allocation.view_id),
-        crate::codec::string(granularity_name(allocation.granularity)),
-        crate::codec::string(&allocation.consumer_id),
-        crate::codec::string(&allocation.operation_id),
-        crate::codec::string(&allocation.attempt_id),
-        crate::codec::u64_value(allocation.owner_generation),
-        crate::codec::string(&allocation.grant_ref),
-        crate::codec::sequence(allocation.claims.iter().map(claim_value).collect()),
-        optional_value(allocation.serving_allocation_id.as_deref(), crate::codec::string),
-        crate::codec::string(allocation_kind_name(allocation.kind)),
-        crate::codec::string(status_name(allocation.status)),
-        crate::codec::string(enforcement_name(allocation.enforcement)),
-        optional_value(allocation.activation_backend_ref.as_deref(), crate::codec::string),
+        molten_preserves_shell::string(&allocation.view_id),
+        molten_preserves_shell::string(granularity_name(allocation.granularity)),
+        molten_preserves_shell::string(&allocation.consumer_id),
+        molten_preserves_shell::string(&allocation.operation_id),
+        molten_preserves_shell::string(&allocation.attempt_id),
+        molten_preserves_shell::u64_value(allocation.owner_generation),
+        molten_preserves_shell::string(&allocation.grant_ref),
+        molten_preserves_shell::sequence(allocation.claims.iter().map(claim_value).collect()),
+        optional_value(allocation.serving_allocation_id.as_deref(), molten_preserves_shell::string),
+        molten_preserves_shell::string(allocation_kind_name(allocation.kind)),
+        molten_preserves_shell::string(status_name(allocation.status)),
+        molten_preserves_shell::string(enforcement_name(allocation.enforcement)),
+        optional_value(allocation.activation_backend_ref.as_deref(), molten_preserves_shell::string),
     ]))
 }
 

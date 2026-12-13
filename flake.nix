@@ -772,6 +772,7 @@
           "molten-catalog-upgrades-core"
           "molten-cli"
           "molten-composition-core"
+          "molten-compute-capacity"
           "molten-coordination-core"
           "molten-core"
           "molten-dataspace-core"
@@ -1008,6 +1009,7 @@
         moltenDistributedMultinodeCorePkg = ws.workspaceMembers."molten-distributed-multinode-core".build;
         moltenServiceHardeningShellPkg = ws.workspaceMembers."molten-service-hardening-shell".build;
         moltenRuntimePolicyShellPkg = ws.workspaceMembers."molten-runtime-policy-shell".build;
+        moltenComputeCapacityPkg = ws.workspaceMembers."molten-compute-capacity".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1339,6 +1341,7 @@
           molten-distributed-multinode-core = moltenDistributedMultinodeCorePkg;
           molten-service-hardening-shell = moltenServiceHardeningShellPkg;
           molten-runtime-policy-shell = moltenRuntimePolicyShellPkg;
+          molten-compute-capacity = moltenComputeCapacityPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

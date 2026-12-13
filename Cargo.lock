@@ -4513,6 +4513,7 @@ dependencies = [
  "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
  "molten-composition-core",
+ "molten-compute-capacity",
  "molten-coordination-core",
  "molten-core",
  "molten-dataspace-core",
@@ -4649,6 +4650,21 @@ name = "molten-composition-core"
 version = "0.1.0"
 dependencies = [
  "hegeltest",
+]
+
+[[package]]
+name = "molten-compute-capacity"
+version = "0.1.0"
+dependencies = [
+ "molten-core",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "redb 4.1.0",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

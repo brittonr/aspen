@@ -23,7 +23,7 @@ pub struct UncertainOutcome {
     pub phase: Phase,
     pub message: String,
     pub has_possible_effect: bool,
-    pub port_error: Option<crate::fabric::FabricPortError>,
+    pub port_error: Option<molten_transport_fabric::fabric::FabricPortError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +31,7 @@ pub enum ReserveOutcome {
     Reserved(molten_core::compute_capacity::Allocation),
     Existing(molten_core::compute_capacity::Allocation),
     Denied(molten_core::compute_capacity::CapacityIssue),
-    PortDenied(crate::fabric::FabricPortError),
+    PortDenied(molten_transport_fabric::fabric::FabricPortError),
     Uncertain(UncertainOutcome),
 }
 
@@ -40,7 +40,7 @@ pub enum ReleaseOutcome {
     Released(molten_core::compute_capacity::Allocation),
     AlreadyReleased(molten_core::compute_capacity::Allocation),
     Denied(molten_core::compute_capacity::CapacityIssue),
-    PortDenied(crate::fabric::FabricPortError),
+    PortDenied(molten_transport_fabric::fabric::FabricPortError),
     Uncertain(UncertainOutcome),
 }
 
@@ -72,13 +72,17 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     }
 
     // r[impl molten.compute_capacity.offers]
-    pub fn observe(&mut self) -> crate::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
+    pub fn observe(
+        &mut self,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
         let Some(offer) = self.provider.next_offer()? else {
             return Ok(None);
         };
         let current = self.store.load()?;
         let next = molten_core::compute_capacity::observe(&current, offer.clone()).map_err(|issue| {
-            crate::fabric::FabricPortError::malformed(format!("compute observation denied: {issue:?}"))
+            molten_transport_fabric::fabric::FabricPortError::malformed(format!(
+                "compute observation denied: {issue:?}"
+            ))
         })?;
         self.store.compare_and_store(&current, &next)?;
         Ok(Some(offer))
@@ -89,7 +93,8 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         host_id: &str,
         now: u64,
-    ) -> crate::fabric::FabricPortResult<Option<molten_core::compute_capacity::CapacityReadback>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::CapacityReadback>>
+    {
         Ok(molten_core::compute_capacity::inspect(&self.store.load()?, host_id, now))
     }
 
@@ -99,9 +104,11 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         host_id: &str,
         now: u64,
-    ) -> crate::fabric::FabricPortResult<Option<super::canonical::Record>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<super::canonical::Record>> {
         self.inspect(host_id, now)?
-            .map(|readback| super::canonical::readback(&readback).map_err(crate::fabric::FabricPortError::from))
+            .map(|readback| {
+                super::canonical::readback(&readback).map_err(molten_transport_fabric::fabric::FabricPortError::from)
+            })
             .transpose()
     }
 
@@ -110,7 +117,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &self,
         current: &molten_core::compute_capacity::CapacityState,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::ReservationInput> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::ReservationInput> {
         let mut admitted = input.clone();
         let facts = self.admission.reservation_facts(input, current)?;
         admitted.grant = facts.grant;
@@ -123,7 +130,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reserve(
         &mut self,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> crate::fabric::FabricPortResult<ReserveOutcome> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReserveOutcome> {
         let current = self.store.load()?;
         let admitted = match self.admitted_input(&current, input) {
             Ok(input) => input,
@@ -150,22 +157,24 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             molten_core::compute_capacity::ReservationOutcome::Reserved { allocation, .. } => allocation,
         };
         if allocation.authority_ids.iter().any(|authority| authority != self.store.selected_authority_id()) {
-            return Ok(ReserveOutcome::PortDenied(crate::fabric::FabricPortError::capability(
+            return Ok(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
                 "selected compute owner does not control every claimed pool",
             )));
         }
         if let Err(error) = self.store.compare_and_store(&current, &transition.state) {
-            return Ok(if matches!(error, crate::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
-                ReserveOutcome::Uncertain(UncertainOutcome {
-                    allocation: None,
-                    phase: Phase::IntentPersistence,
-                    message: error.to_string(),
-                    has_possible_effect: false,
-                    port_error: Some(error),
-                })
-            } else {
-                ReserveOutcome::PortDenied(error)
-            });
+            return Ok(
+                if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
+                    ReserveOutcome::Uncertain(UncertainOutcome {
+                        allocation: None,
+                        phase: Phase::IntentPersistence,
+                        message: error.to_string(),
+                        has_possible_effect: false,
+                        port_error: Some(error),
+                    })
+                } else {
+                    ReserveOutcome::PortDenied(error)
+                },
+            );
         }
         let evidence = match self.backend.activate(&allocation) {
             Ok(evidence) => evidence,
@@ -191,7 +200,9 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
                         port_error: Some(persist_error),
                     }));
                 }
-                return Ok(ReserveOutcome::PortDenied(crate::fabric::FabricPortError::capability(error.message)));
+                return Ok(ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::capability(
+                    error.message,
+                )));
             }
             Err(error) => {
                 return Ok(ReserveOutcome::Uncertain(backend_uncertain(&allocation, Phase::BackendActivation, error)));

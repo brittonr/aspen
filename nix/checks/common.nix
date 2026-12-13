@@ -356,6 +356,33 @@ let
             ) old.dependencies;
         })
       );
+      isComputeCapacity = dependency: dependency.crateName == "molten-compute-capacity";
+      computeCapacityWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-compute-capacity".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-compute-capacity must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-compute-capacity must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isTransportFabric old.dependencies)
+              "molten-compute-capacity must depend on molten-transport-fabric";
+            assert pkgs.lib.assertMsg (builtins.any isLocalMaterialization old.dependencies)
+              "molten-compute-capacity must depend on molten-local-materialization";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isTransportFabric dependency then
+                transportFabricWithSeams
+              else if isLocalMaterialization dependency then
+                localMaterializationWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -372,18 +399,19 @@ let
         # molten-runtime-support, molten-transport-fabric, molten-fabric-execution,
         # molten-local-materialization, molten-dedupe, molten-profile-config-core,
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
-        # molten-distributed-multinode-core, molten-service-hardening-shell, and
-        # molten-runtime-policy-shell are the only reverse dependencies of molten-node-host (and
-        # molten + molten-prolly-map + molten-world-ops + molten-world-verification +
-        # molten-launch-peering + molten-world-commit-merge + molten-runtime-support +
-        # molten-transport-fabric + molten-fabric-execution + molten-local-materialization +
-        # molten-dedupe + molten-profile-config-core + molten-protocol-cluster-core +
-        # molten-evidence-cluster-shell + molten-distributed-multinode-core +
-        # molten-service-hardening-shell + molten-runtime-policy-shell for
-        # molten-preserves-shell; molten + molten-distributed-multinode-core +
-        # molten-service-hardening-shell + molten-runtime-policy-shell for
-        # molten-evidence-cluster-shell; molten + molten-fabric-execution for
-        # molten-transport-fabric; molten + molten-dedupe for molten-local-materialization), and
+        # molten-distributed-multinode-core, molten-service-hardening-shell,
+        # molten-runtime-policy-shell, and molten-compute-capacity are the only reverse dependencies
+        # of molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
+        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
+        # molten-local-materialization + molten-dedupe + molten-profile-config-core +
+        # molten-protocol-cluster-core + molten-evidence-cluster-shell +
+        # molten-distributed-multinode-core + molten-service-hardening-shell +
+        # molten-runtime-policy-shell + molten-compute-capacity for molten-preserves-shell;
+        # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
+        # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
+        # molten-fabric-execution + molten-compute-capacity for molten-transport-fabric; molten +
+        # molten-dedupe + molten-compute-capacity for molten-local-materialization), and
         # molten is the only reverse dependency of molten-fastpath-core, so no second copy of any
         # of them is linked.
         dependencies =
@@ -423,6 +451,8 @@ let
             "molten root tests must depend on molten-service-hardening-shell";
           assert pkgs.lib.assertMsg (builtins.any isRuntimePolicyShell old.dependencies)
             "molten root tests must depend on molten-runtime-policy-shell";
+          assert pkgs.lib.assertMsg (builtins.any isComputeCapacity old.dependencies)
+            "molten root tests must depend on molten-compute-capacity";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -463,6 +493,8 @@ let
               serviceHardeningShellWithSeams
             else if isRuntimePolicyShell dependency then
               runtimePolicyShellWithSeams
+            else if isComputeCapacity dependency then
+              computeCapacityWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

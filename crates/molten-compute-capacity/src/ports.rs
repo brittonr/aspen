@@ -3,7 +3,9 @@
 /// Supplied observations only. A provider does not acquire allocation authority by reporting
 /// hardware.
 pub trait ComputeOfferPort {
-    fn next_offer(&mut self) -> crate::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>>;
+    fn next_offer(
+        &mut self,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>>;
 }
 
 /// Bounded read-only adapter for externally supplied observations; it never probes a host.
@@ -15,13 +17,17 @@ pub struct SuppliedOffers {
 
 impl SuppliedOffers {
     // r[impl molten.compute_capacity.offers]
-    pub fn new(offers: Vec<molten_core::compute_capacity::Offer>) -> crate::fabric::FabricPortResult<Self> {
+    pub fn new(
+        offers: Vec<molten_core::compute_capacity::Offer>,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Self> {
         if offers.len() > molten_core::compute_capacity::MAX_ITEMS {
-            return Err(crate::fabric::FabricPortError::malformed("too many supplied compute offers"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::malformed(
+                "too many supplied compute offers",
+            ));
         }
         for offer in &offers {
             molten_core::compute_capacity::validate_offer(offer).map_err(|issue| {
-                crate::fabric::FabricPortError::malformed(format!("invalid compute offer: {issue:?}"))
+                molten_transport_fabric::fabric::FabricPortError::malformed(format!("invalid compute offer: {issue:?}"))
             })?;
         }
         Ok(Self { offers, next: 0 })
@@ -29,7 +35,9 @@ impl SuppliedOffers {
 }
 
 impl ComputeOfferPort for SuppliedOffers {
-    fn next_offer(&mut self) -> crate::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
+    fn next_offer(
+        &mut self,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<molten_core::compute_capacity::Offer>> {
         let offer = self.offers.get(self.next).cloned();
         if offer.is_some() {
             self.next += 1;
@@ -79,12 +87,12 @@ pub trait ComputeAdmissionPort {
         &self,
         input: &molten_core::compute_capacity::ReservationInput,
         current: &molten_core::compute_capacity::CapacityState,
-    ) -> crate::fabric::FabricPortResult<AdmittedReservationFacts>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<AdmittedReservationFacts>;
 }
 
 // r[impl molten.compute_capacity.reservation_authority]
 pub trait ComputeTimePort {
-    fn now_ticks(&self) -> crate::fabric::FabricPortResult<u64>;
+    fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64>;
 }
 
 /// One selected serialized owner for every pool in a state. `compare_and_store` is a
@@ -92,12 +100,12 @@ pub trait ComputeTimePort {
 // r[impl molten.compute_capacity.reservation_authority]
 // r[impl molten.compute_capacity.durable_reconciliation]
 pub trait ComputeStorePort {
-    fn load(&self) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::CapacityState>;
+    fn load(&self) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::CapacityState>;
     /// Local selected owner identity. An advertised pool for another owner cannot be spent here.
     fn selected_authority_id(&self) -> &str;
     fn compare_and_store(
         &mut self,
         expected: &molten_core::compute_capacity::CapacityState,
         next: &molten_core::compute_capacity::CapacityState,
-    ) -> crate::fabric::FabricPortResult<()>;
+    ) -> molten_transport_fabric::fabric::FabricPortResult<()>;
 }

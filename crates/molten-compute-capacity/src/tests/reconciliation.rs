@@ -82,7 +82,7 @@ fn definite_no_effect_retires_without_permanent_charge() {
     });
     assert!(matches!(
         service.reserve(&fixture_request("operation-1")).unwrap(),
-        ReserveOutcome::PortDenied(crate::fabric::FabricPortError::CapabilityUnavailable { .. })
+        ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::CapabilityUnavailable { .. })
     ));
     let state = service.store.load().unwrap();
     assert!(state.allocations.is_empty());
@@ -97,11 +97,11 @@ fn definite_no_effect_retires_without_permanent_charge() {
 
 struct RejectFirstCommit {
     store: persistence::Redb,
-    error: crate::fabric::FabricPortError,
+    error: molten_transport_fabric::fabric::FabricPortError,
 }
 
 impl ComputeStorePort for RejectFirstCommit {
-    fn load(&self) -> crate::fabric::FabricPortResult<CapacityState> {
+    fn load(&self) -> molten_transport_fabric::fabric::FabricPortResult<CapacityState> {
         self.store.load()
     }
 
@@ -113,7 +113,7 @@ impl ComputeStorePort for RejectFirstCommit {
         &mut self,
         _expected: &CapacityState,
         _next: &CapacityState,
-    ) -> crate::fabric::FabricPortResult<()> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<()> {
         Err(self.error.clone())
     }
 }
@@ -127,22 +127,25 @@ fn pre_effect_storage_conflict_is_not_uncertain_effect() {
     let mut service = make_service(
         RejectFirstCommit {
             store,
-            error: crate::fabric::FabricPortError::storage("stale compare"),
+            error: molten_transport_fabric::fabric::FabricPortError::storage("stale compare"),
         },
         RecordingBackend::default(),
     );
     let outcome = service.reserve(&fixture_request("operation-1")).unwrap();
-    assert!(matches!(outcome, ReserveOutcome::PortDenied(crate::fabric::FabricPortError::StorageFailure { .. })));
+    assert!(matches!(
+        outcome,
+        ReserveOutcome::PortDenied(molten_transport_fabric::fabric::FabricPortError::StorageFailure { .. })
+    ));
     assert_eq!(service.backend.activations, 0);
     assert!(service.store.load().unwrap().allocations.is_empty());
-    service.store.error = crate::fabric::FabricPortError::uncertain("commit acknowledgement missing");
+    service.store.error = molten_transport_fabric::fabric::FabricPortError::uncertain("commit acknowledgement missing");
     let outcome = service.reserve(&fixture_request("operation-1")).unwrap();
     assert!(matches!(
         outcome,
         ReserveOutcome::Uncertain(UncertainOutcome {
             phase: Phase::IntentPersistence,
             has_possible_effect: false,
-            port_error: Some(crate::fabric::FabricPortError::UncertainExternalOutcome { .. }),
+            port_error: Some(molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }),
             ..
         })
     ));

@@ -101,7 +101,7 @@ fn cloned_fields(value: &preserves::IOValue, label: &str, arity: u64) -> Vec<pre
     fields(value.as_ref(), label, arity)
         .expect("record fields")
         .fields_iter()
-        .map(crate::codec::value_to_iovalue)
+        .map(molten_preserves_shell::value_to_iovalue)
         .collect()
 }
 
@@ -114,7 +114,7 @@ fn replace(
 ) -> preserves::IOValue {
     let mut values = cloned_fields(value, label, arity);
     values[index] = replacement;
-    crate::codec::record(label, values)
+    molten_preserves_shell::record(label, values)
 }
 
 mod accepted;

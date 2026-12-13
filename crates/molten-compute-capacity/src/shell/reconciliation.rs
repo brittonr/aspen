@@ -8,7 +8,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn release(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
         let current = self.store.load()?;
         let Some(allocation) = current.allocations.get(&owner.allocation_id) else {
             return Ok(match current.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -49,17 +49,19 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
             return Ok(ReleaseOutcome::Denied(issue));
         }
         if let Err(error) = self.store.compare_and_store(&current, &pending.state) {
-            return Ok(if matches!(error, crate::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
-                ReleaseOutcome::Uncertain(UncertainOutcome {
-                    allocation: Some(allocation),
-                    phase: Phase::ReleasePersistence,
-                    message: error.to_string(),
-                    has_possible_effect: false,
-                    port_error: Some(error),
-                })
-            } else {
-                ReleaseOutcome::PortDenied(error)
-            });
+            return Ok(
+                if matches!(error, molten_transport_fabric::fabric::FabricPortError::UncertainExternalOutcome { .. }) {
+                    ReleaseOutcome::Uncertain(UncertainOutcome {
+                        allocation: Some(allocation),
+                        phase: Phase::ReleasePersistence,
+                        message: error.to_string(),
+                        has_possible_effect: false,
+                        port_error: Some(error),
+                    })
+                } else {
+                    ReleaseOutcome::PortDenied(error)
+                },
+            );
         }
         let evidence = match self.backend.release(&allocation) {
             Ok(evidence) => evidence,
@@ -75,7 +77,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reconcile_release(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(match state.retired_allocations.iter().find(|row| row.id == owner.allocation_id) {
@@ -105,7 +107,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         state: &molten_core::compute_capacity::CapacityState,
         owner: &molten_core::compute_capacity::OwnerInput,
         evidence: &molten_core::compute_capacity::BackendReleaseEvidence,
-    ) -> crate::fabric::FabricPortResult<ReleaseOutcome> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReleaseOutcome> {
         let outcome = molten_core::compute_capacity::release(state, &molten_core::compute_capacity::ReleaseInput {
             owner: owner.clone(),
             backend_evidence: Some(evidence.clone()),
@@ -162,7 +164,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn reconcile_activation(
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
-    ) -> crate::fabric::FabricPortResult<ReserveOutcome> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<ReserveOutcome> {
         let state = self.store.load()?;
         let Some(allocation) = state.allocations.get(&owner.allocation_id) else {
             return Ok(ReserveOutcome::Denied(molten_core::compute_capacity::CapacityIssue::WrongOwner));
@@ -205,7 +207,9 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
         &mut self,
         owner: &molten_core::compute_capacity::OwnerInput,
         event: molten_core::compute_capacity::LifecycleEvent,
-    ) -> crate::fabric::FabricPortResult<Result<EventOutcome, molten_core::compute_capacity::CapacityIssue>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<
+        Result<EventOutcome, molten_core::compute_capacity::CapacityIssue>,
+    > {
         let current = self.store.load()?;
         let Some(allocation) = current.allocations.get(&owner.allocation_id) else {
             return Ok(Err(molten_core::compute_capacity::CapacityIssue::WrongOwner));
@@ -236,7 +240,7 @@ impl<S: ComputeStorePort, P: ComputeOfferPort, B: ComputeBackendPort, A: Compute
     pub fn eligibility(
         &self,
         input: &molten_core::compute_capacity::ReservationInput,
-    ) -> crate::fabric::FabricPortResult<molten_core::compute_capacity::Eligibility> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<molten_core::compute_capacity::Eligibility> {
         let current = self.store.load()?;
         let admitted = self.admitted_input(&current, input)?;
         let outcome = molten_core::compute_capacity::eligibility(&current, &admitted);

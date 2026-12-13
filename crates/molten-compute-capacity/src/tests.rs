@@ -194,7 +194,7 @@ impl ComputeAdmissionPort for TestAdmission {
         &self,
         _input: &ReservationInput,
         _current: &CapacityState,
-    ) -> crate::fabric::FabricPortResult<AdmittedReservationFacts> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<AdmittedReservationFacts> {
         Ok(AdmittedReservationFacts {
             grant: self.grant.clone(),
             minimum_label_authority: self.minimum_label_authority,
@@ -205,7 +205,7 @@ impl ComputeAdmissionPort for TestAdmission {
 struct TestClock(u64);
 
 impl ComputeTimePort for TestClock {
-    fn now_ticks(&self) -> crate::fabric::FabricPortResult<u64> {
+    fn now_ticks(&self) -> molten_transport_fabric::fabric::FabricPortResult<u64> {
         Ok(self.0)
     }
 }
@@ -217,20 +217,21 @@ fn make_service<S: ComputeStorePort>(
     Service::new(store, SuppliedOffers::new(vec![]).unwrap(), backend, TestAdmission::default(), TestClock(20))
 }
 
-fn store_root(label: &str) -> (crate::test_support::Workspace, crate::local_store::DurableStoreRoot) {
-    let workspace = crate::test_support::Workspace::new(label).expect("owned workspace");
-    let state = workspace.state().expect("state capability");
-    let root = crate::node_state::DirectoryRoot::from_dir(state.dir().try_clone().expect("clone capability"));
+fn store_root(
+    label: &str,
+) -> (crate::test_support::ProcessWorkspace, molten_local_materialization::local_store::DurableStoreRoot) {
+    let workspace = crate::test_support::process_workspace(label).expect("owned workspace");
+    let root = molten_node_host::node_state::DirectoryRoot::open(&workspace).expect("node state root");
     root.create_layout().expect("node layout");
-    let store = crate::local_store::DurableStoreRoot::from_ledger(
+    let store = molten_local_materialization::local_store::DurableStoreRoot::from_ledger(
         &root.ledger_store().expect("ledger capability"),
-        &crate::local_store::Locator::parse("compute-owner").expect("relative namespace"),
+        &molten_local_materialization::local_store::Locator::parse("compute-owner").expect("relative namespace"),
     )
     .expect("compute owner capability");
     (workspace, store)
 }
 
-fn observed_store(root: &crate::local_store::DurableStoreRoot) -> persistence::Redb {
+fn observed_store(root: &molten_local_materialization::local_store::DurableStoreRoot) -> persistence::Redb {
     let mut store = persistence::Redb::open(root, "owner-a").expect("open compute owner");
     let current = store.load().expect("initial state");
     let observed = molten_core::compute_capacity::observe(&current, fixture_offer()).expect("valid offer");

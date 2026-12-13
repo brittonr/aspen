@@ -3,11 +3,18 @@
 use super::ports::ComputeOfferPort;
 use super::ports::ComputeStorePort;
 
+fn workspace_root() -> std::path::PathBuf {
+    let manifest_dir = std::env::var_os("CARGO_MANIFEST_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    manifest_dir.join("../..")
+}
+
 fn export_authored(name: &str) -> serde_json::Value {
     let path = format!("config/compute-capacity/fixtures/positive/{name}");
     let output = std::process::Command::new("nickel")
         .args(["export", "--format", "json", &path])
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .current_dir(workspace_root())
         .output()
         .expect("pinned Nickel must be available to exercise authored compute fixtures");
     assert!(output.status.success(), "Nickel rejected {path}: {}", String::from_utf8_lossy(&output.stderr));
@@ -194,14 +201,16 @@ fn request_for_view(
     candidate
 }
 
-fn store_root(label: &str) -> (crate::test_support::Workspace, crate::local_store::DurableStoreRoot) {
-    let workspace = crate::test_support::Workspace::new(label).expect("owned workspace");
-    let state = workspace.state().expect("state capability");
-    let root = crate::node_state::DirectoryRoot::from_dir(state.dir().try_clone().expect("clone capability"));
+fn store_root(
+    label: &str,
+) -> (crate::test_support::ProcessWorkspace, molten_local_materialization::local_store::DurableStoreRoot) {
+    let workspace = crate::test_support::process_workspace(label).expect("owned workspace");
+    let root = molten_node_host::node_state::DirectoryRoot::open(&workspace).expect("node state root");
     root.create_layout().expect("node layout");
-    let store = crate::local_store::DurableStoreRoot::from_ledger(
+    let store = molten_local_materialization::local_store::DurableStoreRoot::from_ledger(
         &root.ledger_store().expect("ledger capability"),
-        &crate::local_store::Locator::parse("compute-tt-fixture-owner").expect("relative namespace"),
+        &molten_local_materialization::local_store::Locator::parse("compute-tt-fixture-owner")
+            .expect("relative namespace"),
     )
     .expect("compute owner capability");
     (workspace, store)
