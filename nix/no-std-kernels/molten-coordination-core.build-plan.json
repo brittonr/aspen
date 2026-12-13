@@ -8,8 +8,8 @@
     "molten-coordination-core": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "f271325895311f0f8d8df305c61c44977fba01144f6ba6cc1183a454e0f13fe5",
-  "inputsHash": "ba4d685005a37dbd03b05a70f53af7948b79d0a6ab22de81bfd12875a2f451d4",
+  "cargoLockHash": "2881270b5f4d624e42e04d27e486e123d2e42c5b176443c4f028206b8defea3e",
+  "inputsHash": "d25e204db6bc45add5c7a0b5a2ec69152d272a654d8062339ac124ac299c5614",
   "crates": {
     "path+file:///workspace/crates/molten-coordination-core#0.1.0": {
       "crateName": "molten-coordination-core",

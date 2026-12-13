@@ -285,6 +285,30 @@ let
             ) old.dependencies;
         })
       );
+      isDistributedMultinodeCore =
+        dependency: dependency.crateName == "molten-distributed-multinode-core";
+      distributedMultinodeCoreWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-distributed-multinode-core".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-distributed-multinode-core must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-distributed-multinode-core must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isEvidenceClusterShell old.dependencies)
+              "molten-distributed-multinode-core must depend on molten-evidence-cluster-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isEvidenceClusterShell dependency then
+                evidenceClusterShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -300,15 +324,18 @@ let
         # molten-world-verification, molten-launch-peering, molten-world-commit-merge,
         # molten-runtime-support, molten-transport-fabric, molten-fabric-execution,
         # molten-local-materialization, molten-dedupe, molten-profile-config-core,
-        # molten-protocol-cluster-core, and molten-evidence-cluster-shell are the only reverse
-        # dependencies of molten-node-host (and molten + molten-prolly-map + molten-world-ops +
-        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
-        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
-        # molten-local-materialization + molten-dedupe + molten-profile-config-core +
-        # molten-protocol-cluster-core + molten-evidence-cluster-shell for molten-preserves-shell;
-        # molten + molten-fabric-execution for molten-transport-fabric; molten + molten-dedupe for
-        # molten-local-materialization), and molten is the only reverse dependency of
-        # molten-fastpath-core, so no second copy of any of them is linked.
+        # molten-protocol-cluster-core, molten-evidence-cluster-shell, and
+        # molten-distributed-multinode-core are the only reverse dependencies of molten-node-host
+        # (and molten + molten-prolly-map + molten-world-ops + molten-world-verification +
+        # molten-launch-peering + molten-world-commit-merge + molten-runtime-support +
+        # molten-transport-fabric + molten-fabric-execution + molten-local-materialization +
+        # molten-dedupe + molten-profile-config-core + molten-protocol-cluster-core +
+        # molten-evidence-cluster-shell + molten-distributed-multinode-core for
+        # molten-preserves-shell; molten + molten-distributed-multinode-core for
+        # molten-evidence-cluster-shell; molten + molten-fabric-execution for
+        # molten-transport-fabric; molten + molten-dedupe for molten-local-materialization), and
+        # molten is the only reverse dependency of molten-fastpath-core, so no second copy of any
+        # of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -340,6 +367,8 @@ let
             "molten root tests must depend on molten-protocol-cluster-core";
           assert pkgs.lib.assertMsg (builtins.any isEvidenceClusterShell old.dependencies)
             "molten root tests must depend on molten-evidence-cluster-shell";
+          assert pkgs.lib.assertMsg (builtins.any isDistributedMultinodeCore old.dependencies)
+            "molten root tests must depend on molten-distributed-multinode-core";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -374,6 +403,8 @@ let
               protocolClusterCoreWithSeams
             else if isEvidenceClusterShell dependency then
               evidenceClusterShellWithSeams
+            else if isDistributedMultinodeCore dependency then
+              distributedMultinodeCoreWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

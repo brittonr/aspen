@@ -565,6 +565,19 @@ Wave 43 extracted the eighteenth vertical shell crate, `crates/molten-evidence-c
 
 Registration: `molten-evidence-cluster-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-evidence-cluster-shell`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/policy-and-docs.nix`, `license-policy.tsv`, `src/remediator/surfaces.rs`, `cairn-policy/`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #19: `crates/molten-distributed-multinode-core` (Wave 44)
+
+Wave 44 extracted the nineteenth vertical shell crate, `crates/molten-distributed-multinode-core/` (`molten-distributed-multinode-core`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/federation/hints.rs` (1 file) | `crates/molten-distributed-multinode-core/src/federation_hints.rs` | Moved into `#![forbid(unsafe_code)]` crate `molten-distributed-multinode-core` depending only on `molten-core`, `molten-evidence-cluster-shell`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, and `preserves` (zero dependency on root `molten`, Wasmtime, Steel, Nickel, Redb, Tokio, Hyper, or Iroh); re-exported in `src/federation/mod.rs` via `pub use molten_distributed_multinode_core::federation_hints as hints;` |
+| `src/remote/parts/dataspace/p005/body.rs`, `src/remote/parts/dataspace/p009/body.rs`, `src/remote/dataspace/tests/traversal.rs` (3 files) | `crates/molten-distributed-multinode-core/src/remote_traversal/{mod,helpers,tests}.rs` | Moved cleanly (`src/remote/parts/dataspace/p005/`, `p009/`, and `src/remote/dataspace/tests/traversal.rs` removed); traversal types and functions re-exported in `src/remote/dataspace.rs` |
+| `src/distributed_core/` (16 files) | `crates/molten-distributed-multinode-core/src/distributed_core/` | Moved cleanly (`src/distributed_core/` removed); internal `federation_hints` and `remote_traversal` references wired within the crate; `trace_core` imported from `molten_evidence_cluster_shell::trace_core`; re-exported in `src/lib.rs` via `pub use molten_distributed_multinode_core::distributed_core;` |
+| `src/multinode_core/` (14 files) | `crates/molten-distributed-multinode-core/src/multinode_core/` | Moved cleanly (`src/multinode_core/` removed); keeps `crate::distributed_core` internal; re-exported in `src/lib.rs` via `pub use molten_distributed_multinode_core::multinode_core;` |
+
+Registration: `molten-distributed-multinode-core` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-distributed-multinode-core`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

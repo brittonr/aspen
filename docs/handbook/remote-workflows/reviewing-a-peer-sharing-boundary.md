@@ -26,7 +26,7 @@ This document is source-checked, not a runtime verification report. No commands 
 - [ ] Are roots, strategy, schemas, policy, epoch, generation, and peers preserved with DAG progress? Require a changed-context rejection example, not only successful resume with identical inputs.
 - [ ] Is peer reassignment represented by a new epoch rather than edited old progress? Ask how verified bytes enter inventory without laundering old assignment evidence.
 - [ ] Are resource and import limits explicit in the selected federation policy? Empty allowed-type lists do not mean deny-all, and `allow_all()` is not a safe deployment policy simply because it is available.
-- [ ] Is response order compared with the receiver's fetch order? The [remote traversal helper](../../../src/remote/parts/dataspace/p005/body.rs) can reject a response with the right set in the wrong sequence.
+- [ ] Is response order compared with the receiver's fetch order? The [remote traversal helper](../../../crates/molten-distributed-multinode-core/src/remote_traversal/mod.rs) can reject a response with the right set in the wrong sequence.
 - [ ] Does the reviewer distinguish the older reference-list traversal helper from full graph validation? Its selection helper filters supplied roots by visited references; naming a kind `artifact-closure` does not itself demonstrate recursive closure discovery.
 
 ## Check receiving-session lifetimes
@@ -63,5 +63,5 @@ List missing integration evidence explicitly. Reference-list validators do not p
 - [DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
 - [Federation policy fields](../../../src/federation/fixture/model.rs)
 - [Federation signature implementation](../../../src/federation/fixture/codec.rs)
-- [Traversal reference selection](../../../src/remote/parts/dataspace/p009/body.rs)
+- [Traversal reference selection](../../../crates/molten-distributed-multinode-core/src/remote_traversal/helpers.rs)
 - [Session closure and replay](../../../src/remote/parts/dataspace/p007/body.rs)

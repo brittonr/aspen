@@ -4,7 +4,7 @@ use super::*;
 pub struct CiGateInput<'a> {
     pub matrix: &'a CiMatrix,
     pub metadata: &'a [TestMetadata],
-    pub traceability_manifest: &'a crate::trace_core::TraceabilityManifest,
+    pub traceability_manifest: &'a molten_evidence_cluster_shell::trace_core::TraceabilityManifest,
     pub runs: &'a [ProfileRun],
 }
 

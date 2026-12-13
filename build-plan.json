@@ -18,6 +18,7 @@
     "path+file:///workspace/crates/molten-core#0.1.0",
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
     "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
@@ -64,6 +65,7 @@
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-dedupe": "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "molten-distributed-multinode-core": "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
     "molten-evidence-cluster-shell": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
@@ -98,8 +100,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "f271325895311f0f8d8df305c61c44977fba01144f6ba6cc1183a454e0f13fe5",
-  "inputsHash": "80f5f5d201cee41baafc1f418bd2527e7c181bc6c8cee083ff5fcf1a032abd52",
+  "cargoLockHash": "2881270b5f4d624e42e04d27e486e123d2e42c5b176443c4f028206b8defea3e",
+  "inputsHash": "c095b83c0389e986e30e4822354fdbdaf1f520d2754e5095f947f0f6d0ead9df",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2326,6 +2328,10 @@
           "externCrateName": "molten_dedupe"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
+          "externCrateName": "molten_distributed_multinode_core"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
           "externCrateName": "molten_evidence_cluster_shell"
         },
@@ -3112,6 +3118,55 @@
       "crateBin": [],
       "links": null,
       "description": "Canonical delivery idempotency, deduplication window, and publication-intent shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0": {
+      "crateName": "molten-distributed-multinode-core",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-distributed-multinode-core"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
+          "externCrateName": "molten_evidence_cluster_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Federation discovery hints, deterministic remote traversal planning and digest mapping, distributed simulation and CI/promotion evaluation, and multi-node harness/quorum/VM scenario receipts for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0": {

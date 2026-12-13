@@ -4,7 +4,7 @@ use super::*;
 fn generated_case_promotion_requires_budget_traceability_and_zero_retry() {
     // r[verify molten.testing.distributed_simulation.generated_case_promotion_budget]
     let promotion = evaluate_generated_case_promotion(&promotion_input()).expect("promotion");
-    let rendered = crate::codec::to_text(&promotion.value).expect("render promotion");
+    let rendered = molten_preserves_shell::to_text(&promotion.value).expect("render promotion");
 
     assert_eq!(promotion.decision, PASS_DECISION);
     assert!(promotion.diagnostics.is_empty());
@@ -63,7 +63,7 @@ fn generated_case_promotion_denies_retry_only_and_missing_budget_metadata() {
     );
 }
 
-pub(super) fn traceability_manifest() -> crate::trace_core::TraceabilityManifest {
+pub(super) fn traceability_manifest() -> molten_evidence_cluster_shell::trace_core::TraceabilityManifest {
     let requirement_ids = [
         "molten.testing.distributed_simulation.direct_fault_fixtures",
         "molten.testing.distributed_simulation.fixture_traceability",
@@ -71,7 +71,7 @@ pub(super) fn traceability_manifest() -> crate::trace_core::TraceabilityManifest
     ];
     let requirements = requirement_ids
         .iter()
-        .map(|requirement_id| crate::trace_core::RequirementInput {
+        .map(|requirement_id| molten_evidence_cluster_shell::trace_core::RequirementInput {
             id: (*requirement_id).to_string(),
             source: "cairn/changes/distributed-simulation-fixture-hardening/specs/testing-harness/spec.md".to_string(),
             kind: "evidence".to_string(),
@@ -80,24 +80,29 @@ pub(super) fn traceability_manifest() -> crate::trace_core::TraceabilityManifest
         .collect::<Vec<_>>();
     let coverage = requirement_ids
         .iter()
-        .map(|requirement_id| crate::trace_core::CoverageInput {
+        .map(|requirement_id| molten_evidence_cluster_shell::trace_core::CoverageInput {
             requirement_id: (*requirement_id).to_string(),
             positive: vec![verification_evidence(requirement_id, "positive")],
             negative: vec![verification_evidence(requirement_id, "negative")],
             exemption: None,
         })
         .collect::<Vec<_>>();
-    crate::trace_core::build_traceability_manifest(&crate::trace_core::TraceabilityInput {
-        requirements,
-        coverage,
-        require_receipt_backed: false,
-    })
+    molten_evidence_cluster_shell::trace_core::build_traceability_manifest(
+        &molten_evidence_cluster_shell::trace_core::TraceabilityInput {
+            requirements,
+            coverage,
+            require_receipt_backed: false,
+        },
+    )
     .expect("traceability manifest")
 }
 
-pub(super) fn verification_evidence(requirement_id: &str, kind: &str) -> crate::trace_core::VerificationEvidence {
+pub(super) fn verification_evidence(
+    requirement_id: &str,
+    kind: &str,
+) -> molten_evidence_cluster_shell::trace_core::VerificationEvidence {
     let artifact_ref = local_ref(&format!("traceability:{requirement_id}:{kind}"));
-    crate::trace_core::VerificationEvidence {
+    molten_evidence_cluster_shell::trace_core::VerificationEvidence {
         target: format!("src/testing/distributed.rs::{requirement_id}:{kind}"),
         command: format!("cargo test --lib {requirement_id}_{kind}"),
         artifact_ref: artifact_ref.clone(),
@@ -198,8 +203,8 @@ fn ci_matrix_declares_profiles_and_metadata() {
     let matrix = build_ci_matrix(default_ci_profiles()).expect("matrix");
     let configured_protocol = configured_profile(PROFILE_PROTOCOL);
     let protocol_metadata = metadata_from_profile(&configured_protocol);
-    let rendered = crate::codec::to_text(&matrix.value).expect("render matrix");
-    let rendered_metadata = crate::codec::to_text(&protocol_metadata.value).expect("render metadata");
+    let rendered = molten_preserves_shell::to_text(&matrix.value).expect("render matrix");
+    let rendered_metadata = molten_preserves_shell::to_text(&protocol_metadata.value).expect("render metadata");
 
     assert_eq!(matrix.decision, PASS_DECISION);
     assert_eq!(matrix.profiles.len(), REQUIRED_DISTRIBUTED_PROFILE_COUNT);

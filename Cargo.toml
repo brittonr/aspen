@@ -32,6 +32,7 @@ default_scope = [
   "-p", "molten-profile-config-core",
   "-p", "molten-protocol-cluster-core",
   "-p", "molten-evidence-cluster-shell",
+  "-p", "molten-distributed-multinode-core",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -215,6 +216,7 @@ molten-dedupe = { path = "crates/molten-dedupe" }
 molten-profile-config-core = { path = "crates/molten-profile-config-core" }
 molten-protocol-cluster-core = { path = "crates/molten-protocol-cluster-core" }
 molten-evidence-cluster-shell = { path = "crates/molten-evidence-cluster-shell" }
+molten-distributed-multinode-core = { path = "crates/molten-distributed-multinode-core" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -322,6 +324,7 @@ molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-dedupe = { overflow-checks = true }
+molten-distributed-multinode-core = { overflow-checks = true }
 molten-evidence-cluster-shell = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }

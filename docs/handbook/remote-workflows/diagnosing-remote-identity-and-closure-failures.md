@@ -30,7 +30,7 @@ This page is source-checked and was not runtime-executed for this batch. It prov
 
 **Symptom:** response validation reports missing or unrequested references, or deterministic order mismatch.
 
-**Discriminating evidence:** [remote traversal response validation](../../../src/remote/parts/dataspace/p005/body.rs) compares the response with `plan.fetch_refs`, including exact ordering. The expected set excludes references already covered by the plan's inventory. Sending an extra object “for convenience” can therefore fail even when all requested objects are present.
+**Discriminating evidence:** [remote traversal response validation](../../../crates/molten-distributed-multinode-core/src/remote_traversal/mod.rs) compares the response with `plan.fetch_refs`, including exact ordering. The expected set excludes references already covered by the plan's inventory. Sending an extra object “for convenience” can therefore fail even when all requested objects are present.
 
 **Worked failure case:** let a captured plan request actual references A then B, where A and B are explanatory names, not runnable content addresses. A response B then A contains the same set but fails the sequence comparison. A response A, B, C also introduces an unrequested object. Diagnose the producer's response construction; do not expand receiver selection after the fact to make the response pass.
 
@@ -69,6 +69,6 @@ Inspect the declared receiving session before investigating transport retries. U
 - [DAG synchronization contract](../../dag-sync.md)
 - [Bounded DAG closure companion](../../technical/replication/bounded-dag-closure-exchange.md)
 - [Exchange verification and output ordering](../../../src/iroh/parts/exchange/p000/body.rs)
-- [Traversal plan and response validation](../../../src/remote/parts/dataspace/p005/body.rs)
+- [Traversal plan and response validation](../../../crates/molten-distributed-multinode-core/src/remote_traversal/mod.rs)
 - [Federation pull processing](../../../src/federation/fixture/pull.rs)
 - [Session denial and ownership](../../../src/remote/parts/dataspace/p006/body.rs)

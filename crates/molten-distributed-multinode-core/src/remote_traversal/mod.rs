@@ -1,24 +1,38 @@
-use super::*;
+mod helpers;
+#[cfg(test)]
+mod tests;
 
-pub(super) const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
-pub(super) const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
+use molten_node_host::error::Failure as MoltenError;
+use molten_node_host::error::Result;
+use molten_preserves_shell::canonical_hash;
+use molten_preserves_shell::content_ref_from_bytes;
+use molten_preserves_shell::record;
+use molten_preserves_shell::sequence;
+use molten_preserves_shell::string;
+use molten_preserves_shell::validate_content_ref;
+use preserves::IOValue as IoValue;
+
+use self::helpers::*;
+
+pub const TRAVERSAL_DESCRIPTOR_SCHEMA: &str = "molten.remote-sync.traversal-descriptor.v1";
+pub const TRAVERSAL_PLAN_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-plan-receipt.v1";
 const TRAVERSAL_RESPONSE_RECEIPT_SCHEMA: &str = "molten.remote-sync.traversal-response-receipt.v1";
 const EXTERNAL_DIGEST_MAPPING_RECEIPT_SCHEMA: &str = "molten.remote-sync.external-digest-mapping-receipt.v1";
-pub(super) const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
-pub(super) const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
-pub(super) const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
-pub(super) const TRAVERSAL_SEQUENCE: &str = "sequence";
-pub(super) const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
-pub(super) const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
-pub(super) const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
+pub const TRAVERSAL_ARTIFACT_CLOSURE: &str = "artifact-closure";
+pub const TRAVERSAL_CHUNK_MANIFEST: &str = "chunk-manifest";
+pub const TRAVERSAL_JOB_OUTPUTS: &str = "job-dag-outputs";
+pub const TRAVERSAL_SEQUENCE: &str = "sequence";
+pub const TRAVERSAL_POLICY_DEFINED: &str = "policy-defined";
+pub const TRAVERSAL_ORDER_LEXICOGRAPHIC: &str = "lexicographic";
+pub const INLINE_POLICY_METADATA_ONLY: &str = "metadata-only";
 const INLINE_POLICY_NONE: &str = "none";
 const INLINE_POLICY_ALL: &str = "all";
 const INLINE_POLICY_STEM_ONLY: &str = "stem-only";
-pub(super) const EXTERNAL_DIGEST_CID_SHA2_256: &str = "cid-sha2-256";
-pub(super) const EXTERNAL_DIGEST_CID_SHA2_512: &str = "cid-sha2-512";
-pub(super) const EXTERNAL_DIGEST_BLAKE3: &str = "blake3";
+pub const EXTERNAL_DIGEST_CID_SHA2_256: &str = "cid-sha2-256";
+pub const EXTERNAL_DIGEST_CID_SHA2_512: &str = "cid-sha2-512";
+pub const EXTERNAL_DIGEST_BLAKE3: &str = "blake3";
 const TRAVERSAL_DIAGNOSTIC_CAPACITY: usize = 12;
-pub(super) const MIN_TRAVERSAL_BOUND: u64 = 1;
+pub const MIN_TRAVERSAL_BOUND: u64 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraversalDescriptor {
@@ -188,7 +202,7 @@ pub fn validate_external_digest_mapping(
     input: &ExternalDigestMappingInput<'_>,
 ) -> Result<ExternalDigestMappingReceipt> {
     validate_external_digest_algorithm(input.algorithm)?;
-    crate::codec::validate_content_ref(input.expected_content_ref)?;
+    validate_content_ref(input.expected_content_ref)?;
     validate_traversal_refs(input.evidence_refs, "external digest mapping evidence ref")?;
     let actual_content_ref = content_ref_from_bytes(input.bytes);
     let actual_external_digest = external_digest_for(input.algorithm, input.bytes);

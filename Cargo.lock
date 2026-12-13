@@ -4517,6 +4517,7 @@ dependencies = [
  "molten-core",
  "molten-dataspace-core",
  "molten-dedupe",
+ "molten-distributed-multinode-core",
  "molten-evidence-cluster-shell",
  "molten-evidence-proof-core",
  "molten-executable-extent",
@@ -4696,6 +4697,18 @@ dependencies = [
  "redb 4.1.0",
  "tempfile",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-distributed-multinode-core"
+version = "0.1.0"
+dependencies = [
+ "molten-core",
+ "molten-evidence-cluster-shell",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
 ]
 
 [[package]]

@@ -24,12 +24,21 @@ mod recorded;
 mod recordedstore;
 #[path = "parts/dataspace/p006/body.rs"]
 mod session;
-#[path = "parts/dataspace/p005/body.rs"]
-mod traversal;
-#[path = "parts/dataspace/p009/body.rs"]
-mod traversalhelp;
 #[path = "parts/dataspace/p000/body.rs"]
 mod types;
+
+pub use molten_distributed_multinode_core::remote_traversal::ExternalDigestMappingInput;
+pub use molten_distributed_multinode_core::remote_traversal::ExternalDigestMappingReceipt;
+pub use molten_distributed_multinode_core::remote_traversal::LocalInventorySummary;
+pub use molten_distributed_multinode_core::remote_traversal::TraversalDescriptor;
+pub use molten_distributed_multinode_core::remote_traversal::TraversalPlan;
+pub use molten_distributed_multinode_core::remote_traversal::TraversalResponseInput;
+pub use molten_distributed_multinode_core::remote_traversal::TraversalResponseReceipt;
+pub use molten_distributed_multinode_core::remote_traversal::external_digest_for;
+pub use molten_distributed_multinode_core::remote_traversal::plan_traversal;
+pub use molten_distributed_multinode_core::remote_traversal::traversal_descriptor_value;
+pub use molten_distributed_multinode_core::remote_traversal::validate_external_digest_mapping;
+pub use molten_distributed_multinode_core::remote_traversal::validate_traversal_response;
 
 pub use self::admit::admit_and_apply_delivered_envelope;
 pub use self::admit::admit_and_apply_delivered_envelope_idempotent;
@@ -101,20 +110,6 @@ pub use self::session::apply_delivered_envelope_owned_by;
 pub use self::session::remote_session_owner;
 pub use self::session::remote_session_ref;
 use self::session::*;
-pub use self::traversal::ExternalDigestMappingInput;
-pub use self::traversal::ExternalDigestMappingReceipt;
-pub use self::traversal::LocalInventorySummary;
-pub use self::traversal::TraversalDescriptor;
-pub use self::traversal::TraversalPlan;
-pub use self::traversal::TraversalResponseInput;
-pub use self::traversal::TraversalResponseReceipt;
-pub use self::traversal::external_digest_for;
-pub use self::traversal::plan_traversal;
-pub use self::traversal::traversal_descriptor_value;
-pub use self::traversal::validate_external_digest_mapping;
-pub use self::traversal::validate_traversal_response;
-use self::traversal::*;
-use self::traversalhelp::*;
 pub use self::types::Applied;
 pub use self::types::AssertEnvelopeInput;
 pub use self::types::CapabilityDataspaceRoot;

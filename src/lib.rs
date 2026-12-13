@@ -41,7 +41,7 @@ pub use molten_dedupe as dedupe;
 #[path = "authority/mod.rs"]
 pub mod delegation;
 pub mod descriptor;
-pub mod distributed_core;
+pub use molten_distributed_multinode_core::distributed_core;
 pub use molten_evidence_cluster_shell::drift_core;
 pub mod edgeway;
 pub use molten_profile_config_core::effective_config_core;
@@ -84,7 +84,7 @@ pub mod mesh;
 pub mod meshspace;
 #[path = "upgrades/mod.rs"]
 pub mod migrations;
-pub mod multinode_core;
+pub use molten_distributed_multinode_core::multinode_core;
 pub mod narratives;
 #[path = "node/nativesystemextension.rs"]
 pub mod nativehostnode;

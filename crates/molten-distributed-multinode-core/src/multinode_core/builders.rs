@@ -122,7 +122,7 @@ pub(super) fn collect_invalid_ref_diagnostics(
 ) -> Result<()> {
     ensure_count_at_most(refs.len(), MAX_MULTINODE_ITEMS, label)?;
     for reference in refs {
-        if crate::codec::validate_content_ref(reference).is_err() {
+        if molten_preserves_shell::validate_content_ref(reference).is_err() {
             push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;
         }
     }
@@ -135,7 +135,7 @@ pub(super) fn collect_invalid_optional_ref_diagnostics(
     diagnostics: &mut impl DiagnosticSink,
 ) -> Result<()> {
     if let Some(reference) = reference
-        && crate::codec::validate_content_ref(reference).is_err()
+        && molten_preserves_shell::validate_content_ref(reference).is_err()
     {
         push_diagnostic(diagnostics, format!("invalid-{label}-ref"))?;
     }
@@ -188,31 +188,31 @@ pub(super) fn status(condition: bool) -> &'static str {
 }
 
 pub(super) fn content_ref_from_text(value: &str) -> String {
-    crate::codec::content_ref_from_bytes(value.as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(value.as_bytes())
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::codec::refs_sequence(refs)
+    molten_preserves_shell::refs_sequence(refs)
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
@@ -227,5 +227,5 @@ pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
-    crate::codec::checks_value(checks)
+    molten_preserves_shell::checks_value(checks)
 }
