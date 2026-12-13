@@ -775,6 +775,7 @@
           "molten-coordination-core"
           "molten-core"
           "molten-dataspace-core"
+          "molten-dedupe"
           "molten-evidence-proof-core"
           "molten-executable-extent"
           "molten-fabric-execution"
@@ -986,6 +987,7 @@
         moltenTransportFabricPkg = ws.workspaceMembers."molten-transport-fabric".build;
         moltenFabricExecutionPkg = ws.workspaceMembers."molten-fabric-execution".build;
         moltenLocalMaterializationPkg = ws.workspaceMembers."molten-local-materialization".build;
+        moltenDedupePkg = ws.workspaceMembers."molten-dedupe".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1310,6 +1312,7 @@
           molten-transport-fabric = moltenTransportFabricPkg;
           molten-fabric-execution = moltenFabricExecutionPkg;
           molten-local-materialization = moltenLocalMaterializationPkg;
+          molten-dedupe = moltenDedupePkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

@@ -10,7 +10,7 @@ const MAX_PUBLICATION_RECORD_BYTES: usize = 16_384;
 /// Capability-owned serialization and persistence for local publication effects.
 /// Unknown persistence poisons this instance and latches separate quarantine evidence.
 pub struct PublicationStore<'a> {
-    root: &'a crate::local_store::DeliveryStoreRoot,
+    root: &'a molten_local_materialization::local_store::DeliveryStoreRoot,
     _lease: std::fs::File,
     quarantine: transactional_reconciliation_core::QuarantineStatus,
 }
@@ -23,8 +23,10 @@ pub struct PublicationIntent {
 }
 
 impl<'a> PublicationStore<'a> {
-    pub fn open(root: &'a crate::local_store::DeliveryStoreRoot) -> Result<Self> {
-        let lease = root.root().open_database_file(&crate::local_store::Locator::parse("publication.lock")?)?;
+    pub fn open(root: &'a molten_local_materialization::local_store::DeliveryStoreRoot) -> Result<Self> {
+        let lease = root
+            .root()
+            .open_database_file(&molten_local_materialization::local_store::Locator::parse("publication.lock")?)?;
         lease.lock().map_err(store_error)?;
         let db = open_publication_database(root)?;
         let quarantine = read_publication_health(&db)?;
@@ -129,8 +131,10 @@ impl<'a> PublicationStore<'a> {
     }
 }
 
-fn open_publication_database(root: &crate::local_store::DeliveryStoreRoot) -> Result<redb::Database> {
-    let path = crate::local_store::Locator::parse(STORE_FILE)?;
+fn open_publication_database(
+    root: &molten_local_materialization::local_store::DeliveryStoreRoot,
+) -> Result<redb::Database> {
+    let path = molten_local_materialization::local_store::Locator::parse(STORE_FILE)?;
     let is_existing = root.root().entry_kind_optional(&path)?.is_some();
     let file = if is_existing {
         root.root().open_database_file(&path)?
@@ -187,7 +191,7 @@ fn publication_intent_bytes(operation_ref: &str, payload_ref: &str, metadata: &I
         record("payload", vec![string(payload_ref)]),
         record("metadata", vec![metadata.clone()]),
     ]);
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
         return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
     }
@@ -198,16 +202,16 @@ fn decode_publication_intent(bytes: &[u8]) -> Result<PublicationIntent> {
     if bytes.len() > MAX_PUBLICATION_RECORD_BYTES {
         return Err(MoltenError::invalid_harness("publication intent exceeds bounded record size"));
     }
-    let value = crate::codec::parse_canonical_bytes(bytes)?;
+    let value = molten_preserves_shell::parse_canonical_bytes(bytes)?;
     let fields = value
         .collect_simple_record("delivery-publication-intent-v1", Some(4))
         .ok_or_else(|| MoltenError::invalid_harness("expected delivery publication intent"))?;
     require_schema(&fields[0], "molten.delivery.publication-intent.v1", "delivery publication intent")?;
-    let metadata_value = crate::codec::value_to_iovalue(&fields[3]);
+    let metadata_value = molten_preserves_shell::value_to_iovalue(&fields[3]);
     let metadata_fields = metadata_value
         .collect_simple_record("metadata", Some(1))
         .ok_or_else(|| MoltenError::invalid_harness("expected publication metadata field"))?;
-    let metadata = crate::codec::value_to_iovalue(&metadata_fields[0]);
+    let metadata = molten_preserves_shell::value_to_iovalue(&metadata_fields[0]);
     Ok(PublicationIntent {
         operation_ref: record_ref(&fields[1], "operation")?,
         payload_ref: record_ref(&fields[2], "payload")?,

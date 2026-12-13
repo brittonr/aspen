@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) struct Case {
-    pub(super) root: std::path::PathBuf,
+    pub(super) root: crate::test_support::ProcessWorkspace,
     pub(super) scope: String,
     pub(super) policy_refs: Vec<String>,
     pub(super) evidence_refs: Vec<String>,
@@ -219,18 +219,12 @@ fn hegel_like_no_global_sequence_invariant_for_independent_scopes() {
 }
 
 pub(super) fn fake_ref(label: &str) -> String {
-    crate::codec::canonical_hash(&crate::codec::record("fake-ref", vec![crate::codec::string(label)]))
-        .expect("fake ref")
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("fake-ref", vec![
+        molten_preserves_shell::string(label),
+    ]))
+    .expect("fake ref")
 }
 
-pub(super) fn temp_dir(name: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    static TEMP_DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let nonce = TEMP_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("molten-{name}-{}-{nonce}", std::process::id()));
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).expect("remove stale temp dir");
-    }
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+pub(super) fn temp_dir(name: &str) -> crate::test_support::ProcessWorkspace {
+    crate::test_support::process_workspace(name).expect("create temp workspace")
 }

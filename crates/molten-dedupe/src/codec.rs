@@ -4,7 +4,7 @@ pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
     let fields = value
         .collect_simple_record("operation-id-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <operation-id-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::DELIVERY_OPERATION_ID_SCHEMA, "delivery operation id schema")?;
+    require_schema(&fields[0], molten_preserves_shell::DELIVERY_OPERATION_ID_SCHEMA, "delivery operation id schema")?;
     let input = OperationIdInput {
         scope_ref: record_ref(&fields[1], "scope")?,
         producer: record_string(&fields[2], "producer")?,
@@ -17,7 +17,7 @@ pub fn parse_operation_id(value: &IoValue) -> Result<OperationId> {
     validate_operation_input(&input)?;
     require_check(&parse_checks(&fields[8])?, "canonical-operation-ref", "delivery operation id")?;
     Ok(OperationId {
-        operation_ref: crate::codec::canonical_hash(value)?,
+        operation_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref: input.scope_ref,
         producer: input.producer,
         consumer: input.consumer,
@@ -43,11 +43,11 @@ pub fn window_value(
         return Err(MoltenError::invalid_harness("invalid delivery window sequence bounds"));
     }
     Ok(record("delivery-window-v1", vec![
-        string(crate::codec::DELIVERY_WINDOW_SCHEMA),
+        string(molten_preserves_shell::DELIVERY_WINDOW_SCHEMA),
         record("scope", vec![string(scope_ref)]),
         record("profile", vec![string(scope_profile)]),
-        record("next-sequence", vec![crate::codec::u64_value(next_sequence)]),
-        record("lowest-retained", vec![crate::codec::u64_value(lowest_retained)]),
+        record("next-sequence", vec![molten_preserves_shell::u64_value(next_sequence)]),
+        record("lowest-retained", vec![molten_preserves_shell::u64_value(lowest_retained)]),
         record("retention", vec![strings_sequence(retention_refs)]),
         checks_value(&[("dedup-window-scoped", "pass"), ("retention-pinned", "pass")]),
     ]))
@@ -57,7 +57,7 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
     let fields = value
         .collect_simple_record("delivery-window-v1", Some(7))
         .ok_or_else(|| MoltenError::invalid_harness("expected <delivery-window-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::DELIVERY_WINDOW_SCHEMA, "delivery window schema")?;
+    require_schema(&fields[0], molten_preserves_shell::DELIVERY_WINDOW_SCHEMA, "delivery window schema")?;
     let scope_ref = record_ref(&fields[1], "scope")?;
     let scope_profile = record_string(&fields[2], "profile")?;
     let next_sequence = record_u64(&fields[3], "next-sequence")?;
@@ -69,7 +69,7 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
     }
     require_check(&parse_checks(&fields[6])?, "dedup-window-scoped", "delivery window")?;
     Ok(Window {
-        window_ref: crate::codec::canonical_hash(value)?,
+        window_ref: molten_preserves_shell::canonical_hash(value)?,
         scope_ref,
         scope_profile,
         next_sequence,
@@ -80,12 +80,14 @@ pub fn parse_window(value: &IoValue) -> Result<Window> {
 }
 
 pub(super) fn ensure_store_tables(root: &std::path::Path) -> Result<redb::Database> {
-    let root = crate::local_store::DeliveryStoreRoot::open(root)?;
+    let root = molten_local_materialization::local_store::DeliveryStoreRoot::open(root)?;
     ensure_store_tables_with_root(&root)
 }
 
-pub(super) fn ensure_store_tables_with_root(root: &crate::local_store::DeliveryStoreRoot) -> Result<redb::Database> {
-    let path = crate::local_store::Locator::parse(STORE_FILE)?;
+pub(super) fn ensure_store_tables_with_root(
+    root: &molten_local_materialization::local_store::DeliveryStoreRoot,
+) -> Result<redb::Database> {
+    let path = molten_local_materialization::local_store::Locator::parse(STORE_FILE)?;
     let file = root.root().open_database_file(&path)?;
     let db = redb::Database::builder().create_file(file).map_err(store_error)?;
     let write_txn = db.begin_write().map_err(store_error)?;
@@ -104,7 +106,7 @@ pub(super) fn store_error(error: impl std::fmt::Display) -> MoltenError {
 }
 
 pub(super) fn strings_sequence(values: &[String]) -> IoValue {
-    crate::codec::sequence(values.iter().map(string).collect())
+    molten_preserves_shell::sequence(values.iter().map(string).collect())
 }
 
 pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
@@ -112,13 +114,13 @@ pub(super) fn optional_ref_value(reference: Option<&str>) -> IoValue {
 }
 
 pub(super) fn checks_value(checks: &[(&str, &str)]) -> IoValue {
-    record("checks", vec![crate::codec::sequence(
+    record("checks", vec![molten_preserves_shell::sequence(
         checks.iter().map(|(name, status)| record("check", vec![string(name), string(status)])).collect(),
     )])
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String)>> {
-    let value = crate::codec::value_to_iovalue(value);
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = value
         .collect_simple_record("checks", Some(1))
         .ok_or_else(|| MoltenError::invalid_harness("expected checks record"))?;
@@ -127,7 +129,7 @@ pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<(String, String
         .ok_or_else(|| MoltenError::invalid_harness("expected checks sequence"))?;
     let mut checks = Vec::with_capacity(entries.len());
     for entry in entries.iter() {
-        let check_value = crate::codec::value_to_iovalue(entry);
+        let check_value = molten_preserves_shell::value_to_iovalue(entry);
         let check_fields = check_value
             .collect_simple_record("check", Some(2))
             .ok_or_else(|| MoltenError::invalid_harness("expected check record"))?;
@@ -154,11 +156,11 @@ pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> 
 }
 
 pub(super) fn record_optional_ref(value: &Value<IoValue>, label: &str) -> Result<Option<String>> {
-    let value = crate::codec::value_to_iovalue(value);
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
-    let inner = crate::codec::value_to_iovalue(&fields[0]);
+    let inner = molten_preserves_shell::value_to_iovalue(&fields[0]);
     if inner.collect_simple_record("none", Some(0)).is_some() {
         return Ok(None);
     }
@@ -177,7 +179,7 @@ pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result
 }
 
 pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
-    let value = crate::codec::value_to_iovalue(value);
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
@@ -188,7 +190,7 @@ pub(super) fn record_string_sequence(value: &Value<IoValue>, label: &str) -> Res
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    let value = crate::codec::value_to_iovalue(value);
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;
@@ -196,7 +198,7 @@ pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<Strin
 }
 
 pub(super) fn record_u64(value: &Value<IoValue>, label: &str) -> Result<u64> {
-    let value = crate::codec::value_to_iovalue(value);
+    let value = molten_preserves_shell::value_to_iovalue(value);
     let fields = value
         .collect_simple_record(label, Some(1))
         .ok_or_else(|| MoltenError::invalid_harness(format!("expected <{label} ...>")))?;

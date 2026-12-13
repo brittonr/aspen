@@ -28,6 +28,7 @@ default_scope = [
   "-p", "molten-transport-fabric",
   "-p", "molten-fabric-execution",
   "-p", "molten-local-materialization",
+  "-p", "molten-dedupe",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -207,6 +208,7 @@ molten-spacewasm = { path = "crates/molten-spacewasm", optional = true }
 molten-transport-fabric = { path = "crates/molten-transport-fabric" }
 molten-fabric-execution = { path = "crates/molten-fabric-execution" }
 molten-local-materialization = { path = "crates/molten-local-materialization" }
+molten-dedupe = { path = "crates/molten-dedupe" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -313,6 +315,7 @@ molten-composition-core = { overflow-checks = true }
 molten-coordination-core = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
+molten-dedupe = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
 molten-fabric-execution = { overflow-checks = true }

@@ -205,6 +205,29 @@ let
             ) old.dependencies;
         })
       );
+      isDedupe = dependency: dependency.crateName == "molten-dedupe";
+      dedupeWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-dedupe".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-dedupe must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-dedupe must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isLocalMaterialization old.dependencies)
+              "molten-dedupe must depend on molten-local-materialization";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isLocalMaterialization dependency then
+                localMaterializationWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -218,14 +241,15 @@ let
         features = (old.features or [ ]) ++ [ "test-fixtures" ];
         # molten, molten-preserves-shell, molten-prolly-map, molten-world-ops,
         # molten-world-verification, molten-launch-peering, molten-world-commit-merge,
-        # molten-runtime-support, molten-transport-fabric, molten-fabric-execution, and
-        # molten-local-materialization are the only reverse dependencies of molten-node-host (and
-        # molten + molten-prolly-map + molten-world-ops + molten-world-verification +
-        # molten-launch-peering + molten-world-commit-merge + molten-runtime-support +
-        # molten-transport-fabric + molten-fabric-execution + molten-local-materialization for
-        # molten-preserves-shell; molten + molten-fabric-execution for molten-transport-fabric), and
-        # molten is the only reverse dependency of molten-fastpath-core, so no second copy of any of
-        # them is linked.
+        # molten-runtime-support, molten-transport-fabric, molten-fabric-execution,
+        # molten-local-materialization, and molten-dedupe are the only reverse dependencies of
+        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
+        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
+        # molten-local-materialization + molten-dedupe for molten-preserves-shell; molten +
+        # molten-fabric-execution for molten-transport-fabric; molten + molten-dedupe for
+        # molten-local-materialization), and molten is the only reverse dependency of
+        # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
             "molten root tests must depend on molten-node-host";
@@ -249,6 +273,8 @@ let
             "molten root tests must depend on molten-fabric-execution";
           assert pkgs.lib.assertMsg (builtins.any isLocalMaterialization old.dependencies)
             "molten root tests must depend on molten-local-materialization";
+          assert pkgs.lib.assertMsg (builtins.any isDedupe old.dependencies)
+            "molten root tests must depend on molten-dedupe";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -275,6 +301,8 @@ let
               fabricExecutionWithSeams
             else if isLocalMaterialization dependency then
               localMaterializationWithSeams
+            else if isDedupe dependency then
+              dedupeWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

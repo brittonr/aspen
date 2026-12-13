@@ -1,0 +1,18 @@
+[package]
+name = "molten-dedupe"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Canonical delivery idempotency, deduplication window, and publication-intent shell for Aspen"
+
+[dependencies]
+molten-coordination-core = { path = "../molten-coordination-core" }
+molten-local-materialization = { path = "../molten-local-materialization" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+transactional-reconciliation-core = { git = "https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git", rev = "eb2bd3441753af97bfcb247cef7cc22d72675b62", version = "0.1.0" }
+
+[dev-dependencies]
+tempfile = "3"

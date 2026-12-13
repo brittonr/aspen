@@ -37,7 +37,7 @@ pub mod custody;
 #[path = "node/daemon.rs"]
 pub mod daemon_core;
 pub mod dag_sync;
-pub mod dedupe;
+pub use molten_dedupe as dedupe;
 #[path = "authority/mod.rs"]
 pub mod delegation;
 pub mod descriptor;

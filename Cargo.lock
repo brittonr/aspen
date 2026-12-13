@@ -4516,6 +4516,7 @@ dependencies = [
  "molten-coordination-core",
  "molten-core",
  "molten-dataspace-core",
+ "molten-dedupe",
  "molten-evidence-proof-core",
  "molten-executable-extent",
  "molten-fabric-execution",
@@ -4678,6 +4679,20 @@ dependencies = [
  "molten-preserves-core",
  "molten-runtime-admission-core",
  "serde",
+]
+
+[[package]]
+name = "molten-dedupe"
+version = "0.1.0"
+dependencies = [
+ "molten-coordination-core",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
+ "tempfile",
+ "transactional-reconciliation-core",
 ]
 
 [[package]]

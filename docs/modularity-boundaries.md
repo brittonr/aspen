@@ -512,6 +512,16 @@ Wave 39 extracted the fourteenth vertical shell crate, `crates/molten-local-mate
 
 Registration: `molten-local-materialization` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-local-materialization`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`cap-std-test-workspaces`), `tools/ast-grep/runtime-authority/rules/test-ambient-temp-workspace.yml`, `crates/molten-runtime-support/src/ast_grep_runtime_authority_core/catalog.rs`, `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #15: `crates/molten-dedupe` (Wave 40)
+
+Wave 40 extracted the fifteenth vertical shell crate, `crates/molten-dedupe/` (`molten-dedupe`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/dedupe/` (10 files: `mod.rs`, `check.rs`, `codec.rs`, `decisions.rs`, `model.rs`, `publication.rs`, `store.rs`, `tests/{mod,cases,core}.rs`) | `crates/molten-dedupe/src/` (`mod.rs` -> `lib.rs`) | Moved into `#![forbid(unsafe_code)]` crate `molten-dedupe` depending only on `molten-coordination-core`, `molten-local-materialization`, `molten-node-host`, `molten-preserves-shell`, `preserves`, `redb`, and `transactional-reconciliation-core` (dev-only `tempfile`, zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); re-exported in `src/lib.rs` via `pub use molten_dedupe as dedupe;` |
+
+Registration: `molten-dedupe` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-dedupe`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:
