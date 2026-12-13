@@ -1,10 +1,8 @@
-#![cfg_attr(
-    molten_nightly,
-    allow(
-        tigerstyle::excessive_file_length,
-        reason = "the compatibility authority module keeps generated Preserves parsing parts stable during nominal admission"
-    )
-)]
+//! Authority delegation, currentness, revocation cleanup, and `IOValue` admission shell for Aspen.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
 pub mod nominal;
 #[cfg(test)]
@@ -12,12 +10,12 @@ mod parity;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use molten_actions::authority_kernel_failure;
+pub use molten_actions::authority_kernel_failure;
 
 type IoValue = preserves::IOValue;
 type PackedValue = molten_preserves_core::model::PackedValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
-type RuntimeAssertion = crate::engine::RuntimeAssertion;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
+type RuntimeAssertion = molten_dataspace_core::journal::RuntimeAssertion;
 
 pub use molten_capability_authority_core::delegation::AuthorityGrantCurrentness;
 pub use molten_capability_authority_core::delegation::CAPABILITY_SCOPE_NON_CLAIM;
@@ -45,7 +43,7 @@ fn kernel<T>(result: molten_capability_authority_core::denial::Result<T>) -> Res
 }
 
 fn packed(value: &IoValue) -> Result<PackedValue> {
-    crate::codec::packed_from_iovalue(value)
+    molten_preserves_shell::packed_from_iovalue(value)
 }
 
 fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
@@ -53,7 +51,12 @@ fn packed_all(values: &[IoValue]) -> Result<Vec<PackedValue>> {
 }
 
 fn shell_value(value: &PackedValue) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(value)
+    molten_preserves_shell::iovalue_from_packed(value)
+}
+
+#[cfg(test)]
+fn runtime_value(value: &IoValue) -> Result<molten_dataspace_core::datum::RuntimeValue> {
+    Ok(molten_dataspace_core::datum::RuntimeValue::new(packed(value)?))
 }
 
 pub fn identity_value(input: IdentityValueInput<'_>) -> Result<IoValue> {

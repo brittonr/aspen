@@ -4511,6 +4511,7 @@ dependencies = [
  "mantle-wasm-consumer-verifier",
  "molten",
  "molten-actions",
+ "molten-authority-shell",
  "molten-capabilities-shell",
  "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
@@ -4604,6 +4605,21 @@ version = "0.1.0"
 dependencies = [
  "hegeltest",
  "molten-capability-authority-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+]
+
+[[package]]
+name = "molten-authority-shell"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-actions",
+ "molten-capabilities-shell",
+ "molten-capability-authority-core",
+ "molten-dataspace-core",
  "molten-node-host",
  "molten-preserves-core",
  "molten-preserves-shell",

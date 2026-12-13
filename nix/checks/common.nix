@@ -494,6 +494,29 @@ let
             ) old.dependencies;
         })
       );
+      isAuthorityShell = dependency: dependency.crateName == "molten-authority-shell";
+      authorityShellWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-authority-shell".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-authority-shell must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-authority-shell must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isActions old.dependencies)
+              "molten-authority-shell must depend on molten-actions";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isActions dependency then
+                actionsWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -512,8 +535,9 @@ let
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
-        # molten-world-head, molten-world-promotion, molten-actions, and
-        # molten-capabilities-shell are the only reverse dependencies of molten-node-host (and
+        # molten-world-head, molten-world-promotion, molten-actions,
+        # molten-capabilities-shell, and molten-authority-shell are the only reverse dependencies
+        # of molten-node-host (and
         # molten + molten-prolly-map + molten-world-ops +
         # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
         # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
@@ -522,14 +546,14 @@ let
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-actions +
-        # molten-capabilities-shell for molten-preserves-shell;
+        # molten-capabilities-shell + molten-authority-shell for molten-preserves-shell;
         # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity for
         # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
         # molten-local-materialization; molten + molten-world-head for
         # molten-fabric-crypto-identity; molten + molten-world-promotion for molten-world-head;
-        # molten + molten-capabilities-shell for molten-actions),
+        # molten + molten-capabilities-shell + molten-authority-shell for molten-actions),
         # and molten is the only reverse dependency of
         # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
@@ -581,6 +605,8 @@ let
             "molten root tests must depend on molten-actions";
           assert pkgs.lib.assertMsg (builtins.any isCapabilitiesShell old.dependencies)
             "molten root tests must depend on molten-capabilities-shell";
+          assert pkgs.lib.assertMsg (builtins.any isAuthorityShell old.dependencies)
+            "molten root tests must depend on molten-authority-shell";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -633,6 +659,8 @@ let
               actionsWithSeams
             else if isCapabilitiesShell dependency then
               capabilitiesShellWithSeams
+            else if isAuthorityShell dependency then
+              authorityShellWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

@@ -10,6 +10,7 @@
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace#molten@0.1.0",
     "path+file:///workspace/crates/molten-actions#0.1.0",
+    "path+file:///workspace/crates/molten-authority-shell#0.1.0",
     "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
@@ -66,6 +67,7 @@
   "workspaceMembers": {
     "molten": "path+file:///workspace#molten@0.1.0",
     "molten-actions": "path+file:///workspace/crates/molten-actions#0.1.0",
+    "molten-authority-shell": "path+file:///workspace/crates/molten-authority-shell#0.1.0",
     "molten-capabilities-shell": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "molten-capability-authority-core": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "molten-catalog-upgrades-core": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
@@ -116,8 +118,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "d7dabef31389d38704148d1c26f44a46dc582a38e19165edef142a878cdf42c9",
-  "inputsHash": "4827435c9dcd3fbed729a9221cf7dd988a2649501b104f6e000e1a2ca1b319bf",
+  "cargoLockHash": "919e3d3b0501dca13087c036baaf4692da07996399f15108128e16c91393d588",
+  "inputsHash": "c92e72e906fbb0bd413fc1d138fa8c57071b4bbb41f58854a30c5a20b0c61fe3",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2320,6 +2322,10 @@
           "externCrateName": "molten_actions"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-authority-shell#0.1.0",
+          "externCrateName": "molten_authority_shell"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
           "externCrateName": "molten_capabilities_shell"
         },
@@ -2741,6 +2747,69 @@
       "crateBin": [],
       "links": null,
       "description": "Effect manifests, handler profiles, effect handles, and IOValue admission shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-authority-shell#0.1.0": {
+      "crateName": "molten-authority-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-authority-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-actions#0.1.0",
+          "externCrateName": "molten_actions"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
+          "externCrateName": "molten_capability_authority_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
+          "externCrateName": "molten_dataspace_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
+          "externCrateName": "molten_capabilities_shell"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Authority delegation, currentness, revocation cleanup, and IOValue admission shell for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-capabilities-shell#0.1.0": {
@@ -11172,12 +11241,12 @@
           "externCrateName": "block_buffer"
         },
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.9.6",
-          "externCrateName": "const_oid"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#crypto-common@0.1.7",
           "externCrateName": "crypto_common"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#const-oid@0.9.6",
+          "externCrateName": "const_oid"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
@@ -13965,20 +14034,20 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#allocator-api2@0.2.21",
-          "externCrateName": "allocator_api2"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#equivalent@1.0.2",
-          "externCrateName": "equivalent"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#foldhash@0.2.0",
           "externCrateName": "foldhash"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_core@1.0.228",
           "externCrateName": "serde_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#allocator-api2@0.2.21",
+          "externCrateName": "allocator_api2"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#equivalent@1.0.2",
+          "externCrateName": "equivalent"
         }
       ],
       "buildDependencies": [],
@@ -21047,6 +21116,10 @@
       ],
       "dependencies": [
         {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#memchr@2.8.1",
+          "externCrateName": "memchr"
+        },
+        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#crc32fast@1.5.0",
           "externCrateName": "crc32fast"
         },
@@ -21057,10 +21130,6 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
           "externCrateName": "indexmap"
-        },
-        {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#memchr@2.8.1",
-          "externCrateName": "memchr"
         }
       ],
       "buildDependencies": [],
@@ -25660,10 +25729,6 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
-          "externCrateName": "indexmap"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#itoa@1.0.18",
           "externCrateName": "itoa"
         },
@@ -25678,6 +25743,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.21",
           "externCrateName": "zmij"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#indexmap@2.14.0",
+          "externCrateName": "indexmap"
         }
       ],
       "buildDependencies": [],
@@ -32175,10 +32244,6 @@
       ],
       "dependencies": [
         {
-          "packageId": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104",
-          "externCrateName": "anyhow"
-        },
-        {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#hashbrown@0.17.1",
           "externCrateName": "hashbrown"
         },
@@ -32189,6 +32254,10 @@
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
           "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104",
+          "externCrateName": "anyhow"
         }
       ],
       "buildDependencies": [],

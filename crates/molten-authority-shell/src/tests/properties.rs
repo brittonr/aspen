@@ -12,7 +12,7 @@ fn identity_only_receipt_fails(salt: u64) -> Result<bool> {
         logical_time: salt,
         diagnostics: &[],
     })?;
-    Ok(crate::codec::to_text(&receipt)?.contains("fail"))
+    Ok(molten_preserves_shell::to_text(&receipt)?.contains("fail"))
 }
 
 #[hegel::test(test_cases = 16)]
@@ -71,9 +71,9 @@ fn hegel_attenuation_monotonicity_identity_no_authority_and_cleanup(tc: hegel::T
     .expect("revocation");
     let assertion = RuntimeAssertion {
         actor: "authority".to_string(),
-        value: crate::engine::runtime_value(&crate::codec::record("authority-bound-assertion", vec![
-            crate::codec::record("authority", vec![crate::codec::string(&context.context_ref)]),
-            crate::codec::record("value", vec![crate::codec::string("x")]),
+        value: crate::runtime_value(&molten_preserves_shell::record("authority-bound-assertion", vec![
+            molten_preserves_shell::record("authority", vec![molten_preserves_shell::string(&context.context_ref)]),
+            molten_preserves_shell::record("value", vec![molten_preserves_shell::string("x")]),
         ]))
         .expect("assertion value"),
         facet: None,

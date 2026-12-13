@@ -1,10 +1,9 @@
 //! Authority identity, context, revocation, receipt, admission, live-ref, and cleanup bytes.
 
 use super::*;
-use crate::delegation::*;
 
 fn context(subject: &str, not_before: Option<u64>) -> IoValue {
-    crate::delegation::context_value(ContextValueInput {
+    crate::context_value(ContextValueInput {
         subject_ref: subject,
         capabilities: &[
             Capability {
@@ -30,7 +29,7 @@ fn context(subject: &str, not_before: Option<u64>) -> IoValue {
 }
 
 fn revocation(target_kind: &str, target_ref: &str, effective_at: u64) -> IoValue {
-    crate::delegation::revocation_value(RevocationValueInput {
+    crate::revocation_value(RevocationValueInput {
         target_kind,
         target_ref,
         reason: "operator revoke",
@@ -52,27 +51,27 @@ fn admission(context: &IoValue, principal: &str, capability: &str, keys: &[Strin
         current_key_refs: keys,
         revocation_values: &[],
     };
-    crate::delegation::admit_authority(input).expect("admission").receipt.value
+    crate::admit_authority(input).expect("admission").receipt.value
 }
 
-fn bound_assertion(authority_ref: &str) -> crate::engine::RuntimeAssertion {
-    crate::engine::RuntimeAssertion {
+fn bound_assertion(authority_ref: &str) -> RuntimeAssertion {
+    RuntimeAssertion {
         actor: "authority".to_string(),
-        value: crate::engine::runtime_value(&crate::codec::record("authority-bound-assertion", vec![
-            crate::codec::record("authority", vec![crate::codec::string(authority_ref)]),
-            crate::codec::record("value", vec![crate::codec::string("visible")]),
+        value: crate::runtime_value(&molten_preserves_shell::record("authority-bound-assertion", vec![
+            molten_preserves_shell::record("authority", vec![molten_preserves_shell::string(authority_ref)]),
+            molten_preserves_shell::record("value", vec![molten_preserves_shell::string("visible")]),
         ]))
         .expect("assertion value"),
         facet: None,
     }
 }
 
-fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
+fn cases() -> molten_node_host::error::Result<Vec<(&'static str, IoValue)>> {
     let subject = r("principal");
     let keys = rs(&["key-a", "key-b"]);
     let context = context(&subject, Some(2));
-    let context_ref = crate::delegation::parse_context(&context).expect("parse context").context_ref;
-    let identity = crate::delegation::identity_value(IdentityValueInput {
+    let context_ref = crate::parse_context(&context).expect("parse context").context_ref;
+    let identity = crate::identity_value(IdentityValueInput {
         identity_type: "principal",
         id: "alice",
         display_name: "Alice",
@@ -81,7 +80,7 @@ fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
         metadata_refs: &[],
     })
     .expect("identity value");
-    let receipt = crate::delegation::receipt_value(ReceiptValueInput {
+    let receipt = crate::receipt_value(ReceiptValueInput {
         operation: "identity-check",
         decision: "fail",
         context_ref: None,
@@ -90,13 +89,13 @@ fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
         logical_time: 7,
         diagnostics: &["identity-only", "no-context"],
     })?;
-    let scope = crate::delegation::admit_capability_scope(&context, "read", "catalog:public", 5, &[revocation(
+    let scope = crate::admit_capability_scope(&context, "read", "catalog:public", 5, &[revocation(
         "capability",
         &r("unrelated"),
         1,
     )])
     .expect("capability scope admission");
-    let live_ref = crate::delegation::gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
+    let live_ref = crate::gatekeeper_resolve_live_ref(AuthorityAdmissionInput {
         context_value: &context,
         expected_principal_ref: &subject,
         requested_capability: "read",
@@ -109,10 +108,10 @@ fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
     .expect("live ref");
     let assertions = [bound_assertion(&context_ref), bound_assertion(&r("other"))];
     let revoke_context = revocation("authority-context", &context_ref, 6);
-    let (_, cleanup) = crate::delegation::cleanup_for_revocation(&assertions, &revoke_context, 6).expect("cleanup");
-    let (_, early) = crate::delegation::cleanup_for_revocation(&assertions, &revoke_context, 5).expect("early");
+    let (_, cleanup) = crate::cleanup_for_revocation(&assertions, &revoke_context, 6).expect("cleanup");
+    let (_, early) = crate::cleanup_for_revocation(&assertions, &revoke_context, 5).expect("early");
     let (_, other_kind) =
-        crate::delegation::cleanup_for_revocation(&assertions, &revocation("key", &r("key-a"), 1), 6).expect("key");
+        crate::cleanup_for_revocation(&assertions, &revocation("key", &r("key-a"), 1), 6).expect("key");
     Ok(vec![
         ("identity", identity),
         ("context", context.clone()),
@@ -130,11 +129,11 @@ fn cases() -> crate::failures::Result<Vec<(&'static str, IoValue)>> {
 
 // r[verify molten.authority.no_std_capability_authority_kernel]
 #[test]
-fn records_keep_pre_extraction_identities() -> crate::failures::Result<()> {
+fn records_keep_pre_extraction_identities() -> molten_node_host::error::Result<()> {
     super::check(cases()?, goldens::EXPECTED);
     Ok(())
 }
 
 /// The pinned table lives with the kernel tests, which compare against the same rows.
-#[path = "../../../crates/molten-capability-authority-core/src/tests/authority/goldens.rs"]
+#[path = "../../../molten-capability-authority-core/src/tests/authority/goldens.rs"]
 mod goldens;

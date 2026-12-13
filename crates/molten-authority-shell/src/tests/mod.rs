@@ -68,10 +68,12 @@ fn scoped_context(subject: &str, key_refs: &[String], not_before: Option<u64>, e
 }
 
 fn receipt_diagnostics(admission: &Admission) -> String {
-    crate::codec::to_text(&admission.receipt.value).expect("receipt text")
+    molten_preserves_shell::to_text(&admission.receipt.value).expect("receipt text")
 }
 
 fn ref_for(label: &str) -> String {
-    crate::codec::canonical_hash(&crate::codec::record("authority-test-ref", vec![crate::codec::string(label)]))
-        .expect("test ref")
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("authority-test-ref", vec![
+        molten_preserves_shell::string(label),
+    ]))
+    .expect("test ref")
 }

@@ -23,11 +23,11 @@ fn identity_records_do_not_grant_without_context() -> Result<()> {
     })?;
     assert_eq!(identity.identity_type, "principal");
     assert!(
-        crate::codec::to_text(&identity.value)
+        molten_preserves_shell::to_text(&identity.value)
             .expect("identity text")
             .contains("identity-alone-grants-no-authority")
     );
-    assert!(crate::codec::to_text(&receipt).expect("receipt text").contains("identity-only"));
+    assert!(molten_preserves_shell::to_text(&receipt).expect("receipt text").contains("identity-only"));
     Ok(())
 }
 
@@ -93,9 +93,9 @@ fn revocation_retracts_dependent_assertions_and_denies_future_effects() {
     assert_eq!(after.decision, "fail");
     let assertion = RuntimeAssertion {
         actor: "authority".to_string(),
-        value: crate::engine::runtime_value(&crate::codec::record("authority-bound-assertion", vec![
-            crate::codec::record("authority", vec![crate::codec::string(&context.context_ref)]),
-            crate::codec::record("value", vec![crate::codec::string("visible")]),
+        value: crate::runtime_value(&molten_preserves_shell::record("authority-bound-assertion", vec![
+            molten_preserves_shell::record("authority", vec![molten_preserves_shell::string(&context.context_ref)]),
+            molten_preserves_shell::record("value", vec![molten_preserves_shell::string("visible")]),
         ]))
         .expect("assertion value"),
         facet: None,

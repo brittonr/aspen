@@ -769,6 +769,7 @@
         moltenOwnedCrates = [
           "molten"
           "molten-actions"
+          "molten-authority-shell"
           "molten-capabilities-shell"
           "molten-capability-authority-core"
           "molten-catalog-upgrades-core"
@@ -1019,6 +1020,7 @@
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
+        moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
@@ -1356,6 +1358,7 @@
           molten-world-head = moltenWorldHeadPkg;
           molten-world-promotion = moltenWorldPromotionPkg;
           molten-actions = moltenActionsPkg;
+          molten-authority-shell = moltenAuthorityShellPkg;
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
