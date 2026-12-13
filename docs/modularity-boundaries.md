@@ -635,6 +635,16 @@ Wave 51 extracted the twenty-fourth vertical shell crate, `crates/molten-world-h
 
 Registration: `molten-world-head` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-head`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #25: `crates/molten-world-promotion` (Wave 52)
+
+Wave 52 extracted the twenty-fifth vertical shell crate, `crates/molten-world-promotion/` (`molten-world-promotion`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `parts/**/body.rs` `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_promotion/` (all 30 files: `mod.rs`, `ports.rs`, `receipts.rs`, `service.rs`, `current/{mod,grant}.rs`, `currenttests.rs`, `material/mod.rs`, `operator/mod.rs`, `records/{mod,grant,identity,material,persistence}.rs`, `recovery/mod.rs`, `store/{mod,outbox,transaction}.rs`, `tests.rs`, `tests/{grants,service,support,wire}.rs`, `tests/service/{atomic,authority,dispatch,fakes,grants,identity,persistence}.rs`) | `crates/molten-world-promotion/src/` (`lib.rs`, `ports.rs`, `receipts.rs`, `service.rs`, `current/*`, `currenttests.rs`, `material/*`, `operator/*`, `records/*`, `recovery/*`, `store/*`, `tests*`); 2 playback-coupled effect-log parity tests moved to `src/playback/tests/worldpromotion.rs` | Moved into `#![forbid(unsafe_code)]` crate `molten-world-promotion` depending only on `blake3`, `ed25519-dalek`, `molten-core`, `molten-node-host`, `molten-preserves-shell`, `molten-world-head`, `preserves`, `redb`, `serde`, `serde_json`, and `transactional-reconciliation-core` (dev-only `cap-std`, `cap-tempfile`, `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, or Hyper); `src/world_promotion/` removed completely; re-exported in `src/lib.rs` via `pub use molten_world_promotion as world_promotion;` |
+
+Registration: `molten-world-promotion` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-promotion`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/policy-and-docs.nix` (`world-promotion-dependency-identity`), `config/capability-report/capabilities.json`, `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

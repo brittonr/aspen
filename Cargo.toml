@@ -38,6 +38,7 @@ default_scope = [
   "-p", "molten-compute-capacity",
   "-p", "molten-fabric-crypto-identity",
   "-p", "molten-world-head",
+  "-p", "molten-world-promotion",
   "-p", "molten-capability-authority-core",
   "-p", "molten-catalog-upgrades-core",
   "-p", "molten-protocol-session-core",
@@ -227,6 +228,7 @@ molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
 molten-world-head = { path = "crates/molten-world-head" }
+molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-capability-authority-core = { path = "crates/molten-capability-authority-core" }
 molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
@@ -371,6 +373,7 @@ molten-wasm-policy-core = { overflow-checks = true }
 molten-world-commit-merge = { overflow-checks = true }
 molten-world-head = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
+molten-world-promotion = { overflow-checks = true }
 molten-world-verification = { overflow-checks = true }
 
 # The live execution adapter measures each executable's full bytes before its first spawn; debug native

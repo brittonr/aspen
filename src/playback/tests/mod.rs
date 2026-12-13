@@ -26,3 +26,4 @@ mod effectlog;
 mod fixture;
 mod freshness;
 mod multiturn;
+mod worldpromotion;

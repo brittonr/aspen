@@ -45,7 +45,7 @@ The [head contract](../../world-branch-heads.md) limits generation fencing to in
 ## Review discrepancies without inventing guarantees
 
 - [ ] Has the reviewer separated stated contracts from the helper actually called? The [merge reducer](../../../crates/molten-core/src/world_merge/admission.rs) has an equal-root shortcut before later per-root checks. Require the missing admission/material evidence rather than assuming the diff classifier ran.
-- [ ] Is transaction timing described accurately? [Promotion storage](../../../src/world_promotion/store/transaction.rs) validates supplied transaction facts before opening the write transaction, then compares the head inside it. Do not claim all authority observations are acquired transactionally.
+- [ ] Is transaction timing described accurately? [Promotion storage](../../../crates/molten-world-promotion/src/store/transaction.rs) validates supplied transaction facts before opening the write transaction, then compares the head inside it. Do not claim all authority observations are acquired transactionally.
 - [ ] Are snapshot planning flags treated as supplied facts rather than live authority? Standalone restore still needs an admitted runtime adapter, as documented by the [snapshot contract](../../world-execution-snapshots.md).
 
 These are source-review observations, not reproduced failures. Record each unresolved difference against the exact affected claim.
@@ -64,5 +64,5 @@ Record one bounded decision: planning-only accepted, mutation admission evidence
 - [Promotion and effect-release contract](../../world-promotion-and-effect-release.md)
 - [Preview-first composition companion](../../technical/world-effects/preview-first-operator-composition.md)
 - [Operator service and fresh admission](../../../crates/molten-world-ops/src/world_operator/service.rs)
-- [Promotion transaction store](../../../src/world_promotion/store/transaction.rs)
+- [Promotion transaction store](../../../crates/molten-world-promotion/src/store/transaction.rs)
 - [Logical workflow request fixture](../../../tests/fixtures/world-operator/logical/request.json)

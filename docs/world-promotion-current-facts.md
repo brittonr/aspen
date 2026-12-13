@@ -1,6 +1,6 @@
 # World promotion current facts
 
-`src/world_promotion/current/mod.rs` adds a signed current-facts adapter for one
+`crates/molten-world-promotion/src/current/mod.rs` adds a signed current-facts adapter for one
 local promotion transaction. It verifies operator-supplied authority and
 intent-closure files before the transaction validator sees them; the store reads
 the live branch head and grant consumption inside its write transaction.

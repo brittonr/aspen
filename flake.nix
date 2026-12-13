@@ -812,6 +812,7 @@
           "molten-world-commit-merge"
           "molten-world-head"
           "molten-world-ops"
+          "molten-world-promotion"
           "molten-world-verification"
         ];
         overflowCheckedCrate = attrs: {
@@ -1014,6 +1015,7 @@
         moltenComputeCapacityPkg = ws.workspaceMembers."molten-compute-capacity".build;
         moltenFabricCryptoIdentityPkg = ws.workspaceMembers."molten-fabric-crypto-identity".build;
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
+        moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1348,6 +1350,7 @@
           molten-compute-capacity = moltenComputeCapacityPkg;
           molten-fabric-crypto-identity = moltenFabricCryptoIdentityPkg;
           molten-world-head = moltenWorldHeadPkg;
+          molten-world-promotion = moltenWorldPromotionPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

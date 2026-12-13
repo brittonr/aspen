@@ -12,11 +12,11 @@ Consequently, three statements have different meanings:
 - A committed reservation records local eligibility under a promotion.
 - An attempt observation records what the shell learned from an adapter interaction.
 
-None of these statements alone establishes external completion. The [dispatch service](../../../src/world_promotion/service.rs) makes the distinction concrete: it persists an attempting reservation and attempt before calling the adapter, then stores the classified observation afterward. Each of those steps writes the reservation and its attempt record in one Redb write transaction (`record_attempt_transition`), so a crash can never leave the reservation `attempting` without its attempt record or an attempt's result without its reservation's. `recover_interrupted_attempts` classifies an interrupted `attempting` pair as uncertain, and also settles states that stores written before this coupling may still hold: an `attempting` reservation without an attempt row gains an uncertain attempt at its initial attempt identity, one whose attempt already recorded a result takes that result's state, and an abandoned attempt whose reservation stayed `uncertain` (or `attempting`) brings that reservation to `abandoned`.
+None of these statements alone establishes external completion. The [dispatch service](../../../crates/molten-world-promotion/src/service.rs) makes the distinction concrete: it persists an attempting reservation and attempt before calling the adapter, then stores the classified observation afterward. Each of those steps writes the reservation and its attempt record in one Redb write transaction (`record_attempt_transition`), so a crash can never leave the reservation `attempting` without its attempt record or an attempt's result without its reservation's. `recover_interrupted_attempts` classifies an interrupted `attempting` pair as uncertain, and also settles states that stores written before this coupling may still hold: an `attempting` reservation without an attempt row gains an uncertain attempt at its initial attempt identity, one whose attempt already recorded a result takes that result's state, and an abandoned attempt whose reservation stayed `uncertain` (or `attempting`) brings that reservation to `abandoned`.
 
 ## What the transaction actually couples
 
-`LocalWorldPromotionStore::commit_promotion` parses committed reservation records, checks their reference set against the plan, and opens a Redb write transaction. Inside that transaction it reads the live branch head and whether the promote grant's nonce is already consumed, and runs `validate_promotion_transaction(plan, facts, live)` against those transactional observations; only then does it write the successor head, canonical promotion record, reservations, operation identity, and consumed grant nonce. Only the final transaction commit publishes these writes together. See the [transaction implementation](../../../src/world_promotion/store/transaction.rs).
+`LocalWorldPromotionStore::commit_promotion` parses committed reservation records, checks their reference set against the plan, and opens a Redb write transaction. Inside that transaction it reads the live branch head and whether the promote grant's nonce is already consumed, and runs `validate_promotion_transaction(plan, facts, live)` against those transactional observations; only then does it write the successor head, canonical promotion record, reservations, operation identity, and consumed grant nonce. Only the final transaction commit publishes these writes together. See the [transaction implementation](../../../crates/molten-world-promotion/src/store/transaction.rs).
 
 The shell-supplied facts carry the signed grant, which must authorize exactly `promote` of this plan's candidate head at the predecessor generation, be admitted and unexpired, and carry an unconsumed nonce; the grant, closure and material checks no longer depend on a head observed before the transaction. A head that differs from the planned predecessor denies the transaction rather than being overwritten. When the operation's identity is already recorded, the store reports `Applied` only if the successor head and every planned reservation (compared by identity fields, since their states may have advanced) are present, and `Inconsistent` otherwise, without writing or consuming authority.
 
@@ -52,9 +52,9 @@ The standalone promotion CLI deliberately lacks ambient current-authority compos
 - [World promotion and effect release](../../world-promotion-and-effect-release.md)
 - [World replay capsules](../../world-replay-capsules.md)
 - [World operator workflows](../../world-operator-workflows.md)
-- [Promotion transaction and read-back](../../../src/world_promotion/store/transaction.rs)
-- [Promotion and dispatch orchestration](../../../src/world_promotion/service.rs)
-- [Atomic reservation and attempt transitions](../../../src/world_promotion/store/outbox.rs)
-- [Interrupted-attempt recovery](../../../src/world_promotion/recovery/mod.rs)
-- [Operator mutations](../../../src/world_promotion/operator/mod.rs)
+- [Promotion transaction and read-back](../../../crates/molten-world-promotion/src/store/transaction.rs)
+- [Promotion and dispatch orchestration](../../../crates/molten-world-promotion/src/service.rs)
+- [Atomic reservation and attempt transitions](../../../crates/molten-world-promotion/src/store/outbox.rs)
+- [Interrupted-attempt recovery](../../../crates/molten-world-promotion/src/recovery/mod.rs)
+- [Operator mutations](../../../crates/molten-world-promotion/src/operator/mod.rs)
 - [Technical companion](../README.md)

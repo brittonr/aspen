@@ -429,6 +429,29 @@ let
             ) old.dependencies;
         })
       );
+      isWorldPromotion = dependency: dependency.crateName == "molten-world-promotion";
+      worldPromotionWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-world-promotion".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-world-promotion must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-world-promotion must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isWorldHead old.dependencies)
+              "molten-world-promotion must depend on molten-world-head";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isWorldHead dependency then
+                worldHeadWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -446,21 +469,23 @@ let
         # molten-local-materialization, molten-dedupe, molten-profile-config-core,
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
         # molten-distributed-multinode-core, molten-service-hardening-shell,
-        # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity, and
-        # molten-world-head are the only reverse dependencies of molten-node-host (and molten +
-        # molten-prolly-map + molten-world-ops + molten-world-verification + molten-launch-peering +
-        # molten-world-commit-merge + molten-runtime-support + molten-transport-fabric +
-        # molten-fabric-execution + molten-local-materialization + molten-dedupe +
-        # molten-profile-config-core + molten-protocol-cluster-core +
-        # molten-evidence-cluster-shell + molten-distributed-multinode-core +
-        # molten-service-hardening-shell + molten-runtime-policy-shell + molten-compute-capacity +
-        # molten-fabric-crypto-identity + molten-world-head for molten-preserves-shell; molten +
+        # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
+        # molten-world-head, and molten-world-promotion are the only reverse dependencies of
+        # molten-node-host (and molten + molten-prolly-map + molten-world-ops +
+        # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
+        # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
+        # molten-local-materialization + molten-dedupe + molten-profile-config-core +
+        # molten-protocol-cluster-core + molten-evidence-cluster-shell +
+        # molten-distributed-multinode-core + molten-service-hardening-shell +
+        # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
+        # molten-world-head + molten-world-promotion for molten-preserves-shell; molten +
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity for
         # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
         # molten-local-materialization; molten + molten-world-head for
-        # molten-fabric-crypto-identity), and molten is the only reverse dependency of
+        # molten-fabric-crypto-identity; molten + molten-world-promotion for molten-world-head),
+        # and molten is the only reverse dependency of
         # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
           assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
@@ -505,6 +530,8 @@ let
             "molten root tests must depend on molten-fabric-crypto-identity";
           assert pkgs.lib.assertMsg (builtins.any isWorldHead old.dependencies)
             "molten root tests must depend on molten-world-head";
+          assert pkgs.lib.assertMsg (builtins.any isWorldPromotion old.dependencies)
+            "molten root tests must depend on molten-world-promotion";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -551,6 +578,8 @@ let
               fabricCryptoIdentityWithSeams
             else if isWorldHead dependency then
               worldHeadWithSeams
+            else if isWorldPromotion dependency then
+              worldPromotionWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

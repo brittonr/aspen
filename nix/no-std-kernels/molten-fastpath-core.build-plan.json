@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0"
   },
-  "cargoLockHash": "94c47d1192b2cdedd8bb0cfa9840eacf5181e652882e0cf3645124be09c09313",
-  "inputsHash": "7d92e30613b96ca5a7118cd245d58b089c8482111978a9efd0b8af4b741fb408",
+  "cargoLockHash": "834ad39ea206739b3f13737ce8709340c8f75c074063e82fa548fc4743536ed7",
+  "inputsHash": "5d8608edc6969d9c0a515c1f86b99fab1233fdc7233082b6ce5fdd2d38591785",
   "crates": {
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0": {
       "crateName": "molten-fastpath-core",

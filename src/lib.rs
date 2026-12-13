@@ -147,8 +147,8 @@ pub mod world_distribution;
 pub use molten_world_commit_merge::world_merge;
 pub use molten_world_head as world_head;
 pub use molten_world_ops::world_operator;
+pub use molten_world_promotion as world_promotion;
 pub use molten_world_verification::world_faults;
-pub mod world_promotion;
 pub mod world_replay;
 pub mod world_snapshot;
 #[cfg(feature = "doltlite-oracle")]

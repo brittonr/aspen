@@ -1622,7 +1622,7 @@ in
           ${../../Cargo.toml} \
           ${../../crates/molten-core/Cargo.toml} \
           ${../../crates/molten-core/src/world_promotion} \
-          ${../../src/world_promotion}
+          ${../../crates/molten-world-promotion}
         touch "$out"
       '';
 

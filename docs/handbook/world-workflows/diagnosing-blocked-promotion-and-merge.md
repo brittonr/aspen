@@ -22,7 +22,7 @@ Start with the first blocked boundary, not the last command in the desired workf
 
 ## Symptom: promotion may have committed, but completion is unknown
 
-**Discriminating evidence:** separate local persistence uncertainty from external acknowledgment loss. The [transaction store](../../../src/world_promotion/store/transaction.rs) maps final Redb commit errors to `OutcomeUnknown`; it does not infer non-publication. An external adapter may also have acted before its acknowledgment was lost. Those cases require different observations.
+**Discriminating evidence:** separate local persistence uncertainty from external acknowledgment loss. The [transaction store](../../../crates/molten-world-promotion/src/store/transaction.rs) maps final Redb commit errors to `OutcomeUnknown`; it does not infer non-publication. An external adapter may also have acted before its acknowledgment was lost. Those cases require different observations.
 
 The following source-checked diagnostic commands were not executed here. Their spelling and non-mutating operator behavior are established by the [promotion CLI](../../../crates/molten-cli/src/cli/runtime/worldpromotion.rs), [main aliases](../../../src/main.rs), and [top-level registration](../../../crates/molten-cli/src/main/root/command.rs). Supply the existing reviewed state root; do not substitute a fresh empty store.
 
@@ -60,6 +60,6 @@ molten world-promotion reconcile \
 - [World merge contract](../../world-state-diff-and-merge.md)
 - [Promotion companion](../../technical/world-effects/promotion-and-reservation-atomicity.md)
 - [Typed merge companion](../../technical/world-state/typed-diff-and-merge-conflicts.md)
-- [Promotion transaction implementation](../../../src/world_promotion/store/transaction.rs)
+- [Promotion transaction implementation](../../../crates/molten-world-promotion/src/store/transaction.rs)
 - [Merge CLI include implementation](../../../crates/molten-cli/src/cli/runtime/worldmerge/ops.rs)
 - [Workflow apply-denial output](../../../crates/molten-cli/src/cli/runtime/world/output.rs)

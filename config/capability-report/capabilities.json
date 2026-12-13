@@ -147,7 +147,7 @@
       "owners": [
         "src/world_replay/",
         "src/world_snapshot/",
-        "src/world_promotion/",
+        "crates/molten-world-promotion/",
         "crates/molten-world-ops/src/world_branch_authority/"
       ],
       "profiles": [

@@ -4552,6 +4552,7 @@ dependencies = [
  "molten-world-commit-merge",
  "molten-world-head",
  "molten-world-ops",
+ "molten-world-promotion",
  "molten-world-verification",
  "n0-future",
  "nickel-eval",
@@ -5174,6 +5175,26 @@ dependencies = [
  "molten-preserves-shell",
  "preserves",
  "serde_json",
+]
+
+[[package]]
+name = "molten-world-promotion"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "ed25519-dalek 2.2.0",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-world-head",
+ "preserves",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "transactional-reconciliation-core",
 ]
 
 [[package]]

@@ -1,0 +1,24 @@
+[package]
+name = "molten-world-promotion"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "World promotion, signed current-facts authority grants, atomic Redb outbox/reservation storage, and dispatch/recovery orchestration for Aspen"
+
+[dependencies]
+blake3 = "1"
+ed25519-dalek = "2.2"
+molten-core = { path = "../molten-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-world-head = { path = "../molten-world-head" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+transactional-reconciliation-core = { git = "https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git", rev = "eb2bd3441753af97bfcb247cef7cc22d72675b62", version = "0.1.0" }
+
+[dev-dependencies]
+cap-std = "3"
+cap-tempfile = "3"
+tempfile = "3"

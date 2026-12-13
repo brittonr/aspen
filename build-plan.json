@@ -57,6 +57,7 @@
     "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "path+file:///workspace/crates/molten-world-head#0.1.0",
     "path+file:///workspace/crates/molten-world-ops#0.1.0",
+    "path+file:///workspace/crates/molten-world-promotion#0.1.0",
     "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
@@ -107,11 +108,12 @@
     "molten-world-commit-merge": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
     "molten-world-head": "path+file:///workspace/crates/molten-world-head#0.1.0",
     "molten-world-ops": "path+file:///workspace/crates/molten-world-ops#0.1.0",
+    "molten-world-promotion": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "94c47d1192b2cdedd8bb0cfa9840eacf5181e652882e0cf3645124be09c09313",
-  "inputsHash": "a491b972f460530b48cfd97296f010acf3dadb637a26d284bf11be956ae930af",
+  "cargoLockHash": "834ad39ea206739b3f13737ce8709340c8f75c074063e82fa548fc4743536ed7",
+  "inputsHash": "cbe601410f7903a1c3bfdbdd1f9966e10d946b6bba1693a076ca1ca7f481a14f",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2468,6 +2470,10 @@
         {
           "packageId": "path+file:///workspace/crates/molten-world-ops#0.1.0",
           "externCrateName": "molten_world_ops"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
+          "externCrateName": "molten_world_promotion"
         },
         {
           "packageId": "path+file:///workspace/crates/molten-world-verification#0.1.0",
@@ -5129,6 +5135,89 @@
       "crateBin": [],
       "links": null,
       "description": "World branch authority, preview-first operator workflow, and DoltLite semantic-state oracle shells for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-world-promotion#0.1.0": {
+      "crateName": "molten-world-promotion",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-world-promotion"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "externCrateName": "ed25519_dalek"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-head#0.1.0",
+          "externCrateName": "molten_world_head"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=eb2bd3441753af97bfcb247cef7cc22d72675b62#transactional-reconciliation-core@0.1.0",
+          "externCrateName": "transactional_reconciliation_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "World promotion, signed current-facts authority grants, atomic Redb outbox/reservation storage, and dispatch/recovery orchestration for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-world-verification#0.1.0": {
