@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::super::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 pub(super) fn payload_map(payloads: &[WorldReplayMemberPayload]) -> Result<BTreeMap<&str, &WorldReplayMemberPayload>> {
     let mut map = BTreeMap::new();
@@ -37,7 +37,7 @@ pub(super) fn publish_exact(port: &mut dyn WorldReplayReceiptPort, record: &Cano
 }
 
 pub(super) fn validate_ref(reference: &str, field_name: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference)
+    molten_preserves_shell::validate_content_ref(reference)
         .map_err(|_| Failure::invalid_harness(format!("{field_name} is not a canonical content reference")))
 }
 

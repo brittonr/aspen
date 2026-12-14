@@ -9,9 +9,8 @@
 use std::collections::BTreeMap;
 
 use molten_core::world_replay::*;
-
-use crate::failures::Failure;
-use crate::failures::Result;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 /// A transition's demand for one recorded observation.
 #[derive(Debug, Clone, PartialEq, Eq)]

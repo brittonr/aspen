@@ -826,6 +826,7 @@
           "molten-world-head"
           "molten-world-ops"
           "molten-world-promotion"
+          "molten-world-replay"
           "molten-world-snapshot"
           "molten-world-verification"
           "molten-world-witness"
@@ -1086,6 +1087,7 @@
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
         moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
+        moltenWorldReplayPkg = ws.workspaceMembers."molten-world-replay".build;
         moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
         moltenPlaybackPkg = ws.workspaceMembers."molten-playback".build;
         moltenArtifactsPkg = ws.workspaceMembers."molten-artifacts".build;
@@ -1436,6 +1438,7 @@
           molten-world-promotion = moltenWorldPromotionPkg;
           molten-world-witness = moltenWorldWitnessPkg;
           molten-world-snapshot = moltenWorldSnapshotPkg;
+          molten-world-replay = moltenWorldReplayPkg;
           molten-octet = moltenOctetPkg;
           molten-playback = moltenPlaybackPkg;
           molten-artifacts = moltenArtifactsPkg;

@@ -145,7 +145,7 @@
         "molten.world_branch_authority.activation"
       ],
       "owners": [
-        "src/world_replay/",
+        "crates/molten-world-replay/",
         "crates/molten-world-snapshot/",
         "crates/molten-world-promotion/",
         "crates/molten-world-ops/src/world_branch_authority/"

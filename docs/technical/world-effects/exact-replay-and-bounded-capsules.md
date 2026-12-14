@@ -8,7 +8,7 @@ World replay compares an observed transition chain against exact expected world 
 
 A command input, event input, and recorded-effect input have different provenance even when they eventually affect the same root. In particular, replaying recorded effect knowledge does not authorize a new external dispatch. The [promotion contract](../../world-promotion-and-effect-release.md) separately governs the acknowledged observation needed for a logical recorded-effect successor.
 
-The shell's [replay runner](../../../src/world_replay/service/run.rs) first checks the supplied initial commit against the trace, publishes canonical input records, materializes members, restores the selected profile, and obtains current admission. A denial produces a bounded denial receipt with no executed transitions. Publication of the trace or plan therefore does not mean execution was admitted.
+The shell's [replay runner](../../../crates/molten-world-replay/src/service/run.rs) first checks the supplied initial commit against the trace, publishes canonical input records, materializes members, restores the selected profile, and obtains current admission. A denial produces a bounded denial receipt with no executed transitions. Publication of the trace or plan therefore does not mean execution was admitted.
 
 ## Why comparison stops at the earliest mismatch
 
@@ -28,7 +28,7 @@ Opaque replay chooses `restore_opaque_exact`; logical replay chooses `restore_lo
 
 ## Import has a publication boundary
 
-The [import service](../../../src/world_replay/service/import.rs) plans the request, builds the supplied payload map, and reviews every declared member before staging. It checks payload length directly and inspects validation observations for reference and length agreement, canonical form, identity verification, sensitive plaintext, bearer material, and ciphertext decryption availability. Undeclared payloads also produce diagnostics.
+The [import service](../../../crates/molten-world-replay/src/service/import.rs) plans the request, builds the supplied payload map, and reviews every declared member before staging. It checks payload length directly and inspects validation observations for reference and length agreement, canonical form, identity verification, sensitive plaintext, bearer material, and ciphertext decryption availability. Undeclared payloads also produce diagnostics.
 
 If review diagnostics exist, import emits a denial receipt with no staged references. Once the complete verification pass succeeds, the shell stages members and calls `publish_available` for the complete staged set. This is a visibility boundary, not a claim that every port operation is a single storage transaction. A staging-port failure may occur after earlier staging effects; the inspected orchestration does not establish automatic rollback.
 
@@ -36,7 +36,7 @@ A valid ciphertext capsule can remain blocked when current decryption authority 
 
 ## Verification and limits
 
-Suggested verification, not executed evidence: inspect the [existing import tests](../../../src/world_replay/tests/import.rs) for tampered, missing, extra, sensitive, bearer-bearing, and unavailable ciphertext members. Exercise a multi-step replay with a deliberate earlier root divergence and observe that later transition ports are not called. Check the matched horizon and divergence reference rather than relying on a rendered “replayed” message.
+Suggested verification, not executed evidence: inspect the [existing import tests](../../../crates/molten-world-replay/src/tests/import.rs) for tampered, missing, extra, sensitive, bearer-bearing, and unavailable ciphertext members. Exercise a multi-step replay with a deliberate earlier root divergence and observe that later transition ports are not called. Check the matched horizon and divergence reference rather than relying on a rendered “replayed” message.
 
 Canonical Preserves records and domain-separated identities bind precise evidence; terminal logs remain diagnostic views. A successful bounded replay demonstrates the inspected trace under its exact profile, dependencies, admission, and observations. It does not prove all possible executions deterministic, transfer capabilities, discharge external effects, establish logical/opaque equivalence, or confer release eligibility.
 
@@ -45,7 +45,7 @@ Canonical Preserves records and domain-separated identities bind precise evidenc
 - [World replay capsules](../../world-replay-capsules.md)
 - [World execution snapshot profiles](../../world-execution-snapshots.md)
 - [World promotion and effect release](../../world-promotion-and-effect-release.md)
-- [Replay orchestration](../../../src/world_replay/service/run.rs)
-- [Import verification and publication](../../../src/world_replay/service/import.rs)
-- [Import boundary tests](../../../src/world_replay/tests/import.rs)
+- [Replay orchestration](../../../crates/molten-world-replay/src/service/run.rs)
+- [Import verification and publication](../../../crates/molten-world-replay/src/service/import.rs)
+- [Import boundary tests](../../../crates/molten-world-replay/src/tests/import.rs)
 - [Technical companion](../README.md)

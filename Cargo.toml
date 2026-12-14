@@ -45,6 +45,7 @@ default_scope = [
   "-p", "molten-world-promotion",
   "-p", "molten-world-witness",
   "-p", "molten-world-snapshot",
+  "-p", "molten-world-replay",
   "-p", "molten-actions",
   "-p", "molten-artifacts",
   "-p", "molten-authority-shell",
@@ -250,6 +251,7 @@ molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-world-witness = { path = "crates/molten-world-witness" }
 molten-world-snapshot = { path = "crates/molten-world-snapshot" }
+molten-world-replay = { path = "crates/molten-world-replay" }
 molten-octet = { path = "crates/molten-octet" }
 molten-playback = { path = "crates/molten-playback" }
 molten-artifacts = { path = "crates/molten-artifacts" }
@@ -421,6 +423,7 @@ molten-world-commit-merge = { overflow-checks = true }
 molten-world-head = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
 molten-world-promotion = { overflow-checks = true }
+molten-world-replay = { overflow-checks = true }
 molten-world-snapshot = { overflow-checks = true }
 molten-world-verification = { overflow-checks = true }
 molten-world-witness = { overflow-checks = true }

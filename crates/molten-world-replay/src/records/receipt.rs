@@ -1,12 +1,12 @@
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
 
 use super::CanonicalWorldReplayRecord;
 use super::WORLD_REPLAY_IMPORT_RECEIPT_RECORD;
 use super::WORLD_REPLAY_RECEIPT_RECORD;
 use super::support::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const WORLD_REPLAY_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.receipt.v1";
 const WORLD_REPLAY_IMPORT_RECEIPT_IDENTITY_CONTEXT: &str = "onixresearch.molten.world-replay.import-receipt.v1";

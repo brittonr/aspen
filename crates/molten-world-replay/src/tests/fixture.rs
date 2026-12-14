@@ -6,13 +6,12 @@ use molten_core::world_replay::*;
 use super::super::*;
 
 pub(super) const MEMBER_BYTES: u64 = 8;
-pub(super) const CHUNK_BYTES: u64 = 4;
 pub(super) const EXPECTED_TRANSITIONS: usize = 2;
 pub(super) const ADMISSION_GENERATION: u64 = 7;
 
 pub(super) struct Fixture {
     pub request: WorldReplayPlanRequest,
-    pub commits: Vec<crate::world_commit::CanonicalWorldCommit>,
+    pub commits: Vec<molten_world_commit_merge::world_commit::CanonicalWorldCommit>,
 }
 
 pub(super) fn fixture(kind: WorldReplayProfileKind) -> Fixture {
@@ -103,26 +102,18 @@ pub(super) fn placeholder_ref() -> String {
     digest("placeholder")
 }
 
-pub(super) fn temporary_root(label: &str) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("molten-{label}-{}", std::process::id()));
-    if path.exists() {
-        std::fs::remove_dir_all(&path).expect("remove stale fixture root");
-    }
-    path
-}
-
 fn canonical_commit(
     profile: &SnapshotProfile,
     parents: Vec<WorldCommitRef>,
     label: &str,
-) -> crate::world_commit::CanonicalWorldCommit {
+) -> molten_world_commit_merge::world_commit::CanonicalWorldCommit {
     let roots = profile
         .kind
         .required_roots()
         .iter()
         .map(|kind| WorldRootRef::parse(*kind, digest(&format!("{label}-{}", kind.as_str()))).expect("root"))
         .collect();
-    crate::world_commit::canonical_world_commit(
+    molten_world_commit_merge::world_commit::canonical_world_commit(
         &WorldCommitCore {
             version: WorldCommitVersion::V1,
             profile: profile.clone(),
@@ -137,9 +128,9 @@ fn canonical_commit(
 
 fn transition_trace(
     profile: WorldReplayProfile,
-    initial: &crate::world_commit::CanonicalWorldCommit,
-    first: &crate::world_commit::CanonicalWorldCommit,
-    second: &crate::world_commit::CanonicalWorldCommit,
+    initial: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    first: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
+    second: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
 ) -> WorldTransitionTrace {
     WorldTransitionTrace {
         schema: WORLD_TRANSITION_TRACE_SCHEMA.to_string(),

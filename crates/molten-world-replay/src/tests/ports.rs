@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 
 use molten_core::world_commit::*;
 use molten_core::world_replay::*;
+use molten_node_host::error::Result;
 
 use super::super::*;
 use super::fixture::*;
-use crate::failures::Result;
 
 #[derive(Default)]
 pub(super) struct Materialization {
@@ -35,7 +35,7 @@ impl WorldReplayRestorePort for Restore {
     fn restore_logical(
         &mut self,
         profile: &WorldReplayProfile,
-        _initial_commit: &crate::world_commit::CanonicalWorldCommit,
+        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> Result<WorldReplayRestoreObservation> {
         self.logical_calls = self.logical_calls.checked_add(1).expect("bounded fixture count");
         Ok(restore_observation(profile, false))
@@ -44,7 +44,7 @@ impl WorldReplayRestorePort for Restore {
     fn restore_opaque_exact(
         &mut self,
         profile: &WorldReplayProfile,
-        _initial_commit: &crate::world_commit::CanonicalWorldCommit,
+        _initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> Result<WorldReplayRestoreObservation> {
         self.opaque_calls = self.opaque_calls.checked_add(1).expect("bounded fixture count");
         Ok(restore_observation(profile, self.logical_fallback))

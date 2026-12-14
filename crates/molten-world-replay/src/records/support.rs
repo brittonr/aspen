@@ -1,9 +1,9 @@
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
 
 use super::CanonicalWorldReplayRecord;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const WORLD_REPLAY_RECORD_CONTEXT: &str = "onixresearch.molten.world-replay.record.v1";
 
@@ -61,7 +61,7 @@ pub(super) fn core_issue(issue: WorldReplayIssue) -> Failure {
 }
 
 pub(super) fn validate_ref(reference: &str, field_name: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference)
+    molten_preserves_shell::validate_content_ref(reference)
         .map_err(|_| Failure::invalid_harness(format!("{field_name} is not a canonical content reference")))
 }
 
@@ -70,7 +70,7 @@ pub(super) fn canonical(
     record_kind: &'static str,
     value: IOValue,
 ) -> Result<CanonicalWorldReplayRecord> {
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_WORLD_REPLAY_CANONICAL_BYTES {
         return Err(Failure::invalid_harness("world replay canonical record exceeds the byte bound"));
     }
@@ -84,7 +84,7 @@ pub(super) fn canonical(
 }
 
 pub(super) fn domain_identity(context: &'static str, value: &IOValue) -> Result<String> {
-    let bytes = crate::codec::canonical_bytes(value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(value)?;
     domain_identity_with_context(context, "identity", &bytes)
 }
 
@@ -127,17 +127,17 @@ pub(super) fn usize_value(value: usize) -> IOValue {
 }
 
 pub(super) fn number(value: u64) -> IOValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IOValue {
-    crate::codec::string(value.as_ref())
+    molten_preserves_shell::string(value.as_ref())
 }
 
 pub(super) fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }

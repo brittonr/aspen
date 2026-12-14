@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::super::*;
 use super::model::WorldReplayExportOutcome;
 use super::support::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 // r[impl molten.world_replay.capsule]
 pub fn export_world_replay_capsule(

@@ -94,7 +94,7 @@ Each replay profile carries a closed source inventory (`world_replay::boundary`)
 - **recorded observation:** replay returns the sealed recorded value, as for external reads, deliveries, hostcalls, and every effect port;
 - **unsupported:** the profile cannot replay the source.
 
-The runtime catalog (`src/world_replay/boundary/sources.rs`) binds each existing path to a source identifier with an exhaustive match: `RuntimeHostcall` capabilities, `EffectKind` ports, `SchedulerChoiceKind` deliveries, the scheduler replay policy, the virtual clock, and the entropy stream. A new variant cannot reach replay without a handling decision. An external mutation is always a recorded observation or unsupported; the inventory rejects one declared deterministic or simulated.
+The runtime catalog (`crates/molten-world-replay/src/boundary/sources.rs`) binds each existing path to a source identifier with an exhaustive match: `RuntimeHostcall` capabilities, `EffectKind` ports, `SchedulerChoiceKind` deliveries, the scheduler replay policy, the virtual clock, and the entropy stream. A new variant cannot reach replay without a handling decision. An external mutation is always a recorded observation or unsupported; the inventory rejects one declared deterministic or simulated.
 
 The observation ledger names the sources the recording reached, the slots each transition consumed, and the recorded observations. Each observation binds its source, transition step, logical position, operation, canonical request, result or error class with its length, protection, protection profile, adapter cohort, and a domain-separated BLAKE3 identity. The ledger binds its inventory and trace.
 

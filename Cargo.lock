@@ -4566,6 +4566,7 @@ dependencies = [
  "molten-world-head",
  "molten-world-ops",
  "molten-world-promotion",
+ "molten-world-replay",
  "molten-world-snapshot",
  "molten-world-verification",
  "molten-world-witness",
@@ -5410,6 +5411,21 @@ dependencies = [
  "serde_json",
  "tempfile",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-world-replay"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "hegeltest",
+ "molten-core",
+ "molten-engine-shell",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-world-commit-merge",
+ "molten-world-snapshot",
+ "preserves",
 ]
 
 [[package]]

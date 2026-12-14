@@ -71,6 +71,7 @@
     "path+file:///workspace/crates/molten-world-head#0.1.0",
     "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "path+file:///workspace/crates/molten-world-promotion#0.1.0",
+    "path+file:///workspace/crates/molten-world-replay#0.1.0",
     "path+file:///workspace/crates/molten-world-snapshot#0.1.0",
     "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "path+file:///workspace/crates/molten-world-witness#0.1.0",
@@ -137,13 +138,14 @@
     "molten-world-head": "path+file:///workspace/crates/molten-world-head#0.1.0",
     "molten-world-ops": "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "molten-world-promotion": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
+    "molten-world-replay": "path+file:///workspace/crates/molten-world-replay#0.1.0",
     "molten-world-snapshot": "path+file:///workspace/crates/molten-world-snapshot#0.1.0",
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "63b965c6d3b9d4c300a93f05d7fdeec7405c72794474dc7f100d265439e7a3b0",
-  "inputsHash": "ae7f0b405cf7369f67a134bebf228ee9b2a2d46434103ab514d5bf4e93954795",
+  "cargoLockHash": "ef14d5d62ca2aa12c1b4022acc1a4e1cf82e37b49111e2dbc49d1563e99ad8e7",
+  "inputsHash": "d6c3f25a8d6b70a9661ab7cfa36612847ddd221be817c393af8e9ae5b01751c8",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2556,6 +2558,10 @@
         {
           "packageId": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
           "externCrateName": "molten_world_promotion"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-replay#0.1.0",
+          "externCrateName": "molten_world_replay"
         },
         {
           "packageId": "path+file:///workspace/crates/molten-world-snapshot#0.1.0",
@@ -6149,6 +6155,69 @@
       "crateBin": [],
       "links": null,
       "description": "World promotion, signed current-facts authority grants, atomic Redb outbox/reservation storage, and dispatch/recovery orchestration for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-world-replay#0.1.0": {
+      "crateName": "molten-world-replay",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-world-replay"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-engine-shell#0.1.0",
+          "externCrateName": "molten_engine_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-commit-merge#0.1.0",
+          "externCrateName": "molten_world_commit_merge"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-snapshot#0.1.0",
+          "externCrateName": "molten_world_snapshot"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "World replay shell, canonical records, adapters, sealed observation boundary, and explicit effect ports for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-world-snapshot#0.1.0": {

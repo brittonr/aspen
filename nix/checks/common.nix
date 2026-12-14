@@ -809,6 +809,37 @@ let
             ) old.dependencies;
         })
       );
+      isWorldReplay = dependency: dependency.crateName == "molten-world-replay";
+      worldReplayWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-world-replay".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-world-replay must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-world-replay must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isEngineShell old.dependencies)
+              "molten-world-replay must depend on molten-engine-shell";
+            assert pkgs.lib.assertMsg (builtins.any isWorldCommitMerge old.dependencies)
+              "molten-world-replay must depend on molten-world-commit-merge";
+            assert pkgs.lib.assertMsg (builtins.any isWorldSnapshot old.dependencies)
+              "molten-world-replay must depend on molten-world-snapshot";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isEngineShell dependency then
+                engineShellWithSeams
+              else if isWorldCommitMerge dependency then
+                worldCommitMergeWithSeams
+              else if isWorldSnapshot dependency then
+                worldSnapshotWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -828,7 +859,7 @@ let
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
         # molten-world-head, molten-world-promotion, molten-world-witness,
-        # molten-world-snapshot, molten-octet, molten-playback, molten-artifacts, molten-coordination-delivery, molten-actions,
+        # molten-world-snapshot, molten-world-replay, molten-octet, molten-playback, molten-artifacts, molten-coordination-delivery, molten-actions,
         # molten-capabilities-shell, molten-authority-shell, molten-engine-shell,
         # molten-phases-shell, molten-fabric-durability, molten-fabric-membership,
         # molten-fabric-time, and molten-fabric-transport are the only reverse dependencies of
@@ -841,14 +872,16 @@ let
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-world-witness +
-        # molten-world-snapshot + molten-octet + molten-playback + molten-artifacts + molten-coordination-delivery + molten-actions +
+        # molten-world-snapshot + molten-world-replay + molten-octet + molten-playback + molten-artifacts + molten-coordination-delivery + molten-actions +
         # molten-capabilities-shell + molten-authority-shell + molten-engine-shell +
         # molten-phases-shell + molten-fabric-durability + molten-fabric-membership +
         # molten-fabric-time + molten-fabric-transport for molten-preserves-shell;
         # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
         # molten-engine-shell for molten-runtime-policy-shell; molten +
-        # molten-phases-shell + molten-world-snapshot for molten-engine-shell; molten +
+        # molten-phases-shell + molten-world-snapshot + molten-world-replay for molten-engine-shell; molten +
+        # molten-world-replay for molten-world-commit-merge; molten + molten-world-replay for
+        # molten-world-snapshot; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-fabric-durability + molten-fabric-membership + molten-fabric-time +
         # molten-fabric-transport + molten-world-witness for molten-transport-fabric; molten +
@@ -910,6 +943,8 @@ let
             "molten root tests must depend on molten-world-witness";
           assert pkgs.lib.assertMsg (builtins.any isWorldSnapshot old.dependencies)
             "molten root tests must depend on molten-world-snapshot";
+          assert pkgs.lib.assertMsg (builtins.any isWorldReplay old.dependencies)
+            "molten root tests must depend on molten-world-replay";
           assert pkgs.lib.assertMsg (builtins.any isOctet old.dependencies)
             "molten root tests must depend on molten-octet";
           assert pkgs.lib.assertMsg (builtins.any isPlayback old.dependencies)
@@ -988,6 +1023,8 @@ let
               worldWitnessWithSeams
             else if isWorldSnapshot dependency then
               worldSnapshotWithSeams
+            else if isWorldReplay dependency then
+              worldReplayWithSeams
             else if isOctet dependency then
               octetWithSeams
             else if isPlayback dependency then

@@ -1,6 +1,8 @@
 use molten_core::world_commit::SnapshotCohortRef;
 use molten_core::world_commit::WorldCommitRef;
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
 
 use super::CanonicalWorldReplayRecord;
@@ -9,8 +11,6 @@ use super::WORLD_REPLAY_DIVERGENCE_RECORD;
 use super::WORLD_REPLAY_PLAN_RECORD;
 use super::WORLD_TRANSITION_TRACE_RECORD;
 use super::support::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 // r[impl molten.world_replay.transition_chain]
 pub fn canonical_world_transition_trace(trace: &WorldTransitionTrace) -> Result<CanonicalWorldReplayRecord> {

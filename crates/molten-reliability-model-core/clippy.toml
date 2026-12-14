@@ -1,0 +1,13 @@
+too-many-arguments-threshold = 10
+cognitive-complexity-threshold = 25
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "use BTreeMap for deterministic canonical ordering in molten-reliability-model-core" },
+    { path = "std::collections::HashSet", reason = "use BTreeSet for deterministic canonical ordering in molten-reliability-model-core" },
+]
+
+disallowed-methods = [
+    { path = "std::time::SystemTime::now", reason = "wall-clock reads are forbidden in molten-reliability-model-core" },
+    { path = "std::time::Instant::now", reason = "ambient monotonic clock reads are forbidden in molten-reliability-model-core" },
+    { path = "std::fs::read_dir", reason = "ambient unsorted directory reads are forbidden in molten-reliability-model-core" },
+]

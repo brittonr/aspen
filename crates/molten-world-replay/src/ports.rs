@@ -1,7 +1,7 @@
 use molten_core::world_replay::*;
+use molten_node_host::error::Result;
 
 use super::CanonicalWorldReplayRecord;
-use crate::failures::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldReplayMemberPayload {
@@ -91,13 +91,13 @@ pub trait WorldReplayRestorePort {
     fn restore_logical(
         &mut self,
         profile: &WorldReplayProfile,
-        initial_commit: &crate::world_commit::CanonicalWorldCommit,
+        initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> Result<WorldReplayRestoreObservation>;
 
     fn restore_opaque_exact(
         &mut self,
         profile: &WorldReplayProfile,
-        initial_commit: &crate::world_commit::CanonicalWorldCommit,
+        initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     ) -> Result<WorldReplayRestoreObservation>;
 }
 

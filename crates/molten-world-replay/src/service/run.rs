@@ -1,11 +1,11 @@
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::super::*;
 use super::model::*;
 use super::support::*;
 use super::validation::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 struct ReplayInputRecords {
     trace: CanonicalWorldReplayRecord,
@@ -60,7 +60,7 @@ struct ReplayReceiptFields<'a> {
 // r[impl molten.world_replay.receipts]
 pub fn run_world_replay(
     request: &WorldReplayPlanRequest,
-    initial_commit: &crate::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     dependency_refs: &[String],
     ports: WorldReplayPorts<'_>,
 ) -> Result<WorldReplayRunOutcome> {
@@ -126,7 +126,7 @@ fn materialize_members(request: &WorldReplayPlanRequest, port: &mut dyn WorldRep
 
 fn restore_profile(
     request: &WorldReplayPlanRequest,
-    initial_commit: &crate::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
     port: &mut dyn WorldReplayRestorePort,
 ) -> Result<WorldReplayRestoreObservation> {
     let restore = match request.trace.profile.kind {

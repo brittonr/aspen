@@ -1,15 +1,15 @@
 use molten_core::world_commit::SnapshotCohortRef;
 use molten_core::world_commit::SnapshotProfileKind;
 use molten_core::world_replay::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::super::*;
 use super::support::validate_ref;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 pub(super) fn validate_initial_profile(
     profile: &WorldReplayProfile,
-    initial_commit: &crate::world_commit::CanonicalWorldCommit,
+    initial_commit: &molten_world_commit_merge::world_commit::CanonicalWorldCommit,
 ) -> Result<()> {
     let expected_kind = match profile.kind {
         WorldReplayProfileKind::Logical => SnapshotProfileKind::Logical,

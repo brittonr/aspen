@@ -11,10 +11,9 @@ use molten_core::fabric_simulation::SchedulerChoiceKind;
 use molten_core::fabric_time::SchedulerReplayPolicy;
 use molten_core::planning::EffectKind;
 use molten_core::world_replay::*;
-
-use crate::engine::RuntimeHostcall;
-use crate::failures::Failure;
-use crate::failures::Result;
+use molten_engine_shell::RuntimeHostcall;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 pub const CLOCK_VIRTUAL_TIME_SOURCE: &str = "clock:virtual-time";
 pub const ENTROPY_SEEDED_STREAM_SOURCE: &str = "entropy:seeded-stream";
