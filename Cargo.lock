@@ -4540,6 +4540,7 @@ dependencies = [
  "molten-node-host",
  "molten-octet",
  "molten-phases-shell",
+ "molten-playback",
  "molten-preserves-core",
  "molten-preserves-shell",
  "molten-profile-config-core",
@@ -5041,6 +5042,24 @@ dependencies = [
  "molten-preserves-core",
  "molten-preserves-shell",
  "molten-service-fsm-core",
+ "preserves",
+]
+
+[[package]]
+name = "molten-playback"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "hegeltest",
+ "molten-core",
+ "molten-engine-shell",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-world-head",
+ "molten-world-promotion",
  "preserves",
 ]
 

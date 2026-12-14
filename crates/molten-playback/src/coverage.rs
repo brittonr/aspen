@@ -71,7 +71,10 @@ pub fn validate_coverage_matrix(rows: &[CoverageRow]) -> Result<CoverageMatrix> 
     })
 }
 
-fn validate_coverage_row(row: &CoverageRow, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+fn validate_coverage_row(
+    row: &CoverageRow,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+) -> Result<()> {
     validate_token(&row.subsystem, "coverage subsystem")?;
     validate_token(&row.workflow, "coverage workflow")?;
     validate_optional_ref(row.fresh_run_ref.as_deref(), "coverage fresh run ref")?;
@@ -90,7 +93,10 @@ fn validate_coverage_row(row: &CoverageRow, diagnostics: &mut impl crate::bounde
     Ok(())
 }
 
-fn validate_required_coverage(row: &CoverageRow, diagnostics: &mut impl crate::bounded::VecSink<String>) -> Result<()> {
+fn validate_required_coverage(
+    row: &CoverageRow,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+) -> Result<()> {
     if row.fresh_run_ref.is_none() {
         push_coverage_diagnostic(diagnostics, format!("{} missing fresh run evidence", coverage_row_key(row)))?;
     }
@@ -108,7 +114,7 @@ fn validate_required_coverage(row: &CoverageRow, diagnostics: &mut impl crate::b
 
 fn validate_diagnostic_only_coverage(
     row: &CoverageRow,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<()> {
     if row.verify_ref.is_some() {
         push_coverage_diagnostic(
@@ -124,7 +130,7 @@ fn validate_diagnostic_only_coverage(
 
 fn validate_non_replayable_coverage(
     row: &CoverageRow,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<()> {
     if row.verify_ref.is_some() || row.fresh_run_ref.is_some() {
         push_coverage_diagnostic(
@@ -168,10 +174,10 @@ fn coverage_row_value(row: &CoverageRow) -> IoValue {
 
 fn validate_coverage_row_count(rows: &[CoverageRow]) -> Result<()> {
     if rows.is_empty() {
-        return Err(crate::failures::Failure::invalid_harness("replay coverage matrix requires rows"));
+        return Err(molten_node_host::error::Failure::invalid_harness("replay coverage matrix requires rows"));
     }
     if rows.len() > COVERAGE_ROW_LIMIT {
-        return Err(crate::failures::Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "replay coverage rows {} exceed bound {COVERAGE_ROW_LIMIT}",
             rows.len()
         )));
@@ -181,7 +187,7 @@ fn validate_coverage_row_count(rows: &[CoverageRow]) -> Result<()> {
 
 fn validate_ref_slice(refs: &[String], field: &str) -> Result<()> {
     if refs.len() > COVERAGE_ROW_LIMIT {
-        return Err(crate::failures::Failure::invalid_harness(format!(
+        return Err(molten_node_host::error::Failure::invalid_harness(format!(
             "{field} count {} exceeds bound {COVERAGE_ROW_LIMIT}",
             refs.len()
         )));
@@ -195,7 +201,7 @@ fn validate_ref_slice(refs: &[String], field: &str) -> Result<()> {
 fn validate_optional_ref(reference: Option<&str>, field: &str) -> Result<()> {
     if let Some(reference) = reference {
         validate_content_ref(reference).map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("invalid {field} {reference}: {error}"))
+            molten_node_host::error::Failure::invalid_harness(format!("invalid {field} {reference}: {error}"))
         })?;
     }
     Ok(())
@@ -203,12 +209,12 @@ fn validate_optional_ref(reference: Option<&str>, field: &str) -> Result<()> {
 
 fn validate_token(value: &str, field: &str) -> Result<()> {
     if value.is_empty() {
-        return Err(crate::failures::Failure::invalid_harness(format!("{field} cannot be empty")));
+        return Err(molten_node_host::error::Failure::invalid_harness(format!("{field} cannot be empty")));
     }
     if value.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_') {
         Ok(())
     } else {
-        Err(crate::failures::Failure::invalid_harness(format!("{field} must be lowercase ascii token")))
+        Err(molten_node_host::error::Failure::invalid_harness(format!("{field} must be lowercase ascii token")))
     }
 }
 
@@ -217,8 +223,13 @@ fn coverage_row_key(row: &CoverageRow) -> String {
 }
 
 fn push_coverage_diagnostic(
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     diagnostic: impl Into<String>,
 ) -> Result<()> {
-    crate::bounded::push(diagnostics, diagnostic.into(), COVERAGE_DIAGNOSTIC_LIMIT, "replay coverage diagnostics")
+    Ok(molten_preserves_core::bounded::push(
+        diagnostics,
+        diagnostic.into(),
+        COVERAGE_DIAGNOSTIC_LIMIT,
+        "replay coverage diagnostics",
+    )?)
 }

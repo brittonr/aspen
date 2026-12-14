@@ -799,6 +799,7 @@
           "molten-node-host"
           "molten-octet"
           "molten-phases-shell"
+          "molten-playback"
           "molten-preserves-core"
           "molten-preserves-shell"
           "molten-profile-config-core"
@@ -1085,6 +1086,7 @@
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
         moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
         moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
+        moltenPlaybackPkg = ws.workspaceMembers."molten-playback".build;
         moltenCoordinationDeliveryPkg = ws.workspaceMembers."molten-coordination-delivery".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
@@ -1433,6 +1435,7 @@
           molten-world-witness = moltenWorldWitnessPkg;
           molten-world-snapshot = moltenWorldSnapshotPkg;
           molten-octet = moltenOctetPkg;
+          molten-playback = moltenPlaybackPkg;
           molten-coordination-delivery = moltenCoordinationDeliveryPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;

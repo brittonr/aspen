@@ -62,6 +62,7 @@ default_scope = [
   "-p", "molten-job-dag-core",
   "-p", "molten-octet",
   "-p", "molten-phases-shell",
+  "-p", "molten-playback",
   "-p", "molten-raft-core",
   "-p", "molten-raft-runtime",
   "-p", "molten-reliability-model-core",
@@ -249,6 +250,7 @@ molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-world-witness = { path = "crates/molten-world-witness" }
 molten-world-snapshot = { path = "crates/molten-world-snapshot" }
 molten-octet = { path = "crates/molten-octet" }
+molten-playback = { path = "crates/molten-playback" }
 molten-actions = { path = "crates/molten-actions" }
 molten-authority-shell = { path = "crates/molten-authority-shell" }
 molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
@@ -389,6 +391,7 @@ molten-local-materialization = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
 molten-octet = { overflow-checks = true }
 molten-phases-shell = { overflow-checks = true }
+molten-playback = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }
 molten-profile-config-core = { overflow-checks = true }

@@ -3,20 +3,24 @@ pub(super) type OrderedSet<T> = std::collections::BTreeSet<T>;
 pub(super) type IoValue = preserves::IOValue;
 pub(super) type Path = std::path::Path;
 pub(super) type PreservesValue<T> = preserves::Value<T>;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type Result<T> = molten_node_host::error::Result<T>;
 
-pub(super) const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE;
-pub(super) const DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA: &str = crate::codec::DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA;
-pub(super) const DETERMINISTIC_EFFECT_LOG_SCHEMA: &str = crate::codec::DETERMINISTIC_EFFECT_LOG_SCHEMA;
-pub(super) const DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA: &str = crate::codec::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA;
-pub(super) const DETERMINISTIC_FIXTURE_RECORD_SCHEMA: &str = crate::codec::DETERMINISTIC_FIXTURE_RECORD_SCHEMA;
-pub(super) const DETERMINISTIC_INTEGRATION_GATE_SCHEMA: &str = crate::codec::DETERMINISTIC_INTEGRATION_GATE_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_INDEX_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_INDEX_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_ROLLUP_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_ROLLUP_SCHEMA;
-pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = crate::codec::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
-pub(super) const DETERMINISTIC_RUN_IDENTITY_SCHEMA: &str = crate::codec::DETERMINISTIC_RUN_IDENTITY_SCHEMA;
-pub(super) const DETERMINISTIC_TRACE_PRIVACY_SCHEMA: &str = crate::codec::DETERMINISTIC_TRACE_PRIVACY_SCHEMA;
-pub(super) const DETERMINISTIC_TURN_JOURNAL_SCHEMA: &str = crate::codec::DETERMINISTIC_TURN_JOURNAL_SCHEMA;
+pub const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = 64 * 1024;
+pub(super) const DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA: &str =
+    molten_preserves_shell::DETERMINISTIC_CHAOS_SCHEDULE_SCHEMA;
+pub(super) const DETERMINISTIC_EFFECT_LOG_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_EFFECT_LOG_SCHEMA;
+pub(super) const DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA: &str =
+    molten_preserves_shell::DETERMINISTIC_FIRST_DIVERGENCE_SCHEMA;
+pub(super) const DETERMINISTIC_FIXTURE_RECORD_SCHEMA: &str =
+    molten_preserves_shell::DETERMINISTIC_FIXTURE_RECORD_SCHEMA;
+pub(super) const DETERMINISTIC_INTEGRATION_GATE_SCHEMA: &str =
+    molten_preserves_shell::DETERMINISTIC_INTEGRATION_GATE_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_INDEX_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_REPLAY_INDEX_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_ROLLUP_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_REPLAY_ROLLUP_SCHEMA;
+pub(super) const DETERMINISTIC_REPLAY_VERIFY_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_REPLAY_VERIFY_SCHEMA;
+pub(super) const DETERMINISTIC_RUN_IDENTITY_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_RUN_IDENTITY_SCHEMA;
+pub(super) const DETERMINISTIC_TRACE_PRIVACY_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_TRACE_PRIVACY_SCHEMA;
+pub(super) const DETERMINISTIC_TURN_JOURNAL_SCHEMA: &str = molten_preserves_shell::DETERMINISTIC_TURN_JOURNAL_SCHEMA;
 
 pub(super) const DEFAULT_ARTIFACT_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 pub(super) const DEFAULT_CLOSURE_REF: &str = "blake3:2222222222222222222222222222222222222222222222222222222222222222";
@@ -57,72 +61,79 @@ pub(super) const TURN_JOURNAL_OUTPUT_REF_INDEX: usize = 11;
 pub(super) const TURN_JOURNAL_AFTER_STATE_REF_INDEX: usize = 12;
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::codec::canonical_bytes(value)
+    molten_preserves_shell::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(super) fn content_ref_hex(value: &str) -> Result<&str> {
-    crate::codec::content_ref_hex(value)
+    molten_preserves_shell::content_ref_hex(value)
 }
 
-pub(super) fn put_bytes(
-    root: &Path,
-    object_kind: &str,
-    bytes: &[u8],
-    chunk_size: u64,
-) -> Result<crate::blocks::ChunkPut> {
-    crate::blocks::put_bytes(root, object_kind, bytes, chunk_size)
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlaybackChunkPut {
+    pub manifest_ref: String,
 }
 
-pub(super) fn range_read(
-    root: &Path,
-    manifest_ref: &str,
-    offset: u64,
-    length: u64,
-) -> Result<crate::blocks::ChunkRangeRead> {
-    crate::blocks::range_read(root, manifest_ref, offset, length)
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlaybackChunkRangeRead {
+    pub bytes: Vec<u8>,
+    pub receipt_value: IoValue,
+}
+
+/// Narrow chunk-storage port for manifest-backed deterministic replay bundles.
+pub trait PlaybackChunkStore {
+    fn put_bytes(
+        &self,
+        chunk_root: &Path,
+        object_kind: &str,
+        bytes: &[u8],
+        chunk_size: u64,
+    ) -> Result<PlaybackChunkPut>;
+
+    fn range_read(
+        &self,
+        chunk_root: &Path,
+        manifest_ref: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<PlaybackChunkRangeRead>;
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
+    molten_preserves_shell::validate_content_ref(value)
 }
 
 pub(super) fn value_to_iovalue(value: &PreservesValue<IoValue>) -> IoValue {
-    crate::codec::value_to_iovalue(value)
+    molten_preserves_shell::value_to_iovalue(value)
 }
 
 #[cfg(test)]
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::codec::parse_canonical_bytes(bytes)
-}
-
-#[cfg(test)]
-pub(super) fn read_object(root: &Path, manifest_ref: &str) -> Result<crate::blocks::ChunkRead> {
-    crate::blocks::read_object(root, manifest_ref)
+    molten_preserves_shell::parse_canonical_bytes(bytes)
 }
 
 #[cfg(test)]
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
+    molten_preserves_shell::to_text(value)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

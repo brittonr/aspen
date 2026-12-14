@@ -25,7 +25,7 @@ pub fn record_fixture_value() -> Result<ReplayFixtureRecord> {
 
 pub fn tampered_fixture_record_value(variant: ReplayFixtureVariant) -> Result<ReplayFixtureRecord> {
     if variant == ReplayFixtureVariant::Baseline {
-        return Err(crate::failures::Failure::invalid_harness(
+        return Err(molten_node_host::error::Failure::invalid_harness(
             "replay fixture tamper variant must differ from baseline",
         ));
     }
@@ -64,9 +64,10 @@ fn fixture_record_from_parts(parts: &ReplayRunParts) -> Result<ReplayFixtureReco
     })
 }
 
-pub fn replay_snapshot_manifest_bundle(
+pub fn replay_snapshot_manifest_bundle_with(
     chunk_root: &Path,
     variant: ReplayFixtureVariant,
+    store: &impl PlaybackChunkStore,
 ) -> Result<ReplaySnapshotManifestBundle> {
     let expected = run_parts(ReplayFixtureVariant::Baseline)?;
     let actual = run_parts(variant)?;
@@ -78,16 +79,17 @@ pub fn replay_snapshot_manifest_bundle(
         record("effect-log-ref", vec![string(&expected.effect_log_ref)]),
         sequence(vec![string("manifest-backed"), string("partial-debug-fetch")]),
     ]);
-    let effect_log_manifest_ref = store_replay_manifest(chunk_root, "replay-effect-log", &expected.effect_log)?;
-    let turn_journal_manifest_ref = store_replay_manifest(chunk_root, "replay-turn-journal", &expected.turn_journal)?;
-    let snapshot_manifest_ref = store_replay_manifest(chunk_root, "replay-snapshot", &snapshot)?;
+    let effect_log_manifest_ref = store_replay_manifest(store, chunk_root, "replay-effect-log", &expected.effect_log)?;
+    let turn_journal_manifest_ref =
+        store_replay_manifest(store, chunk_root, "replay-turn-journal", &expected.turn_journal)?;
+    let snapshot_manifest_ref = store_replay_manifest(store, chunk_root, "replay-snapshot", &snapshot)?;
     let divergence = first_divergence(&expected, &actual, variant);
     let (first_divergence_manifest_ref, debug_range_receipt_ref) = if divergence == ReplayDivergenceKind::None {
         (None, None)
     } else {
         let divergence_value = first_divergence_value(divergence, &expected, &actual)?;
-        let manifest_ref = store_replay_manifest(chunk_root, "replay-first-divergence", &divergence_value)?;
-        let range = range_read(chunk_root, &manifest_ref, 0, 32)?;
+        let manifest_ref = store_replay_manifest(store, chunk_root, "replay-first-divergence", &divergence_value)?;
+        let range = store.range_read(chunk_root, &manifest_ref, 0, 32)?;
         (Some(manifest_ref), Some(canonical_hash(&range.receipt_value)?))
     };
     let value = record("deterministic-replay-snapshot-manifests-v1", vec![
@@ -115,9 +117,14 @@ pub fn replay_snapshot_manifest_bundle(
     })
 }
 
-fn store_replay_manifest(chunk_root: &Path, object_kind: &str, value: &IoValue) -> Result<String> {
+fn store_replay_manifest(
+    store: &impl PlaybackChunkStore,
+    chunk_root: &Path,
+    object_kind: &str,
+    value: &IoValue,
+) -> Result<String> {
     let bytes = canonical_bytes(value)?;
-    Ok(put_bytes(chunk_root, object_kind, &bytes, DEFAULT_FIXED_V1_CHUNK_SIZE)?.manifest_ref)
+    Ok(store.put_bytes(chunk_root, object_kind, &bytes, DEFAULT_FIXED_V1_CHUNK_SIZE)?.manifest_ref)
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {

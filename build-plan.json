@@ -41,6 +41,7 @@
     "path+file:///workspace/crates/molten-node-host#0.1.0",
     "path+file:///workspace/crates/molten-octet#0.1.0",
     "path+file:///workspace/crates/molten-phases-shell#0.1.0",
+    "path+file:///workspace/crates/molten-playback#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
@@ -107,6 +108,7 @@
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
     "molten-octet": "path+file:///workspace/crates/molten-octet#0.1.0",
     "molten-phases-shell": "path+file:///workspace/crates/molten-phases-shell#0.1.0",
+    "molten-playback": "path+file:///workspace/crates/molten-playback#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "molten-profile-config-core": "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
@@ -138,8 +140,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "ee566de2ca8001ca13f7111832bea4e4878bace809fccf39078e198a7694ac91",
-  "inputsHash": "20732b1600bee58eb802d643be3c1e9428f1b9e35d4b26d36145e3a93b959ef1",
+  "cargoLockHash": "32ae757e5948e551ddec334ab637f080945b9dd09e57802d828e29c6166f7893",
+  "inputsHash": "e5fa323a8667f3d261f59ed6fdd15fd1fb5ea1d9f19de7f4fc5e139a9f5323e0",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2454,6 +2456,10 @@
           "externCrateName": "molten_phases_shell"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-playback#0.1.0",
+          "externCrateName": "molten_playback"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
@@ -4606,6 +4612,81 @@
       "crateBin": [],
       "links": null,
       "description": "Lifecycle transition and proof-trace IOValue facades for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-playback#0.1.0": {
+      "crateName": "molten-playback",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-playback"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-engine-shell#0.1.0",
+          "externCrateName": "molten_engine_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-head#0.1.0",
+          "externCrateName": "molten_world_head"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
+          "externCrateName": "molten_world_promotion"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Deterministic replay fixture, effect-log validation, freshness, divergence explanation, coverage matrix, rollup, and evidence indexing for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-preserves-core#0.1.0": {

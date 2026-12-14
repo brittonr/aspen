@@ -63,7 +63,7 @@ fn malformed_replay_fixture_ref_mismatch_fails_closed() {
     let text = to_text(&fixture.value)
         .expect("render fixture")
         .replacen(&fixture.identity_ref, STALE_IDENTITY_REF, 1);
-    let malformed = crate::codec::parse_text(&text).expect("parse malformed fixture");
+    let malformed = molten_preserves_shell::parse_text(&text).expect("parse malformed fixture");
     let error = verify_fixture_record_value(&malformed).expect_err("malformed fixture denied");
     assert!(error.to_string().contains("identity ref mismatch"));
 }
@@ -146,10 +146,65 @@ fn replay_rollup_denies_mismatched_receipt_refs_without_counting_them() {
     assert!(text.contains("all-inputs-readable"));
 }
 
+#[derive(Default)]
+struct InMemoryPlaybackChunkStore {
+    objects: std::cell::RefCell<OrderedMap<String, Vec<u8>>>,
+}
+
+impl InMemoryPlaybackChunkStore {
+    fn read_object(&self, manifest_ref: &str) -> Result<Vec<u8>> {
+        self.objects.borrow().get(manifest_ref).cloned().ok_or_else(|| {
+            molten_node_host::error::Failure::invalid_harness(format!("missing manifest {manifest_ref}"))
+        })
+    }
+}
+
+impl PlaybackChunkStore for InMemoryPlaybackChunkStore {
+    fn put_bytes(
+        &self,
+        _chunk_root: &Path,
+        object_kind: &str,
+        bytes: &[u8],
+        chunk_size: u64,
+    ) -> Result<PlaybackChunkPut> {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(object_kind.as_bytes());
+        hasher.update(&chunk_size.to_le_bytes());
+        hasher.update(bytes);
+        let manifest_ref = format!("blake3:{}", hasher.finalize().to_hex());
+        self.objects.borrow_mut().insert(manifest_ref.clone(), bytes.to_vec());
+        Ok(PlaybackChunkPut { manifest_ref })
+    }
+
+    fn range_read(
+        &self,
+        _chunk_root: &Path,
+        manifest_ref: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<PlaybackChunkRangeRead> {
+        let bytes = self.read_object(manifest_ref)?;
+        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
+        let len = usize::try_from(length).unwrap_or(bytes.len());
+        let end = start.saturating_add(len).min(bytes.len());
+        let slice = bytes[start..end].to_vec();
+        let receipt_value = record("chunk-range-read-receipt-v1", vec![
+            string(manifest_ref),
+            u64_value(offset),
+            u64_value(slice.len() as u64),
+        ]);
+        Ok(PlaybackChunkRangeRead {
+            bytes: slice,
+            receipt_value,
+        })
+    }
+}
+
 #[test]
 fn replay_snapshots_and_logs_are_manifest_backed_for_partial_debug_fetch() {
-    let root = temp_dir("replay-snapshot-manifests");
-    let bundle = replay_snapshot_manifest_bundle(&root, ReplayFixtureVariant::ChangedEffectResponse)
+    let store = InMemoryPlaybackChunkStore::default();
+    let root = Path::new("in-memory-replay-snapshot-manifests");
+    let bundle = replay_snapshot_manifest_bundle_with(root, ReplayFixtureVariant::ChangedEffectResponse, &store)
         .expect("snapshot manifest bundle");
     assert!(bundle.bundle_ref.starts_with("blake3:"));
     assert!(bundle.effect_log_manifest_ref.starts_with("blake3:"));
@@ -159,9 +214,9 @@ fn replay_snapshots_and_logs_are_manifest_backed_for_partial_debug_fetch() {
         bundle.first_divergence_manifest_ref.as_ref().expect("first divergence manifest ref");
     assert!(first_divergence_manifest_ref.starts_with("blake3:"));
     assert!(bundle.debug_range_receipt_ref.as_ref().expect("range receipt").starts_with("blake3:"));
-    let effect_log_read = read_object(&root, &bundle.effect_log_manifest_ref).expect("read effect log");
-    assert!(parse_canonical_bytes(&effect_log_read.bytes).is_ok());
-    let range = range_read(&root, first_divergence_manifest_ref, 0, 16).expect("partial divergence range");
+    let effect_log_bytes = store.read_object(&bundle.effect_log_manifest_ref).expect("read effect log");
+    assert!(parse_canonical_bytes(&effect_log_bytes).is_ok());
+    let range = store.range_read(root, first_divergence_manifest_ref, 0, 16).expect("partial divergence range");
     assert_eq!(range.bytes.len(), 16);
     let text = to_text(&bundle.value).expect("render bundle");
     assert!(text.contains("partial-divergence-debug-fetch"));

@@ -20,7 +20,7 @@ The validator sorts and deduplicates diagnostics, derives pass or deny, serializ
 
 ## Replay coverage is readback, not execution
 
-The [replay matrix implementation](../../../src/playback/coverage.rs) distinguishes `Deterministic`, `Recorded`, `DiagnosticOnly`, and `NonReplayable` rows. Each row names subsystem and workflow and can reference a fresh run, replay verification, second fresh run, negative evidence, replay index, and caveats.
+The [replay matrix implementation](../../../crates/molten-playback/src/coverage.rs) distinguishes `Deterministic`, `Recorded`, `DiagnosticOnly`, and `NonReplayable` rows. Each row names subsystem and workflow and can reference a fresh run, replay verification, second fresh run, negative evidence, replay index, and caveats.
 
 Deterministic and recorded rows require the first four evidence references. Diagnostic-only rows cannot supply replay verification as deterministic evidence and need caveats. Non-replayable rows cannot report fresh-run or verification references as replay pass evidence and also need caveats. Duplicate row identities are diagnosed. The matrix's canonical record includes an evidence-only check.
 
@@ -45,5 +45,5 @@ Follow canonical references from candidate to profile, child receipts, replay ob
 - [Replay coverage readiness](../../replay-coverage-readiness.md)
 - [Valence stack evidence adapter](../../valence-stack-evidence-adapter.md)
 - [Release profile validation](../../../crates/molten-profile-config-core/src/release_profile_core/validate.rs)
-- [Replay coverage matrix validation](../../../src/playback/coverage.rs)
+- [Replay coverage matrix validation](../../../crates/molten-playback/src/coverage.rs)
 - [Technical companion](../README.md)

@@ -1,3 +1,10 @@
+//! Deterministic replay fixture, effect-log validation, freshness,
+//! divergence explanation, coverage matrix, rollup, and evidence indexing for Aspen.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
 mod coverage;
 mod diagnostics;
 mod divergence;
@@ -37,7 +44,7 @@ pub use self::explain::explain_replay_comparison_value;
 use self::explain::*;
 use self::fields::*;
 pub use self::fixture::record_fixture_value;
-pub use self::fixture::replay_snapshot_manifest_bundle;
+pub use self::fixture::replay_snapshot_manifest_bundle_with;
 pub use self::fixture::tampered_fixture_record_value;
 pub use self::fixture::verify_fixture_record_value;
 pub use self::fixture::verify_fixture_value;
@@ -69,8 +76,12 @@ pub use self::summary::replay_summary_from_fixture_record_value;
 use self::summary::*;
 pub use self::types::ChaosScheduleInput;
 pub use self::types::ChaosScheduleReceipt;
+pub use self::types::DEFAULT_FIXED_V1_CHUNK_SIZE;
 pub use self::types::DeterministicIntegrationInput;
 pub use self::types::DeterministicIntegrationReceipt;
+pub use self::types::PlaybackChunkPut;
+pub use self::types::PlaybackChunkRangeRead;
+pub use self::types::PlaybackChunkStore;
 pub use self::types::ReplayDivergenceKind;
 pub use self::types::ReplayFixtureRecord;
 pub use self::types::ReplayFixtureVariant;

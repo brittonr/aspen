@@ -49,7 +49,12 @@ pub fn validate_effect_log(input: EffectLogValidationInput<'_>) -> Result<Effect
     validate_effect_log_input(input)?;
     let mut diagnostics = Vec::new();
     if let Some(diagnostic) = first_effect_log_diagnostic(input)? {
-        crate::bounded::push(&mut diagnostics, diagnostic, EFFECT_LOG_DIAGNOSTIC_LIMIT, "effect log diagnostics")?;
+        molten_preserves_core::bounded::push(
+            &mut diagnostics,
+            diagnostic,
+            EFFECT_LOG_DIAGNOSTIC_LIMIT,
+            "effect log diagnostics",
+        )?;
     }
     let decision = if diagnostics.is_empty() { "pass" } else { "deny" }.to_string();
     let value = effect_log_validation_value(input, &decision, &diagnostics)?;
