@@ -47,6 +47,7 @@ default_scope = [
   "-p", "molten-world-snapshot",
   "-p", "molten-world-replay",
   "-p", "molten-dag-sync",
+  "-p", "molten-descriptor",
   "-p", "molten-actions",
   "-p", "molten-artifacts",
   "-p", "molten-authority-shell",
@@ -254,6 +255,7 @@ molten-world-witness = { path = "crates/molten-world-witness" }
 molten-world-snapshot = { path = "crates/molten-world-snapshot" }
 molten-world-replay = { path = "crates/molten-world-replay" }
 molten-dag-sync = { path = "crates/molten-dag-sync" }
+molten-descriptor = { path = "crates/molten-descriptor" }
 molten-octet = { path = "crates/molten-octet" }
 molten-playback = { path = "crates/molten-playback" }
 molten-artifacts = { path = "crates/molten-artifacts" }
@@ -381,6 +383,7 @@ molten-core = { overflow-checks = true }
 molten-dag-sync = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-dedupe = { overflow-checks = true }
+molten-descriptor = { overflow-checks = true }
 molten-distributed-multinode-core = { overflow-checks = true }
 molten-engine-shell = { overflow-checks = true }
 molten-evidence-cluster-shell = { overflow-checks = true }

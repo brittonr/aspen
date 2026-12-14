@@ -1,7 +1,14 @@
+//! Schema identity artifacts, normalized structural fingerprints, directional aliases,
+//! compatibility decisions, and registry search for Aspen.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
 type IoValue = preserves::IOValue;
-type MoltenError = crate::failures::Failure;
+type MoltenError = molten_node_host::error::Failure;
 type Record<T> = preserves::Record<T>;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 type Value<T> = preserves::Value<T>;
 
 use preserves::ValueImpl;
@@ -20,28 +27,28 @@ pub use self::compatibility::compatibility_admits_storage;
 pub use self::compatibility::compatibility_receipt_value;
 pub use self::compatibility::parse_compatibility;
 pub use self::compatibility::parse_compatibility_receipt;
-pub use self::compatibility::search_registry_by_fingerprint;
+pub use self::compatibility::search_registry_by_fingerprint_with_chunk_store;
 
 fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 fn validate_content_ref(value: &str) -> Result<()> {
-    crate::codec::validate_content_ref(value)
+    molten_preserves_shell::validate_content_ref(value)
 }
 
 fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::codec::value_to_iovalue(value)
+    molten_preserves_shell::value_to_iovalue(value)
 }

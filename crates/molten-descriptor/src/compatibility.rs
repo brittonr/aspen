@@ -5,7 +5,7 @@ pub fn parse_compatibility(value: &IoValue) -> Result<Compatibility> {
     let fields = value
         .collect_simple_record("schema-compatibility-v1", Some(9))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
+    require_schema(&fields[0], molten_preserves_shell::SCHEMA_COMPATIBILITY_SCHEMA, "schema compatibility")?;
     let checks = parse_checks(&fields[8])?;
     require_check(&checks, "unique-not-structural-by-default", "schema compatibility")?;
     let expected = parse_compatibility_identity(&fields[2], "expected")?;
@@ -91,7 +91,7 @@ pub fn compatibility_receipt_value(operation: &str, compatibility_value: &IoValu
         "deny"
     };
     Ok(record("schema-compatibility-receipt-v1", vec![
-        string(crate::codec::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA),
+        string(molten_preserves_shell::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA),
         record("operation", vec![string(operation)]),
         record("decision", vec![string(decision)]),
         record("compatibility", vec![string(&compatibility.compatibility_ref)]),
@@ -105,7 +105,11 @@ pub fn parse_compatibility_receipt(value: &IoValue) -> Result<CompatibilityRecei
     let fields = value
         .collect_simple_record("schema-compatibility-receipt-v1", Some(7))
         .ok_or_else(|| MoltenError::invalid_harness("expected <schema-compatibility-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA, "schema compatibility receipt")?;
+    require_schema(
+        &fields[0],
+        molten_preserves_shell::SCHEMA_COMPATIBILITY_RECEIPT_SCHEMA,
+        "schema compatibility receipt",
+    )?;
     let checks = parse_checks(&fields[6])?;
     require_check(&checks, "schema-compatibility-recorded", "schema compatibility receipt")?;
     Ok(CompatibilityReceipt {
@@ -117,11 +121,16 @@ pub fn parse_compatibility_receipt(value: &IoValue) -> Result<CompatibilityRecei
     })
 }
 
-pub fn search_registry_by_fingerprint(registry_root: &std::path::Path, fingerprint: &str) -> Result<Vec<Identity>> {
+pub fn search_registry_by_fingerprint_with_chunk_store(
+    registry_root: &std::path::Path,
+    fingerprint: &str,
+    chunk_store: &impl molten_artifacts::ArtifactChunkStore,
+) -> Result<Vec<Identity>> {
     validate_ref(fingerprint, "schema structural fingerprint")?;
     let mut matches = Vec::new();
-    for artifact in crate::objects::list_artifacts(registry_root, Some("schema-identity"))? {
-        let payload = crate::objects::read_payload(registry_root, &artifact.artifact_ref)?;
+    for artifact in molten_artifacts::list_artifacts(registry_root, Some("schema-identity"))? {
+        let payload =
+            molten_artifacts::read_payload_with_chunk_store(registry_root, &artifact.artifact_ref, chunk_store)?;
         if let Ok(identity) = parse_identity(&payload)
             && identity.structural_fingerprint == fingerprint
         {
@@ -173,7 +182,7 @@ pub(super) fn normalize_record_shape(fields: &Record<Value<IoValue>>) -> Result<
     let field_items = required_sequence(&fields[2], "record shape fields")?;
     let mut normalized_fields = Vec::with_capacity(field_items.len());
     for field in field_items.iter() {
-        normalized_fields.push(normalize_shape(&value_to_iovalue(&field))?);
+        normalized_fields.push(normalize_shape(&value_to_iovalue(field))?);
     }
     normalized_fields.sort_by_key(|field| canonical_hash(field).unwrap_or_else(|_| String::new()));
     Ok(record("shape", vec![string("record"), string(label), sequence(normalized_fields)]))
@@ -252,7 +261,7 @@ pub(super) fn refs_sequence(refs: &[String]) -> IoValue {
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    crate::codec::optional_ref_value(value)
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
@@ -266,7 +275,7 @@ fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {

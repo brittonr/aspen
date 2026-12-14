@@ -1,0 +1,18 @@
+[package]
+name = "molten-descriptor"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Schema identity artifacts, normalized structural fingerprints, directional aliases, compatibility decisions, and registry search for Aspen"
+
+[dependencies]
+molten-artifacts = { path = "../molten-artifacts" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+preserves = "5.0.0-rc.10"
+
+[dev-dependencies]
+hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }
+molten-local-materialization = { path = "../molten-local-materialization" }
+tempfile = "3"

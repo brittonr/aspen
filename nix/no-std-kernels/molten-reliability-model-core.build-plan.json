@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-reliability-model-core": "path+file:///workspace/crates/molten-reliability-model-core#0.1.0"
   },
-  "cargoLockHash": "a0a9ba7ad1301b0d8d75f048cc81dff7742e279e3237388b042c8d8a6fbb7c74",
-  "inputsHash": "bfade9e8259ba89f0073f1d5fe2beb187a899c1c64a9799762d2e9dd6b801a55",
+  "cargoLockHash": "e080e69f5477a52bfe7381c4d94520cfa596079cd3407c5ff302ad39c2ce7d04",
+  "inputsHash": "6966f0520be3c1d68a00bbea9ca6716666203c0af7b0dedce96f8d66b43cb4a9",
   "crates": {
     "path+file:///workspace/crates/molten-reliability-model-core#0.1.0": {
       "crateName": "molten-reliability-model-core",

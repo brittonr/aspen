@@ -1,31 +1,33 @@
+use molten_preserves_core::bounded::Count;
+
 use super::*;
 
 pub(super) fn parse_ref_sequence_value(value: &Value<IoValue>, label: &str) -> Result<Vec<String>> {
     let items = required_sequence(value, label)?;
     let mut refs = Vec::with_capacity(items.len());
     for item in items.iter() {
-        refs.push(required_ref(&item, label)?);
+        refs.push(required_ref(item, label)?);
     }
     Ok(refs)
 }
 
 pub(super) fn checks_value(names: &[&str]) -> IoValue {
-    crate::codec::passing_checks_value(names)
+    molten_preserves_shell::passing_checks_value(names)
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
-    crate::codec::parse_status_checks(value, &["pass", "fail"], None, "schema identity")
+    molten_preserves_shell::parse_status_checks(value, &["pass", "fail"], None, "schema identity")
 }
 
 /// Requires check names only: this establishes record shape, not verification. Statuses, including
 /// a constant `pass` on a denial label, are producer-described; admission uses the decision and
 /// bound refs.
 pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, context)
+    molten_preserves_shell::require_check_name(checks, expected, context)
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    molten_preserves_shell::require_schema_field(value, expected, context)
 }
 
 pub(super) fn simple_record<'a>(
@@ -33,19 +35,21 @@ pub(super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, Record<Value<IoValue>>>> {
-    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
+    molten_preserves_shell::simple_record_fields(value, label, arity.to_u64("record arity")?)
 }
 
-#[allow(clippy::owned_cow)]
 pub(super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> Result<std::borrow::Cow<'a, [Value<IoValue>]>> {
+    Ok(match molten_preserves_shell::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => std::borrow::Cow::Borrowed(items.as_slice()),
+        std::borrow::Cow::Owned(items) => std::borrow::Cow::Owned(items),
+    })
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    crate::codec::required_string_field(value, field)
+    molten_preserves_shell::required_string_field(value, field)
 }
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
@@ -55,12 +59,12 @@ pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String
 }
 
 pub(super) fn push_bounded<T>(
-    values: &mut impl crate::bounded::VecSink<T>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
     value: T,
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    crate::bounded::push(values, value, maximum, label)
+    Ok(molten_preserves_core::bounded::push(values, value, maximum, label)?)
 }
 
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
@@ -75,5 +79,5 @@ pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_empty(value, field)
+    molten_preserves_shell::validate_non_empty(value, field)
 }

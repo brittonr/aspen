@@ -1,7 +1,46 @@
 use super::*;
 
+#[derive(Default)]
+struct InMemoryArtifactChunkStore {
+    objects: std::cell::RefCell<std::collections::BTreeMap<String, Vec<u8>>>,
+}
+
+impl molten_artifacts::ArtifactChunkStore for InMemoryArtifactChunkStore {
+    fn put_bytes_with_root(
+        &self,
+        _chunk_root: &molten_local_materialization::local_store::ChunkStoreRoot,
+        object_kind: &str,
+        bytes: &[u8],
+        _chunk_size: u64,
+    ) -> Result<molten_artifacts::ArtifactChunkPut> {
+        let manifest_value =
+            record("in-memory-artifact-chunk-manifest", vec![string(object_kind), IoValue::bytes(bytes.to_vec())]);
+        let manifest_ref = canonical_hash(&manifest_value)?;
+        self.objects.borrow_mut().insert(manifest_ref.clone(), bytes.to_vec());
+        let receipt_value = record("in-memory-artifact-chunk-receipt", vec![string(&manifest_ref)]);
+        Ok(molten_artifacts::ArtifactChunkPut {
+            manifest_ref,
+            receipt_value,
+        })
+    }
+
+    fn read_object_with_root(
+        &self,
+        _chunk_root: &molten_local_materialization::local_store::ChunkStoreRoot,
+        manifest_ref: &str,
+    ) -> Result<molten_artifacts::ArtifactChunkRead> {
+        let objects = self.objects.borrow();
+        let Some(bytes) = objects.get(manifest_ref) else {
+            return Err(MoltenError::invalid_harness(format!(
+                "in-memory artifact chunk object {manifest_ref} not found"
+            )));
+        };
+        Ok(molten_artifacts::ArtifactChunkRead { bytes: bytes.clone() })
+    }
+}
+
 fn parse_text(source: &str) -> Result<IoValue> {
-    crate::codec::parse_text(source)
+    molten_preserves_shell::parse_text(source)
 }
 
 #[test]
@@ -159,48 +198,63 @@ fn compatibility_helpers_cover_storage_protocol_effect_and_policy_contracts() {
 #[test]
 fn registry_search_finds_matching_fingerprints() {
     let root = temp_dir("schema-registry");
+    let store = InMemoryArtifactChunkStore::default();
     let shape = parse_text(r#"<shape "string">"#).expect("shape");
     let identity = identity(MODE_STRUCTURAL, "search", &shape, None);
-    let installed = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
-        kind: "schema-identity".to_string(),
-        payload: identity.value.clone(),
-        schema_refs: vec![identity.schema_ref.clone()],
-        dependency_refs: vec![identity.schema_ref.clone()],
-        effect_manifest_ref: None,
-        policy_refs: identity.policy_refs.clone(),
-        evidence_refs: identity.evidence_refs.clone(),
-        installer_ref: test_ref("installer"),
-        capability_refs: vec![test_ref("capability")],
-    })
+    let installed = molten_artifacts::install_artifact_with_chunk_store(
+        root.path(),
+        &molten_artifacts::ArtifactInstallInput {
+            kind: "schema-identity".to_string(),
+            payload: identity.value.clone(),
+            schema_refs: vec![identity.schema_ref.clone()],
+            dependency_refs: vec![identity.schema_ref.clone()],
+            effect_manifest_ref: None,
+            policy_refs: identity.policy_refs.clone(),
+            evidence_refs: identity.evidence_refs.clone(),
+            installer_ref: test_ref("installer"),
+            capability_refs: vec![test_ref("capability")],
+        },
+        &store,
+    )
     .expect("install identity");
     assert_eq!(installed.decision, "deny", "identity depends on schema ref not installed yet");
-    let schema_artifact = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
-        kind: "schema".to_string(),
-        payload: record("schema-source", vec![string("search")]),
-        schema_refs: Vec::new(),
-        dependency_refs: Vec::new(),
-        effect_manifest_ref: None,
-        policy_refs: vec![test_ref("policy")],
-        evidence_refs: vec![test_ref("evidence")],
-        installer_ref: test_ref("installer"),
-        capability_refs: vec![test_ref("capability")],
-    })
+    let schema_artifact = molten_artifacts::install_artifact_with_chunk_store(
+        root.path(),
+        &molten_artifacts::ArtifactInstallInput {
+            kind: "schema".to_string(),
+            payload: record("schema-source", vec![string("search")]),
+            schema_refs: Vec::new(),
+            dependency_refs: Vec::new(),
+            effect_manifest_ref: None,
+            policy_refs: vec![test_ref("policy")],
+            evidence_refs: vec![test_ref("evidence")],
+            installer_ref: test_ref("installer"),
+            capability_refs: vec![test_ref("capability")],
+        },
+        &store,
+    )
     .expect("install schema");
     let identity = identity_with_schema(MODE_STRUCTURAL, &schema_artifact.artifact_ref, &shape, None);
-    let installed = crate::objects::install_artifact(&root, &crate::objects::ArtifactInstallInput {
-        kind: "schema-identity".to_string(),
-        payload: identity.value.clone(),
-        schema_refs: vec![identity.schema_ref.clone()],
-        dependency_refs: vec![identity.schema_ref.clone()],
-        effect_manifest_ref: None,
-        policy_refs: identity.policy_refs.clone(),
-        evidence_refs: identity.evidence_refs.clone(),
-        installer_ref: test_ref("installer"),
-        capability_refs: vec![test_ref("capability")],
-    })
+    let installed = molten_artifacts::install_artifact_with_chunk_store(
+        root.path(),
+        &molten_artifacts::ArtifactInstallInput {
+            kind: "schema-identity".to_string(),
+            payload: identity.value.clone(),
+            schema_refs: vec![identity.schema_ref.clone()],
+            dependency_refs: vec![identity.schema_ref.clone()],
+            effect_manifest_ref: None,
+            policy_refs: identity.policy_refs.clone(),
+            evidence_refs: identity.evidence_refs.clone(),
+            installer_ref: test_ref("installer"),
+            capability_refs: vec![test_ref("capability")],
+        },
+        &store,
+    )
     .expect("install identity");
     assert_eq!(installed.decision, "pass");
-    let matches = search_registry_by_fingerprint(&root, &identity.structural_fingerprint).expect("search");
+    let matches =
+        search_registry_by_fingerprint_with_chunk_store(root.path(), &identity.structural_fingerprint, &store)
+            .expect("search");
     assert_eq!(matches.len(), 1);
     assert_eq!(matches[0].identity_ref, identity.identity_ref);
 }
@@ -269,14 +323,6 @@ fn test_ref(label: &str) -> String {
     canonical_hash(&record("schema-identity-test-ref", vec![string(label)])).expect("test ref")
 }
 
-fn temp_dir(name: &str) -> std::path::PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
-    static TEMP_DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let nonce = TEMP_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("molten-{name}-{}-{nonce}", std::process::id()));
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).expect("remove stale temp dir");
-    }
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+fn temp_dir(name: &str) -> tempfile::TempDir {
+    tempfile::Builder::new().prefix(&format!("molten-{name}-")).tempdir().expect("create temp dir")
 }

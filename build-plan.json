@@ -25,6 +25,7 @@
     "path+file:///workspace/crates/molten-dag-sync#0.1.0",
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "path+file:///workspace/crates/molten-descriptor#0.1.0",
     "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
     "path+file:///workspace/crates/molten-engine-shell#0.1.0",
     "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
@@ -95,6 +96,7 @@
     "molten-dag-sync": "path+file:///workspace/crates/molten-dag-sync#0.1.0",
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-dedupe": "path+file:///workspace/crates/molten-dedupe#0.1.0",
+    "molten-descriptor": "path+file:///workspace/crates/molten-descriptor#0.1.0",
     "molten-distributed-multinode-core": "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
     "molten-engine-shell": "path+file:///workspace/crates/molten-engine-shell#0.1.0",
     "molten-evidence-cluster-shell": "path+file:///workspace/crates/molten-evidence-cluster-shell#0.1.0",
@@ -146,8 +148,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "a0a9ba7ad1301b0d8d75f048cc81dff7742e279e3237388b042c8d8a6fbb7c74",
-  "inputsHash": "17356af69cd11121fe2bb89c3a17ba5f521a1ee23eb03879caa44a5c1fa23f24",
+  "cargoLockHash": "e080e69f5477a52bfe7381c4d94520cfa596079cd3407c5ff302ad39c2ce7d04",
+  "inputsHash": "699d1185c605c7569c3e964141d591f9c6acc37a4767083f9dc526be53968f49",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2402,6 +2404,10 @@
           "externCrateName": "molten_dedupe"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-descriptor#0.1.0",
+          "externCrateName": "molten_descriptor"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
           "externCrateName": "molten_distributed_multinode_core"
         },
@@ -3683,6 +3689,65 @@
       "crateBin": [],
       "links": null,
       "description": "Canonical delivery idempotency, deduplication window, and publication-intent shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-descriptor#0.1.0": {
+      "crateName": "molten-descriptor",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-descriptor"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-artifacts#0.1.0",
+          "externCrateName": "molten_artifacts"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
+          "externCrateName": "molten_local_materialization"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Schema identity artifacts, normalized structural fingerprints, directional aliases, compatibility decisions, and registry search for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0": {

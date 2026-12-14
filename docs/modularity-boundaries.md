@@ -815,6 +815,16 @@ Wave 69 extracted the forty-second vertical shell crate (the 64th `crates/molten
 
 Registration: `molten-dag-sync` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-dag-sync`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #43: `crates/molten-descriptor` (Wave 70 — 65th Workspace Crate, Expanding Determinism Ratchets to 46/65 Crates)
+
+Wave 70 extracted the forty-third vertical shell crate (the 65th `crates/molten-*` workspace crate), `crates/molten-descriptor/` (`molten-descriptor`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Previous path in root `molten` | Owning workspace crate | Boundary notes |
+| --- | --- | --- |
+| `src/descriptor/` (all 5 files: `mod.rs`, `artifacts.rs`, `codec.rs`, `compatibility.rs`, `tests.rs`) | `crates/molten-descriptor/src/` (`lib.rs`, `artifacts.rs`, `codec.rs`, `compatibility.rs`, `tests.rs`) | Moved into `#![forbid(unsafe_code)]` crate `molten-descriptor` depending only on `molten-artifacts`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, and `preserves` (dev-only `hegeltest`, `molten-local-materialization`, `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); decoupled registry fingerprint payload reads via `search_registry_by_fingerprint_with_chunk_store` (`ArtifactChunkStore` port) with root `src/lib.rs` (`pub mod descriptor` facade + root integration test) delegating `search_registry_by_fingerprint` to `crate::objects::BlocksArtifactChunkStore` so all external callers keep 100% unchanged public signatures; removed `src/descriptor/` completely; added 7 compile-time determinism Clippy lint ratchets (`HashMap`, `HashSet`, `SystemTime::now`, `Instant::now`, `read_dir`) in `crates/molten-descriptor/clippy.toml`, `crates/molten-authority-shell/clippy.toml`, `crates/molten-capabilities-shell/clippy.toml`, `crates/molten-compute-capacity/clippy.toml`, `crates/molten-engine-shell/clippy.toml`, `crates/molten-evidence-cluster-shell/clippy.toml`, and `crates/molten-executable-extent/clippy.toml` (pushing workspace determinism coverage from 39/64 to 46/65 crates) |
+
+Registration: `molten-descriptor` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-descriptor`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

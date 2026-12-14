@@ -4524,6 +4524,7 @@ dependencies = [
  "molten-dag-sync",
  "molten-dataspace-core",
  "molten-dedupe",
+ "molten-descriptor",
  "molten-distributed-multinode-core",
  "molten-engine-shell",
  "molten-evidence-cluster-shell",
@@ -4822,6 +4823,20 @@ dependencies = [
  "redb 4.1.0",
  "tempfile",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-descriptor"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-artifacts",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "tempfile",
 ]
 
 [[package]]
