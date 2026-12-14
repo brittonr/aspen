@@ -36,7 +36,7 @@ Placement then interprets the reduced class through its own requirements. In the
 
 Suggested review cases include future timestamps, exact expiration boundaries, an unknown subject, equal-time class conflicts, later recovery, and equal-time/equal-class observations from different profiles. Keep the membership snapshot unchanged while checking the reduced output. Reviewers should also preserve detector time-basis provenance instead of assuming ticks from unrelated detectors are globally synchronized.
 
-The [provider adapters](../../../src/fabric_membership/adapters.rs) offer deterministic snapshot streams and advancing live snapshots, but those mechanisms do not measure network timing. Source inspection and test reading were performed for this article; no detector experiment or test execution is claimed.
+The [provider adapters](../../../crates/molten-fabric-membership/src/adapters.rs) offer deterministic snapshot streams and advancing live snapshots, but those mechanisms do not measure network timing. Source inspection and test reading were performed for this article; no detector experiment or test execution is claimed.
 
 ## Limits and non-claims
 
@@ -48,4 +48,4 @@ Deterministic reduction is not a failure-detector completeness or accuracy theor
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
 - [View, detector, reduction, and placement implementation](../../../crates/molten-core/src/fabric_membership/)
 - [Failure-observation regression cases](../../../crates/molten-core/src/fabric_membership/tests/intake.rs)
-- [Snapshot provider implementations](../../../src/fabric_membership/adapters.rs)
+- [Snapshot provider implementations](../../../crates/molten-fabric-membership/src/adapters.rs)

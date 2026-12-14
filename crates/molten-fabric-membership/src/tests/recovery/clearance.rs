@@ -85,13 +85,13 @@ fn assert_post_effect_reconcile_and_quarantine_succession(
     let denied = persistence
         .abort_pre_effect_intent("assignment-a", &intent_ref, &mut uncertain_effect)
         .expect_err("possible effect is never pre-effect");
-    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     let denied = persistence
         .reconcile_pending_intent("assignment-a", &intent_ref, PendingIntentReconciliation::ConfirmObservedEffect {
             lifecycle: &mut uncertain_effect,
         })
         .expect_err("unknown outcome cannot be confirmed");
-    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
 
     assert_rejected_quarantine_reconciliations(persistence, &intent_ref);
 
@@ -117,14 +117,12 @@ fn assert_post_effect_reconcile_and_quarantine_succession(
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn post_effect_uncertainty_reconciles_to_quarantine_and_a_fenced_successor() {
-    assert_post_effect_reconcile_and_quarantine_succession(
-        &mut crate::fabric_membership::persistence::InMemory::default(),
-    );
+    assert_post_effect_reconcile_and_quarantine_succession(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-post-effect-reconcile");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("durable owner");
     let successor = assert_post_effect_reconcile_and_quarantine_succession(&mut persistence);
     drop(persistence);
-    let reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen");
+    let reopened = crate::persistence::Redb::open(&root).expect("reopen");
     assert!(reopened.current("assignment-a").is_err());
     assert_eq!(reopened.current("assignment-b").expect("durable successor"), Some(successor));
 }
@@ -154,11 +152,9 @@ fn assert_committed_quarantine_records_its_effect(persistence: &mut dyn Assignme
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn committed_quarantine_records_its_role_effect_as_reconciliation() {
-    assert_committed_quarantine_records_its_effect(&mut crate::fabric_membership::persistence::InMemory::default());
+    assert_committed_quarantine_records_its_effect(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-committed-quarantine");
-    assert_committed_quarantine_records_its_effect(
-        &mut crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner"),
-    );
+    assert_committed_quarantine_records_its_effect(&mut crate::persistence::Redb::open(&root).expect("durable owner"));
 }
 
 fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) {
@@ -191,7 +187,7 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
                 lifecycle: &mut port,
             })
             .expect_err("not confirmed");
-        assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
+        assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     }
     assert_eq!(persistence.inspect_pending("assignment-a").expect("still pending"), Some(pending));
 
@@ -218,11 +214,9 @@ fn assert_observed_effect_confirms(persistence: &mut dyn AssignmentPersistence) 
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn observed_effect_reconciles_by_committing_the_exact_pending_transition() {
-    assert_observed_effect_confirms(&mut crate::fabric_membership::persistence::InMemory::default());
+    assert_observed_effect_confirms(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-confirmed-reconcile");
-    assert_observed_effect_confirms(
-        &mut crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner"),
-    );
+    assert_observed_effect_confirms(&mut crate::persistence::Redb::open(&root).expect("durable owner"));
 }
 
 fn assert_rejected_quarantine_reconciliations(persistence: &mut dyn AssignmentPersistence, intent_ref: &str) {

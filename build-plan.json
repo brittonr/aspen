@@ -29,6 +29,7 @@
     "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0",
     "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
+    "path+file:///workspace/crates/molten-fabric-membership#0.1.0",
     "path+file:///workspace/crates/molten-fabric-time#0.1.0",
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
@@ -88,6 +89,7 @@
     "molten-executable-extent": "path+file:///workspace/crates/molten-executable-extent#0.1.0",
     "molten-fabric-crypto-identity": "path+file:///workspace/crates/molten-fabric-crypto-identity#0.1.0",
     "molten-fabric-execution": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
+    "molten-fabric-membership": "path+file:///workspace/crates/molten-fabric-membership#0.1.0",
     "molten-fabric-time": "path+file:///workspace/crates/molten-fabric-time#0.1.0",
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
@@ -124,8 +126,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "2c6c98d78d42317834ed307e1df0744acb0c9e8aa556f80f9d9902577168f7ab",
-  "inputsHash": "7d215f98dbc5529fd083db6d10de25f45090c71dfe7e8b29127183597d85fc25",
+  "cargoLockHash": "22abab5818ae04b3eb611096a9ad34d75ab4d0bc4377c1e544701049c335ae74",
+  "inputsHash": "2819b30e229fc54034367173ced6b7e6b5144d2b4ff08b365343172b4bbccec7",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2392,6 +2394,10 @@
           "externCrateName": "molten_fabric_execution"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-fabric-membership#0.1.0",
+          "externCrateName": "molten_fabric_membership"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-fabric-time#0.1.0",
           "externCrateName": "molten_fabric_time"
         },
@@ -3865,6 +3871,65 @@
       "crateBin": [],
       "links": null,
       "description": "Canonical bounded-execution fabric port, live process adapter, and deterministic simulation shell for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-fabric-membership#0.1.0": {
+      "crateName": "molten-fabric-membership",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-fabric-membership"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
+          "externCrateName": "molten_local_materialization"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Canonical membership and placement evidence, ports, adapters, and durable assignment persistence for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-fabric-time#0.1.0": {

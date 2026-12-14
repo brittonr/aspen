@@ -90,7 +90,25 @@ pub mod fabric_consistency;
 pub use molten_fabric_crypto_identity as fabric_crypto_identity;
 pub mod fabric_durability;
 pub use molten_fabric_execution as fabric_execution;
-pub mod fabric_membership;
+pub mod fabric_membership {
+    pub use molten_fabric_membership::*;
+
+    impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_membership::MembershipHostDescriptor
+        for crate::system_extension::Dispatcher<E>
+    {
+        fn service_id(&self) -> &str {
+            &self.manifest().manifest().service_id
+        }
+
+        fn generation(&self) -> u64 {
+            self.state().generation.get()
+        }
+
+        fn bound_port_profile(&self, key: &crate::fabric::FabricPortKey) -> Option<String> {
+            self.manifest().binding_for(key).map(|binding| binding.binding.implementation_profile.clone())
+        }
+    }
+}
 pub mod fabric_observability;
 pub mod fabric_simulation;
 pub mod fabric_time {

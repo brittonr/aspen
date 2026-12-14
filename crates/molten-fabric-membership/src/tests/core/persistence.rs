@@ -25,8 +25,8 @@ pub(in super::super) fn initialize_acknowledged(persistence: &mut dyn Assignment
     current
 }
 
-pub(in super::super) fn initialized_memory() -> crate::fabric_membership::persistence::InMemory {
-    let mut persistence = crate::fabric_membership::persistence::InMemory::default();
+pub(in super::super) fn initialized_memory() -> crate::persistence::InMemory {
+    let mut persistence = crate::persistence::InMemory::default();
     assert_eq!(initialize_acknowledged(&mut persistence), acknowledged_assignment());
     persistence.intents.clear();
     persistence.commits.clear();
@@ -35,14 +35,13 @@ pub(in super::super) fn initialized_memory() -> crate::fabric_membership::persis
 
 pub(in super::super) fn assignment_store_root(
     label: &str,
-) -> (crate::test_support::Workspace, crate::local_store::DurableStoreRoot) {
-    let workspace = crate::test_support::Workspace::new(label).expect("owned test workspace");
-    let state = workspace.state().expect("state capability");
-    let root = crate::node_state::DirectoryRoot::from_dir(state.dir().try_clone().expect("clone capability"));
+) -> (crate::test_support::ProcessWorkspace, molten_local_materialization::local_store::DurableStoreRoot) {
+    let workspace = crate::test_support::process_workspace(label).expect("owned test workspace");
+    let root = molten_node_host::node_state::DirectoryRoot::open(&workspace).expect("node state root");
     root.create_layout().expect("node layout");
-    let store = crate::local_store::DurableStoreRoot::from_ledger(
+    let store = molten_local_materialization::local_store::DurableStoreRoot::from_ledger(
         &root.ledger_store().expect("ledger capability"),
-        &crate::local_store::Locator::parse("assignment-owner").expect("relative namespace"),
+        &molten_local_materialization::local_store::Locator::parse("assignment-owner").expect("relative namespace"),
     )
     .expect("durable assignment capability");
     (workspace, store)
@@ -52,7 +51,7 @@ pub(in super::super) fn assignment_store_root(
 #[test]
 fn durable_assignment_reopens_exact_committed_state_and_rejects_stale_nonoverwrite() {
     let (_workspace, root) = assignment_store_root("assignment-reopen-current");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("open owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("open owner");
     assert!(persistence.current("assignment-a").expect("missing read").is_none());
     let acknowledged = initialize_acknowledged(&mut persistence);
     let mut lifecycle = RecordingLifecycle::default();
@@ -73,7 +72,7 @@ fn durable_assignment_reopens_exact_committed_state_and_rejects_stale_nonoverwri
     assert!(observed.assignment_ref.starts_with("blake3:"));
     drop(persistence);
 
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen owner");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen owner");
     assert_eq!(reopened.current("assignment-a").expect("reopened read"), Some(observed.clone()));
     assert!(reopened.initialize(&proposal()).is_err(), "initialization cannot reset active state");
     let stale_transition = apply_assignment_command(&acknowledged, &activate).expect("pure stale transition");
@@ -98,7 +97,7 @@ fn durable_assignment_reopens_exact_committed_state_and_rejects_stale_nonoverwri
 #[test]
 fn durable_assignment_retains_uncertain_intent_and_never_replays_role_effect_on_reopen() {
     let (_workspace, root) = assignment_store_root("assignment-reopen-pending");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("open owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("open owner");
     let acknowledged = initialize_acknowledged(&mut persistence);
     let activate = command(&acknowledged, AssignmentCommandKind::Activate, "activate-uncertain");
     let mut uncertain_effect = RecordingLifecycle {
@@ -122,7 +121,7 @@ fn durable_assignment_retains_uncertain_intent_and_never_replays_role_effect_on_
     assert!(persistence.current("assignment-a").is_err(), "pending is not committed currentness");
     drop(persistence);
 
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen pending owner");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen pending owner");
     assert!(reopened.current("assignment-a").is_err());
     assert!(reopened.initialize(&proposal()).is_err());
     let mut retry_effect = RecordingLifecycle::default();
@@ -173,11 +172,9 @@ fn assert_strict_intent_protocol(persistence: &mut dyn AssignmentPersistence) {
 // r[verify molten.fabric_membership.fencing]
 #[test]
 fn durable_and_memory_owners_share_exact_intent_and_commit_contract() {
-    assert_strict_intent_protocol(&mut crate::fabric_membership::persistence::InMemory::default());
+    assert_strict_intent_protocol(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-exact-intent");
-    assert_strict_intent_protocol(
-        &mut crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner"),
-    );
+    assert_strict_intent_protocol(&mut crate::persistence::Redb::open(&root).expect("durable owner"));
 }
 
 pub(in super::super) fn successor_proposal(predecessor: &CurrentAssignment) -> AssignmentProposal {
@@ -259,12 +256,12 @@ fn assert_role_slot_fencing(persistence: &mut dyn AssignmentPersistence) -> Curr
 // r[verify molten.fabric_membership.drain_replace]
 #[test]
 fn role_slot_high_water_survives_reopen_and_supersedes_old_assignment_ids() {
-    assert_role_slot_fencing(&mut crate::fabric_membership::persistence::InMemory::default());
+    assert_role_slot_fencing(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-role-high-water");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("durable owner");
     let successor = assert_role_slot_fencing(&mut persistence);
     drop(persistence);
-    let reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen role index");
+    let reopened = crate::persistence::Redb::open(&root).expect("reopen role index");
     assert!(reopened.current("assignment-a").is_err());
     assert_eq!(reopened.current("assignment-b").expect("durable role slot"), Some(successor));
 }

@@ -2,7 +2,7 @@ use super::super::*;
 
 #[test]
 fn canonical_current_identity_binds_optional_refs_history_epoch_and_token() {
-    let mut first = crate::fabric_membership::persistence::InMemory::default();
+    let mut first = crate::persistence::InMemory::default();
     let baseline = first.initialize(&proposal()).expect("baseline");
     for next in [
         AssignmentProposal {
@@ -22,11 +22,11 @@ fn canonical_current_identity_binds_optional_refs_history_epoch_and_token() {
             ..proposal()
         },
     ] {
-        let mut owner = crate::fabric_membership::persistence::InMemory::default();
+        let mut owner = crate::persistence::InMemory::default();
         assert_ne!(owner.initialize(&next).expect("changed proposal").assignment_ref, baseline.assignment_ref);
     }
     let reserve = |label: &str| {
-        let mut owner = crate::fabric_membership::persistence::InMemory::default();
+        let mut owner = crate::persistence::InMemory::default();
         let initial = owner.initialize(&proposal()).expect("initial").assignment;
         let transition = apply_assignment_command(&initial, &command(&initial, AssignmentCommandKind::Reserve, label))
             .expect("reserve");
@@ -37,7 +37,7 @@ fn canonical_current_identity_binds_optional_refs_history_epoch_and_token() {
     assert_ne!(reserve("history-a").assignment_ref, reserve("history-b").assignment_ref);
     let memory = initialized_memory().current("assignment-a").expect("memory current");
     let (_workspace, root) = assignment_store_root("assignment-canonical-parity");
-    let mut durable = crate::fabric_membership::persistence::Redb::open(&root).expect("durable");
+    let mut durable = crate::persistence::Redb::open(&root).expect("durable");
     initialize_acknowledged(&mut durable);
     assert_eq!(durable.current("assignment-a").expect("durable current"), memory);
 }
@@ -45,9 +45,9 @@ fn canonical_current_identity_binds_optional_refs_history_epoch_and_token() {
 #[test]
 fn existing_empty_assignment_database_is_not_fresh_history() {
     let (_workspace, root) = assignment_store_root("assignment-empty-existing");
-    let path = crate::local_store::Locator::parse("assignments.redb").expect("database locator");
+    let path = molten_local_materialization::local_store::Locator::parse("assignments.redb").expect("database locator");
     drop(root.root().create_database_file(&path).expect("empty interrupted database"));
-    assert!(crate::fabric_membership::persistence::Redb::open(&root).is_err());
+    assert!(crate::persistence::Redb::open(&root).is_err());
     assert_eq!(
         root.root()
             .open_database_file(&path)

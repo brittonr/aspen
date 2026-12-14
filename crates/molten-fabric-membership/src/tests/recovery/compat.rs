@@ -1,8 +1,8 @@
 use super::super::*;
 
 /// Rewrites a durable store into the format written before reconciliation records existed.
-fn drop_reconciliation_table(root: &crate::local_store::DurableStoreRoot) {
-    let path = crate::local_store::Locator::parse("assignments.redb").expect("database locator");
+fn drop_reconciliation_table(root: &molten_local_materialization::local_store::DurableStoreRoot) {
+    let path = molten_local_materialization::local_store::Locator::parse("assignments.redb").expect("database locator");
     let file = root.root().open_database_file(&path).expect("existing database");
     let database = redb::Database::builder().create_file(file).expect("raw database");
     let write = database.begin_write().expect("write");
@@ -16,7 +16,7 @@ fn drop_reconciliation_table(root: &crate::local_store::DurableStoreRoot) {
 #[test]
 fn legacy_quarantined_record_migrates_only_with_exact_authorization() {
     let (_workspace, root) = assignment_store_root("assignment-legacy-quarantine");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("durable owner");
     let acknowledged = initialize_acknowledged(&mut persistence);
     let mut lifecycle = RecordingLifecycle::default();
     let quarantine = command(&acknowledged, AssignmentCommandKind::Quarantine, "legacy-quarantine");
@@ -33,7 +33,7 @@ fn legacy_quarantined_record_migrates_only_with_exact_authorization() {
     drop_reconciliation_table(&root);
 
     // The old-format store reopens; its quarantined record has no reconciliation and no intent.
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen legacy store");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen legacy store");
     let quarantined = reopened.current("assignment-a").expect("current").expect("quarantined owner");
     assert_eq!(quarantined.assignment.state, AssignmentState::Quarantined);
     assert_eq!(reopened.inspect_pending("assignment-a").expect("inspect"), None);
@@ -78,7 +78,7 @@ fn legacy_quarantined_record_migrates_only_with_exact_authorization() {
     );
     drop(reopened);
 
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen migrated store");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen migrated store");
     assert_eq!(reopened.quarantine_reconciliation("assignment-a").expect("read"), Some(migrated.clone()));
     let clearance = QuarantineClearance {
         quarantined_assignment_ref: quarantined.assignment_ref.clone(),
@@ -91,7 +91,7 @@ fn legacy_quarantined_record_migrates_only_with_exact_authorization() {
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn legacy_migration_requires_a_quarantined_record_without_pending_intent() {
-    let mut persistence = crate::fabric_membership::persistence::InMemory::default();
+    let mut persistence = crate::persistence::InMemory::default();
     let acknowledged = initialize_acknowledged(&mut persistence);
     let mut authority = RecordingQuarantineAuthority::default();
     assert!(persistence.reconcile_legacy_quarantine("assignment-a", &mut authority).is_err(), "not quarantined");

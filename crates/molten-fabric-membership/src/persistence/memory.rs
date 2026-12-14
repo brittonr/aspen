@@ -12,18 +12,18 @@ pub struct InMemory {
     pub fail_commit: bool,
 }
 
-impl crate::fabric_membership::AssignmentLog for InMemory {
+impl crate::AssignmentLog for InMemory {
     fn initialize(
         &mut self,
-        proposal: &crate::fabric_membership::AssignmentProposal,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        proposal: &crate::AssignmentProposal,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         self.initialize_slot(proposal, None)
     }
 
     fn current(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::CurrentAssignment>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::CurrentAssignment>> {
         let Some(record) = self.assignments.get(assignment_id) else {
             return Ok(None);
         };
@@ -34,18 +34,19 @@ impl crate::fabric_membership::AssignmentLog for InMemory {
 
     fn record_intent(
         &mut self,
-        current: &crate::fabric_membership::RoleAssignment,
-        transition: &crate::fabric_membership::AssignmentTransition,
-    ) -> crate::fabric::FabricPortResult<String> {
+        current: &crate::RoleAssignment,
+        transition: &crate::AssignmentTransition,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String> {
         if self.fail_intent {
-            return Err(crate::fabric::FabricPortError::storage("injected assignment intent failure"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::storage(
+                "injected assignment intent failure",
+            ));
         }
         let key = role_key(current)?;
         require_role(self.roles.get(&key).map(String::as_str), current)?;
-        let record = self
-            .assignments
-            .get_mut(&current.assignment_id)
-            .ok_or_else(|| crate::fabric::FabricPortError::storage("assignment must be initialized before intent"))?;
+        let record = self.assignments.get_mut(&current.assignment_id).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::storage("assignment must be initialized before intent")
+        })?;
         let (intent_ref, _) = record.prepare(current, transition)?;
         self.intents.push(intent_ref.clone());
         Ok(intent_ref)
@@ -53,19 +54,20 @@ impl crate::fabric_membership::AssignmentLog for InMemory {
 
     fn commit(
         &mut self,
-        transition: &crate::fabric_membership::AssignmentTransition,
+        transition: &crate::AssignmentTransition,
         intent_ref: &str,
         role_effect_ref: Option<&str>,
-    ) -> crate::fabric::FabricPortResult<String> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String> {
         if self.fail_commit {
-            return Err(crate::fabric::FabricPortError::uncertain("injected assignment commit failure"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::uncertain(
+                "injected assignment commit failure",
+            ));
         }
         let key = role_key(&transition.next)?;
         require_role(self.roles.get(&key).map(String::as_str), &transition.next)?;
-        let record = self
-            .assignments
-            .get_mut(&transition.next.assignment_id)
-            .ok_or_else(|| crate::fabric::FabricPortError::uncertain("assignment missing during commit"))?;
+        let record = self.assignments.get_mut(&transition.next.assignment_id).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::uncertain("assignment missing during commit")
+        })?;
         let resolution = record.finish(transition, intent_ref, role_effect_ref)?;
         if let Some((_, bytes)) = resolution.reconciliation {
             self.reconciliations.insert(transition.next.assignment_id.clone(), bytes);
@@ -75,11 +77,11 @@ impl crate::fabric_membership::AssignmentLog for InMemory {
     }
 }
 
-impl crate::fabric_membership::PendingIntentRecovery for InMemory {
+impl crate::PendingIntentRecovery for InMemory {
     fn inspect_pending(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::PendingAssignmentIntent>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::PendingAssignmentIntent>> {
         let Some(record) = self.assignments.get(assignment_id) else {
             return Ok(None);
         };
@@ -92,8 +94,8 @@ impl crate::fabric_membership::PendingIntentRecovery for InMemory {
         &mut self,
         assignment_id: &str,
         intent_ref: &str,
-        lifecycle: &mut dyn crate::fabric_membership::ExtensionRoleLifecyclePort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        lifecycle: &mut dyn crate::ExtensionRoleLifecyclePort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         self.recover(assignment_id, |record| record.abort(intent_ref, lifecycle))
     }
 
@@ -101,33 +103,32 @@ impl crate::fabric_membership::PendingIntentRecovery for InMemory {
         &mut self,
         assignment_id: &str,
         intent_ref: &str,
-        reconciliation: crate::fabric_membership::PendingIntentReconciliation<'_>,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::ReconciledAssignment> {
+        reconciliation: crate::PendingIntentReconciliation<'_>,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::ReconciledAssignment> {
         self.recover(assignment_id, |record| record.reconcile(intent_ref, reconciliation))
     }
 }
 
-impl crate::fabric_membership::QuarantineRecovery for InMemory {
+impl crate::QuarantineRecovery for InMemory {
     fn quarantine_reconciliation(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::QuarantineReconciliation>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::QuarantineReconciliation>> {
         self.quarantine_reconciliation_record(assignment_id)
     }
 
     fn reconcile_legacy_quarantine(
         &mut self,
         assignment_id: &str,
-        authority: &mut dyn crate::fabric_membership::QuarantineAuthorityPort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::QuarantineReconciliation> {
-        let record = self
-            .assignments
-            .get(assignment_id)
-            .ok_or_else(|| crate::fabric::FabricPortError::storage("assignment missing during migration"))?;
+        authority: &mut dyn crate::QuarantineAuthorityPort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::QuarantineReconciliation> {
+        let record = self.assignments.get(assignment_id).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::storage("assignment missing during migration")
+        })?;
         let key = role_key(&record.assignment)?;
         require_role(self.roles.get(&key).map(String::as_str), &record.assignment)?;
         if self.reconciliations.contains_key(assignment_id) {
-            return Err(crate::fabric::FabricPortError::storage(
+            return Err(molten_transport_fabric::fabric::FabricPortError::storage(
                 "quarantine reconciliation already recorded; migration cannot overwrite it",
             ));
         }
@@ -138,10 +139,10 @@ impl crate::fabric_membership::QuarantineRecovery for InMemory {
 
     fn initialize_quarantine_successor(
         &mut self,
-        proposal: &crate::fabric_membership::AssignmentProposal,
-        clearance: &crate::fabric_membership::QuarantineClearance,
-        fencing: &mut dyn crate::fabric_membership::FencingAuthorityPort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        proposal: &crate::AssignmentProposal,
+        clearance: &crate::QuarantineClearance,
+        fencing: &mut dyn crate::FencingAuthorityPort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         let fence = observe_successor_fence(proposal, fencing)?;
         self.initialize_slot(proposal, Some(QuarantineAdmission { clearance, fence }))
     }
@@ -150,11 +151,11 @@ impl crate::fabric_membership::QuarantineRecovery for InMemory {
 impl InMemory {
     fn initialize_slot(
         &mut self,
-        proposal: &crate::fabric_membership::AssignmentProposal,
+        proposal: &crate::AssignmentProposal,
         quarantine: Option<QuarantineAdmission<'_>>,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         if self.assignments.contains_key(&proposal.assignment_id) {
-            return Err(crate::fabric::FabricPortError::storage(
+            return Err(molten_transport_fabric::fabric::FabricPortError::storage(
                 "assignment already exists; initialization cannot overwrite",
             ));
         }
@@ -168,7 +169,9 @@ impl InMemory {
             .map(|id| {
                 self.assignments
                     .get(id)
-                    .ok_or_else(|| crate::fabric::FabricPortError::malformed("role slot predecessor is missing"))?
+                    .ok_or_else(|| {
+                        molten_transport_fabric::fabric::FabricPortError::malformed("role slot predecessor is missing")
+                    })?
                     .current()
             })
             .transpose()?;
@@ -185,7 +188,7 @@ impl InMemory {
     fn quarantine_reconciliation_record(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::QuarantineReconciliation>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::QuarantineReconciliation>> {
         self.reconciliations
             .get(assignment_id)
             .map(|bytes| codec::decode_reconciliation(bytes, assignment_id))
@@ -196,12 +199,13 @@ impl InMemory {
     fn recover<T>(
         &mut self,
         assignment_id: &str,
-        resolve: impl FnOnce(&mut codec::AssignmentRecord) -> crate::fabric::FabricPortResult<codec::Resolution<T>>,
-    ) -> crate::fabric::FabricPortResult<T> {
-        let record = self
-            .assignments
-            .get(assignment_id)
-            .ok_or_else(|| crate::fabric::FabricPortError::storage("assignment missing during recovery"))?;
+        resolve: impl FnOnce(
+            &mut codec::AssignmentRecord,
+        ) -> molten_transport_fabric::fabric::FabricPortResult<codec::Resolution<T>>,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<T> {
+        let record = self.assignments.get(assignment_id).ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::storage("assignment missing during recovery")
+        })?;
         let key = role_key(&record.assignment)?;
         require_role(self.roles.get(&key).map(String::as_str), &record.assignment)?;
         let mut next = record.clone();

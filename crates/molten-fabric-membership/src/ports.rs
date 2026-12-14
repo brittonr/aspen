@@ -9,8 +9,9 @@
     )
 )]
 
+use molten_transport_fabric::fabric::FabricPortResult;
+
 use super::*;
-use crate::fabric::FabricPortResult;
 
 // r[impl molten.modularity.fabric_boundary.ports]
 

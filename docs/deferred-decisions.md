@@ -184,7 +184,7 @@ those questions implicitly.
   `PolicyManagedProvider::replace_snapshot` accepts a newer membership view
   (same provider kind and profile, advancing epoch), which answers the issue's
   open question for membership only, not for locators
-  ([adapters](../src/fabric_membership/adapters.rs)). Peer locators come from a
+  ([adapters](../crates/molten-fabric-membership/src/adapters.rs)). Peer locators come from a
   `CrossProcessEndpointDescriptor` with a locator cohort and a validity window
   ([endpoint](../crates/molten-core/src/fabric_transport/interprocess/addressing/mod.rs)),
   the direct-LAN binding pins an authenticated endpoint id rather than an

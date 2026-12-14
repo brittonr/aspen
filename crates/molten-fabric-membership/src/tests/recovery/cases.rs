@@ -84,18 +84,16 @@ fn assert_port_observed_pre_effect_abort(persistence: &mut dyn AssignmentPersist
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn port_observed_pre_effect_failure_aborts_pending_intent_and_the_role_slot_proceeds() {
-    assert_port_observed_pre_effect_abort(&mut crate::fabric_membership::persistence::InMemory::default());
+    assert_port_observed_pre_effect_abort(&mut crate::persistence::InMemory::default());
     let (_workspace, root) = assignment_store_root("assignment-pre-effect-abort");
-    assert_port_observed_pre_effect_abort(
-        &mut crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner"),
-    );
+    assert_port_observed_pre_effect_abort(&mut crate::persistence::Redb::open(&root).expect("durable owner"));
 }
 
 // r[verify molten.fabric_membership.recoverable_pending_and_quarantined_slots]
 #[test]
 fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
     let (_workspace, root) = assignment_store_root("assignment-crash-no-evidence");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("durable owner");
     let acknowledged = initialize_acknowledged(&mut persistence);
     let mut refusing = RecordingLifecycle {
         refuse_activate: true,
@@ -106,13 +104,13 @@ fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
     drop(persistence);
 
     // After the crash the replacement port holds no record of the refused intent.
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen after crash");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen after crash");
     let pending = reopened.inspect_pending("assignment-a").expect("inspect").expect("pending survives reopen");
     let mut restarted_port = RecordingLifecycle::default();
     let denied = reopened
         .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut restarted_port)
         .expect_err("no intent-bound evidence after reopen");
-    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     assert!(
         reopened
             .reconcile_pending_intent(
@@ -144,7 +142,7 @@ fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
         "authorization binds the committed state"
     );
     drop(reopened);
-    let reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen after reconcile");
+    let reopened = crate::persistence::Redb::open(&root).expect("reopen after reconcile");
     let record = reopened.quarantine_reconciliation("assignment-a").expect("read").expect("persisted reconciliation");
     assert_eq!(record.reconcile_ref, reconciled.reconcile_ref);
     assert_eq!(record.basis, QuarantineReconciliationBasis::ReconciledIntent {
@@ -158,7 +156,7 @@ fn reopened_intent_without_port_evidence_can_only_reconcile_to_quarantine() {
 #[test]
 fn crashed_effectless_intent_aborts_from_its_persisted_kind_after_reopen() {
     let (_workspace, root) = assignment_store_root("assignment-effectless-abort");
-    let mut persistence = crate::fabric_membership::persistence::Redb::open(&root).expect("durable owner");
+    let mut persistence = crate::persistence::Redb::open(&root).expect("durable owner");
     let proposed = persistence.initialize(&proposal()).expect("initialize").assignment;
     let reserve =
         apply_assignment_command(&proposed, &command(&proposed, AssignmentCommandKind::Reserve, "reserve-crash"))
@@ -166,7 +164,7 @@ fn crashed_effectless_intent_aborts_from_its_persisted_kind_after_reopen() {
     let intent_ref = persistence.record_intent(&proposed, &reserve).expect("intent");
     drop(persistence);
 
-    let mut reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen after crash");
+    let mut reopened = crate::persistence::Redb::open(&root).expect("reopen after crash");
     assert!(reopened.current("assignment-a").is_err());
     assert_eq!(reopened.inspect_pending("assignment-a").expect("inspect").expect("pending").intent_ref, intent_ref);
     // A reserve has no role effect, so no port evidence is needed or consulted.
@@ -175,7 +173,7 @@ fn crashed_effectless_intent_aborts_from_its_persisted_kind_after_reopen() {
     assert_eq!(restored.assignment, proposed);
     assert!(port.calls.is_empty());
     drop(reopened);
-    let reopened = crate::fabric_membership::persistence::Redb::open(&root).expect("reopen after abort");
+    let reopened = crate::persistence::Redb::open(&root).expect("reopen after abort");
     assert_eq!(reopened.current("assignment-a").expect("durable abort"), Some(restored));
 }
 
@@ -189,7 +187,7 @@ fn assert_forged_abort_evidence_denied(
     let denied = persistence
         .abort_pre_effect_intent("assignment-a", &pending.intent_ref, &mut RecordingLifecycle::default())
         .expect_err("no port evidence");
-    assert_eq!(denied.class(), crate::failures::FailureClass::UncertainExternalOutcome);
+    assert_eq!(denied.class(), molten_node_host::error::FailureClass::UncertainExternalOutcome);
     // Port evidence must name this exact intent, transition and kind.
     let exact = intent_evidence(pending);
     for forged in [

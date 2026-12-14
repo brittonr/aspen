@@ -26,7 +26,7 @@ The planner receives the complete view, descriptors, current reservations, obser
 
 ## Imperative shell
 
-`src/fabric_membership/` owns effectful integration:
+`crates/molten-fabric-membership/src/` owns effectful integration:
 
 - static and policy-managed live providers and a deterministic snapshot-stream provider implement one provider contract;
 - provider snapshots are independently revalidated and projected to canonical Preserves values;

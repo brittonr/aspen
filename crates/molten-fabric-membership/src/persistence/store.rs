@@ -2,18 +2,18 @@
 
 use super::*;
 
-impl crate::fabric_membership::AssignmentLog for Redb {
+impl crate::AssignmentLog for Redb {
     fn initialize(
         &mut self,
-        proposal: &crate::fabric_membership::AssignmentProposal,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        proposal: &crate::AssignmentProposal,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         self.initialize_slot(proposal, None)
     }
 
     fn current(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::CurrentAssignment>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::CurrentAssignment>> {
         let read = self.database.begin_read().map_err(storage_error)?;
         let table = read.open_table(ASSIGNMENTS).map_err(storage_error)?;
         let Some(bytes) = table.get(assignment_id).map_err(storage_error)? else {
@@ -30,16 +30,18 @@ impl crate::fabric_membership::AssignmentLog for Redb {
 
     fn record_intent(
         &mut self,
-        current: &crate::fabric_membership::RoleAssignment,
-        transition: &crate::fabric_membership::AssignmentTransition,
-    ) -> crate::fabric::FabricPortResult<String> {
+        current: &crate::RoleAssignment,
+        transition: &crate::AssignmentTransition,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String> {
         let write = self.database.begin_write().map_err(storage_error)?;
         let intent_ref;
         {
             let mut table = write.open_table(ASSIGNMENTS).map_err(storage_error)?;
             let mut record = {
                 let bytes = table.get(current.assignment_id.as_str()).map_err(storage_error)?.ok_or_else(|| {
-                    crate::fabric::FabricPortError::storage("assignment must be initialized before intent")
+                    molten_transport_fabric::fabric::FabricPortError::storage(
+                        "assignment must be initialized before intent",
+                    )
                 })?;
                 codec::decode_record(bytes.value())?
             };
@@ -58,19 +60,19 @@ impl crate::fabric_membership::AssignmentLog for Redb {
 
     fn commit(
         &mut self,
-        transition: &crate::fabric_membership::AssignmentTransition,
+        transition: &crate::AssignmentTransition,
         intent_ref: &str,
         role_effect_ref: Option<&str>,
-    ) -> crate::fabric::FabricPortResult<String> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<String> {
         let write = self.database.begin_write().map_err(uncertain_error)?;
         let commit_ref;
         {
             let mut table = write.open_table(ASSIGNMENTS).map_err(uncertain_error)?;
             let mut record = {
-                let bytes = table
-                    .get(transition.next.assignment_id.as_str())
-                    .map_err(uncertain_error)?
-                    .ok_or_else(|| crate::fabric::FabricPortError::uncertain("assignment missing during commit"))?;
+                let bytes =
+                    table.get(transition.next.assignment_id.as_str()).map_err(uncertain_error)?.ok_or_else(|| {
+                        molten_transport_fabric::fabric::FabricPortError::uncertain("assignment missing during commit")
+                    })?;
                 codec::decode_record(bytes.value())?
             };
             require_key(&record, &transition.next.assignment_id)?;
@@ -95,11 +97,11 @@ impl crate::fabric_membership::AssignmentLog for Redb {
     }
 }
 
-impl crate::fabric_membership::PendingIntentRecovery for Redb {
+impl crate::PendingIntentRecovery for Redb {
     fn inspect_pending(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::PendingAssignmentIntent>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::PendingAssignmentIntent>> {
         let read = self.database.begin_read().map_err(storage_error)?;
         let table = read.open_table(ASSIGNMENTS).map_err(storage_error)?;
         let Some(bytes) = table.get(assignment_id).map_err(storage_error)? else {
@@ -118,8 +120,8 @@ impl crate::fabric_membership::PendingIntentRecovery for Redb {
         &mut self,
         assignment_id: &str,
         intent_ref: &str,
-        lifecycle: &mut dyn crate::fabric_membership::ExtensionRoleLifecyclePort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        lifecycle: &mut dyn crate::ExtensionRoleLifecyclePort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         self.recover(assignment_id, |record| record.abort(intent_ref, lifecycle))
     }
 
@@ -127,17 +129,17 @@ impl crate::fabric_membership::PendingIntentRecovery for Redb {
         &mut self,
         assignment_id: &str,
         intent_ref: &str,
-        reconciliation: crate::fabric_membership::PendingIntentReconciliation<'_>,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::ReconciledAssignment> {
+        reconciliation: crate::PendingIntentReconciliation<'_>,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::ReconciledAssignment> {
         self.recover(assignment_id, |record| record.reconcile(intent_ref, reconciliation))
     }
 }
 
-impl crate::fabric_membership::QuarantineRecovery for Redb {
+impl crate::QuarantineRecovery for Redb {
     fn quarantine_reconciliation(
         &self,
         assignment_id: &str,
-    ) -> crate::fabric::FabricPortResult<Option<crate::fabric_membership::QuarantineReconciliation>> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<Option<crate::QuarantineReconciliation>> {
         let read = self.database.begin_read().map_err(storage_error)?;
         let reconciliations = match read.open_table(RECONCILIATIONS) {
             Ok(table) => table,
@@ -153,17 +155,16 @@ impl crate::fabric_membership::QuarantineRecovery for Redb {
     fn reconcile_legacy_quarantine(
         &mut self,
         assignment_id: &str,
-        authority: &mut dyn crate::fabric_membership::QuarantineAuthorityPort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::QuarantineReconciliation> {
+        authority: &mut dyn crate::QuarantineAuthorityPort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::QuarantineReconciliation> {
         let write = self.database.begin_write().map_err(storage_error)?;
         let reconciliation;
         {
             let table = write.open_table(ASSIGNMENTS).map_err(storage_error)?;
             let record = {
-                let bytes = table
-                    .get(assignment_id)
-                    .map_err(storage_error)?
-                    .ok_or_else(|| crate::fabric::FabricPortError::storage("assignment missing during migration"))?;
+                let bytes = table.get(assignment_id).map_err(storage_error)?.ok_or_else(|| {
+                    molten_transport_fabric::fabric::FabricPortError::storage("assignment missing during migration")
+                })?;
                 codec::decode_record(bytes.value())?
             };
             require_key(&record, assignment_id)?;
@@ -173,7 +174,7 @@ impl crate::fabric_membership::QuarantineRecovery for Redb {
             require_role(owner.as_ref().map(|owner| owner.value()), &record.assignment)?;
             let mut reconciliations = write.open_table(RECONCILIATIONS).map_err(storage_error)?;
             if reconciliations.get(assignment_id).map_err(storage_error)?.is_some() {
-                return Err(crate::fabric::FabricPortError::storage(
+                return Err(molten_transport_fabric::fabric::FabricPortError::storage(
                     "quarantine reconciliation already recorded; migration cannot overwrite it",
                 ));
             }
@@ -187,10 +188,10 @@ impl crate::fabric_membership::QuarantineRecovery for Redb {
 
     fn initialize_quarantine_successor(
         &mut self,
-        proposal: &crate::fabric_membership::AssignmentProposal,
-        clearance: &crate::fabric_membership::QuarantineClearance,
-        fencing: &mut dyn crate::fabric_membership::FencingAuthorityPort,
-    ) -> crate::fabric::FabricPortResult<crate::fabric_membership::CurrentAssignment> {
+        proposal: &crate::AssignmentProposal,
+        clearance: &crate::QuarantineClearance,
+        fencing: &mut dyn crate::FencingAuthorityPort,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<crate::CurrentAssignment> {
         let fence = observe_successor_fence(proposal, fencing)?;
         self.initialize_slot(proposal, Some(QuarantineAdmission { clearance, fence }))
     }

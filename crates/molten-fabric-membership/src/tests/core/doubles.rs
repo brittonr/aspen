@@ -108,10 +108,13 @@ impl ExtensionRoleLifecyclePort for RecordingLifecycle {
 pub(in super::super) struct ObservedFence(pub(in super::super) Option<FenceObservation>);
 
 impl FencingAuthorityPort for ObservedFence {
-    fn observe_fence(&mut self, _successor: &RoleAssignment) -> crate::fabric::FabricPortResult<FenceObservation> {
-        self.0
-            .clone()
-            .ok_or_else(|| crate::fabric::FabricPortError::capability("fencing authority unavailable"))
+    fn observe_fence(
+        &mut self,
+        _successor: &RoleAssignment,
+    ) -> molten_transport_fabric::fabric::FabricPortResult<FenceObservation> {
+        self.0.clone().ok_or_else(|| {
+            molten_transport_fabric::fabric::FabricPortError::capability("fencing authority unavailable")
+        })
     }
 }
 
@@ -141,10 +144,12 @@ impl QuarantineAuthorityPort for RecordingQuarantineAuthority {
     fn authorize_quarantine(
         &mut self,
         request: &QuarantineAuthorizationRequest,
-    ) -> crate::fabric::FabricPortResult<QuarantineAuthorization> {
+    ) -> molten_transport_fabric::fabric::FabricPortResult<QuarantineAuthorization> {
         self.requests.push(request.clone());
         if self.deny {
-            return Err(crate::fabric::FabricPortError::capability("quarantine recovery not authorized"));
+            return Err(molten_transport_fabric::fabric::FabricPortError::capability(
+                "quarantine recovery not authorized",
+            ));
         }
         let mut answered = request.clone();
         if self.answer_other_request {

@@ -37,6 +37,7 @@ default_scope = [
   "-p", "molten-runtime-policy-shell",
   "-p", "molten-compute-capacity",
   "-p", "molten-fabric-crypto-identity",
+  "-p", "molten-fabric-membership",
   "-p", "molten-fabric-time",
   "-p", "molten-world-head",
   "-p", "molten-world-promotion",
@@ -233,6 +234,7 @@ molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
+molten-fabric-membership = { path = "crates/molten-fabric-membership" }
 molten-fabric-time = { path = "crates/molten-fabric-time" }
 molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
@@ -360,6 +362,7 @@ molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
 molten-fabric-crypto-identity = { overflow-checks = true }
 molten-fabric-execution = { overflow-checks = true }
+molten-fabric-membership = { overflow-checks = true }
 molten-fabric-time = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }

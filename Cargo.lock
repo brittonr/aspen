@@ -4528,6 +4528,7 @@ dependencies = [
  "molten-executable-extent",
  "molten-fabric-crypto-identity",
  "molten-fabric-execution",
+ "molten-fabric-membership",
  "molten-fabric-time",
  "molten-fastpath-core",
  "molten-job-dag-core",
@@ -4870,6 +4871,20 @@ dependencies = [
  "molten-transport-fabric",
  "preserves",
  "rustix",
+ "tempfile",
+]
+
+[[package]]
+name = "molten-fabric-membership"
+version = "0.1.0"
+dependencies = [
+ "molten-core",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "redb 4.1.0",
  "tempfile",
 ]
 

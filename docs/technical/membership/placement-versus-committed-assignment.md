@@ -18,7 +18,7 @@ An `AssignmentProposal` separately binds extension, service, role, node, service
 
 The normal transition chain is `Proposed → Reserved → Assigned → Acknowledged → Active`. Acknowledgement and activation are distinct so that possession of assignment information is not mistaken for completed role activation. Other commands model drain, replacement, release, failure, and quarantine. A delayed acknowledgement cannot move a released assignment back to life because that state/command pair is absent from the transition table.
 
-The shell's [`execute_assignment_command`](../../../src/fabric_membership/shell.rs) first validates the current assignment against an authority snapshot, then applies the pure command. A clean denial at this stage precedes persistence and role effects. If admitted, it records an intent, invokes the relevant lifecycle effect, commits persistence, and constructs canonical transition evidence. Reserve, assign, and acknowledge have no lifecycle-port call in the inspected dispatcher; activation, drain, replacement, release, failure, and quarantine do.
+The shell's [`execute_assignment_command`](../../../crates/molten-fabric-membership/src/shell.rs) first validates the current assignment against an authority snapshot, then applies the pure command. A clean denial at this stage precedes persistence and role effects. If admitted, it records an intent, invokes the relevant lifecycle effect, commits persistence, and constructs canonical transition evidence. Reserve, assign, and acknowledge have no lifecycle-port call in the inspected dispatcher; activation, drain, replacement, release, failure, and quarantine do.
 
 ## Illustrative failure after activation
 
@@ -32,7 +32,7 @@ The same care applies to malformed evidence after an effect. The shell treats a 
 
 ## What a commit proves here
 
-`Committed` is an outcome of the shell protocol with its chosen ports. The [`persistence::InMemory`](../../../src/fabric_membership/persistence.rs) remains a conformance adapter. The concrete [`persistence::Redb`](../../../src/fabric_membership/persistence.rs) uses the existing capability-rooted local-store owner for canonical assignments, pending intents and the current role-slot index. It refuses current reads while an intent is unresolved, rejects stale whole-state CAS, and retains the exact pending intent across reopening without blind role-effect replay. A released exact predecessor and increasing epoch/token are required for role-slot succession. These are node-local persistence/fencing rules, not quorum or global exclusion claims.
+`Committed` is an outcome of the shell protocol with its chosen ports. The [`persistence::InMemory`](../../../crates/molten-fabric-membership/src/persistence.rs) remains a conformance adapter. The concrete [`persistence::Redb`](../../../crates/molten-fabric-membership/src/persistence.rs) uses the existing capability-rooted local-store owner for canonical assignments, pending intents and the current role-slot index. It refuses current reads while an intent is unresolved, rejects stale whole-state CAS, and retains the exact pending intent across reopening without blind role-effect replay. A released exact predecessor and increasing epoch/token are required for role-slot succession. These are node-local persistence/fencing rules, not quorum or global exclusion claims.
 
 A canonical transition binds evidence about the assignment process. It is neither a substitute for external fencing nor proof of extension service correctness. Signing such evidence would not supply those missing claims either; the [identity documentation](../../fabric-cryptographic-identity.md) keeps verification separate from authority admission.
 
@@ -52,7 +52,7 @@ The planner is not a reservation transaction. The assignment shell is not an exa
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
 - [Placement implementation](../../../crates/molten-core/src/fabric_membership/allocator/mod.rs)
 - [Assignment state machine](../../../crates/molten-core/src/fabric_membership/tenure/lifecycle.rs)
-- [Intent/effect/commit shell](../../../src/fabric_membership/shell.rs)
-- [In-memory persistence mechanism](../../../src/fabric_membership/persistence.rs)
-- [Capability-rooted durable assignment mechanism](../../../src/fabric_membership/persistence.rs)
-- [Assignment uncertainty regression cases](../../../src/fabric_membership/tests/core/smoke.rs)
+- [Intent/effect/commit shell](../../../crates/molten-fabric-membership/src/shell.rs)
+- [In-memory persistence mechanism](../../../crates/molten-fabric-membership/src/persistence.rs)
+- [Capability-rooted durable assignment mechanism](../../../crates/molten-fabric-membership/src/persistence.rs)
+- [Assignment uncertainty regression cases](../../../crates/molten-fabric-membership/src/tests/core/smoke.rs)

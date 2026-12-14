@@ -787,6 +787,7 @@
           "molten-executable-extent"
           "molten-fabric-crypto-identity"
           "molten-fabric-execution"
+          "molten-fabric-membership"
           "molten-fabric-time"
           "molten-fastpath-core"
           "molten-job-dag-core"
@@ -1040,6 +1041,7 @@
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
         moltenEngineShellPkg = ws.workspaceMembers."molten-engine-shell".build;
         moltenPhasesShellPkg = ws.workspaceMembers."molten-phases-shell".build;
+        moltenFabricMembershipPkg = ws.workspaceMembers."molten-fabric-membership".build;
         moltenFabricTimePkg = ws.workspaceMembers."molten-fabric-time".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
@@ -1381,6 +1383,7 @@
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
           molten-engine-shell = moltenEngineShellPkg;
           molten-phases-shell = moltenPhasesShellPkg;
+          molten-fabric-membership = moltenFabricMembershipPkg;
           molten-fabric-time = moltenFabricTimePkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;

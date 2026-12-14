@@ -71,19 +71,19 @@ pub struct StatusReadback {
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_membership.membership_views]
 // r[impl molten.fabric_membership.evidence]
-pub fn profile(profile: &MembershipSourceProfile) -> crate::failures::Result<Profile> {
+pub fn profile(profile: &MembershipSourceProfile) -> molten_node_host::error::Result<Profile> {
     let issues = validate_source_profile(profile);
     if !issues.is_empty() {
         return Err(validation_error("membership source profile", &issues));
     }
-    let value = crate::codec::record(MEMBERSHIP_PROFILE_RECORD, vec![
-        crate::codec::string(MEMBERSHIP_SOURCE_PROFILE_SCHEMA),
-        field("profile-id", crate::codec::string(&profile.profile_id)),
-        field("declared-profile-ref", crate::codec::string(&profile.profile_ref)),
-        field("provider-kind", crate::codec::string(profile.provider_kind.as_str())),
-        field("authority-strength", crate::codec::string(profile.authority_strength.as_str())),
-        field("authority-scope", crate::codec::string(&profile.authority_scope)),
-        field("max-view-age-ticks", crate::codec::u64_value(profile.max_view_age_ticks)),
+    let value = molten_preserves_shell::record(MEMBERSHIP_PROFILE_RECORD, vec![
+        molten_preserves_shell::string(MEMBERSHIP_SOURCE_PROFILE_SCHEMA),
+        field("profile-id", molten_preserves_shell::string(&profile.profile_id)),
+        field("declared-profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
+        field("provider-kind", molten_preserves_shell::string(profile.provider_kind.as_str())),
+        field("authority-strength", molten_preserves_shell::string(profile.authority_strength.as_str())),
+        field("authority-scope", molten_preserves_shell::string(&profile.authority_scope)),
+        field("max-view-age-ticks", molten_preserves_shell::u64_value(profile.max_view_age_ticks)),
         field("non-claims", strings_value(profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "source-scope-explicit",
@@ -93,7 +93,7 @@ pub fn profile(profile: &MembershipSourceProfile) -> crate::failures::Result<Pro
             "placement-not-assignment",
         ]),
     ]);
-    let admission_ref = crate::codec::canonical_hash(&value)?;
+    let admission_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(Profile {
         profile: profile.clone(),
         admission_ref,
@@ -111,7 +111,7 @@ pub fn canonical_membership_view(
     descriptors: &[NodeDescriptor],
     now_ticks: u64,
     required_compatibility_ref: &str,
-) -> crate::failures::Result<View> {
+) -> molten_node_host::error::Result<View> {
     let admitted = validate_membership_view(&profile.profile, view, descriptors, now_ticks, required_compatibility_ref)
         .map_err(|issues| validation_error("membership view", &issues))?;
     let members = admitted
@@ -120,24 +120,24 @@ pub fn canonical_membership_view(
         .iter()
         .map(|member| {
             let descriptor = &admitted.descriptors[&member.node_id];
-            crate::codec::record("fabric-membership-member-v1", vec![
-                field("node-id", crate::codec::string(&member.node_id)),
-                field("descriptor-ref", crate::codec::string(&member.descriptor_ref)),
-                field("eligibility-ref", crate::codec::string(&member.eligibility_ref)),
-                field("compatibility-ref", crate::codec::string(&descriptor.compatibility_ref)),
+            molten_preserves_shell::record("fabric-membership-member-v1", vec![
+                field("node-id", molten_preserves_shell::string(&member.node_id)),
+                field("descriptor-ref", molten_preserves_shell::string(&member.descriptor_ref)),
+                field("eligibility-ref", molten_preserves_shell::string(&member.eligibility_ref)),
+                field("compatibility-ref", molten_preserves_shell::string(&descriptor.compatibility_ref)),
                 field("capacity", resource_value(descriptor.capacity)),
                 field(
                     "labels",
-                    crate::codec::sequence(
+                    molten_preserves_shell::sequence(
                         descriptor
                             .labels
                             .iter()
                             .map(|label| {
-                                crate::codec::record("fabric-membership-label-v1", vec![
-                                    crate::codec::string(&label.key),
-                                    crate::codec::string(&label.value),
-                                    crate::codec::string(label.authority.as_str()),
-                                    crate::codec::string(&label.evidence_ref),
+                                molten_preserves_shell::record("fabric-membership-label-v1", vec![
+                                    molten_preserves_shell::string(&label.key),
+                                    molten_preserves_shell::string(&label.value),
+                                    molten_preserves_shell::string(label.authority.as_str()),
+                                    molten_preserves_shell::string(&label.evidence_ref),
                                 ])
                             })
                             .collect(),
@@ -147,18 +147,18 @@ pub fn canonical_membership_view(
             ])
         })
         .collect();
-    let value = crate::codec::record(MEMBERSHIP_VIEW_RECORD, vec![
-        crate::codec::string(MEMBERSHIP_VIEW_SCHEMA),
-        field("profile-admission-ref", crate::codec::string(&profile.admission_ref)),
-        field("source-profile-ref", crate::codec::string(&admitted.profile.profile_ref)),
-        field("view-id", crate::codec::string(&admitted.view.view_id)),
-        field("epoch", crate::codec::u64_value(admitted.view.epoch)),
-        field("source-evidence-ref", crate::codec::string(&admitted.view.source_evidence_ref)),
-        field("authority-ref", crate::codec::string(&admitted.view.authority_ref)),
-        field("eligibility-policy-ref", crate::codec::string(&admitted.view.eligibility_policy_ref)),
-        field("observed-at-ticks", crate::codec::u64_value(admitted.view.observed_at_ticks)),
-        field("valid-until-ticks", crate::codec::u64_value(admitted.view.valid_until_ticks)),
-        field("members", crate::codec::sequence(members)),
+    let value = molten_preserves_shell::record(MEMBERSHIP_VIEW_RECORD, vec![
+        molten_preserves_shell::string(MEMBERSHIP_VIEW_SCHEMA),
+        field("profile-admission-ref", molten_preserves_shell::string(&profile.admission_ref)),
+        field("source-profile-ref", molten_preserves_shell::string(&admitted.profile.profile_ref)),
+        field("view-id", molten_preserves_shell::string(&admitted.view.view_id)),
+        field("epoch", molten_preserves_shell::u64_value(admitted.view.epoch)),
+        field("source-evidence-ref", molten_preserves_shell::string(&admitted.view.source_evidence_ref)),
+        field("authority-ref", molten_preserves_shell::string(&admitted.view.authority_ref)),
+        field("eligibility-policy-ref", molten_preserves_shell::string(&admitted.view.eligibility_policy_ref)),
+        field("observed-at-ticks", molten_preserves_shell::u64_value(admitted.view.observed_at_ticks)),
+        field("valid-until-ticks", molten_preserves_shell::u64_value(admitted.view.valid_until_ticks)),
+        field("members", molten_preserves_shell::sequence(members)),
         field("non-claims", strings_value(admitted.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "source-scoped-snapshot",
@@ -168,7 +168,7 @@ pub fn canonical_membership_view(
             "freshness-checked",
         ]),
     ]);
-    let view_ref = crate::codec::canonical_hash(&value)?;
+    let view_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(View {
         admitted,
         view_ref,
@@ -183,17 +183,17 @@ pub fn failure_observations(
     profiles: &[FailureDetectorProfile],
     observations: &[FailureObservation],
     now_ticks: u64,
-) -> crate::failures::Result<FailureObservationSet> {
+) -> molten_node_host::error::Result<FailureObservationSet> {
     let reduced = reduce_failure_observations(&view.admitted, profiles, observations, now_ticks)
         .map_err(|issues| validation_error("failure observations", &issues))?;
     let values = reduced
         .values()
         .map(|observation| {
-            crate::codec::record("fabric-reduced-failure-observation-v1", vec![
-                field("subject-node-id", crate::codec::string(&observation.subject_node_id)),
-                field("class", crate::codec::string(observation.class.as_str())),
-                field("observed-at-ticks", crate::codec::u64_value(observation.observed_at_ticks)),
-                field("detector-profile-ref", crate::codec::string(&observation.detector_profile_ref)),
+            molten_preserves_shell::record("fabric-reduced-failure-observation-v1", vec![
+                field("subject-node-id", molten_preserves_shell::string(&observation.subject_node_id)),
+                field("class", molten_preserves_shell::string(observation.class.as_str())),
+                field("observed-at-ticks", molten_preserves_shell::u64_value(observation.observed_at_ticks)),
+                field("detector-profile-ref", molten_preserves_shell::string(&observation.detector_profile_ref)),
             ])
         })
         .collect();
@@ -208,16 +208,16 @@ pub fn failure_observations(
     let raw_values = raw_observations
         .into_iter()
         .map(|observation| {
-            crate::codec::record("fabric-failure-observation-v1", vec![
-                field("subject-node-id", crate::codec::string(&observation.subject_node_id)),
-                field("class", crate::codec::string(observation.class.as_str())),
-                field("observed-at-ticks", crate::codec::u64_value(observation.observed_at_ticks)),
-                field("valid-until-ticks", crate::codec::u64_value(observation.valid_until_ticks)),
+            molten_preserves_shell::record("fabric-failure-observation-v1", vec![
+                field("subject-node-id", molten_preserves_shell::string(&observation.subject_node_id)),
+                field("class", molten_preserves_shell::string(observation.class.as_str())),
+                field("observed-at-ticks", molten_preserves_shell::u64_value(observation.observed_at_ticks)),
+                field("valid-until-ticks", molten_preserves_shell::u64_value(observation.valid_until_ticks)),
                 field(
                     "confidence-basis-points",
-                    crate::codec::u64_value(u64::from(observation.confidence_basis_points)),
+                    molten_preserves_shell::u64_value(u64::from(observation.confidence_basis_points)),
                 ),
-                field("detector-profile-ref", crate::codec::string(&observation.detector_profile_ref)),
+                field("detector-profile-ref", molten_preserves_shell::string(&observation.detector_profile_ref)),
                 field(
                     "supporting-event-refs",
                     sorted_strings_value(observation.supporting_event_refs.iter().map(String::as_str)),
@@ -225,15 +225,15 @@ pub fn failure_observations(
             ])
         })
         .collect();
-    let value = crate::codec::record(FAILURE_OBSERVATION_RECORD, vec![
-        crate::codec::string(FAILURE_OBSERVATION_SCHEMA),
-        field("view-ref", crate::codec::string(&view.view_ref)),
+    let value = molten_preserves_shell::record(FAILURE_OBSERVATION_RECORD, vec![
+        molten_preserves_shell::string(FAILURE_OBSERVATION_SCHEMA),
+        field("view-ref", molten_preserves_shell::string(&view.view_ref)),
         field(
             "detector-profile-refs",
             sorted_strings_value(profiles.iter().map(|profile| profile.profile_ref.as_str())),
         ),
-        field("raw-observations", crate::codec::sequence(raw_values)),
-        field("reduced-observations", crate::codec::sequence(values)),
+        field("raw-observations", molten_preserves_shell::sequence(raw_values)),
+        field("reduced-observations", molten_preserves_shell::sequence(values)),
         field("non-claims", strings_value(REQUIRED_FAILURE_NON_CLAIMS.iter().map(|claim| claim.as_str()))),
         checks(&[
             "observation-only",
@@ -242,7 +242,7 @@ pub fn failure_observations(
             "authority-unchanged",
         ]),
     ]);
-    let observations_ref = crate::codec::canonical_hash(&value)?;
+    let observations_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(FailureObservationSet {
         observations_ref,
         observations: reduced,

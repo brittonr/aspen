@@ -644,7 +644,7 @@ in
         set -euo pipefail
         cd "$src"
         adapters=(
-          src/fabric_membership/adapters.rs
+          crates/molten-fabric-membership/src/adapters.rs
           crates/molten-fabric-time/src/adapters.rs
           crates/molten-fabric-time/src/parts/adapters
           src/fabric_transport/adapters.rs
@@ -653,7 +653,7 @@ in
           src/fabric_durability/parts/adapters
         )
         ports=(
-          src/fabric_membership/ports.rs
+          crates/molten-fabric-membership/src/ports.rs
           crates/molten-fabric-time/src/ports.rs
           src/fabric_transport/ports.rs
           src/fabric_durability/ports.rs

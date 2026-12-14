@@ -3,16 +3,19 @@ use super::*;
 // r[impl molten.fabric_membership.placement]
 // r[impl molten.fabric_membership.authority_separation]
 // r[impl molten.fabric_membership.evidence]
-pub fn placement_outcome(view: &View, request: &PlacementRequest) -> crate::failures::Result<PlacementEnvelope> {
+pub fn placement_outcome(
+    view: &View,
+    request: &PlacementRequest,
+) -> molten_node_host::error::Result<PlacementEnvelope> {
     let outcome =
         plan_placement(&view.admitted, request).map_err(|issues| validation_error("placement request", &issues))?;
     let outcome_value = placement_outcome_value(&outcome);
-    let value = crate::codec::record(PLACEMENT_OUTCOME_RECORD, vec![
-        crate::codec::string(PLACEMENT_PLAN_SCHEMA),
-        field("view-ref", crate::codec::string(&view.view_ref)),
-        field("view-id", crate::codec::string(&view.admitted.view.view_id)),
-        field("view-epoch", crate::codec::u64_value(view.admitted.view.epoch)),
-        field("policy-ref", crate::codec::string(&request.requirements.policy_ref)),
+    let value = molten_preserves_shell::record(PLACEMENT_OUTCOME_RECORD, vec![
+        molten_preserves_shell::string(PLACEMENT_PLAN_SCHEMA),
+        field("view-ref", molten_preserves_shell::string(&view.view_ref)),
+        field("view-id", molten_preserves_shell::string(&view.admitted.view.view_id)),
+        field("view-epoch", molten_preserves_shell::u64_value(view.admitted.view.epoch)),
+        field("policy-ref", molten_preserves_shell::string(&request.requirements.policy_ref)),
         field("role-requirements", role_requirements_value(&request.requirements)),
         field(
             "current-assignment-refs",
@@ -53,7 +56,7 @@ pub fn placement_outcome(view: &View, request: &PlacementRequest) -> crate::fail
             "plan-advisory-until-committed",
         ]),
     ]);
-    let outcome_ref = crate::codec::canonical_hash(&value)?;
+    let outcome_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(PlacementEnvelope {
         outcome_ref,
         outcome,
@@ -70,12 +73,12 @@ fn placement_outcome_value(outcome: &PlacementOutcome) -> preserves::IOValue {
                 .roles
                 .iter()
                 .map(|role| {
-                    crate::codec::record("fabric-planned-role-v1", vec![
-                        field("role-ordinal", crate::codec::u64_value(u64::from(role.role_ordinal))),
-                        field("node-id", crate::codec::string(&role.node_id)),
-                        field("descriptor-ref", crate::codec::string(&role.descriptor_ref)),
+                    molten_preserves_shell::record("fabric-planned-role-v1", vec![
+                        field("role-ordinal", molten_preserves_shell::u64_value(u64::from(role.role_ordinal))),
+                        field("node-id", molten_preserves_shell::string(&role.node_id)),
+                        field("descriptor-ref", molten_preserves_shell::string(&role.descriptor_ref)),
                         field("resources", resource_value(role.resources)),
-                        field("preference-score", crate::codec::u64_value(role.preference_score)),
+                        field("preference-score", molten_preserves_shell::u64_value(role.preference_score)),
                         field("reasons", strings_value(role.reasons.iter().map(String::as_str))),
                     ])
                 })
@@ -84,18 +87,18 @@ fn placement_outcome_value(outcome: &PlacementOutcome) -> preserves::IOValue {
                 .residual_capacity
                 .iter()
                 .map(|(node_id, resources)| {
-                    crate::codec::record("fabric-residual-capacity-v1", vec![
-                        crate::codec::string(node_id),
+                    molten_preserves_shell::record("fabric-residual-capacity-v1", vec![
+                        molten_preserves_shell::string(node_id),
                         resource_value(*resources),
                     ])
                 })
                 .collect();
-            crate::codec::record("fabric-placement-plan-v1", vec![
-                field("schema", crate::codec::string(&plan.schema)),
-                field("roles", crate::codec::sequence(roles)),
-                field("residual-capacity", crate::codec::sequence(residual)),
-                field("degraded", crate::codec::bool_value(plan.degraded)),
-                field("advisory-only", crate::codec::bool_value(plan.advisory_only)),
+            molten_preserves_shell::record("fabric-placement-plan-v1", vec![
+                field("schema", molten_preserves_shell::string(&plan.schema)),
+                field("roles", molten_preserves_shell::sequence(roles)),
+                field("residual-capacity", molten_preserves_shell::sequence(residual)),
+                field("degraded", molten_preserves_shell::bool_value(plan.degraded)),
+                field("advisory-only", molten_preserves_shell::bool_value(plan.advisory_only)),
             ])
         }
         PlacementOutcome::Unsatisfied(unsatisfied) => {
@@ -103,15 +106,15 @@ fn placement_outcome_value(outcome: &PlacementOutcome) -> preserves::IOValue {
                 .constraints
                 .iter()
                 .map(|constraint| {
-                    crate::codec::record("fabric-unsatisfied-constraint-v1", vec![
-                        crate::codec::string(constraint.kind.as_str()),
-                        crate::codec::string(&constraint.subject),
-                        crate::codec::string(&constraint.detail),
+                    molten_preserves_shell::record("fabric-unsatisfied-constraint-v1", vec![
+                        molten_preserves_shell::string(constraint.kind.as_str()),
+                        molten_preserves_shell::string(&constraint.subject),
+                        molten_preserves_shell::string(&constraint.detail),
                     ])
                 })
                 .collect();
-            crate::codec::record("fabric-unsatisfied-placement-v1", vec![
-                field("constraints", crate::codec::sequence(constraints)),
+            molten_preserves_shell::record("fabric-unsatisfied-placement-v1", vec![
+                field("constraints", molten_preserves_shell::sequence(constraints)),
                 field("partial-selection", strings_value(unsatisfied.partial_selection.iter().map(String::as_str))),
             ])
         }
@@ -127,7 +130,7 @@ pub fn assignment_transition(
     intent_ref: &str,
     role_effect_ref: Option<&str>,
     persistence_ref: &str,
-) -> crate::failures::Result<AssignmentEnvelope> {
+) -> molten_node_host::error::Result<AssignmentEnvelope> {
     let issues = validate_assignment(&transition.next);
     if !issues.is_empty() {
         return Err(validation_error("assignment transition", &issues));
@@ -138,28 +141,28 @@ pub fn assignment_transition(
     }
     validate_evidence_ref("assignment persistence", persistence_ref)?;
     let assignment = &transition.next;
-    let value = crate::codec::record(ASSIGNMENT_TRANSITION_RECORD, vec![
-        crate::codec::string(ROLE_ASSIGNMENT_SCHEMA),
-        field("assignment-id", crate::codec::string(&assignment.assignment_id)),
-        field("extension-id", crate::codec::string(&assignment.extension_id)),
-        field("service-id", crate::codec::string(&assignment.service_id)),
-        field("role-id", crate::codec::string(&assignment.role_id)),
-        field("role-kind", crate::codec::string(&assignment.role_kind)),
-        field("node-id", crate::codec::string(&assignment.node_id)),
-        field("service-generation", crate::codec::u64_value(assignment.service_generation)),
-        field("assignment-epoch", crate::codec::u64_value(assignment.assignment_epoch)),
-        field("fencing-token", crate::codec::u64_value(assignment.fencing_token)),
-        field("fencing-profile-ref", crate::codec::string(&assignment.fencing_profile_ref)),
-        field("resource-reservation-ref", crate::codec::string(&assignment.resource_reservation_ref)),
-        field("placement-plan-ref", crate::codec::string(&assignment.placement_plan_ref)),
-        field("authority-ref", crate::codec::string(&assignment.authority_ref)),
-        field("previous-state", crate::codec::string(transition.previous_state.as_str())),
-        field("command", crate::codec::string(transition.kind.as_str())),
-        field("next-state", crate::codec::string(assignment.state.as_str())),
-        field("uncertain-old-owner", crate::codec::bool_value(assignment.uncertain_old_owner)),
-        field("intent-ref", crate::codec::string(intent_ref)),
+    let value = molten_preserves_shell::record(ASSIGNMENT_TRANSITION_RECORD, vec![
+        molten_preserves_shell::string(ROLE_ASSIGNMENT_SCHEMA),
+        field("assignment-id", molten_preserves_shell::string(&assignment.assignment_id)),
+        field("extension-id", molten_preserves_shell::string(&assignment.extension_id)),
+        field("service-id", molten_preserves_shell::string(&assignment.service_id)),
+        field("role-id", molten_preserves_shell::string(&assignment.role_id)),
+        field("role-kind", molten_preserves_shell::string(&assignment.role_kind)),
+        field("node-id", molten_preserves_shell::string(&assignment.node_id)),
+        field("service-generation", molten_preserves_shell::u64_value(assignment.service_generation)),
+        field("assignment-epoch", molten_preserves_shell::u64_value(assignment.assignment_epoch)),
+        field("fencing-token", molten_preserves_shell::u64_value(assignment.fencing_token)),
+        field("fencing-profile-ref", molten_preserves_shell::string(&assignment.fencing_profile_ref)),
+        field("resource-reservation-ref", molten_preserves_shell::string(&assignment.resource_reservation_ref)),
+        field("placement-plan-ref", molten_preserves_shell::string(&assignment.placement_plan_ref)),
+        field("authority-ref", molten_preserves_shell::string(&assignment.authority_ref)),
+        field("previous-state", molten_preserves_shell::string(transition.previous_state.as_str())),
+        field("command", molten_preserves_shell::string(transition.kind.as_str())),
+        field("next-state", molten_preserves_shell::string(assignment.state.as_str())),
+        field("uncertain-old-owner", molten_preserves_shell::bool_value(assignment.uncertain_old_owner)),
+        field("intent-ref", molten_preserves_shell::string(intent_ref)),
         field("role-effect-ref", optional_string(role_effect_ref)),
-        field("persistence-ref", crate::codec::string(persistence_ref)),
+        field("persistence-ref", molten_preserves_shell::string(persistence_ref)),
         checks(&[
             "generation-and-epoch-fenced",
             "placement-plan-remains-separate",
@@ -167,7 +170,7 @@ pub fn assignment_transition(
             "role-effect-and-persistence-explicit",
         ]),
     ]);
-    let transition_ref = crate::codec::canonical_hash(&value)?;
+    let transition_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(AssignmentEnvelope {
         transition_ref,
         transition: transition.clone(),
@@ -182,9 +185,9 @@ pub fn assignment_transition(
 pub fn status_readback(
     view: &View,
     assignments: &[(String, RoleAssignment)],
-) -> crate::failures::Result<StatusReadback> {
+) -> molten_node_host::error::Result<StatusReadback> {
     if assignments.len() > MAX_MEMBERSHIP_ITEMS {
-        return Err(crate::failures::Failure::invalid_harness("membership readback assignment limit exceeded"));
+        return Err(molten_node_host::error::Failure::invalid_harness("membership readback assignment limit exceeded"));
     }
     let member_ids = view.admitted.view.members.iter().map(|member| member.node_id.clone()).collect::<Vec<_>>();
     let mut active_assignments = 0u64;
@@ -210,16 +213,16 @@ pub fn status_readback(
         assignment_refs.push(assignment_ref.clone());
     }
     assignment_refs.sort();
-    let value = crate::codec::record(MEMBERSHIP_STATUS_RECORD, vec![
-        crate::codec::string(MEMBERSHIP_EVIDENCE_SCHEMA),
-        field("view-ref", crate::codec::string(&view.view_ref)),
-        field("view-id", crate::codec::string(&view.admitted.view.view_id)),
-        field("view-epoch", crate::codec::u64_value(view.admitted.view.epoch)),
-        field("provider-kind", crate::codec::string(view.admitted.profile.provider_kind.as_str())),
+    let value = molten_preserves_shell::record(MEMBERSHIP_STATUS_RECORD, vec![
+        molten_preserves_shell::string(MEMBERSHIP_EVIDENCE_SCHEMA),
+        field("view-ref", molten_preserves_shell::string(&view.view_ref)),
+        field("view-id", molten_preserves_shell::string(&view.admitted.view.view_id)),
+        field("view-epoch", molten_preserves_shell::u64_value(view.admitted.view.epoch)),
+        field("provider-kind", molten_preserves_shell::string(view.admitted.profile.provider_kind.as_str())),
         field("member-ids", strings_value(member_ids.iter().map(String::as_str))),
-        field("active-assignments", crate::codec::u64_value(active_assignments)),
-        field("draining-assignments", crate::codec::u64_value(draining_assignments)),
-        field("uncertain-assignments", crate::codec::u64_value(uncertain_assignments)),
+        field("active-assignments", molten_preserves_shell::u64_value(active_assignments)),
+        field("draining-assignments", molten_preserves_shell::u64_value(draining_assignments)),
+        field("uncertain-assignments", molten_preserves_shell::u64_value(uncertain_assignments)),
         field("assignment-refs", strings_value(assignment_refs.iter().map(String::as_str))),
         field("non-claims", strings_value(view.admitted.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
@@ -229,7 +232,7 @@ pub fn status_readback(
             "observations-not-promoted",
         ]),
     ]);
-    let status_ref = crate::codec::canonical_hash(&value)?;
+    let status_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(StatusReadback {
         status_ref,
         view_ref: view.view_ref.clone(),

@@ -563,6 +563,33 @@ let
             ) old.dependencies;
         })
       );
+      isFabricMembership = dependency: dependency.crateName == "molten-fabric-membership";
+      fabricMembershipWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-fabric-membership".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-fabric-membership must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-fabric-membership must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isTransportFabric old.dependencies)
+              "molten-fabric-membership must depend on molten-transport-fabric";
+            assert pkgs.lib.assertMsg (builtins.any isLocalMaterialization old.dependencies)
+              "molten-fabric-membership must depend on molten-local-materialization";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isTransportFabric dependency then
+                transportFabricWithSeams
+              else if isLocalMaterialization dependency then
+                localMaterializationWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFabricTime = dependency: dependency.crateName == "molten-fabric-time";
       fabricTimeWithSeams = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fabric-time".build.override (old: {
@@ -607,8 +634,8 @@ let
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
         # molten-world-head, molten-world-promotion, molten-actions,
         # molten-capabilities-shell, molten-authority-shell, molten-engine-shell,
-        # molten-phases-shell, and molten-fabric-time are the only reverse dependencies of
-        # molten-node-host (and
+        # molten-phases-shell, molten-fabric-membership, and molten-fabric-time are the only
+        # reverse dependencies of molten-node-host (and
         # molten + molten-prolly-map + molten-world-ops +
         # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
         # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
@@ -618,14 +645,16 @@ let
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-actions +
         # molten-capabilities-shell + molten-authority-shell + molten-engine-shell +
-        # molten-phases-shell + molten-fabric-time for molten-preserves-shell;
+        # molten-phases-shell + molten-fabric-membership + molten-fabric-time for
+        # molten-preserves-shell;
         # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
         # molten-engine-shell for molten-runtime-policy-shell; molten +
         # molten-phases-shell for molten-engine-shell; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity +
-        # molten-fabric-time for
-        # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
+        # molten-fabric-membership + molten-fabric-time for
+        # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity +
+        # molten-fabric-membership for
         # molten-local-materialization; molten + molten-world-head for
         # molten-fabric-crypto-identity; molten + molten-world-promotion for molten-world-head;
         # molten + molten-capabilities-shell + molten-authority-shell for molten-actions),
@@ -686,6 +715,8 @@ let
             "molten root tests must depend on molten-engine-shell";
           assert pkgs.lib.assertMsg (builtins.any isPhasesShell old.dependencies)
             "molten root tests must depend on molten-phases-shell";
+          assert pkgs.lib.assertMsg (builtins.any isFabricMembership old.dependencies)
+            "molten root tests must depend on molten-fabric-membership";
           assert pkgs.lib.assertMsg (builtins.any isFabricTime old.dependencies)
             "molten root tests must depend on molten-fabric-time";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
@@ -746,6 +777,8 @@ let
               engineShellWithSeams
             else if isPhasesShell dependency then
               phasesShellWithSeams
+            else if isFabricMembership dependency then
+              fabricMembershipWithSeams
             else if isFabricTime dependency then
               fabricTimeWithSeams
             else if isFastpathCore dependency then

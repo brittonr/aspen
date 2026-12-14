@@ -69,7 +69,7 @@ fn assignment_shell_records_intent_before_effect_and_surfaces_uncertainty() {
 
     let mut stale_authority = authority;
     stale_authority.enforced_assignment_epoch = ASSIGNMENT_EPOCH + 1;
-    let mut untouched_persistence = crate::fabric_membership::persistence::InMemory::default();
+    let mut untouched_persistence = crate::persistence::InMemory::default();
     let mut untouched_lifecycle = RecordingLifecycle::default();
     let stale = execute_assignment_command(
         &mut untouched_persistence,

@@ -705,6 +705,16 @@ Wave 58 extracted the thirty-first vertical shell crate (the 53rd `crates/molten
 
 Registration: `molten-fabric-time` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-time`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`fabric-port-boundaries`), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #32: `crates/molten-fabric-membership` (Wave 59)
+
+Wave 59 extracted the thirty-second vertical shell crate (the 54th `crates/molten-*` crate), `crates/molten-fabric-membership/` (`molten-fabric-membership`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/fabric_membership/` (all 27 files: `mod.rs`, `adapters.rs`, `canonical.rs`, `canonical/{encoding,outcomes,ports,records}.rs`, `persistence.rs`, `persistence/{codec,memory,protocol,store}.rs`, `persistence/codec/{encoding,reconciliation}.rs`, `ports.rs`, `shell.rs`, `tests.rs`, `tests/core/{doubles,fixtures,mod,persistence,smoke}.rs`, `tests/recovery/{cases,clearance,compat,fencing,mod}.rs`) | `crates/molten-fabric-membership/src/` (`lib.rs`, `adapters.rs`, `canonical*`, `persistence*`, `ports.rs`, `shell.rs`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-fabric-membership` depending only on `molten-core`, `molten-local-materialization`, `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, and `redb` (dev-only `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); broke the 2-line `crate::system_extension::{Dispatcher, SystemExtensionExecutor}` seam via `MembershipHostDescriptor` in `crates/molten-fabric-membership/src/canonical/ports.rs` with root `src/lib.rs` implementing `MembershipHostDescriptor for crate::system_extension::Dispatcher<E>` and re-exporting `molten_fabric_membership::*` under `pub mod fabric_membership`; `src/fabric_membership/` removed completely |
+
+Registration: `molten-fabric-membership` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-membership`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`fabric-port-boundaries`), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

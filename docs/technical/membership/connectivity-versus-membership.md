@@ -18,7 +18,7 @@ Descriptors are validated separately, including compatibility, label ordering, r
 
 These checks establish consistency of supplied data under the contract. A well-shaped `eligibility_ref` is not the execution of the referenced policy, and a well-shaped `authority_ref` is not cryptographic verification of an authority service. The governing document preserves that distinction by explicitly denying capability authority and global membership truth.
 
-The shell's [`observe_provider`](../../../src/fabric_membership/shell.rs) adds an integration boundary. It obtains a provider snapshot, checks that the provider's reported kind matches its profile, and routes membership and failure data through canonical admission. The resulting admitted snapshot is still source-scoped. Canonical projection provides stable evidence about admitted inputs; it does not strengthen the provider's authority.
+The shell's [`observe_provider`](../../../crates/molten-fabric-membership/src/shell.rs) adds an integration boundary. It obtains a provider snapshot, checks that the provider's reported kind matches its profile, and routes membership and failure data through canonical admission. The resulting admitted snapshot is still source-scoped. Canonical projection provides stable evidence about admitted inputs; it does not strengthen the provider's authority.
 
 ## Illustrative failure: the reachable stranger
 
@@ -49,6 +49,6 @@ The model does not provide global discovery, establish process death, or prove a
 - [Fabric membership and placement runtime](../../fabric-membership-placement.md)
 - [Fabric cryptographic identity adapters](../../fabric-cryptographic-identity.md)
 - [Membership types and admission](../../../crates/molten-core/src/fabric_membership/admission.rs)
-- [Provider observation shell](../../../src/fabric_membership/shell.rs)
-- [Provider adapter mechanisms](../../../src/fabric_membership/adapters.rs)
+- [Provider observation shell](../../../crates/molten-fabric-membership/src/shell.rs)
+- [Provider adapter mechanisms](../../../crates/molten-fabric-membership/src/adapters.rs)
 - [Membership regression cases](../../../crates/molten-core/src/fabric_membership/tests/intake.rs)
