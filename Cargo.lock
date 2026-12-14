@@ -4563,6 +4563,7 @@ dependencies = [
  "molten-world-head",
  "molten-world-ops",
  "molten-world-promotion",
+ "molten-world-snapshot",
  "molten-world-verification",
  "molten-world-witness",
  "n0-future",
@@ -5359,6 +5360,29 @@ dependencies = [
  "serde_json",
  "tempfile",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-world-snapshot"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chaoscontrol-snapshot-descriptor",
+ "ed25519-dalek 2.2.0",
+ "hex",
+ "molten-core",
+ "molten-engine-shell",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-world-witness",
+ "preserves",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "vm-cohort-core",
 ]
 
 [[package]]

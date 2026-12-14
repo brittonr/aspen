@@ -755,6 +755,16 @@ Wave 63 extracted the thirty-sixth vertical shell crate (the 58th `crates/molten
 
 Registration: `molten-coordination-delivery` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-coordination-delivery`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/policy-and-docs.nix` (`coordination-delivery-profile`), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #37: `crates/molten-world-snapshot` (Wave 64)
+
+Wave 64 extracted the thirty-seventh vertical shell crate (the 59th `crates/molten-*` crate), `crates/molten-world-snapshot/` (`molten-world-snapshot`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/world_snapshot/` (all 25 files: `mod.rs`, `chaoscontrol.rs`, `chaoscontrol/projection.rs`, `local.rs`, `local/{admission,profile,runtime}.rs`, `local/runtime/readback.rs`, `ports.rs`, `records.rs`, `records/codec.rs`, `service.rs`, `service/validation.rs`, `vm/{mod,cohort,helpers,plan}.rs`, `tests/{mod,local,logical}.rs`, `tests/local/fixture.rs`, `tests/external/{mod,clone,restore,support}.rs`) | `crates/molten-world-snapshot/src/` (`lib.rs`, `chaoscontrol*`, `local*`, `ports.rs`, `records*`, `service*`, `vm/*`, `tests/*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-world-snapshot` depending only on `blake3`, `chaoscontrol-snapshot-descriptor`, `ed25519-dalek`, `hex`, `molten-core`, `molten-engine-shell`, `molten-local-materialization`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `molten-world-witness`, `preserves`, `redb`, `serde`, `serde_json`, and optional `vm-cohort-core` behind `world-snapshot-vm-cohort` (dev-only `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); `src/world_snapshot/` removed completely and re-exported in `src/lib.rs` via `pub use molten_world_snapshot as world_snapshot;`; added compile-time determinism Clippy lint ratchets (`HashMap`, `HashSet`, `SystemTime::now`, `Instant::now`, `read_dir`) in `crates/molten-world-snapshot/clippy.toml`, `crates/molten-world-commit-merge/clippy.toml`, `crates/molten-world-ops/clippy.toml`, and `crates/molten-world-promotion/clippy.toml` (completing 7/7 `molten-world-*` crate determinism ratchets) |
+
+Registration: `molten-world-snapshot` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[features] world-snapshot-vm-cohort`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-snapshot`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/octet-cairn.nix` (`worldSnapshotOctetWorkspace`), `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

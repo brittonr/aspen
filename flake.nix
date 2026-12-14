@@ -823,6 +823,7 @@
           "molten-world-head"
           "molten-world-ops"
           "molten-world-promotion"
+          "molten-world-snapshot"
           "molten-world-verification"
           "molten-world-witness"
         ];
@@ -1067,6 +1068,7 @@
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
+        moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
         moltenCoordinationDeliveryPkg = ws.workspaceMembers."molten-coordination-delivery".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
@@ -1413,6 +1415,7 @@
           molten-world-head = moltenWorldHeadPkg;
           molten-world-promotion = moltenWorldPromotionPkg;
           molten-world-witness = moltenWorldWitnessPkg;
+          molten-world-snapshot = moltenWorldSnapshotPkg;
           molten-coordination-delivery = moltenCoordinationDeliveryPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;

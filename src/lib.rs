@@ -371,9 +371,9 @@ pub use molten_world_ops::world_operator;
 pub use molten_world_promotion as world_promotion;
 pub use molten_world_verification::world_faults;
 pub mod world_replay;
-pub mod world_snapshot;
 #[cfg(feature = "doltlite-oracle")]
 pub use molten_world_ops::world_state_oracle;
+pub use molten_world_snapshot as world_snapshot;
 pub use molten_world_witness as world_witness;
 
 #[cfg(test)]

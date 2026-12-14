@@ -207,7 +207,7 @@ version-1 local signed grants do not acquire executable runtime semantics.
 
 ### Executable verification fixtures
 
-`src/world_snapshot/tests/local.rs` exercises actual owner/store reconstruction,
+`crates/molten-world-snapshot/src/tests/local.rs` exercises actual owner/store reconstruction,
 deterministic continuation, currentness changes during reconstruction, semantic
 inventory denial, untrusted/expired admission, replacement refusal and real
 receipt-path failure. `tests/worldsnapshot.rs` drives separate public capture,
@@ -218,7 +218,7 @@ revocation, forged destination facts, unsupported profiles and opaque denial.
 Parent verification commands (not an execution claim):
 
 ```sh
-cargo test --lib world_snapshot
+cargo test -p molten-world-snapshot
 cargo test --test worldsnapshot -- --nocapture
 ```
 

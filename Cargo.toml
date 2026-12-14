@@ -44,6 +44,7 @@ default_scope = [
   "-p", "molten-world-head",
   "-p", "molten-world-promotion",
   "-p", "molten-world-witness",
+  "-p", "molten-world-snapshot",
   "-p", "molten-actions",
   "-p", "molten-authority-shell",
   "-p", "molten-capabilities-shell",
@@ -101,7 +102,7 @@ profiler-alloc = ["profiler", "flux-profiler/alloc-profile", "molten-engine-shel
 profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling", "molten-engine-shell/profiler-disabled", "molten-profile-config-core/profiler-disabled"]
 profiler-perf = ["profiler", "flux-profiler/perf", "molten-engine-shell/profiler-perf", "molten-profile-config-core/profiler-perf"]
 spacewasm-pilot = ["dep:molten-spacewasm", "dep:spacewasm"]
-world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
+world-snapshot-vm-cohort = ["dep:vm-cohort-core", "molten-world-snapshot/world-snapshot-vm-cohort"]
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
 # Test-only fixtures (fabricated evidence for tests). Enabled only through the self
 # dev-dependency below, so `cargo build`/`cargo check` of the library and binaries never see it.
@@ -245,6 +246,7 @@ molten-fabric-transport = { path = "crates/molten-fabric-transport" }
 molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-world-witness = { path = "crates/molten-world-witness" }
+molten-world-snapshot = { path = "crates/molten-world-snapshot" }
 molten-actions = { path = "crates/molten-actions" }
 molten-authority-shell = { path = "crates/molten-authority-shell" }
 molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
@@ -409,6 +411,7 @@ molten-world-commit-merge = { overflow-checks = true }
 molten-world-head = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
 molten-world-promotion = { overflow-checks = true }
+molten-world-snapshot = { overflow-checks = true }
 molten-world-verification = { overflow-checks = true }
 molten-world-witness = { overflow-checks = true }
 

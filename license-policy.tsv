@@ -57,6 +57,7 @@ package	crates/molten-world-commit-merge/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-head/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-ops/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-promotion/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-world-snapshot/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-verification/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-world-witness/Cargo.toml	AGPL-3.0-or-later
 artifact	LICENSE	GNU AFFERO GENERAL PUBLIC LICENSE

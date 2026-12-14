@@ -172,9 +172,9 @@ let
       "$out/vendor/vm-cohort-core/Cargo.toml"
     cp -R ${worldSnapshotSources.vmCohort}/crates/vm-cohort-core/src/. \
       "$out/vendor/vm-cohort-core/src/"
-    cp ${../../src/world_snapshot/chaoscontrol.rs} "$out/src/chaoscontrol.rs"
-    cp -R ${../../src/world_snapshot/chaoscontrol} "$out/src/chaoscontrol"
-    cp -R ${../../src/world_snapshot/vm} "$out/src/vm"
+    cp ${../../crates/molten-world-snapshot/src/chaoscontrol.rs} "$out/src/chaoscontrol.rs"
+    cp -R ${../../crates/molten-world-snapshot/src/chaoscontrol} "$out/src/chaoscontrol"
+    cp -R ${../../crates/molten-world-snapshot/src/vm} "$out/src/vm"
   '';
   worldBenchmarkOctetWorkspace = pkgs.runCommand "molten-world-benchmark-octet-workspace" { } ''
     mkdir -p "$out/src"

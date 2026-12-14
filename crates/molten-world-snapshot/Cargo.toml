@@ -1,0 +1,30 @@
+[package]
+name = "molten-world-snapshot"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "World execution snapshot orchestration, ChaosControl descriptor translation, VM Cohort clone planning, and local Redb runtime-spine materialization for Aspen"
+
+[features]
+world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
+
+[dependencies]
+blake3 = "1"
+chaoscontrol-snapshot-descriptor = { git = "https://github.com/brittonr/chaoscontrol.git", rev = "ec8aa799bad4735bf1028a092ca39feb08fb4bb7", version = "0.1.0" }
+ed25519-dalek = "2.2"
+hex = "0.4.3"
+molten-core = { path = "../molten-core" }
+molten-engine-shell = { path = "../molten-engine-shell" }
+molten-local-materialization = { path = "../molten-local-materialization" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-world-witness = { path = "../molten-world-witness" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vm-cohort-core = { path = "../../vendor/vm-cohort/crates/vm-cohort-core", version = "0.1.0", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
