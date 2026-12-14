@@ -3,23 +3,23 @@
 //! The fixtures and goldens are the kernel's own parity modules, run here through the `IOValue`
 //! facade wrappers.
 
-#[path = "../../../crates/molten-service-fsm-core/src/phases/tests/parity/goldens.rs"]
+#[path = "../../../../molten-service-fsm-core/src/phases/tests/parity/goldens.rs"]
 mod goldens;
-#[path = "../../../crates/molten-service-fsm-core/src/phases/tests/parity/records.rs"]
+#[path = "../../../../molten-service-fsm-core/src/phases/tests/parity/records.rs"]
 mod records;
-#[path = "../../../crates/molten-service-fsm-core/src/phases/tests/parity/transitions.rs"]
+#[path = "../../../../molten-service-fsm-core/src/phases/tests/parity/transitions.rs"]
 mod transitions;
 
 use goldens::*;
 
 use super::*;
-pub(crate) type PendingTurn = crate::engine::PendingTurn;
-pub(crate) type RuntimeScopeCleanup = crate::engine::RuntimeScopeCleanup;
-pub(crate) type RuntimeSnapshot = crate::engine::RuntimeSnapshot;
-pub(crate) type RuntimeState = crate::engine::RuntimeState;
-pub(crate) type RuntimeStep = crate::engine::RuntimeStep;
-pub(crate) type RuntimeTurnCause = crate::engine::RuntimeTurnCause;
-pub(crate) type RuntimeValue = crate::engine::RuntimeValue;
+pub(crate) type PendingTurn = molten_engine_shell::PendingTurn;
+pub(crate) type RuntimeScopeCleanup = molten_engine_shell::RuntimeScopeCleanup;
+pub(crate) type RuntimeSnapshot = molten_engine_shell::RuntimeSnapshot;
+pub(crate) type RuntimeState = molten_engine_shell::RuntimeState;
+pub(crate) type RuntimeStep = molten_engine_shell::RuntimeStep;
+pub(crate) type RuntimeTurnCause = molten_engine_shell::RuntimeTurnCause;
+pub(crate) type RuntimeValue = molten_engine_shell::RuntimeValue;
 
 type IoValue = preserves::IOValue;
 
@@ -29,8 +29,8 @@ pub(crate) fn cref(bytes: &[u8]) -> String {
 
 /// The rail ref of a kernel value after the `IOValue` bridge, so the shell identity is checked.
 fn rail_ref(value: &molten_preserves_core::model::PackedValue) -> String {
-    let value = crate::codec::iovalue_from_packed(value).expect("record iovalue");
-    crate::codec::canonical_hash(&value).expect("rail ref")
+    let value = molten_preserves_shell::iovalue_from_packed(value).expect("record iovalue");
+    molten_preserves_shell::canonical_hash(&value).expect("rail ref")
 }
 
 pub(crate) fn probe_ref(probe: &LifecycleProbe) -> String {
@@ -58,16 +58,16 @@ fn every_lifecycle_record_keeps_the_shell_ref_through_the_facade() {
     }
     for (name, input) in transitions::transition_inputs() {
         let value = transition_value(&input).expect("transition value");
-        let rail_ref = crate::codec::canonical_hash(&value).expect("rail ref");
+        let rail_ref = molten_preserves_shell::canonical_hash(&value).expect("rail ref");
         assert_eq!(rail_ref, golden_ref(&format!("transition.{name}")), "IOValue ref drift for {name}");
     }
 }
 
 fn with_field(value: &IoValue, label: &'static str, arity: usize, index: usize, field: IoValue) -> IoValue {
     let fields = value.collect_simple_record(label, Some(arity)).expect("record");
-    let mut items: Vec<IoValue> = fields.fields_iter().map(crate::codec::value_to_iovalue).collect();
+    let mut items: Vec<IoValue> = fields.fields_iter().map(molten_preserves_shell::value_to_iovalue).collect();
     items[index] = field;
-    crate::codec::record(label, items)
+    molten_preserves_shell::record(label, items)
 }
 
 fn assert_denial(case: &str, transition: &IoValue, receipt: &IoValue, expected_ref: Option<&str>) {
@@ -76,7 +76,7 @@ fn assert_denial(case: &str, transition: &IoValue, receipt: &IoValue, expected_r
 }
 
 fn transition_cases() -> Vec<(&'static str, usize, IoValue)> {
-    use crate::codec::*;
+    use molten_preserves_shell::*;
     let state = record("state", vec![
         record("from", vec![string("declared")]),
         record("to", vec![string("flying")]),
@@ -114,14 +114,14 @@ fn spawn_values() -> (IoValue, IoValue) {
     let (_, input) = transitions::transition_inputs().remove(0);
     let transition = transition_value(&input).expect("transition");
     let receipt = transition_receipt(&input).expect("receipt");
-    (transition, crate::codec::iovalue_from_packed(&receipt.value).expect("receipt iovalue"))
+    (transition, molten_preserves_shell::iovalue_from_packed(&receipt.value).expect("receipt iovalue"))
 }
 
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn malformed_iovalue_transitions_deny_with_the_shell_messages() {
     let (transition, receipt) = spawn_values();
-    assert_denial("transition.label", &crate::codec::record("other", Vec::new()), &receipt, None);
+    assert_denial("transition.label", &molten_preserves_shell::record("other", Vec::new()), &receipt, None);
     for (case, index, field) in transition_cases() {
         assert_denial(case, &with_field(&transition, "lifecycle-transition-v1", 11, index, field), &receipt, None);
     }
@@ -130,7 +130,7 @@ fn malformed_iovalue_transitions_deny_with_the_shell_messages() {
 // r[verify molten.runtime_spine.no_std_dataspace_and_service_fsm_kernels]
 #[test]
 fn malformed_iovalue_receipts_deny_with_the_shell_messages() {
-    use crate::codec::*;
+    use molten_preserves_shell::*;
     let (transition, receipt) = spawn_values();
     let label = "lifecycle-transition-receipt-v1";
     let many = (0..33).map(|index| string(format!("d{index}"))).collect();

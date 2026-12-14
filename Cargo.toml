@@ -53,6 +53,7 @@ default_scope = [
   "-p", "molten-executable-extent",
   "-p", "molten-fastpath-core",
   "-p", "molten-job-dag-core",
+  "-p", "molten-phases-shell",
   "-p", "molten-raft-core",
   "-p", "molten-raft-runtime",
   "-p", "molten-reliability-model-core",
@@ -247,6 +248,7 @@ molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-executable-extent = { path = "crates/molten-executable-extent", optional = true }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
 molten-job-dag-core = { path = "crates/molten-job-dag-core" }
+molten-phases-shell = { path = "crates/molten-phases-shell" }
 molten-raft-core = { path = "crates/molten-raft-core" }
 molten-reliability-model-core = { path = "crates/molten-reliability-model-core" }
 molten-resources-core = { path = "crates/molten-resources-core" }
@@ -360,6 +362,7 @@ molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }
 molten-local-materialization = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
+molten-phases-shell = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }
 molten-profile-config-core = { overflow-checks = true }

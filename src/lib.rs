@@ -138,15 +138,15 @@ pub mod objects;
 #[path = "coordination/mod.rs"]
 pub mod orchestration;
 pub use molten_launch_peering::peering;
-pub mod phases;
+pub use molten_phases_shell::phases;
 #[path = "operator/dogfood.rs"]
 pub mod pilot;
 pub use molten_profile_config_core::pilot_readiness;
 pub mod playback;
+pub use molten_evidence_cluster_shell::proofs;
+pub use molten_phases_shell::proof_trace_core;
 pub use molten_profile_config_core::profiling;
 pub use molten_prolly_map as prolly_map;
-pub mod proof_trace_core;
-pub use molten_evidence_cluster_shell::proofs;
 pub use molten_protocol_cluster_core::propagation_core;
 #[path = "octet/gate.rs"]
 pub mod quality;

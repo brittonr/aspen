@@ -1,0 +1,17 @@
+[package]
+name = "molten-phases-shell"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Lifecycle transition and proof-trace IOValue facades for Aspen"
+
+[dependencies]
+molten-engine-shell = { path = "../molten-engine-shell" }
+molten-evidence-proof-core = { path = "../molten-evidence-proof-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-service-fsm-core = { path = "../molten-service-fsm-core" }
+preserves = "5.0.0-rc.10"
+
+[dev-dependencies]
+molten-preserves-core = { path = "../molten-preserves-core" }

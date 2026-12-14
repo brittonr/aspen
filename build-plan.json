@@ -34,6 +34,7 @@
     "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "path+file:///workspace/crates/molten-phases-shell#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
@@ -91,6 +92,7 @@
     "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "molten-local-materialization": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "molten-phases-shell": "path+file:///workspace/crates/molten-phases-shell#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
     "molten-profile-config-core": "path+file:///workspace/crates/molten-profile-config-core#0.1.0",
@@ -120,8 +122,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "6ed34257c4b04aeb0b1fdc0101492927329c52202ef42395c6f76fe49460adbd",
-  "inputsHash": "0a73cc3378b77ab2fce74e321f8c1c1b0d3c1a542f844432be11058771a67a21",
+  "cargoLockHash": "eb1e3d2d53a3f75668a898c9458aabc78289f5174140a3cdf837b74687752423",
+  "inputsHash": "ded45f53626cb9ea6fd2f3369bb94a94e8b03454e7e40877437a9ef4f6a7c7e0",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2408,6 +2410,10 @@
           "externCrateName": "molten_node_host"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-phases-shell#0.1.0",
+          "externCrateName": "molten_phases_shell"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
           "externCrateName": "molten_preserves_core"
         },
@@ -4089,6 +4095,61 @@
       "crateBin": [],
       "links": null,
       "description": "Capability-rooted node host boundary for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-phases-shell#0.1.0": {
+      "crateName": "molten-phases-shell",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-phases-shell"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-engine-shell#0.1.0",
+          "externCrateName": "molten_engine_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
+          "externCrateName": "molten_evidence_proof_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-service-fsm-core#0.1.0",
+          "externCrateName": "molten_service_fsm_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Lifecycle transition and proof-trace IOValue facades for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-preserves-core#0.1.0": {

@@ -4,7 +4,7 @@ pub(super) const LIFECYCLE_CHECK: &str = "molten-lifecycle-local-semantics";
 pub(super) const PROOF_TRACE_LOGICAL_STEP: u64 = 1;
 
 pub(super) fn state_ref(name: &str) -> String {
-    crate::codec::content_ref_from_bytes(format!("state:{name}").as_bytes())
+    molten_preserves_shell::content_ref_from_bytes(format!("state:{name}").as_bytes())
 }
 
 pub(super) fn lifecycle_input(
@@ -43,8 +43,9 @@ pub(super) fn lifecycle_step(
         diagnostics: receipt.diagnostics,
         receipt_ref: receipt.receipt_ref,
         receipt: ReceiptEvidence::LifecycleTransition {
-            transition_value: crate::codec::iovalue_from_packed(&transition.value).expect("transition iovalue"),
-            receipt_value: crate::codec::iovalue_from_packed(&receipt.value).expect("receipt iovalue"),
+            transition_value: molten_preserves_shell::iovalue_from_packed(&transition.value)
+                .expect("transition iovalue"),
+            receipt_value: molten_preserves_shell::iovalue_from_packed(&receipt.value).expect("receipt iovalue"),
         },
     }
 }

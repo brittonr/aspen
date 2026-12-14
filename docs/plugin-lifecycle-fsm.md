@@ -24,7 +24,7 @@ assertion set so that dependents, operator readbacks, and configuration read the
 
 The single mapping table from the lifecycle state machine, the system-extension phase vocabulary, and the production
 readiness report lives in `crates/molten-service-fsm-core/src/phases/shared/table.rs`, and the projection that reads
-it lives in `crates/molten-service-fsm-core/src/phases/shared/union.rs` (re-exported by `src/phases/mod.rs`). The
+it lives in `crates/molten-service-fsm-core/src/phases/shared/union.rs` (re-exported by `crates/molten-phases-shell/src/phases/mod.rs`). The
 service dependency predicate reads the projected set instead of a single state value, and the service runtime projects
 a dependency status before it counts as ready. The projection is a pure function over committed state: it never drives a
 transition, grants no authority, and replaces no lifecycle evidence.

@@ -792,6 +792,7 @@
           "molten-launch-peering"
           "molten-local-materialization"
           "molten-node-host"
+          "molten-phases-shell"
           "molten-preserves-core"
           "molten-preserves-shell"
           "molten-profile-config-core"
@@ -1024,6 +1025,7 @@
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
         moltenEngineShellPkg = ws.workspaceMembers."molten-engine-shell".build;
+        moltenPhasesShellPkg = ws.workspaceMembers."molten-phases-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1363,6 +1365,7 @@
           molten-authority-shell = moltenAuthorityShellPkg;
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
           molten-engine-shell = moltenEngineShellPkg;
+          molten-phases-shell = moltenPhasesShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

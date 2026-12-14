@@ -26,9 +26,9 @@ pub type Run<'a> = molten_evidence_proof_core::prooftrace::Run<'a, ReceiptEviden
 struct LifecycleReceipts;
 
 impl molten_evidence_proof_core::prooftrace::StepReceiptVerifier<ReceiptEvidence> for LifecycleReceipts {
-    type Error = crate::failures::Failure;
+    type Error = molten_node_host::error::Failure;
 
-    fn verify(&self, receipt: &ReceiptEvidence, receipt_ref: &str) -> crate::failures::Result<ReceiptBinding> {
+    fn verify(&self, receipt: &ReceiptEvidence, receipt_ref: &str) -> molten_node_host::error::Result<ReceiptBinding> {
         match receipt {
             ReceiptEvidence::LifecycleTransition {
                 transition_value,

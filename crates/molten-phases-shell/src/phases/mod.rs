@@ -14,13 +14,13 @@ mod tests;
 pub use molten_service_fsm_core::phases::*;
 
 type IoValue = preserves::IOValue;
-type Result<T, E = crate::failures::Failure> = core::result::Result<T, E>;
-type RuntimeValue = crate::engine::RuntimeValue;
+type Result<T, E = molten_node_host::error::Failure> = core::result::Result<T, E>;
+type RuntimeValue = molten_engine_shell::RuntimeValue;
 
 /// The shell failure of a lifecycle kernel denial: the same class and message the shell produced
 /// before the extraction.
-pub(crate) fn lifecycle_failure(error: molten_service_fsm_core::denial::ServiceFsmError) -> crate::failures::Failure {
-    crate::failures::Failure::from_kernel(error)
+pub fn lifecycle_failure(error: molten_service_fsm_core::denial::ServiceFsmError) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::from_kernel(error)
 }
 
 fn shell<T>(result: molten_service_fsm_core::denial::Result<T>) -> Result<T> {
@@ -28,7 +28,7 @@ fn shell<T>(result: molten_service_fsm_core::denial::Result<T>) -> Result<T> {
 }
 
 pub fn transition_value(input: &TransitionInput) -> Result<IoValue> {
-    crate::codec::iovalue_from_packed(&shell(molten_service_fsm_core::phases::transition_value(input))?)
+    molten_preserves_shell::iovalue_from_packed(&shell(molten_service_fsm_core::phases::transition_value(input))?)
 }
 
 pub fn transition_record(input: &TransitionInput) -> Result<TransitionRecord> {
@@ -49,8 +49,8 @@ pub fn validate_transition_receipt(
     receipt_value: &IoValue,
     expected_receipt_ref: Option<&str>,
 ) -> Result<TransitionReceiptValidation> {
-    let transition_value = crate::codec::packed_from_iovalue(transition_value)?;
-    let receipt_value = crate::codec::packed_from_iovalue(receipt_value)?;
+    let transition_value = molten_preserves_shell::packed_from_iovalue(transition_value)?;
+    let receipt_value = molten_preserves_shell::packed_from_iovalue(receipt_value)?;
     shell(molten_service_fsm_core::phases::validate_transition_receipt(
         &transition_value,
         &receipt_value,

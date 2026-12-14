@@ -4533,6 +4533,7 @@ dependencies = [
  "molten-launch-peering",
  "molten-local-materialization",
  "molten-node-host",
+ "molten-phases-shell",
  "molten-preserves-core",
  "molten-preserves-shell",
  "molten-profile-config-core",
@@ -4924,6 +4925,19 @@ dependencies = [
  "molten-preserves-core",
  "molten-retention-core",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "molten-phases-shell"
+version = "0.1.0"
+dependencies = [
+ "molten-engine-shell",
+ "molten-evidence-proof-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-service-fsm-core",
+ "preserves",
 ]
 
 [[package]]

@@ -5,24 +5,24 @@ mod parity;
 use super::*;
 
 fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::codec::content_ref_from_bytes(bytes)
+    molten_preserves_shell::content_ref_from_bytes(bytes)
 }
 
 fn render(value: &molten_preserves_core::model::PackedValue) -> String {
-    let value = crate::codec::iovalue_from_packed(value).expect("record iovalue");
-    crate::codec::to_text(&value).expect("render record")
+    let value = molten_preserves_shell::iovalue_from_packed(value).expect("record iovalue");
+    molten_preserves_shell::to_text(&value).expect("render record")
 }
 
-fn ready_step(actor: &str) -> crate::engine::RuntimeStep {
-    crate::engine::RuntimeStep::Assert {
+fn ready_step(actor: &str) -> molten_engine_shell::RuntimeStep {
+    molten_engine_shell::RuntimeStep::Assert {
         actor: actor.to_owned(),
-        value: crate::engine::RuntimeValue::string("service.ready"),
+        value: molten_engine_shell::RuntimeValue::string("service.ready"),
     }
 }
 
 #[test]
 fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
-    let state = crate::engine::RuntimeState::new(1);
+    let state = molten_engine_shell::RuntimeState::new(1);
     let step = ready_step("actor-1");
     let before = state.snapshot();
     let turn = state.begin_turn(&step);
@@ -48,21 +48,21 @@ fn failed_turn_rolls_back_pending_actions_and_records_discarded_refs() {
 
     assert_eq!(receipt.decision, "pass");
     assert_eq!(before, after);
-    assert!(matches!(events.as_slice(), [crate::engine::RuntimeEvent::TurnRolledBack { .. }]));
+    assert!(matches!(events.as_slice(), [molten_engine_shell::RuntimeEvent::TurnRolledBack { .. }]));
     assert!(rendered.contains("lifecycle-turn-failure-v1"));
     assert!(rendered.contains("runtime-turn-action-assert-v1"));
 }
 
 #[test]
 fn scope_cleanup_retracts_owned_assertions_subscriptions_and_messages() {
-    let mut state = crate::engine::RuntimeState::new(1);
-    let ready = crate::engine::RuntimeValue::string("service.ready");
-    state.apply_step(&crate::engine::RuntimeStep::Observe {
+    let mut state = molten_engine_shell::RuntimeState::new(1);
+    let ready = molten_engine_shell::RuntimeValue::string("service.ready");
+    state.apply_step(&molten_engine_shell::RuntimeStep::Observe {
         actor: "actor-1".to_owned(),
         pattern: ready.clone(),
     });
     state.apply_step(&ready_step("actor-1"));
-    state.apply_step(&crate::engine::RuntimeStep::Send {
+    state.apply_step(&molten_engine_shell::RuntimeStep::Send {
         from: "actor-1".to_owned(),
         to: "actor-2".to_owned(),
         body: ready,
@@ -98,8 +98,8 @@ fn scope_cleanup_retracts_owned_assertions_subscriptions_and_messages() {
 
 #[test]
 fn failed_turn_discloses_one_shot_effects() {
-    let state = crate::engine::RuntimeState::new(1);
-    let step = crate::engine::RuntimeStep::Clock {
+    let state = molten_engine_shell::RuntimeState::new(1);
+    let step = molten_engine_shell::RuntimeStep::Clock {
         actor: "actor-1".to_owned(),
     };
     let before = state.snapshot();
@@ -177,17 +177,19 @@ fn service_lifecycle_states_are_dataspace_assertions() {
     let evidence_ref = content_ref_from_bytes(b"readiness-evidence");
     let assertion = service_lifecycle_assertion("service:frontend", ServiceAssertionKind::Ready, None, &[evidence_ref])
         .expect("service assertion");
-    let mut state = crate::engine::RuntimeState::new(1);
-    state.apply_step(&crate::engine::RuntimeStep::Assert {
+    let mut state = molten_engine_shell::RuntimeState::new(1);
+    state.apply_step(&molten_engine_shell::RuntimeStep::Assert {
         actor: "service:frontend".to_owned(),
         value: assertion.clone(),
     });
 
     assert_eq!(state.snapshot().assertions.len(), 1);
     assert!(
-        crate::codec::to_text(&crate::engine::runtime_value_iovalue(&assertion).expect("assertion iovalue"))
-            .expect("render assertion")
-            .contains("lifecycle-service-assertion-v1")
+        molten_preserves_shell::to_text(
+            &molten_engine_shell::runtime_value_iovalue(&assertion).expect("assertion iovalue"),
+        )
+        .expect("render assertion")
+        .contains("lifecycle-service-assertion-v1")
     );
 }
 
