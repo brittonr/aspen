@@ -57,9 +57,9 @@ Deterministic profiles order by admitted FIFO or priority/FIFO policy and record
 
 ### Owning shell and receiving effects
 
-[`SchedulerRuntime<P>`](../src/fabric_time/shell/owned.rs) owns one admitted profile,
+[`SchedulerRuntime<P>`](../crates/molten-fabric-time/src/shell/owned.rs) owns one admitted profile,
 `ExtensionTimeContext`, scheduler state, activated capacity, and an application-owned
-[`SchedulerWakePort`](../src/fabric_time/ports.rs). Extensions construct their context
+[`SchedulerWakePort`](../crates/molten-fabric-time/src/ports.rs). Extensions construct their context
 with `ExtensionTimeContext::from_host`; the executable application fixture and
 conformance consumer use `for_application` with their explicitly admitted profile.
 That constructor does not establish system-extension authority or a manifest envelope.
@@ -82,7 +82,7 @@ owning port; it is a locator, not transferable authority. Concrete delivery reje
 a token unless the same occurrence is currently Ready with committed active/Ready
 accounting. A cancelled, blocked, selected or reused slot cannot consume an old token.
 
-[`ThreadSchedulerWakeAdapter`](../src/fabric_time/parts/adapters/p003/body.rs) prepares
+[`ThreadSchedulerWakeAdapter`](../crates/molten-fabric-time/src/parts/adapters/p003/body.rs) prepares
 the exact occurrence-qualified target and checks the committed token before unpark.
 `SimulationSchedulerWakeAdapter` independently buffers bounded tokens. `drain_next`
 returns a token; consumers call `SchedulerRuntime::resolve_wake` against current

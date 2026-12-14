@@ -695,6 +695,16 @@ Wave 57 extracted the thirtieth vertical shell crate (the 52nd `crates/molten-*`
 
 Registration: `molten-phases-shell` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-phases-shell`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #31: `crates/molten-fabric-time` (Wave 58)
+
+Wave 58 extracted the thirty-first vertical shell crate (the 53rd `crates/molten-*` crate), `crates/molten-fabric-time/` (`molten-fabric-time`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/fabric_time/` (all 40 files: `mod.rs`, `adapters.rs`, `parts/adapters/p00{0,1,2,3}/body.rs`, `canonical.rs`, `canonical/{entropy,events,parse,readback,records,runnable}.rs`, `capacity/{mod,tests}.rs`, `fixture.rs`, `fixture/{entropy,helpers,retention,runner,scenarios}.rs`, `history/mod.rs`, `ports.rs`, `shell.rs`, `shell/{owned,reservation}.rs`, `tests.rs`, `tests/{capacity,deadlines,entropyevidence,fixtures,properties,replay,scheduler}.rs`, `tests/adapters/{capacity,fencing,harness,mod,receiver,retention}.rs`) | `crates/molten-fabric-time/src/` (`lib.rs`, `adapters.rs`, `parts/adapters/p00{0,1,2,3}/body.rs`, `canonical*`, `capacity/`, `fixture*`, `history/mod.rs`, `ports.rs`, `shell*`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-fabric-time` depending only on `molten-core`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `molten-transport-fabric`, and `preserves` (dev-only `blake3` and `hegeltest`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, Iroh, or Redb); broke the 2-line `crate::system_extension::{Dispatcher, SystemExtensionExecutor}` seam via `TimeHostDescriptor` in `crates/molten-fabric-time/src/shell.rs` with root `src/lib.rs` implementing `TimeHostDescriptor for crate::system_extension::Dispatcher<E>` and re-exporting `molten_fabric_time::*` under `pub mod fabric_time`; `src/fabric_time/` removed completely |
+
+Registration: `molten-fabric-time` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-time`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`fabric-port-boundaries`), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

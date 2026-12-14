@@ -20,7 +20,7 @@ The helper `ready_overload_action` is shared by new wake, blocked wake, and yiel
 
 An existing occurrence can be woken only from blocked. Waking an already ready, running, completed, or cancelled occurrence yields `DuplicateRunnable`; it does not silently revive or reposition it. A successful blocked wake installs the supplied priority, takes a fresh checked enqueue sequence, and resets wait turns. Yield similarly requires running state and available ready capacity, then requeues the occurrence. These mechanics preserve atomicity: an unsuccessful transition does not partially free concurrency, change priority, or consume an enqueue position ([command staging](../../../crates/molten-core/src/fabric_time/dispatch/staging.rs)).
 
-`ExtensionTimeContext` adds service identity, admitted port-profile, and extension resource checks. Its blocked-resume path intentionally avoids charging the extension's active envelope twice. This outer boundary does not replace the shared ready-capacity law ([extension shell](../../../src/fabric_time/shell.rs)).
+`ExtensionTimeContext` adds service identity, admitted port-profile, and extension resource checks. Its blocked-resume path intentionally avoids charging the extension's active envelope twice. This outer boundary does not replace the shared ready-capacity law ([extension shell](../../../crates/molten-fabric-time/src/shell.rs)).
 
 ## Worked saturation scenario
 
@@ -42,7 +42,7 @@ These are turn-based decisions. A bounded wait counter is not a wall-clock laten
 
 ## Physical capacity and verification limits
 
-The shell capacity `Runtime` derives a plan from the profile and generation and fallibly reserves runnable and queue storage. Reservation failure denies activation rather than shrinking the scheduler. Accounting and reservation ownership are separate from selection semantics; concrete reservation slot types do not become canonical identity ([capacity shell](../../../src/fabric_time/capacity/mod.rs)). The pure scheduler also clones and collects state, so these reservations are not evidence of whole-runtime allocation freedom.
+The shell capacity `Runtime` derives a plan from the profile and generation and fallibly reserves runnable and queue storage. Reservation failure denies activation rather than shrinking the scheduler. Accounting and reservation ownership are separate from selection semantics; concrete reservation slot types do not become canonical identity ([capacity shell](../../../crates/molten-fabric-time/src/capacity/mod.rs)). The pure scheduler also clones and collects state, so these reservations are not evidence of whole-runtime allocation freedom.
 
 Suggested review exercises reproduce the saturation scenario, verify unchanged denied transitions, and test stale generation commands separately from stale scheduler state. Review terminal retention separately from active counters. No scheduler run is claimed here. Capacity observations and canonical choices do not establish host fairness, liveness, production readiness, or remote execution. [Runtime limit profiles](../../runtime-limit-profiles.md) select budgets, not additional execution authority.
 
@@ -51,6 +51,6 @@ Suggested review exercises reproduce the saturation scenario, verify unchanged d
 - [Fabric-time scheduler and capacity contract](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
 - [Runnable state machine](../../../crates/molten-core/src/fabric_time/dispatch/staging.rs) and [choice ordering](../../../crates/molten-core/src/fabric_time/dispatch/ranking.rs)
-- [System-extension scheduler admission](../../../src/fabric_time/shell.rs)
-- [Fallible capacity reservation shell](../../../src/fabric_time/capacity/mod.rs)
+- [System-extension scheduler admission](../../../crates/molten-fabric-time/src/shell.rs)
+- [Fallible capacity reservation shell](../../../crates/molten-fabric-time/src/capacity/mod.rs)
 - [Technical companion](../README.md)

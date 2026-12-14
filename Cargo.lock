@@ -4528,6 +4528,7 @@ dependencies = [
  "molten-executable-extent",
  "molten-fabric-crypto-identity",
  "molten-fabric-execution",
+ "molten-fabric-time",
  "molten-fastpath-core",
  "molten-job-dag-core",
  "molten-launch-peering",
@@ -4870,6 +4871,20 @@ dependencies = [
  "preserves",
  "rustix",
  "tempfile",
+]
+
+[[package]]
+name = "molten-fabric-time"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "hegeltest",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
 ]
 
 [[package]]

@@ -37,6 +37,7 @@ default_scope = [
   "-p", "molten-runtime-policy-shell",
   "-p", "molten-compute-capacity",
   "-p", "molten-fabric-crypto-identity",
+  "-p", "molten-fabric-time",
   "-p", "molten-world-head",
   "-p", "molten-world-promotion",
   "-p", "molten-actions",
@@ -232,6 +233,7 @@ molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
+molten-fabric-time = { path = "crates/molten-fabric-time" }
 molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-actions = { path = "crates/molten-actions" }
@@ -307,6 +309,7 @@ molten = { path = ".", features = ["test-fixtures"] }
 # Dev-only: the experimental loopback harness selection of operator decision D1, so root tests can
 # start an admitted fast-path shell. Release packages strip it (`flake.nix` workspaceCrateOverrides).
 molten-fastpath-core = { path = "crates/molten-fastpath-core", features = ["test-fixtures"] }
+molten-fabric-time = { path = "crates/molten-fabric-time", features = ["test-fixtures"] }
 # Dev-only lock-boundary seams for deterministic concurrency regressions; no new crate.
 molten-node-host = { path = "crates/molten-node-host", features = ["test-seams"] }
 schema-identity-conformance = { git = "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git", rev = "2562c8aa38a034061f9af9f3e17280494a5b8de2" }
@@ -357,6 +360,7 @@ molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
 molten-fabric-crypto-identity = { overflow-checks = true }
 molten-fabric-execution = { overflow-checks = true }
+molten-fabric-time = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }

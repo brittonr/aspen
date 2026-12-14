@@ -787,6 +787,7 @@
           "molten-executable-extent"
           "molten-fabric-crypto-identity"
           "molten-fabric-execution"
+          "molten-fabric-time"
           "molten-fastpath-core"
           "molten-job-dag-core"
           "molten-launch-peering"
@@ -863,6 +864,19 @@
           # `moltenRootTestBinaries` re-adds it, and `checks.fastpath-loopback-release-guard` proves
           # `packages.molten` links the fixture-free derivation. The crate's own tests run without it.
           molten-fastpath-core =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # The root crate's dev-dependency enables molten-fabric-time's `test-fixtures` so root
+          # tests can construct an ExtensionTimeContext snapshot. Strip it for non-test derivations;
+          # `moltenRootTestBinaries` re-adds it.
+          molten-fabric-time =
             attrs:
             let
               features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
@@ -1026,6 +1040,7 @@
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
         moltenEngineShellPkg = ws.workspaceMembers."molten-engine-shell".build;
         moltenPhasesShellPkg = ws.workspaceMembers."molten-phases-shell".build;
+        moltenFabricTimePkg = ws.workspaceMembers."molten-fabric-time".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1366,6 +1381,7 @@
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
           molten-engine-shell = moltenEngineShellPkg;
           molten-phases-shell = moltenPhasesShellPkg;
+          molten-fabric-time = moltenFabricTimePkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

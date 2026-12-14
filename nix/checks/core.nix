@@ -645,8 +645,8 @@ in
         cd "$src"
         adapters=(
           src/fabric_membership/adapters.rs
-          src/fabric_time/adapters.rs
-          src/fabric_time/parts/adapters
+          crates/molten-fabric-time/src/adapters.rs
+          crates/molten-fabric-time/src/parts/adapters
           src/fabric_transport/adapters.rs
           src/fabric_transport/parts/adapters
           src/fabric_durability/adapters.rs
@@ -654,7 +654,7 @@ in
         )
         ports=(
           src/fabric_membership/ports.rs
-          src/fabric_time/ports.rs
+          crates/molten-fabric-time/src/ports.rs
           src/fabric_transport/ports.rs
           src/fabric_durability/ports.rs
         )

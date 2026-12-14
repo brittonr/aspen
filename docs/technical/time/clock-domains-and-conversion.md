@@ -6,7 +6,7 @@ Molten represents time as admitted, explicitly supplied data rather than a unive
 
 The four variants of `TimeValue` are not interchangeable timestamps. `WallClockObservation` carries `unix_nanos`, uncertainty, and an observation sequence; `MonotonicInstant` carries process-local ticks; `LogicalEventTime` carries an ordering position; and `VirtualInstant` carries simulation-controlled ticks. Each includes a `profile_ref`. Although `TimeValue::ticks` exposes their numeric coordinate through one accessor, that accessor does not erase the domain distinction in the checked operations ([domain implementation](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)).
 
-This distinction prevents a common error: interpreting equality of integers as equality of events or durations. Logical position 100 and monotonic tick 100 need not describe related moments. Two monotonic observations from different profiles also fail the profile check. Even matching profile references do not establish synchronized origins across independent processes; the live adapter anchors an origin using a host `Instant` when constructed ([live adapter](../../../src/fabric_time/parts/adapters/p000/body.rs)).
+This distinction prevents a common error: interpreting equality of integers as equality of events or durations. Logical position 100 and monotonic tick 100 need not describe related moments. Two monotonic observations from different profiles also fail the profile check. Even matching profile references do not establish synchronized origins across independent processes; the live adapter anchors an origin using a host `Instant` when constructed ([live adapter](../../../crates/molten-fabric-time/src/parts/adapters/p000/body.rs)).
 
 `CheckedDuration` includes both profile and domain. `compare_time_values` validates both operands before comparing coordinates. Addition and subtraction validate the instant and duration, require equal domains, and use checked integer operations. A profile's duration limit applies independently of representability: a representable duration can still exceed the admitted bound. These are deterministic admission decisions, not measurements of whether a machine can wait that long.
 
@@ -47,5 +47,5 @@ Runtime budget admission is a separate concern: [runtime limit profiles](../../r
 - [Fabric time, scheduler, and entropy runtime](../../fabric-time-scheduler-runtime.md)
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
 - [Time domains and explicit conversion](../../../crates/molten-core/src/fabric_time/quantity/mod.rs)
-- [Live clock adapter and local deadlines](../../../src/fabric_time/parts/adapters/p000/body.rs)
+- [Live clock adapter and local deadlines](../../../crates/molten-fabric-time/src/parts/adapters/p000/body.rs)
 - [Technical companion](../README.md)

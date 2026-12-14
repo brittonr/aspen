@@ -6,7 +6,7 @@ A timer is deferred work owned by a particular lifecycle generation, not an inst
 
 `TimerKey` combines `service_id`, `generation`, and `sequence`. The schedule request also binds a profile, domain, deadline, timer kind, ordering key, coalescing policy, lateness policy, overload policy, and resource charge. In `schedule_timer`, a zero generation is rejected, and the request generation must match the explicitly supplied active generation. The function checks profile equality, supported domain membership, nonzero resource charges, checked slot accounting, positive periodic intervals, and positive catch-up bounds ([timer implementation](../../../crates/molten-core/src/fabric_time/alarm/mod.rs)).
 
-These checks have different responsibilities. The service identifier's shape is checked by the core, while correspondence with the actual hosting service is checked by `ExtensionTimeContext::schedule_timer`. That shell also requires a bound timer profile and checks the host's timer envelope before invoking the core ([extension time shell](../../../src/fabric_time/shell.rs)). A syntactically valid service name is consequently not sufficient admission authority.
+These checks have different responsibilities. The service identifier's shape is checked by the core, while correspondence with the actual hosting service is checked by `ExtensionTimeContext::schedule_timer`. That shell also requires a bound timer profile and checks the host's timer envelope before invoking the core ([extension time shell](../../../crates/molten-fabric-time/src/shell.rs)). A syntactically valid service name is consequently not sufficient admission authority.
 
 The core accepts explicit state and counts. It does not discover a lifecycle transition by querying a host, nor does it maintain a hidden global timer registry. In particular, generation comparison is only as current as the active-generation argument supplied by the integrating shell. Canonical evidence about an earlier scheduling decision cannot substitute for that current input.
 
@@ -44,5 +44,5 @@ The governing fixture command can exercise live and simulated adapters against c
 - [Runtime limit profiles](../../runtime-limit-profiles.md)
 - [Timer admission, ordering, and cleanup](../../../crates/molten-core/src/fabric_time/alarm/mod.rs)
 - [Timer polling and delivery](../../../crates/molten-core/src/fabric_time/alarm/progress.rs)
-- [System-extension timer admission](../../../src/fabric_time/shell.rs)
+- [System-extension timer admission](../../../crates/molten-fabric-time/src/shell.rs)
 - [Technical companion](../README.md)
