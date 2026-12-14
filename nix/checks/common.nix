@@ -517,6 +517,29 @@ let
             ) old.dependencies;
         })
       );
+      isEngineShell = dependency: dependency.crateName == "molten-engine-shell";
+      engineShellWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-engine-shell".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-engine-shell must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-engine-shell must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isRuntimePolicyShell old.dependencies)
+              "molten-engine-shell must depend on molten-runtime-policy-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isRuntimePolicyShell dependency then
+                runtimePolicyShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -536,8 +559,8 @@ let
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
         # molten-world-head, molten-world-promotion, molten-actions,
-        # molten-capabilities-shell, and molten-authority-shell are the only reverse dependencies
-        # of molten-node-host (and
+        # molten-capabilities-shell, molten-authority-shell, and molten-engine-shell are the only
+        # reverse dependencies of molten-node-host (and
         # molten + molten-prolly-map + molten-world-ops +
         # molten-world-verification + molten-launch-peering + molten-world-commit-merge +
         # molten-runtime-support + molten-transport-fabric + molten-fabric-execution +
@@ -546,9 +569,11 @@ let
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-actions +
-        # molten-capabilities-shell + molten-authority-shell for molten-preserves-shell;
+        # molten-capabilities-shell + molten-authority-shell + molten-engine-shell for
+        # molten-preserves-shell;
         # molten + molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell for molten-evidence-cluster-shell; molten +
+        # molten-engine-shell for molten-runtime-policy-shell; molten +
         # molten-fabric-execution + molten-compute-capacity + molten-fabric-crypto-identity for
         # molten-transport-fabric; molten + molten-dedupe + molten-compute-capacity for
         # molten-local-materialization; molten + molten-world-head for
@@ -607,6 +632,8 @@ let
             "molten root tests must depend on molten-capabilities-shell";
           assert pkgs.lib.assertMsg (builtins.any isAuthorityShell old.dependencies)
             "molten root tests must depend on molten-authority-shell";
+          assert pkgs.lib.assertMsg (builtins.any isEngineShell old.dependencies)
+            "molten root tests must depend on molten-engine-shell";
           assert pkgs.lib.assertMsg (builtins.any isFastpathCore old.dependencies)
             "molten root tests must depend on molten-fastpath-core";
           map (
@@ -661,6 +688,8 @@ let
               capabilitiesShellWithSeams
             else if isAuthorityShell dependency then
               authorityShellWithSeams
+            else if isEngineShell dependency then
+              engineShellWithSeams
             else if isFastpathCore dependency then
               fastpathCoreWithFixtures
             else

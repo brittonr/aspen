@@ -9,9 +9,9 @@ pub use molten_dataspace_core::carrier::EnvelopeBoundary;
 pub use molten_dataspace_core::carrier::EnvelopeInput;
 pub use molten_dataspace_core::carrier::EvidenceRef;
 
-type MoltenError = crate::failures::Failure;
-type Result<T> = crate::failures::Result<T>;
-type RailContentRef = crate::codec::ContentRef;
+type MoltenError = molten_node_host::error::Failure;
+type Result<T> = molten_node_host::error::Result<T>;
+type RailContentRef = molten_preserves_shell::ContentRef;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeDto {
@@ -37,8 +37,8 @@ fn kernel_ref(reference: &RailContentRef) -> Result<ContentRef> {
 impl EnvelopeTextBridge for Envelope {
     fn from_dto(dto: EnvelopeDto) -> Result<Self> {
         molten_dataspace_core::carrier::validate_version(dto.version)?;
-        let subject = super::runtime_value(&crate::codec::parse_text(&dto.subject_preserves)?)?;
-        let body = super::runtime_value(&crate::codec::parse_text(&dto.body_preserves)?)?;
+        let subject = super::runtime_value(&molten_preserves_shell::parse_text(&dto.subject_preserves)?)?;
+        let body = super::runtime_value(&molten_preserves_shell::parse_text(&dto.body_preserves)?)?;
         Ok(Self::new(EnvelopeInput {
             sender: dto.sender,
             subject,
@@ -53,8 +53,8 @@ impl EnvelopeTextBridge for Envelope {
         Ok(EnvelopeDto {
             version: self.version,
             sender: self.sender.clone(),
-            subject_preserves: crate::codec::to_text(&super::runtime_value_iovalue(&self.subject)?)?,
-            body_preserves: crate::codec::to_text(&super::runtime_value_iovalue(&self.body)?)?,
+            subject_preserves: molten_preserves_shell::to_text(&super::runtime_value_iovalue(&self.subject)?)?,
+            body_preserves: molten_preserves_shell::to_text(&super::runtime_value_iovalue(&self.body)?)?,
             blob_refs: self.blob_refs.iter().cloned().map(RailContentRef::from).collect(),
             capabilities: self.capabilities.clone(),
             evidence_refs: self.evidence_refs.clone(),

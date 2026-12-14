@@ -24,7 +24,7 @@ use self::replay::inputs;
 use self::replay::objects;
 pub use self::replay::run_vat_authority_graph_fixture;
 pub use self::replay::run_vat_portable_storage_fixture;
-pub use self::replay::run_vat_replay_fixture;
+pub use self::replay::run_vat_replay_fixture_with_generic_receipts;
 use self::replay::vat_debug_receipt_value;
 pub use self::replay::vat_fixture_summary;
 pub use self::timetravel::run_vat_time_travel_fixture;
@@ -72,7 +72,7 @@ use self::types::string;
 use self::types::to_text;
 
 type IoValue = preserves::IOValue;
-type Result<T> = crate::failures::Result<T>;
+type Result<T> = molten_node_host::error::Result<T>;
 
 #[cfg(test)]
 mod tests;

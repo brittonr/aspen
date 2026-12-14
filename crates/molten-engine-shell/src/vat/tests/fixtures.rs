@@ -18,7 +18,7 @@ fn vat_fixture_binds_near_far_actormap_pipeline_and_revocation_predicates() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.revocation-cleanup.v1")
     );
-    assert!(run.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
+    assert!(run.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(run.diagnostics.iter().any(|diagnostic| diagnostic == "expected-denials-present"));
     assert!(run.run_ref.starts_with("blake3:"));
 }
@@ -42,8 +42,8 @@ fn vat_snapshot_fixture_denies_unheld_authority() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.snapshot-authority.v2")
     );
-    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
-    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
+    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Pass));
+    assert!(snapshot.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(
         snapshot
             .receipts
@@ -75,18 +75,8 @@ fn vat_distributed_ref_fixture_records_lifetime_and_handoff() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.distributed-ref-lifetime.v1")
     );
-    assert!(
-        distributed_ref
-            .receipts
-            .iter()
-            .any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass)
-    );
-    assert!(
-        distributed_ref
-            .receipts
-            .iter()
-            .any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny)
-    );
+    assert!(distributed_ref.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Pass));
+    assert!(distributed_ref.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(
         distributed_ref
             .receipts
@@ -114,8 +104,8 @@ fn vat_rights_fixture_records_unseal_and_denials() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.rights-amplification.v1")
     );
-    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
-    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
+    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Pass));
+    assert!(rights.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(
         rights
             .receipts
@@ -143,8 +133,8 @@ fn vat_ambient_authority_fixture_denies_unendowed_authority() {
             .iter()
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.object-authority.v1")
     );
-    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
-    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
+    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Pass));
+    assert!(authority.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(
         authority
             .receipts
@@ -179,8 +169,8 @@ fn vat_promise_fixture_records_terminal_results_and_denials() {
             .any(|receipt| receipt.predicate == "molten.trellis-runtime.promise-pipeline.v1")
     );
     assert!(promise.receipts.iter().any(|receipt| receipt.predicate == "molten.trellis-runtime.promise-use.v1"));
-    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Pass));
-    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::engine::PredicateDecision::Deny));
+    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Pass));
+    assert!(promise.receipts.iter().any(|receipt| receipt.decision == crate::PredicateDecision::Deny));
     assert!(
         promise
             .receipts
@@ -218,7 +208,12 @@ fn vat_time_travel_fixture_records_trace_snapshot_replay_hooks() {
 
 #[test]
 fn vat_replay_fixture_reports_identity_and_first_divergence() {
-    let replay = run_vat_replay_fixture().expect("replay fixture");
+    let generic_pass = record("deterministic-replay-verify-v1", vec![string("pass")]);
+    let generic_deny = record("deterministic-replay-verify-v1", vec![string("deny")]);
+    let generic_first_divergence = record("deterministic-first-divergence-v1", vec![string("effect-response")]);
+    let replay =
+        run_vat_replay_fixture_with_generic_receipts(generic_pass, generic_deny, Some(generic_first_divergence))
+            .expect("replay fixture");
     assert_eq!(replay.receipts.len(), 6);
     assert!(replay.fixture_ref.starts_with("blake3:"));
     let rendered = to_text(&replay.value).expect("render replay fixture");

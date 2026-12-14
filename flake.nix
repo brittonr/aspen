@@ -781,6 +781,7 @@
           "molten-dataspace-core"
           "molten-dedupe"
           "molten-distributed-multinode-core"
+          "molten-engine-shell"
           "molten-evidence-cluster-shell"
           "molten-evidence-proof-core"
           "molten-executable-extent"
@@ -1022,6 +1023,7 @@
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
+        moltenEngineShellPkg = ws.workspaceMembers."molten-engine-shell".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1360,6 +1362,7 @@
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
+          molten-engine-shell = moltenEngineShellPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

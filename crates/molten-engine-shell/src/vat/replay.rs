@@ -1,6 +1,10 @@
 use super::*;
 
-pub fn run_vat_replay_fixture() -> Result<VatReplayFixture> {
+pub fn run_vat_replay_fixture_with_generic_receipts(
+    generic_pass_value: IoValue,
+    generic_deny_value: IoValue,
+    generic_first_divergence: Option<IoValue>,
+) -> Result<VatReplayFixture> {
     let expected = case_run(RunCase::Baseline)?;
     let actual = case_run(RunCase::Baseline)?;
     let changed_input = case_run(RunCase::Input)?;
@@ -8,13 +12,8 @@ pub fn run_vat_replay_fixture() -> Result<VatReplayFixture> {
     let changed_sequence = case_run(RunCase::Sequence)?;
     let changed_policy = case_run(RunCase::Policy)?;
     let changed_state = case_run(RunCase::State)?;
-    let generic_pass = crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::Baseline)?;
-    let generic_deny =
-        crate::playback::verify_fixture_value(crate::playback::ReplayFixtureVariant::ChangedEffectResponse)?;
-    let generic_first_divergence = generic_deny
-        .first_divergence
-        .clone()
-        .unwrap_or_else(|| record("deterministic-first-divergence-v1", Vec::new()));
+    let generic_first_divergence =
+        generic_first_divergence.unwrap_or_else(|| record("deterministic-first-divergence-v1", Vec::new()));
     let receipts = vec![
         vat_replay_receipt_value(&expected, &actual)?,
         vat_replay_receipt_value(&expected, &changed_input)?,
@@ -23,7 +22,7 @@ pub fn run_vat_replay_fixture() -> Result<VatReplayFixture> {
         vat_replay_receipt_value(&expected, &changed_policy)?,
         vat_replay_receipt_value(&expected, &changed_state)?,
     ];
-    let generic_receipts = vec![generic_pass.value, generic_deny.value, generic_first_divergence];
+    let generic_receipts = vec![generic_pass_value, generic_deny_value, generic_first_divergence];
     let mut diagnostic_receipts = receipts.clone();
     diagnostic_receipts.extend(generic_receipts.clone());
     let diagnostics = debug_diagnostics(&diagnostic_receipts)?;

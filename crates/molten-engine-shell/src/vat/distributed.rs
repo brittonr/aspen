@@ -32,8 +32,8 @@ fn dist_refs() -> Result<DistRefs> {
     })
 }
 
-fn dist_state(refs: &DistRefs, case: DistCase) -> crate::engine::RuntimeDistributedRefLifetimeState {
-    let mut state = crate::engine::RuntimeDistributedRefLifetimeState {
+fn dist_state(refs: &DistRefs, case: DistCase) -> crate::RuntimeDistributedRefLifetimeState {
+    let mut state = crate::RuntimeDistributedRefLifetimeState {
         far_ref: refs.far_ref.clone(),
         session_ref: refs.session_ref.clone(),
         replacement_ref: None,
@@ -63,7 +63,7 @@ fn dist_state(refs: &DistRefs, case: DistCase) -> crate::engine::RuntimeDistribu
     state
 }
 
-fn dist_receipts(refs: &DistRefs) -> Vec<crate::engine::RuntimePredicateReceipt> {
+fn dist_receipts(refs: &DistRefs) -> Vec<crate::RuntimePredicateReceipt> {
     [
         DistCase::Live,
         DistCase::Disconnected,
@@ -72,7 +72,7 @@ fn dist_receipts(refs: &DistRefs) -> Vec<crate::engine::RuntimePredicateReceipt>
         DistCase::PendingOpen,
     ]
     .into_iter()
-    .map(|case| crate::engine::evaluate_distributed_ref_lifetime(&dist_state(refs, case)).receipt)
+    .map(|case| crate::evaluate_distributed_ref_lifetime(&dist_state(refs, case)).receipt)
     .collect()
 }
 
@@ -109,7 +109,7 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
     ]);
     let sealed_value_ref = canonical_hash(&sealed_value)?;
 
-    let unsealed = crate::engine::evaluate_rights_amplification(&crate::engine::RuntimeRightsAmplificationState {
+    let unsealed = crate::evaluate_rights_amplification(&crate::RuntimeRightsAmplificationState {
         holder_object_ref: helper_ref.clone(),
         sealed_value_ref: sealed_value_ref.clone(),
         sealer_brand_ref: brand_ref.clone(),
@@ -117,17 +117,16 @@ pub fn run_vat_rights_fixture() -> Result<VatRightsFixture> {
         sealed_authority_refs: vec![root_ref.clone()],
         recovered_authority_refs: vec![root_ref.clone()],
     });
-    let wrong_unsealer =
-        crate::engine::evaluate_rights_amplification(&crate::engine::RuntimeRightsAmplificationState {
-            holder_object_ref: helper_ref.clone(),
-            sealed_value_ref: sealed_value_ref.clone(),
-            sealer_brand_ref: brand_ref.clone(),
-            unsealer_brand_ref: wrong_brand_ref,
-            sealed_authority_refs: vec![root_ref.clone()],
-            recovered_authority_refs: vec![root_ref.clone()],
-        });
+    let wrong_unsealer = crate::evaluate_rights_amplification(&crate::RuntimeRightsAmplificationState {
+        holder_object_ref: helper_ref.clone(),
+        sealed_value_ref: sealed_value_ref.clone(),
+        sealer_brand_ref: brand_ref.clone(),
+        unsealer_brand_ref: wrong_brand_ref,
+        sealed_authority_refs: vec![root_ref.clone()],
+        recovered_authority_refs: vec![root_ref.clone()],
+    });
     let over_recovery_ref = canonical_hash(&string("unsealed-extra-authority"))?;
-    let over_recovery = crate::engine::evaluate_rights_amplification(&crate::engine::RuntimeRightsAmplificationState {
+    let over_recovery = crate::evaluate_rights_amplification(&crate::RuntimeRightsAmplificationState {
         holder_object_ref: helper_ref,
         sealed_value_ref: sealed_value_ref.clone(),
         sealer_brand_ref: brand_ref.clone(),
@@ -159,22 +158,22 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
     let spawned = VatObjectRef::new(LOCAL_VAT_ID, SPAWNED_OBJECT_ID, VatReferenceKind::Near, Vec::new());
     let spawned_ref = spawned.object_ref()?;
     let authority_kinds = [
-        crate::engine::RuntimeObjectAuthorityKind::Filesystem,
-        crate::engine::RuntimeObjectAuthorityKind::Network,
-        crate::engine::RuntimeObjectAuthorityKind::Clock,
-        crate::engine::RuntimeObjectAuthorityKind::Process,
-        crate::engine::RuntimeObjectAuthorityKind::Dataspace,
-        crate::engine::RuntimeObjectAuthorityKind::Store,
-        crate::engine::RuntimeObjectAuthorityKind::Blob,
-        crate::engine::RuntimeObjectAuthorityKind::Consensus,
-        crate::engine::RuntimeObjectAuthorityKind::Choreography,
-        crate::engine::RuntimeObjectAuthorityKind::HostResource,
+        crate::RuntimeObjectAuthorityKind::Filesystem,
+        crate::RuntimeObjectAuthorityKind::Network,
+        crate::RuntimeObjectAuthorityKind::Clock,
+        crate::RuntimeObjectAuthorityKind::Process,
+        crate::RuntimeObjectAuthorityKind::Dataspace,
+        crate::RuntimeObjectAuthorityKind::Store,
+        crate::RuntimeObjectAuthorityKind::Blob,
+        crate::RuntimeObjectAuthorityKind::Consensus,
+        crate::RuntimeObjectAuthorityKind::Choreography,
+        crate::RuntimeObjectAuthorityKind::HostResource,
     ];
     let mut authority_refs = Vec::with_capacity(authority_kinds.len());
     let mut receipts = Vec::with_capacity(authority_kinds.len() + 1);
     for authority_kind in authority_kinds {
         let authority_ref = authority_descriptor_ref(authority_kind)?;
-        let denied = crate::engine::evaluate_object_authority(&crate::engine::RuntimeObjectAuthorityState {
+        let denied = crate::evaluate_object_authority(&crate::RuntimeObjectAuthorityState {
             object_ref: spawned_ref.clone(),
             requested_authority_ref: authority_ref.clone(),
             requested_authority_kind: authority_kind,
@@ -185,11 +184,11 @@ pub fn run_vat_ambient_authority_fixture() -> Result<VatAmbientAuthorityFixture>
         receipts.push(denied.receipt);
     }
 
-    let clock_ref = authority_descriptor_ref(crate::engine::RuntimeObjectAuthorityKind::Clock)?;
-    let clock_pass = crate::engine::evaluate_object_authority(&crate::engine::RuntimeObjectAuthorityState {
+    let clock_ref = authority_descriptor_ref(crate::RuntimeObjectAuthorityKind::Clock)?;
+    let clock_pass = crate::evaluate_object_authority(&crate::RuntimeObjectAuthorityState {
         object_ref: spawned_ref,
         requested_authority_ref: clock_ref.clone(),
-        requested_authority_kind: crate::engine::RuntimeObjectAuthorityKind::Clock,
+        requested_authority_kind: crate::RuntimeObjectAuthorityKind::Clock,
         endowed_authority_refs: vec![clock_ref.clone()],
         admitted_authority_refs: vec![clock_ref],
     });

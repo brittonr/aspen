@@ -8,7 +8,7 @@ r[impl aspen.ast_grep_runtime_authority_audits.profile] The `runtime-authority` 
 
 | Surface | Example scope |
 | --- | --- |
-| `core-runtime` | `src/engine/**/*.rs`, `src/node/runtime.rs` |
+| `core-runtime` | `crates/molten-engine-shell/src/**/*.rs`, `src/node/runtime.rs` |
 | `node-control` | `src/node/**/*.rs`, `src/cli/ops/node/**/*.rs` |
 | `effect-handlers` | `crates/molten-actions/src/**/*.rs`, `crates/molten-runtime-support/src/supplies/**/*.rs`, `crates/molten-resources-core/src/**/*.rs` |
 | `plugin-host` | `src/extension/**/*.rs`, `crates/molten-catalog-upgrades-core/src/**/*.rs`, `docs/plugin-extension-contracts/**/*.ncl` |

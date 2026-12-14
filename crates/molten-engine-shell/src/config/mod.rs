@@ -5,7 +5,7 @@ const MAX_RUNTIME_SUBSCRIPTIONS: usize = 4096;
 pub struct RuntimeStartupConfig {
     pub source_language: RuntimeConfigSource,
     #[serde(default)]
-    pub consensus: crate::quorum::ClusterConsensusConfig,
+    pub consensus: molten_runtime_policy_shell::quorum::ClusterConsensusConfig,
     pub actors: Vec<RuntimeActorConfig>,
     pub subscriptions: Vec<RuntimeSubscriptionConfig>,
 }
@@ -36,35 +36,35 @@ pub struct RuntimeSubscriptionConfig {
 
 impl RuntimeStartupConfig {
     // r[impl molten.nickel_toolchain.boundary]
-    pub fn from_nickel_export_json(source: &str) -> crate::failures::Result<Self> {
+    pub fn from_nickel_export_json(source: &str) -> molten_node_host::error::Result<Self> {
         let config: Self = serde_json::from_str(source).map_err(|error| {
-            crate::failures::Failure::invalid_harness(format!("invalid Nickel runtime export JSON: {error}"))
+            molten_node_host::error::Failure::invalid_harness(format!("invalid Nickel runtime export JSON: {error}"))
         })?;
         config.validate()?;
         Ok(config)
     }
 
-    pub fn validate(&self) -> crate::failures::Result<()> {
+    pub fn validate(&self) -> molten_node_host::error::Result<()> {
         if self.source_language != RuntimeConfigSource::Nickel {
-            return Err(crate::failures::Failure::invalid_harness(
+            return Err(molten_node_host::error::Failure::invalid_harness(
                 "runtime startup config must come from Nickel export",
             ));
         }
-        crate::quorum::validate_cluster_consensus_config(&self.consensus)?;
+        molten_runtime_policy_shell::quorum::validate_cluster_consensus_config(&self.consensus)?;
         if self.actors.len() > MAX_RUNTIME_ACTORS {
-            return Err(crate::failures::Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "runtime startup config exceeds {MAX_RUNTIME_ACTORS} actors"
             )));
         }
         if self.subscriptions.len() > MAX_RUNTIME_SUBSCRIPTIONS {
-            return Err(crate::failures::Failure::invalid_harness(format!(
+            return Err(molten_node_host::error::Failure::invalid_harness(format!(
                 "runtime startup config exceeds {MAX_RUNTIME_SUBSCRIPTIONS} subscriptions"
             )));
         }
         for subscription in &self.subscriptions {
-            super::runtime_value(&crate::codec::parse_text(&subscription.subject_preserves)?)?;
+            super::runtime_value(&molten_preserves_shell::parse_text(&subscription.subject_preserves)?)?;
             if !self.actors.iter().any(|actor| actor.id == subscription.actor) {
-                return Err(crate::failures::Failure::invalid_harness(format!(
+                return Err(molten_node_host::error::Failure::invalid_harness(format!(
                     "subscription actor {} is not declared",
                     subscription.actor.as_str()
                 )));
@@ -87,7 +87,7 @@ mod tests {
         }"#;
         let config = super::RuntimeStartupConfig::from_nickel_export_json(source).expect("config");
         assert_eq!(config.source_language, super::RuntimeConfigSource::Nickel);
-        assert_eq!(config.consensus.algorithm_profile, crate::quorum::CONSENSUS_PROFILE_RAFT);
+        assert_eq!(config.consensus.algorithm_profile, molten_runtime_policy_shell::quorum::CONSENSUS_PROFILE_RAFT);
         assert_eq!(config.actors[0].kind, super::RuntimeActorKind::Native);
         assert_eq!(config.actors[0].id.as_str(), "actor:consumer");
         assert_eq!(config.subscriptions[0].subject_preserves, "\"service.ready\"");
@@ -109,7 +109,7 @@ mod tests {
         }}"#
         );
         let config = super::RuntimeStartupConfig::from_nickel_export_json(&source).expect("config");
-        assert_eq!(config.consensus.algorithm_profile, crate::quorum::CONSENSUS_PROFILE_RAFT);
+        assert_eq!(config.consensus.algorithm_profile, molten_runtime_policy_shell::quorum::CONSENSUS_PROFILE_RAFT);
         assert_eq!(config.consensus.profile_version.as_deref(), Some("raft-production-v1"));
         assert_eq!(config.consensus.placement_ref.as_deref(), Some(TEST_CONTENT_REF));
     }

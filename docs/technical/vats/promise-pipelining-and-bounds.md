@@ -22,7 +22,7 @@ The [pipeline validator](../../../crates/molten-dataspace-core/src/predicates/se
 
 Each entry carries `sequence`, `target_ref`, and `operation`. Sequence values must be unique and strictly increasing in the supplied order. Targets must be canonical content references and operations nonempty. The check does not require contiguous numbering or a particular first sequence number. Thus entries numbered 10 and 30 can satisfy ordering just as entries numbered 1 and 2 can. Sorting a malformed queue before recording its evidence would conceal the submitted ordering error rather than explain it.
 
-The vat fixture uses a queue bound of four, visible in the [fixture constants](../../../src/engine/vat/types.rs). Four is not a universal product capacity or a measured throughput limit. The validator accepts an explicit bound; queue length is not a bound on payload bytes, object execution cost, total application promises, or wall-clock latency.
+The vat fixture uses a queue bound of four, visible in the [fixture constants](../../../crates/molten-engine-shell/src/vat/types.rs). Four is not a universal product capacity or a measured throughput limit. The validator accepts an explicit bound; queue length is not a bound on payload bytes, object execution cost, total application promises, or wall-clock latency.
 
 ## Admitting a dependent use
 
@@ -40,7 +40,7 @@ Now the source promise becomes broken because the target turn aborted. Keeping e
 
 ## Verification and limits
 
-The existing [vat property tests](../../../src/engine/vat/tests/properties.rs) cover queues within the fixture bound, overflow, and terminal cleanup. The [promise fixture](../../../src/engine/vat/fixtures.rs) constructs resolution, breakage, cancellation, timeout, terminal mutation denial, and unresolved-use denial cases. Suggested review compares each denial against the specific input boundary rather than merely checking for a receipt. These checks were inspected, not executed for this article.
+The existing [vat property tests](../../../crates/molten-engine-shell/src/vat/tests/properties.rs) cover queues within the fixture bound, overflow, and terminal cleanup. The [promise fixture](../../../crates/molten-engine-shell/src/vat/fixtures.rs) constructs resolution, breakage, cancellation, timeout, terminal mutation denial, and unresolved-use denial cases. Suggested review compares each denial against the specific input boundary rather than merely checking for a receipt. These checks were inspected, not executed for this article.
 
 The predicates provide no delivery guarantee, fairness proof, remote cancellation guarantee, or exactly-once execution guarantee. Bounded queuing prevents one represented queue from exceeding its declared entry count; production resource admission and transport behavior remain separate concerns.
 
@@ -52,6 +52,6 @@ The predicates provide no delivery guarantee, fairness proof, remote cancellatio
 - [Promise-state shape](../../../crates/molten-dataspace-core/src/predicates/settlement.rs)
 - [Promise transitions](../../../crates/molten-dataspace-core/src/predicates/settlement.rs)
 - [Pipeline and promise-use checks](../../../crates/molten-dataspace-core/src/predicates/settlement.rs)
-- [Vat fixture constants](../../../src/engine/vat/types.rs)
-- [Promise fixture](../../../src/engine/vat/fixtures.rs)
-- [Vat property tests](../../../src/engine/vat/tests/properties.rs)
+- [Vat fixture constants](../../../crates/molten-engine-shell/src/vat/types.rs)
+- [Promise fixture](../../../crates/molten-engine-shell/src/vat/fixtures.rs)
+- [Vat property tests](../../../crates/molten-engine-shell/src/vat/tests/properties.rs)

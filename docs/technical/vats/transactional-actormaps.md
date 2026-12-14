@@ -43,7 +43,7 @@ Now suppose admission fails after `new` is constructed. A valid rollback descrip
 
 The [predicate evaluator](../../../crates/molten-dataspace-core/src/predicates/ledger.rs) hashes the transaction representation and binds it into the receipt input. Its check labels describe canonical references, delta commit, rollback preservation, spawn visibility, and removal invalidation. A canonical receipt preserves what was checked; it is not authorization to publish the described state.
 
-The existing [vat property tests](../../../src/engine/vat/tests/properties.rs) generate spawn counts and cover successful commit, preserved rollback, and leaked-spawn denial. Suggested review extends beyond a happy-path receipt: compare object membership, reference visibility, and pending-action cleanup separately. The architecture documents `molten test vat run-fixture --out target/vat.preserves` and `molten test vat show target/vat.preserves` as fixture entry points. Those commands were not executed for this article.
+The existing [vat property tests](../../../crates/molten-engine-shell/src/vat/tests/properties.rs) generate spawn counts and cover successful commit, preserved rollback, and leaked-spawn denial. Suggested review extends beyond a happy-path receipt: compare object membership, reference visibility, and pending-action cleanup separately. The architecture documents `molten test vat run-fixture --out target/vat.preserves` and `molten test vat show target/vat.preserves` as fixture entry points. Those commands were not executed for this article.
 
 ## Limits and adjacent durability
 
@@ -57,4 +57,4 @@ The reference-set predicate does not inspect arbitrary behavior-state mutations,
 - [Actormap membership and rollback laws](../../../crates/molten-dataspace-core/src/predicates/ledger.rs)
 - [Rollback cleanup checks](../../../crates/molten-dataspace-core/src/predicates/teardown.rs)
 - [Predicate receipt construction](../../../crates/molten-dataspace-core/src/predicates/ledger.rs)
-- [Vat property tests](../../../src/engine/vat/tests/properties.rs)
+- [Vat property tests](../../../crates/molten-engine-shell/src/vat/tests/properties.rs)

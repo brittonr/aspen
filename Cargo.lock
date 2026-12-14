@@ -4522,6 +4522,7 @@ dependencies = [
  "molten-dataspace-core",
  "molten-dedupe",
  "molten-distributed-multinode-core",
+ "molten-engine-shell",
  "molten-evidence-cluster-shell",
  "molten-evidence-proof-core",
  "molten-executable-extent",
@@ -4773,6 +4774,25 @@ dependencies = [
  "molten-preserves-core",
  "molten-preserves-shell",
  "preserves",
+]
+
+[[package]]
+name = "molten-engine-shell"
+version = "0.1.0"
+dependencies = [
+ "flux-profiler",
+ "hegeltest",
+ "molten-core",
+ "molten-dataspace-core",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "molten-runtime-policy-shell",
+ "preserves",
+ "serde",
+ "serde_json",
+ "syndicate",
+ "tracing",
 ]
 
 [[package]]

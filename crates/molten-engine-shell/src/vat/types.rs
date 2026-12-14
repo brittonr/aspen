@@ -1,43 +1,44 @@
 use super::*;
 
 pub(super) const RUNTIME_VAT_AMBIENT_AUTHORITY_FIXTURE_SCHEMA: &str =
-    crate::codec::RUNTIME_VAT_AMBIENT_AUTHORITY_FIXTURE_SCHEMA;
+    molten_preserves_shell::RUNTIME_VAT_AMBIENT_AUTHORITY_FIXTURE_SCHEMA;
 pub(super) const RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA: &str =
-    crate::codec::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA;
+    molten_preserves_shell::RUNTIME_VAT_AUTHORITY_GRAPH_FIXTURE_SCHEMA;
 pub(super) const RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA: &str =
-    crate::codec::RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA;
-pub(super) const RUNTIME_VAT_FIXTURE_RUN_SCHEMA: &str = crate::codec::RUNTIME_VAT_FIXTURE_RUN_SCHEMA;
-pub(super) const RUNTIME_VAT_OBJECT_REF_SCHEMA: &str = crate::codec::RUNTIME_VAT_OBJECT_REF_SCHEMA;
+    molten_preserves_shell::RUNTIME_VAT_DISTRIBUTED_REF_FIXTURE_SCHEMA;
+pub(super) const RUNTIME_VAT_FIXTURE_RUN_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_FIXTURE_RUN_SCHEMA;
+pub(super) const RUNTIME_VAT_OBJECT_REF_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_OBJECT_REF_SCHEMA;
 pub(super) const RUNTIME_VAT_OBJECT_UPGRADE_RECIPE_SCHEMA: &str =
-    crate::codec::RUNTIME_VAT_OBJECT_UPGRADE_RECIPE_SCHEMA;
+    molten_preserves_shell::RUNTIME_VAT_OBJECT_UPGRADE_RECIPE_SCHEMA;
 pub(super) const RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA: &str =
-    crate::codec::RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA;
-pub(super) const RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA: &str = crate::codec::RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA;
-pub(super) const RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA: &str = crate::codec::RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA;
-pub(super) const RUNTIME_VAT_RESTORE_RECEIPT_SCHEMA: &str = crate::codec::RUNTIME_VAT_RESTORE_RECEIPT_SCHEMA;
-pub(super) const RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA: &str = crate::codec::RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA;
-pub(super) const RUNTIME_VAT_SNAPSHOT_SCHEMA: &str = crate::codec::RUNTIME_VAT_SNAPSHOT_SCHEMA;
-pub(super) const RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA: &str = crate::codec::RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA;
+    molten_preserves_shell::RUNTIME_VAT_PORTABLE_STORAGE_FIXTURE_SCHEMA;
+pub(super) const RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_PROMISE_FIXTURE_SCHEMA;
+pub(super) const RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_REPLAY_FIXTURE_SCHEMA;
+pub(super) const RUNTIME_VAT_RESTORE_RECEIPT_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_RESTORE_RECEIPT_SCHEMA;
+pub(super) const RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_RIGHTS_FIXTURE_SCHEMA;
+pub(super) const RUNTIME_VAT_SNAPSHOT_SCHEMA: &str = molten_preserves_shell::RUNTIME_VAT_SNAPSHOT_SCHEMA;
+pub(super) const RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA: &str =
+    molten_preserves_shell::RUNTIME_VAT_TIME_TRAVEL_FIXTURE_SCHEMA;
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 #[cfg(test)]
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
+    molten_preserves_shell::to_text(value)
 }
 
 pub(super) const LOCAL_VAT_ID: &str = "vat:fixture:local";
@@ -110,7 +111,7 @@ impl VatObjectRef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VatCallEvidence {
     pub name: String,
-    pub receipt: crate::engine::RuntimePredicateReceipt,
+    pub receipt: crate::RuntimePredicateReceipt,
 }
 
 impl VatCallEvidence {
@@ -126,7 +127,7 @@ impl VatCallEvidence {
 pub struct VatFixtureRun {
     pub value: IoValue,
     pub run_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 
@@ -135,7 +136,7 @@ pub struct VatSnapshotFixture {
     pub value: IoValue,
     pub snapshot_ref: String,
     pub fixture_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 
@@ -151,7 +152,7 @@ pub struct VatRestoreFixture {
 pub struct VatPromiseFixture {
     pub value: IoValue,
     pub fixture_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 
@@ -159,7 +160,7 @@ pub struct VatPromiseFixture {
 pub struct VatAmbientAuthorityFixture {
     pub value: IoValue,
     pub fixture_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 
@@ -167,7 +168,7 @@ pub struct VatAmbientAuthorityFixture {
 pub struct VatRightsFixture {
     pub value: IoValue,
     pub fixture_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 
@@ -175,7 +176,7 @@ pub struct VatRightsFixture {
 pub struct VatDistributedRefFixture {
     pub value: IoValue,
     pub fixture_ref: String,
-    pub receipts: Vec<crate::engine::RuntimePredicateReceipt>,
+    pub receipts: Vec<crate::RuntimePredicateReceipt>,
     pub diagnostics: Vec<String>,
 }
 

@@ -48,6 +48,7 @@ default_scope = [
   "-p", "molten-composition-core",
   "-p", "molten-coordination-core",
   "-p", "molten-dataspace-core",
+  "-p", "molten-engine-shell",
   "-p", "molten-evidence-proof-core",
   "-p", "molten-executable-extent",
   "-p", "molten-fastpath-core",
@@ -88,10 +89,10 @@ executable-extents = [
 ]
 job-dag-construction = ["dep:choregraph-nickel", "dep:nickel-eval"]
 marble-object-store = ["molten-prolly-map/marble-object-store"]
-profiler = ["dep:flux-profiler", "molten-profile-config-core/profiler"]
-profiler-alloc = ["profiler", "flux-profiler/alloc-profile", "molten-profile-config-core/profiler-alloc"]
-profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling", "molten-profile-config-core/profiler-disabled"]
-profiler-perf = ["profiler", "flux-profiler/perf", "molten-profile-config-core/profiler-perf"]
+profiler = ["dep:flux-profiler", "molten-engine-shell/profiler", "molten-profile-config-core/profiler"]
+profiler-alloc = ["profiler", "flux-profiler/alloc-profile", "molten-engine-shell/profiler-alloc", "molten-profile-config-core/profiler-alloc"]
+profiler-disabled = ["dep:flux-profiler", "flux-profiler/disable-profiling", "molten-engine-shell/profiler-disabled", "molten-profile-config-core/profiler-disabled"]
+profiler-perf = ["profiler", "flux-profiler/perf", "molten-engine-shell/profiler-perf", "molten-profile-config-core/profiler-perf"]
 spacewasm-pilot = ["dep:molten-spacewasm", "dep:spacewasm"]
 world-snapshot-vm-cohort = ["dep:vm-cohort-core"]
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
@@ -241,6 +242,7 @@ molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
 molten-coordination-core = { path = "crates/molten-coordination-core" }
 molten-dataspace-core = { path = "crates/molten-dataspace-core" }
+molten-engine-shell = { path = "crates/molten-engine-shell" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
 molten-executable-extent = { path = "crates/molten-executable-extent", optional = true }
 molten-fastpath-core = { path = "crates/molten-fastpath-core" }
@@ -347,6 +349,7 @@ molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-dedupe = { overflow-checks = true }
 molten-distributed-multinode-core = { overflow-checks = true }
+molten-engine-shell = { overflow-checks = true }
 molten-evidence-cluster-shell = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }

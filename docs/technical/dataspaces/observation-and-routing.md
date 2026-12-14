@@ -20,7 +20,7 @@ Error behavior also deserves precision. The private state matching helper conver
 
 ## Envelope routing is subject routing
 
-`LocalAdapter` stores an ordered map from actor identifiers to ordered subscription sets. `route_envelope` creates the envelope boundary and compares subscriptions against `envelope.subject`, not the body. Once one subscription matches for an actor, it pushes one `LocalDelivery` and breaks that actor's inner loop. Two overlapping subscriptions therefore produce at most one local delivery per actor for this routing call. The [adapter source](../../../src/engine/dataspace/mod.rs) shows the actual matching and break.
+`LocalAdapter` stores an ordered map from actor identifiers to ordered subscription sets. `route_envelope` creates the envelope boundary and compares subscriptions against `envelope.subject`, not the body. Once one subscription matches for an actor, it pushes one `LocalDelivery` and breaks that actor's inner loop. Two overlapping subscriptions therefore produce at most one local delivery per actor for this routing call. The [adapter source](../../../crates/molten-engine-shell/src/dataspace/mod.rs) shows the actual matching and break.
 
 A registered actor with no subscriptions receives no delivery through this method. A matching actor receives a boundary value, but that routing decision is not evidence that a handler executed, committed, persisted output, or passed every surrounding authority gate. Debug tracing records the match and delivery count; those observations are not canonical admission receipts.
 
@@ -34,9 +34,9 @@ Now compare an assertion observation: if two producers maintain the exact readin
 
 ## Reference evidence and verification
 
-The [reference harness](../../../src/engine/dataspace/syndicate/runner.rs) authorizes the Molten request before applying steps, previews fanout, and denies steps that exceed the supplied budget. It then compares canonical event references across the adopted local scenarios. That is scoped parity and resource evidence, not evidence of interoperable networking or inherited authority; the [governing reference boundary](../../syndicate-reference-harness.md) says so explicitly.
+The [reference harness](../../../crates/molten-engine-shell/src/dataspace/syndicate/runner.rs) authorizes the Molten request before applying steps, previews fanout, and denies steps that exceed the supplied budget. It then compares canonical event references across the adopted local scenarios. That is scoped parity and resource evidence, not evidence of interoperable networking or inherited authority; the [governing reference boundary](../../syndicate-reference-harness.md) says so explicitly.
 
-Suggested review cases are late observer registration, future assertion, retraction, overlapping local subscriptions, unsupported wildcard binding, and exact AST reference mismatch. The [existing routing tests](../../../src/engine/dataspace/tests.rs) cover current/future/retraction observation, envelope matching, and deterministic harness fanout throttling. These are recommended inspection and execution targets, not claimed execution results here.
+Suggested review cases are late observer registration, future assertion, retraction, overlapping local subscriptions, unsupported wildcard binding, and exact AST reference mismatch. The [existing routing tests](../../../crates/molten-engine-shell/src/dataspace/tests.rs) cover current/future/retraction observation, envelope matching, and deterministic harness fanout throttling. These are recommended inspection and execution targets, not claimed execution results here.
 
 ## Limits and non-claims
 
@@ -48,6 +48,6 @@ No routing result establishes freshness, remote availability, exactly-once handl
 - [Syndicate reference harness boundary](../../syndicate-reference-harness.md)
 - [Pattern parsing and matching](../../../crates/molten-dataspace-core/src/predicates/matcher.rs)
 - [State observation staging](../../../crates/molten-dataspace-core/src/dataspace/staging.rs)
-- [Local envelope adapter](../../../src/engine/dataspace/mod.rs)
-- [Reference admission and fanout](../../../src/engine/dataspace/syndicate/runner.rs)
-- [Routing and observation tests](../../../src/engine/dataspace/tests.rs)
+- [Local envelope adapter](../../../crates/molten-engine-shell/src/dataspace/mod.rs)
+- [Reference admission and fanout](../../../crates/molten-engine-shell/src/dataspace/syndicate/runner.rs)
+- [Routing and observation tests](../../../crates/molten-engine-shell/src/dataspace/tests.rs)

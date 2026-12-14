@@ -1,12 +1,12 @@
 use super::*;
 
 fn ref_from_bytes(bytes: &[u8]) -> String {
-    crate::codec::content_ref_from_bytes(bytes)
+    molten_preserves_shell::content_ref_from_bytes(bytes)
 }
 
 fn fixture_envelope() -> Envelope {
-    let subject = crate::engine::RuntimeValue::string("molten.runtime.local.subject");
-    let body = crate::engine::RuntimeValue::string("hello");
+    let subject = crate::RuntimeValue::string("molten.runtime.local.subject");
+    let body = crate::RuntimeValue::string("hello");
     Envelope::new(EnvelopeInput {
         sender: ActorId::parse("actor:alice").expect("actor id"),
         subject,
@@ -60,8 +60,8 @@ fn equivalent_envelopes_hash_identically_after_dto_boundary() {
 fn text_parsed_envelopes_canonicalize_to_the_direct_bytes() {
     let direct = fixture_envelope();
     let parse_value = |text: &str| {
-        let value = crate::codec::parse_text(text).expect("text");
-        crate::engine::runtime_value(&value).expect("runtime value")
+        let value = molten_preserves_shell::parse_text(text).expect("text");
+        crate::runtime_value(&value).expect("runtime value")
     };
     let parsed = Envelope::new(EnvelopeInput {
         sender: ActorId::parse("actor:alice").expect("actor id"),
@@ -81,7 +81,10 @@ fn dto_rejects_an_unsupported_version() {
     let mut dto = fixture_envelope().to_dto().expect("dto");
     dto.version = 2;
     let error = Envelope::from_dto(dto).expect_err("unsupported version must deny");
-    assert_eq!(error, crate::failures::Failure::invalid_harness("unsupported envelope version 2, expected 1"));
+    assert_eq!(
+        error,
+        molten_node_host::error::Failure::invalid_harness("unsupported envelope version 2, expected 1")
+    );
 }
 
 // Replaces the pre-extraction test of the same name. `ContentRef` is now the kernel type, whose

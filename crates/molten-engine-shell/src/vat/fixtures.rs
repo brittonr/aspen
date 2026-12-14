@@ -1,29 +1,29 @@
 use super::*;
 
 fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
-    let near_call = crate::engine::evaluate_near_far_refs(&crate::engine::RuntimeNearFarRefState {
+    let near_call = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.helper_ref.clone(),
-        reference_kind: crate::engine::RuntimeReferenceKind::Near,
+        reference_kind: crate::RuntimeReferenceKind::Near,
         is_live: true,
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: LOCAL_VAT_ID.to_string(),
-        call_mode: crate::engine::RuntimeReferenceCallMode::Synchronous,
+        call_mode: crate::RuntimeReferenceCallMode::Synchronous,
     });
-    let far_sync_denial = crate::engine::evaluate_near_far_refs(&crate::engine::RuntimeNearFarRefState {
+    let far_sync_denial = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
-        reference_kind: crate::engine::RuntimeReferenceKind::Far,
+        reference_kind: crate::RuntimeReferenceKind::Far,
         is_live: true,
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: REMOTE_VAT_ID.to_string(),
-        call_mode: crate::engine::RuntimeReferenceCallMode::Synchronous,
+        call_mode: crate::RuntimeReferenceCallMode::Synchronous,
     });
-    let far_async = crate::engine::evaluate_near_far_refs(&crate::engine::RuntimeNearFarRefState {
+    let far_async = crate::evaluate_near_far_refs(&crate::RuntimeNearFarRefState {
         reference_ref: objects.far_ref.clone(),
-        reference_kind: crate::engine::RuntimeReferenceKind::Far,
+        reference_kind: crate::RuntimeReferenceKind::Far,
         is_live: true,
         caller_vat_id: LOCAL_VAT_ID.to_string(),
         target_vat_id: REMOTE_VAT_ID.to_string(),
-        call_mode: crate::engine::RuntimeReferenceCallMode::Asynchronous,
+        call_mode: crate::RuntimeReferenceCallMode::Asynchronous,
     });
 
     Ok(vec![
@@ -43,8 +43,8 @@ fn near_far_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
 }
 
 fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
-    let committed = crate::engine::evaluate_actormap_transaction(&crate::engine::RuntimeActormapTransactionState {
-        outcome: crate::engine::RuntimeActormapTransactionOutcome::Committed,
+    let committed = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
+        outcome: crate::RuntimeActormapTransactionOutcome::Committed,
         before_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
         after_object_refs: sorted_refs(vec![
             objects.root_ref.clone(),
@@ -60,8 +60,8 @@ fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
         ]),
         used_object_refs: vec![objects.helper_ref.clone()],
     });
-    let rollback = crate::engine::evaluate_actormap_transaction(&crate::engine::RuntimeActormapTransactionState {
-        outcome: crate::engine::RuntimeActormapTransactionOutcome::RolledBack,
+    let rollback = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
+        outcome: crate::RuntimeActormapTransactionOutcome::RolledBack,
         before_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
         after_object_refs: sorted_refs(vec![objects.root_ref.clone(), objects.helper_ref.clone()]),
         spawned_object_refs: vec![objects.spawned_ref.clone()],
@@ -83,12 +83,12 @@ fn actormap_calls(objects: &FixtureObjects) -> Result<Vec<VatCallEvidence>> {
 }
 
 fn pipeline_call(far_ref: &str) -> Result<VatCallEvidence> {
-    let pipeline = crate::engine::evaluate_promise_pipeline(&crate::engine::RuntimePromisePipelineState::new(
-        crate::engine::RuntimePromiseState::pending("promise:far-call"),
+    let pipeline = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
+        crate::RuntimePromiseState::pending("promise:far-call"),
         PIPELINE_MAX_QUEUE,
         vec![
-            crate::engine::RuntimePromisePipelineEntry::new(1, far_ref.to_string(), "get"),
-            crate::engine::RuntimePromisePipelineEntry::new(2, far_ref.to_string(), "subscribe"),
+            crate::RuntimePromisePipelineEntry::new(1, far_ref.to_string(), "get"),
+            crate::RuntimePromisePipelineEntry::new(2, far_ref.to_string(), "subscribe"),
         ],
     ));
     Ok(VatCallEvidence {
@@ -98,7 +98,7 @@ fn pipeline_call(far_ref: &str) -> Result<VatCallEvidence> {
 }
 
 fn revocation_call(proxy_ref: &str) -> Result<VatCallEvidence> {
-    let revoked = crate::engine::evaluate_revocation_cleanup(&crate::engine::RuntimeRevocationCleanupState {
+    let revoked = crate::evaluate_revocation_cleanup(&crate::RuntimeRevocationCleanupState {
         revoked_refs: vec![proxy_ref.to_string()],
         attempted_use_refs: vec![proxy_ref.to_string()],
         remaining_assertion_refs: Vec::new(),
@@ -157,7 +157,7 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         sequence([helper_ref.clone()].iter().map(string).collect()),
     ]);
     let snapshot_ref = canonical_hash(&snapshot_body)?;
-    let pass = crate::engine::evaluate_snapshot_authority(&crate::engine::RuntimeSnapshotAuthorityState {
+    let pass = crate::evaluate_snapshot_authority(&crate::RuntimeSnapshotAuthorityState {
         snapshot_ref: snapshot_ref.clone(),
         admitted_authority_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone()]),
         claimed_authority_refs: vec![helper_ref.clone()],
@@ -165,7 +165,7 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
         readable_assertion_refs: vec![helper_ref.clone()],
         redacted_assertion_refs: Vec::new(),
     });
-    let denied = crate::engine::evaluate_snapshot_authority(&crate::engine::RuntimeSnapshotAuthorityState {
+    let denied = crate::evaluate_snapshot_authority(&crate::RuntimeSnapshotAuthorityState {
         snapshot_ref: snapshot_ref.clone(),
         admitted_authority_refs: sorted_refs(vec![root_ref.clone(), helper_ref.clone()]),
         claimed_authority_refs: vec![far_ref.clone()],
@@ -196,41 +196,35 @@ pub fn run_vat_snapshot_fixture() -> Result<VatSnapshotFixture> {
 pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
     let result_ref = canonical_hash(&string("far-call-result"))?;
     let cause_ref = canonical_hash(&string("target-turn-aborted"))?;
-    let pending = crate::engine::RuntimePromiseState::pending("promise:far-call");
-    let resolved = crate::engine::RuntimePromiseState::resolved("promise:far-call", result_ref.clone());
-    let broken =
-        crate::engine::RuntimePromiseState::broken("promise:failed-call", "target turn aborted", vec![cause_ref]);
-    let cancelled = crate::engine::RuntimePromiseState::cancelled("promise:cancelled-call", "caller revoked interest");
-    let timed_out = crate::engine::RuntimePromiseState::timed_out("promise:timeout-call", "logical timeout elapsed");
-    let changed_terminal = crate::engine::RuntimePromiseState::broken("promise:far-call", "late failure", Vec::new());
+    let pending = crate::RuntimePromiseState::pending("promise:far-call");
+    let resolved = crate::RuntimePromiseState::resolved("promise:far-call", result_ref.clone());
+    let broken = crate::RuntimePromiseState::broken("promise:failed-call", "target turn aborted", vec![cause_ref]);
+    let cancelled = crate::RuntimePromiseState::cancelled("promise:cancelled-call", "caller revoked interest");
+    let timed_out = crate::RuntimePromiseState::timed_out("promise:timeout-call", "logical timeout elapsed");
+    let changed_terminal = crate::RuntimePromiseState::broken("promise:far-call", "late failure", Vec::new());
 
-    let resolve_receipt = crate::engine::evaluate_promise_state_transition(&pending, &resolved).receipt;
+    let resolve_receipt = crate::evaluate_promise_state_transition(&pending, &resolved).receipt;
     let broken_receipt = settle_pending("promise:failed-call", &broken);
     let cancel_receipt = settle_pending("promise:cancelled-call", &cancelled);
     let timeout_receipt = settle_pending("promise:timeout-call", &timed_out);
-    let terminal_denial = crate::engine::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt;
-    let pipeline_cleanup = crate::engine::evaluate_promise_pipeline(&crate::engine::RuntimePromisePipelineState::new(
-        broken,
-        PIPELINE_MAX_QUEUE,
-        vec![crate::engine::RuntimePromisePipelineEntry::new(
-            1,
-            canonical_hash(&string("stale-target"))?,
-            "after-break",
-        )],
-    ))
-    .receipt;
+    let terminal_denial = crate::evaluate_promise_state_transition(&resolved, &changed_terminal).receipt;
+    let pipeline_cleanup =
+        crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(broken, PIPELINE_MAX_QUEUE, vec![
+            crate::RuntimePromisePipelineEntry::new(1, canonical_hash(&string("stale-target"))?, "after-break"),
+        ]))
+        .receipt;
     let dependent_call_ref = canonical_hash(&record("vat-dependent-call-v1", vec![string("use-promise-value")]))?;
-    let resolved_use = crate::engine::evaluate_promise_use(&crate::engine::RuntimePromiseUseState {
+    let resolved_use = crate::evaluate_promise_use(&crate::RuntimePromiseUseState {
         source: resolved.clone(),
-        use_kind: crate::engine::RuntimePromiseUseKind::ResolvedValue,
+        use_kind: crate::RuntimePromiseUseKind::ResolvedValue,
         dependent_call_ref: dependent_call_ref.clone(),
         admitted_resolution_ref: Some(result_ref),
         admitted_pipeline_ref: None,
     })
     .receipt;
-    let unresolved_use_denial = crate::engine::evaluate_promise_use(&crate::engine::RuntimePromiseUseState {
+    let unresolved_use_denial = crate::evaluate_promise_use(&crate::RuntimePromiseUseState {
         source: pending.clone(),
-        use_kind: crate::engine::RuntimePromiseUseKind::ResolvedValue,
+        use_kind: crate::RuntimePromiseUseKind::ResolvedValue,
         dependent_call_ref,
         admitted_resolution_ref: None,
         admitted_pipeline_ref: None,
@@ -264,10 +258,6 @@ pub fn run_vat_promise_fixture() -> Result<VatPromiseFixture> {
 }
 
 /// The receipt for settling the pending promise `promise_id` into `terminal`.
-fn settle_pending(
-    promise_id: &str,
-    terminal: &crate::engine::RuntimePromiseState,
-) -> crate::engine::RuntimePredicateReceipt {
-    crate::engine::evaluate_promise_state_transition(&crate::engine::RuntimePromiseState::pending(promise_id), terminal)
-        .receipt
+fn settle_pending(promise_id: &str, terminal: &crate::RuntimePromiseState) -> crate::RuntimePredicateReceipt {
+    crate::evaluate_promise_state_transition(&crate::RuntimePromiseState::pending(promise_id), terminal).receipt
 }

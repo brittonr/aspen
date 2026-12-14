@@ -4,7 +4,9 @@
 //! fixture encoders fails here.
 
 /// The refs the pre-extraction code produced, in fixture order.
-const PRE_EXTRACTION_REFS: [(&str, &str); 12] = [
+/// (`vat-replay` combines these vat runs with `molten::playback` receipts and is checked by the
+/// root `molten::engine` parity test.)
+const PRE_EXTRACTION_REFS: [(&str, &str); 11] = [
     ("vat-run", "blake3:574a3735be5e6915df48cfd9e109bcbb08ef11c6d93dd5f51379dea7f9dbf979"),
     ("vat-snapshot", "blake3:ccc76e94d12c3d2df469ce952e50d6ab496b3dcfc540fd2c2018535812abe4c3"),
     ("vat-snapshot-fixture", "blake3:c451f6ed2c4a1e6575d65f9b8ae7dc7393b0eb520a3570572acdef386f3beb0d"),
@@ -14,13 +16,12 @@ const PRE_EXTRACTION_REFS: [(&str, &str); 12] = [
     ("vat-distributed", "blake3:f4b3a29b84c30740a60842ffaae725943916e0f843629ae5d4b4e0461b1acb0d"),
     ("vat-restore", "blake3:7f02de3f5e2a2edbdc2105610f4c13d1278e412a771024380b8e3d3c4fbb233c"),
     ("vat-time-travel", "blake3:e374b6d51bbe64a888807d3af35e85edeb9e6729b1499a237d5d20bca333518d"),
-    ("vat-replay", "blake3:43213e5023106e79fb5073705d1370b6a8bdbf416425e345d47d61ba2e427bbf"),
     ("vat-graph", "blake3:35cbaf39a18102551438fbf0888d82ca1a36f708133340b49a96848b15f07951"),
     ("vat-storage", "blake3:920ae668d9c7cca7d6d8cbab6d8a49842b6903c01a83fe40b524930875441b85"),
 ];
 
 /// The refs the fixtures produce now, labelled as in [`PRE_EXTRACTION_REFS`].
-fn observed_refs() -> crate::failures::Result<Vec<(&'static str, String)>> {
+fn observed_refs() -> molten_node_host::error::Result<Vec<(&'static str, String)>> {
     let snapshot = super::run_vat_snapshot_fixture()?;
     Ok(vec![
         ("vat-run", super::run_vat_fixture()?.run_ref),
@@ -32,7 +33,6 @@ fn observed_refs() -> crate::failures::Result<Vec<(&'static str, String)>> {
         ("vat-distributed", super::run_vat_distributed_ref_fixture()?.fixture_ref),
         ("vat-restore", super::run_vat_restore_fixture()?.fixture_ref),
         ("vat-time-travel", super::run_vat_time_travel_fixture()?.fixture_ref),
-        ("vat-replay", super::run_vat_replay_fixture()?.fixture_ref),
         ("vat-graph", super::run_vat_authority_graph_fixture()?.fixture_ref),
         ("vat-storage", super::run_vat_portable_storage_fixture()?.fixture_ref),
     ])

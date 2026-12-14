@@ -8,7 +8,7 @@ pub fn requires_fresh_scan(receipt: &AuditReceipt, current_rule_bundle_hash: &st
 /// The runtime spine: the shell runtime, the node runtime facade with its kernel builders, and the
 /// dataspace kernel.
 const CORE_RUNTIME_SCAN_SCOPES: &[&str] = &[
-    "src/engine/**/*.rs",
+    "crates/molten-engine-shell/src/**/*.rs",
     "src/node/runtime.rs",
     "crates/molten-dataspace-core/src/**/*.rs",
     "crates/molten-service-fsm-core/src/bindings/**/*.rs",

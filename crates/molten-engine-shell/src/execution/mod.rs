@@ -117,17 +117,18 @@ pub fn hostcall_capability(
 
 #[cfg(test)]
 mod tests {
-    fn envelope_with_caps(caps: Vec<crate::engine::Capability>) -> crate::engine::Envelope {
-        crate::engine::Envelope::new(crate::engine::EnvelopeInput {
-            sender: crate::engine::ActorId::parse("actor:wasm").expect("sender"),
-            subject: crate::engine::RuntimeValue::string("service.ready"),
-            body: crate::engine::RuntimeValue::string("ready"),
+    fn envelope_with_caps(caps: Vec<crate::Capability>) -> crate::Envelope {
+        crate::Envelope::new(crate::EnvelopeInput {
+            sender: crate::ActorId::parse("actor:wasm").expect("sender"),
+            subject: crate::RuntimeValue::string("service.ready"),
+            body: crate::RuntimeValue::string("ready"),
             blob_refs: vec![
-                crate::engine::ContentRef::parse(&crate::codec::content_ref_from_bytes(b"blob")).expect("blob"),
+                crate::ContentRef::parse(&molten_preserves_shell::content_ref_from_bytes(b"blob")).expect("blob"),
             ],
             capabilities: caps,
             evidence_refs: vec![
-                crate::engine::EvidenceRef::parse(crate::codec::content_ref_from_bytes(b"evidence")).expect("evidence"),
+                crate::EvidenceRef::parse(molten_preserves_shell::content_ref_from_bytes(b"evidence"))
+                    .expect("evidence"),
             ],
         })
         .expect("envelope")
@@ -141,7 +142,7 @@ mod tests {
         assert_eq!(admission.capability, "hostcall:send");
 
         let error = super::admit_hostcall(&envelope, super::RuntimeHostcall::BlobGet).expect_err("blob get denied");
-        assert_eq!(error.category(), crate::engine::RuntimeErrorCategory::DeniedOperation);
+        assert_eq!(error.category(), crate::RuntimeErrorCategory::DeniedOperation);
     }
 
     #[test]
@@ -164,7 +165,7 @@ mod tests {
             super::hostcall_capability(super::RuntimeHostcall::Subscribe).expect("hostcall cap"),
         ]);
         let record = super::steel_orchestration_record(
-            crate::codec::content_ref_from_bytes(b"script"),
+            molten_preserves_shell::content_ref_from_bytes(b"script"),
             "spawn-inspect",
             &envelope,
         );

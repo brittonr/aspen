@@ -7,43 +7,39 @@ fn hegel_promise_pipeline_ordering_bounds_and_terminal_cleanup(tc: TestCase) {
     let queue_len = tc.draw(hegel::generators::integers::<u64>().min_value(0).max_value(4));
     let queue = (0..queue_len)
         .map(|index| {
-            crate::engine::RuntimePromisePipelineEntry::new(index + 1, vat_test_ref(&format!("target-{index}")), "call")
+            crate::RuntimePromisePipelineEntry::new(index + 1, vat_test_ref(&format!("target-{index}")), "call")
         })
         .collect::<Vec<_>>();
-    let pending = crate::engine::evaluate_promise_pipeline(&crate::engine::RuntimePromisePipelineState::new(
-        crate::engine::RuntimePromiseState::pending("promise:hegel"),
+    let pending = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
+        crate::RuntimePromiseState::pending("promise:hegel"),
         PIPELINE_MAX_QUEUE,
         queue,
     ));
-    assert_eq!(pending.receipt.decision, crate::engine::PredicateDecision::Pass);
+    assert_eq!(pending.receipt.decision, crate::PredicateDecision::Pass);
 
     let overflow_len = tc.draw(hegel::generators::integers::<u64>().min_value(5).max_value(8));
     let overflow_queue = (0..overflow_len)
         .map(|index| {
-            crate::engine::RuntimePromisePipelineEntry::new(
-                index + 1,
-                vat_test_ref(&format!("overflow-{index}")),
-                "call",
-            )
+            crate::RuntimePromisePipelineEntry::new(index + 1, vat_test_ref(&format!("overflow-{index}")), "call")
         })
         .collect::<Vec<_>>();
-    let overflow = crate::engine::evaluate_promise_pipeline(&crate::engine::RuntimePromisePipelineState::new(
-        crate::engine::RuntimePromiseState::pending("promise:overflow"),
+    let overflow = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
+        crate::RuntimePromiseState::pending("promise:overflow"),
         PIPELINE_MAX_QUEUE,
         overflow_queue,
     ));
-    assert_eq!(overflow.receipt.decision, crate::engine::PredicateDecision::Deny);
+    assert_eq!(overflow.receipt.decision, crate::PredicateDecision::Deny);
 
-    let terminal = crate::engine::evaluate_promise_pipeline(&crate::engine::RuntimePromisePipelineState::new(
-        crate::engine::RuntimePromiseState::broken("promise:terminal", "causal failure", Vec::new()),
+    let terminal = crate::evaluate_promise_pipeline(&crate::RuntimePromisePipelineState::new(
+        crate::RuntimePromiseState::broken("promise:terminal", "causal failure", Vec::new()),
         PIPELINE_MAX_QUEUE,
-        vec![crate::engine::RuntimePromisePipelineEntry::new(
+        vec![crate::RuntimePromisePipelineEntry::new(
             1,
             vat_test_ref("stale-terminal"),
             "late-call",
         )],
     ));
-    assert_eq!(terminal.receipt.decision, crate::engine::PredicateDecision::Deny);
+    assert_eq!(terminal.receipt.decision, crate::PredicateDecision::Deny);
 }
 #[hegel::test(test_cases = 16)]
 fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
@@ -52,8 +48,8 @@ fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
     let spawned =
         sorted_refs((0..spawn_count).map(|index| vat_test_ref(&format!("spawned-{index}"))).collect::<Vec<_>>());
     let after = sorted_refs(before.iter().cloned().chain(spawned.iter().cloned()).collect());
-    let committed = crate::engine::evaluate_actormap_transaction(&crate::engine::RuntimeActormapTransactionState {
-        outcome: crate::engine::RuntimeActormapTransactionOutcome::Committed,
+    let committed = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
+        outcome: crate::RuntimeActormapTransactionOutcome::Committed,
         before_object_refs: before.clone(),
         after_object_refs: after.clone(),
         spawned_object_refs: spawned.clone(),
@@ -61,10 +57,10 @@ fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
         visible_object_refs: after,
         used_object_refs: vec![before[0].clone()],
     });
-    assert_eq!(committed.receipt.decision, crate::engine::PredicateDecision::Pass);
+    assert_eq!(committed.receipt.decision, crate::PredicateDecision::Pass);
 
-    let rollback = crate::engine::evaluate_actormap_transaction(&crate::engine::RuntimeActormapTransactionState {
-        outcome: crate::engine::RuntimeActormapTransactionOutcome::RolledBack,
+    let rollback = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
+        outcome: crate::RuntimeActormapTransactionOutcome::RolledBack,
         before_object_refs: before.clone(),
         after_object_refs: before.clone(),
         spawned_object_refs: spawned.clone(),
@@ -72,10 +68,10 @@ fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
         visible_object_refs: before.clone(),
         used_object_refs: Vec::new(),
     });
-    assert_eq!(rollback.receipt.decision, crate::engine::PredicateDecision::Pass);
+    assert_eq!(rollback.receipt.decision, crate::PredicateDecision::Pass);
 
-    let leaked_spawn = crate::engine::evaluate_actormap_transaction(&crate::engine::RuntimeActormapTransactionState {
-        outcome: crate::engine::RuntimeActormapTransactionOutcome::RolledBack,
+    let leaked_spawn = crate::evaluate_actormap_transaction(&crate::RuntimeActormapTransactionState {
+        outcome: crate::RuntimeActormapTransactionOutcome::RolledBack,
         before_object_refs: before.clone(),
         after_object_refs: before,
         spawned_object_refs: spawned.clone(),
@@ -83,7 +79,7 @@ fn hegel_actormap_commit_and_rollback_invariants(tc: TestCase) {
         visible_object_refs: spawned,
         used_object_refs: Vec::new(),
     });
-    assert_eq!(leaked_spawn.receipt.decision, crate::engine::PredicateDecision::Deny);
+    assert_eq!(leaked_spawn.receipt.decision, crate::PredicateDecision::Deny);
 }
 
 fn vat_test_ref(label: &str) -> String {

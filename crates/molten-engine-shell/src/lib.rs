@@ -3,6 +3,10 @@
 //! dataspace cache, envelope text rendering, routing traces and the Iroh, Wasmtime and Steel
 //! adapters.
 
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
 #[path = "vat/mod.rs"]
 mod actor_cell;
 pub mod dataspace;
@@ -38,7 +42,7 @@ pub use actor_cell::run_vat_distributed_ref_fixture;
 pub use actor_cell::run_vat_fixture;
 pub use actor_cell::run_vat_portable_storage_fixture;
 pub use actor_cell::run_vat_promise_fixture;
-pub use actor_cell::run_vat_replay_fixture;
+pub use actor_cell::run_vat_replay_fixture_with_generic_receipts;
 pub use actor_cell::run_vat_restore_fixture;
 pub use actor_cell::run_vat_rights_fixture;
 pub use actor_cell::run_vat_snapshot_fixture;
