@@ -2,7 +2,7 @@ use molten_core::coordination_delivery::*;
 
 use super::support::*;
 
-const GENERATED_PROFILE: &str = "config/coordination-delivery/generated/profile.json";
+const GENERATED_PROFILE: &[u8] = include_bytes!("../../../../../config/coordination-delivery/generated/profile.json");
 
 #[derive(Debug, serde::Deserialize)]
 struct Projection {
@@ -22,8 +22,7 @@ struct Projection {
 // r[verify molten.coordination_delivery.final_validation]
 #[test]
 fn nickel_matches_the_rust_policy_and_manifest_projection() {
-    let bytes = std::fs::read(GENERATED_PROFILE).expect("generated delivery profile");
-    let projection = serde_json::from_slice::<Projection>(&bytes).expect("parse generated delivery profile");
+    let projection = serde_json::from_slice::<Projection>(GENERATED_PROFILE).expect("parse generated delivery profile");
     assert_eq!(projection.schema, "molten.coordination-delivery-profile.v1");
     assert_eq!(projection.policy, policy());
     assert_eq!(projection.manifest, manifest(&projection.policy));

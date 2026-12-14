@@ -4518,6 +4518,7 @@ dependencies = [
  "molten-composition-core",
  "molten-compute-capacity",
  "molten-coordination-core",
+ "molten-coordination-delivery",
  "molten-core",
  "molten-dataspace-core",
  "molten-dedupe",
@@ -4726,6 +4727,23 @@ version = "0.1.0"
 dependencies = [
  "hegeltest",
  "molten-preserves-core",
+]
+
+[[package]]
+name = "molten-coordination-delivery"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

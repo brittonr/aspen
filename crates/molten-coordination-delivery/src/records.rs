@@ -70,7 +70,7 @@ pub struct CanonicalCommitReceipt {
     pub bytes: Vec<u8>,
 }
 
-pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Result<CanonicalCommitReceipt> {
+pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> molten_node_host::error::Result<CanonicalCommitReceipt> {
     if receipt.queue_id.is_empty()
         || receipt.request_ref.is_empty()
         || receipt.operation_ref.is_empty()
@@ -81,7 +81,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
         || receipt.claims_exactly_once
         || receipt.non_claims != required_delivery_non_claims()
     {
-        return Err(crate::failures::Failure::invalid_harness("coordination delivery receipt is invalid"));
+        return Err(molten_node_host::error::Failure::invalid_harness("coordination delivery receipt is invalid"));
     }
     let value = record(DELIVERY_COMMIT_RECEIPT_RECORD, vec![
         field("schema", string(DELIVERY_COMMIT_RECEIPT_SCHEMA)),
@@ -104,9 +104,11 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
         field("claims-exactly-once", boolean(receipt.claims_exactly_once)),
         field("non-claims", sequence(receipt.non_claims.iter().map(string).collect())),
     ]);
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_DELIVERY_RECEIPT_BYTES {
-        return Err(crate::failures::Failure::invalid_harness("coordination delivery receipt exceeds its byte bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "coordination delivery receipt exceeds its byte bound",
+        ));
     }
     Ok(CanonicalCommitReceipt {
         receipt_ref: hash_bytes(DELIVERY_RECEIPT_DOMAIN, &bytes),
@@ -116,7 +118,7 @@ pub fn canonical_commit_receipt(receipt: &CommitReceipt) -> crate::failures::Res
     })
 }
 
-pub fn identify_canonical_status(status: &DeliveryStatus) -> crate::failures::Result<String> {
+pub fn identify_canonical_status(status: &DeliveryStatus) -> molten_node_host::error::Result<String> {
     let active = status
         .active_claims
         .iter()
@@ -149,9 +151,11 @@ pub fn identify_canonical_status(status: &DeliveryStatus) -> crate::failures::Re
         field("truncated", boolean(status.truncated)),
         field("payloads-rendered", boolean(status.payloads_rendered)),
     ]);
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     if bytes.len() > MAX_DELIVERY_STATUS_BYTES || status.payloads_rendered {
-        return Err(crate::failures::Failure::invalid_harness("coordination delivery status is invalid or over bound"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "coordination delivery status is invalid or over bound",
+        ));
     }
     Ok(hash_bytes(DELIVERY_STATUS_DOMAIN, &bytes))
 }
@@ -163,7 +167,7 @@ fn hash_bytes(domain: &'static str, bytes: &[u8]) -> String {
 }
 
 fn optional_text(value: Option<&str>) -> preserves::IOValue {
-    crate::codec::optional_string_value(value)
+    molten_preserves_shell::optional_string_value(value)
 }
 
 fn boolean(value: bool) -> preserves::IOValue {
@@ -171,15 +175,15 @@ fn boolean(value: bool) -> preserves::IOValue {
 }
 
 fn number(value: u64) -> preserves::IOValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> preserves::IOValue {
-    crate::codec::string(value.as_ref())
+    molten_preserves_shell::string(value.as_ref())
 }
 
 fn sequence(values: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
@@ -187,5 +191,5 @@ fn field(label: &'static str, value: preserves::IOValue) -> preserves::IOValue {
 }
 
 fn record(label: &'static str, fields: Vec<preserves::IOValue>) -> preserves::IOValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }

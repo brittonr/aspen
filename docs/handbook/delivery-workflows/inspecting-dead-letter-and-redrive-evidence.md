@@ -10,7 +10,7 @@ Return to the [Handbook](../README.md). The [coordination contract](../../coordi
 
 ## 1. Decide whether you have item evidence or only a count
 
-Start with queue identity, policy reference, state reference, and revision. The [status record](../../../src/coordination_delivery/records.rs) includes ready, retry, in-flight, dead-letter, completed, and failed-attempt counts. It also carries a `truncated` field and a bounded active-claim projection. A dead-letter count identifies a population, not the selected item's history.
+Start with queue identity, policy reference, state reference, and revision. The [status record](../../../crates/molten-coordination-delivery/src/records.rs) includes ready, retry, in-flight, dead-letter, completed, and failed-attempt counts. It also carries a `truncated` field and a bounded active-claim projection. A dead-letter count identifies a population, not the selected item's history.
 
 Obtain the selected entry from the published state's `dead_letter` map through the owning integration. Match its `item.item_ref`, content and metadata references, entry tick, cycle, attempts in that cycle, total attempts, and reason. Keep referenced payload access separately authorized; status deliberately does not render payload bytes.
 
@@ -40,7 +40,7 @@ Worked inspection example: suppose supplied evidence shows one poison attempt in
 
 ## 5. Classify commit and follow-up observations separately
 
-Compare the receipt with the published state and [shell reconciliation rules](../../../src/coordination_delivery/service.rs). An unknown commit is read back once: exact planned state means applied after reconciliation; exact expected state means not applied; another state remains unknown. Retain currentness, durability, and engine epoch alongside that classification.
+Compare the receipt with the published state and [shell reconciliation rules](../../../crates/molten-coordination-delivery/src/service.rs). An unknown commit is read back once: exact planned state means applied after reconciliation; exact expected state means not applied; another state remains unknown. Retain currentness, durability, and engine epoch alongside that classification.
 
 Only after confirmed commit does the shell attempt timer and status work. A failed retention-timer cancellation does not undo the redrive. Record its timer reference as unresolved follow-up evidence rather than requesting another cycle. Keep the full service observations when available because receipt fields do not encode every observation Boolean.
 
@@ -53,4 +53,4 @@ Stop at unresolved commit or external-effect uncertainty. The completed packet s
 - [Dead-letter and recovery companion](../../technical/replication/dead-letter-redrive-and-recovery.md)
 - [State and attempt fields](../../../crates/molten-core/src/coordination_delivery/model/state.rs)
 - [Redrive and cleanup implementation](../../../crates/molten-core/src/coordination_delivery/transition/retention.rs)
-- [Commit shell and reconciliation](../../../src/coordination_delivery/service.rs)
+- [Commit shell and reconciliation](../../../crates/molten-coordination-delivery/src/service.rs)

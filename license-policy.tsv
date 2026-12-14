@@ -10,6 +10,7 @@ package	crates/molten-cli/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-composition-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-compute-capacity/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-coordination-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-coordination-delivery/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-dataspace-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-dedupe/Cargo.toml	AGPL-3.0-or-later

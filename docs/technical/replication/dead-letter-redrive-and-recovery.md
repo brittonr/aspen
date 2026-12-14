@@ -26,7 +26,7 @@ This is removal from the delivery state's dead-letter collection. The inspected 
 
 ## Recovery separates planning from durable outcome
 
-The [delivery shell](../../../src/coordination_delivery/service.rs) loads the published queue state, checks the expected state reference and revision, then invokes the pure planner. Only an applied transition reaches compare-and-commit. Stale expected state produces a preserving outcome rather than a speculative write.
+The [delivery shell](../../../crates/molten-coordination-delivery/src/service.rs) loads the published queue state, checks the expected state reference and revision, then invokes the pure planner. Only an applied transition reaches compare-and-commit. Stale expected state produces a preserving outcome rather than a speculative write.
 
 If compare-and-commit returns an unknown disposition or an error marked outcome-unknown, the shell reads the queue once. Equality with the exact planned published state yields `AppliedAfterReconciliation`; equality with the expected prior state yields `NotAppliedAfterReconciliation`; another observed state yields `Unknown`. The code does not blindly issue a second commit.
 
@@ -44,7 +44,7 @@ Now consider the alternative where readback finds a third state, perhaps reflect
 
 ## Verification and limits
 
-The existing [uncertainty tests](../../../src/coordination_delivery/tests/uncertain.rs) inspect unknown-before and unknown-after commit handling, timer failure after durable commit, stale observations, and stale expected state. They are source evidence for those scenarios; they were not executed for this article. Suggested additional review follows a redriven item's cycle, sequence, retained attempts, and old-token rejection, then exercises DLQ capacity and retention cutoff boundaries.
+The existing [uncertainty tests](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs) inspect unknown-before and unknown-after commit handling, timer failure after durable commit, stale observations, and stale expected state. They are source evidence for those scenarios; they were not executed for this article. Suggested additional review follows a redriven item's cycle, sequence, retained attempts, and old-token rejection, then exercises DLQ capacity and retention cutoff boundaries.
 
 A dead letter does not imply safe payload, a redrive does not authorize worker effects, and successful reconciliation does not prove global ordering or a correct external system. Receipts remain canonical outcome records, not mutation capabilities. At-least-once delivery, bounded history, and explicit uncertainty do not establish exactly-once effects or production readiness.
 
@@ -55,6 +55,6 @@ A dead letter does not imply safe payload, a redrive does not authorize worker e
 - [Dead-letter entry and attempt helpers](../../../crates/molten-core/src/coordination_delivery/transition/support.rs)
 - [Failure and exhaustion transitions](../../../crates/molten-core/src/coordination_delivery/transition/completion.rs)
 - [Redrive and retention transitions](../../../crates/molten-core/src/coordination_delivery/transition/retention.rs)
-- [Delivery commit and readback shell](../../../src/coordination_delivery/service.rs)
-- [Uncertain-commit and follow-up failure tests](../../../src/coordination_delivery/tests/uncertain.rs)
+- [Delivery commit and readback shell](../../../crates/molten-coordination-delivery/src/service.rs)
+- [Uncertain-commit and follow-up failure tests](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs)
 - [Technical companion](../README.md)

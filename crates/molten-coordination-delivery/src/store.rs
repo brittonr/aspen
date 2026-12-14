@@ -8,35 +8,35 @@ const DELIVERY_STATE_TABLE: redb::TableDefinition<&str, &[u8]> =
     redb::TableDefinition::new("coordination_delivery_states_v1");
 const MAX_QUEUE_ID_BYTES: usize = 192;
 
-pub(crate) enum CommitKind {
+pub enum CommitKind {
     AlreadyApplied,
     Stale,
     Applied,
 }
 
-pub(crate) struct CommitArgs<'a, P> {
-    pub(crate) key: &'a str,
-    pub(crate) requested_engine_epoch: u64,
-    pub(crate) expected_revision: u64,
-    pub(crate) expected_state_ref: Option<&'a str>,
-    pub(crate) next: &'a P,
+pub struct CommitArgs<'a, P> {
+    pub key: &'a str,
+    pub requested_engine_epoch: u64,
+    pub expected_revision: u64,
+    pub expected_state_ref: Option<&'a str>,
+    pub next: &'a P,
 }
 
-pub(crate) struct CommitSpec {
-    pub(crate) database_file: &'static str,
-    pub(crate) state_table: redb::TableDefinition<'static, &'static str, &'static [u8]>,
-    pub(crate) extra_tables: &'static [redb::TableDefinition<'static, &'static str, &'static [u8]>],
-    pub(crate) max_state_bytes: usize,
-    pub(crate) initial_revision: u64,
-    pub(crate) namespace_error: (&'static str, &'static str),
-    pub(crate) epoch_error: (&'static str, &'static str),
-    pub(crate) encode_bound_error: (&'static str, &'static str),
-    pub(crate) decode_bound_error: (&'static str, &'static str),
-    pub(crate) redb_code: &'static str,
-    pub(crate) node_state_code: &'static str,
+pub struct CommitSpec {
+    pub database_file: &'static str,
+    pub state_table: redb::TableDefinition<'static, &'static str, &'static [u8]>,
+    pub extra_tables: &'static [redb::TableDefinition<'static, &'static str, &'static [u8]>],
+    pub max_state_bytes: usize,
+    pub initial_revision: u64,
+    pub namespace_error: (&'static str, &'static str),
+    pub epoch_error: (&'static str, &'static str),
+    pub encode_bound_error: (&'static str, &'static str),
+    pub decode_bound_error: (&'static str, &'static str),
+    pub redb_code: &'static str,
+    pub node_state_code: &'static str,
 }
 
-pub(crate) trait CommitAdapter {
+pub trait CommitAdapter {
     type Published: PartialEq;
     type Observation;
     type Error;
@@ -52,14 +52,14 @@ pub(crate) trait CommitAdapter {
     fn error(code: &'static str, detail: impl Into<String>) -> Self::Error;
 }
 
-pub(crate) struct CommitEngine<A> {
+pub struct CommitEngine<A> {
     database: redb::Database,
     engine_epoch: u64,
     _adapter: std::marker::PhantomData<A>,
 }
 
 impl<A: CommitAdapter> CommitEngine<A> {
-    pub(crate) fn open(
+    pub fn open(
         storage: &molten_node_host::node_state::Scope,
         engine_epoch: u64,
     ) -> std::result::Result<Self, A::Error> {
@@ -85,11 +85,11 @@ impl<A: CommitAdapter> CommitEngine<A> {
         })
     }
 
-    pub(crate) fn database(&self) -> &redb::Database {
+    pub fn database(&self) -> &redb::Database {
         &self.database
     }
 
-    pub(crate) fn load(&self, key: &str) -> std::result::Result<Option<A::Published>, A::Error> {
+    pub fn load(&self, key: &str) -> std::result::Result<Option<A::Published>, A::Error> {
         A::validate_key(key)?;
         let read = self.database.begin_read().map_err(Self::redb_err)?;
         let table = read.open_table(A::SPEC.state_table).map_err(Self::redb_err)?;
@@ -100,7 +100,7 @@ impl<A: CommitAdapter> CommitEngine<A> {
             .transpose()
     }
 
-    pub(crate) fn compare_and_commit(
+    pub fn compare_and_commit(
         &mut self,
         args: CommitArgs<'_, A::Published>,
     ) -> std::result::Result<A::Observation, A::Error> {

@@ -55,9 +55,9 @@ A redrive starts another cycle and keeps the attempt history. Consequently `(ite
 
 ## Commit receipt interpretation
 
-The [coordination receipt](../../../src/coordination_delivery/records.rs) binds queue, request, operation, before/after state, revision, status, currentness, durability, engine epoch, timer references, failed timer references, optional status reference, and issue. Its status strings are `denied`, `duplicate-replay`, `applied`, `already-applied`, `applied-after-reconciliation`, `not-applied-after-reconciliation`, `stale`, and `unknown`.
+The [coordination receipt](../../../crates/molten-coordination-delivery/src/records.rs) binds queue, request, operation, before/after state, revision, status, currentness, durability, engine epoch, timer references, failed timer references, optional status reference, and issue. Its status strings are `denied`, `duplicate-replay`, `applied`, `already-applied`, `applied-after-reconciliation`, `not-applied-after-reconciliation`, `stale`, and `unknown`.
 
-Worked failure case: a receipt can name a planned `after-state-ref` while its status is `unknown` or `not-applied-after-reconciliation`. The [builder](../../../src/coordination_delivery/service.rs) takes that field from the transition, not a fresh authoritative final-state proof. Read status and storage observation together before saying that state was published. Likewise, a confirmed queue commit with failed timer references is not a failed queue commit.
+Worked failure case: a receipt can name a planned `after-state-ref` while its status is `unknown` or `not-applied-after-reconciliation`. The [builder](../../../crates/molten-coordination-delivery/src/service.rs) takes that field from the transition, not a fresh authoritative final-state proof. Read status and storage observation together before saying that state was published. Likewise, a confirmed queue commit with failed timer references is not a failed queue commit.
 
 ## Sources
 
@@ -66,4 +66,4 @@ Worked failure case: a receipt can name a planned `after-state-ref` while its st
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
 - [CLI declaration](../../../crates/molten-cli/src/cli/workflow/delivery/command.rs)
 - [Diagnostic receipt parsing](../../../crates/molten-dedupe/src/check.rs)
-- [Coordination receipt encoding](../../../src/coordination_delivery/records.rs)
+- [Coordination receipt encoding](../../../crates/molten-coordination-delivery/src/records.rs)

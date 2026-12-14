@@ -20,7 +20,7 @@ The pure core is in `crates/molten-core/src/coordination_delivery/`. It owns:
 - BLAKE3 identities; and
 - worker-admission and operator-status projections.
 
-The shell is in `src/coordination_delivery/`. It owns:
+The shell is in `crates/molten-coordination-delivery/src/`. It owns:
 
 - capability-rooted Redb storage;
 - compare-and-commit execution;

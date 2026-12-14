@@ -19,6 +19,7 @@
     "path+file:///workspace/crates/molten-composition-core#0.1.0",
     "path+file:///workspace/crates/molten-compute-capacity#0.1.0",
     "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+    "path+file:///workspace/crates/molten-coordination-delivery#0.1.0",
     "path+file:///workspace/crates/molten-core#0.1.0",
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-dedupe#0.1.0",
@@ -82,6 +83,7 @@
     "molten-composition-core": "path+file:///workspace/crates/molten-composition-core#0.1.0",
     "molten-compute-capacity": "path+file:///workspace/crates/molten-compute-capacity#0.1.0",
     "molten-coordination-core": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
+    "molten-coordination-delivery": "path+file:///workspace/crates/molten-coordination-delivery#0.1.0",
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-dedupe": "path+file:///workspace/crates/molten-dedupe#0.1.0",
@@ -132,8 +134,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "744154185d5fd7148f5f3cac16d107f7e5305ba5ff2a60a6f660399c9038c04c",
-  "inputsHash": "ed1ca7f3c53833a0a784b5e53fee3026c12b6c58677e5b61c3a1ab0b8948c7cd",
+  "cargoLockHash": "e335e6b443cbf50b681e39edc941aafbe732302ca6d6af97b98682b9ffb3040a",
+  "inputsHash": "7a696636030527b43c65b3699f4365e7c5edad694a10a3446d761b2c8123e2dd",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2364,6 +2366,10 @@
           "externCrateName": "molten_coordination_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-coordination-delivery#0.1.0",
+          "externCrateName": "molten_coordination_delivery"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
           "externCrateName": "molten_core"
         },
@@ -3257,6 +3263,77 @@
       "crateBin": [],
       "links": null,
       "description": "no_std coordination primitives, fencing tokens, lease time, and control-registry transitions for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-coordination-delivery#0.1.0": {
+      "crateName": "molten-coordination-delivery",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-coordination-delivery"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Coordination-delivery imperative shell, capability-rooted Redb compare-and-commit store, canonical Preserves receipts, and simulation harness for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-core#0.1.0": {

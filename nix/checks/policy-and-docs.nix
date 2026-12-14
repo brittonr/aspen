@@ -732,11 +732,11 @@ in
           exit 1
         fi
         rg -Fq 'pub trait DeliveryCommitPort' \
-          src/coordination_delivery/ports.rs
+          crates/molten-coordination-delivery/src/ports.rs
         rg -Fq 'pub trait DeliveryTimerPort' \
-          src/coordination_delivery/ports.rs
+          crates/molten-coordination-delivery/src/ports.rs
         rg -Fq 'pub trait DeliveryStatusPort' \
-          src/coordination_delivery/ports.rs
+          crates/molten-coordination-delivery/src/ports.rs
         touch "$out"
       '';
 

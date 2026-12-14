@@ -697,6 +697,25 @@ let
             ) old.dependencies;
         })
       );
+      isCoordinationDelivery = dependency: dependency.crateName == "molten-coordination-delivery";
+      coordinationDeliveryWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-coordination-delivery".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-coordination-delivery must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-coordination-delivery must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -715,7 +734,8 @@ let
         # molten-protocol-cluster-core, molten-evidence-cluster-shell,
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
-        # molten-world-head, molten-world-promotion, molten-world-witness, molten-actions,
+        # molten-world-head, molten-world-promotion, molten-world-witness,
+        # molten-coordination-delivery, molten-actions,
         # molten-capabilities-shell, molten-authority-shell, molten-engine-shell,
         # molten-phases-shell, molten-fabric-durability, molten-fabric-membership,
         # molten-fabric-time, and molten-fabric-transport are the only reverse dependencies of
@@ -727,7 +747,8 @@ let
         # molten-protocol-cluster-core + molten-evidence-cluster-shell +
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
-        # molten-world-head + molten-world-promotion + molten-world-witness + molten-actions +
+        # molten-world-head + molten-world-promotion + molten-world-witness +
+        # molten-coordination-delivery + molten-actions +
         # molten-capabilities-shell + molten-authority-shell + molten-engine-shell +
         # molten-phases-shell + molten-fabric-durability + molten-fabric-membership +
         # molten-fabric-time + molten-fabric-transport for molten-preserves-shell;
@@ -792,6 +813,8 @@ let
             "molten root tests must depend on molten-world-promotion";
           assert pkgs.lib.assertMsg (builtins.any isWorldWitness old.dependencies)
             "molten root tests must depend on molten-world-witness";
+          assert pkgs.lib.assertMsg (builtins.any isCoordinationDelivery old.dependencies)
+            "molten root tests must depend on molten-coordination-delivery";
           assert pkgs.lib.assertMsg (builtins.any isActions old.dependencies)
             "molten root tests must depend on molten-actions";
           assert pkgs.lib.assertMsg (builtins.any isCapabilitiesShell old.dependencies)
@@ -860,6 +883,8 @@ let
               worldPromotionWithSeams
             else if isWorldWitness dependency then
               worldWitnessWithSeams
+            else if isCoordinationDelivery dependency then
+              coordinationDeliveryWithSeams
             else if isActions dependency then
               actionsWithSeams
             else if isCapabilitiesShell dependency then

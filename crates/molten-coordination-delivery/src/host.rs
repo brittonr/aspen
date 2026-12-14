@@ -13,19 +13,22 @@ pub struct BindingFacts {
     pub port_bindings: std::collections::BTreeMap<String, String>,
 }
 
+/// Read-only projection seam for an admitted system-extension manifest.
+pub trait AdmittedManifestRef {
+    fn manifest(&self) -> &molten_core::system_extension::AdmittedSystemExtensionManifest;
+    fn manifest_ref(&self) -> &str;
+    fn required_port_binding_refs(&self) -> std::collections::BTreeSet<&str>;
+}
+
 // r[impl molten.coordination_delivery.consistency_durability]
 pub fn project_binding(
-    admitted: &crate::system_extension::AdmittedManifest,
+    admitted: &impl AdmittedManifestRef,
     active_generation: u64,
     lifecycle_running: bool,
     delivery: &DeliveryManifest,
 ) -> Result<BindingFacts, DeliveryIssue> {
     let system = admitted.manifest();
-    let admitted_binding_refs = admitted
-        .required_port_bindings()
-        .iter()
-        .map(|binding| binding.binding_ref.as_str())
-        .collect::<std::collections::BTreeSet<_>>();
+    let admitted_binding_refs = admitted.required_port_binding_refs();
     if system.extension_id != delivery.extension_id
         || system.service_id != delivery.service_id
         || system.implementation_ref != delivery.implementation_ref

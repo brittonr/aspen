@@ -32,7 +32,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Symptom: the coordination receipt is `unknown`
 
-**Discriminating evidence.** The [shell](../../../src/coordination_delivery/service.rs) reads back once after an unknown commit disposition or outcome-unknown error. Exact planned published state yields `applied-after-reconciliation`; exact expected state yields `not-applied-after-reconciliation`; anything else remains `unknown`. A readback error instead leaves a service error, not a fabricated classification.
+**Discriminating evidence.** The [shell](../../../crates/molten-coordination-delivery/src/service.rs) reads back once after an unknown commit disposition or outcome-unknown error. Exact planned published state yields `applied-after-reconciliation`; exact expected state yields `not-applied-after-reconciliation`; anything else remains `unknown`. A readback error instead leaves a service error, not a fabricated classification.
 
 **Safe next action.** Retain both candidate states and the observed state. Keep currentness, durability, and engine epoch alongside the status: reconciliation retains an original observation when present. An `after-state-ref` in the receipt names the planned transition and cannot independently prove publication.
 
@@ -48,7 +48,7 @@ This procedure is source-checked and has not been executed. It uses existing art
 
 ## Worked failure boundary
 
-The checked-in [uncertainty fixtures](../../../src/coordination_delivery/tests/uncertain.rs) distinguish unknown-before apply, unknown-after apply, and timer failure after commit. In the timer-failure fixture, the expected status is `Applied`, a failed timer reference is recorded, and the stored head matches the planned after-state. Those assertions are inspected source, not results from this documentation work.
+The checked-in [uncertainty fixtures](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs) distinguish unknown-before apply, unknown-after apply, and timer failure after commit. In the timer-failure fixture, the expected status is `Applied`, a failed timer reference is recorded, and the stored head matches the planned after-state. Those assertions are inspected source, not results from this documentation work.
 
 If that claimed worker later produces an uncertain external effect, this fixture supplies no exactly-once guarantee. The [addressable actor contract](../../addressable-actor-runtime.md#unknown-effects) requires degraded unknown state and explicit resolution before checkpoint recovery; resolution itself does not authorize automatic effect retry. End diagnosis with the exact unresolved boundary and responsible evidence owner, not a blanket “safe to retry.”
 
@@ -58,5 +58,5 @@ If that claimed worker later produces an uncertain external effect, this fixture
 - [Coordination delivery contract](../../coordination-delivery.md)
 - [Recovery companion](../../technical/replication/dead-letter-redrive-and-recovery.md)
 - [Addressable actor unknown-effect contract](../../addressable-actor-runtime.md)
-- [Unknown-commit and timer-failure fixtures](../../../src/coordination_delivery/tests/uncertain.rs)
-- [Shell readback and effect ordering](../../../src/coordination_delivery/service.rs)
+- [Unknown-commit and timer-failure fixtures](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs)
+- [Shell readback and effect ordering](../../../crates/molten-coordination-delivery/src/service.rs)

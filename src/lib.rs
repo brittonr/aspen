@@ -28,7 +28,21 @@ pub mod content_store_adapter;
 pub use molten_profile_config_core::context_profile_core;
 #[path = "protocol/session.rs"]
 pub mod conversation;
-pub mod coordination_delivery;
+pub use molten_coordination_delivery as coordination_delivery;
+
+impl molten_coordination_delivery::AdmittedManifestRef for crate::system_extension::AdmittedManifest {
+    fn manifest(&self) -> &molten_core::system_extension::AdmittedSystemExtensionManifest {
+        Self::manifest(self)
+    }
+
+    fn manifest_ref(&self) -> &str {
+        Self::manifest_ref(self)
+    }
+
+    fn required_port_binding_refs(&self) -> std::collections::BTreeSet<&str> {
+        self.required_port_bindings().iter().map(|binding| binding.binding_ref.as_str()).collect()
+    }
+}
 #[path = "node/identity.rs"]
 pub mod credential;
 #[path = "retention/mod.rs"]

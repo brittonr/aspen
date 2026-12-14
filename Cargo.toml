@@ -52,6 +52,7 @@ default_scope = [
   "-p", "molten-protocol-session-core",
   "-p", "molten-composition-core",
   "-p", "molten-coordination-core",
+  "-p", "molten-coordination-delivery",
   "-p", "molten-dataspace-core",
   "-p", "molten-engine-shell",
   "-p", "molten-evidence-proof-core",
@@ -252,6 +253,7 @@ molten-catalog-upgrades-core = { path = "crates/molten-catalog-upgrades-core" }
 molten-protocol-session-core = { path = "crates/molten-protocol-session-core" }
 molten-composition-core = { path = "crates/molten-composition-core" }
 molten-coordination-core = { path = "crates/molten-coordination-core" }
+molten-coordination-delivery = { path = "crates/molten-coordination-delivery" }
 molten-dataspace-core = { path = "crates/molten-dataspace-core" }
 molten-engine-shell = { path = "crates/molten-engine-shell" }
 molten-evidence-proof-core = { path = "crates/molten-evidence-proof-core" }
@@ -360,6 +362,7 @@ molten-cli = { overflow-checks = true }
 molten-composition-core = { overflow-checks = true }
 molten-compute-capacity = { overflow-checks = true }
 molten-coordination-core = { overflow-checks = true }
+molten-coordination-delivery = { overflow-checks = true }
 molten-core = { overflow-checks = true }
 molten-dataspace-core = { overflow-checks = true }
 molten-dedupe = { overflow-checks = true }

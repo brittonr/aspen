@@ -8,7 +8,7 @@ This checklist is source-checked, not an executed verification report. Ask for a
 
 ## Establish the operation being reviewed
 
-- [ ] Does the proposal say whether it changes diagnostic deduplication, coordination transitions, or worker effects? Record each owner explicitly. The [diagnostic library](../../../crates/molten-dedupe/src/lib.rs) and [coordination shell](../../../src/coordination_delivery/service.rs) are not one atomic external-effect system.
+- [ ] Does the proposal say whether it changes diagnostic deduplication, coordination transitions, or worker effects? Record each owner explicitly. The [diagnostic library](../../../crates/molten-dedupe/src/lib.rs) and [coordination shell](../../../crates/molten-coordination-delivery/src/service.rs) are not one atomic external-effect system.
 - [ ] Are scope, producer, consumer, sequence, intent, payload reference, and ordered policy/evidence references preserved in the evidence packet? Require canonical records, not a screenshot of a short summary.
 - [ ] Is identity derived from canonical Preserves with BLAKE3 rather than Rust layout, host paths, wall time, or an informal payload label? If scope is supplied by name, show the exact name-derived binding; if explicit, show which reference won.
 - [ ] Does the proposed fix retain the original diagnostic coordinates? A new sequence or scope chosen only to obtain `first` should block approval until its business semantics are justified independently.
@@ -40,7 +40,7 @@ This checklist is source-checked, not an executed verification report. Ask for a
 ## Review unknown outcomes and close the decision
 
 - [ ] Does unknown commit handling compare exact expected and planned published states without blind commit replay? Attach readback evidence and retain currentness, durability, and engine epoch.
-- [ ] Are durable commit, timer follow-up, status publication, and worker completion reported separately? The [uncertainty fixtures](../../../src/coordination_delivery/tests/uncertain.rs) contain relevant distinctions; identify which were actually exercised for this change.
+- [ ] Are durable commit, timer follow-up, status publication, and worker completion reported separately? The [uncertainty fixtures](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs) contain relevant distinctions; identify which were actually exercised for this change.
 - [ ] For addressable actors, is a durable semantic-event reference present before planned acknowledgement, and is unresolved external-effect state handled under the [actor contract](../../addressable-actor-runtime.md)? Explicit resolution must not be presented as automatic retry authority.
 
 Worked rejection case: a proposal says “timer failed, so rerun the claim and worker.” If evidence instead shows an applied claim with a failed timer reference, reject that proposal. The queue mutation already has a confirmed classification, and the worker effect may be independently uncertain. Accept a narrower reconciliation decision only when it names the failing port boundary, preserves the active token and history, and supplies the responsible owner's evidence.
@@ -52,4 +52,4 @@ Worked rejection case: a proposal says “timer failed, so rerun the claim and w
 - [Claims and retry companion](../../technical/replication/delivery-claims-acks-and-retry.md)
 - [Addressable actor completion and uncertainty](../../addressable-actor-runtime.md)
 - [Diagnostic generated trace](../../../crates/molten-dedupe/src/tests/core.rs)
-- [Coordination uncertainty fixtures](../../../src/coordination_delivery/tests/uncertain.rs)
+- [Coordination uncertainty fixtures](../../../crates/molten-coordination-delivery/src/tests/uncertain.rs)

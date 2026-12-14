@@ -777,6 +777,7 @@
           "molten-composition-core"
           "molten-compute-capacity"
           "molten-coordination-core"
+          "molten-coordination-delivery"
           "molten-core"
           "molten-dataspace-core"
           "molten-dedupe"
@@ -1066,6 +1067,7 @@
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
+        moltenCoordinationDeliveryPkg = ws.workspaceMembers."molten-coordination-delivery".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
@@ -1411,6 +1413,7 @@
           molten-world-head = moltenWorldHeadPkg;
           molten-world-promotion = moltenWorldPromotionPkg;
           molten-world-witness = moltenWorldWitnessPkg;
+          molten-coordination-delivery = moltenCoordinationDeliveryPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
