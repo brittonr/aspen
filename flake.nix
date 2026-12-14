@@ -780,6 +780,7 @@
           "molten-coordination-core"
           "molten-coordination-delivery"
           "molten-core"
+          "molten-dag-sync"
           "molten-dataspace-core"
           "molten-dedupe"
           "molten-distributed-multinode-core"
@@ -1088,6 +1089,7 @@
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
         moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
         moltenWorldReplayPkg = ws.workspaceMembers."molten-world-replay".build;
+        moltenDagSyncPkg = ws.workspaceMembers."molten-dag-sync".build;
         moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
         moltenPlaybackPkg = ws.workspaceMembers."molten-playback".build;
         moltenArtifactsPkg = ws.workspaceMembers."molten-artifacts".build;
@@ -1439,6 +1441,7 @@
           molten-world-witness = moltenWorldWitnessPkg;
           molten-world-snapshot = moltenWorldSnapshotPkg;
           molten-world-replay = moltenWorldReplayPkg;
+          molten-dag-sync = moltenDagSyncPkg;
           molten-octet = moltenOctetPkg;
           molten-playback = moltenPlaybackPkg;
           molten-artifacts = moltenArtifactsPkg;

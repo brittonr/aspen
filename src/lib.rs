@@ -49,8 +49,8 @@ pub mod credential;
 pub mod custody;
 #[path = "node/daemon.rs"]
 pub mod daemon_core;
-pub mod dag_sync;
 pub use molten_authority_shell as delegation;
+pub use molten_dag_sync as dag_sync;
 pub use molten_dedupe as dedupe;
 pub mod descriptor;
 pub use molten_distributed_multinode_core::distributed_core;

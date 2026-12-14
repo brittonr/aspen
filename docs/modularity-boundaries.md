@@ -805,6 +805,16 @@ Wave 68 extracted the forty-first vertical shell crate (the 63rd `crates/molten-
 
 Registration: `molten-world-replay` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-world-replay`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, `config/capability-report/capabilities.json`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #42: `crates/molten-dag-sync` (Wave 69 — 64th Workspace Crate, Achieving 100.0% `crates/molten-*-core` Determinism Ratchet Coverage)
+
+Wave 69 extracted the forty-second vertical shell crate (the 64th `crates/molten-*` workspace crate), `crates/molten-dag-sync/` (`molten-dag-sync`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Previous path in root `molten` | Owning workspace crate | Boundary notes |
+| --- | --- | --- |
+| `src/dag_sync/` (all 15 files: `mod.rs`, `conformance.rs`, `conformance/{adapter,helpers}.rs`, `domain.rs`, `ports.rs`, `records.rs`, `service.rs`, `status.rs`, `tests/{mod,admission,conformance,core,fencing,revocation}.rs`) | `crates/molten-dag-sync/src/` (`lib.rs`, `conformance.rs`, `conformance/*`, `domain.rs`, `ports.rs`, `records.rs`, `service.rs`, `status.rs`, `tests/*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-dag-sync` depending only on `blake3`, `molten-artifacts`, `molten-core`, `molten-fabric-transport`, `molten-job-dag-core`, `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, and `tokio` (zero dependency on root `molten`, Wasmtime, Steel, Nickel, Hyper, or direct `iroh` imports); re-exported directly as `pub use molten_dag_sync as dag_sync;` from root `src/lib.rs` preserving 100% identical public API and `// r[impl ...]` / `// r[verify ...]` markers; removed `src/dag_sync/` completely; added compile-time determinism Clippy lint ratchets (`HashMap`, `HashSet`, `SystemTime::now`, `Instant::now`, `read_dir`) in `crates/molten-dag-sync/clippy.toml`, `crates/molten-distributed-multinode-core/clippy.toml`, `crates/molten-preserves-core/clippy.toml` (achieving 100.0% `crates/molten-*-core` determinism coverage), `crates/molten-core/clippy.toml`, `crates/molten-actions/clippy.toml`, and `crates/molten-dedupe/clippy.toml` |
+
+Registration: `molten-dag-sync` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-dag-sync`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

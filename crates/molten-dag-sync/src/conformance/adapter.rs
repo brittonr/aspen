@@ -1,10 +1,10 @@
 use molten_core::dag_sync::*;
+use molten_fabric_transport::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::super::*;
 use super::*;
-use crate::fabric_transport::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const DAG_TRANSPORT_PROFILE_REF: &str = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const DAG_TRANSPORT_FRAMING_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

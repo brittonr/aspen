@@ -20,7 +20,7 @@ The core supports full, stem-first, leaf-only, resumable, and peer-partitioned s
 
 ## Imperative shell
 
-`molten::dag_sync` obtains authority and resource observations before each transfer. It then uses application-owned transport, content, progress, observation, and receipt ports.
+`molten-dag-sync` (re-exported as `molten::dag_sync`) obtains authority and resource observations before each transfer. It then uses application-owned transport, content, progress, observation, and receipt ports.
 
 The shell publishes a response observation before it stores progress. It publishes the completion receipt after all admitted progress records.
 

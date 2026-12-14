@@ -14,7 +14,7 @@ Bounds apply to different stages rather than to one interchangeable counter. Sha
 
 `DagSyncProgress` repeats epoch, generation, strategy, policy, roots, schemas, and peers. `validate_progress` compares these facts with the new request and derived context, verifies that remembered objects belong to the strategy's object set, and rejects duplicate progress objects. Resume is thus reuse of evidence within a matching traversal context, not permission to reinterpret previous work under a different assignment.
 
-The [shell](../../../src/dag_sync/service.rs) loads progress by traversal epoch. If both caller-supplied and stored progress exist but differ, it returns an error rather than choosing the more optimistic value. If the caller supplies none, the stored value becomes the planner input. This makes disagreement visible at the boundary before any new transfer is requested.
+The [shell](../../../crates/molten-dag-sync/src/service.rs) loads progress by traversal epoch. If both caller-supplied and stored progress exist but differ, it returns an error rather than choosing the more optimistic value. If the caller supplies none, the stored value becomes the planner input. This makes disagreement visible at the boundary before any new transfer is requested.
 
 For each received response, `admit_dag_response` checks epoch and generation, finds the requested object, compares the assigned peer, rejects already-verified objects, and requires identity and authorization admission with a bounded nonzero encoded size. Successful admission produces a new progress value; it does not itself write storage or send messages.
 
@@ -44,5 +44,5 @@ A complete receipt establishes verified availability for its requested reference
 - [Bounded content replication](../../content-replication.md)
 - [DAG planning and response admission](../../../crates/molten-core/src/dag_sync/planner.rs)
 - [Graph, strategy, and progress validation](../../../crates/molten-core/src/dag_sync/validation.rs)
-- [DAG synchronization shell](../../../src/dag_sync/service.rs)
+- [DAG synchronization shell](../../../crates/molten-dag-sync/src/service.rs)
 - [Technical companion](../README.md)

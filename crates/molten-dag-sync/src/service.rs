@@ -1,8 +1,8 @@
 use molten_core::dag_sync::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 
 use super::*;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 pub struct DagSyncPorts<'a, A, R, T, C, P, O, E> {
     pub authority: &'a mut A,
@@ -215,6 +215,6 @@ fn validate_envelope(envelope: &DagTransportEnvelope, request: &DagFetchRequest)
 }
 
 fn validate_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::validate_content_ref(reference)
+    molten_preserves_shell::validate_content_ref(reference)
         .map_err(|_| Failure::invalid_harness(format!("{field} is not a canonical content reference")))
 }

@@ -4521,6 +4521,7 @@ dependencies = [
  "molten-coordination-core",
  "molten-coordination-delivery",
  "molten-core",
+ "molten-dag-sync",
  "molten-dataspace-core",
  "molten-dedupe",
  "molten-distributed-multinode-core",
@@ -4781,6 +4782,22 @@ dependencies = [
  "schema-migration-core",
  "serde",
  "transactional-reconciliation-core",
+]
+
+[[package]]
+name = "molten-dag-sync"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "molten-artifacts",
+ "molten-core",
+ "molten-fabric-transport",
+ "molten-job-dag-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "tokio",
 ]
 
 [[package]]

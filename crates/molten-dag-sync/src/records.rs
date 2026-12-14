@@ -1,8 +1,7 @@
 use molten_core::dag_sync::*;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
 use preserves::IOValue;
-
-use crate::failures::Failure;
-use crate::failures::Result;
 
 const DAG_RECORD_IDENTITY_CONTEXT: &str = "onixresearch.molten.dag-sync.record.identity.v1";
 const DAG_NODE_RECORD: &str = "molten-dag-node-v1";
@@ -192,7 +191,7 @@ fn object_value(object: &DagObjectRef) -> IOValue {
 }
 
 fn canonical(kind: &str, value: IOValue) -> Result<CanonicalDagRecord> {
-    let bytes = crate::codec::canonical_bytes(&value)?;
+    let bytes = molten_preserves_shell::canonical_bytes(&value)?;
     let mut hasher = blake3::Hasher::new_derive_key(DAG_RECORD_IDENTITY_CONTEXT);
     update(&mut hasher, kind)?;
     let length =
@@ -219,7 +218,7 @@ fn non_claims() -> IOValue {
 }
 
 fn optional(value: Option<&str>) -> IOValue {
-    crate::codec::optional_string_value(value)
+    molten_preserves_shell::optional_string_value(value)
 }
 
 fn refs<'a>(values: impl Iterator<Item = &'a str>) -> IOValue {
@@ -240,17 +239,17 @@ fn usize_field(value: usize) -> Result<IOValue> {
 }
 
 fn number(value: u64) -> IOValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 fn string(value: impl AsRef<str>) -> IOValue {
-    crate::codec::string(value.as_ref())
+    molten_preserves_shell::string(value.as_ref())
 }
 
 fn sequence(values: Vec<IOValue>) -> IOValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 fn record(label: &'static str, fields: Vec<IOValue>) -> IOValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }

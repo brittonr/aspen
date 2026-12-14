@@ -1,6 +1,7 @@
 use molten_core::dag_sync::*;
-
-use crate::failures::Result;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
+use molten_transport_fabric::fabric;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DagAuthorityObservation {
@@ -84,52 +85,50 @@ pub const DAG_SYNC_OPERATION: &str = "sync";
 pub fn dag_sync_port_descriptor(
     profile_ref: &str,
     conformance_refs: &[String],
-) -> crate::failures::Result<crate::fabric::FabricPortDescriptor> {
-    crate::codec::validate_content_ref(profile_ref)?;
+) -> Result<fabric::FabricPortDescriptor> {
+    molten_preserves_shell::validate_content_ref(profile_ref)?;
     if conformance_refs.is_empty() || conformance_refs.len() >= 128 {
-        return Err(crate::failures::Failure::invalid_harness(
-            "DAG fabric binding requires bounded reviewed conformance refs",
-        ));
+        return Err(Failure::invalid_harness("DAG fabric binding requires bounded reviewed conformance refs"));
     }
     for reference in conformance_refs {
-        crate::codec::validate_content_ref(reference)?;
+        molten_preserves_shell::validate_content_ref(reference)?;
     }
     let mut reviewed = conformance_refs.to_vec();
     reviewed.push(profile_ref.to_string());
     reviewed.sort();
     reviewed.dedup();
-    Ok(crate::fabric::FabricPortDescriptor {
-        schema: crate::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+    Ok(fabric::FabricPortDescriptor {
+        schema: fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
         port_id: DAG_SYNC_PORT_ID.to_string(),
         version: DAG_SYNC_PORT_VERSION.to_string(),
-        class: crate::fabric::FabricPortClass::Transport,
+        class: fabric::FabricPortClass::Transport,
         operation_classes: vec![DAG_SYNC_OPERATION.to_string()],
         input_schema_refs: vec![dag_sync_request_schema_ref()?],
         output_schema_refs: vec![dag_sync_receipt_schema_ref()?],
         authority_requirements: vec![
-            crate::fabric::FabricAuthority::Transport,
-            crate::fabric::FabricAuthority::Policy,
-            crate::fabric::FabricAuthority::Resources,
-            crate::fabric::FabricAuthority::Evidence,
+            fabric::FabricAuthority::Transport,
+            fabric::FabricAuthority::Policy,
+            fabric::FabricAuthority::Resources,
+            fabric::FabricAuthority::Evidence,
         ],
         resource_requirements: vec![
-            crate::fabric::FabricResource::Memory,
-            crate::fabric::FabricResource::NetworkBytes,
-            crate::fabric::FabricResource::Concurrency,
-            crate::fabric::FabricResource::QueueDepth,
-            crate::fabric::FabricResource::LogicalTime,
-            crate::fabric::FabricResource::Diagnostics,
+            fabric::FabricResource::Memory,
+            fabric::FabricResource::NetworkBytes,
+            fabric::FabricResource::Concurrency,
+            fabric::FabricResource::QueueDepth,
+            fabric::FabricResource::LogicalTime,
+            fabric::FabricResource::Diagnostics,
         ],
-        determinism: crate::fabric::DeterminismClass::ExternalEffect,
-        replay: crate::fabric::ReplayClass::RecordedEffectRequired,
+        determinism: fabric::DeterminismClass::ExternalEffect,
+        replay: fabric::ReplayClass::RecordedEffectRequired,
         implementation_profile: "bounded-admitted-dag-sync-v1".to_string(),
         conformance_refs: reviewed,
-        non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+        non_claims: fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
         enabled: true,
     })
 }
 
-pub fn dag_sync_request_schema_ref() -> crate::failures::Result<String> {
+pub fn dag_sync_request_schema_ref() -> Result<String> {
     schema_ref("molten-dag-sync-request-v1", &[
         "roots",
         "strategy",
@@ -142,7 +141,7 @@ pub fn dag_sync_request_schema_ref() -> crate::failures::Result<String> {
         "bounds",
     ])
 }
-pub fn dag_sync_receipt_schema_ref() -> crate::failures::Result<String> {
+pub fn dag_sync_receipt_schema_ref() -> Result<String> {
     schema_ref("molten-dag-sync-receipt-v1", &[
         "decision",
         "plan",
@@ -156,9 +155,9 @@ pub fn dag_sync_receipt_schema_ref() -> crate::failures::Result<String> {
         "non-claims",
     ])
 }
-fn schema_ref(label: &str, fields: &[&str]) -> crate::failures::Result<String> {
-    crate::codec::canonical_hash(&crate::codec::record("dag-sync-fabric-schema-v1", vec![
-        crate::codec::string(label),
-        crate::codec::sequence(fields.iter().map(crate::codec::string).collect()),
+fn schema_ref(label: &str, fields: &[&str]) -> Result<String> {
+    molten_preserves_shell::canonical_hash(&molten_preserves_shell::record("dag-sync-fabric-schema-v1", vec![
+        molten_preserves_shell::string(label),
+        molten_preserves_shell::sequence(fields.iter().map(molten_preserves_shell::string).collect()),
     ]))
 }

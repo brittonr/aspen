@@ -159,9 +159,9 @@ fn shared_event_ports() -> (Progress, Observations, Receipts) {
 #[test]
 fn dag_conformance_uses_fabric_ports_without_backend_imports() {
     let source = concat!(
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/dag_sync/conformance/adapter.rs")),
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/dag_sync/conformance/helpers.rs")),
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/conformance/adapter.rs")),
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/conformance/helpers.rs")),
     );
     assert!(!source.contains("iroh::"));
-    assert!(source.contains("crate::fabric_transport"));
+    assert!(source.contains("molten_fabric_transport"));
 }

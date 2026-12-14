@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
+use molten_artifacts::ArtifactClosure;
+use molten_artifacts::ArtifactDependencyEdge;
 use molten_core::dag_sync::*;
-
-use crate::failures::Failure;
-use crate::failures::Result;
+use molten_job_dag_core::graph::JobDag;
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
+use preserves::IOValue;
 
 const JOB_NODE_CONTEXT: &str = "onixresearch.molten.dag-sync.job-node.v1";
 const JOB_ROOT_CONTEXT: &str = "onixresearch.molten.dag-sync.job-root.v1";
@@ -12,7 +15,7 @@ const JOB_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.job-schema-set.v1
 const ARTIFACT_SCHEMA_CONTEXT: &str = "onixresearch.molten.dag-sync.artifact-schema.v1";
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn project_job_dag(dag: &crate::workload::JobDag) -> Result<DagGraph> {
+pub fn project_job_dag(dag: &JobDag<IOValue>) -> Result<DagGraph> {
     let schema_ref = derived_schema(JOB_SCHEMA_CONTEXT, &dag.schema_refs)?;
     let node_refs = dag
         .nodes
@@ -36,7 +39,7 @@ pub fn project_job_dag(dag: &crate::workload::JobDag) -> Result<DagGraph> {
         .nodes
         .iter()
         .map(|node| {
-            let bytes = crate::codec::canonical_bytes(&node.config)?;
+            let bytes = molten_preserves_shell::canonical_bytes(&node.config)?;
             let encoded_bytes =
                 u64::try_from(bytes.len()).map_err(|_| Failure::invalid_harness("job node bytes exceed u64"))?;
             let payload_ref = node
@@ -77,10 +80,7 @@ pub fn project_job_dag(dag: &crate::workload::JobDag) -> Result<DagGraph> {
 }
 
 // r[impl molten.dag_sync.domain_boundary]
-pub fn project_artifact_closure(
-    closure: &crate::objects::ArtifactClosure,
-    edges: &[crate::objects::ArtifactDependencyEdge],
-) -> Result<DagGraph> {
+pub fn project_artifact_closure(closure: &ArtifactClosure, edges: &[ArtifactDependencyEdge]) -> Result<DagGraph> {
     if !closure.missing_refs.is_empty() {
         return Err(Failure::invalid_harness("incomplete artifact closure cannot become a completed DAG projection"));
     }

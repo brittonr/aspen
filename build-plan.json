@@ -22,6 +22,7 @@
     "path+file:///workspace/crates/molten-coordination-core#0.1.0",
     "path+file:///workspace/crates/molten-coordination-delivery#0.1.0",
     "path+file:///workspace/crates/molten-core#0.1.0",
+    "path+file:///workspace/crates/molten-dag-sync#0.1.0",
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "path+file:///workspace/crates/molten-dedupe#0.1.0",
     "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
@@ -91,6 +92,7 @@
     "molten-coordination-core": "path+file:///workspace/crates/molten-coordination-core#0.1.0",
     "molten-coordination-delivery": "path+file:///workspace/crates/molten-coordination-delivery#0.1.0",
     "molten-core": "path+file:///workspace/crates/molten-core#0.1.0",
+    "molten-dag-sync": "path+file:///workspace/crates/molten-dag-sync#0.1.0",
     "molten-dataspace-core": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
     "molten-dedupe": "path+file:///workspace/crates/molten-dedupe#0.1.0",
     "molten-distributed-multinode-core": "path+file:///workspace/crates/molten-distributed-multinode-core#0.1.0",
@@ -144,8 +146,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "ef14d5d62ca2aa12c1b4022acc1a4e1cf82e37b49111e2dbc49d1563e99ad8e7",
-  "inputsHash": "d6c3f25a8d6b70a9661ab7cfa36612847ddd221be817c393af8e9ae5b01751c8",
+  "cargoLockHash": "a0a9ba7ad1301b0d8d75f048cc81dff7742e279e3237388b042c8d8a6fbb7c74",
+  "inputsHash": "17356af69cd11121fe2bb89c3a17ba5f521a1ee23eb03879caa44a5c1fa23f24",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2388,6 +2390,10 @@
           "externCrateName": "molten_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-dag-sync#0.1.0",
+          "externCrateName": "molten_dag_sync"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-dataspace-core#0.1.0",
           "externCrateName": "molten_dataspace_core"
         },
@@ -3510,6 +3516,71 @@
         }
       ],
       "links": null,
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-dag-sync#0.1.0": {
+      "crateName": "molten-dag-sync",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-dag-sync"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-artifacts#0.1.0",
+          "externCrateName": "molten_artifacts"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-fabric-transport#0.1.0",
+          "externCrateName": "molten_fabric_transport"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
+          "externCrateName": "molten_job_dag_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Bounded DAG synchronization shell, canonical records, domain projections, explicit effect ports, and fabric transport conformance for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-dataspace-core#0.1.0": {

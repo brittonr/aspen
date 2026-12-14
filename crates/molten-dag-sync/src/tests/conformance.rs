@@ -76,14 +76,14 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
 
     let root_ref = digest('a');
     let dependency_ref = digest('b');
-    let closure = crate::objects::ArtifactClosure {
+    let closure = molten_artifacts::ArtifactClosure {
         roots: vec![root_ref.clone()],
         closure_refs: vec![root_ref.clone(), dependency_ref.clone()],
         missing_refs: Vec::new(),
         closure_hash: digest('c'),
-        receipt_value: crate::codec::record("fixture-closure", Vec::new()),
+        receipt_value: molten_preserves_shell::record("fixture-closure", Vec::new()),
     };
-    let edges = vec![crate::objects::ArtifactDependencyEdge {
+    let edges = vec![molten_artifacts::ArtifactDependencyEdge {
         edge_ref: digest('d'),
         source_ref: root_ref,
         target_ref: dependency_ref,
@@ -92,7 +92,7 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
         required: true,
         scope: "runtime".to_string(),
         evidence_refs: Vec::new(),
-        value: crate::codec::record("fixture-edge", Vec::new()),
+        value: molten_preserves_shell::record("fixture-edge", Vec::new()),
     }];
     let artifact_graph = project_artifact_closure(&closure, &edges).expect("artifact projection");
     assert_eq!(artifact_graph.roots.len(), 1);
@@ -101,36 +101,36 @@ fn job_and_artifact_projections_preserve_domain_boundaries() {
 }
 
 /// A two-node source-to-sink job DAG with one stream edge.
-fn fixture_job_dag() -> crate::workload::JobDag {
-    let first_node = crate::workload::JobNode {
+fn fixture_job_dag() -> molten_job_dag_core::graph::JobDag<preserves::IOValue> {
+    let first_node = molten_job_dag_core::graph::JobNode {
         id: "source".to_string(),
         kind: "fixture".to_string(),
         stage_artifact_ref: Some(digest('d')),
         input_ports: Vec::new(),
         output_ports: vec!["out".to_string()],
-        config: crate::codec::record("fixture-config", Vec::new()),
+        config: molten_preserves_shell::record("fixture-config", Vec::new()),
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
         checks: Vec::new(),
     };
-    let second_node = crate::workload::JobNode {
+    let second_node = molten_job_dag_core::graph::JobNode {
         id: "sink".to_string(),
         kind: "fixture".to_string(),
         stage_artifact_ref: None,
         input_ports: vec!["in".to_string()],
         output_ports: Vec::new(),
-        config: crate::codec::record("fixture-config", Vec::new()),
+        config: molten_preserves_shell::record("fixture-config", Vec::new()),
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
         checks: Vec::new(),
     };
-    crate::workload::JobDag {
+    molten_job_dag_core::graph::JobDag {
         job_ref: digest('e'),
         version: "v1".to_string(),
         nodes: vec![first_node, second_node],
-        edges: vec![crate::workload::JobEdge {
+        edges: vec![molten_job_dag_core::graph::JobEdge {
             from_node: "source".to_string(),
             from_port: "out".to_string(),
             to_node: "sink".to_string(),
@@ -144,7 +144,7 @@ fn fixture_job_dag() -> crate::workload::JobDag {
         effect_manifest_refs: Vec::new(),
         policy_refs: Vec::new(),
         evidence_refs: Vec::new(),
-        value: crate::codec::record("fixture-job", Vec::new()),
+        value: molten_preserves_shell::record("fixture-job", Vec::new()),
     }
 }
 
