@@ -52,7 +52,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
         ]),
         surface("operator-workflow", &["src/operator/**/*.rs", "docs/production-*.ncl"]),
         surface("local-store-adapters", &[
-            "src/artifacts/parts/mod/p*/body.rs",
+            "crates/molten-artifacts/src/parts/mod/p*/body.rs",
             "src/chunk/store.rs",
             "src/chunk/store/**/*.rs",
             "src/retention/**/*.rs",

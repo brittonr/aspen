@@ -79,7 +79,7 @@ pub(super) const SURFACES: &[SurfaceDefinition] = &[
         name: "job-execution",
         files: &[
             "src/job/dag.rs",
-            "src/artifacts/mod.rs",
+            "crates/molten-artifacts/src/lib.rs",
             "src/cells/mod.rs",
             "src/memo/mod.rs",
         ],
