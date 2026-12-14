@@ -43,6 +43,7 @@ default_scope = [
   "-p", "molten-fabric-transport",
   "-p", "molten-world-head",
   "-p", "molten-world-promotion",
+  "-p", "molten-world-witness",
   "-p", "molten-actions",
   "-p", "molten-authority-shell",
   "-p", "molten-capabilities-shell",
@@ -242,6 +243,7 @@ molten-fabric-time = { path = "crates/molten-fabric-time" }
 molten-fabric-transport = { path = "crates/molten-fabric-transport" }
 molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
+molten-world-witness = { path = "crates/molten-world-witness" }
 molten-actions = { path = "crates/molten-actions" }
 molten-authority-shell = { path = "crates/molten-authority-shell" }
 molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
@@ -405,6 +407,7 @@ molten-world-head = { overflow-checks = true }
 molten-world-ops = { overflow-checks = true }
 molten-world-promotion = { overflow-checks = true }
 molten-world-verification = { overflow-checks = true }
+molten-world-witness = { overflow-checks = true }
 
 # The live execution adapter measures each executable's full bytes before its first spawn; debug native
 # callback fixtures are hundreds of MB, and unoptimized BLAKE3 turns that into tens of seconds per test.

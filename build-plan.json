@@ -68,6 +68,7 @@
     "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "path+file:///workspace/crates/molten-world-promotion#0.1.0",
     "path+file:///workspace/crates/molten-world-verification#0.1.0",
+    "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   ],
   "workspaceMembers": {
@@ -128,10 +129,11 @@
     "molten-world-ops": "path+file:///workspace/crates/molten-world-ops#0.1.0",
     "molten-world-promotion": "path+file:///workspace/crates/molten-world-promotion#0.1.0",
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
+    "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "9bf26869e49a327bedcf6ff5fee275e76333424c30e0273942380d5989d31132",
-  "inputsHash": "e57c0ad1c1403419275d20a90c8e668f62b9fe83bfe135c11301cc66778ea251",
+  "cargoLockHash": "744154185d5fd7148f5f3cac16d107f7e5305ba5ff2a60a6f660399c9038c04c",
+  "inputsHash": "ed1ca7f3c53833a0a784b5e53fee3026c12b6c58677e5b61c3a1ab0b8948c7cd",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2532,6 +2534,10 @@
         {
           "packageId": "path+file:///workspace/crates/molten-world-verification#0.1.0",
           "externCrateName": "molten_world_verification"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-witness#0.1.0",
+          "externCrateName": "molten_world_witness"
         },
         {
           "packageId": "registry+https://github.com/rust-lang/crates.io-index#n0-future@0.3.2",
@@ -5908,6 +5914,129 @@
       "crateBin": [],
       "links": null,
       "description": "World crash-restart fault conformance and structural benchmark shells for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-world-witness#0.1.0": {
+      "crateName": "molten-world-witness",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-world-witness"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-core@0.1.0",
+          "externCrateName": "artifact_auth_core"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52#artifact-auth-ed25519@0.1.0",
+          "externCrateName": "artifact_auth_ed25519"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0",
+          "externCrateName": "basalt"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git?rev=a0de79303f3f45c18a34fff535b690a85cb3cf59#durable-authority-state-redb@0.1.0",
+          "externCrateName": "durable_authority_state_redb"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@2.2.0",
+          "externCrateName": "ed25519_dalek"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-fabric-time#0.1.0",
+          "externCrateName": "molten_fabric_time"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-world-head#0.1.0",
+          "externCrateName": "molten_world_head"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/release-channel.git?rev=fa389e19d5c9bd84cd75df914cc5418c70d92bfb#release-channel-index@0.1.0",
+          "externCrateName": "release_channel_index"
+        },
+        {
+          "packageId": "git+https://github.com/OnixResearch/release-channel.git?rev=fa389e19d5c9bd84cd75df914cc5418c70d92bfb#release-channel-witness@0.1.0",
+          "externCrateName": "release_channel_witness"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git?rev=a0de79303f3f45c18a34fff535b690a85cb3cf59#replay-ledger-core@0.1.0",
+          "externCrateName": "replay_ledger_core"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git?rev=a0de79303f3f45c18a34fff535b690a85cb3cf59#revocation-view-core@0.1.0",
+          "externCrateName": "revocation_view_core"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=eb2bd3441753af97bfcb247cef7cc22d72675b62#transactional-reconciliation-core@0.1.0",
+          "externCrateName": "transactional_reconciliation_core"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-tempfile@3.4.5",
+          "externCrateName": "cap_tempfile"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Independent world-head witness provider boundary, Basalt/UCAN live branch authority, durable staging/recovery, and Redb witness storage for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0": {

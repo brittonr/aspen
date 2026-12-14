@@ -4563,6 +4563,7 @@ dependencies = [
  "molten-world-ops",
  "molten-world-promotion",
  "molten-world-verification",
+ "molten-world-witness",
  "n0-future",
  "nickel-eval",
  "nickel-lang",
@@ -5355,6 +5356,36 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "molten-world-witness"
+version = "0.1.0"
+dependencies = [
+ "artifact-auth-core",
+ "artifact-auth-ed25519",
+ "basalt",
+ "blake3",
+ "cap-std 3.4.5",
+ "cap-tempfile",
+ "durable-authority-state-redb",
+ "ed25519-dalek 2.2.0",
+ "molten-core",
+ "molten-fabric-time",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "molten-world-head",
+ "preserves",
+ "redb 4.1.0",
+ "release-channel-index",
+ "release-channel-witness",
+ "replay-ledger-core",
+ "revocation-view-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "transactional-reconciliation-core",
 ]
 
 [[package]]

@@ -1,0 +1,13 @@
+too-many-arguments-threshold = 10
+cognitive-complexity-threshold = 25
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "use BTreeMap for deterministic canonical ordering in world witness" },
+    { path = "std::collections::HashSet", reason = "use BTreeSet for deterministic canonical ordering in world witness" },
+]
+
+disallowed-methods = [
+    { path = "std::time::SystemTime::now", reason = "wall-clock reads are forbidden in world witness; inject WallClock or fabric_time adapters" },
+    { path = "std::time::Instant::now", reason = "ambient monotonic clock reads are forbidden in world witness" },
+    { path = "std::fs::read_dir", reason = "ambient unsorted directory reads are forbidden in world witness" },
+]

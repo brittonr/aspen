@@ -823,6 +823,7 @@
           "molten-world-ops"
           "molten-world-promotion"
           "molten-world-verification"
+          "molten-world-witness"
         ];
         overflowCheckedCrate = attrs: {
           extraRustcOpts = (attrs.extraRustcOpts or [ ]) ++ [
@@ -1064,6 +1065,7 @@
         moltenFabricCryptoIdentityPkg = ws.workspaceMembers."molten-fabric-crypto-identity".build;
         moltenWorldHeadPkg = ws.workspaceMembers."molten-world-head".build;
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
+        moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
@@ -1408,6 +1410,7 @@
           molten-fabric-crypto-identity = moltenFabricCryptoIdentityPkg;
           molten-world-head = moltenWorldHeadPkg;
           molten-world-promotion = moltenWorldPromotionPkg;
+          molten-world-witness = moltenWorldWitnessPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;
           molten-capabilities-shell = moltenCapabilitiesShellPkg;

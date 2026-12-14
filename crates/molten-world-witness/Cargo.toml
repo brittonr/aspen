@@ -1,0 +1,34 @@
+[package]
+name = "molten-world-witness"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Independent world-head witness provider boundary, Basalt/UCAN live branch authority, durable staging/recovery, and Redb witness storage for Aspen"
+
+[dependencies]
+artifact-auth-core = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
+artifact-auth-ed25519 = { git = "https://github.com/OnixResearch/onix-artifact.git", rev = "5f3962d7471d1547e044f57daeda72f56621fd52", version = "0.1.0" }
+basalt = { git = "https://github.com/OnixResearch/basalt.git", rev = "89675cd4f585f837323c049e4a25f7b94c903038", version = "0.1.0" }
+blake3 = "1"
+durable-authority-state-redb = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
+ed25519-dalek = "2.2"
+molten-core = { path = "../molten-core" }
+molten-fabric-time = { path = "../molten-fabric-time" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-transport-fabric = { path = "../molten-transport-fabric" }
+molten-world-head = { path = "../molten-world-head" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+release-channel-index = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
+release-channel-witness = { git = "https://github.com/OnixResearch/release-channel.git", rev = "fa389e19d5c9bd84cd75df914cc5418c70d92bfb", version = "0.1.0" }
+replay-ledger-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
+revocation-view-core = { git = "https://seed.radicle.garden/z3kGDT73ja8rewvGLwJFLF5MTx1ih.git", rev = "a0de79303f3f45c18a34fff535b690a85cb3cf59", version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+transactional-reconciliation-core = { git = "https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git", rev = "eb2bd3441753af97bfcb247cef7cc22d72675b62", version = "0.1.0" }
+
+[dev-dependencies]
+cap-std = "3"
+cap-tempfile = "3"
+tempfile = "3"

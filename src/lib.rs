@@ -360,7 +360,7 @@ pub mod world_replay;
 pub mod world_snapshot;
 #[cfg(feature = "doltlite-oracle")]
 pub use molten_world_ops::world_state_oracle;
-pub mod world_witness;
+pub use molten_world_witness as world_witness;
 
 #[cfg(test)]
 #[path = "lineage_meta/tests/evaluation.rs"]
