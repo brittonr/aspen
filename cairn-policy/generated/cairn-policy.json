@@ -5988,7 +5988,7 @@
             "extensions": [
               "rs"
             ],
-            "root": "src/fabric_transport",
+            "root": "crates/molten-fabric-transport/src",
             "source_kind": "rust_source"
           }
         ],

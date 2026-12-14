@@ -789,6 +789,7 @@
           "molten-fabric-execution"
           "molten-fabric-membership"
           "molten-fabric-time"
+          "molten-fabric-transport"
           "molten-fastpath-core"
           "molten-job-dag-core"
           "molten-launch-peering"
@@ -878,6 +879,19 @@
           # tests can construct an ExtensionTimeContext snapshot. Strip it for non-test derivations;
           # `moltenRootTestBinaries` re-adds it.
           molten-fabric-time =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # The root crate's dev-dependency enables molten-fabric-transport's `test-fixtures` so root
+          # tests can use cross-process listener/client fixtures, unicast test bindings, and probes.
+          # Strip it for non-test derivations; `moltenRootTestBinaries` re-adds it.
+          molten-fabric-transport =
             attrs:
             let
               features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
@@ -1043,6 +1057,7 @@
         moltenPhasesShellPkg = ws.workspaceMembers."molten-phases-shell".build;
         moltenFabricMembershipPkg = ws.workspaceMembers."molten-fabric-membership".build;
         moltenFabricTimePkg = ws.workspaceMembers."molten-fabric-time".build;
+        moltenFabricTransportPkg = ws.workspaceMembers."molten-fabric-transport".build;
         moltenVaultShellPkg = ws.workspaceMembers."molten-vault-shell".build;
         releasePolicyPkg = releasePolicyWs.rootCrate.build;
         checksCommon = import ./nix/checks/common.nix {
@@ -1385,6 +1400,7 @@
           molten-phases-shell = moltenPhasesShellPkg;
           molten-fabric-membership = moltenFabricMembershipPkg;
           molten-fabric-time = moltenFabricTimePkg;
+          molten-fabric-transport = moltenFabricTransportPkg;
           molten-vault-shell = moltenVaultShellPkg;
           aspen-vault = moltenVaultShellPkg;
           molten-release-policy = releasePolicyPkg;

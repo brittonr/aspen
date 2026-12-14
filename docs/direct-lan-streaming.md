@@ -91,19 +91,19 @@ The review uses primary `oxidecomputer/cancel-safe-futures` sources pinned to [`
 
 This decision is confined to the inventoried call sites. It is not a claim that cancellation is generally safe, that arbitrary service futures are droppable, or that unrelated runtime loops need no review. Maintenance changes that add spawned work, a shared async critical section, Sink-based queueing or independent joined cleanup must reopen this ownership decision. External two-host/Kiln/Cloud Hypervisor prerequisites remain unchanged.
 
-[protected-port]: ../src/fabric_transport/consumer.rs
-[direct-operation]: ../src/fabric_transport/cross_process/iroh/direct/operation.rs
-[direct-pump]: ../src/fabric_transport/cross_process/iroh/direct/pump.rs
-[direct-listener]: ../src/fabric_transport/cross_process/iroh/direct/listener.rs
-[direct-outbound]: ../src/fabric_transport/cross_process/iroh/direct/outbound.rs
-[direct-registered]: ../src/fabric_transport/cross_process/effect/stream.rs
+[protected-port]: ../crates/molten-fabric-transport/src/consumer.rs
+[direct-operation]: ../crates/molten-fabric-transport/src/cross_process/iroh/direct/operation.rs
+[direct-pump]: ../crates/molten-fabric-transport/src/cross_process/iroh/direct/pump.rs
+[direct-listener]: ../crates/molten-fabric-transport/src/cross_process/iroh/direct/listener.rs
+[direct-outbound]: ../crates/molten-fabric-transport/src/cross_process/iroh/direct/outbound.rs
+[direct-registered]: ../crates/molten-fabric-transport/src/cross_process/effect/stream.rs
 [socket-service]: ../tests/fixtures/direct-lan-streams/service.rs
 [cancel-service]: ../tests/fixtures/direct-lan-streams/cancellation/service.rs
 [cancel-regression]: ../tests/fixtures/direct-lan-streams/cancellation/open.rs
 [cancel-transfer]: ../tests/fixtures/direct-lan-streams/cancellation/transfer.rs
 [cancel-module]: ../tests/fixtures/direct-lan-streams/cancellation.rs
 [cancel-evidence]: ../.cairn/archive/2026-11-29-admit-direct-lan-streams/evidence/cancellation-20261117/checks.json
-[unreachable-service]: ../src/fabric_transport/cross_process/tests/direct.rs
+[unreachable-service]: ../crates/molten-fabric-transport/src/cross_process/tests/direct.rs
 [oxide-sink]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/sink/mod.rs
 [oxide-permit]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/sink/permit.rs
 [oxide-join]: https://github.com/oxidecomputer/cancel-safe-futures/blob/ca46c04cce2c7de8eb56be2329abd2c56282a4a3/src/macros/join_then_try.rs
@@ -216,7 +216,7 @@ python3 scripts/evidence-publication-guard.py \
 
 ## IPv6 address hints and host-local scope
 
-IP hints cross host boundaries in two places: node live tickets (`live_ticket_address_refs` exports, `live_ticket_endpoint_addr` imports) and cross-process endpoint locators (`endpoint_locators` exports, `endpoint_addr` imports). Both use the shared admission in [`src/fabric_transport/address/mod.rs`](../src/fabric_transport/address/mod.rs). Direct-stream bind addresses are local configuration, not exchanged hints; `validate_bind` keeps its own explicit-unicast rule.
+IP hints cross host boundaries in two places: node live tickets (`live_ticket_address_refs` exports, `live_ticket_endpoint_addr` imports) and cross-process endpoint locators (`endpoint_locators` exports, `endpoint_addr` imports). Both use the shared admission in [`crates/molten-fabric-transport/src/address/mod.rs`](../crates/molten-fabric-transport/src/address/mod.rs). Direct-stream bind addresses are local configuration, not exchanged hints; `validate_bind` keeps its own explicit-unicast rule.
 
 An exchanged hint admits unicast IPv4 (including loopback) and unicast IPv6 (global, unique-local or loopback) with zero `flowinfo` and zero `scope_id`. It rejects unspecified and multicast addresses, link-local IPv6, a nonzero flow label (the textual form cannot carry it), and a nonzero scope id (an interface index on the sender does not name an interface on the receiver). Producers omit local addresses outside this domain rather than publishing them in a lossy or host-local form; consumers reject such a hint, naming the field, instead of reinterpreting it. For every admitted hint the textual round trip preserves address, port, flow label and scope.
 

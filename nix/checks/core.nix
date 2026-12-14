@@ -647,15 +647,15 @@ in
           crates/molten-fabric-membership/src/adapters.rs
           crates/molten-fabric-time/src/adapters.rs
           crates/molten-fabric-time/src/parts/adapters
-          src/fabric_transport/adapters.rs
-          src/fabric_transport/parts/adapters
+          crates/molten-fabric-transport/src/adapters.rs
+          crates/molten-fabric-transport/src/parts/adapters
           src/fabric_durability/adapters.rs
           src/fabric_durability/parts/adapters
         )
         ports=(
           crates/molten-fabric-membership/src/ports.rs
           crates/molten-fabric-time/src/ports.rs
-          src/fabric_transport/ports.rs
+          crates/molten-fabric-transport/src/ports.rs
           src/fabric_durability/ports.rs
         )
 

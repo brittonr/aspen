@@ -83,7 +83,7 @@ disposition = "environment-blocked"
 prerequisite = "guarded OnixOS kernel capture output retained outside the repository"
 
 [[test]]
-path = "src/fabric_transport/cross_process/parts/tests/p005/body.rs"
+path = "crates/molten-fabric-transport/src/cross_process/parts/tests/p005/body.rs"
 test = "admitted_unicast_bind_binds_serves_and_records_its_admission"
 category = "routed-host-address"
 disposition = "environment-blocked"

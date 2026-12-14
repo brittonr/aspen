@@ -1255,7 +1255,7 @@ let WorkflowRequiredNonClaims = [
         ],
         evidence_sources = [
           { root = "crates/molten-core/src/fabric_transport", source_kind = "rust_source", extensions = ["rs"] },
-          { root = "src/fabric_transport", source_kind = "rust_source", extensions = ["rs"] },
+          { root = "crates/molten-fabric-transport/src", source_kind = "rust_source", extensions = ["rs"] },
         ],
         marker_verbs = ["impl", "verify"],
         assurance_level = "declared",

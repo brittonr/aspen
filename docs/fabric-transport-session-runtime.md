@@ -17,7 +17,7 @@ Every protocol descriptor binds the extension and service identity, active gener
 
 ## Adapter shells
 
-`src/fabric_transport/` provides adapter shells over the same transition core:
+`crates/molten-fabric-transport/src/` provides adapter shells over the same transition core:
 
 - `IrohAdapter` owns canonical live-Iroh state transitions. Its same-process loopback remains a diagnostic conformance rail, not distributed-runtime evidence.
 - `Registered` routes an admitted `SendFrame` through the typed `FabricEffectPort`, an exact imported endpoint descriptor, and a distinct Iroh peer without exposing Iroh-specific branches to the consuming extension.

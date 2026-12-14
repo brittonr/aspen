@@ -91,7 +91,7 @@
         "molten.fabric_transport.cross_process_session"
       ],
       "owners": [
-        "src/fabric_transport/"
+        "crates/molten-fabric-transport/"
       ],
       "profiles": [
         "iroh-cross-process-v1",
@@ -122,7 +122,7 @@
         "molten.fabric_transport.cross_process_endpoint"
       ],
       "owners": [
-        "src/fabric_transport/"
+        "crates/molten-fabric-transport/"
       ],
       "profiles": [
         "onixos-live"

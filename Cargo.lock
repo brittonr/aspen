@@ -4530,6 +4530,7 @@ dependencies = [
  "molten-fabric-execution",
  "molten-fabric-membership",
  "molten-fabric-time",
+ "molten-fabric-transport",
  "molten-fastpath-core",
  "molten-job-dag-core",
  "molten-launch-peering",
@@ -4900,6 +4901,23 @@ dependencies = [
  "molten-preserves-shell",
  "molten-transport-fabric",
  "preserves",
+]
+
+[[package]]
+name = "molten-fabric-transport"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "hegeltest",
+ "iroh",
+ "molten-core",
+ "molten-node-host",
+ "molten-preserves-shell",
+ "molten-transport-fabric",
+ "preserves",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

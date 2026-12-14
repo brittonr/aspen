@@ -1,0 +1,24 @@
+[package]
+name = "molten-fabric-transport"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Canonical transport artifacts, live Iroh and deterministic adapter shells, and cross-process framing for Aspen"
+
+[features]
+test-fixtures = []
+
+[dependencies]
+blake3 = "1"
+iroh = "1.5.0"
+molten-core = { path = "../molten-core" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-transport-fabric = { path = "../molten-transport-fabric" }
+preserves = "5.0.0-rc.10"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }
+serde_json = "1"

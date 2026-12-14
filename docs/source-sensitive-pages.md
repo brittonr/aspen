@@ -11,7 +11,7 @@ authority.
 | --- | --- | --- |
 | [Prolly semantic-state map](prolly-semantic-state-map.md) | `crates/molten-core/src/prolly_map/operations.rs`, `crates/molten-core/src/prolly_map/tree/build.rs`, `crates/molten-core/src/prolly_map/diff.rs` | `cargo test -p molten-core --lib prolly` |
 | [History-independent semantic maps](technical/world-state/history-independent-semantic-maps.md) | `crates/molten-core/src/prolly_map/`, `crates/molten-prolly-map/src/service.rs` | Focused Prolly tests plus the retained benchmark profile |
-| [Fabric transport sessions](fabric-transport-session-runtime.md) | `crates/molten-core/src/fabric_transport/`, `src/fabric_transport/cross_process/` | Focused transport tests and the declared loopback profile |
+| [Fabric transport sessions](fabric-transport-session-runtime.md) | `crates/molten-core/src/fabric_transport/`, `crates/molten-fabric-transport/src/cross_process/` | Focused transport tests and the declared loopback profile |
 | [Node state filesystem authority](node-state-filesystem-authority.md) | `src/node_state/`, `crates/molten-node-host/src/` | Focused node-state tests |
 | [Content-store adapter](content-store-adapter.md) | `crates/molten-core/src/content_store_adapter/`, `src/content_store_adapter/` | Focused content-store tests |
 | [NixOS VM executable faults](nixos-vm-executable-faults.md) | `src/nixos/vm/`, `nix/vm-signed-source-check.nix` | `cargo test -p molten --lib vm_fault` plus the declared VM rail |

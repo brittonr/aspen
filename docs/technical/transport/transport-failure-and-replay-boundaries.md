@@ -12,11 +12,11 @@ The distinction prevents a misleading collapse of all error paths into “safe t
 
 ## Where live acknowledgement happens
 
-The [Iroh loopback adapter](../../../src/fabric_transport/parts/adapters/p001/body.rs) records the send transition before running its diagnostic exchange. Network failure causes a nondefinitive failed-session transition. A mismatched echo similarly records malformed-input failure. Only after the expected echo is checked does the adapter submit `AcknowledgeFrame`.
+The [Iroh loopback adapter](../../../crates/molten-fabric-transport/src/parts/adapters/p001/body.rs) records the send transition before running its diagnostic exchange. Network failure causes a nondefinitive failed-session transition. A mismatched echo similarly records malformed-input failure. Only after the expected echo is checked does the adapter submit `AcknowledgeFrame`.
 
-This loopback is a same-process diagnostic rail. Resolved discrepancy: earlier revisions read the loopback frame with a bounded `read_to_end`, whereas the [cross-process shell](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs) used a length-prefixed bounded frame reader. Both now use the shell's `write_bounded_frame` and `read_bounded_frame`. They write an 8-byte big-endian length prefix and refuse a zero or over-bound length before allocating, as well as a short payload and trailing bytes. The [loopback framing tests](../../../src/fabric_transport/parts/adapters/tests/framing.rs) cover each refusal.
+This loopback is a same-process diagnostic rail. Resolved discrepancy: earlier revisions read the loopback frame with a bounded `read_to_end`, whereas the [cross-process shell](../../../crates/molten-fabric-transport/src/cross_process/iroh/shell/wire/framing.rs) used a length-prefixed bounded frame reader. Both now use the shell's `write_bounded_frame` and `read_bounded_frame`. They write an 8-byte big-endian length prefix and refuse a zero or over-bound length before allocating, as well as a short payload and trailing bytes. The [loopback framing tests](../../../crates/molten-fabric-transport/src/parts/adapters/tests/framing.rs) cover each refusal.
 
-For cross-process effects, the [registered port](../../../src/fabric_transport/cross_process/effect/port/registered.rs) records submission before exchanging bytes, checks returned exchange evidence against the request and payload, and then acknowledges. Adapter failure or mismatched exchange evidence returns a canonical failed-session transition reference. A successful function return from this routing layer can therefore contain failure evidence; consumers must interpret the referenced transition, not infer success from the absence of a language-level error.
+For cross-process effects, the [registered port](../../../crates/molten-fabric-transport/src/cross_process/effect/port/registered.rs) records submission before exchanging bytes, checks returned exchange evidence against the request and payload, and then acknowledges. Adapter failure or mismatched exchange evidence returns a canonical failed-session transition reference. A successful function return from this routing layer can therefore contain failure evidence; consumers must interpret the referenced transition, not infer success from the absence of a language-level error.
 
 ## Replay denial has a concrete scope
 
@@ -24,7 +24,7 @@ For cross-process effects, the [registered port](../../../src/fabric_transport/c
 
 This is an in-memory shell property. It does not establish a durable, fleet-wide deduplication registry, survive arbitrary process replacement by itself, or reconcile an application effect that may already have occurred remotely. A different request reference does not make re-executing an application action safe.
 
-Resolved discrepancy (change `fix-authority-bypasses-and-sandbox-isolation`): the governing document states that registered requests are consumed once, but the [generic registered transport shell](../../../src/fabric_transport/shell.rs) previously kept no consumed set in `execute_effect`, so only the cross-process wrapper denied replay. The generic shell now records each request reference as consumed after binding, generation, and command admission pass and before the adapter executes it, and denies a later route of the same reference. A request denied before consumption (for example a stale generation) can still be routed with correct facts. This is local single-use per port instance, not exactly-once application processing.
+Resolved discrepancy (change `fix-authority-bypasses-and-sandbox-isolation`): the governing document states that registered requests are consumed once, but the [generic registered transport shell](../../../crates/molten-fabric-transport/src/shell.rs) previously kept no consumed set in `execute_effect`, so only the cross-process wrapper denied replay. The generic shell now records each request reference as consumed after binding, generation, and command admission pass and before the adapter executes it, and denies a later route of the same reference. A request denied before consumption (for example a stale generation) can still be routed with correct facts. This is local single-use per port instance, not exactly-once application processing.
 
 ## Worked reasoning: acknowledgement lost after receipt
 
@@ -46,8 +46,8 @@ The runtime document's parent-run and offline-verification artifacts provide bou
 - [Fabric transport session runtime](../../fabric-transport-session-runtime.md)
 - [Peer session transition relation](../../peer-session-transition-relation.md)
 - [Delivery and failure transition laws](../../../crates/molten-core/src/fabric_transport/transition/)
-- [Live diagnostic loopback acknowledgement](../../../src/fabric_transport/parts/adapters/p001/body.rs)
-- [Cross-process bounded framing](../../../src/fabric_transport/cross_process/iroh/shell/wire/framing.rs)
-- [Cross-process replay and evidence checks](../../../src/fabric_transport/cross_process/effect/port/registered.rs)
-- [Generic registered transport shell](../../../src/fabric_transport/shell.rs)
+- [Live diagnostic loopback acknowledgement](../../../crates/molten-fabric-transport/src/parts/adapters/p001/body.rs)
+- [Cross-process bounded framing](../../../crates/molten-fabric-transport/src/cross_process/iroh/shell/wire/framing.rs)
+- [Cross-process replay and evidence checks](../../../crates/molten-fabric-transport/src/cross_process/effect/port/registered.rs)
+- [Generic registered transport shell](../../../crates/molten-fabric-transport/src/shell.rs)
 - [Transport failure tests](../../../crates/molten-core/src/fabric_transport/tests/scenarios.rs)

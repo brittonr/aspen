@@ -715,6 +715,16 @@ Wave 59 extracted the thirty-second vertical shell crate (the 54th `crates/molte
 
 Registration: `molten-fabric-membership` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-fabric-membership`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`fabric-port-boundaries`), `license-policy.tsv`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #33: `crates/molten-fabric-transport` (Wave 60)
+
+Wave 60 extracted the thirty-third vertical shell crate (the 55th `crates/molten-*` crate), `crates/molten-fabric-transport/` (`molten-fabric-transport`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Old path | New crate / path | Disposition |
+| --- | --- | --- |
+| `src/fabric_transport/` (all 49 files: `mod.rs`, `adapters.rs`, `address/mod.rs`, `canonical.rs`, `canonical/{encoding,records}.rs`, `consumer.rs`, `cross_process/**`, `parts/adapters/**`, `ports.rs`, `shell.rs`, `tests*`) | `crates/molten-fabric-transport/src/` (`lib.rs`, `adapters.rs`, `address/mod.rs`, `canonical*`, `consumer.rs`, `cross_process/**`, `parts/adapters/**`, `ports.rs`, `shell.rs`, `tests*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-fabric-transport` depending only on `blake3`, `iroh`, `molten-core`, `molten-node-host`, `molten-preserves-shell`, `molten-transport-fabric`, `preserves`, `serde`, and `tokio` (dev-only `hegeltest` and `serde_json`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, or Redb); broke the `crate::system_extension::{Dispatcher, SystemExtensionExecutor}` seam via `TransportHostDescriptor` in `crates/molten-fabric-transport/src/canonical/encoding.rs` and `TransportEffectOutput` / `route_effect` on `RegisteredTransportEffectPort` and `Registered`, with root `src/lib.rs` implementing `TransportHostDescriptor` for `crate::system_extension::Dispatcher<E>` and `crate::system_extension::FabricEffectPort` for both effect port types and re-exporting `molten_fabric_transport::*` under `pub mod fabric_transport`; gated root test-only helpers behind `test-fixtures` (stripped for non-test Nix derivations); `src/fabric_transport/` removed completely |
+
+Registration: `molten-fabric-transport` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[dev-dependencies]` with `test-fixtures`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `workspaceCrateOverrides` stripping `test-fixtures`, `packages.molten-fabric-transport`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` + `test-fixtures` override), `nix/checks/core.nix` (`fabric-port-boundaries`), `license-policy.tsv`, `config/testing/ignored-tests.toml`, `config/capability-report/capabilities.json`, `cairn-policy/`, all 20 `unit2nix` build plans (normalized `/workspace` paths, zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

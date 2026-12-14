@@ -31,6 +31,7 @@
     "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "path+file:///workspace/crates/molten-fabric-membership#0.1.0",
     "path+file:///workspace/crates/molten-fabric-time#0.1.0",
+    "path+file:///workspace/crates/molten-fabric-transport#0.1.0",
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "path+file:///workspace/crates/molten-launch-peering#0.1.0",
@@ -91,6 +92,7 @@
     "molten-fabric-execution": "path+file:///workspace/crates/molten-fabric-execution#0.1.0",
     "molten-fabric-membership": "path+file:///workspace/crates/molten-fabric-membership#0.1.0",
     "molten-fabric-time": "path+file:///workspace/crates/molten-fabric-time#0.1.0",
+    "molten-fabric-transport": "path+file:///workspace/crates/molten-fabric-transport#0.1.0",
     "molten-fastpath-core": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
     "molten-job-dag-core": "path+file:///workspace/crates/molten-job-dag-core#0.1.0",
     "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
@@ -126,8 +128,8 @@
     "molten-world-verification": "path+file:///workspace/crates/molten-world-verification#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "22abab5818ae04b3eb611096a9ad34d75ab4d0bc4377c1e544701049c335ae74",
-  "inputsHash": "2819b30e229fc54034367173ced6b7e6b5144d2b4ff08b365343172b4bbccec7",
+  "cargoLockHash": "27b5238891e91bd70c11e033b1f9c08aefcf43cfe85c898b9bacda30cdf48c73",
+  "inputsHash": "cc80527e9387b4c5091314ca37d2ba2bc0f72940f676b10063034af025a356aa",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2402,6 +2404,10 @@
           "externCrateName": "molten_fabric_time"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-fabric-transport#0.1.0",
+          "externCrateName": "molten_fabric_transport"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-fastpath-core#0.1.0",
           "externCrateName": "molten_fastpath_core"
         },
@@ -3991,6 +3997,79 @@
       "crateBin": [],
       "links": null,
       "description": "Fabric time, bounded runnable scheduler, reservation, entropy adapters, and canonical evidence for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-fabric-transport#0.1.0": {
+      "crateName": "molten-fabric-transport",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-fabric-transport"
+      },
+      "features": [
+        "test-fixtures"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#iroh@1.5.0",
+          "externCrateName": "iroh"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-core#0.1.0",
+          "externCrateName": "molten_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-transport-fabric#0.1.0",
+          "externCrateName": "molten_transport_fabric"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tokio@1.52.3",
+          "externCrateName": "tokio"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Canonical transport artifacts, live Iroh and deterministic adapter shells, and cross-process framing for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-fastpath-core#0.1.0": {
