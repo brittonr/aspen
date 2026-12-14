@@ -1,0 +1,7 @@
+too-many-arguments-threshold = 10
+cognitive-complexity-threshold = 25
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "use BTreeMap for deterministic canonical ordering in fabric time" },
+    { path = "std::collections::HashSet", reason = "use BTreeSet for deterministic canonical ordering in fabric time" },
+]

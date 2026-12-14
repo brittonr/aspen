@@ -57,10 +57,10 @@ pub struct DurableStatusReadback {
 // r[impl molten.modularity.fabric_boundary.compatibility]
 // r[impl molten.fabric_durability.port_contracts]
 // r[impl molten.fabric_durability.non_claims]
-pub fn durable_profile(profile: &DurableStateProfile) -> crate::failures::Result<DurableProfile> {
+pub fn durable_profile(profile: &DurableStateProfile) -> molten_node_host::error::Result<DurableProfile> {
     validate_durable_profile(profile).map_err(|issues| validation_error("durability profile", &issues))?;
     let value = durable_profile_value(profile);
-    let profile_ref = crate::codec::canonical_hash(&value)?;
+    let profile_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(DurableProfile {
         profile: profile.clone(),
         profile_ref,
@@ -69,14 +69,17 @@ pub fn durable_profile(profile: &DurableStateProfile) -> crate::failures::Result
 }
 
 // r[impl molten.fabric_durability.port_contracts]
-pub fn fabric_durability_port_descriptors(profile: &DurableProfile) -> Vec<crate::fabric::FabricPortDescriptor> {
+pub fn fabric_durability_port_descriptors(
+    profile: &DurableProfile,
+) -> Vec<molten_transport_fabric::fabric::FabricPortDescriptor> {
     let (determinism, replay) = match profile.profile.adapter_kind {
-        DurableAdapterKind::LiveRedb => {
-            (crate::fabric::DeterminismClass::ExternalEffect, crate::fabric::ReplayClass::RecordedEffectRequired)
-        }
+        DurableAdapterKind::LiveRedb => (
+            molten_transport_fabric::fabric::DeterminismClass::ExternalEffect,
+            molten_transport_fabric::fabric::ReplayClass::RecordedEffectRequired,
+        ),
         DurableAdapterKind::DeterministicSimulation => (
-            crate::fabric::DeterminismClass::DeterministicWithRecordedInputs,
-            crate::fabric::ReplayClass::Recompute,
+            molten_transport_fabric::fabric::DeterminismClass::DeterministicWithRecordedInputs,
+            molten_transport_fabric::fabric::ReplayClass::Recompute,
         ),
     };
     let definitions = [
@@ -102,24 +105,24 @@ pub fn fabric_durability_port_descriptors(profile: &DurableProfile) -> Vec<crate
     ];
     let mut descriptors = Vec::with_capacity(DURABILITY_PORT_COUNT);
     for (port_id, operations) in definitions {
-        descriptors.push(crate::fabric::FabricPortDescriptor {
-            schema: crate::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
+        descriptors.push(molten_transport_fabric::fabric::FabricPortDescriptor {
+            schema: molten_transport_fabric::fabric::FABRIC_PORT_DESCRIPTOR_SCHEMA.to_string(),
             port_id: port_id.to_string(),
             version: FABRIC_DURABILITY_PORT_VERSION.to_string(),
-            class: crate::fabric::FabricPortClass::DurableState,
+            class: molten_transport_fabric::fabric::FabricPortClass::DurableState,
             operation_classes: operations.iter().map(|operation| (*operation).to_string()).collect(),
             input_schema_refs: vec![DURABLE_STATE_OPERATION_SCHEMA.to_string()],
             output_schema_refs: vec![DURABLE_STATE_OUTCOME_SCHEMA.to_string()],
-            authority_requirements: vec![crate::fabric::FabricAuthority::DurableState],
+            authority_requirements: vec![molten_transport_fabric::fabric::FabricAuthority::DurableState],
             resource_requirements: vec![
-                crate::fabric::FabricResource::StorageBytes,
-                crate::fabric::FabricResource::QueueDepth,
+                molten_transport_fabric::fabric::FabricResource::StorageBytes,
+                molten_transport_fabric::fabric::FabricResource::QueueDepth,
             ],
             determinism,
             replay,
             implementation_profile: profile.profile.profile_id.clone(),
             conformance_refs: vec![profile.profile_ref.clone()],
-            non_claims: crate::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
+            non_claims: molten_transport_fabric::fabric::REQUIRED_FABRIC_NON_CLAIMS.to_vec(),
             enabled: true,
         });
     }
@@ -132,20 +135,20 @@ pub fn fabric_durability_port_descriptors(profile: &DurableProfile) -> Vec<crate
 pub fn durable_transition(
     profile: &DurableProfile,
     transition: &DurableTransition,
-) -> crate::failures::Result<TransitionEnvelope> {
+) -> molten_node_host::error::Result<TransitionEnvelope> {
     validate_namespace_descriptor(&profile.profile, &transition.next.descriptor)
         .map_err(|issues| validation_error("durability transition state", &issues))?;
-    let value = crate::codec::record(DURABILITY_TRANSITION_RECORD, vec![
-        crate::codec::string(DURABLE_STATE_OUTCOME_SCHEMA),
-        field("profile-ref", crate::codec::string(&profile.profile_ref)),
-        field("namespace-id", crate::codec::string(&transition.next.descriptor.namespace_id)),
-        field("generation", crate::codec::u64_value(transition.next.descriptor.generation)),
-        field("operation", crate::codec::string(&transition.operation)),
-        field("outcome", crate::codec::string(transition.outcome.as_str())),
-        field("affected-items", crate::codec::u64_value(transition.affected_items)),
-        field("affected-bytes", crate::codec::u64_value(transition.affected_bytes)),
-        field("retry-safe", crate::codec::bool_value(transition.retry_safe)),
-        field("reconciliation-required", crate::codec::bool_value(transition.reconciliation_required)),
+    let value = molten_preserves_shell::record(DURABILITY_TRANSITION_RECORD, vec![
+        molten_preserves_shell::string(DURABLE_STATE_OUTCOME_SCHEMA),
+        field("profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
+        field("namespace-id", molten_preserves_shell::string(&transition.next.descriptor.namespace_id)),
+        field("generation", molten_preserves_shell::u64_value(transition.next.descriptor.generation)),
+        field("operation", molten_preserves_shell::string(&transition.operation)),
+        field("outcome", molten_preserves_shell::string(transition.outcome.as_str())),
+        field("affected-items", molten_preserves_shell::u64_value(transition.affected_items)),
+        field("affected-bytes", molten_preserves_shell::u64_value(transition.affected_bytes)),
+        field("retry-safe", molten_preserves_shell::bool_value(transition.retry_safe)),
+        field("reconciliation-required", molten_preserves_shell::bool_value(transition.reconciliation_required)),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "pure-transition-admitted",
@@ -155,7 +158,7 @@ pub fn durable_transition(
             "local-durability-only",
         ]),
     ]);
-    let transition_ref = crate::codec::canonical_hash(&value)?;
+    let transition_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(TransitionEnvelope {
         transition_ref,
         profile_ref: profile.profile_ref.clone(),
@@ -172,19 +175,19 @@ pub fn recovery_decision(
     profile: &DurableProfile,
     state: &DurableState,
     decision: RecoveryDecision,
-) -> crate::failures::Result<RecoveryEnvelope> {
+) -> molten_node_host::error::Result<RecoveryEnvelope> {
     validate_namespace_descriptor(&profile.profile, &state.descriptor)
         .map_err(|issues| validation_error("durability recovery state", &issues))?;
     let diagnostics = decision.diagnostics.iter().map(|issue| format!("{issue:?}")).collect::<Vec<_>>();
-    let value = crate::codec::record(DURABILITY_RECOVERY_RECORD, vec![
-        crate::codec::string(DURABLE_STATE_RECOVERY_SCHEMA),
-        field("profile-ref", crate::codec::string(&profile.profile_ref)),
-        field("namespace-id", crate::codec::string(&state.descriptor.namespace_id)),
-        field("generation", crate::codec::u64_value(state.descriptor.generation)),
-        field("disposition", crate::codec::string(decision.disposition.as_str())),
+    let value = molten_preserves_shell::record(DURABILITY_RECOVERY_RECORD, vec![
+        molten_preserves_shell::string(DURABLE_STATE_RECOVERY_SCHEMA),
+        field("profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
+        field("namespace-id", molten_preserves_shell::string(&state.descriptor.namespace_id)),
+        field("generation", molten_preserves_shell::u64_value(state.descriptor.generation)),
+        field("disposition", molten_preserves_shell::string(decision.disposition.as_str())),
         field("durable-log-tail", optional_u64(decision.durable_log_tail)),
-        field("snapshot-count", crate::codec::u64_value(decision.snapshot_count)),
-        field("unresolved-effect-count", crate::codec::u64_value(decision.unresolved_effect_count)),
+        field("snapshot-count", molten_preserves_shell::u64_value(decision.snapshot_count)),
+        field("unresolved-effect-count", molten_preserves_shell::u64_value(decision.unresolved_effect_count)),
         field("diagnostics", strings_value(diagnostics.iter().map(String::as_str))),
         checks(&[
             "inventory-explicit",
@@ -193,7 +196,7 @@ pub fn recovery_decision(
             "repair-or-quarantine-separately-authorized",
         ]),
     ]);
-    let recovery_ref = crate::codec::canonical_hash(&value)?;
+    let recovery_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(RecoveryEnvelope {
         recovery_ref,
         decision,
@@ -206,7 +209,7 @@ pub fn recovery_decision(
 pub fn durable_status_readback(
     profile: &DurableProfile,
     state: &DurableState,
-) -> crate::failures::Result<DurableStatusReadback> {
+) -> molten_node_host::error::Result<DurableStatusReadback> {
     validate_namespace_descriptor(&profile.profile, &state.descriptor)
         .map_err(|issues| validation_error("durability status state", &issues))?;
     let durable_log_records = count(state.durable_log.len())?;
@@ -222,19 +225,19 @@ pub fn durable_status_readback(
             })
             .count(),
     )?;
-    let value = crate::codec::record(DURABILITY_STATUS_RECORD, vec![
-        crate::codec::string(DURABLE_STATE_NAMESPACE_SCHEMA),
-        field("profile-ref", crate::codec::string(&profile.profile_ref)),
-        field("adapter-kind", crate::codec::string(profile.profile.adapter_kind.as_str())),
-        field("namespace-id", crate::codec::string(&state.descriptor.namespace_id)),
-        field("generation", crate::codec::u64_value(state.descriptor.generation)),
-        field("durable-log-records", crate::codec::u64_value(durable_log_records)),
-        field("buffered-log-records", crate::codec::u64_value(buffered_log_records)),
-        field("ordered-entries", crate::codec::u64_value(ordered_entries)),
-        field("snapshots", crate::codec::u64_value(snapshots)),
-        field("unresolved-effects", crate::codec::u64_value(unresolved_effects)),
-        field("buffered-bytes", crate::codec::u64_value(state.buffered_bytes)),
-        field("durable-bytes", crate::codec::u64_value(state.durable_bytes)),
+    let value = molten_preserves_shell::record(DURABILITY_STATUS_RECORD, vec![
+        molten_preserves_shell::string(DURABLE_STATE_NAMESPACE_SCHEMA),
+        field("profile-ref", molten_preserves_shell::string(&profile.profile_ref)),
+        field("adapter-kind", molten_preserves_shell::string(profile.profile.adapter_kind.as_str())),
+        field("namespace-id", molten_preserves_shell::string(&state.descriptor.namespace_id)),
+        field("generation", molten_preserves_shell::u64_value(state.descriptor.generation)),
+        field("durable-log-records", molten_preserves_shell::u64_value(durable_log_records)),
+        field("buffered-log-records", molten_preserves_shell::u64_value(buffered_log_records)),
+        field("ordered-entries", molten_preserves_shell::u64_value(ordered_entries)),
+        field("snapshots", molten_preserves_shell::u64_value(snapshots)),
+        field("unresolved-effects", molten_preserves_shell::u64_value(unresolved_effects)),
+        field("buffered-bytes", molten_preserves_shell::u64_value(state.buffered_bytes)),
+        field("durable-bytes", molten_preserves_shell::u64_value(state.durable_bytes)),
         field("non-claims", strings_value(profile.profile.non_claims.iter().map(|claim| claim.as_str()))),
         checks(&[
             "bounded-aggregate-readback",
@@ -243,7 +246,7 @@ pub fn durable_status_readback(
             "local-durability-only",
         ]),
     ]);
-    let status_ref = crate::codec::canonical_hash(&value)?;
+    let status_ref = molten_preserves_shell::canonical_hash(&value)?;
     Ok(DurableStatusReadback {
         profile_ref: profile.profile_ref.clone(),
         adapter_kind: profile.profile.adapter_kind,

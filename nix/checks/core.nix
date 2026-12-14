@@ -649,14 +649,14 @@ in
           crates/molten-fabric-time/src/parts/adapters
           crates/molten-fabric-transport/src/adapters.rs
           crates/molten-fabric-transport/src/parts/adapters
-          src/fabric_durability/adapters.rs
-          src/fabric_durability/parts/adapters
+          crates/molten-fabric-durability/src/adapters.rs
+          crates/molten-fabric-durability/src/parts/adapters
         )
         ports=(
           crates/molten-fabric-membership/src/ports.rs
           crates/molten-fabric-time/src/ports.rs
           crates/molten-fabric-transport/src/ports.rs
-          src/fabric_durability/ports.rs
+          crates/molten-fabric-durability/src/ports.rs
         )
 
         if rg -n 'pub trait ' "''${adapters[@]}"; then

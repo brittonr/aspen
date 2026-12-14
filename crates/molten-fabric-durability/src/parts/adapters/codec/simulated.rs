@@ -2,9 +2,12 @@ use super::*;
 
 impl SimulatedDurableStateAdapter {
     // r[impl molten.fabric_durability.live_sim_parity]
-    pub fn new(profile: DurableProfile, descriptor: DurableNamespaceDescriptor) -> crate::failures::Result<Self> {
+    pub fn new(
+        profile: DurableProfile,
+        descriptor: DurableNamespaceDescriptor,
+    ) -> molten_node_host::error::Result<Self> {
         if profile.profile.adapter_kind != DurableAdapterKind::DeterministicSimulation {
-            return Err(crate::failures::Failure::invalid_harness(
+            return Err(molten_node_host::error::Failure::invalid_harness(
                 "simulated durability adapter requires a deterministic-simulation profile",
             ));
         }
@@ -29,7 +32,7 @@ impl SimulatedDurableStateAdapter {
         &mut self,
         request: &AppendRequest,
         fault: Option<&SimulatedFault>,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         if matches!(fault, Some(SimulatedFault::CrashBeforeMutation | SimulatedFault::CapacityExhausted)) {
             let operation = if matches!(fault, Some(SimulatedFault::CapacityExhausted)) {
                 "simulated-capacity-exhausted-before-append"
@@ -55,7 +58,7 @@ impl SimulatedDurableStateAdapter {
         &mut self,
         generation: u64,
         durability: DurabilityLevel,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = flush_log(&self.profile.profile, &self.state, generation, durability)
             .map_err(|issues| adapter_validation_error("simulated flush", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
@@ -67,7 +70,7 @@ impl SimulatedDurableStateAdapter {
         &mut self,
         request: &AtomicBatchRequest,
         fault: Option<&SimulatedFault>,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         if matches!(fault, Some(SimulatedFault::CrashBeforeMutation | SimulatedFault::CapacityExhausted)) {
             let operation = if matches!(fault, Some(SimulatedFault::CapacityExhausted)) {
                 "simulated-capacity-exhausted-before-batch"
@@ -94,7 +97,7 @@ impl SimulatedDurableStateAdapter {
         generation: u64,
         retain_from_sequence: u64,
         authority_ref: Option<&str>,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition =
             truncate_log(&self.profile.profile, &self.state, generation, retain_from_sequence, authority_ref)
                 .map_err(|issues| adapter_validation_error("simulated truncate", &issues))?;
@@ -103,7 +106,10 @@ impl SimulatedDurableStateAdapter {
         Ok(canonical)
     }
 
-    pub fn create_snapshot(&mut self, request: &SnapshotRequest) -> crate::failures::Result<TransitionEnvelope> {
+    pub fn create_snapshot(
+        &mut self,
+        request: &SnapshotRequest,
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = create_snapshot(&self.profile.profile, &self.state, request)
             .map_err(|issues| adapter_validation_error("simulated snapshot", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
@@ -117,7 +123,7 @@ impl SimulatedDurableStateAdapter {
         generation: u64,
         keep_snapshot_ref: &str,
         authority_ref: Option<&str>,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = retire_superseded_snapshots(
             &self.profile.profile,
             &self.state,
@@ -138,7 +144,7 @@ impl SimulatedDurableStateAdapter {
         snapshot_ref: &str,
         retain_from_sequence: u64,
         authority_ref: Option<&str>,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = truncate_snapshot_covered(
             &self.profile.profile,
             &self.state,
@@ -155,7 +161,10 @@ impl SimulatedDurableStateAdapter {
         Ok(canonical)
     }
 
-    pub fn apply_effect(&mut self, command: &EffectTransactionCommand) -> crate::failures::Result<TransitionEnvelope> {
+    pub fn apply_effect(
+        &mut self,
+        command: &EffectTransactionCommand,
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = apply_effect_transaction(&self.profile.profile, &self.state, command)
             .map_err(|issues| adapter_validation_error("simulated effect", &issues))?;
         let canonical = durable_transition(&self.profile, &transition)?;
@@ -163,13 +172,12 @@ impl SimulatedDurableStateAdapter {
         Ok(canonical)
     }
 
-    pub fn inject_fault(&mut self, fault: &SimulatedFault) -> crate::failures::Result<TransitionEnvelope> {
+    pub fn inject_fault(&mut self, fault: &SimulatedFault) -> molten_node_host::error::Result<TransitionEnvelope> {
         let transition = match fault {
             SimulatedFault::DelayCompletion { ticks } => {
-                self.simulated_ticks = self
-                    .simulated_ticks
-                    .checked_add(*ticks)
-                    .ok_or_else(|| crate::failures::Failure::invalid_harness("simulated durability time overflow"))?;
+                self.simulated_ticks = self.simulated_ticks.checked_add(*ticks).ok_or_else(|| {
+                    molten_node_host::error::Failure::invalid_harness("simulated durability time overflow")
+                })?;
                 DurableTransition {
                     next: self.state.clone(),
                     outcome: MutationOutcome::Validated,
@@ -197,7 +205,7 @@ impl SimulatedDurableStateAdapter {
             SimulatedFault::CrashBeforeMutation
             | SimulatedFault::ResponseLostAfterCommit
             | SimulatedFault::CapacityExhausted => {
-                return Err(crate::failures::Failure::invalid_harness(
+                return Err(molten_node_host::error::Failure::invalid_harness(
                     "operation-scoped durability fault requires append or batch execution",
                 ));
             }
@@ -207,7 +215,7 @@ impl SimulatedDurableStateAdapter {
         Ok(canonical)
     }
 
-    pub fn recovery(&self, inventory: &RecoveryInventory) -> crate::failures::Result<RecoveryEnvelope> {
+    pub fn recovery(&self, inventory: &RecoveryInventory) -> molten_node_host::error::Result<RecoveryEnvelope> {
         recovery_decision(&self.profile, &self.state, evaluate_recovery(&self.state, inventory))
     }
 
@@ -217,7 +225,7 @@ impl SimulatedDurableStateAdapter {
         operation: &str,
         retry_safe: bool,
         reconciliation_required: bool,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         durable_transition(&self.profile, &DurableTransition {
             next: self.state.clone(),
             outcome,
@@ -230,7 +238,7 @@ impl SimulatedDurableStateAdapter {
     }
 }
 
-pub(super) fn initialize_tables(database: &redb::Database) -> crate::failures::Result<()> {
+pub(super) fn initialize_tables(database: &redb::Database) -> molten_node_host::error::Result<()> {
     let write = database.begin_write().map_err(adapter_error)?;
     {
         write.open_table(LOG_TABLE).map_err(adapter_error)?;

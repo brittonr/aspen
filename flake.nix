@@ -786,6 +786,7 @@
           "molten-evidence-proof-core"
           "molten-executable-extent"
           "molten-fabric-crypto-identity"
+          "molten-fabric-durability"
           "molten-fabric-execution"
           "molten-fabric-membership"
           "molten-fabric-time"
@@ -866,6 +867,19 @@
           # `moltenRootTestBinaries` re-adds it, and `checks.fastpath-loopback-release-guard` proves
           # `packages.molten` links the fixture-free derivation. The crate's own tests run without it.
           molten-fastpath-core =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # The root crate's dev-dependency enables molten-fabric-durability's `test-fixtures` so
+          # root tests can use `FaultDisk`, `profile`, and `descriptor` fixtures. Strip it for
+          # non-test derivations; `moltenRootTestBinaries` re-adds it.
+          molten-fabric-durability =
             attrs:
             let
               features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
@@ -1055,6 +1069,7 @@
         moltenCapabilitiesShellPkg = ws.workspaceMembers."molten-capabilities-shell".build;
         moltenEngineShellPkg = ws.workspaceMembers."molten-engine-shell".build;
         moltenPhasesShellPkg = ws.workspaceMembers."molten-phases-shell".build;
+        moltenFabricDurabilityPkg = ws.workspaceMembers."molten-fabric-durability".build;
         moltenFabricMembershipPkg = ws.workspaceMembers."molten-fabric-membership".build;
         moltenFabricTimePkg = ws.workspaceMembers."molten-fabric-time".build;
         moltenFabricTransportPkg = ws.workspaceMembers."molten-fabric-transport".build;
@@ -1398,6 +1413,7 @@
           molten-capabilities-shell = moltenCapabilitiesShellPkg;
           molten-engine-shell = moltenEngineShellPkg;
           molten-phases-shell = moltenPhasesShellPkg;
+          molten-fabric-durability = moltenFabricDurabilityPkg;
           molten-fabric-membership = moltenFabricMembershipPkg;
           molten-fabric-time = moltenFabricTimePkg;
           molten-fabric-transport = moltenFabricTransportPkg;

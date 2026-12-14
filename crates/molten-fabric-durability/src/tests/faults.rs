@@ -13,10 +13,10 @@ struct Medium {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FaultDisk(std::sync::Arc<std::sync::Mutex<Medium>>);
+pub struct FaultDisk(std::sync::Arc<std::sync::Mutex<Medium>>);
 
 impl FaultDisk {
-    pub(crate) fn source(&self) -> DatabaseSource {
+    pub fn source(&self) -> DatabaseSource {
         let disk = self.clone();
         DatabaseSource::Backend(std::sync::Arc::new(move || Box::new(FaultBackend(disk.clone()))))
     }
@@ -25,11 +25,12 @@ impl FaultDisk {
         self.0.lock().expect("medium lock")
     }
 
-    pub(crate) fn fail_syncs(&self, is_failing: bool) {
+    pub fn fail_syncs(&self, is_failing: bool) {
         self.medium().is_sync_failing = is_failing;
     }
 
     /// Lose everything not synchronized, in place.
+    #[cfg(test)]
     fn lose_unsynchronized(&self) {
         let mut medium = self.medium();
         medium.visible = medium.persisted.clone();
@@ -37,7 +38,7 @@ impl FaultDisk {
 
     /// A separate disk holding only what was synchronized: the medium as a
     /// machine finds it after power loss while the store was open.
-    pub(crate) fn power_loss_image(&self) -> Self {
+    pub fn power_loss_image(&self) -> Self {
         let medium = self.medium();
         Self(std::sync::Arc::new(std::sync::Mutex::new(Medium {
             persisted: medium.persisted.clone(),
@@ -47,6 +48,7 @@ impl FaultDisk {
     }
 
     /// Flip every persisted byte past the first page.
+    #[cfg(test)]
     fn corrupt_persisted(&self) {
         const HEADER_PAGE_BYTES: usize = 4096;
         let mut medium = self.medium();
@@ -102,6 +104,7 @@ impl redb::StorageBackend for FaultBackend {
     }
 }
 
+#[cfg(test)]
 pub(super) fn fault_adapter(root: &std::path::Path, disk: &FaultDisk) -> RedbDurableStateAdapter {
     RedbDurableStateAdapter::open_with(
         root,
@@ -113,6 +116,7 @@ pub(super) fn fault_adapter(root: &std::path::Path, disk: &FaultDisk) -> RedbDur
     .expect("open adapter over the simulated medium")
 }
 
+#[cfg(test)]
 fn sequenced_append(sequence: u64) -> AppendRequest {
     AppendRequest {
         expected_sequence: sequence,

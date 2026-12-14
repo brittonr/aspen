@@ -3,21 +3,29 @@ use super::*;
 pub(super) const PROFILE_DECLARATION_REF: &str =
     "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub(super) const VALUE_SCHEMA_REF: &str = "blake3:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+#[cfg(test)]
 pub(super) const VALUE_REF: &str = "blake3:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+#[cfg(test)]
 pub(super) const SNAPSHOT_REF: &str = "blake3:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+#[cfg(test)]
 pub(super) const ORDERED_REF: &str = "blake3:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 pub(super) const AUTHORITY_REF: &str = "blake3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+#[cfg(test)]
 pub(super) const OPERATION_REF: &str = "blake3:1111111111111111111111111111111111111111111111111111111111111111";
 pub(super) const GENERATION: u64 = 1;
+#[cfg(test)]
 pub(super) const STALE_GENERATION: u64 = 2;
 pub(super) const PROFILE_LIMIT: u64 = 32;
 pub(super) const OPERATION_BYTE_LIMIT: u64 = 1_024;
 pub(super) const NAMESPACE_BYTE_LIMIT: u64 = 16_384;
+#[cfg(test)]
 pub(super) const FIRST_SEQUENCE: u64 = 0;
+#[cfg(test)]
 pub(super) const EXPECTED_DURABILITY_PORT_COUNT: usize = 4;
+#[cfg(test)]
 pub(super) const SIMULATED_DELAY_TICKS: u64 = 3;
 
-pub(crate) fn profile(kind: DurableAdapterKind) -> DurableProfile {
+pub fn profile(kind: DurableAdapterKind) -> DurableProfile {
     durable_profile(&DurableStateProfile {
         schema: DURABLE_STATE_PROFILE_SCHEMA.to_string(),
         profile_id: kind.as_str().to_string(),
@@ -41,7 +49,7 @@ pub(crate) fn profile(kind: DurableAdapterKind) -> DurableProfile {
     .expect("canonical durability profile")
 }
 
-pub(crate) fn descriptor() -> DurableNamespaceDescriptor {
+pub fn descriptor() -> DurableNamespaceDescriptor {
     DurableNamespaceDescriptor {
         schema: DURABLE_STATE_NAMESPACE_SCHEMA.to_string(),
         profile_ref: PROFILE_DECLARATION_REF.to_string(),
@@ -74,6 +82,7 @@ pub(crate) fn descriptor() -> DurableNamespaceDescriptor {
     }
 }
 
+#[cfg(test)]
 pub(super) fn append_request(durability: DurabilityLevel) -> AppendRequest {
     AppendRequest {
         adapter_id: "adapter-a".to_string(),
@@ -86,6 +95,7 @@ pub(super) fn append_request(durability: DurabilityLevel) -> AppendRequest {
     }
 }
 
+#[cfg(test)]
 pub(super) fn batch_request() -> AtomicBatchRequest {
     AtomicBatchRequest {
         domain: descriptor().atomicity_domain,
@@ -106,7 +116,7 @@ pub(super) fn batch_request() -> AtomicBatchRequest {
 fn canonical_profile_and_ports_are_stable_and_hide_backend_handles() {
     let profile = profile(DurableAdapterKind::LiveRedb);
     let descriptors = fabric_durability_port_descriptors(&profile);
-    let text = crate::codec::to_text(&profile.value).expect("profile text");
+    let text = molten_preserves_shell::to_text(&profile.value).expect("profile text");
 
     assert_eq!(descriptors.len(), EXPECTED_DURABILITY_PORT_COUNT);
     assert!(profile.profile_ref.starts_with("blake3:"));
@@ -116,7 +126,7 @@ fn canonical_profile_and_ports_are_stable_and_hide_backend_handles() {
     assert!(
         descriptors
             .iter()
-            .all(|descriptor| descriptor.class == crate::fabric::FabricPortClass::DurableState)
+            .all(|descriptor| descriptor.class == molten_transport_fabric::fabric::FabricPortClass::DurableState)
     );
 }
 
@@ -174,7 +184,7 @@ fn redb_adapter_persists_log_ordered_snapshot_and_effect_inventory_across_restar
     assert_eq!(reopened.state().effects.get("effect-a").expect("effect").phase, EffectTransactionPhase::Reserved);
     let status = reopened.status().expect("status");
     assert_eq!(status.unresolved_effects, 1);
-    let rendered = crate::codec::to_text(&status.value).expect("status text");
+    let rendered = molten_preserves_shell::to_text(&status.value).expect("status text");
     assert!(!rendered.contains("value-a"));
     assert!(!rendered.contains("key-a"));
 }
@@ -252,7 +262,7 @@ fn deterministic_adapter_corruption_requires_quarantine_and_stale_generation_den
     });
     let canonical = recovery_decision(&simulation, &state, decision).expect("recovery evidence");
     assert_eq!(canonical.decision.disposition, RecoveryDisposition::QuarantineRequired);
-    let text = crate::codec::to_text(&canonical.value).expect("recovery text");
+    let text = molten_preserves_shell::to_text(&canonical.value).expect("recovery text");
     assert!(text.contains("SnapshotCorrupt"));
     assert!(text.contains("StaleGeneration"));
 }

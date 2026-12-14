@@ -37,6 +37,7 @@ default_scope = [
   "-p", "molten-runtime-policy-shell",
   "-p", "molten-compute-capacity",
   "-p", "molten-fabric-crypto-identity",
+  "-p", "molten-fabric-durability",
   "-p", "molten-fabric-membership",
   "-p", "molten-fabric-time",
   "-p", "molten-fabric-transport",
@@ -235,6 +236,7 @@ molten-service-hardening-shell = { path = "crates/molten-service-hardening-shell
 molten-runtime-policy-shell = { path = "crates/molten-runtime-policy-shell" }
 molten-compute-capacity = { path = "crates/molten-compute-capacity" }
 molten-fabric-crypto-identity = { path = "crates/molten-fabric-crypto-identity" }
+molten-fabric-durability = { path = "crates/molten-fabric-durability" }
 molten-fabric-membership = { path = "crates/molten-fabric-membership" }
 molten-fabric-time = { path = "crates/molten-fabric-time" }
 molten-fabric-transport = { path = "crates/molten-fabric-transport" }
@@ -313,6 +315,7 @@ molten = { path = ".", features = ["test-fixtures"] }
 # Dev-only: the experimental loopback harness selection of operator decision D1, so root tests can
 # start an admitted fast-path shell. Release packages strip it (`flake.nix` workspaceCrateOverrides).
 molten-fastpath-core = { path = "crates/molten-fastpath-core", features = ["test-fixtures"] }
+molten-fabric-durability = { path = "crates/molten-fabric-durability", features = ["test-fixtures"] }
 molten-fabric-time = { path = "crates/molten-fabric-time", features = ["test-fixtures"] }
 molten-fabric-transport = { path = "crates/molten-fabric-transport", features = ["test-fixtures"] }
 # Dev-only lock-boundary seams for deterministic concurrency regressions; no new crate.
@@ -364,6 +367,7 @@ molten-evidence-cluster-shell = { overflow-checks = true }
 molten-evidence-proof-core = { overflow-checks = true }
 molten-executable-extent = { overflow-checks = true }
 molten-fabric-crypto-identity = { overflow-checks = true }
+molten-fabric-durability = { overflow-checks = true }
 molten-fabric-execution = { overflow-checks = true }
 molten-fabric-membership = { overflow-checks = true }
 molten-fabric-time = { overflow-checks = true }

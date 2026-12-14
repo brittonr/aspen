@@ -69,14 +69,14 @@ pub enum ReconciliationReference<'a> {
 /// The database could not be reopened; the adapter is gone.
 #[derive(Debug)]
 pub struct ReopenFailure {
-    pub error: crate::failures::Failure,
+    pub error: molten_node_host::error::Failure,
 }
 
 /// One persistence attempt: what storage observably did, and the error that
 /// explains anything but an acknowledgement.
 pub(super) struct PersistenceAttempt {
     pub(super) observation: PersistenceObservation,
-    pub(super) error: Option<crate::failures::Failure>,
+    pub(super) error: Option<molten_node_host::error::Failure>,
 }
 
 impl PersistenceAttempt {
@@ -94,7 +94,7 @@ impl PersistenceAttempt {
         }
     }
 
-    pub(super) fn not_applied(error: crate::failures::Failure) -> Self {
+    pub(super) fn not_applied(error: molten_node_host::error::Failure) -> Self {
         Self {
             observation: PersistenceObservation::NotApplied,
             error: Some(error),
@@ -109,7 +109,7 @@ impl PersistenceAttempt {
 // r[impl molten.fabric_durability.storage_fault_outcomes]
 pub(super) fn write_observed(
     database: &redb::Database,
-    fill: impl FnOnce(&redb::WriteTransaction) -> crate::failures::Result<()>,
+    fill: impl FnOnce(&redb::WriteTransaction) -> molten_node_host::error::Result<()>,
 ) -> PersistenceAttempt {
     let write = match database.begin_write() {
         Ok(write) => write,
@@ -135,14 +135,16 @@ pub(super) fn write_observed(
 /// second is a repair, so the callback records one only for a store that held
 /// content before this open.
 pub(super) fn open_database(
-    root: &crate::local_store::DurableStoreRoot,
+    root: &molten_local_materialization::local_store::DurableStoreRoot,
     source: &DatabaseSource,
     is_repaired: &std::sync::Arc<std::sync::atomic::AtomicBool>,
-) -> crate::failures::Result<redb::Database> {
+) -> molten_node_host::error::Result<redb::Database> {
     let mut builder = redb::Database::builder();
     match source {
         DatabaseSource::File => {
-            let file = root.root().open_database_file(&crate::local_store::Locator::parse(STORE_FILE)?)?;
+            let file = root
+                .root()
+                .open_database_file(&molten_local_materialization::local_store::Locator::parse(STORE_FILE)?)?;
             let is_existing = file.metadata().map_err(adapter_error)?.len() > 0;
             arm_repair_flag(&mut builder, is_existing, is_repaired);
             builder.create_file(file).map_err(adapter_error)
@@ -201,8 +203,8 @@ pub(super) fn rewrite_durable_state(database: &redb::Database, state: &DurableSt
 fn rewrite_table<'k, K>(
     write: &redb::WriteTransaction,
     definition: redb::TableDefinition<K, &[u8]>,
-    rows: impl Iterator<Item = crate::failures::Result<(K::SelfType<'k>, Vec<u8>)>>,
-) -> crate::failures::Result<()>
+    rows: impl Iterator<Item = molten_node_host::error::Result<(K::SelfType<'k>, Vec<u8>)>>,
+) -> molten_node_host::error::Result<()>
 where
     K: redb::Key + 'static,
 {
@@ -215,8 +217,8 @@ where
     Ok(())
 }
 
-fn quarantine_error(reason: QuarantineReason) -> crate::failures::Failure {
-    crate::failures::Failure::invalid_harness(format!("durable adapter is quarantined: {reason:?}"))
+fn quarantine_error(reason: QuarantineReason) -> molten_node_host::error::Failure {
+    molten_node_host::error::Failure::invalid_harness(format!("durable adapter is quarantined: {reason:?}"))
 }
 
 impl RedbDurableStateAdapter {
@@ -231,7 +233,7 @@ impl RedbDurableStateAdapter {
         self.is_repair_observed
     }
 
-    pub(super) fn admit(&self, operation: AdapterOperation) -> crate::failures::Result<()> {
+    pub(super) fn admit(&self, operation: AdapterOperation) -> molten_node_host::error::Result<()> {
         admit_adapter_operation(self.health, operation).map_err(quarantine_error)
     }
 
@@ -243,7 +245,7 @@ impl RedbDurableStateAdapter {
         requested: DurabilityLevel,
         attempt: PersistenceAttempt,
         transition: DurableTransition,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let classification = classify_persistence(requested, attempt.observation);
         self.health = health_after(self.health, classification);
         if let PersistenceClassification::Acknowledged(_) = classification {
@@ -255,7 +257,9 @@ impl RedbDurableStateAdapter {
             self.pending = Some(transition.next);
         }
         Err(attempt.error.unwrap_or_else(|| {
-            crate::failures::Failure::invalid_harness(format!("durable adapter persistence was {classification:?}"))
+            molten_node_host::error::Failure::invalid_harness(format!(
+                "durable adapter persistence was {classification:?}"
+            ))
         }))
     }
 }

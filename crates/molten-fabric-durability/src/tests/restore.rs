@@ -4,16 +4,14 @@ use super::*;
 // r[verify molten.fabric_durability.final_validation]
 #[test]
 fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile() {
-    use crate::system_extension::FabricEffectPort;
-
     let simulation = profile(DurableAdapterKind::DeterministicSimulation);
     let port_descriptor = fabric_durability_port_descriptors(&simulation)
         .into_iter()
         .find(|descriptor| descriptor.port_id == FABRIC_DURABLE_LOG_PORT_ID)
         .expect("durable log descriptor");
-    let binding = crate::fabric::resolve_canonical_port_binding(
+    let binding = molten_transport_fabric::fabric::resolve_canonical_port_binding(
         std::slice::from_ref(&port_descriptor),
-        &crate::fabric::FabricPortRequirement {
+        &molten_transport_fabric::fabric::FabricPortRequirement {
             port_id: port_descriptor.port_id.clone(),
             version: port_descriptor.version.clone(),
             class: port_descriptor.class,
@@ -32,8 +30,8 @@ fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile(
     let mut port = RegisteredDurableEffectPort::new(adapter);
     port.register(OPERATION_REF.to_string(), DurablePortCommand::Append(append_request(DurabilityLevel::ProcessLoss)))
         .expect("register durable request");
-    let effect = crate::system_extension::TypedEffectRequest {
-        target: crate::system_extension::EffectTarget::FabricPort(binding.binding.key.clone()),
+    let effect = molten_core::system_extension::TypedEffectRequest {
+        target: molten_core::system_extension::EffectTarget::FabricPort(binding.binding.key.clone()),
         operation: "append".to_string(),
         input_schema_ref: DURABLE_STATE_OPERATION_SCHEMA.to_string(),
         output_schema_ref: DURABLE_STATE_OUTCOME_SCHEMA.to_string(),
@@ -42,13 +40,13 @@ fn registered_effect_port_routes_only_known_commands_to_the_exact_bound_profile(
         incarnation: molten_core::system_extension::Incarnation::new(0),
         accounted_bytes: 1,
     };
-    let output = port.route(&binding, &effect).expect("route durable effect");
+    let output = port.route_effect(&binding, &effect).expect("route durable effect");
     assert!(output.output_ref.starts_with("blake3:"));
     assert_eq!(port.adapter().state().durable_log.len(), 1);
 
     let mut unknown = effect;
     unknown.request_ref = VALUE_REF.to_string();
-    assert!(port.route(&binding, &unknown).is_err());
+    assert!(port.route_effect(&binding, &unknown).is_err());
 }
 // r[verify molten.fabric_durability.port_contracts]
 #[test]

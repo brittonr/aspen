@@ -98,13 +98,14 @@ impl StageNameSource for SnapshotStageNames {
 /// how publication ended and, when nothing committed, the primitive failure.
 // r[impl molten.fabric_durability.snapshot_publication]
 fn publish_snapshot_payload(
-    root: &crate::local_store::DurableStoreRoot,
+    root: &molten_local_materialization::local_store::DurableStoreRoot,
     source: &PublicationSource,
     content_ref: &str,
     bytes: &[u8],
-) -> crate::failures::Result<(SnapshotPublicationObservation, Option<String>)> {
+) -> molten_node_host::error::Result<(SnapshotPublicationObservation, Option<String>)> {
     let stem = snapshot_file_stem(content_ref)?;
-    root.root().create_dir_all(&crate::local_store::Locator::parse(SNAPSHOT_DIRECTORY)?)?;
+    root.root()
+        .create_dir_all(&molten_local_materialization::local_store::Locator::parse(SNAPSHOT_DIRECTORY)?)?;
     // A readable descriptor, opened relative to the store capability without
     // following links: directory synchronization needs one.
     let mut options = cap_std::fs::OpenOptions::new();
@@ -154,18 +155,26 @@ fn publish_snapshot_payload(
 }
 
 /// Whether the published payload of `content_ref` exists with that identity.
-pub(super) fn snapshot_payload_matches(root: &crate::local_store::DurableStoreRoot, content_ref: &str) -> bool {
+pub(super) fn snapshot_payload_matches(
+    root: &molten_local_materialization::local_store::DurableStoreRoot,
+    content_ref: &str,
+) -> bool {
     let Ok(stem) = snapshot_file_stem(content_ref) else {
         return false;
     };
-    let Ok(locator) = crate::local_store::Locator::parse(&format!("{SNAPSHOT_DIRECTORY}/{stem}.bin")) else {
+    let Ok(locator) =
+        molten_local_materialization::local_store::Locator::parse(&format!("{SNAPSHOT_DIRECTORY}/{stem}.bin"))
+    else {
         return false;
     };
     root.root().read(&locator).is_ok_and(|bytes| blake3_ref(&bytes) == content_ref)
 }
 
 /// Whether every snapshot the state names has a payload with its identity.
-pub(super) fn snapshot_payloads_match(root: &crate::local_store::DurableStoreRoot, state: &DurableState) -> bool {
+pub(super) fn snapshot_payloads_match(
+    root: &molten_local_materialization::local_store::DurableStoreRoot,
+    state: &DurableState,
+) -> bool {
     state.snapshots.values().all(|snapshot| snapshot_payload_matches(root, &snapshot.content_ref))
 }
 
@@ -178,7 +187,7 @@ impl RedbDurableStateAdapter {
         request: &SnapshotRequest,
         bytes: &[u8],
         transition: DurableTransition,
-    ) -> crate::failures::Result<TransitionEnvelope> {
+    ) -> molten_node_host::error::Result<TransitionEnvelope> {
         let (observation, failure) =
             publish_snapshot_payload(&self.root, &self.publication, &request.content_ref, bytes)?;
         match snapshot_metadata_decision(observation) {
@@ -186,20 +195,20 @@ impl RedbDurableStateAdapter {
             SnapshotMetadataDecision::VerifyExistingThenCommit => {
                 if !snapshot_payload_matches(&self.root, &request.content_ref) {
                     self.health = health_after(self.health, PersistenceClassification::CorruptOrInconsistent);
-                    return Err(crate::failures::Failure::invalid_harness(
+                    return Err(molten_node_host::error::Failure::invalid_harness(
                         "existing snapshot payload does not match its content identity",
                     ));
                 }
             }
             SnapshotMetadataDecision::Abandon => {
-                return Err(crate::failures::Failure::invalid_harness(format!(
+                return Err(molten_node_host::error::Failure::invalid_harness(format!(
                     "snapshot payload publication did not commit: {}",
                     failure.unwrap_or_default()
                 )));
             }
             SnapshotMetadataDecision::QuarantineUntilReconciled => {
                 self.health = health_after(self.health, PersistenceClassification::OutcomeUnknown);
-                return Err(crate::failures::Failure::invalid_harness(
+                return Err(molten_node_host::error::Failure::invalid_harness(
                     "snapshot payload committed with unknown durability; metadata withheld until reconciliation",
                 ));
             }

@@ -27,7 +27,7 @@ pub struct RedbDurableStateAdapter {
     pub(super) profile: DurableProfile,
     /// The last acknowledged state. It advances only on acknowledgement.
     pub(super) state: DurableState,
-    pub(super) root: crate::local_store::DurableStoreRoot,
+    pub(super) root: molten_local_materialization::local_store::DurableStoreRoot,
     pub(super) database: redb::Database,
     pub(super) health: AdapterHealth,
     /// The state an uncertain mutation would have produced.
@@ -56,10 +56,10 @@ impl std::fmt::Debug for RedbDurableStateAdapter {
 impl RedbDurableStateAdapter {
     /// Open a live journal below an already admitted storage capability.
     pub fn open_root(
-        root: crate::local_store::DurableStoreRoot,
+        root: molten_local_materialization::local_store::DurableStoreRoot,
         profile: DurableProfile,
         descriptor: DurableNamespaceDescriptor,
-    ) -> crate::failures::Result<Self> {
+    ) -> molten_node_host::error::Result<Self> {
         validate_live_descriptor(&profile, &descriptor)?;
         Self::open_root_with(root, profile, descriptor, DatabaseSource::File, PublicationSource::Linux)
     }
@@ -68,9 +68,11 @@ impl RedbDurableStateAdapter {
 pub(super) fn validate_live_descriptor(
     profile: &DurableProfile,
     descriptor: &DurableNamespaceDescriptor,
-) -> crate::failures::Result<()> {
+) -> molten_node_host::error::Result<()> {
     if profile.profile.adapter_kind != DurableAdapterKind::LiveRedb {
-        return Err(crate::failures::Failure::invalid_harness("Redb durability adapter requires a live Redb profile"));
+        return Err(molten_node_host::error::Failure::invalid_harness(
+            "Redb durability adapter requires a live Redb profile",
+        ));
     }
     validate_namespace_descriptor(&profile.profile, descriptor)
         .map_err(|issues| adapter_validation_error("namespace", &issues))

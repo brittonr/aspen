@@ -1,6 +1,7 @@
 mod encode;
 mod model;
 
+pub use self::encode::DurabilityHostDescriptor;
 use self::encode::*;
 use self::model::DURABILITY_PORT_COUNT;
 use self::model::DURABILITY_PROFILE_RECORD;
@@ -20,4 +21,3 @@ pub use self::model::durable_transition;
 pub use self::model::fabric_durability_port_descriptors;
 pub use self::model::recovery_decision;
 use super::*;
-use crate::system_extension::SystemExtensionExecutor;

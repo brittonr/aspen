@@ -1,0 +1,26 @@
+[package]
+name = "molten-fabric-durability"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Canonical durable-state artifacts, capability-rooted Redb and deterministic adapter shells for Aspen"
+
+[features]
+test-fixtures = []
+
+[dependencies]
+blake3 = "1"
+cap-fs-ext = "3"
+cap-std = "3"
+durable-file-publication = { git = "https://seed.radicle.garden/z3tAR4For7qw8ZirkJzoDw1VNDDLM.git", rev = "8e05e74e24b45f752d77145c4455385daaf6d6ab", version = "0.1.0" }
+molten-core = { path = "../molten-core" }
+molten-local-materialization = { path = "../molten-local-materialization" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+molten-transport-fabric = { path = "../molten-transport-fabric" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+
+[dev-dependencies]
+tempfile = "3"

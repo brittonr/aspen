@@ -10,13 +10,20 @@
 
 use std::collections::BTreeMap;
 
+use molten_node_host::error::Failure;
+use molten_node_host::error::Result;
+use molten_transport_fabric::fabric::FabricPortError;
+use molten_transport_fabric::fabric::FabricPortResult;
+
 use super::*;
-use crate::fabric::FabricPortError;
-use crate::fabric::FabricPortResult;
-use crate::failures::Failure;
-use crate::failures::Result;
 
 // r[impl molten.modularity.fabric_boundary.shell]
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DurableEffectOutput {
+    pub output_schema_ref: String,
+    pub output_ref: String,
+}
 
 pub struct RegisteredDurableEffectPort<A: DurableCommandShell> {
     adapter: A,
@@ -32,7 +39,7 @@ impl<A: DurableCommandShell> RegisteredDurableEffectPort<A> {
     }
 
     pub fn register(&mut self, request_ref: String, command: DurablePortCommand) -> Result<()> {
-        crate::codec::validate_content_ref(&request_ref)?;
+        molten_preserves_shell::validate_content_ref(&request_ref)?;
         if self.requests.insert(request_ref.clone(), command).is_some() {
             return Err(Failure::invalid_harness(format!("durable request {request_ref} is already registered")));
         }
@@ -42,24 +49,22 @@ impl<A: DurableCommandShell> RegisteredDurableEffectPort<A> {
     pub fn adapter(&self) -> &A {
         &self.adapter
     }
-}
 
-// r[impl molten.fabric_durability.port_contracts]
-impl<A: DurableCommandShell> crate::system_extension::FabricEffectPort for RegisteredDurableEffectPort<A> {
-    fn route(
+    // r[impl molten.fabric_durability.port_contracts]
+    pub fn route_effect(
         &mut self,
-        binding: &crate::fabric::CanonicalPortBinding,
-        effect: &crate::system_extension::TypedEffectRequest,
-    ) -> FabricPortResult<crate::system_extension::PortEffectOutput> {
+        binding: &molten_transport_fabric::fabric::CanonicalPortBinding,
+        effect: &molten_core::system_extension::TypedEffectRequest,
+    ) -> FabricPortResult<DurableEffectOutput> {
         if binding.binding.implementation_profile != self.adapter.profile_id() {
             return Err(FabricPortError::malformed("durable effect profile substitution denied"));
         }
         match &effect.target {
-            crate::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key => {}
-            crate::system_extension::EffectTarget::FabricPort(_) => {
+            molten_core::system_extension::EffectTarget::FabricPort(key) if key == &binding.binding.key => {}
+            molten_core::system_extension::EffectTarget::FabricPort(_) => {
                 return Err(FabricPortError::malformed("durable effect target does not match its bound port"));
             }
-            crate::system_extension::EffectTarget::Ambient(_) => {
+            molten_core::system_extension::EffectTarget::Ambient(_) => {
                 return Err(FabricPortError::malformed("ambient effect cannot route through a durable port"));
             }
         }
@@ -75,10 +80,9 @@ impl<A: DurableCommandShell> crate::system_extension::FabricEffectPort for Regis
             return Err(FabricPortError::malformed("durable effect generation does not match its registered command"));
         }
         let transition = self.adapter.execute_command(&command)?;
-        Ok(crate::system_extension::PortEffectOutput {
+        Ok(DurableEffectOutput {
             output_schema_ref: effect.output_schema_ref.clone(),
             output_ref: transition.transition_ref,
-            materialized_output: None,
         })
     }
 }

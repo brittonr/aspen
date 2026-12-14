@@ -88,7 +88,42 @@ pub mod extension;
 pub use molten_transport_fabric::fabric;
 pub mod fabric_consistency;
 pub use molten_fabric_crypto_identity as fabric_crypto_identity;
-pub mod fabric_durability;
+pub mod fabric_durability {
+    pub use molten_fabric_durability::*;
+
+    impl<E: crate::system_extension::SystemExtensionExecutor> molten_fabric_durability::DurabilityHostDescriptor
+        for crate::system_extension::Dispatcher<E>
+    {
+        fn service_id(&self) -> &str {
+            &self.manifest().manifest().service_id
+        }
+
+        fn generation(&self) -> u64 {
+            self.state().generation.get()
+        }
+
+        fn bound_port_profile(&self, key: &crate::fabric::FabricPortKey) -> Option<String> {
+            self.manifest().binding_for(key).map(|binding| binding.binding.implementation_profile.clone())
+        }
+    }
+
+    impl<A: molten_fabric_durability::DurableCommandShell> crate::system_extension::FabricEffectPort
+        for molten_fabric_durability::RegisteredDurableEffectPort<A>
+    {
+        fn route(
+            &mut self,
+            binding: &crate::fabric::CanonicalPortBinding,
+            effect: &crate::system_extension::TypedEffectRequest,
+        ) -> crate::fabric::FabricPortResult<crate::system_extension::PortEffectOutput> {
+            let output = self.route_effect(binding, effect)?;
+            Ok(crate::system_extension::PortEffectOutput {
+                output_schema_ref: output.output_schema_ref,
+                output_ref: output.output_ref,
+                materialized_output: None,
+            })
+        }
+    }
+}
 pub use molten_fabric_execution as fabric_execution;
 pub mod fabric_membership {
     pub use molten_fabric_membership::*;

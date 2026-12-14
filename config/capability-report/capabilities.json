@@ -7,7 +7,7 @@
         "molten.fabric_durability.snapshot_recovery"
       ],
       "owners": [
-        "src/fabric_durability/"
+        "crates/molten-fabric-durability/"
       ],
       "profiles": [
         "native-host-redb-v1",

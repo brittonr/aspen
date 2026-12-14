@@ -1,0 +1,12 @@
+too-many-arguments-threshold = 10
+cognitive-complexity-threshold = 25
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "use BTreeMap for deterministic canonical ordering in fabric durability" },
+    { path = "std::collections::HashSet", reason = "use BTreeSet for deterministic canonical ordering in fabric durability" },
+]
+
+disallowed-methods = [
+    { path = "std::time::SystemTime::now", reason = "wall-clock reads are forbidden in fabric durability; use explicit ticks or profiles" },
+    { path = "std::time::Instant::now", reason = "ambient monotonic clock reads are forbidden in fabric durability; use explicit ticks or profiles" },
+]
