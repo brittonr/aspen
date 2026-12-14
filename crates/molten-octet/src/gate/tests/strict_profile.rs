@@ -47,11 +47,12 @@ pub(super) fn octet_metadata_hash_changes_when_effective_input_changes() {
 }
 
 pub(super) fn to_text(value: &IoValue) -> Result<String> {
-    crate::codec::to_text(value)
+    molten_preserves_shell::to_text(value)
 }
 
 #[test]
 pub(super) fn strict_profile_denies_warning_only_status() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("warning-only");
     write_artifacts(&dir, warning_status_json(), warning_summary(), object_corpus_json());
     let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
@@ -63,6 +64,7 @@ pub(super) fn strict_profile_denies_warning_only_status() {
 
 #[test]
 pub(super) fn strict_profile_passes_clean_status_with_required_artifacts() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("clean");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_json());
     let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
@@ -74,6 +76,7 @@ pub(super) fn strict_profile_passes_clean_status_with_required_artifacts() {
 
 #[test]
 pub(super) fn strict_profile_accepts_replay_inventory_for_shell_critical_paths() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("clean-replay-critical-paths");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_with_replay_inventory_json());
     let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
@@ -85,6 +88,7 @@ pub(super) fn strict_profile_accepts_replay_inventory_for_shell_critical_paths()
 
 #[test]
 pub(super) fn strict_profile_denies_missing_replay_inventory_critical_paths() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("missing-replay-critical-paths");
     write_artifacts(&dir, clean_status_json(), clean_summary(), object_corpus_without_critical_inventory_json());
     let evaluation = evaluate_octet_gate(&input(&dir)).expect("evaluate octet gate");
@@ -95,6 +99,7 @@ pub(super) fn strict_profile_denies_missing_replay_inventory_critical_paths() {
 
 #[test]
 pub(super) fn source_gate_validation_accepts_clean_strict_receipt() {
+    let _workspace = pin_built_workspace();
     let gate = synthetic_clean_octet_gate_receipt_for_tests().expect("clean gate fixture");
     let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
         consumer: "node-startup".to_string(),
@@ -106,7 +111,7 @@ pub(super) fn source_gate_validation_accepts_clean_strict_receipt() {
 
     assert_eq!(validation.decision, "pass");
     assert!(to_text(&validation.value).expect("validation text").contains("octet-source-gate-validation-v1"));
-    assert_eq!(crate::journal::artifact_kind(&validation.value), "octet-source-gate-validation");
+    assert!(validation.value.collect_simple_record("octet-source-gate-validation-v1", None).is_some());
 }
 
 // r[verify molten.octet_source_gate_receipt_validation.spec.unqualified_fixture_denied]
@@ -135,6 +140,7 @@ pub(super) fn unqualified_fixture_gate_is_denied_by_every_source_gate_consumer()
 
 #[test]
 pub(super) fn source_gate_validation_denies_receipt_without_source_scope_coverage_check() {
+    let _workspace = pin_built_workspace();
     let legacy_checks = PASS_CHECKS
         .iter()
         .filter(|check| check.name != SOURCE_SCOPE_OBJECT_CORPUS_CHECK)
@@ -175,6 +181,7 @@ pub(super) fn source_gate_validation_denies_unsupported_custom_source_scope() {
 
 #[test]
 pub(super) fn source_gate_validation_denies_noncanonical_artifact_ref() {
+    let _workspace = pin_built_workspace();
     let gate = clean_gate_receipt_with_fingerprint_ref("blake3:test-fingerprint", PASS_CHECKS);
     let validation = validate_octet_source_gate(&OctetSourceGateValidationInput {
         consumer: "node-startup".to_string(),
@@ -195,6 +202,7 @@ pub(super) fn source_gate_validation_denies_noncanonical_artifact_ref() {
 
 #[test]
 pub(super) fn source_gate_validation_denies_warning_or_missing_receipts() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("source-gate-warning");
     write_artifacts(&dir, warning_status_json(), warning_summary(), object_corpus_json());
     let gate = evaluate_octet_gate(&input(&dir)).expect("warning gate");
@@ -220,6 +228,7 @@ pub(super) fn source_gate_validation_denies_warning_or_missing_receipts() {
 
 #[test]
 pub(super) fn source_gate_validation_denies_stale_or_tampered_receipt() {
+    let _workspace = pin_built_workspace();
     let stale = octet_gate_receipt_value(OctetGateReceiptInput {
         decision: "pass",
         policy_ref: &test_ref("policy"),

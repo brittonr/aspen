@@ -262,8 +262,8 @@ pub(in super::super) struct OctetWarningBaselineValueInput<'a> {
 pub(in super::super) fn load_current_octet_run(
     artifacts_dir: &Path,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<CurrentOctetRun> {
     let command =
         read_required_file(artifacts_dir, COMMAND_NAME, "baseline-command-artifact-present", checks, diagnostics);

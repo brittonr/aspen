@@ -108,7 +108,11 @@ let
     import subprocess
     import sys
 
-    files = sorted(str(path) for path in pathlib.Path("src").rglob("*.rs"))
+    files = sorted(
+        str(path)
+        for root in (pathlib.Path("src"), pathlib.Path("crates/molten-octet/src"))
+        for path in root.rglob("*.rs")
+    )
     if not files:
         raise SystemExit("missing actual Rust object corpus")
     subprocess.run([sys.argv[1], "object", "corpus", "receipt", "--output", sys.argv[2], *files], check=True)

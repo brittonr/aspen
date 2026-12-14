@@ -797,6 +797,7 @@
           "molten-launch-peering"
           "molten-local-materialization"
           "molten-node-host"
+          "molten-octet"
           "molten-phases-shell"
           "molten-preserves-core"
           "molten-preserves-shell"
@@ -917,6 +918,20 @@
             // {
               inherit features;
               CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+            };
+          # Embeds `../../Cargo.toml` and `../../dylint.toml` from the repository root, and strips
+          # `test-fixtures` for non-test derivations (`moltenRootTestBinaries` re-adds it).
+          molten-octet =
+            attrs:
+            let
+              features = pkgs.lib.filter (feature: feature != "test-fixtures") (attrs.features or [ ]);
+            in
+            (overflowCheckedCrate attrs)
+            // {
+              inherit features;
+              CARGO_CFG_FEATURE = pkgs.lib.concatStringsSep "," features;
+              src = sourceForConfigChecks;
+              sourceRoot = "source/crates/molten-octet";
             };
           # Embeds `../../tests/evidence-matrix.ncl` from the repository root.
           molten-service-hardening-shell =
@@ -1069,6 +1084,7 @@
         moltenWorldPromotionPkg = ws.workspaceMembers."molten-world-promotion".build;
         moltenWorldWitnessPkg = ws.workspaceMembers."molten-world-witness".build;
         moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
+        moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
         moltenCoordinationDeliveryPkg = ws.workspaceMembers."molten-coordination-delivery".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
@@ -1416,6 +1432,7 @@
           molten-world-promotion = moltenWorldPromotionPkg;
           molten-world-witness = moltenWorldWitnessPkg;
           molten-world-snapshot = moltenWorldSnapshotPkg;
+          molten-octet = moltenOctetPkg;
           molten-coordination-delivery = moltenCoordinationDeliveryPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;

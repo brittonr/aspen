@@ -449,8 +449,8 @@ in
         guard="$src/scripts/check-test-fixture-callers.sh"
         bash "$guard" "$src"
         planted="$TMPDIR/planted"
-        mkdir -p "$planted/src/octet/parts/gate/p002" "$planted/src/rewrites" "$planted/tests"
-        cp "$src/src/octet/parts/gate/p002/body.rs" "$planted/src/octet/parts/gate/p002/body.rs"
+        mkdir -p "$planted/crates/molten-octet/src/parts/gate/p002" "$planted/src/rewrites" "$planted/tests"
+        cp "$src/crates/molten-octet/src/parts/gate/p002/body.rs" "$planted/crates/molten-octet/src/parts/gate/p002/body.rs"
         printf '%s\n' 'fn t() { molten::quality::synthetic_clean_octet_gate_receipt_for_tests(); }' \
           > "$planted/tests/allowed.rs"
         bash "$guard" "$planted"

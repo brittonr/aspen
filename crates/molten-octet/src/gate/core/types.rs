@@ -6,8 +6,8 @@ pub(in super::super) type OrderedMap<K, V> = std::collections::BTreeMap<K, V>;
 pub(in super::super) type Path = std::path::Path;
 pub(in super::super) type PathBuf = std::path::PathBuf;
 pub(in super::super) type Value<T> = preserves::Value<T>;
-pub(in super::super) type MoltenError = crate::failures::Failure;
-pub(in super::super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type MoltenError = molten_node_host::error::Failure;
+pub(in super::super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(in super::super) mod fs {
     #[cfg(test)]
@@ -33,44 +33,44 @@ pub(in super::super) mod fs {
     }
 }
 
-pub(in super::super) const OCTET_GATE_RECEIPT_SCHEMA: &str = crate::codec::OCTET_GATE_RECEIPT_SCHEMA;
-pub(in super::super) const OCTET_REVIEW_MANIFEST_SCHEMA: &str = crate::codec::OCTET_REVIEW_MANIFEST_SCHEMA;
-pub(in super::super) const OCTET_WARNING_BASELINE_SCHEMA: &str = crate::codec::OCTET_WARNING_BASELINE_SCHEMA;
+pub(in super::super) const OCTET_GATE_RECEIPT_SCHEMA: &str = molten_preserves_shell::OCTET_GATE_RECEIPT_SCHEMA;
+pub(in super::super) const OCTET_REVIEW_MANIFEST_SCHEMA: &str = molten_preserves_shell::OCTET_REVIEW_MANIFEST_SCHEMA;
+pub(in super::super) const OCTET_WARNING_BASELINE_SCHEMA: &str = molten_preserves_shell::OCTET_WARNING_BASELINE_SCHEMA;
 
 pub(in super::super) fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(in super::super) fn content_ref_from_bytes(bytes: &[u8]) -> String {
-    crate::codec::content_ref_from_bytes(bytes)
+    molten_preserves_shell::content_ref_from_bytes(bytes)
 }
 
 pub(in super::super) fn content_ref_hex(value: &str) -> Result<&str> {
-    crate::codec::content_ref_hex(value)
+    molten_preserves_shell::content_ref_hex(value)
 }
 
 pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(in super::super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(in super::super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::codec::value_to_iovalue(value)
+    molten_preserves_shell::value_to_iovalue(value)
 }
 
 pub(in super::super) const STRICT_PROFILE: &str = "strict-ci";

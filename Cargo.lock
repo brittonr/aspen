@@ -4538,6 +4538,7 @@ dependencies = [
  "molten-launch-peering",
  "molten-local-materialization",
  "molten-node-host",
+ "molten-octet",
  "molten-phases-shell",
  "molten-preserves-core",
  "molten-preserves-shell",
@@ -5012,6 +5013,21 @@ dependencies = [
  "molten-dataspace-core",
  "molten-preserves-core",
  "molten-retention-core",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "molten-octet"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "cap-std 3.4.5",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "serde",
+ "serde_json",
  "toml 0.9.12+spec-1.1.0",
 ]
 

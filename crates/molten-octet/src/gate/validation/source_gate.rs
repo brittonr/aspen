@@ -101,8 +101,8 @@ pub(in super::super) fn normalized_source_scope(input: &OctetSourceGateValidatio
 pub(in super::super) fn prepare_source_validation(
     input: &OctetSourceGateValidationInput,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<SourceSetup> {
     let source_scope = normalized_source_scope(input)?;
     let is_consumer_supported = SOURCE_GATE_CONSUMERS.iter().any(|consumer| consumer == &input.consumer.as_str());
@@ -133,8 +133,8 @@ pub(in super::super) fn prepare_source_validation(
 
 pub(in super::super) fn parse_source_receipt(
     value: Option<&IoValue>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Option<ParsedOctetGateReceipt> {
     match value {
         Some(value) => match parse_octet_gate_receipt(value) {
@@ -159,8 +159,8 @@ pub(in super::super) fn parse_source_receipt(
 
 pub(in super::super) fn validate_source_receipt(
     input: ReceiptCheckInput<'_>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> ValidationRefs {
     let Some(parsed) = input.parsed else {
         push_missing_receipt_checks(checks);
@@ -187,8 +187,8 @@ pub(in super::super) fn receipt_refs(parsed: &ParsedOctetGateReceipt) -> Validat
 
 pub(in super::super) fn check_receipt_basics(
     parsed: &ParsedOctetGateReceipt,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let is_receipt_pass = parsed.decision == "pass";
     push_check(checks, "gate-receipt-pass", is_receipt_pass);
@@ -248,8 +248,8 @@ pub(in super::super) fn check_receipt_freshness(
     parsed: &ParsedOctetGateReceipt,
     expected: Option<&ExpectedMetadata>,
     source_scope: &[String],
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let is_config_hash_current = expected
         .zip(parsed.config_hash.as_ref())
@@ -286,7 +286,7 @@ pub(in super::super) fn check_receipt_freshness(
     }
 }
 
-pub(in super::super) fn push_missing_receipt_checks(checks: &mut impl crate::bounded::VecSink<Check>) {
+pub(in super::super) fn push_missing_receipt_checks(checks: &mut impl molten_preserves_core::bounded::VecSink<Check>) {
     push_check(checks, "gate-receipt-pass", false);
     push_check(checks, "strict-profile-required", false);
     push_check(checks, "required-artifact-refs", false);

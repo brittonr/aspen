@@ -76,8 +76,8 @@ pub fn evaluate_octet_gate(input: &OctetGateInput) -> Result<OctetGateEvaluation
 
 pub(super) fn push_initial_checks(
     input: &OctetGateInput,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let has_artifacts_dir = input.artifacts_dir.is_dir();
     push_check(checks, "artifacts-dir-present", has_artifacts_dir);
@@ -94,8 +94,8 @@ pub(super) fn push_initial_checks(
 
 pub(super) fn read_required_inputs(
     artifacts_dir: &Path,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> InputFiles {
     InputFiles {
         command: read_required_file(artifacts_dir, COMMAND_NAME, "command-artifact-present", checks, diagnostics),
@@ -139,8 +139,8 @@ pub(super) fn derive_evidence(input: EvidenceInput<'_>) -> Result<DerivedEvidenc
 
 pub(super) fn push_outcome_checks(
     facts: OutcomeFacts<'_>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let is_strict_status_clean = facts.status.is_some_and(|status| status.status == "clean");
     push_check(checks, "strict-status-clean", is_strict_status_clean);
@@ -247,8 +247,10 @@ pub struct UnqualifiedFixtureGate {
 }
 
 impl UnqualifiedFixtureGate {
-    /// Crate-internal so neither the CLI nor another crate can mint fixture gate evidence.
-    pub(crate) fn new(consumer: &str) -> Result<Self> {
+    /// Constructs an unqualified fixture gate for explicit fixture compositions.
+    /// Every Octet validator and source-gate consumer rejects this value.
+    #[doc(hidden)]
+    pub fn new(consumer: &str) -> Result<Self> {
         let value = record(UNQUALIFIED_FIXTURE_GATE_LABEL, vec![
             string(UNQUALIFIED_FIXTURE_GATE_SCHEMA),
             record("evidence", vec![string("unqualified-fixture")]),

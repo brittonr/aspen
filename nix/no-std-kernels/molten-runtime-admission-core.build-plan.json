@@ -7,8 +7,8 @@
   "workspaceMembers": {
     "molten-runtime-admission-core": "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0"
   },
-  "cargoLockHash": "f93ed292139b6aa588a0231a0a6ff0e5073dc0f47a579e86bb2e6930aacf6b4c",
-  "inputsHash": "0f50ddf69d55b4b7ef5d1d77c39211ff1c64c862e422df6617dacd699f9765c2",
+  "cargoLockHash": "ee566de2ca8001ca13f7111832bea4e4878bace809fccf39078e198a7694ac91",
+  "inputsHash": "5ed1f607171196878759fa8dcb00896d3fc20fcb25f44556672ed1be7516ba28",
   "crates": {
     "path+file:///workspace/crates/molten-runtime-admission-core#0.1.0": {
       "crateName": "molten-runtime-admission-core",

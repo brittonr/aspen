@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 pub(super) fn baseline_check_denies_new_warning() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("baseline-new-warning");
     write_artifacts(&dir, noncritical_status_json(1), noncritical_summary_one(), object_corpus_json());
     let baseline = build_octet_warning_baseline(&baseline_input(&dir, "9999-01-01T00:00:00Z")).expect("write baseline");
@@ -16,6 +17,7 @@ pub(super) fn baseline_check_denies_new_warning() {
 
 #[test]
 pub(super) fn baseline_check_allows_removed_warning() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("baseline-removed-warning");
     write_artifacts(&dir, noncritical_status_json(2), noncritical_summary_two(), object_corpus_json());
     let baseline = build_octet_warning_baseline(&baseline_input(&dir, "9999-01-01T00:00:00Z")).expect("write baseline");
@@ -32,6 +34,7 @@ pub(super) fn baseline_check_allows_removed_warning() {
 
 #[test]
 pub(super) fn baseline_check_denies_expired_baseline() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("baseline-expired");
     write_artifacts(&dir, noncritical_status_json(1), noncritical_summary_one(), object_corpus_json());
     let baseline = build_octet_warning_baseline(&baseline_input(&dir, "2026-01-01T00:00:00Z")).expect("write baseline");
@@ -45,6 +48,7 @@ pub(super) fn baseline_check_denies_expired_baseline() {
 
 #[test]
 pub(super) fn baseline_check_denies_unreviewed_critical_warning() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("baseline-critical");
     write_artifacts(&dir, critical_status_json(), critical_summary(), object_corpus_json());
     let baseline = build_octet_warning_baseline(&baseline_input(&dir, "9999-01-01T00:00:00Z")).expect("write baseline");
@@ -58,6 +62,7 @@ pub(super) fn baseline_check_denies_unreviewed_critical_warning() {
 
 #[test]
 pub(super) fn baseline_check_accepts_exact_review_manifest_for_critical_warning() {
+    let _workspace = pin_built_workspace();
     let dir = temp_dir("baseline-critical-reviewed");
     write_artifacts(&dir, critical_status_json(), critical_summary(), object_corpus_json());
     let baseline = build_octet_warning_baseline(&baseline_input(&dir, "9999-01-01T00:00:00Z")).expect("write baseline");
@@ -259,14 +264,14 @@ pub(super) fn critical_summary() -> &'static str {
 
 pub(super) fn object_corpus_json() -> String {
     format!(
-        r#"{{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":6,"source_paths":["src/job/dag.rs","src/main.rs","src/node/daemon.rs","src/node/runtime.rs","src/octet/gate.rs","src/upgrades/mod.rs"],"object_set_hash":"{}","pure_cache_blocked_count":6}}"#,
+        r#"{{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":6,"source_paths":["crates/molten-octet/src/lib.rs","src/job/dag.rs","src/main.rs","src/node/daemon.rs","src/node/runtime.rs","src/upgrades/mod.rs"],"object_set_hash":"{}","pure_cache_blocked_count":6}}"#,
         test_b3_ref("object-set")
     )
 }
 
 pub(super) fn object_corpus_with_replay_inventory_json() -> String {
     format!(
-        r#"{{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":1,"source_paths":["src/main.rs"],"object_set_hash":"{}","pure_cache_blocked_count":1,"replay":{{"command":"cargo octet object corpus receipt --output RECEIPT.json src/job/dag.rs src/main.rs src/node/daemon.rs src/node/runtime.rs src/octet/gate.rs src/upgrades/mod.rs"}}}}"#,
+        r#"{{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":1,"source_paths":["src/main.rs"],"object_set_hash":"{}","pure_cache_blocked_count":1,"replay":{{"command":"cargo octet object corpus receipt --output RECEIPT.json crates/molten-octet/src/lib.rs src/job/dag.rs src/main.rs src/node/daemon.rs src/node/runtime.rs src/upgrades/mod.rs"}}}}"#,
         test_b3_ref("object-set")
     )
 }
@@ -279,11 +284,17 @@ pub(super) fn object_corpus_without_critical_inventory_json() -> String {
 }
 
 pub(super) fn object_corpus_with_malformed_object_set_hash_json() -> &'static str {
-    r#"{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":6,"source_paths":["src/job/dag.rs","src/main.rs","src/node/daemon.rs","src/node/runtime.rs","src/octet/gate.rs","src/upgrades/mod.rs"],"object_set_hash":"b3:test-object-set","pure_cache_blocked_count":6}"#
+    r#"{"schema":"octet.function-object-corpus-receipt.v1","schema_version":1,"object_count":6,"source_paths":["crates/molten-octet/src/lib.rs","src/job/dag.rs","src/main.rs","src/node/daemon.rs","src/node/runtime.rs","src/upgrades/mod.rs"],"object_set_hash":"b3:test-object-set","pure_cache_blocked_count":6}"#
+}
+
+pub(super) fn pin_built_workspace() -> manifest_override::PinGuard {
+    manifest_override::pin(manifest_override::RootFiles {
+        cargo: BUILT_CARGO_MANIFEST,
+        dylint: BUILT_DYLINT_POLICY,
+    })
 }
 
 pub(super) fn temp_dir(label: &str) -> PathBuf {
-    crate::test_support::cleanup_stale_molten_temp_dirs();
     static TEMP_DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nanos = TEMP_DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("molten-octet-gate-{label}-{}-{nanos}", std::process::id()));

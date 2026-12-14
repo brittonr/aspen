@@ -8,8 +8,8 @@
     "molten-evidence-proof-core": "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0"
   },
-  "cargoLockHash": "f93ed292139b6aa588a0231a0a6ff0e5073dc0f47a579e86bb2e6930aacf6b4c",
-  "inputsHash": "fba80a55570ac0538c5caa4016ff2d0a998b1b626f352c2708317fcb95412e37",
+  "cargoLockHash": "ee566de2ca8001ca13f7111832bea4e4878bace809fccf39078e198a7694ac91",
+  "inputsHash": "86e57a7ff18032df94b1c7db6a5b53c004a486d384e86967eae678501fc00929",
   "crates": {
     "path+file:///workspace/crates/molten-evidence-proof-core#0.1.0": {
       "crateName": "molten-evidence-proof-core",

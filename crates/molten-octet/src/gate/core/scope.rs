@@ -8,7 +8,7 @@ pub(in super::super) fn octet_source_gate_requirement_value(
     checks: &[Check],
 ) -> IoValue {
     record("octet-source-gate-requirement-v1", vec![
-        string(crate::codec::OCTET_SOURCE_GATE_REQUIREMENT_SCHEMA),
+        string(molten_preserves_shell::OCTET_SOURCE_GATE_REQUIREMENT_SCHEMA),
         record("consumer", vec![string(consumer)]),
         record("subject", vec![string(subject_ref)]),
         record("required-profile", vec![string(STRICT_PROFILE)]),
@@ -53,9 +53,9 @@ pub fn default_source_scope(consumer: &str) -> Result<Vec<String>> {
 
 /// Root `Cargo.toml` and `dylint.toml` of the workspace this executable was compiled from.
 pub(in super::super) const BUILT_CARGO_MANIFEST: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"));
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml"));
 pub(in super::super) const BUILT_DYLINT_POLICY: &str =
-    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/dylint.toml"));
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dylint.toml"));
 
 /// The Octet configuration of the workspace this executable was compiled from.
 ///
@@ -82,12 +82,12 @@ pub(in super::super) fn root_files_snapshot(cargo: &str, dylint: &str) -> Worksp
 }
 
 /// The pinned root files, which stand in for both the live and the built workspace.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
     manifest_override::current().map(|pinned| root_files_snapshot(pinned.cargo, pinned.dylint))
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-fixtures")))]
 pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot> {
     None
 }
@@ -97,13 +97,14 @@ pub(in super::super) fn pinned_workspace_snapshot() -> Option<WorkspaceSnapshot>
 /// manifest installs that manifest's bytes here in place of both the working directory's files and
 /// the files the executable was built from; every other test keeps observing those, and production
 /// builds never compile this.
-#[cfg(test)]
-pub(crate) mod manifest_override {
+#[cfg(any(test, feature = "test-fixtures"))]
+#[doc(hidden)]
+pub mod manifest_override {
     /// Root `Cargo.toml` and `dylint.toml` bytes that stand in for the working directory's.
     #[derive(Debug, Clone, Copy)]
-    pub(crate) struct RootFiles {
-        pub(crate) cargo: &'static str,
-        pub(crate) dylint: &'static str,
+    pub struct RootFiles {
+        pub cargo: &'static str,
+        pub dylint: &'static str,
     }
 
     thread_local! {
@@ -112,7 +113,7 @@ pub(crate) mod manifest_override {
 
     /// Restores the live working directory for this thread on drop.
     #[must_use = "the pin lasts only while the guard is alive"]
-    pub(crate) struct PinGuard(());
+    pub struct PinGuard(());
 
     impl Drop for PinGuard {
         fn drop(&mut self) {
@@ -121,7 +122,7 @@ pub(crate) mod manifest_override {
     }
 
     /// Pins the root files this thread's gate fixture and validation observe until the guard drops.
-    pub(crate) fn pin(files: RootFiles) -> PinGuard {
+    pub fn pin(files: RootFiles) -> PinGuard {
         PINNED.with(|slot| slot.set(Some(files)));
         PinGuard(())
     }

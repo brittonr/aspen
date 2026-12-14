@@ -28,8 +28,8 @@ use self::helpers::*;
 use self::models::*;
 pub use self::operations::*;
 pub use self::receipts::*;
-#[cfg(test)]
-pub(crate) use self::scope::manifest_override;
+#[cfg(any(test, feature = "test-fixtures"))]
+pub use self::scope::manifest_override;
 pub use self::scope::*;
 pub use self::source_gate::*;
 pub use self::types::*;

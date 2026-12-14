@@ -39,6 +39,7 @@
     "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "path+file:///workspace/crates/molten-octet#0.1.0",
     "path+file:///workspace/crates/molten-phases-shell#0.1.0",
     "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -104,6 +105,7 @@
     "molten-launch-peering": "path+file:///workspace/crates/molten-launch-peering#0.1.0",
     "molten-local-materialization": "path+file:///workspace/crates/molten-local-materialization#0.1.0",
     "molten-node-host": "path+file:///workspace/crates/molten-node-host#0.1.0",
+    "molten-octet": "path+file:///workspace/crates/molten-octet#0.1.0",
     "molten-phases-shell": "path+file:///workspace/crates/molten-phases-shell#0.1.0",
     "molten-preserves-core": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
     "molten-preserves-shell": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
@@ -136,8 +138,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "f93ed292139b6aa588a0231a0a6ff0e5073dc0f47a579e86bb2e6930aacf6b4c",
-  "inputsHash": "6c56da546838764405e6818e6695ead738ac317b21c05e0be1e64bf080dc729a",
+  "cargoLockHash": "ee566de2ca8001ca13f7111832bea4e4878bace809fccf39078e198a7694ac91",
+  "inputsHash": "20732b1600bee58eb802d643be3c1e9428f1b9e35d4b26d36145e3a93b959ef1",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2444,6 +2446,10 @@
           "externCrateName": "molten_node_host"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-octet#0.1.0",
+          "externCrateName": "molten_octet"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-phases-shell#0.1.0",
           "externCrateName": "molten_phases_shell"
         },
@@ -4482,6 +4488,69 @@
       "crateBin": [],
       "links": null,
       "description": "Capability-rooted node host boundary for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-octet#0.1.0": {
+      "crateName": "molten-octet",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-octet"
+      },
+      "features": [
+        "test-fixtures"
+      ],
+      "dependencies": [
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#blake3@1.8.5",
+          "externCrateName": "blake3"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#cap-std@3.4.5",
+          "externCrateName": "cap_std"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.228",
+          "externCrateName": "serde"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.149",
+          "externCrateName": "serde_json"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#toml@0.9.12+spec-1.1.0",
+          "externCrateName": "toml"
+        }
+      ],
+      "buildDependencies": [],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Octet source-gate policy, receipt validation, warning baseline, review manifest, and closure verification for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-phases-shell#0.1.0": {

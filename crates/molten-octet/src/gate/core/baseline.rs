@@ -2,8 +2,8 @@ use super::super::*;
 
 pub(in super::super) fn read_import_files(
     artifacts_dir: &Path,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> InputFiles {
     InputFiles {
         command: read_required_file(
@@ -42,7 +42,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(command) = files.command.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-command-artifact-v1",
-            crate::codec::OCTET_COMMAND_ARTIFACT_SCHEMA,
+            molten_preserves_shell::OCTET_COMMAND_ARTIFACT_SCHEMA,
             COMMAND_NAME,
             command,
         ));
@@ -50,7 +50,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(status_file) = files.status_file.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-status-artifact-v1",
-            crate::codec::OCTET_STATUS_ARTIFACT_SCHEMA,
+            molten_preserves_shell::OCTET_STATUS_ARTIFACT_SCHEMA,
             STATUS_NAME,
             status_file,
         ));
@@ -58,7 +58,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(summary) = files.summary.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-summary-artifact-v1",
-            crate::codec::OCTET_SUMMARY_ARTIFACT_SCHEMA,
+            molten_preserves_shell::OCTET_SUMMARY_ARTIFACT_SCHEMA,
             SUMMARY_NAME,
             summary,
         ));
@@ -66,7 +66,7 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
     if let Some(object_corpus) = files.object_corpus.as_ref() {
         values.push(octet_raw_artifact_value(
             "octet-object-corpus-artifact-v1",
-            crate::codec::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
+            molten_preserves_shell::OCTET_OBJECT_CORPUS_ARTIFACT_SCHEMA,
             OBJECT_CORPUS_RECEIPT_NAME,
             object_corpus,
         ));
@@ -75,10 +75,10 @@ pub(in super::super) fn raw_values(files: &InputFiles) -> Vec<IoValue> {
 }
 
 pub(in super::super) fn add_structured_value(
-    values: &mut impl crate::bounded::VecSink<IoValue>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<IoValue>,
     files: &InputFiles,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) {
     let status = parse_status(files.status_file.as_ref(), checks, diagnostics);
     if let Some((status, status_file, summary)) = status
@@ -97,10 +97,10 @@ pub(in super::super) fn add_structured_value(
 }
 
 pub(in super::super) fn add_fingerprint_value(
-    values: &mut impl crate::bounded::VecSink<IoValue>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<IoValue>,
     files: &InputFiles,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<()> {
     let object_corpus_receipt = validate_object_corpus(files.object_corpus.as_ref(), checks, diagnostics);
     if let Some((object_corpus_receipt, object_corpus)) =
@@ -210,7 +210,7 @@ pub fn check_octet_warning_baseline(input: &OctetBaselineCheckInput) -> Result<O
 }
 
 pub(in super::super) fn push_baseline_checks(
-    checks: &mut impl crate::bounded::VecSink<Check>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
     facts: &BaselineFacts,
     new_findings: &[FindingEntry],
     critical_unreviewed: &[FindingEntry],
@@ -227,7 +227,7 @@ pub(in super::super) fn push_baseline_checks(
 }
 
 pub(in super::super) fn push_baseline_diagnostics(
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     context: DiagnosticInput<'_>,
 ) {
     if !context.facts.is_profile_allowed {

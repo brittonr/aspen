@@ -9,12 +9,12 @@ set -euo pipefail
 
 root="${1:-.}"
 symbol=synthetic_clean_octet_gate_receipt_for_tests
-definition='^src/octet/parts/gate/p002/body\.rs:[0-9]+:pub fn '"$symbol"'\('
-test_paths='^(tests/|src/([^:]*/)?tests/|src/([^:]*/)?tests\.rs:)'
+definition='^crates/molten-octet/src/parts/gate/p002/body\.rs:[0-9]+:pub fn '"$symbol"'\('
+test_paths='^(tests/|(src|crates/[^:]+)/([^:]*/)?tests/|(src|crates/[^:]+)/([^:]*/)?tests\.rs:)'
 
 cd "$root"
 dirs=()
-for dir in src tests; do
+for dir in src tests crates; do
   if [ -d "$dir" ]; then
     dirs+=("$dir")
   fi

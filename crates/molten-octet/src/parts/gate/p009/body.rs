@@ -60,7 +60,7 @@ pub(super) fn insert_bounded<K: Ord, V>(
 }
 
 pub(super) fn push_finding_bounded(
-    values: &mut impl crate::bounded::VecSink<FindingEntry>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<FindingEntry>,
     value: FindingEntry,
 ) -> bool {
     if values.item_count() >= MAX_OCTET_FINDING_ENTRIES {
@@ -71,7 +71,7 @@ pub(super) fn push_finding_bounded(
 }
 
 pub(super) fn push_token_bounded(
-    values: &mut impl crate::bounded::VecSink<String>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<String>,
     value: String,
 ) -> std::result::Result<(), String> {
     if values.item_count() >= MAX_OCTET_COMMAND_TOKENS {
@@ -81,14 +81,21 @@ pub(super) fn push_token_bounded(
     Ok(())
 }
 
-pub(super) fn push_check(checks: &mut impl crate::bounded::VecSink<Check>, name: &'static str, pass: bool) {
+pub(super) fn push_check(
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    name: &'static str,
+    pass: bool,
+) {
     checks.push_item(Check {
         name,
         status: if pass { "pass" } else { "fail" },
     });
 }
 
-pub(super) fn push_diagnostic(diagnostics: &mut impl crate::bounded::VecSink<String>, diagnostic: String) {
+pub(super) fn push_diagnostic(
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
+    diagnostic: String,
+) {
     if diagnostics.item_count() < MAX_DIAGNOSTICS {
         diagnostics.push_item(diagnostic);
     }

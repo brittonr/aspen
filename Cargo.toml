@@ -60,6 +60,7 @@ default_scope = [
   "-p", "molten-executable-extent",
   "-p", "molten-fastpath-core",
   "-p", "molten-job-dag-core",
+  "-p", "molten-octet",
   "-p", "molten-phases-shell",
   "-p", "molten-raft-core",
   "-p", "molten-raft-runtime",
@@ -106,7 +107,7 @@ world-snapshot-vm-cohort = ["dep:vm-cohort-core", "molten-world-snapshot/world-s
 content-store-object-storage = ["dep:reqwest", "dep:sha2", "dep:hmac", "dep:time"]
 # Test-only fixtures (fabricated evidence for tests). Enabled only through the self
 # dev-dependency below, so `cargo build`/`cargo check` of the library and binaries never see it.
-test-fixtures = []
+test-fixtures = ["molten-octet/test-fixtures"]
 
 [[bin]]
 name = "molten-collaboration-scope"
@@ -247,6 +248,7 @@ molten-world-head = { path = "crates/molten-world-head" }
 molten-world-promotion = { path = "crates/molten-world-promotion" }
 molten-world-witness = { path = "crates/molten-world-witness" }
 molten-world-snapshot = { path = "crates/molten-world-snapshot" }
+molten-octet = { path = "crates/molten-octet" }
 molten-actions = { path = "crates/molten-actions" }
 molten-authority-shell = { path = "crates/molten-authority-shell" }
 molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
@@ -324,6 +326,7 @@ molten-fastpath-core = { path = "crates/molten-fastpath-core", features = ["test
 molten-fabric-durability = { path = "crates/molten-fabric-durability", features = ["test-fixtures"] }
 molten-fabric-time = { path = "crates/molten-fabric-time", features = ["test-fixtures"] }
 molten-fabric-transport = { path = "crates/molten-fabric-transport", features = ["test-fixtures"] }
+molten-octet = { path = "crates/molten-octet", features = ["test-fixtures"] }
 # Dev-only lock-boundary seams for deterministic concurrency regressions; no new crate.
 molten-node-host = { path = "crates/molten-node-host", features = ["test-seams"] }
 schema-identity-conformance = { git = "https://seed.radicle.garden/z6gGpUJtzdVBCCtZTzh4cV1skv4H.git", rev = "2562c8aa38a034061f9af9f3e17280494a5b8de2" }
@@ -384,6 +387,7 @@ molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }
 molten-local-materialization = { overflow-checks = true }
 molten-node-host = { overflow-checks = true }
+molten-octet = { overflow-checks = true }
 molten-phases-shell = { overflow-checks = true }
 molten-preserves-core = { overflow-checks = true }
 molten-preserves-shell = { overflow-checks = true }

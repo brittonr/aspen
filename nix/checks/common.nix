@@ -747,6 +747,26 @@ let
             ) old.dependencies;
         })
       );
+      isOctet = dependency: dependency.crateName == "molten-octet";
+      octetWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-octet".build.override (old: {
+          features = (old.features or [ ]) ++ [ "test-fixtures" ];
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-octet must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-octet must depend on molten-preserves-shell";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -766,7 +786,7 @@ let
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
         # molten-world-head, molten-world-promotion, molten-world-witness,
-        # molten-world-snapshot, molten-coordination-delivery, molten-actions,
+        # molten-world-snapshot, molten-octet, molten-coordination-delivery, molten-actions,
         # molten-capabilities-shell, molten-authority-shell, molten-engine-shell,
         # molten-phases-shell, molten-fabric-durability, molten-fabric-membership,
         # molten-fabric-time, and molten-fabric-transport are the only reverse dependencies of
@@ -779,7 +799,7 @@ let
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-world-witness +
-        # molten-world-snapshot + molten-coordination-delivery + molten-actions +
+        # molten-world-snapshot + molten-octet + molten-coordination-delivery + molten-actions +
         # molten-capabilities-shell + molten-authority-shell + molten-engine-shell +
         # molten-phases-shell + molten-fabric-durability + molten-fabric-membership +
         # molten-fabric-time + molten-fabric-transport for molten-preserves-shell;
@@ -848,6 +868,8 @@ let
             "molten root tests must depend on molten-world-witness";
           assert pkgs.lib.assertMsg (builtins.any isWorldSnapshot old.dependencies)
             "molten root tests must depend on molten-world-snapshot";
+          assert pkgs.lib.assertMsg (builtins.any isOctet old.dependencies)
+            "molten root tests must depend on molten-octet";
           assert pkgs.lib.assertMsg (builtins.any isCoordinationDelivery old.dependencies)
             "molten root tests must depend on molten-coordination-delivery";
           assert pkgs.lib.assertMsg (builtins.any isActions old.dependencies)
@@ -920,6 +942,8 @@ let
               worldWitnessWithSeams
             else if isWorldSnapshot dependency then
               worldSnapshotWithSeams
+            else if isOctet dependency then
+              octetWithSeams
             else if isCoordinationDelivery dependency then
               coordinationDeliveryWithSeams
             else if isActions dependency then

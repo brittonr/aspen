@@ -2,7 +2,7 @@ use super::super::*;
 
 pub fn octet_gate_policy_value(input: &OctetGateInput) -> IoValue {
     record("octet-gate-policy-v1", vec![
-        string(crate::codec::OCTET_GATE_POLICY_SCHEMA),
+        string(molten_preserves_shell::OCTET_GATE_POLICY_SCHEMA),
         record("profile", vec![string(&input.profile)]),
         record("command", vec![sequence(vec![
             string("cargo"),
@@ -78,7 +78,7 @@ pub(in super::super) struct OctetSourceGateValidationValueInput<'a> {
 
 pub(in super::super) fn octet_source_gate_validation_value(input: OctetSourceGateValidationValueInput<'_>) -> IoValue {
     record("octet-source-gate-validation-v1", vec![
-        string(crate::codec::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
+        string(molten_preserves_shell::OCTET_SOURCE_GATE_VALIDATION_SCHEMA),
         record("decision", vec![string(input.decision)]),
         record("requirement", vec![string(input.requirement_ref)]),
         record("gate-receipt", vec![optional_ref(input.gate_receipt_ref)]),
@@ -224,7 +224,7 @@ pub(in super::super) fn octet_artifact_ledger_receipt_value(
     checks: &[Check],
 ) -> IoValue {
     record("octet-artifact-ledger-receipt-v1", vec![
-        string(crate::codec::OCTET_ARTIFACT_LEDGER_RECEIPT_SCHEMA),
+        string(molten_preserves_shell::OCTET_ARTIFACT_LEDGER_RECEIPT_SCHEMA),
         record("decision", vec![string(decision)]),
         record("artifacts-dir", vec![string(artifacts_dir)]),
         record("imported", vec![sequence(imported_refs.iter().map(string).collect())]),
@@ -261,8 +261,8 @@ pub(in super::super) fn read_required_file(
     artifacts_dir: &Path,
     name: &'static str,
     check_name: &'static str,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Option<GateFile> {
     let path = artifacts_dir.join(name);
     let bytes = match fs::read(&path) {

@@ -2,8 +2,8 @@ use super::super::*;
 
 pub(in super::super) fn parse_status(
     status_file: Option<&GateFile>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Option<StatusArtifact> {
     let Some(status_file) = status_file else {
         push_check(checks, "status-json-parse", false);
@@ -51,8 +51,8 @@ pub(in super::super) fn parse_status(
 
 pub(in super::super) fn parse_summary_lints(
     summary: Option<&GateFile>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> OrderedMap<String, u64> {
     let Some(summary) = summary else {
         push_check(checks, "summary-lints-parse", false);
@@ -91,8 +91,8 @@ pub(in super::super) fn parse_summary_lints(
 
 pub(in super::super) fn validate_object_corpus(
     object_corpus: Option<&GateFile>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Option<ObjectCorpusReceipt> {
     let Some(object_corpus) = object_corpus else {
         push_check(checks, "object-corpus-json-parse", false);
@@ -123,7 +123,11 @@ pub(in super::super) fn validate_object_corpus(
         REQUIRED_OBJECT_CORPUS_SOURCE_PATHS.iter().all(|required| paths.iter().any(|path| path == required))
     });
     let has_source_scope_paths = coverage_paths.as_ref().is_some_and(|paths| {
-        SOURCE_GATE_SOURCE_SCOPE_PATHS.iter().all(|required| paths.iter().any(|path| path == required))
+        SOURCE_GATE_SOURCE_SCOPE_PATHS.iter().all(|required| {
+            paths.iter().any(|path| {
+                path == required || (*required == "src/octet/gate.rs" && path == "crates/molten-octet/src/lib.rs")
+            })
+        })
     });
     push_check(checks, "object-corpus-json-parse", true);
     push_check(checks, "object-corpus-schema", has_supported_schema);
@@ -178,7 +182,7 @@ pub(in super::super) fn octet_fingerprint_evidence_value(
         .ok_or_else(|| MoltenError::invalid_harness("object corpus missing object_count"))?;
     let pure_cache_blocked = receipt.pure_cache_blocked_count.unwrap_or(0);
     Ok(record("octet-fingerprint-evidence-v1", vec![
-        string(crate::codec::OCTET_FINGERPRINT_EVIDENCE_SCHEMA),
+        string(molten_preserves_shell::OCTET_FINGERPRINT_EVIDENCE_SCHEMA),
         record("object-corpus", vec![string(&object_corpus.artifact_ref)]),
         record("object-set-hash", vec![string(object_set_hash)]),
         record("source-paths", vec![sequence(source_paths.iter().map(string).collect())]),
@@ -216,8 +220,8 @@ pub(in super::super) fn is_b3_ref(value: &str) -> bool {
 
 pub(in super::super) fn validate_command(
     command: Option<&GateFile>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> bool {
     let Some(command) = command else {
         push_check(checks, "command-shape", false);
@@ -237,8 +241,8 @@ pub(in super::super) fn validate_metadata_binding(
     command: Option<&GateFile>,
     status: Option<&StatusArtifact>,
     workspace: &std::result::Result<WorkspaceSnapshot, String>,
-    checks: &mut impl crate::bounded::VecSink<Check>,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    checks: &mut impl molten_preserves_core::bounded::VecSink<Check>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> bool {
     let Some(command) = command else {
         push_check(checks, "status-config-current", false);

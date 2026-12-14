@@ -30,7 +30,15 @@ pub fn build_octet_warning_baseline(input: &OctetWarningBaselineInput) -> Result
     })
 }
 
-pub fn import_octet_artifacts_to_ledger(input: &OctetArtifactLedgerInput) -> Result<OctetArtifactLedgerImport> {
+/// Narrow persistence port for importing canonical Octet evidence artifacts into a ledger.
+pub trait OctetArtifactLedger {
+    fn import_artifact(&self, ledger_root: &Path, value: &IoValue) -> Result<String>;
+}
+
+pub fn import_octet_artifacts_to_ledger_with(
+    input: &OctetArtifactLedgerInput,
+    ledger: &impl OctetArtifactLedger,
+) -> Result<OctetArtifactLedgerImport> {
     let mut checks = Vec::new();
     let mut diagnostics = Vec::new();
     let files = read_import_files(&input.artifacts_dir, &mut checks, &mut diagnostics);
@@ -40,7 +48,7 @@ pub fn import_octet_artifacts_to_ledger(input: &OctetArtifactLedgerInput) -> Res
     ensure_count_at_most(values.len(), MAX_OCTET_IMPORTED_REFS, "octet imported artifacts")?;
     let mut imported_refs = Vec::with_capacity(values.len());
     for value in &values {
-        imported_refs.push(crate::journal::import_artifact(&input.ledger_root, value)?.artifact_ref);
+        imported_refs.push(ledger.import_artifact(&input.ledger_root, value)?);
     }
     push_check(&mut checks, "octet-ledger-imports", !imported_refs.is_empty());
     let decision = if checks.iter().all(|check| check.status == "pass") {

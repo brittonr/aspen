@@ -30,6 +30,7 @@ package	crates/molten-job-dag-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-launch-peering/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-local-materialization/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-node-host/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-octet/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-phases-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-preserves-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-preserves-shell/Cargo.toml	AGPL-3.0-or-later

@@ -329,12 +329,32 @@ pub mod pilot;
 pub use molten_profile_config_core::pilot_readiness;
 pub mod playback;
 pub use molten_evidence_cluster_shell::proofs;
+pub use molten_octet as octet;
 pub use molten_phases_shell::proof_trace_core;
 pub use molten_profile_config_core::profiling;
 pub use molten_prolly_map as prolly_map;
 pub use molten_protocol_cluster_core::propagation_core;
-#[path = "octet/gate.rs"]
-pub mod quality;
+pub mod quality {
+    pub use molten_octet::*;
+
+    struct JournalArtifactLedger;
+
+    impl molten_octet::OctetArtifactLedger for JournalArtifactLedger {
+        fn import_artifact(
+            &self,
+            ledger_root: &std::path::Path,
+            value: &preserves::IOValue,
+        ) -> crate::failures::Result<String> {
+            Ok(crate::journal::import_artifact(ledger_root, value)?.artifact_ref)
+        }
+    }
+
+    pub fn import_octet_artifacts_to_ledger(
+        input: &molten_octet::OctetArtifactLedgerInput,
+    ) -> crate::failures::Result<molten_octet::OctetArtifactLedgerImport> {
+        molten_octet::import_octet_artifacts_to_ledger_with(input, &JournalArtifactLedger)
+    }
+}
 pub use molten_profile_config_core::release_profile_core;
 pub use molten_protocol_cluster_core::raft_membership_core;
 pub use molten_protocol_cluster_core::sans_io_protocol_core;

@@ -41,7 +41,7 @@ pub(in super::super) fn octet_source_closure_ref(root: &cap_std::fs::Dir, covera
             }
         }
     }
-    Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
+    Ok(molten_preserves_shell::content_ref_from_blake3_hash(hasher.finalize()))
 }
 
 pub(in super::super) fn read_closure_file(root: &cap_std::fs::Dir, path: &str) -> Result<Option<Vec<u8>>> {
@@ -94,7 +94,7 @@ pub(in super::super) fn source_closure_diagnostics(
     receipt_value: &IoValue,
     object_corpus_bytes: &[u8],
     candidate_root: &cap_std::fs::Dir,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<Option<String>> {
     let Ok(receipt) = parse_octet_gate_receipt(receipt_value) else {
         push_diagnostic(diagnostics, "octet-source-closure-receipt-undecodable".to_string());
