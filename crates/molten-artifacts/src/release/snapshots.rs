@@ -26,7 +26,7 @@ pub(in super::super) fn require_exact_closure_refs(
 pub fn release_snapshot_value(input: &ReleaseSnapshotValueInput) -> Result<IoValue> {
     validate_release_snapshot_value_input(input)?;
     Ok(record("artifact-release-snapshot-v1", vec![
-        string(crate::codec::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA),
+        string(molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA),
         record("namespace", vec![string(&input.namespace_scope)]),
         record("snapshot", vec![string(&input.snapshot_id)]),
         refs_record("artifacts", &sorted_unique(&input.artifact_refs)),
@@ -78,7 +78,7 @@ pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> 
     let fields = value
         .collect_simple_record("artifact-release-snapshot-v1", Some(RELEASE_SNAPSHOT_RECORD_ARITY))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-release-snapshot-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
+    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_RELEASE_SNAPSHOT_SCHEMA, "release snapshot")?;
     let checks = parse_checks(&fields[15])?;
     require_check(&checks, "immutable-snapshot-artifact", "release snapshot")?;
     let dependency_value = value_to_iovalue(&fields[5]);
@@ -123,14 +123,19 @@ pub fn parse_release_snapshot_value(value: &IoValue) -> Result<ReleaseSnapshot> 
     })
 }
 
-pub fn install_release_snapshot(root: &Path, input: &ReleaseSnapshotInstallInput) -> Result<ReleaseSnapshotInstall> {
+pub fn install_release_snapshot_with_chunk_store(
+    root: &Path,
+    input: &ReleaseSnapshotInstallInput,
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<ReleaseSnapshotInstall> {
     let root = open_capability_artifact_root(root)?;
-    install_release_snapshot_with_root(&root, input)
+    install_release_snapshot_with_root_and_chunk_store(&root, input, chunk_store)
 }
 
-pub fn install_release_snapshot_with_root(
+pub fn install_release_snapshot_with_root_and_chunk_store(
     root: &CapabilityArtifactRoot,
     input: &ReleaseSnapshotInstallInput,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseSnapshotInstall> {
     validate_ref(&input.installer_ref, "release snapshot installer ref")?;
     if input.capability_refs.is_empty() {
@@ -140,17 +145,21 @@ pub fn install_release_snapshot_with_root(
     let snapshot_input = release_snapshot_value_input_with_root(root, &input.snapshot)?;
     let payload = release_snapshot_value(&snapshot_input)?;
     let evidence_refs = release_snapshot_install_evidence_refs(&snapshot_input)?;
-    let install = install_artifact_with_root(root, &ArtifactInstallInput {
-        kind: RELEASE_SNAPSHOT_ARTIFACT_KIND.to_string(),
-        payload: payload.clone(),
-        schema_refs: Vec::new(),
-        dependency_refs: snapshot_input.artifact_refs.clone(),
-        effect_manifest_ref: None,
-        policy_refs: snapshot_input.policy_refs.clone(),
-        evidence_refs,
-        installer_ref: input.installer_ref.clone(),
-        capability_refs: input.capability_refs.clone(),
-    })?;
+    let install = install_artifact_with_root_and_chunk_store(
+        root,
+        &ArtifactInstallInput {
+            kind: RELEASE_SNAPSHOT_ARTIFACT_KIND.to_string(),
+            payload: payload.clone(),
+            schema_refs: Vec::new(),
+            dependency_refs: snapshot_input.artifact_refs.clone(),
+            effect_manifest_ref: None,
+            policy_refs: snapshot_input.policy_refs.clone(),
+            evidence_refs,
+            installer_ref: input.installer_ref.clone(),
+            capability_refs: input.capability_refs.clone(),
+        },
+        chunk_store,
+    )?;
     Ok(ReleaseSnapshotInstall {
         artifact_ref: install.artifact_ref.clone(),
         snapshot: parse_release_snapshot_value(&payload)?,
@@ -159,22 +168,24 @@ pub fn install_release_snapshot_with_root(
 }
 
 // r[impl molten.release_snapshots.closure_integrity]
-pub fn verify_release_snapshot(
+pub fn verify_release_snapshot_with_chunk_store(
     root: &Path,
     input: &ReleaseSnapshotVerifyInput,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseSnapshotVerifyReceipt> {
     let root = open_capability_artifact_root(root)?;
-    verify_release_snapshot_with_root(&root, input)
+    verify_release_snapshot_with_root_and_chunk_store(&root, input, chunk_store)
 }
 
-pub fn verify_release_snapshot_with_root(
+pub fn verify_release_snapshot_with_root_and_chunk_store(
     root: &CapabilityArtifactRoot,
     input: &ReleaseSnapshotVerifyInput,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseSnapshotVerifyReceipt> {
     validate_ref(&input.snapshot_ref, "release snapshot ref")?;
     validate_strings(&input.required_caveats, "release snapshot required caveat")?;
     let artifact = read_artifact_with_root(root, &input.snapshot_ref)?;
-    let payload = read_payload_with_root(root, &input.snapshot_ref)?;
+    let payload = read_payload_with_root_and_chunk_store(root, &input.snapshot_ref, chunk_store)?;
     let snapshot = parse_release_snapshot_value(&payload)?;
     let core = release_snapshot_verify_core(root, &artifact, &snapshot, &input.required_caveats)?;
     let decision = if core.diagnostics.is_empty() { "pass" } else { "deny" };
@@ -210,14 +221,19 @@ pub fn verify_release_snapshot_with_root(
 }
 
 // r[impl molten.release_snapshots.channel_view_non_authority]
-pub fn set_release_channel(root: &Path, input: &ReleaseChannelUpdateInput) -> Result<ReleaseChannelUpdate> {
+pub fn set_release_channel_with_chunk_store(
+    root: &Path,
+    input: &ReleaseChannelUpdateInput,
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<ReleaseChannelUpdate> {
     let root = open_capability_artifact_root(root)?;
-    set_release_channel_with_root(&root, input)
+    set_release_channel_with_root_and_chunk_store(&root, input, chunk_store)
 }
 
-pub fn set_release_channel_with_root(
+pub fn set_release_channel_with_root_and_chunk_store(
     root: &CapabilityArtifactRoot,
     input: &ReleaseChannelUpdateInput,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ReleaseChannelUpdate> {
     validate_release_channel_update_input(input)?;
     let artifact = read_artifact_with_root(root, &input.snapshot_ref)?;
@@ -227,7 +243,7 @@ pub fn set_release_channel_with_root(
             input.snapshot_ref, artifact.kind
         )));
     }
-    parse_release_snapshot_value(&read_payload_with_root(root, &input.snapshot_ref)?)?;
+    parse_release_snapshot_value(&read_payload_with_root_and_chunk_store(root, &input.snapshot_ref, chunk_store)?)?;
     let pointer = set_name_pointer_with_root(root, &SetNamePointerInput {
         pointer_kind: "channel",
         name: &input.channel,

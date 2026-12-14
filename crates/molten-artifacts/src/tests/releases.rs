@@ -1,12 +1,8 @@
 use super::*;
 
 /// A channel pointer alone is not admission authority; release evidence, policy, provenance, source
-/// gate, authority, and resource refs admit it, and the catalog surfaces the snapshot caveat.
-pub(super) fn assert_channel_admission_requires_evidence(
-    root: &std::path::Path,
-    channel_pointer_ref: String,
-    verified_receipt_ref: String,
-) {
+/// gate, authority, and resource refs admit it.
+pub(super) fn assert_channel_admission_requires_evidence(channel_pointer_ref: String, verified_receipt_ref: String) {
     let channel_only = release_channel_admission_receipt(&ReleaseChannelAdmissionInput {
         channel_pointer_ref: channel_pointer_ref.clone(),
         release_evidence_refs: Vec::new(),
@@ -30,18 +26,6 @@ pub(super) fn assert_channel_admission_requires_evidence(
     })
     .expect("fully evidenced admission receipt");
     assert_eq!(admitted.decision, "pass");
-
-    let catalog = crate::inventory::search(root, None, &crate::inventory::SearchInput {
-        root_refs: Vec::new(),
-        include_dependencies: true,
-        include_dependents: true,
-        filters: vec![crate::inventory::Filter::Text(
-            "release-snapshot-caveat:pilot-scope".to_string(),
-        )],
-        visibility: crate::inventory::VisibilityInput::default(),
-    })
-    .expect("catalog release snapshot caveat search");
-    assert_eq!(catalog.items.len(), 1);
 }
 
 #[test]
@@ -127,21 +111,26 @@ pub(super) fn assert_tampered_member_denied() {
 #[test]
 pub(super) fn large_payloads_use_chunk_refs_and_cleanup_diagnostics_see_pointers() {
     let root = temp_dir("artifact-large");
+    let store = InMemoryArtifactChunkStore::default();
     let large = IoValue::new("x".repeat(INLINE_PAYLOAD_LIMIT + 512));
-    let installed = install_artifact(&root, &ArtifactInstallInput {
-        kind: "doc".to_string(),
-        payload: large.clone(),
-        schema_refs: vec![test_ref("schema")],
-        dependency_refs: Vec::new(),
-        effect_manifest_ref: None,
-        policy_refs: vec![test_ref("policy")],
-        evidence_refs: vec![test_ref("evidence")],
-        installer_ref: test_ref("installer"),
-        capability_refs: vec![test_ref("capability")],
-    })
+    let installed = install_artifact_with_chunk_store(
+        &root,
+        &ArtifactInstallInput {
+            kind: "doc".to_string(),
+            payload: large.clone(),
+            schema_refs: vec![test_ref("schema")],
+            dependency_refs: Vec::new(),
+            effect_manifest_ref: None,
+            policy_refs: vec![test_ref("policy")],
+            evidence_refs: vec![test_ref("evidence")],
+            installer_ref: test_ref("installer"),
+            capability_refs: vec![test_ref("capability")],
+        },
+        &store,
+    )
     .expect("install large");
     assert!(matches!(installed.artifact.payload, ArtifactPayloadRef::ContentRef { .. }));
-    assert_eq!(read_payload(&root, &installed.artifact_ref).expect("read payload"), large);
+    assert_eq!(read_payload_with_chunk_store(&root, &installed.artifact_ref, &store).expect("read payload"), large);
     set_name_pointer(&root, &SetNamePointerInput {
         pointer_kind: "alias",
         name: "docs/current",

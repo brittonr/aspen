@@ -28,7 +28,7 @@ pub(in super::super) fn release_channel_admission_diagnostics(
 }
 
 pub(in super::super) fn push_missing_ref_diagnostic(
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     refs: &[String],
     label: &str,
 ) -> Result<()> {
@@ -44,19 +44,19 @@ pub(in super::super) fn push_missing_ref_diagnostic(
 }
 
 pub(in super::super) fn refs_sequence(refs: &[String]) -> IoValue {
-    crate::codec::refs_sequence(refs)
+    molten_preserves_shell::refs_sequence(refs)
 }
 
 pub(in super::super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    crate::codec::optional_ref_value(value)
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 pub(in super::super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    crate::codec::optional_string_value(value)
+    molten_preserves_shell::optional_string_value(value)
 }
 
 pub(in super::super) fn parse_optional_ref_value(value: &RailValue) -> Result<Option<String>> {
-    crate::codec::optional_content_ref_string(value, "optional ref")
+    molten_preserves_shell::optional_content_ref_string(value, "optional ref")
 }
 
 pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result<Option<String>> {
@@ -70,11 +70,11 @@ pub(in super::super) fn parse_optional_string_value(value: &RailValue) -> Result
 }
 
 pub(in super::super) fn record_string(value: &RailValue, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, label, label)
 }
 
 pub(in super::super) fn record_ref(value: &RailValue, label: &str) -> Result<String> {
-    crate::codec::record_content_ref_string(value, label, label)
+    molten_preserves_shell::record_content_ref_string(value, label, label)
 }
 
 pub(in super::super) fn record_optional_ref(value: &RailValue, label: &str) -> Result<Option<String>> {
@@ -90,11 +90,11 @@ pub(in super::super) fn record_optional_string(value: &RailValue, label: &str) -
 }
 
 pub(in super::super) fn record_ref_sequence(value: &RailValue, label: &str) -> Result<Vec<String>> {
-    crate::codec::record_content_ref_strings(
+    molten_preserves_shell::record_content_ref_strings(
         value,
         label,
         label,
-        crate::bounded::u64_from_usize(MAX_ARTIFACT_REF_LIST, "artifact ref list bound")?,
+        molten_preserves_core::bounded::Count::to_u64(MAX_ARTIFACT_REF_LIST, "artifact ref list bound")?,
     )
 }
 
@@ -121,17 +121,17 @@ pub(in super::super) fn parse_ref_sequence_value(value: &RailValue, label: &str)
 }
 
 pub(in super::super) fn checks_value(names: &[&str]) -> IoValue {
-    crate::codec::passing_checks_value(names)
+    molten_preserves_shell::passing_checks_value(names)
 }
 
 pub(in super::super) fn checks_value_from_pairs(checks: &[(&str, &str)]) -> IoValue {
-    crate::codec::checks_value(checks)
+    molten_preserves_shell::checks_value(checks)
 }
 
 pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
-    let parsed = crate::codec::parse_checks_record(
+    let parsed = molten_preserves_shell::parse_checks_record(
         value,
-        crate::bounded::u64_from_usize(MAX_ARTIFACT_CHECKS, "artifact check bound")?,
+        molten_preserves_core::bounded::Count::to_u64(MAX_ARTIFACT_CHECKS, "artifact check bound")?,
         "artifact registry",
     )?;
     let mut names = Vec::with_capacity(parsed.len());
@@ -148,11 +148,11 @@ pub(in super::super) fn parse_checks(value: &RailValue) -> Result<Vec<String>> {
 }
 
 pub(in super::super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, context)
+    molten_preserves_shell::require_check_name(checks, expected, context)
 }
 
 pub(in super::super) fn require_schema(value: &RailValue, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    molten_preserves_shell::require_schema_field(value, expected, context)
 }
 
 pub(in super::super) fn simple_record<'a>(
@@ -160,7 +160,11 @@ pub(in super::super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, preserves::Record<RailValue>>> {
-    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
+    molten_preserves_shell::simple_record_fields(
+        value,
+        label,
+        molten_preserves_core::bounded::Count::to_u64(arity, "record arity")?,
+    )
 }
 
 #[allow(clippy::owned_cow)]
@@ -168,19 +172,19 @@ pub(in super::super) fn required_sequence<'a>(
     value: &'a RailValue,
     field: &str,
 ) -> Result<std::borrow::Cow<'a, Vec<RailValue>>> {
-    crate::codec::required_sequence_field(value, field)
+    molten_preserves_shell::required_sequence_field(value, field)
 }
 
 pub(in super::super) fn required_string(value: &RailValue, field: &str) -> Result<String> {
-    crate::codec::required_string_field(value, field)
+    molten_preserves_shell::required_string_field(value, field)
 }
 
 pub(in super::super) fn required_ref(value: &RailValue, field: &str) -> Result<String> {
-    crate::codec::required_content_ref_string(value, field)
+    molten_preserves_shell::required_content_ref_string(value, field)
 }
 
 pub(in super::super) fn required_u64(value: &RailValue, field: &str) -> Result<u64> {
-    crate::codec::required_u64_field(value, field)
+    molten_preserves_shell::required_u64_field(value, field)
 }
 
 pub(in super::super) fn validate_name_view_input(input: &ArtifactNameViewInput) -> Result<()> {

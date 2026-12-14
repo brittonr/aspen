@@ -152,7 +152,7 @@ pub(in super::super) fn set_difference(left: &[String], right: &[String]) -> Res
 pub(in super::super) fn release_snapshot_caveats_rendered(
     snapshot: &ReleaseSnapshot,
     required_caveats: &[String],
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     let mut is_rendered = true;
     if snapshot.caveats.is_empty() {
@@ -180,7 +180,7 @@ pub(in super::super) fn release_snapshot_caveats_rendered(
 
 pub(in super::super) fn release_snapshot_fresh_evidence(
     snapshot: &ReleaseSnapshot,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     for stale_ref in &snapshot.stale_evidence_refs {
         push_bounded(
@@ -195,7 +195,7 @@ pub(in super::super) fn release_snapshot_fresh_evidence(
 
 pub(in super::super) fn release_snapshot_redaction_bound(
     snapshot: &ReleaseSnapshot,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     if snapshot.redaction_profile_ref.is_some()
         && !snapshot.caveats.iter().any(|caveat| caveat.contains("redaction") || caveat.contains("redacted"))
@@ -213,7 +213,7 @@ pub(in super::super) fn release_snapshot_redaction_bound(
 
 pub(in super::super) fn release_snapshot_required_evidence_bound(
     snapshot: &ReleaseSnapshot,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     let mut is_bound = true;
     is_bound &= require_non_empty_refs(&snapshot.doc_refs, "release snapshot docs", diagnostics)?;
@@ -234,7 +234,7 @@ pub(in super::super) fn release_snapshot_required_evidence_bound(
 pub(in super::super) fn require_non_empty_refs(
     refs: &[String],
     label: &str,
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     if refs.is_empty() {
         push_bounded(

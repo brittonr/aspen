@@ -4511,6 +4511,7 @@ dependencies = [
  "mantle-wasm-consumer-verifier",
  "molten",
  "molten-actions",
+ "molten-artifacts",
  "molten-authority-shell",
  "molten-capabilities-shell",
  "molten-capability-authority-core",
@@ -4620,6 +4621,20 @@ dependencies = [
  "molten-preserves-core",
  "molten-preserves-shell",
  "preserves",
+]
+
+[[package]]
+name = "molten-artifacts"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-local-materialization",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
+ "tempfile",
 ]
 
 [[package]]

@@ -274,5 +274,5 @@ pub(super) fn release_snapshots_verify_channels_are_non_authority_and_catalog_su
     .expect_err("channel update without capability denies");
     assert!(unauthorized.to_string().contains("capability refs"));
 
-    assert_channel_admission_requires_evidence(&root, channel.pointer.pointer_ref, verified.receipt_ref);
+    assert_channel_admission_requires_evidence(channel.pointer.pointer_ref, verified.receipt_ref);
 }

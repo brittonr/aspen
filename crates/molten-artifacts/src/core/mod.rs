@@ -1,3 +1,4 @@
+pub(super) mod chunk_store;
 pub(super) mod codec;
 pub(super) mod identity;
 pub(super) mod install;

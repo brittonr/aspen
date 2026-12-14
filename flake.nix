@@ -769,6 +769,7 @@
         moltenOwnedCrates = [
           "molten"
           "molten-actions"
+          "molten-artifacts"
           "molten-authority-shell"
           "molten-capabilities-shell"
           "molten-capability-authority-core"
@@ -1087,6 +1088,7 @@
         moltenWorldSnapshotPkg = ws.workspaceMembers."molten-world-snapshot".build;
         moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
         moltenPlaybackPkg = ws.workspaceMembers."molten-playback".build;
+        moltenArtifactsPkg = ws.workspaceMembers."molten-artifacts".build;
         moltenCoordinationDeliveryPkg = ws.workspaceMembers."molten-coordination-delivery".build;
         moltenActionsPkg = ws.workspaceMembers."molten-actions".build;
         moltenAuthorityShellPkg = ws.workspaceMembers."molten-authority-shell".build;
@@ -1436,6 +1438,7 @@
           molten-world-snapshot = moltenWorldSnapshotPkg;
           molten-octet = moltenOctetPkg;
           molten-playback = moltenPlaybackPkg;
+          molten-artifacts = moltenArtifactsPkg;
           molten-coordination-delivery = moltenCoordinationDeliveryPkg;
           molten-actions = moltenActionsPkg;
           molten-authority-shell = moltenAuthorityShellPkg;

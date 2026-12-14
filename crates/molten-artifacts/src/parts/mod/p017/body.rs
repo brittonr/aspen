@@ -22,13 +22,13 @@ pub(super) fn validate_pointer_kind(kind: &str) -> Result<()> {
 }
 
 pub(super) fn validate_non_empty(value: &str, field: &str) -> Result<()> {
-    crate::codec::validate_non_empty(value, field)
+    molten_preserves_shell::validate_non_empty(value, field)
 }
 
 // r[impl molten.runtime_spine.canonical_content_refs.migration]
 pub(super) fn validate_ref(value_ref: &str, field: &str) -> Result<()> {
     validate_non_empty(value_ref, field)?;
-    crate::codec::validate_content_ref(value_ref).map_err(|error| {
+    molten_preserves_shell::validate_content_ref(value_ref).map_err(|error| {
         MoltenError::invalid_harness(format!("{field} must be a canonical blake3 content ref: {error}"))
     })
 }
@@ -58,7 +58,7 @@ pub(super) fn checked_count_sum(left: usize, right: usize, maximum: usize, label
 }
 
 pub(super) fn push_bounded<T>(
-    values: &mut impl crate::bounded::VecSink<T>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
     value: T,
     maximum: usize,
     label: &str,
@@ -69,7 +69,7 @@ pub(super) fn push_bounded<T>(
 }
 
 pub(super) fn extend_cloned_bounded<T: Clone>(
-    values: &mut impl crate::bounded::VecSink<T>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
     incoming: &[T],
     maximum: usize,
     label: &str,
@@ -81,7 +81,7 @@ pub(super) fn extend_cloned_bounded<T: Clone>(
 }
 
 pub(super) fn extend_bounded<T>(
-    values: &mut impl crate::bounded::VecSink<T>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
     incoming: Vec<T>,
     maximum: usize,
     label: &str,

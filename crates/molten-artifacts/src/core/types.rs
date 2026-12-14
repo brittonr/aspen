@@ -1,11 +1,11 @@
 pub(in super::super) use redb::ReadableDatabase;
 pub(in super::super) use redb::ReadableTable;
 
-pub(in super::super) type LocalStorePath = crate::local_store::Locator;
+pub(in super::super) type LocalStorePath = molten_local_materialization::local_store::Locator;
 pub(in super::super) type Path = std::path::Path;
 pub(in super::super) type IoValue = preserves::IOValue;
-pub(in super::super) type MoltenError = crate::failures::Failure;
-pub(in super::super) type Result<T> = crate::failures::Result<T>;
+pub(in super::super) type MoltenError = molten_node_host::error::Failure;
+pub(in super::super) type Result<T> = molten_node_host::error::Result<T>;
 
 pub(in super::super) type TableDef<'a, K, V> = redb::TableDefinition<'a, K, V>;
 pub(in super::super) type RailValue = preserves::Value<IoValue>;
@@ -74,10 +74,10 @@ pub(in super::super) const INDEX_POLICY: TableDef<&str, &str> = TableDef::new("a
 pub(in super::super) const INDEX_EVIDENCE: TableDef<&str, &str> = TableDef::new("artifact_registry_evidence_v1");
 pub(in super::super) const INDEX_RECEIPTS: TableDef<&str, &[u8]> = TableDef::new("artifact_registry_receipts_v1");
 
-pub type CapabilityArtifactRoot = crate::local_store::ArtifactStoreRoot;
+pub type CapabilityArtifactRoot = molten_local_materialization::local_store::ArtifactStoreRoot;
 
 pub fn open_capability_artifact_root(root: &Path) -> Result<CapabilityArtifactRoot> {
-    crate::local_store::ArtifactStoreRoot::open(root)
+    molten_local_materialization::local_store::ArtifactStoreRoot::open(root)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

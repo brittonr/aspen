@@ -182,18 +182,23 @@ pub struct ArtifactIndexRebuild {
     pub receipt_value: IoValue,
 }
 
-pub fn install_artifact(root: &Path, input: &ArtifactInstallInput) -> Result<ArtifactInstall> {
+pub fn install_artifact_with_chunk_store(
+    root: &Path,
+    input: &ArtifactInstallInput,
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<ArtifactInstall> {
     let root = open_capability_artifact_root(root)?;
-    install_artifact_with_root(&root, input)
+    install_artifact_with_root_and_chunk_store(&root, input, chunk_store)
 }
 
-pub fn install_artifact_with_root(
+pub fn install_artifact_with_root_and_chunk_store(
     root: &CapabilityArtifactRoot,
     input: &ArtifactInstallInput,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<ArtifactInstall> {
     validate_install_input(input)?;
     ensure_dirs(root)?;
-    let payload = prepare_install_payload(root, &input.payload)?;
+    let payload = prepare_install_payload(root, &input.payload, chunk_store)?;
     let artifact = build_install_artifact(input, &payload.payload_ref)?;
     let identity_receipt = artifact_identity_receipt(&identity_input_from_artifact(&artifact))?;
     if identity_receipt.decision != "pass" {
@@ -228,6 +233,7 @@ pub(in super::super) struct InstallPayload {
 pub(in super::super) fn prepare_install_payload(
     root: &CapabilityArtifactRoot,
     payload: &IoValue,
+    chunk_store: &impl ArtifactChunkStore,
 ) -> Result<InstallPayload> {
     let payload_bytes = canonical_bytes(payload)?;
     let payload_value_ref = canonical_hash(payload)?;
@@ -240,7 +246,7 @@ pub(in super::super) fn prepare_install_payload(
             None,
         )
     } else {
-        let put = put_payload_bytes(root, &payload_bytes)?;
+        let put = put_payload_bytes(root, &payload_bytes, chunk_store)?;
         (
             ArtifactPayloadRef::ContentRef {
                 manifest_ref: put.manifest_ref,

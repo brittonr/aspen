@@ -26,7 +26,7 @@ pub fn artifact_value(input: ArtifactValueInput<'_>) -> Result<IoValue> {
     validate_refs(input.policy_refs, "artifact policy ref")?;
     validate_refs(input.evidence_refs, "artifact evidence ref")?;
     Ok(record("artifact-v1", vec![
-        string(crate::codec::ARTIFACT_SCHEMA),
+        string(molten_preserves_shell::ARTIFACT_SCHEMA),
         record("kind", vec![string(input.kind)]),
         record("domain", vec![string(domain_for_kind(input.kind))]),
         payload_value(input.payload)?,
@@ -72,7 +72,7 @@ pub fn parse_artifact_identity_receipt(value: &IoValue) -> Result<ArtifactIdenti
     let fields = value
         .collect_simple_record("artifact-identity-receipt-v1", Some(15))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-identity-receipt-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::ARTIFACT_IDENTITY_RECEIPT_SCHEMA, "artifact identity receipt")?;
+    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_IDENTITY_RECEIPT_SCHEMA, "artifact identity receipt")?;
     let checks = parse_checks(&fields[14])?;
     require_check(&checks, "identity-is-not-authority", "artifact identity receipt")?;
     let diagnostics = record_strings(&fields[13], "diagnostics")?;
@@ -89,7 +89,7 @@ pub fn parse_artifact_value(value: &IoValue) -> Result<ArtifactRecord> {
     let fields = value
         .collect_simple_record("artifact-v1", Some(10))
         .ok_or_else(|| MoltenError::invalid_harness("expected <artifact-v1 ...>"))?;
-    require_schema(&fields[0], crate::codec::ARTIFACT_SCHEMA, "artifact")?;
+    require_schema(&fields[0], molten_preserves_shell::ARTIFACT_SCHEMA, "artifact")?;
     let kind = record_string(&fields[1], "kind")?;
     let domain = record_string(&fields[2], "domain")?;
     if domain != domain_for_kind(&kind) {
@@ -136,12 +136,20 @@ pub fn read_artifact_with_root(root: &CapabilityArtifactRoot, artifact_ref: &str
     Ok(artifact)
 }
 
-pub fn read_payload(root: &Path, artifact_ref: &str) -> Result<IoValue> {
+pub fn read_payload_with_chunk_store(
+    root: &Path,
+    artifact_ref: &str,
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<IoValue> {
     let root = open_capability_artifact_root(root)?;
-    read_payload_with_root(&root, artifact_ref)
+    read_payload_with_root_and_chunk_store(&root, artifact_ref, chunk_store)
 }
 
-pub fn read_payload_with_root(root: &CapabilityArtifactRoot, artifact_ref: &str) -> Result<IoValue> {
+pub fn read_payload_with_root_and_chunk_store(
+    root: &CapabilityArtifactRoot,
+    artifact_ref: &str,
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<IoValue> {
     let artifact = read_artifact_with_root(root, artifact_ref)?;
     match &artifact.payload {
         ArtifactPayloadRef::Inline { value_ref, .. } => {
@@ -163,7 +171,7 @@ pub fn read_payload_with_root(root: &CapabilityArtifactRoot, artifact_ref: &str)
             Ok(value)
         }
         ArtifactPayloadRef::ContentRef { manifest_ref, .. } => {
-            let read = read_chunk_object(root, manifest_ref)?;
+            let read = read_chunk_object(root, manifest_ref, chunk_store)?;
             let value = parse_canonical_bytes(&read.bytes)?;
             Ok(value)
         }
@@ -258,7 +266,7 @@ pub fn name_view_value(input: &ArtifactNameViewInput, previous_view_ref: Option<
         validate_ref(previous_view_ref, "artifact name view previous ref")?;
     }
     Ok(record("artifact-name-view-v1", vec![
-        string(crate::codec::ARTIFACT_NAME_VIEW_SCHEMA),
+        string(molten_preserves_shell::ARTIFACT_NAME_VIEW_SCHEMA),
         record("kind", vec![string(&input.view_kind)]),
         record("name", vec![string(&input.name)]),
         record("scope", vec![string(&input.scope)]),

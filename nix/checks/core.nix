@@ -366,7 +366,7 @@ in
           tools/ast-grep/runtime-authority/fixtures/negative/tests/adversarial_store_setup.rs \
           > "$TMPDIR/negative.json"
         ast-grep scan --rule "$rule" --json=compact \
-          src/artifacts/parts/mod \
+          crates/molten-artifacts/src/parts/mod \
           src/chunk/store.rs \
           src/chunk/store \
           src/retention \

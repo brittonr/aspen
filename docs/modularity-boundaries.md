@@ -785,6 +785,16 @@ Wave 66 extracted the thirty-ninth vertical shell crate (the 61st `crates/molten
 
 Registration: `molten-playback` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-playback`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `license-policy.tsv`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
 
+## Phase 2 vertical shell crate extraction #40: `crates/molten-artifacts` (Wave 67 — 62nd Workspace Crate)
+
+Wave 67 extracted the fortieth vertical shell crate (the 62nd `crates/molten-*` workspace crate), `crates/molten-artifacts/` (`molten-artifacts`), out of the root `molten` crate with zero dependency on root `molten`, zero new third-party crates in `Cargo.lock`, zero `include!()` shards, and zero `compat_module!` aliases:
+
+| Previous path in root `molten` | Owning workspace crate | Boundary notes |
+| --- | --- | --- |
+| `src/artifacts/` (all 26 files: `mod.rs`, `core/{mod,codec,identity,install,install_receipts,storage,types}.rs`, `parts/mod/p017/body.rs`, `registry/{mod,graph,impact,receipts,records,views}.rs`, `release/{mod,checks,edges,pointers,snapshots,validation}.rs`, `tests/{mod,identity,releases,support,views_and_graph}.rs`) | `crates/molten-artifacts/src/` (`lib.rs`, `core/{mod,chunk_store,codec,identity,install,install_receipts,storage,types}.rs`, `parts/mod/p017/body.rs`, `registry/*`, `release/*`, `tests/*`) | Moved into `#![forbid(unsafe_code)]` crate `molten-artifacts` depending only on `molten-local-materialization`, `molten-node-host`, `molten-preserves-core`, `molten-preserves-shell`, `preserves`, and `redb` (dev-only `hegeltest`, `tempfile`; zero dependency on root `molten`, Wasmtime, Steel, Nickel, Tokio, Hyper, or Iroh); broke the `crate::blocks` chunk-store coupling via minimal `ArtifactChunkStore` port trait (`put_bytes_with_root`, `read_object_with_root`) wired to `crate::blocks` in root `src/lib.rs` (`pub mod objects` facade + real blocks/inventory root integration tests) so all external callers keep 100% unchanged public signatures; removed `src/artifacts/` completely; added compile-time determinism Clippy lint ratchets (`HashMap`, `HashSet`, `SystemTime::now`, `Instant::now`, `read_dir`) in `crates/molten-artifacts/clippy.toml`, `crates/molten-profile-config-core/clippy.toml`, `crates/molten-protocol-cluster-core/clippy.toml`, `crates/molten-protocol-session-core/clippy.toml`, `crates/molten-retention-core/clippy.toml`, and `crates/molten-resources-core/clippy.toml` |
+
+Registration: `molten-artifacts` is registered in root `Cargo.toml` (`[workspace.metadata.octet] default_scope`, `[dependencies]`, `[profile.release.package]`), `flake.nix` (`moltenOwnedCrates`, `packages.molten-artifacts`), `nix/checks/common.nix` (`moltenRootTestBinaries` single-copy `test-seams` override), `nix/checks/core.nix` (`cap-std-store-authority` path), `license-policy.tsv`, all 20 `unit2nix` build plans (+ 17 `.inputs.b3` digests normalized to `/workspace` with zero host-home leaks), and `docs/`.
+
 ## Validation paths
 
 Focused checks for this boundary slice:

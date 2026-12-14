@@ -46,6 +46,7 @@ default_scope = [
   "-p", "molten-world-witness",
   "-p", "molten-world-snapshot",
   "-p", "molten-actions",
+  "-p", "molten-artifacts",
   "-p", "molten-authority-shell",
   "-p", "molten-capabilities-shell",
   "-p", "molten-capability-authority-core",
@@ -251,6 +252,7 @@ molten-world-witness = { path = "crates/molten-world-witness" }
 molten-world-snapshot = { path = "crates/molten-world-snapshot" }
 molten-octet = { path = "crates/molten-octet" }
 molten-playback = { path = "crates/molten-playback" }
+molten-artifacts = { path = "crates/molten-artifacts" }
 molten-actions = { path = "crates/molten-actions" }
 molten-authority-shell = { path = "crates/molten-authority-shell" }
 molten-capabilities-shell = { path = "crates/molten-capabilities-shell" }
@@ -361,6 +363,7 @@ nickel-lang-core = { git = "https://seed.radicle.garden/z21miuQLqLwe1HkaMu2mEZy5
 [profile.release.package]
 molten = { overflow-checks = true }
 molten-actions = { overflow-checks = true }
+molten-artifacts = { overflow-checks = true }
 molten-authority-shell = { overflow-checks = true }
 molten-capabilities-shell = { overflow-checks = true }
 molten-capability-authority-core = { overflow-checks = true }

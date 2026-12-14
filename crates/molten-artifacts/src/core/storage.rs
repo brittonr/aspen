@@ -7,7 +7,7 @@ pub(in super::super) fn exact_member_closure(
     artifact: &ArtifactRecord,
     snapshot: &ReleaseSnapshot,
     expected_members: &[String],
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
 ) -> Result<bool> {
     let artifact_dependencies = sorted_unique(&artifact.dependency_refs);
     let mut is_exact_member_closure = artifact_dependencies == *expected_members;
@@ -59,7 +59,7 @@ pub(in super::super) fn exact_member_closure(
 }
 
 pub(in super::super) fn push_snapshot_diagnostic(
-    diagnostics: &mut impl crate::bounded::VecSink<String>,
+    diagnostics: &mut impl molten_preserves_core::bounded::VecSink<String>,
     diagnostic: String,
 ) -> Result<()> {
     push_bounded(diagnostics, diagnostic, MAX_ARTIFACT_DIAGNOSTICS, "release snapshot diagnostics")
@@ -69,11 +69,11 @@ pub(in super::super) fn payload_value(payload: &ArtifactPayloadRef) -> Result<Io
     Ok(record("payload", vec![match payload {
         ArtifactPayloadRef::Inline { value_ref, length } => {
             validate_ref(value_ref, "inline payload value ref")?;
-            record("inline", vec![string(value_ref), crate::codec::u64_value(*length)])
+            record("inline", vec![string(value_ref), molten_preserves_shell::u64_value(*length)])
         }
         ArtifactPayloadRef::ContentRef { manifest_ref, length } => {
             validate_ref(manifest_ref, "content payload manifest ref")?;
-            record("content-ref", vec![string(manifest_ref), crate::codec::u64_value(*length)])
+            record("content-ref", vec![string(manifest_ref), molten_preserves_shell::u64_value(*length)])
         }
     }]))
 }
@@ -119,7 +119,7 @@ pub(in super::super) fn registry_contains_structural_ref(
     target_ref: &str,
 ) -> Result<bool> {
     for receipt in receipt_values(root)? {
-        if crate::codec::contains_structural_content_ref(&receipt, target_ref)? {
+        if molten_preserves_shell::contains_structural_content_ref(&receipt, target_ref)? {
             return Ok(true);
         }
     }
@@ -239,61 +239,58 @@ pub(in super::super) fn ensure_index_tables(root: &CapabilityArtifactRoot) -> Re
 
 pub(in super::super) fn chunk_root_with_root(
     root: &CapabilityArtifactRoot,
-) -> Result<crate::local_store::ChunkStoreRoot> {
-    crate::local_store::ChunkStoreRoot::open_artifact_chunks(root)
+) -> Result<molten_local_materialization::local_store::ChunkStoreRoot> {
+    molten_local_materialization::local_store::ChunkStoreRoot::open_artifact_chunks(root)
 }
 
 pub(in super::super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::codec::canonical_bytes(value)
+    molten_preserves_shell::canonical_bytes(value)
 }
 
 pub(in super::super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(in super::super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::codec::parse_canonical_bytes(bytes)
+    molten_preserves_shell::parse_canonical_bytes(bytes)
 }
 
 pub(in super::super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(in super::super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(in super::super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(in super::super) fn bool_value(value: bool) -> IoValue {
-    crate::codec::bool_value(value)
+    molten_preserves_shell::bool_value(value)
 }
 
 pub(in super::super) fn value_to_iovalue(value: &RailValue) -> IoValue {
-    crate::codec::value_to_iovalue(value)
+    molten_preserves_shell::value_to_iovalue(value)
 }
 
 pub(in super::super) fn put_payload_bytes(
     root: &CapabilityArtifactRoot,
     payload_bytes: &[u8],
-) -> Result<crate::blocks::ChunkPut> {
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<ArtifactChunkPut> {
     let chunk_root = chunk_root_with_root(root)?;
-    crate::blocks::put_bytes_with_root(
-        &chunk_root,
-        "artifact-payload",
-        payload_bytes,
-        crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
-    )
+    chunk_store.put_bytes_with_root(&chunk_root, "artifact-payload", payload_bytes, DEFAULT_ARTIFACT_CHUNK_SIZE)
 }
 
 pub(in super::super) fn read_chunk_object(
     root: &CapabilityArtifactRoot,
     manifest_ref: &str,
-) -> Result<crate::blocks::ChunkRead> {
+    chunk_store: &impl ArtifactChunkStore,
+) -> Result<ArtifactChunkRead> {
     let chunk_root = chunk_root_with_root(root)?;
-    crate::blocks::read_object_with_root(&chunk_root, manifest_ref)
+    chunk_store.read_object_with_root(&chunk_root, manifest_ref)
 }
 
 pub(in super::super) fn name_key(pointer_kind: &str, name: &str) -> Result<String> {

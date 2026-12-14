@@ -1,3 +1,10 @@
+//! Content-addressed artifact registry, identity receipts, dependency graph/closure/impact,
+//! name views, and release snapshots for Aspen.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
 #[path = "parts/mod/p017/body.rs"]
 mod bounds;
 mod core;
@@ -6,7 +13,9 @@ mod release;
 
 use self::bounds::*;
 use self::checks::*;
+pub use self::chunk_store::*;
 use self::codec::*;
+use self::core::chunk_store;
 use self::core::codec;
 use self::core::identity;
 use self::core::install;
