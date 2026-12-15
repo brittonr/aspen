@@ -233,10 +233,20 @@ impl RedbRaftStore {
         if !db_path.exists() {
             return Ok(false);
         }
-        let db = Database::builder()
-            .set_cache_size(PROBE_REDB_CACHE_BYTES)
-            .open_read_only(&db_path)
-            .map_err(|error| RuntimeError::Storage(format!("open redb read-only: {error}")))?;
+        match Database::builder().set_cache_size(PROBE_REDB_CACHE_BYTES).open_read_only(&db_path) {
+            Ok(db) => Self::has_persisted_hard_state_in_db(&db),
+            Err(redb::DatabaseError::RepairAborted) => {
+                let db = Database::builder()
+                    .set_cache_size(PROBE_REDB_CACHE_BYTES)
+                    .open(&db_path)
+                    .map_err(|error| RuntimeError::Storage(format!("repair redb during probe: {error}")))?;
+                Self::has_persisted_hard_state_in_db(&db)
+            }
+            Err(error) => Err(RuntimeError::Storage(format!("open redb read-only: {error}"))),
+        }
+    }
+
+    fn has_persisted_hard_state_in_db<D: ReadableDatabase>(db: &D) -> Result<bool, RuntimeError> {
         let read = db.begin_read().map_err(|error| RuntimeError::Storage(format!("begin read txn: {error}")))?;
         let meta = match read.open_table(META_TABLE) {
             Ok(table) => table,
@@ -739,6 +749,9 @@ impl RedbRaftStore {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::io::Read;
+    use std::io::Seek;
+    use std::io::Write;
 
     use molten_raft_core::model::ReplicaSnapshot;
     use redb::Database;
@@ -879,6 +892,83 @@ mod tests {
         assert!(reopened.load_metadata()?.snapshot.is_some());
         // On-demand blob load fails closed on BLAKE3 mismatch.
         assert!(reopened.load_snapshot_bytes().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn has_persisted_state_repairs_unclean_redb_shutdown() -> Result<(), Box<dyn std::error::Error>> {
+        // Redb v4 super-header layout: 9-byte magic followed by the god byte at offset 9.
+        const REDB_GOD_BYTE_OFFSET: u64 = 9;
+        const REDB_RECOVERY_REQUIRED_BIT: u8 = 0x02;
+        const REDB_TWO_PHASE_COMMIT_BIT: u8 = 0x04;
+
+        let dir = tempfile::tempdir()?;
+        let expected_hard_state = PersistedHardState {
+            current_term: 7,
+            voted_for: Some("voter-aspen1".to_owned()),
+            commit_index: 42,
+            last_applied: 42,
+            highest_fencing_token: 9,
+            seeded: true,
+            applied_commits: 42,
+            ..PersistedHardState::default()
+        };
+        {
+            let store = RedbRaftStore::open(dir.path())?;
+            store.save_hard_state(&expected_hard_state)?;
+        }
+
+        // Simulate an unclean shutdown (crash or ENOSPC mid-transaction) by marking the
+        // Redb god byte as needing crash recovery.
+        let db_path = dir.path().join("raft.redb");
+        {
+            let mut file = std::fs::OpenOptions::new().read(true).write(true).open(&db_path)?;
+            let _ = file.seek(std::io::SeekFrom::Start(REDB_GOD_BYTE_OFFSET))?;
+            let mut god_byte = 0u8;
+            file.read_exact(std::slice::from_mut(&mut god_byte))?;
+            god_byte |= REDB_RECOVERY_REQUIRED_BIT;
+            god_byte &= !REDB_TWO_PHASE_COMMIT_BIT;
+            let _ = file.seek(std::io::SeekFrom::Start(REDB_GOD_BYTE_OFFSET))?;
+            file.write_all(std::slice::from_ref(&god_byte))?;
+            file.sync_all()?;
+        }
+
+        // Confirm `open_read_only` actually fails with `RepairAborted` before probing.
+        let read_only_probe =
+            Database::builder().set_cache_size(super::PROBE_REDB_CACHE_BYTES).open_read_only(&db_path);
+        assert!(
+            matches!(read_only_probe, Err(redb::DatabaseError::RepairAborted)),
+            "expected open_read_only to return DatabaseError::RepairAborted on unclean shutdown"
+        );
+
+        // `has_persisted_state` must fall back to read-write open, repair cleanly, and report true.
+        assert!(RedbRaftStore::has_persisted_state(dir.path())?);
+
+        // Subsequent open and load must recover the exact persisted hard state with zero data loss.
+        let recovered = RedbRaftStore::open(dir.path())?;
+        let loaded = recovered.load()?;
+        assert_eq!(loaded.hard_state, Some(expected_hard_state));
+        Ok(())
+    }
+
+    #[test]
+    fn has_persisted_state_fails_closed_on_corrupt_redb_file() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let db_path = dir.path().join("raft.redb");
+        std::fs::write(&db_path, vec![0xDE; 512])?;
+
+        let read_only_probe =
+            Database::builder().set_cache_size(super::PROBE_REDB_CACHE_BYTES).open_read_only(&db_path);
+        assert!(
+            matches!(read_only_probe, Err(redb::DatabaseError::Storage(_))),
+            "expected corrupt magic/header to return DatabaseError::Storage"
+        );
+
+        let probe_result = RedbRaftStore::has_persisted_state(dir.path());
+        assert!(
+            matches!(probe_result, Err(crate::node::RuntimeError::Storage(_))),
+            "expected has_persisted_state to fail closed on corrupt raft.redb"
+        );
         Ok(())
     }
 }
