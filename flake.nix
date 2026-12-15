@@ -774,6 +774,7 @@
           "molten-capabilities-shell"
           "molten-capability-authority-core"
           "molten-catalog-upgrades-core"
+          "molten-cells"
           "molten-cli"
           "molten-composition-core"
           "molten-compute-capacity"
@@ -1092,6 +1093,7 @@
         moltenWorldReplayPkg = ws.workspaceMembers."molten-world-replay".build;
         moltenDagSyncPkg = ws.workspaceMembers."molten-dag-sync".build;
         moltenDescriptorPkg = ws.workspaceMembers."molten-descriptor".build;
+        moltenCellsPkg = ws.workspaceMembers."molten-cells".build;
         moltenOctetPkg = ws.workspaceMembers."molten-octet".build;
         moltenPlaybackPkg = ws.workspaceMembers."molten-playback".build;
         moltenArtifactsPkg = ws.workspaceMembers."molten-artifacts".build;
@@ -1445,6 +1447,7 @@
           molten-world-replay = moltenWorldReplayPkg;
           molten-dag-sync = moltenDagSyncPkg;
           molten-descriptor = moltenDescriptorPkg;
+          molten-cells = moltenCellsPkg;
           molten-octet = moltenOctetPkg;
           molten-playback = moltenPlaybackPkg;
           molten-artifacts = moltenArtifactsPkg;

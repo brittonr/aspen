@@ -7,6 +7,7 @@ package	crates/molten-authority-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-capabilities-shell/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-capability-authority-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-catalog-upgrades-core/Cargo.toml	AGPL-3.0-or-later
+package	crates/molten-cells/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-cli/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-composition-core/Cargo.toml	AGPL-3.0-or-later
 package	crates/molten-compute-capacity/Cargo.toml	AGPL-3.0-or-later

@@ -1,7 +1,9 @@
+use molten_preserves_core::bounded::Count;
+
 use super::*;
 
 pub(super) fn validate_refs(refs: &[String], field: &str) -> Result<()> {
-    crate::codec::validate_content_ref_fields(refs, field)
+    molten_preserves_shell::validate_content_ref_fields(refs, field)
 }
 
 pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()> {
@@ -12,7 +14,7 @@ pub(super) fn require_non_empty_refs(refs: &[String], field: &str) -> Result<()>
 }
 
 pub(super) fn require_ref(reference: &str, field: &str) -> Result<()> {
-    crate::codec::require_content_ref_field(reference, field)
+    molten_preserves_shell::require_content_ref_field(reference, field)
 }
 
 pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String> {
@@ -22,23 +24,23 @@ pub(super) fn required_ref(value: &Value<IoValue>, field: &str) -> Result<String
 }
 
 pub(super) fn checks_value(checks: &[&str]) -> IoValue {
-    crate::codec::passing_checks_value(checks)
+    molten_preserves_shell::passing_checks_value(checks)
 }
 
 pub(super) fn checks_record(checks: Vec<(&str, &str)>) -> IoValue {
-    crate::codec::checks_value(&checks)
+    molten_preserves_shell::checks_value(&checks)
 }
 
 pub(super) fn refs_record(label: &'static str, refs: &[String]) -> IoValue {
-    record(label, vec![crate::codec::refs_sequence(refs)])
+    record(label, vec![molten_preserves_shell::refs_sequence(refs)])
 }
 
 pub(super) fn optional_ref_value(value: Option<&str>) -> IoValue {
-    crate::codec::optional_ref_value(value)
+    molten_preserves_shell::optional_ref_value(value)
 }
 
 pub(super) fn optional_string_value(value: Option<&str>) -> IoValue {
-    crate::codec::optional_string_value(value)
+    molten_preserves_shell::optional_string_value(value)
 }
 
 pub(super) fn parse_optional_ref_value(value: &Value<IoValue>) -> Result<Option<String>> {
@@ -62,7 +64,7 @@ pub(super) fn parse_optional_string_value(value: &Value<IoValue>) -> Result<Opti
 }
 
 pub(super) fn record_string(value: &Value<IoValue>, label: &str) -> Result<String> {
-    crate::codec::record_string_field(value, label, label)
+    molten_preserves_shell::record_string_field(value, label, label)
 }
 
 pub(super) fn record_ref(value: &Value<IoValue>, label: &str) -> Result<String> {
@@ -95,15 +97,15 @@ pub(super) fn record_ref_sequence(value: &Value<IoValue>, label: &str) -> Result
 }
 
 pub(super) fn parse_checks(value: &Value<IoValue>) -> Result<Vec<String>> {
-    crate::codec::parse_status_checks(value, &["pass", "fail"], None, "typed storage")
+    molten_preserves_shell::parse_status_checks(value, &["pass", "fail"], None, "typed storage")
 }
 
 pub(super) fn require_check(checks: &[String], expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_check_name(checks, expected, context)
+    molten_preserves_shell::require_check_name(checks, expected, context)
 }
 
 pub(super) fn require_schema(value: &Value<IoValue>, expected: &str, context: &str) -> Result<()> {
-    crate::codec::require_schema_field(value, expected, context)
+    molten_preserves_shell::require_schema_field(value, expected, context)
 }
 
 pub(super) fn simple_record<'a>(
@@ -111,23 +113,25 @@ pub(super) fn simple_record<'a>(
     label: &str,
     arity: usize,
 ) -> Result<std::borrow::Cow<'a, preserves::Record<Value<IoValue>>>> {
-    crate::codec::simple_record_fields(value, label, crate::bounded::u64_from_usize(arity, "record arity")?)
+    molten_preserves_shell::simple_record_fields(value, label, arity.to_u64("record arity")?)
 }
 
-#[allow(clippy::owned_cow)]
 pub(super) fn required_sequence<'a>(
     value: &'a Value<IoValue>,
     field: &str,
-) -> Result<std::borrow::Cow<'a, Vec<Value<IoValue>>>> {
-    crate::codec::required_sequence_field(value, field)
+) -> Result<std::borrow::Cow<'a, [Value<IoValue>]>> {
+    Ok(match molten_preserves_shell::required_sequence_field(value, field)? {
+        std::borrow::Cow::Borrowed(items) => std::borrow::Cow::Borrowed(items.as_slice()),
+        std::borrow::Cow::Owned(items) => std::borrow::Cow::Owned(items),
+    })
 }
 
 pub(super) fn required_string(value: &Value<IoValue>, field: &str) -> Result<String> {
-    crate::codec::required_string_field(value, field)
+    molten_preserves_shell::required_string_field(value, field)
 }
 
 pub(super) fn required_u64(value: &Value<IoValue>, field: &str) -> Result<u64> {
-    crate::codec::required_u64_field(value, field)
+    molten_preserves_shell::required_u64_field(value, field)
 }
 
 pub(super) fn validate_handler_profile(profile: &str) -> Result<()> {
@@ -149,7 +153,7 @@ pub(super) fn validate_schema_identity_mode(mode: &str) -> Result<()> {
 }
 
 pub(super) fn validate_no_executable_authority(value: &IoValue, context: &str) -> Result<()> {
-    let text = crate::codec::to_text(value)?;
+    let text = molten_preserves_shell::to_text(value)?;
     for marker in FORBIDDEN_EXECUTABLE_AUTHORITY_MARKERS {
         if text.contains(marker) {
             return Err(MoltenError::invalid_harness(format!(
@@ -202,6 +206,8 @@ pub(super) fn local_ref(kind: &str, label: &str) -> String {
     let value = record("typed-storage-local-ref", vec![string(kind), string(label)]);
     match canonical_hash(&value) {
         Ok(reference) => reference,
-        Err(error) => crate::codec::content_ref_from_bytes(format!("typed-storage-local-ref-error:{error}").as_bytes()),
+        Err(error) => {
+            molten_preserves_shell::content_ref_from_bytes(format!("typed-storage-local-ref-error:{error}").as_bytes())
+        }
     }
 }

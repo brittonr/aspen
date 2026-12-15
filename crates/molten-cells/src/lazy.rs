@@ -1,6 +1,9 @@
 use super::*;
 
-pub fn get_value_with_migration(input: MigrationGetInput<'_>) -> Result<Get> {
+pub fn get_value_with_migration_and_chunk_store(
+    input: MigrationGetInput<'_>,
+    chunk_store: &dyn CellChunkStore,
+) -> Result<Get> {
     match get_value_inner(GetValueInnerInput {
         root: input.root,
         namespace: input.namespace,
@@ -9,6 +12,7 @@ pub fn get_value_with_migration(input: MigrationGetInput<'_>) -> Result<Get> {
         admission: input.admission,
         migration_receipt_value: None,
         schema_compatibility_value: None,
+        chunk_store,
     }) {
         Ok(value) => Ok(value),
         Err(first_error) => {
@@ -24,13 +28,19 @@ pub fn get_value_with_migration(input: MigrationGetInput<'_>) -> Result<Get> {
                     recipe.mode
                 )));
             }
-            let migrated =
-                migrate_value(input.root, input.namespace, input.key, input.migration_recipe_value, input.admission)
-                    .map_err(|migration_error| {
-                        MoltenError::invalid_harness(format!(
-                            "typed storage lazy migration failed after load miss {first_error}: {migration_error}"
-                        ))
-                    })?;
+            let migrated = migrate_value_with_chunk_store(
+                input.root,
+                input.namespace,
+                input.key,
+                input.migration_recipe_value,
+                input.admission,
+                chunk_store,
+            )
+            .map_err(|migration_error| {
+                MoltenError::invalid_harness(format!(
+                    "typed storage lazy migration failed after load miss {first_error}: {migration_error}"
+                ))
+            })?;
             get_value_inner(GetValueInnerInput {
                 root: input.root,
                 namespace: input.namespace,
@@ -39,6 +49,7 @@ pub fn get_value_with_migration(input: MigrationGetInput<'_>) -> Result<Get> {
                 admission: input.admission,
                 migration_receipt_value: Some(&migrated.receipt_value),
                 schema_compatibility_value: None,
+                chunk_store,
             })
         }
     }

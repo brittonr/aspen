@@ -894,6 +894,33 @@ let
             ) old.dependencies;
         })
       );
+      isCells = dependency: dependency.crateName == "molten-cells";
+      cellsWithSeams = withCargoFeatureEnv (
+        workspace.workspaceMembers."molten-cells".build.override (old: {
+          dependencies =
+            assert pkgs.lib.assertMsg (builtins.any isNodeHost old.dependencies)
+              "molten-cells must depend on molten-node-host";
+            assert pkgs.lib.assertMsg (builtins.any isPreservesShell old.dependencies)
+              "molten-cells must depend on molten-preserves-shell";
+            assert pkgs.lib.assertMsg (builtins.any isActions old.dependencies)
+              "molten-cells must depend on molten-actions";
+            assert pkgs.lib.assertMsg (builtins.any isDescriptor old.dependencies)
+              "molten-cells must depend on molten-descriptor";
+            map (
+              dependency:
+              if isNodeHost dependency then
+                nodeHostWithSeams
+              else if isPreservesShell dependency then
+                preservesShellWithSeams
+              else if isActions dependency then
+                actionsWithSeams
+              else if isDescriptor dependency then
+                descriptorWithSeams
+              else
+                dependency
+            ) old.dependencies;
+        })
+      );
       isFastpathCore = dependency: dependency.crateName == "molten-fastpath-core";
       fastpathCoreWithFixtures = withCargoFeatureEnv (
         workspace.workspaceMembers."molten-fastpath-core".build.override (old: {
@@ -913,7 +940,7 @@ let
         # molten-distributed-multinode-core, molten-service-hardening-shell,
         # molten-runtime-policy-shell, molten-compute-capacity, molten-fabric-crypto-identity,
         # molten-world-head, molten-world-promotion, molten-world-witness,
-        # molten-world-snapshot, molten-world-replay, molten-dag-sync, molten-descriptor, molten-octet, molten-playback, molten-artifacts, molten-coordination-delivery, molten-actions,
+        # molten-world-snapshot, molten-world-replay, molten-dag-sync, molten-descriptor, molten-cells, molten-octet, molten-playback, molten-artifacts, molten-coordination-delivery, molten-actions,
         # molten-capabilities-shell, molten-authority-shell, molten-engine-shell,
         # molten-phases-shell, molten-fabric-durability, molten-fabric-membership,
         # molten-fabric-time, and molten-fabric-transport are the only reverse dependencies of
@@ -926,7 +953,7 @@ let
         # molten-distributed-multinode-core + molten-service-hardening-shell +
         # molten-runtime-policy-shell + molten-compute-capacity + molten-fabric-crypto-identity +
         # molten-world-head + molten-world-promotion + molten-world-witness +
-        # molten-world-snapshot + molten-world-replay + molten-dag-sync + molten-descriptor + molten-octet + molten-playback + molten-artifacts + molten-coordination-delivery + molten-actions +
+        # molten-world-snapshot + molten-world-replay + molten-dag-sync + molten-descriptor + molten-cells + molten-octet + molten-playback + molten-artifacts + molten-coordination-delivery + molten-actions +
         # molten-capabilities-shell + molten-authority-shell + molten-engine-shell +
         # molten-phases-shell + molten-fabric-durability + molten-fabric-membership +
         # molten-fabric-time + molten-fabric-transport for molten-preserves-shell;
@@ -945,8 +972,8 @@ let
         # molten + molten-world-head for molten-fabric-crypto-identity; molten +
         # molten-world-promotion + molten-world-witness for molten-world-head; molten +
         # molten-world-witness for molten-fabric-time; molten + molten-world-snapshot for
-        # molten-world-witness; molten + molten-capabilities-shell + molten-authority-shell for
-        # molten-actions),
+        # molten-world-witness; molten + molten-cells + molten-capabilities-shell + molten-authority-shell for
+        # molten-actions; molten + molten-cells for molten-descriptor),
         # and molten is the only reverse dependency of
         # molten-fastpath-core, so no second copy of any of them is linked.
         dependencies =
@@ -1004,6 +1031,8 @@ let
             "molten root tests must depend on molten-dag-sync";
           assert pkgs.lib.assertMsg (builtins.any isDescriptor old.dependencies)
             "molten root tests must depend on molten-descriptor";
+          assert pkgs.lib.assertMsg (builtins.any isCells old.dependencies)
+            "molten root tests must depend on molten-cells";
           assert pkgs.lib.assertMsg (builtins.any isOctet old.dependencies)
             "molten root tests must depend on molten-octet";
           assert pkgs.lib.assertMsg (builtins.any isPlayback old.dependencies)
@@ -1088,6 +1117,8 @@ let
               dagSyncWithSeams
             else if isDescriptor dependency then
               descriptorWithSeams
+            else if isCells dependency then
+              cellsWithSeams
             else if isOctet dependency then
               octetWithSeams
             else if isPlayback dependency then

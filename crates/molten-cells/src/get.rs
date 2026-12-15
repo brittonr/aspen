@@ -108,7 +108,7 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     let Some(schema_compatibility_value) = input.schema_compatibility_value else {
         return Ok(false);
     };
-    let is_admits = crate::descriptor::compatibility_admits_storage(
+    let is_admits = molten_descriptor::compatibility_admits_storage(
         schema_compatibility_value,
         expected_schema_ref,
         &typed_ref.schema_ref,
@@ -116,16 +116,16 @@ pub(super) fn is_binding_admitted(input: &GetValueInnerInput<'_>, typed_ref: &En
     if !is_admits {
         return Ok(false);
     }
-    let receipt_value = crate::descriptor::compatibility_receipt_value(
+    let receipt_value = molten_descriptor::compatibility_receipt_value(
         STORAGE_READ_COMPATIBILITY_OPERATION,
         schema_compatibility_value,
     )?;
-    let receipt = crate::descriptor::parse_compatibility_receipt(&receipt_value)?;
+    let receipt = molten_descriptor::parse_compatibility_receipt(&receipt_value)?;
     Ok(receipt.decision == "pass")
 }
 
 pub(super) fn checked_value(input: &GetValueInnerInput<'_>, typed_ref: &EntryRef) -> Result<IoValue> {
-    let value_bytes = read_payload_bytes(input.root, typed_ref)?;
+    let value_bytes = read_payload_bytes(input.root, typed_ref, input.chunk_store)?;
     let value = parse_canonical_bytes(&value_bytes)?;
     let actual_value_ref = canonical_hash(&value)?;
     if actual_value_ref == typed_ref.value_ref {
@@ -153,7 +153,7 @@ pub(super) fn get_details(input: &GetValueInnerInput<'_>, revision: u64) -> Resu
         details.push(record("migration-mode", vec![string("lazy-on-read")]));
     }
     if let Some(schema_compatibility_value) = input.schema_compatibility_value {
-        let receipt_value = crate::descriptor::compatibility_receipt_value(
+        let receipt_value = molten_descriptor::compatibility_receipt_value(
             STORAGE_READ_COMPATIBILITY_OPERATION,
             schema_compatibility_value,
         )?;
@@ -165,7 +165,12 @@ pub(super) fn get_details(input: &GetValueInnerInput<'_>, revision: u64) -> Resu
     Ok(details)
 }
 
-pub fn verify_ref(root: &Path, storage_ref: &str, expected_schema_ref: Option<&str>) -> Result<Verify> {
+pub fn verify_ref_with_chunk_store(
+    root: &Path,
+    storage_ref: &str,
+    expected_schema_ref: Option<&str>,
+    chunk_store: &dyn CellChunkStore,
+) -> Result<Verify> {
     ensure_dirs(root)?;
     require_ref(storage_ref, "typed storage ref")?;
     let typed_ref_value = read_entry_ref(root, storage_ref)?;
@@ -175,7 +180,7 @@ pub fn verify_ref(root: &Path, storage_ref: &str, expected_schema_ref: Option<&s
     {
         return schema_mismatch(root, storage_ref, &typed_ref, expected_schema_ref);
     }
-    let value_bytes = read_payload_bytes(root, &typed_ref)?;
+    let value_bytes = read_payload_bytes(root, &typed_ref, chunk_store)?;
     let value = parse_canonical_bytes(&value_bytes)?;
     let actual_value_ref = canonical_hash(&value)?;
     if actual_value_ref != typed_ref.value_ref {

@@ -80,7 +80,7 @@ pub(super) const SURFACES: &[SurfaceDefinition] = &[
         files: &[
             "src/job/dag.rs",
             "crates/molten-artifacts/src/lib.rs",
-            "src/cells/mod.rs",
+            "crates/molten-cells/src/lib.rs",
             "src/memo/mod.rs",
         ],
         reason: "local and remote job execution must preserve artifact and storage evidence",

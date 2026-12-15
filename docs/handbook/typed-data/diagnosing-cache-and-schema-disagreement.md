@@ -43,7 +43,7 @@ Prefer existing evidence and source inspection first. Typed-storage get, verify,
 
 ## Symptom: the read fails with a payload or content-integrity error
 
-**Discriminating evidence:** separate missing inline data, recorded-length mismatch, chunk-store failure, canonical parse failure, and final value-hash mismatch. The [payload reader](../../../src/cells/payload.rs) checks lengths; the [get path](../../../src/cells/get.rs) recomputes canonical value identity after parsing. Not every early error necessarily produces the same denial receipt.
+**Discriminating evidence:** separate missing inline data, recorded-length mismatch, chunk-store failure, canonical parse failure, and final value-hash mismatch. The [payload reader](../../../crates/molten-cells/src/payload.rs) checks lengths; the [get path](../../../crates/molten-cells/src/get.rs) recomputes canonical value identity after parsing. Not every early error necessarily produces the same denial receipt.
 
 **Safe next action:** preserve the binding and backend evidence, then involve the owning storage/recovery workflow. Rebuilding a derived archive cannot repair missing authoritative canonical data. Avoid unconditional retries after an uncertain write or migration outcome; first establish the indexed revision and captured operation evidence through an approved diagnostic path.
 
@@ -60,6 +60,6 @@ Suppose a replay-index manifest records source observation A, while the current 
 - [Derived-cache trust model](../../technical/storage/derived-cache-trust-model.md)
 - [Migration-core pilot limits](../../schema-migration-core-pilot.md)
 - [Cache admission diagnostics](../../../src/memo/admission.rs)
-- [Typed get checks](../../../src/cells/get.rs)
-- [Payload reads and transforms](../../../src/cells/payload.rs)
-- [Lazy migration control flow](../../../src/cells/lazy.rs)
+- [Typed get checks](../../../crates/molten-cells/src/get.rs)
+- [Payload reads and transforms](../../../crates/molten-cells/src/payload.rs)
+- [Lazy migration control flow](../../../crates/molten-cells/src/lazy.rs)

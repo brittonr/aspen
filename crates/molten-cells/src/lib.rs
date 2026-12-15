@@ -1,3 +1,10 @@
+//! Schema-tagged durable Preserves cell storage, Redb index transactions,
+//! receipts, compatibility loads, and migrations for Aspen.
+
+#![forbid(unsafe_code)]
+#![cfg_attr(molten_nightly, feature(register_tool))]
+#![cfg_attr(molten_nightly, register_tool(tigerstyle))]
+
 mod codec;
 mod effects;
 mod get;

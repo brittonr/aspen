@@ -5,66 +5,87 @@ use super::*;
 
 pub(super) type Database = redb::Database;
 pub(super) type IoValue = preserves::IOValue;
-pub(super) type MoltenError = crate::failures::Failure;
+pub(super) type MoltenError = molten_node_host::error::Failure;
 pub(super) type Path = std::path::Path;
-pub(super) type Result<T> = crate::failures::Result<T>;
+pub(super) type Result<T> = molten_node_host::error::Result<T>;
 pub(super) type Value<T> = preserves::Value<T>;
 
-pub(super) const ADAPTER_KIND_STORAGE: &str = crate::actions::ADAPTER_KIND_STORAGE;
-pub(super) type EffectScope = crate::actions::EffectScope;
+pub(super) const ADAPTER_KIND_STORAGE: &str = molten_actions::ADAPTER_KIND_STORAGE;
+pub(super) type EffectScope = molten_actions::EffectScope;
 
-pub(super) fn effect_handle_value(input: &crate::actions::EffectHandleInput) -> Result<IoValue> {
-    crate::actions::effect_handle_value(input)
+pub(super) fn effect_handle_value(input: &molten_actions::EffectHandleInput) -> Result<IoValue> {
+    molten_actions::effect_handle_value(input)
 }
 
-pub(super) fn handler_binding_value(input: &crate::actions::HandlerBindingInput) -> Result<IoValue> {
-    crate::actions::handler_binding_value(input)
+pub(super) fn handler_binding_value(input: &molten_actions::HandlerBindingInput) -> Result<IoValue> {
+    molten_actions::handler_binding_value(input)
 }
 
 pub(super) fn validate_handle_for_request(
     handler_value: &IoValue,
     handle_value: &IoValue,
-    request: &crate::actions::EffectHandleRequest<'_>,
-) -> Result<crate::actions::EffectHandleValidation> {
-    crate::actions::validate_handle_for_request(handler_value, handle_value, request)
+    request: &molten_actions::EffectHandleRequest<'_>,
+) -> Result<molten_actions::EffectHandleValidation> {
+    molten_actions::validate_handle_for_request(handler_value, handle_value, request)
 }
 
 pub(super) fn canonical_bytes(value: &IoValue) -> Result<Vec<u8>> {
-    crate::codec::canonical_bytes(value)
+    molten_preserves_shell::canonical_bytes(value)
 }
 
 pub(super) fn canonical_hash(value: &IoValue) -> Result<String> {
-    crate::codec::canonical_hash(value)
+    molten_preserves_shell::canonical_hash(value)
 }
 
 pub(super) fn parse_canonical_bytes(bytes: &[u8]) -> Result<IoValue> {
-    crate::codec::parse_canonical_bytes(bytes)
+    molten_preserves_shell::parse_canonical_bytes(bytes)
 }
 
 pub(super) fn record(label: &'static str, fields: Vec<IoValue>) -> IoValue {
-    crate::codec::record(label, fields)
+    molten_preserves_shell::record(label, fields)
 }
 
 pub(super) fn sequence(values: Vec<IoValue>) -> IoValue {
-    crate::codec::sequence(values)
+    molten_preserves_shell::sequence(values)
 }
 
 pub(super) fn string(value: impl AsRef<str>) -> IoValue {
-    crate::codec::string(value)
+    molten_preserves_shell::string(value)
 }
 
 pub(super) fn u64_value(value: u64) -> IoValue {
-    crate::codec::u64_value(value)
+    molten_preserves_shell::u64_value(value)
 }
 
 pub(super) fn value_to_iovalue(value: &Value<IoValue>) -> IoValue {
-    crate::codec::value_to_iovalue(value)
+    molten_preserves_shell::value_to_iovalue(value)
 }
+
+pub const DEFAULT_FIXED_V1_CHUNK_SIZE: u64 = 64 * 1024;
+const _: () = assert!(DEFAULT_FIXED_V1_CHUNK_SIZE > 0);
 
 pub const INLINE_VALUE_LIMIT: usize = 4096;
 
 pub(super) const MAX_TYPED_STORAGE_RECEIPTS: usize = 100_000;
 const _: () = assert!(MAX_TYPED_STORAGE_RECEIPTS > 0);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellChunkPut {
+    pub manifest_ref: String,
+    pub receipt_value: IoValue,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellChunkRead {
+    pub bytes: Vec<u8>,
+}
+
+/// Port seam decoupling large typed-storage cell payloads from the root `blocks` chunk store.
+pub trait CellChunkStore {
+    fn put_bytes(&self, chunk_root: &Path, object_kind: &str, bytes: &[u8], chunk_size: u64) -> Result<CellChunkPut>;
+
+    fn read_object(&self, chunk_root: &Path, manifest_ref: &str) -> Result<CellChunkRead>;
+}
 
 pub(super) const TYPED_STORAGE_REF_FIELD_COUNT: usize = 19;
 pub(super) const TYPED_STORAGE_REF_SCHEMA_IDENTITY_FIELD_INDEX: usize = 12;
@@ -280,6 +301,7 @@ pub(super) struct GetValueInnerInput<'a> {
     pub(super) admission: &'a Admission,
     pub(super) migration_receipt_value: Option<&'a IoValue>,
     pub(super) schema_compatibility_value: Option<&'a IoValue>,
+    pub(super) chunk_store: &'a dyn CellChunkStore,
 }
 
 pub(super) struct EffectEvidenceInput<'a> {

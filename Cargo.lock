@@ -4516,6 +4516,7 @@ dependencies = [
  "molten-capabilities-shell",
  "molten-capability-authority-core",
  "molten-catalog-upgrades-core",
+ "molten-cells",
  "molten-composition-core",
  "molten-compute-capacity",
  "molten-coordination-core",
@@ -4686,6 +4687,21 @@ dependencies = [
  "molten-preserves-core",
  "molten-protocol-session-core",
  "molten-retention-core",
+]
+
+[[package]]
+name = "molten-cells"
+version = "0.1.0"
+dependencies = [
+ "hegeltest",
+ "molten-actions",
+ "molten-descriptor",
+ "molten-node-host",
+ "molten-preserves-core",
+ "molten-preserves-shell",
+ "preserves",
+ "redb 4.1.0",
+ "tempfile",
 ]
 
 [[package]]

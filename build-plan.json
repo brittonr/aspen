@@ -15,6 +15,7 @@
     "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
+    "path+file:///workspace/crates/molten-cells#0.1.0",
     "path+file:///workspace/crates/molten-cli#0.1.0",
     "path+file:///workspace/crates/molten-cli#0.1.0",
     "path+file:///workspace/crates/molten-composition-core#0.1.0",
@@ -87,6 +88,7 @@
     "molten-capabilities-shell": "path+file:///workspace/crates/molten-capabilities-shell#0.1.0",
     "molten-capability-authority-core": "path+file:///workspace/crates/molten-capability-authority-core#0.1.0",
     "molten-catalog-upgrades-core": "path+file:///workspace/crates/molten-catalog-upgrades-core#0.1.0",
+    "molten-cells": "path+file:///workspace/crates/molten-cells#0.1.0",
     "molten-cli": "path+file:///workspace/crates/molten-cli#0.1.0",
     "molten-composition-core": "path+file:///workspace/crates/molten-composition-core#0.1.0",
     "molten-compute-capacity": "path+file:///workspace/crates/molten-compute-capacity#0.1.0",
@@ -148,8 +150,8 @@
     "molten-world-witness": "path+file:///workspace/crates/molten-world-witness#0.1.0",
     "vm-cohort-core": "path+file:///workspace/vendor/vm-cohort/crates/vm-cohort-core#0.1.0"
   },
-  "cargoLockHash": "e080e69f5477a52bfe7381c4d94520cfa596079cd3407c5ff302ad39c2ce7d04",
-  "inputsHash": "699d1185c605c7569c3e964141d591f9c6acc37a4767083f9dc526be53968f49",
+  "cargoLockHash": "789c098f3f678195899ef0a1171615fa20ed504b22cd121a809e093fd69456d9",
+  "inputsHash": "60c2af03840c4b2129eff71fdf9517e95882972eff12478524b5cc9652a24609",
   "crates": {
     "git+https://github.com/OnixResearch/basalt.git?rev=89675cd4f585f837323c049e4a25f7b94c903038#basalt@0.1.0": {
       "crateName": "basalt",
@@ -2372,6 +2374,10 @@
           "externCrateName": "molten_catalog_upgrades_core"
         },
         {
+          "packageId": "path+file:///workspace/crates/molten-cells#0.1.0",
+          "externCrateName": "molten_cells"
+        },
+        {
           "packageId": "path+file:///workspace/crates/molten-composition-core#0.1.0",
           "externCrateName": "molten_composition_core"
         },
@@ -3100,6 +3106,69 @@
       "crateBin": [],
       "links": null,
       "description": "no_std catalog query, upgrade planning, plugin admission, secret policy, and peer bootstrap kernels for Aspen",
+      "license": "AGPL-3.0-or-later"
+    },
+    "path+file:///workspace/crates/molten-cells#0.1.0": {
+      "crateName": "molten-cells",
+      "version": "0.1.0",
+      "edition": "2024",
+      "sha256": null,
+      "source": {
+        "type": "local",
+        "path": "crates/molten-cells"
+      },
+      "features": [],
+      "dependencies": [
+        {
+          "packageId": "path+file:///workspace/crates/molten-actions#0.1.0",
+          "externCrateName": "molten_actions"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-descriptor#0.1.0",
+          "externCrateName": "molten_descriptor"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-node-host#0.1.0",
+          "externCrateName": "molten_node_host"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-core#0.1.0",
+          "externCrateName": "molten_preserves_core"
+        },
+        {
+          "packageId": "path+file:///workspace/crates/molten-preserves-shell#0.1.0",
+          "externCrateName": "molten_preserves_shell"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#preserves@5.0.0-rc.10",
+          "externCrateName": "preserves"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#redb@4.1.0",
+          "externCrateName": "redb"
+        }
+      ],
+      "buildDependencies": [],
+      "devDependencies": [
+        {
+          "packageId": "git+https://github.com/hegeldev/hegel-rust?rev=ed949b8084595cb467e983747f1089e214965ac6#hegeltest@0.14.12",
+          "externCrateName": "hegel"
+        },
+        {
+          "packageId": "registry+https://github.com/rust-lang/crates.io-index#tempfile@3.27.0",
+          "externCrateName": "tempfile"
+        }
+      ],
+      "procMacro": false,
+      "build": null,
+      "libPath": null,
+      "libName": null,
+      "libCrateTypes": [
+        "lib"
+      ],
+      "crateBin": [],
+      "links": null,
+      "description": "Schema-tagged durable Preserves cell storage, Redb index transactions, receipts, compatibility loads, and migrations for Aspen",
       "license": "AGPL-3.0-or-later"
     },
     "path+file:///workspace/crates/molten-cli#0.1.0": {

@@ -15,6 +15,7 @@ pub(super) struct SourceInput<'a> {
     pub(super) namespace: &'a str,
     pub(super) key: &'a str,
     pub(super) recipe: &'a MigrationRecipe,
+    pub(super) chunk_store: &'a dyn CellChunkStore,
 }
 
 pub(super) struct SourceData {
@@ -55,7 +56,7 @@ pub(super) struct StepInput<'a> {
     pub(super) details: Vec<IoValue>,
 }
 
-pub fn put_value(root: &Path, input: &PutInput) -> Result<Put> {
+pub fn put_value_with_chunk_store(root: &Path, input: &PutInput, chunk_store: &dyn CellChunkStore) -> Result<Put> {
     ensure_dirs(root)?;
     validate_namespace_key(&input.namespace, &input.key)?;
     require_ref(&input.producer_ref, "typed storage producer ref")?;
@@ -77,7 +78,7 @@ pub fn put_value(root: &Path, input: &PutInput) -> Result<Put> {
     })?;
     let value_bytes = canonical_bytes(&input.value)?;
     let value_ref = canonical_hash(&input.value)?;
-    let payload = payload_parts(root, &value_bytes)?;
+    let payload = payload_parts(root, &value_bytes, chunk_store)?;
     let storage_key = storage_key_ref(&input.namespace, &input.key)?;
     let revision = next_revision(root, &storage_key)?;
     let typed_ref_value = entry_value(EntryInput {
@@ -188,7 +189,7 @@ pub(super) fn accepted_schema(root: &Path, input: &PutInput, inferred_schema_ref
     ))
 }
 
-pub(super) fn payload_parts(root: &Path, value_bytes: &[u8]) -> Result<PayloadParts> {
+pub(super) fn payload_parts(root: &Path, value_bytes: &[u8], chunk_store: &dyn CellChunkStore) -> Result<PayloadParts> {
     let value_len = u64::try_from(value_bytes.len())
         .map_err(|_| MoltenError::invalid_harness("typed storage value length exceeds u64"))?;
     if value_bytes.len() <= INLINE_VALUE_LIMIT {
@@ -197,12 +198,8 @@ pub(super) fn payload_parts(root: &Path, value_bytes: &[u8]) -> Result<PayloadPa
             details: vec![record("payload", vec![string("inline"), u64_value(value_len)])],
         });
     }
-    let put = crate::blocks::put_bytes(
-        &chunk_root(root),
-        "typed-storage-value",
-        value_bytes,
-        crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
-    )?;
+    let put =
+        chunk_store.put_bytes(&chunk_root(root), "typed-storage-value", value_bytes, DEFAULT_FIXED_V1_CHUNK_SIZE)?;
     Ok(PayloadParts {
         value: record("content-ref", vec![string(&put.manifest_ref), u64_value(value_len)]),
         details: vec![
@@ -231,12 +228,13 @@ pub(super) fn persist_entry(input: PersistInput<'_>) -> Result<()> {
     Ok(())
 }
 
-pub fn get_value(
+pub fn get_value_with_chunk_store(
     root: &Path,
     namespace: &str,
     key: &str,
     expected_schema_ref: Option<&str>,
     admission: &Admission,
+    chunk_store: &dyn CellChunkStore,
 ) -> Result<Get> {
     get_value_inner(GetValueInnerInput {
         root,
@@ -246,10 +244,14 @@ pub fn get_value(
         admission,
         migration_receipt_value: None,
         schema_compatibility_value: None,
+        chunk_store,
     })
 }
 
-pub fn get_value_with_schema_compatibility(input: SchemaCompatibilityGetInput<'_>) -> Result<Get> {
+pub fn get_value_with_schema_compatibility_and_chunk_store(
+    input: SchemaCompatibilityGetInput<'_>,
+    chunk_store: &dyn CellChunkStore,
+) -> Result<Get> {
     get_value_inner(GetValueInnerInput {
         root: input.root,
         namespace: input.namespace,
@@ -258,5 +260,6 @@ pub fn get_value_with_schema_compatibility(input: SchemaCompatibilityGetInput<'_
         admission: input.admission,
         migration_receipt_value: None,
         schema_compatibility_value: Some(input.schema_compatibility_value),
+        chunk_store,
     })
 }

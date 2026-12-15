@@ -1,17 +1,21 @@
 use super::*;
 
-pub(super) fn store_payload(root: &Path, value_bytes: &[u8]) -> Result<(IoValue, Vec<IoValue>)> {
+pub(super) fn store_payload(
+    root: &Path,
+    value_bytes: &[u8],
+    chunk_store: &dyn CellChunkStore,
+) -> Result<(IoValue, Vec<IoValue>)> {
     if value_bytes.len() <= INLINE_VALUE_LIMIT {
         Ok((record("inline", vec![u64_value(value_bytes.len() as u64)]), vec![record("payload", vec![
             string("inline"),
             u64_value(value_bytes.len() as u64),
         ])]))
     } else {
-        let put = crate::blocks::put_bytes(
+        let put = chunk_store.put_bytes(
             &chunk_root(root),
             "typed-storage-value",
             value_bytes,
-            crate::blocks::DEFAULT_FIXED_V1_CHUNK_SIZE,
+            DEFAULT_FIXED_V1_CHUNK_SIZE,
         )?;
         Ok((record("content-ref", vec![string(&put.manifest_ref), u64_value(value_bytes.len() as u64)]), vec![
             record("payload", vec![string("content-ref"), string(&put.manifest_ref)]),
@@ -29,7 +33,11 @@ pub(super) fn apply_migration_transform(recipe: &MigrationRecipe, old_value: &Io
     }
 }
 
-pub(super) fn read_payload_bytes(root: &Path, typed_ref: &EntryRef) -> Result<Vec<u8>> {
+pub(super) fn read_payload_bytes(
+    root: &Path,
+    typed_ref: &EntryRef,
+    chunk_store: &dyn CellChunkStore,
+) -> Result<Vec<u8>> {
     match &typed_ref.payload {
         Payload::Inline { length } => {
             let db = ensure_index_tables(root)?;
@@ -51,7 +59,7 @@ pub(super) fn read_payload_bytes(root: &Path, typed_ref: &EntryRef) -> Result<Ve
             Ok(bytes)
         }
         Payload::ContentRef { manifest_ref, length } => {
-            let read = crate::blocks::read_object(&chunk_root(root), manifest_ref)?;
+            let read = chunk_store.read_object(&chunk_root(root), manifest_ref)?;
             if read.bytes.len() as u64 != *length {
                 return Err(MoltenError::invalid_harness(format!(
                     "chunk-backed typed storage length mismatch: got {}, expected {length}",
@@ -86,7 +94,7 @@ pub(super) fn next_revision(root: &Path, storage_key: &str) -> Result<u64> {
 
 pub(super) fn receipt_value(input: ReceiptValueInput<'_>) -> IoValue {
     record("typed-storage-receipt-v1", vec![
-        string(crate::codec::TYPED_STORAGE_RECEIPT_SCHEMA),
+        string(molten_preserves_shell::TYPED_STORAGE_RECEIPT_SCHEMA),
         record("operation", vec![string(input.operation)]),
         record("decision", vec![string(input.decision)]),
         record("storage-ref", vec![optional_ref_value(input.storage_ref)]),
@@ -284,10 +292,10 @@ pub(super) fn validate_migration_mode(mode: &str) -> Result<()> {
 }
 
 pub(super) fn push_bounded<T>(
-    values: &mut impl crate::bounded::VecSink<T>,
+    values: &mut impl molten_preserves_core::bounded::VecSink<T>,
     value: T,
     maximum: usize,
     label: &str,
 ) -> Result<()> {
-    crate::bounded::push(values, value, maximum, label)
+    Ok(molten_preserves_core::bounded::push(values, value, maximum, label)?)
 }

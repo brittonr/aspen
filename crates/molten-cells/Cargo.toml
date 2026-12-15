@@ -1,0 +1,19 @@
+[package]
+name = "molten-cells"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Schema-tagged durable Preserves cell storage, Redb index transactions, receipts, compatibility loads, and migrations for Aspen"
+
+[dependencies]
+molten-actions = { path = "../molten-actions" }
+molten-descriptor = { path = "../molten-descriptor" }
+molten-node-host = { path = "../molten-node-host" }
+molten-preserves-core = { path = "../molten-preserves-core" }
+molten-preserves-shell = { path = "../molten-preserves-shell" }
+preserves = "5.0.0-rc.10"
+redb = "4.1.0"
+
+[dev-dependencies]
+hegeltest = { git = "https://github.com/hegeldev/hegel-rust", rev = "ed949b8084595cb467e983747f1089e214965ac6", features = ["native"] }
+tempfile = "3"

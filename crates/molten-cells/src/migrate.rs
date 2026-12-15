@@ -1,11 +1,12 @@
 use super::*;
 
-pub fn migrate_value(
+pub fn migrate_value_with_chunk_store(
     root: &Path,
     namespace: &str,
     key: &str,
     migration_recipe_value: &IoValue,
     admission: &Admission,
+    chunk_store: &dyn CellChunkStore,
 ) -> Result<Migrate> {
     ensure_dirs(root)?;
     validate_namespace_key(namespace, key)?;
@@ -19,12 +20,13 @@ pub fn migrate_value(
         namespace,
         key,
         recipe: &recipe,
+        chunk_store,
     })?;
     let new_value = apply_migration_transform(&recipe, &source.value)?;
     validate_no_executable_authority(&new_value, "typed storage migrated value")?;
     let new_value_bytes = canonical_bytes(&new_value)?;
     let new_value_ref = canonical_hash(&new_value)?;
-    let (payload, payload_details) = store_payload(root, &new_value_bytes)?;
+    let (payload, payload_details) = store_payload(root, &new_value_bytes, chunk_store)?;
     let effect = migration_effect(namespace, key, &recipe, admission)?;
     let revision = next_revision(root, &storage_key)?;
     let refs = entry_refs(&source.typed_ref, &recipe);
@@ -143,7 +145,7 @@ pub(super) fn require_match(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Re
 }
 
 pub(super) fn source_value(input: &SourceInput<'_>, typed_ref: &EntryRef) -> Result<IoValue> {
-    let value_bytes = read_payload_bytes(input.root, typed_ref)?;
+    let value_bytes = read_payload_bytes(input.root, typed_ref, input.chunk_store)?;
     let value = parse_canonical_bytes(&value_bytes)?;
     if canonical_hash(&value)? == typed_ref.value_ref {
         return Ok(value);
