@@ -18,7 +18,7 @@ const CORE_RUNTIME_SCAN_SCOPES: &[&str] = &[
 /// delegate to.
 const NODE_CONTROL_SCAN_SCOPES: &[&str] = &[
     "src/node/**/*.rs",
-    "src/cli/ops/node/**/*.rs",
+    "crates/molten-cli/src/cli/ops/node/**/*.rs",
     "crates/molten-service-fsm-core/src/**/*.rs",
 ];
 
@@ -40,7 +40,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
             "crates/molten-resources-core/src/**/*.rs",
         ]),
         surface("plugin-host", PLUGIN_HOST_GLOBS),
-        surface("sealed-repro", &["src/harness/**/*.rs", "src/cli/runtime/repro/**/*.rs"]),
+        surface("sealed-repro", &["src/harness/**/*.rs", "crates/molten-cli/src/cli/runtime/repro/**/*.rs"]),
         surface("iroh-transport", &[
             "src/iroh/**/*.rs",
             "crates/molten-transport-fabric/src/transport/**/*.rs",
@@ -63,7 +63,7 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
         surface("test-workspace-shells", &[
             "src/test/support.rs",
             "src/test/parts/support/p*/body.rs",
-            "src/main/tests/ops/helpers.rs",
+            "crates/molten-cli/src/main/tests/ops/helpers.rs",
             "crates/molten-local-materialization/src/local_store/tests.rs",
             "src/chunk/store/tests/mod.rs",
             "src/retention/tests/verdicts.rs",
@@ -91,11 +91,11 @@ pub(super) fn required_surfaces() -> Vec<AuditSurface> {
             "crates/molten-job-dag-core/src/**/*.rs",
         ]),
         surface("filesystem-materializers", &[
-            "src/cli/runtime/repro/bundle.rs",
-            "src/cli/runtime/repro/bundle/unpack.rs",
+            "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
+            "crates/molten-cli/src/cli/runtime/repro/bundle/unpack.rs",
             "src/retention/parcel/**/*.rs",
             "src/retention/rehearsal.rs",
-            "src/cli/ops/dogfood/{archive,io}.rs",
+            "crates/molten-cli/src/cli/ops/dogfood/{archive,io}.rs",
             "src/operator/parts/dogfood/p008/body.rs",
             "src/operator/parts/dogfood/p021/body.rs",
         ]),

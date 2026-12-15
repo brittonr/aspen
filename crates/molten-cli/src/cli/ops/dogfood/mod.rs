@@ -1,7 +1,5 @@
-#[path = "../../../../../../src/cli/ops/dogfood/archive.rs"]
 mod archive;
 mod command;
-#[path = "../../../../../../src/cli/ops/dogfood/io.rs"]
 mod io;
 mod ops;
 mod signed;

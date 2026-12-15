@@ -193,7 +193,7 @@ fn blocking_materialization_finding_invalidates_structural_receipt() {
     let receipt = build_audit_receipt(scan_input(profile, rule_bundle_hash, vec![finding(
         "materialization-ambient-output",
         "filesystem-materializers",
-        "src/cli/runtime/repro/bundle.rs",
+        "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
     )]));
 
     assert!(!receipt.valid());

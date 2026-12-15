@@ -1412,6 +1412,7 @@
         packages = {
           default = moltenPkg;
           molten = moltenPkg;
+          molten-cli = moltenPkg;
           # Runtime binding (`out`): what nodes and VM guests admit and carry.
           molten-startup-source-binding = startupSourceBinding;
           # Build attestation: kept on the build or approval host, verified by

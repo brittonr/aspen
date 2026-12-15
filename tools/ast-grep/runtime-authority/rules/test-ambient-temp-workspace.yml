@@ -11,7 +11,7 @@ files:
   - src/test/parts/support/p000/body.rs
   - src/test/parts/support/p001/body.rs
   - src/test/parts/support/p002/body.rs
-  - src/main/tests/ops/helpers.rs
+  - crates/molten-cli/src/main/tests/ops/helpers.rs
   - crates/molten-local-materialization/src/local_store/tests.rs
   - src/chunk/store/tests/mod.rs
   - src/retention/tests/verdicts.rs

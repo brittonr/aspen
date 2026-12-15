@@ -9,10 +9,10 @@ r[impl aspen.ast_grep_runtime_authority_audits.profile] The `runtime-authority` 
 | Surface | Example scope |
 | --- | --- |
 | `core-runtime` | `crates/molten-engine-shell/src/**/*.rs`, `src/node/runtime.rs` |
-| `node-control` | `src/node/**/*.rs`, `src/cli/ops/node/**/*.rs` |
+| `node-control` | `src/node/**/*.rs`, `crates/molten-cli/src/cli/ops/node/**/*.rs` |
 | `effect-handlers` | `crates/molten-actions/src/**/*.rs`, `crates/molten-runtime-support/src/supplies/**/*.rs`, `crates/molten-resources-core/src/**/*.rs` |
 | `plugin-host` | `src/extension/**/*.rs`, `crates/molten-catalog-upgrades-core/src/**/*.rs`, `docs/plugin-extension-contracts/**/*.ncl` |
-| `sealed-repro` | `src/harness/**/*.rs`, `src/cli/runtime/repro/**/*.rs` |
+| `sealed-repro` | `src/harness/**/*.rs`, `crates/molten-cli/src/cli/runtime/repro/**/*.rs` |
 | `iroh-transport` | `src/iroh/**/*.rs`, `crates/molten-transport-fabric/src/transport/**/*.rs` |
 | `policy-evidence-gates` | `src/evidence/**/*.rs`, `cairn-policy/**/*.ncl` |
 | `operator-workflow` | `src/operator/**/*.rs`, `docs/production-*.ncl` |

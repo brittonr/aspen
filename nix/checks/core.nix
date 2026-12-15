@@ -400,7 +400,7 @@ in
           src/test/parts/support/p000/body.rs \
           src/test/parts/support/p001/body.rs \
           src/test/parts/support/p002/body.rs \
-          src/main/tests/ops/helpers.rs \
+          crates/molten-cli/src/main/tests/ops/helpers.rs \
           crates/molten-local-materialization/src/local_store/tests.rs \
           src/chunk/store/tests/mod.rs \
           src/retention/tests/verdicts.rs \
@@ -427,13 +427,13 @@ in
       {
         nativeBuildInputs = [
           pkgs.ast-grep
-          pkgs.jq
+          pkgs.nushell
         ];
         src = sourceForConfigChecks;
       }
       ''
         set -euo pipefail
-        bash "$src/tools/ast-grep/runtime-authority/check-linux-ebpf-observation.sh" "$src"
+        nu "$src/tools/ast-grep/runtime-authority/check-linux-ebpf-observation.nu" "$src"
         touch "$out"
       '';
 
@@ -618,12 +618,12 @@ in
           tools/ast-grep/runtime-authority/fixtures/negative/materialization_capability_shell.rs \
           > "$TMPDIR/negative.json"
         ast-grep scan --rule "$rule" --json=compact \
-          src/cli/runtime/repro/bundle.rs \
-          src/cli/runtime/repro/bundle/unpack.rs \
+          crates/molten-cli/src/cli/runtime/repro/bundle.rs \
+          crates/molten-cli/src/cli/runtime/repro/bundle/unpack.rs \
           src/retention/parcel \
           src/retention/rehearsal.rs \
-          src/cli/ops/dogfood/archive.rs \
-          src/cli/ops/dogfood/io.rs \
+          crates/molten-cli/src/cli/ops/dogfood/archive.rs \
+          crates/molten-cli/src/cli/ops/dogfood/io.rs \
           src/operator/parts/dogfood/p008/body.rs \
           src/operator/parts/dogfood/p021/body.rs \
           > "$TMPDIR/converted.json"

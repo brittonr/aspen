@@ -13,7 +13,7 @@ pub(super) const SCANNED_SOURCES: &[ContentSource<'static>] = &[
         bytes: b"fn store() {}\n",
     },
     ContentSource {
-        path: "src/cli/runtime/repro/bundle.rs",
+        path: "crates/molten-cli/src/cli/runtime/repro/bundle.rs",
         bytes: b"fn bundle() {}\n",
     },
     ContentSource {

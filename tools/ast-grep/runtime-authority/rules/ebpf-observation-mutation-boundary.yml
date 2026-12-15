@@ -10,7 +10,7 @@ files:
   - src/fabric_observability/kernel/**/*.rs
   - src/fabric_observability/nodeadmission.rs
   - src/fabric_observability/nodeadmission/**/*.rs
-  - src/cli/ops/node/lifecycle/linuxobservation.rs
+  - crates/molten-cli/src/cli/ops/node/lifecycle/hosting/linuxobservation.rs
   - crates/molten-core/src/fabric_observability/ebpf/**/*.rs
   - examples/ebpf-observe.rs
 ignores:

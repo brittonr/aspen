@@ -7,12 +7,12 @@ metadata:
   surface: filesystem-materializers
   non_claim: structural-materialization-containment-only
 files:
-  - src/cli/runtime/repro/bundle.rs
-  - src/cli/runtime/repro/bundle/unpack.rs
+  - crates/molten-cli/src/cli/runtime/repro/bundle.rs
+  - crates/molten-cli/src/cli/runtime/repro/bundle/unpack.rs
   - src/retention/parcel/**/*.rs
   - src/retention/rehearsal.rs
-  - src/cli/ops/dogfood/archive.rs
-  - src/cli/ops/dogfood/io.rs
+  - crates/molten-cli/src/cli/ops/dogfood/archive.rs
+  - crates/molten-cli/src/cli/ops/dogfood/io.rs
   - src/operator/parts/dogfood/p008/body.rs
   - src/operator/parts/dogfood/p021/body.rs
   - tools/ast-grep/runtime-authority/fixtures/positive/materialization_ambient_output.rs

@@ -1,8 +1,8 @@
 //! Requirement traceability, receipt-backed coverage and proof composition.
 //!
 //! The derivations live in `molten-evidence-proof-core`; spec and JUnit scanning stay in the CLI
-//! (`src/cli/ops/parts/traceability`). This shell keeps the `IOValue` signatures and value-carrying
-//! types its callers use.
+//! (`crates/molten-cli/src/cli/ops/traceability`). This shell keeps the `IOValue` signatures and
+//! value-carrying types its callers use.
 
 pub use molten_evidence_proof_core::conformance::AggregateProofInput;
 pub use molten_evidence_proof_core::conformance::CoverageExemption;
