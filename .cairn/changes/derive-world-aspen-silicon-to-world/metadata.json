@@ -1,0 +1,15 @@
+{
+  "depends_on": [
+    "adopt-self-improving-kiln-lattice-loop",
+    "integrate-molten-onixos-iroh-chaoscontrol"
+  ],
+  "groups": [
+    "derive-world",
+    "wave-9"
+  ],
+  "workflow_profile": {
+    "id": "spec-driven",
+    "source": "change_create",
+    "version": 1
+  }
+}
