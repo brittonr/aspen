@@ -4,5 +4,6 @@
 #![cfg_attr(molten_nightly, feature(register_tool))]
 #![cfg_attr(molten_nightly, register_tool(tigerstyle))]
 
+pub mod derive_world_commit;
 pub mod world_commit;
 pub mod world_merge;

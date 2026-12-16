@@ -7,6 +7,7 @@
 
 mod codec;
 mod effects;
+pub mod floating_migration;
 mod get;
 mod inputs;
 mod lazy;
@@ -19,6 +20,7 @@ mod types;
 
 use self::codec::*;
 use self::effects::*;
+pub use self::floating_migration::*;
 pub use self::get::*;
 use self::inputs::*;
 pub use self::lazy::*;

@@ -12,6 +12,7 @@
     )
 )]
 
+pub mod early_cutoff;
 #[cfg(feature = "marble-object-store")]
 mod marble;
 mod ports;
@@ -22,6 +23,7 @@ mod store;
 mod storeretention;
 mod storesession;
 
+pub use early_cutoff::*;
 #[cfg(feature = "marble-object-store")]
 pub use marble::*;
 pub use ports::*;
