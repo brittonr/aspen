@@ -20,12 +20,14 @@
 
 mod adapters;
 mod boundary;
+pub mod policy_rebase;
 mod ports;
 mod records;
 mod service;
 
 pub use adapters::*;
 pub use boundary::*;
+pub use policy_rebase::*;
 pub use ports::*;
 pub use records::*;
 pub use service::*;
