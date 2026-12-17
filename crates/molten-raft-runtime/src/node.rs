@@ -28,6 +28,7 @@ use molten_raft_core::model::ReplicaMessageEnvelope;
 use molten_raft_core::model::ReplicaProfile;
 use molten_raft_core::model::ReplicaRejoin;
 use molten_raft_core::model::ReplicaRole;
+use molten_raft_core::model::ReplicaSnapshot;
 use molten_raft_core::model::ReplicaState;
 use molten_raft_core::model::ReplicatedEntry;
 use molten_raft_core::model::StaticMembership;
@@ -472,6 +473,7 @@ impl RaftNode {
             state_machine
                 .install_snapshot(snap.last_included_index, snap.last_included_term, &bytes)
                 .map_err(RuntimeError::Apply)?;
+            restore_snapshot_fence(&identity, snap, replica.current_term, &mut term_fence, &mut highest_fencing_token);
             restored_through = snap.last_included_index;
         }
         let mut replay_term_fence = term_fence.clone();
@@ -1154,6 +1156,13 @@ impl RuntimeDriver {
                         Ok(()) => {
                             self.seeded = true;
                             self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            restore_snapshot_fence(
+                                &self.identity,
+                                &snapshot,
+                                self.replica.current_term,
+                                &mut self.term_fence,
+                                &mut self.highest_fencing_token,
+                            );
                             let hard = self.hard_state_snapshot(
                                 self.replica.current_term,
                                 self.replica.voted_for.clone(),
@@ -1536,5 +1545,190 @@ fn build_telemetry(
         leadership_transfers_sent: transfers_sent,
         leadership_transfers_accepted: transfers_accepted,
         last_error,
+    }
+}
+
+/// Populate `term_fence` and advance `highest_fencing_token` monotonically when restoring an
+/// application snapshot whose covered log prefix compacts the leader's term-start no-op entry.
+fn restore_snapshot_fence(
+    identity: &MoltenRaftIdentity,
+    snapshot: &ReplicaSnapshot,
+    current_term: u64,
+    term_fence: &mut Option<TermFence>,
+    highest_fencing_token: &mut u64,
+) {
+    if let Some(existing) = term_fence.as_ref()
+        && existing.term == snapshot.last_included_term
+    {
+        if existing.token > *highest_fencing_token {
+            *highest_fencing_token = existing.token;
+        }
+        return;
+    }
+
+    // Index 1 is always the first elected leader's term-start no-op entry, and term 1 can only
+    // start at index 1 because term 0 never appends log entries.
+    let is_exact_term_start_at_one = snapshot.last_included_index == 1 || snapshot.last_included_term == 1;
+    let term_start_index = if is_exact_term_start_at_one {
+        1
+    } else {
+        snapshot.last_included_index
+    };
+    let Ok(token) = compute_fencing_token(snapshot.last_included_term, term_start_index) else {
+        return;
+    };
+    if token > *highest_fencing_token {
+        *highest_fencing_token = token;
+    }
+    if snapshot.last_included_term == current_term
+        && term_fence.as_ref().is_none_or(|existing| existing.term < snapshot.last_included_term)
+    {
+        let commit_receipt_ref = if is_exact_term_start_at_one {
+            let noop = ReplicatedEntry::leader_noop(1, snapshot.last_included_term);
+            identity.entry_ref(&noop).unwrap_or_else(|_| snapshot.snapshot_ref.clone())
+        } else {
+            snapshot.snapshot_ref.clone()
+        };
+        *term_fence = Some(TermFence {
+            term: snapshot.last_included_term,
+            term_start_index,
+            token,
+            commit_receipt_ref,
+        });
+    }
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use std::collections::BTreeMap;
+
+    use molten_raft_core::identity::ReplicaIdentity as _;
+    use molten_raft_core::model::ReplicaSnapshot;
+    use molten_raft_core::model::ReplicatedEntry;
+
+    use super::TermFence;
+    use super::compute_fencing_token;
+    use super::restore_snapshot_fence;
+    use crate::identity::MoltenRaftIdentity;
+    use crate::identity::labeled_ref;
+
+    fn snapshot_at(index: u64, term: u64) -> ReplicaSnapshot {
+        ReplicaSnapshot {
+            snapshot_ref: labeled_ref("snapshot", &format!("{term}:{index}")),
+            group_binding_ref: labeled_ref("group", "test"),
+            membership_ref: labeled_ref("membership", "test"),
+            config_epoch: 1,
+            fencing_epoch: 1,
+            last_included_index: index,
+            last_included_term: term,
+            application_state_ref: labeled_ref("app", &format!("{term}:{index}")),
+            completed_requests: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn restore_snapshot_fence_populates_exact_noop_fence_for_genesis_snapshot() -> Result<(), String> {
+        let identity = MoltenRaftIdentity;
+        let snap = snapshot_at(1, 3);
+        let mut term_fence = None;
+        let mut highest = 0;
+
+        restore_snapshot_fence(&identity, &snap, 3, &mut term_fence, &mut highest);
+
+        let expected_token = compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+        let expected_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(1, 3)).map_err(|err| format!("{err:?}"))?;
+        assert_eq!(highest, expected_token);
+        assert_eq!(
+            term_fence,
+            Some(TermFence {
+                term: 3,
+                term_start_index: 1,
+                token: expected_token,
+                commit_receipt_ref: expected_ref,
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn restore_snapshot_fence_resolves_term_one_snapshot_past_index_one() -> Result<(), String> {
+        let identity = MoltenRaftIdentity;
+        let snap = snapshot_at(7, 1);
+        let mut term_fence = None;
+        let mut highest = 0;
+
+        restore_snapshot_fence(&identity, &snap, 1, &mut term_fence, &mut highest);
+
+        let expected_token = compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+        let expected_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(1, 1)).map_err(|err| format!("{err:?}"))?;
+        assert_eq!(highest, expected_token);
+        assert_eq!(
+            term_fence,
+            Some(TermFence {
+                term: 1,
+                term_start_index: 1,
+                token: expected_token,
+                commit_receipt_ref: expected_ref,
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn restore_snapshot_fence_preserves_existing_same_term_fence_without_inflating_highest() -> Result<(), String> {
+        let identity = MoltenRaftIdentity;
+        let existing_token = compute_fencing_token(2, 6).map_err(|err| err.to_string())?;
+        let existing_ref = identity.entry_ref(&ReplicatedEntry::leader_noop(6, 2)).map_err(|err| format!("{err:?}"))?;
+        let existing = TermFence {
+            term: 2,
+            term_start_index: 6,
+            token: existing_token,
+            commit_receipt_ref: existing_ref,
+        };
+        let mut term_fence = Some(existing.clone());
+        let mut highest = existing_token;
+
+        restore_snapshot_fence(&identity, &snapshot_at(12, 2), 2, &mut term_fence, &mut highest);
+
+        assert_eq!(term_fence, Some(existing));
+        assert_eq!(highest, existing_token);
+        Ok(())
+    }
+
+    #[test]
+    fn restore_snapshot_fence_older_term_raises_highest_without_setting_stale_current_fence() -> Result<(), String> {
+        let identity = MoltenRaftIdentity;
+        let mut term_fence = None;
+        let mut highest = 0;
+
+        restore_snapshot_fence(&identity, &snapshot_at(5, 1), 2, &mut term_fence, &mut highest);
+
+        let expected_token = compute_fencing_token(1, 1).map_err(|err| err.to_string())?;
+        assert_eq!(highest, expected_token);
+        assert!(term_fence.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn restore_snapshot_fence_is_monotonic_for_non_genesis_higher_term_snapshot() -> Result<(), String> {
+        let identity = MoltenRaftIdentity;
+        let snap = snapshot_at(10, 2);
+        let mut term_fence = None;
+        let mut highest = compute_fencing_token(3, 1).map_err(|err| err.to_string())?;
+
+        restore_snapshot_fence(&identity, &snap, 2, &mut term_fence, &mut highest);
+
+        let snap_token = compute_fencing_token(2, 10).map_err(|err| err.to_string())?;
+        assert_eq!(highest, compute_fencing_token(3, 1).map_err(|err| err.to_string())?);
+        assert_eq!(
+            term_fence,
+            Some(TermFence {
+                term: 2,
+                term_start_index: 10,
+                token: snap_token,
+                commit_receipt_ref: snap.snapshot_ref,
+            })
+        );
+        Ok(())
     }
 }

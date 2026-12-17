@@ -16,8 +16,10 @@ use crate::ClusterKey;
 use crate::RaftNode;
 use crate::RaftNodeConfig;
 use crate::RaftStateMachine;
+use crate::RedbRaftStore;
 use crate::RuntimeError;
 use crate::labeled_ref;
+use crate::node::compute_fencing_token;
 use crate::wire::RuntimeFrame;
 use crate::wire::decode_frame;
 use crate::wire::encode_frame;
@@ -421,5 +423,159 @@ async fn genesis_bootstrap_seeding_blocks_unseeded_quorum_and_seeds_followers() 
     node_a.shutdown().await;
     node_b.shutdown().await;
     node_c.shutdown().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn genesis_snapshot_restore_populates_and_persists_fencing_token_on_follower() -> Result<(), String> {
+    let key = ClusterKey::from_secret(&[0xA4_u8; 32]).map_err(|e| e.to_string())?;
+    let dirs = [
+        TempDir::new().map_err(|e| e.to_string())?,
+        TempDir::new().map_err(|e| e.to_string())?,
+        TempDir::new().map_err(|e| e.to_string())?,
+    ];
+    let addrs = [free_udp_addr()?, free_udp_addr()?, free_udp_addr()?];
+    let names = ["seed-a", "follower-b", "follower-c"];
+
+    let mut peers = BTreeMap::new();
+    for (name, addr) in names.iter().zip(addrs.iter()) {
+        peers.insert((*name).to_owned(), *addr);
+    }
+
+    let sm_a = Arc::new(KvStateMachine::default());
+    sm_a.entries.lock().map_err(|_| "lock poisoned")?.insert("pre".to_owned(), "seeded".to_owned());
+    let sm_b = Arc::new(KvStateMachine::default());
+    let sm_c = Arc::new(KvStateMachine::default());
+
+    let mk_cfg = |idx: usize, is_seed: bool| -> Result<RaftNodeConfig, String> {
+        Ok(RaftNodeConfig {
+            group_name: "test-genesis-snapshot-fence".to_owned(),
+            command_schema: "test.kv.v1".to_owned(),
+            node_id: names.get(idx).copied().ok_or("name")?.to_owned(),
+            listen_addr: *addrs.get(idx).ok_or("addr")?,
+            peers: peers.clone(),
+            key: key.clone(),
+            state_dir: Some(dirs.get(idx).ok_or("dir")?.path().to_path_buf()),
+            tick: Duration::from_millis(25),
+            commit_timeout: Duration::from_secs(5),
+            snapshot_threshold: 64,
+            preferred_leader: None,
+            bootstrap_mode: BootstrapMode::GenesisSeed { is_seed },
+            rebuild_on_empty: false,
+        })
+    };
+
+    // Start only seed-a and follower-b so seed-a commits index 1 and compacts it into the
+    // genesis snapshot (last_included_index == 1) before follower-c ever joins.
+    let node_a = RaftNode::start(mk_cfg(0, true)?, Arc::clone(&sm_a) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+    let node_b = RaftNode::start(mk_cfg(1, false)?, Arc::clone(&sm_b) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut leader_ready = false;
+    for _ in 0..160 {
+        let ta = node_a.telemetry();
+        if ta.leader_ready && sm_b.get("pre").as_deref() == Some("seeded") {
+            leader_ready = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    assert!(leader_ready, "seed-a did not become ready leader with genesis snapshot");
+
+    let ta = node_a.telemetry();
+    assert_eq!(ta.commit_index, 1);
+    assert_eq!(ta.last_log_index, 1);
+    let expected_token = compute_fencing_token(ta.term, 1).map_err(|e| e.to_string())?;
+    assert_eq!(ta.fencing_token, Some(expected_token));
+    assert_eq!(ta.term_start_index, Some(1));
+    assert!(ta.term_start_entry_ref.is_some());
+
+    // Now start follower-c. Because seed-a already compacted index 1, follower-c must catch up
+    // through InstallSnapshot / RestoreApplicationSnapshot at last_included_index == 1.
+    let cfg_c = mk_cfg(2, false)?;
+    let node_c = RaftNode::start(cfg_c.clone(), Arc::clone(&sm_c) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut follower_c_restored = false;
+    for _ in 0..160 {
+        let tc = node_c.telemetry();
+        if tc.seeded && tc.snapshots_installed >= 1 && sm_c.get("pre").as_deref() == Some("seeded") {
+            follower_c_restored = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+    assert!(follower_c_restored, "follower-c did not restore genesis snapshot");
+
+    let tc = node_c.telemetry();
+    assert_eq!(tc.term, ta.term);
+    assert_eq!(tc.commit_index, 1);
+    assert_eq!(tc.leader_id.as_deref(), Some("seed-a"));
+    assert_eq!(tc.fencing_token, Some(expected_token));
+    assert_eq!(tc.term_start_index, Some(1));
+    assert_eq!(tc.term_start_entry_ref, ta.term_start_entry_ref);
+    assert_eq!(tc.highest_fencing_token, expected_token);
+
+    // Stop all nodes so restart assertions prove durability without peer traffic.
+    node_c.shutdown().await;
+    node_b.shutdown().await;
+    node_a.shutdown().await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // Verify the snapshot-derived fence was durably persisted in Redb hard state.
+    let dir_c_path = dirs.get(2).ok_or("dir c")?.path();
+    let loaded = {
+        let store_c = RedbRaftStore::open(dir_c_path).map_err(|e| e.to_string())?;
+        store_c.load_metadata().map_err(|e| e.to_string())?
+    };
+    let persisted_snap = loaded.snapshot.ok_or("missing persisted snapshot on follower-c")?;
+    assert_eq!(persisted_snap.last_included_index, 1);
+    assert_eq!(persisted_snap.last_included_term, ta.term);
+    let mut persisted_hard = loaded.hard_state.ok_or("missing persisted hard state on follower-c")?;
+    assert_eq!(persisted_hard.highest_fencing_token, expected_token);
+    assert_eq!(persisted_hard.term_start_index, Some(1));
+    assert_eq!(persisted_hard.term_start_entry_ref, ta.term_start_entry_ref);
+    assert_eq!(persisted_hard.term_fencing_token, Some(expected_token));
+
+    // Restart follower-c offline and verify immediate fence recovery from Redb.
+    let sm_c_restarted = Arc::new(KvStateMachine::default());
+    let node_c_restarted = RaftNode::start(cfg_c.clone(), Arc::clone(&sm_c_restarted) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tc_restarted = node_c_restarted.telemetry();
+    assert_eq!(sm_c_restarted.get("pre").as_deref(), Some("seeded"));
+    assert_eq!(tc_restarted.fencing_token, Some(expected_token));
+    assert_eq!(tc_restarted.term_start_index, Some(1));
+    assert_eq!(tc_restarted.term_start_entry_ref, ta.term_start_entry_ref);
+    assert_eq!(tc_restarted.highest_fencing_token, expected_token);
+    node_c_restarted.shutdown().await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // Simulate a crash between PersistSnapshot and RestoreApplicationSnapshot (or upgrade from
+    // pre-fix Redb) where snapshot exists at index 1 but hard_state lacks fence metadata.
+    persisted_hard.highest_fencing_token = 0;
+    persisted_hard.term_start_index = None;
+    persisted_hard.term_start_entry_ref = None;
+    persisted_hard.term_fencing_token = None;
+    {
+        let store_c = RedbRaftStore::open(dir_c_path).map_err(|e| e.to_string())?;
+        store_c.save_hard_state(&persisted_hard).map_err(|e| e.to_string())?;
+    }
+
+    let sm_c_recovered = Arc::new(KvStateMachine::default());
+    let node_c_recovered = RaftNode::start(cfg_c, Arc::clone(&sm_c_recovered) as Arc<dyn RaftStateMachine>)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tc_recovered = node_c_recovered.telemetry();
+    assert_eq!(sm_c_recovered.get("pre").as_deref(), Some("seeded"));
+    assert_eq!(tc_recovered.fencing_token, Some(expected_token));
+    assert_eq!(tc_recovered.term_start_index, Some(1));
+    assert_eq!(tc_recovered.term_start_entry_ref, ta.term_start_entry_ref);
+    assert_eq!(tc_recovered.highest_fencing_token, expected_token);
+    node_c_recovered.shutdown().await;
     Ok(())
 }
