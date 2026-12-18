@@ -45,6 +45,8 @@ pub fn verify_source_attestation(input: &AttestationInput) -> crate::failures::R
     let store = super::process::Verifier {
         nix: &input.nix,
         public_key: &input.public_key,
+        store_mode: super::StoreMode::Auto,
+        daemon_socket: std::path::Path::new(super::process::DEFAULT_DAEMON_SOCKET),
     };
     verify_with(&store, &input.runtime, &input.attestation, input.rebuild)
 }

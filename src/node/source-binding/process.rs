@@ -1,5 +1,7 @@
 //! Explicit Nix verifier capability. No ambient executable lookup or inherited environment.
 
+/// Default Nix daemon Unix socket path checked in [`super::StoreMode::Auto`].
+pub(super) const DEFAULT_DAEMON_SOCKET: &str = "/nix/var/nix/daemon-socket/socket";
 /// Batch size for one `nix hash path` invocation; output lines are checked in argument order.
 pub(super) const HASH_BATCH: usize = 512;
 const HASH_LINE_BYTES: usize = 128;
@@ -9,10 +11,45 @@ const VERIFY_TIMEOUT_MS: u64 = 600_000;
 const REBUILD_TIMEOUT_MS: u64 = 14_400_000;
 const REBUILD_STDOUT_BYTES: usize = 65_536;
 
-/// The live store: the selected verifier binary and the independently selected full public key.
+/// Access class required by a Nix verifier invocation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum StoreAccess {
+    /// Read-only verification (`path-info`, `store verify`, `hash path`).
+    ReadOnly,
+    /// Writable build/rebuild (`build --rebuild`), which requires the Nix daemon store.
+    Writable,
+}
+
+/// Concrete Nix store backend selected for one verifier invocation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ResolvedStoreBackend {
+    Daemon,
+    ReadOnlyLocal,
+}
+
+impl ResolvedStoreBackend {
+    const fn experimental_features(self) -> &'static str {
+        match self {
+            Self::Daemon => "nix-command blake3-hashes",
+            Self::ReadOnlyLocal => "nix-command blake3-hashes read-only-local-store",
+        }
+    }
+
+    const fn store_uri(self) -> &'static str {
+        match self {
+            Self::Daemon => "daemon",
+            Self::ReadOnlyLocal => "local?read-only=true",
+        }
+    }
+}
+
+/// The live store: the selected verifier binary, independently selected full public key, and store
+/// backend policy.
 pub(super) struct Verifier<'a> {
     pub(super) nix: &'a std::path::Path,
     pub(super) public_key: &'a str,
+    pub(super) store_mode: super::StoreMode,
+    pub(super) daemon_socket: &'a std::path::Path,
 }
 
 impl super::store::Store for Verifier<'_> {
@@ -33,7 +70,14 @@ impl super::store::Store for Verifier<'_> {
 
     fn nar_refs(&self, paths: &[std::path::PathBuf]) -> crate::failures::Result<Vec<String>> {
         let arguments = ["hash", "path", "--type", "blake3", "--format", "base16"];
-        let bytes = run_paths(self, &arguments, paths, paths.len() * HASH_LINE_BYTES, VERIFY_TIMEOUT_MS)?;
+        let bytes = run_paths(
+            self,
+            StoreAccess::ReadOnly,
+            &arguments,
+            paths,
+            paths.len() * HASH_LINE_BYTES,
+            VERIFY_TIMEOUT_MS,
+        )?;
         let text = std::str::from_utf8(&bytes)
             .map_err(|error| super::invalid(format!("NAR measurement is not UTF-8: {error}")))?;
         Ok(text
@@ -47,16 +91,43 @@ impl super::store::Store for Verifier<'_> {
     fn rebuild(&self, derivation: &str) -> crate::failures::Result<()> {
         let installable = std::path::PathBuf::from(format!("{derivation}^*"));
         let arguments = ["build", "--rebuild", "--no-link"];
-        run_paths(self, &arguments, &[installable], REBUILD_STDOUT_BYTES, REBUILD_TIMEOUT_MS).map(drop)
+        run_paths(self, StoreAccess::Writable, &arguments, &[installable], REBUILD_STDOUT_BYTES, REBUILD_TIMEOUT_MS)
+            .map(drop)
     }
 }
 
 impl Verifier<'_> {
+    pub(super) fn resolve_store_backend(&self, access: StoreAccess) -> crate::failures::Result<ResolvedStoreBackend> {
+        match (self.store_mode, access) {
+            (super::StoreMode::Daemon, StoreAccess::ReadOnly | StoreAccess::Writable) => {
+                Ok(ResolvedStoreBackend::Daemon)
+            }
+            (super::StoreMode::ReadOnlyLocal, StoreAccess::ReadOnly) => Ok(ResolvedStoreBackend::ReadOnlyLocal),
+            (super::StoreMode::ReadOnlyLocal, StoreAccess::Writable) => {
+                Err(super::invalid("source rebuild requires nix daemon store"))
+            }
+            (super::StoreMode::Auto, StoreAccess::ReadOnly) => {
+                if std::fs::metadata(self.daemon_socket).is_ok() {
+                    Ok(ResolvedStoreBackend::Daemon)
+                } else {
+                    Ok(ResolvedStoreBackend::ReadOnlyLocal)
+                }
+            }
+            (super::StoreMode::Auto, StoreAccess::Writable) => {
+                if std::fs::metadata(self.daemon_socket).is_ok() {
+                    Ok(ResolvedStoreBackend::Daemon)
+                } else {
+                    Err(super::invalid("source rebuild requires nix daemon store"))
+                }
+            }
+        }
+    }
+
     pub(super) fn run(&self, arguments: &[&str], output: &std::path::Path) -> crate::failures::Result<Vec<u8>> {
         let stdout = molten_core::startup_binding::closure::MAX_PATHS
             * molten_core::startup_binding::closure::MAX_PATH_JSON_BYTES
             + PATH_INFO_SLACK_BYTES;
-        run_paths(self, arguments, &[output.to_path_buf()], stdout, VERIFY_TIMEOUT_MS)
+        run_paths(self, StoreAccess::ReadOnly, arguments, &[output.to_path_buf()], stdout, VERIFY_TIMEOUT_MS)
     }
 }
 
@@ -91,22 +162,25 @@ pub(super) fn authenticated_closure(
     Ok(info.keys().cloned().collect())
 }
 
-/// One verifier process per call. The daemon store keeps signature and NAR checks client-side
-/// against the overridden trusted keys while remaining usable by unprivileged node users.
+/// One verifier process per call. Both the daemon store and the read-only local store keep
+/// signature and NAR checks client-side against the overridden trusted keys while remaining usable
+/// by unprivileged node users. Writable operations fail closed without a daemon store.
 fn run_paths(
     verifier: &Verifier<'_>,
+    access: StoreAccess,
     arguments: &[&str],
     paths: &[std::path::PathBuf],
     stdout_max_bytes: usize,
     timeout_ms: u64,
 ) -> crate::failures::Result<Vec<u8>> {
+    let backend = verifier.resolve_store_backend(access)?;
     let policy = bounded_exec::OutcomePolicy::new(vec![0], true, true)
         .map_err(|error| super::invalid(format!("source verifier policy: {error:?}")))?;
     let mut args: Vec<std::ffi::OsString> = vec![
         "--extra-experimental-features".into(),
-        "nix-command blake3-hashes".into(),
+        backend.experimental_features().into(),
         "--store".into(),
-        "daemon".into(),
+        backend.store_uri().into(),
         "--offline".into(),
         "--option".into(),
         "trusted-public-keys".into(),

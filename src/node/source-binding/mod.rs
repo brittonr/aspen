@@ -29,6 +29,19 @@ pub use attestation::AttestationInput;
 pub use attestation::AttestationVerification;
 pub use attestation::verify_source_attestation;
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum StoreMode {
+    /// Use `--store daemon` when the Nix daemon socket exists; otherwise fall back to
+    /// `--store local?read-only=true` with `read-only-local-store` for read-only verification.
+    #[default]
+    Auto,
+    /// Strictly require the Nix daemon (`--store daemon`).
+    Daemon,
+    /// Strictly use the daemon-free read-only local store (`--store local?read-only=true`).
+    ReadOnlyLocal,
+}
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Trust {
@@ -37,6 +50,8 @@ struct Trust {
     output: std::path::PathBuf,
     public_key: String,
     selection: molten_core::startup_binding::Selection,
+    #[serde(default)]
+    store_mode: StoreMode,
 }
 
 impl Trust {
@@ -44,6 +59,8 @@ impl Trust {
         process::Verifier {
             nix: &self.nix,
             public_key: &self.public_key,
+            store_mode: self.store_mode,
+            daemon_socket: std::path::Path::new(process::DEFAULT_DAEMON_SOCKET),
         }
     }
 }
