@@ -114,8 +114,18 @@ async fn dispatch_http_request(
     let reply = match (method, path.as_str()) {
         (hyper::Method::POST, "/v1/secrets/put") => service.handle_put(&collected, actor.as_deref(), false, now_ms),
         (hyper::Method::POST, "/v1/secrets/rotate") => service.handle_put(&collected, actor.as_deref(), true, now_ms),
+        (hyper::Method::POST, "/v1/secrets/rotate-due") => {
+            service.handle_rotate_due(&collected, actor.as_deref(), now_ms)
+        }
         (hyper::Method::POST, "/v1/secrets/fetch") => {
             service.handle_fetch_with_uki(&collected, verified_machine.as_deref(), measured_uki.as_deref(), now_ms)
+        }
+        (hyper::Method::POST, "/v1/secrets/lease-issue") => {
+            service.handle_lease_issue(&collected, actor.as_deref(), now_ms)
+        }
+        (hyper::Method::POST, "/v1/secrets/lease-validate") => service.handle_lease_validate(&collected, now_ms),
+        (hyper::Method::POST, "/v1/secrets/lease-revoke") => {
+            service.handle_lease_revoke(&collected, actor.as_deref(), now_ms)
         }
         (hyper::Method::GET, "/v1/secrets/list" | "/v1/secrets") => service.handle_list(),
         (hyper::Method::POST, "/v1/secrets/revoke-machine") => {
@@ -125,18 +135,34 @@ async fn dispatch_http_request(
             service.handle_restore_machine(&collected, actor.as_deref(), now_ms)
         }
         (hyper::Method::GET, "/v1/secrets/audit") => service.handle_audit(query.as_deref()),
+        (hyper::Method::GET, "/v1/secrets/receipts") => service.handle_reveal_receipts(query.as_deref()),
         (hyper::Method::GET, "/v1/secrets/health") => service.handle_health(),
+        (hyper::Method::POST, "/v1/vault/sync") => service.handle_sync(&collected),
+        (hyper::Method::POST, "/v1/vault/replicate") => service.handle_replicate_entry(&collected),
+        (hyper::Method::GET, "/v1/vault/status") => service.handle_vault_status(),
+        (hyper::Method::POST, "/v1/vault/unseal-share") => {
+            service.handle_unseal_share(&collected, verified_machine.as_deref(), measured_uki.as_deref(), now_ms)
+        }
         (
             _,
             "/v1/secrets"
             | "/v1/secrets/put"
             | "/v1/secrets/rotate"
+            | "/v1/secrets/rotate-due"
             | "/v1/secrets/fetch"
+            | "/v1/secrets/lease-issue"
+            | "/v1/secrets/lease-validate"
+            | "/v1/secrets/lease-revoke"
             | "/v1/secrets/list"
             | "/v1/secrets/revoke-machine"
             | "/v1/secrets/restore-machine"
             | "/v1/secrets/audit"
-            | "/v1/secrets/health",
+            | "/v1/secrets/receipts"
+            | "/v1/secrets/health"
+            | "/v1/vault/sync"
+            | "/v1/vault/replicate"
+            | "/v1/vault/status"
+            | "/v1/vault/unseal-share",
         ) => crate::VaultResponse::error(405, "vault_method_not_allowed", "method not allowed on this route"),
         _ => crate::VaultResponse::error(404, "vault_not_found", "unknown vault endpoint"),
     };

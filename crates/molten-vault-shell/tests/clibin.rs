@@ -18,6 +18,8 @@ fn aspen_vault_root_help_lists_subcommands() -> core::result::Result<(), String>
     assert!(stdout.contains("aspen-vault"), "expected binary name in help: {stdout}");
     assert!(stdout.contains("serve"), "expected serve subcommand in help: {stdout}");
     assert!(stdout.contains("split-kek"), "expected split-kek subcommand in help: {stdout}");
+    assert!(stdout.contains("lease-issue"), "expected lease-issue subcommand in help: {stdout}");
+    assert!(stdout.contains("rotate-due"), "expected rotate-due subcommand in help: {stdout}");
     Ok(())
 }
 
@@ -41,6 +43,8 @@ fn aspen_vault_split_kek_and_serve_help_expose_threshold_and_uki_flags() -> core
     assert!(serve_stdout.contains("--listen"), "missing --listen in serve help");
     assert!(serve_stdout.contains("--kek-file"), "missing --kek-file in serve help");
     assert!(serve_stdout.contains("--kek-shares"), "missing --kek-shares in serve help");
+    assert!(serve_stdout.contains("--kek-peer-quorum"), "missing --kek-peer-quorum in serve help");
+    assert!(serve_stdout.contains("--local-kek-share"), "missing --local-kek-share in serve help");
     assert!(serve_stdout.contains("--state-dir"), "missing --state-dir in serve help");
     assert!(serve_stdout.contains("--uki-policy"), "missing --uki-policy in serve help");
     Ok(())

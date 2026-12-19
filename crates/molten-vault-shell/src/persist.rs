@@ -9,11 +9,14 @@ use std::io::Write;
 pub const VAULT_CATALOG_SCHEMA: &str = "aspen.vault-catalog.v1";
 /// Default filename for the encrypted catalog inside `--state-dir`.
 pub const VAULT_CATALOG_FILENAME: &str = "vault-catalog.json";
+/// Default filename for the replicated encrypted catalog state & log inside `--state-dir`.
+pub const VAULT_REPLICATION_FILENAME: &str = "vault-replication.json";
 /// Maximum serialized byte size of `vault-catalog.json` / replicated snapshot (16 MiB).
 pub const MAX_VAULT_CATALOG_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_KEK_FILE_BYTES: u64 = 128;
 const MAX_KEK_SHARE_FILE_BYTES: u64 = 4_096;
 const MAX_UKI_POLICY_BYTES: u64 = 1_048_576;
+const MAX_REPLICATION_POLICY_BYTES: u64 = 1_048_576;
 
 /// Non-secret summary emitted after splitting a Cluster KEK into Shamir share files.
 #[derive(Clone)]
@@ -72,6 +75,20 @@ pub fn generate_envelope_entropy()
     getrandom::fill(&mut dek_nonce)
         .map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random DEK wrap nonce"))?;
     Ok(molten_vault_core::EnvelopeEntropy { dek, nonce, dek_nonce })
+}
+
+/// Generate 32 fresh OS CSPRNG bytes encoded as a 64-character lowercase hex secret payload inside
+/// a zeroizing container (used by deterministic monotonic `rotate-due`).
+///
+/// # Errors
+/// Returns [`molten_vault_core::SecretError::Crypto`] if OS randomness fails.
+pub fn generate_rotated_secret_plaintext()
+-> core::result::Result<molten_vault_core::SecretPlaintext, molten_vault_core::SecretError> {
+    let mut raw = zeroize::Zeroizing::new([0_u8; 32]);
+    getrandom::fill(&mut *raw)
+        .map_err(|_| molten_vault_core::SecretError::crypto("failed to generate random secret rotation payload"))?;
+    let hex_str = hex::encode(*raw);
+    Ok(molten_vault_core::SecretPlaintext::new(hex_str.into_bytes()))
 }
 
 /// Read up to `max_bytes` from a regular file on disk, refusing symlinks.
@@ -328,6 +345,135 @@ pub(crate) fn persist_catalog_atomic(
     if let Err(err) = std::fs::rename(&temp_path, path) {
         drop(std::fs::remove_file(&temp_path));
         return Err(format!("cannot publish vault catalog {}: {err}", path.display()));
+    }
+    Ok(())
+}
+
+/// Peer descriptor loaded from `/etc/aspen-vault/replication-policy.json`.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+pub struct VaultReplicationPolicyPeer {
+    pub host: String,
+    #[serde(default)]
+    pub lan_ipv4: Option<String>,
+    #[serde(default)]
+    pub endpoint_id: Option<String>,
+    #[serde(default)]
+    pub vault_port: Option<u16>,
+    #[serde(default)]
+    pub http_url: Option<String>,
+}
+
+/// Replication policy file (`aspen.vault-replication-policy.v1`) emitted by OnixOS
+/// `aspen-vault.ncl`.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+pub struct VaultReplicationPolicyFile {
+    #[serde(default)]
+    pub schema: Option<String>,
+    #[serde(default)]
+    pub node_id: Option<String>,
+    #[serde(default)]
+    pub kek_peer_quorum: Option<u8>,
+    #[serde(default)]
+    pub peers: Vec<VaultReplicationPolicyPeer>,
+    #[serde(default)]
+    pub replication_peers: Vec<VaultReplicationPolicyPeer>,
+}
+
+/// Load a vault replication policy JSON file from disk (refusing symlinks).
+///
+/// # Errors
+/// Returns a diagnostic if reading or parsing the JSON file fails.
+pub fn load_replication_policy_file(
+    path: &std::path::Path,
+) -> core::result::Result<VaultReplicationPolicyFile, String> {
+    let raw = read_bounded_regular_file(path, MAX_REPLICATION_POLICY_BYTES)
+        .map_err(|err| format!("cannot read vault replication policy file: {err}"))?;
+    let policy: VaultReplicationPolicyFile = serde_json::from_slice(&raw)
+        .map_err(|err| format!("vault replication policy {} is invalid JSON: {err}", path.display()))?;
+    if let Some(ref node) = policy.node_id {
+        molten_vault_core::validate_slug("replication_policy.node_id", node)
+            .map_err(|err| format!("invalid replication policy node_id `{node}`: {err}"))?;
+    }
+    Ok(policy)
+}
+
+pub(crate) fn load_replication_state_if_present(
+    state_dir: &std::path::Path,
+    node_id: &str,
+) -> core::result::Result<molten_vault_core::VaultReplicationState, String> {
+    let repl_path = state_dir.join(VAULT_REPLICATION_FILENAME);
+    match std::fs::symlink_metadata(&repl_path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                return Err(format!("vault replication file {} must not be a symlink", repl_path.display()));
+            }
+            let bytes = read_bounded_regular_file(&repl_path, MAX_VAULT_CATALOG_BYTES)?;
+            let state: molten_vault_core::VaultReplicationState = serde_json::from_slice(&bytes)
+                .map_err(|err| format!("vault replication state {} is malformed: {err}", repl_path.display()))?;
+            state
+                .validate()
+                .map_err(|err| format!("vault replication state {} failed validation: {err}", repl_path.display()))?;
+            return Ok(state);
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => {
+            return Err(format!("cannot inspect vault replication state {}: {err}", repl_path.display()));
+        }
+    }
+
+    let catalog_path = state_dir.join(VAULT_CATALOG_FILENAME);
+    let catalog = load_catalog_if_present(&catalog_path)?;
+    molten_vault_core::VaultReplicationState::from_existing_catalog(node_id, catalog)
+        .map_err(|err| format!("cannot initialize vault replication state: {err}"))
+}
+
+pub(crate) fn persist_replication_atomic(
+    repl_path: &std::path::Path,
+    catalog_path: &std::path::Path,
+    state: &molten_vault_core::VaultReplicationState,
+    seq: u64,
+) -> core::result::Result<(), String> {
+    persist_catalog_atomic(catalog_path, &state.catalog, seq)?;
+    let encoded =
+        serde_json::to_vec(state).map_err(|err| format!("failed to serialize vault replication state: {err}"))?;
+    if (encoded.len() as u64) > MAX_VAULT_CATALOG_BYTES {
+        return Err(format!("vault replication state exceeds {MAX_VAULT_CATALOG_BYTES}-byte bound"));
+    }
+    let parent = match repl_path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => std::path::Path::new("."),
+    };
+    std::fs::create_dir_all(parent)
+        .map_err(|err| format!("cannot create vault replication parent {}: {err}", parent.display()))?;
+    let leaf = repl_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| format!("vault replication path {} has invalid file name", repl_path.display()))?;
+    let temp_path = parent.join(format!(".{leaf}.tmp.{}.{seq}", std::process::id()));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp_path)
+        .map_err(|err| format!("cannot create staged vault replication file {}: {err}", temp_path.display()))?;
+    if let Err(err) = file.write_all(&encoded).and_then(|()| file.sync_all()) {
+        drop(file);
+        drop(std::fs::remove_file(&temp_path));
+        return Err(format!("cannot write staged vault replication file {}: {err}", temp_path.display()));
+    }
+    drop(file);
+    if let Err(err) = std::fs::rename(&temp_path, repl_path) {
+        drop(std::fs::remove_file(&temp_path));
+        return Err(format!("cannot publish vault replication file {}: {err}", repl_path.display()));
     }
     Ok(())
 }

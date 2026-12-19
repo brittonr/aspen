@@ -32,28 +32,7 @@ pub fn run_command(command: super::spec::VaultSubcommand) -> core::result::Resul
 
 async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Result<(), String> {
     match command {
-        super::spec::VaultSubcommand::Serve {
-            listen,
-            kek_file,
-            kek_shares,
-            state_dir,
-            uki_policy,
-            iroh_key_file,
-            peer_map,
-            iroh_listen,
-        } => {
-            serve(ServeArgs {
-                listen,
-                kek_file,
-                kek_shares,
-                state_dir,
-                uki_policy,
-                iroh_key_file,
-                peer_map,
-                iroh_listen,
-            })
-            .await
-        }
+        super::spec::VaultSubcommand::Serve(opts) => serve(*opts).await,
         super::spec::VaultSubcommand::SplitKek {
             kek_file,
             threshold,
@@ -82,6 +61,21 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
         }
         super::spec::VaultSubcommand::List { server, json } => list_secrets(&server, json).await,
         super::spec::VaultSubcommand::Rotate { id, file, server } => rotate_secret(&id, &file, &server).await,
+        super::spec::VaultSubcommand::LeaseIssue {
+            id,
+            machine,
+            unit,
+            ttl_secs,
+            server,
+            json,
+        } => lease_issue(&id, &machine, &unit, ttl_secs, &server, json).await,
+        super::spec::VaultSubcommand::RotateDue {
+            max_age_secs,
+            rekey_only,
+            dry_run,
+            server,
+            json,
+        } => rotate_due(max_age_secs, rekey_only, dry_run, &server, json).await,
         super::spec::VaultSubcommand::RevokeMachine {
             machine,
             reason,
@@ -90,17 +84,6 @@ async fn run_async(command: super::spec::VaultSubcommand) -> core::result::Resul
         super::spec::VaultSubcommand::RestoreMachine { machine, server } => restore_machine(&machine, &server).await,
         super::spec::VaultSubcommand::Audit { limit, server, json } => audit_log(limit, &server, json).await,
     }
-}
-
-struct ServeArgs {
-    listen: std::net::SocketAddr,
-    kek_file: Option<std::path::PathBuf>,
-    kek_shares: Option<Vec<std::path::PathBuf>>,
-    state_dir: std::path::PathBuf,
-    uki_policy: Option<std::path::PathBuf>,
-    iroh_key_file: Option<std::path::PathBuf>,
-    peer_map: Option<std::path::PathBuf>,
-    iroh_listen: Option<std::net::SocketAddr>,
 }
 
 struct PutArgs {
@@ -126,57 +109,205 @@ fn split_kek(
     Ok(())
 }
 
-async fn serve(args: ServeArgs) -> core::result::Result<(), String> {
-    let store = match (args.kek_file.as_deref(), args.kek_shares.as_deref()) {
-        (Some(kek_path), None) => std::sync::Arc::new(crate::VaultStore::open(&args.state_dir, kek_path)?),
-        (None, Some(share_paths)) => {
-            std::sync::Arc::new(crate::VaultStore::open_with_kek_shares(&args.state_dir, share_paths)?)
-        }
-        (Some(_), Some(_)) => {
-            return Err(String::from("--kek-file and --kek-shares are mutually exclusive"));
-        }
-        (None, None) => {
-            return Err(String::from("one of --kek-file or --kek-shares is required"));
-        }
+async fn serve(args: super::spec::ServeOptions) -> core::result::Result<(), String> {
+    let (resolved_node_id, peer_endpoints) =
+        resolve_cluster_peers(args.node_id.as_deref(), &args.replication_peers, args.replication_policy.as_deref())?;
+
+    let loaded_peer_map = match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
+        (Some(_), Some(peer_path)) => Some(std::sync::Arc::new(crate::VaultPeerMap::load_json_file(peer_path)?)),
+        (Some(_), None) => Some(std::sync::Arc::new(crate::VaultPeerMap::new())),
+        (None, Some(_)) => return Err(String::from("--peer-map requires --iroh-key-file")),
+        (None, None) => None,
     };
-    let mut service = crate::VaultAuthorityService::new(store);
+
+    let (kek, loaded_local_share) = resolve_serve_kek(&args, &resolved_node_id, &peer_endpoints).await?;
+    let store =
+        std::sync::Arc::new(crate::VaultStore::open_with_kek_and_node_id(&args.state_dir, kek, &resolved_node_id)?);
+
+    let mut service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
     if let Some(policy_path) = args.uki_policy.as_deref() {
         let policy = crate::load_uki_policy_file(policy_path)?;
         service = service.with_uki_policy(policy);
     }
+
+    if let Some(local_share) = loaded_local_share {
+        let mut allowlist = std::collections::BTreeSet::new();
+        if let Some(ref map) = loaded_peer_map {
+            allowlist.extend(map.machines());
+        }
+        for peer in &peer_endpoints {
+            allowlist.insert(peer.machine().to_owned());
+        }
+        let mut unseal_cfg = crate::UnsealPeerConfig::new(local_share, allowlist)?;
+        if let Some(min_gen) = args.min_generation {
+            unseal_cfg = unseal_cfg.with_min_generation(min_gen);
+        }
+        service = service.with_unseal_config(unseal_cfg);
+    }
+
+    let (repl_shutdown_tx, mut repl_shutdown_rx) = tokio::sync::watch::channel(false);
+    let repl_task = if peer_endpoints.is_empty() {
+        None
+    } else {
+        let (repl_tx, mut repl_rx) = tokio::sync::mpsc::unbounded_channel();
+        service = service.with_replication_sender(repl_tx);
+        let worker_store = std::sync::Arc::clone(&store);
+        let worker_peers = peer_endpoints.clone();
+        let worker_iroh_client = match args.iroh_key_file.as_deref() {
+            Some(key_path) => {
+                let key = crate::load_iroh_secret_key(key_path)?;
+                Some(crate::VaultIrohClient::bind(key).await?)
+            }
+            None => None,
+        };
+        // Initial best-effort catch-up on startup before serving live traffic.
+        let _ = crate::catch_up_store_from_peers(&worker_store, &worker_peers, worker_iroh_client.as_ref()).await;
+        Some(tokio::spawn(async move {
+            let mut sync_tick = tokio::time::interval(std::time::Duration::from_secs(30));
+            sync_tick.tick().await;
+            loop {
+                tokio::select! {
+                    changed = repl_shutdown_rx.changed() => {
+                        if changed.is_err() || *repl_shutdown_rx.borrow() {
+                            break;
+                        }
+                    }
+                    maybe_entry = repl_rx.recv() => {
+                        let Some(entry) = maybe_entry else {
+                            break;
+                        };
+                        let _report = crate::replicate_entry_to_peers(
+                            &entry,
+                            &worker_peers,
+                            worker_iroh_client.as_ref(),
+                        )
+                        .await;
+                    }
+                    _ = sync_tick.tick() => {
+                        let _ = crate::catch_up_store_from_peers(
+                            &worker_store,
+                            &worker_peers,
+                            worker_iroh_client.as_ref(),
+                        )
+                        .await;
+                    }
+                }
+            }
+            if let Some(client) = worker_iroh_client {
+                client.close().await;
+            }
+        }))
+    };
+
     let http_server = crate::VaultHttpServer::bind(args.listen, service.clone()).await?;
     println!("aspen vault HTTP listening on http://{}", http_server.local_addr());
 
-    let iroh_server = match (args.iroh_key_file.as_deref(), args.peer_map.as_deref()) {
-        (Some(key_path), Some(peer_path)) => {
-            let secret_key = crate::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(crate::VaultPeerMap::load_json_file(peer_path)?);
-            let server = crate::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
-            println!("aspen vault Iroh (/onix/secrets/1) listening endpoint_id={}", server.endpoint_id());
-            Some(server)
-        }
-        (Some(key_path), None) => {
-            let secret_key = crate::load_iroh_secret_key(key_path)?;
-            let peers = std::sync::Arc::new(crate::VaultPeerMap::new());
-            let server = crate::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
-            println!(
-                "aspen vault Iroh (/onix/secrets/1) listening endpoint_id={} (empty peer map)",
-                server.endpoint_id()
-            );
-            Some(server)
-        }
-        (None, Some(_)) => {
-            return Err(String::from("--peer-map requires --iroh-key-file"));
-        }
-        (None, None) => None,
+    let iroh_server = if let Some(key_path) = args.iroh_key_file.as_deref() {
+        let secret_key = crate::load_iroh_secret_key(key_path)?;
+        let peers = loaded_peer_map.unwrap_or_else(|| std::sync::Arc::new(crate::VaultPeerMap::new()));
+        let server = crate::VaultIrohServer::bind(args.iroh_listen, secret_key, peers, service).await?;
+        println!("aspen vault Iroh (/onix/secrets/1, /onix/vault/1) listening endpoint_id={}", server.endpoint_id());
+        Some(server)
+    } else {
+        None
     };
 
     tokio::signal::ctrl_c().await.map_err(|err| format!("failed waiting for shutdown signal: {err}"))?;
+    let _ = repl_shutdown_tx.send(true);
+    if let Some(task) = repl_task {
+        drop(task.await);
+    }
     http_server.shutdown().await;
     if let Some(iroh) = iroh_server {
         iroh.shutdown().await;
     }
     Ok(())
+}
+
+async fn resolve_serve_kek(
+    args: &super::spec::ServeOptions,
+    node_id: &str,
+    peer_endpoints: &[crate::VaultPeerEndpoint],
+) -> core::result::Result<(molten_vault_core::ClusterKek, Option<molten_vault_core::KekShare>), String> {
+    let optional_local_share = match args.local_kek_share.as_deref() {
+        Some(path) if args.kek_peer_quorum.is_none() => Some(crate::load_kek_share_file(path)?),
+        _ => None,
+    };
+    match (args.kek_file.as_deref(), args.kek_shares.as_deref(), args.kek_peer_quorum) {
+        (Some(kek_path), None, None) => Ok((crate::load_kek_file(kek_path)?, optional_local_share)),
+        (None, Some(share_paths), None) => Ok((crate::load_kek_from_shares(share_paths)?, optional_local_share)),
+        (None, None, Some(quorum_k)) => {
+            let local_share_path = args
+                .local_kek_share
+                .as_deref()
+                .ok_or_else(|| String::from("--kek-peer-quorum requires --local-kek-share"))?;
+            let iroh_client = match args.iroh_key_file.as_deref() {
+                Some(key_path) => {
+                    let key = crate::load_iroh_secret_key(key_path)?;
+                    Some(crate::VaultIrohClient::bind(key).await?)
+                }
+                None => None,
+            };
+            let unsealed = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
+                local_share_path,
+                quorum_k,
+                requester_machine: node_id,
+                measured_uki_blake3: args.measured_uki.as_deref(),
+                generation: args.generation,
+                peers: peer_endpoints,
+                iroh_client: iroh_client.as_ref(),
+            })
+            .await;
+            if let Some(client) = iroh_client {
+                client.close().await;
+            }
+            let unsealed = unsealed?;
+            println!(
+                "aspen vault autonomously unsealed in zeroized RAM ({}-of-{} quorum from {} peer(s), commitment=blake3:{})",
+                quorum_k,
+                unsealed.local_share.total_n,
+                unsealed.provider_nodes.len(),
+                unsealed.commitment_blake3
+            );
+            Ok((unsealed.kek, Some(unsealed.local_share)))
+        }
+        _ => Err(String::from("exactly one of --kek-file, --kek-shares, or --kek-peer-quorum is required")),
+    }
+}
+
+fn resolve_cluster_peers(
+    cli_node_id: Option<&str>,
+    cli_peers: &[String],
+    policy_path: Option<&std::path::Path>,
+) -> core::result::Result<(String, Vec<crate::VaultPeerEndpoint>), String> {
+    let mut node_id = cli_node_id.map(ToOwned::to_owned);
+    let mut endpoints = Vec::new();
+
+    if let Some(path) = policy_path {
+        let policy = crate::load_replication_policy_file(path)?;
+        if node_id.is_none() {
+            node_id = policy.node_id;
+        }
+        for peer in policy.peers.into_iter().chain(policy.replication_peers) {
+            if let (Some(eid), Some(lan_ip)) = (peer.endpoint_id.as_deref(), peer.lan_ipv4.as_deref()) {
+                let port = peer.vault_port.unwrap_or(8444);
+                let spec = format!("{}=iroh://{eid}@{lan_ip}:{port}", peer.host);
+                endpoints.push(crate::VaultPeerEndpoint::parse(&spec)?);
+            } else if let Some(http_url) = peer.http_url.as_deref() {
+                let spec = format!("{}={http_url}", peer.host);
+                endpoints.push(crate::VaultPeerEndpoint::parse(&spec)?);
+            }
+        }
+    }
+
+    for raw in cli_peers {
+        endpoints.push(crate::VaultPeerEndpoint::parse(raw)?);
+    }
+
+    let resolved_node = node_id.unwrap_or_else(|| String::from("local-vault"));
+    molten_vault_core::validate_slug("node_id", &resolved_node)
+        .map_err(|err| format!("invalid --node-id `{resolved_node}`: {err}"))?;
+    Ok((resolved_node, endpoints))
 }
 
 async fn put_secret(args: PutArgs) -> core::result::Result<(), String> {
@@ -218,6 +349,72 @@ async fn rotate_secret(raw_id: &str, file: &std::path::Path, server: &str) -> co
     let reply = client.post_json("/v1/secrets/rotate", &body).await?;
     ensure_ok(&reply)?;
     println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
+    Ok(())
+}
+
+async fn lease_issue(
+    raw_id: &str,
+    machine: &str,
+    unit: &str,
+    ttl_secs: Option<u64>,
+    server: &str,
+    is_json: bool,
+) -> core::result::Result<(), String> {
+    let id = molten_vault_core::SecretId::parse(raw_id).map_err(|err| format!("invalid --id `{raw_id}`: {err}"))?;
+    molten_vault_core::validate_slug("machine", machine).map_err(|err| format!("invalid --machine: {err}"))?;
+    molten_vault_core::validate_unit_name(unit).map_err(|err| format!("invalid --unit: {err}"))?;
+
+    let mut body = serde_json::json!({
+        "id": id,
+        "machine": machine,
+        "unit": unit,
+    });
+    if let Some(ttl) = ttl_secs
+        && let Some(obj) = body.as_object_mut()
+    {
+        obj.insert(String::from("ttl_secs"), serde_json::json!(ttl));
+    }
+
+    let client = crate::VaultHttpClient::new(server)?;
+    let reply = client.post_json("/v1/secrets/lease-issue", &body).await?;
+    ensure_ok(&reply)?;
+    if is_json {
+        println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
+        return Ok(());
+    }
+    let lease_id = reply.body["lease"]["lease_id"].as_str().unwrap_or("");
+    let expires_ms = reply.body["lease"]["expires_ms"].as_u64().unwrap_or(0);
+    println!("issued lease_id={lease_id} expires_ms={expires_ms}");
+    Ok(())
+}
+
+async fn rotate_due(
+    max_age_secs: Option<u64>,
+    rekey_only: bool,
+    dry_run: bool,
+    server: &str,
+    is_json: bool,
+) -> core::result::Result<(), String> {
+    let mut body = serde_json::json!({
+        "rekey_only": rekey_only,
+        "dry_run": dry_run,
+    });
+    if let Some(secs) = max_age_secs
+        && let Some(obj) = body.as_object_mut()
+    {
+        obj.insert(String::from("max_age_secs"), serde_json::json!(secs));
+    }
+
+    let client = crate::VaultHttpClient::new(server)?;
+    let reply = client.post_json("/v1/secrets/rotate-due", &body).await?;
+    ensure_ok(&reply)?;
+    if is_json {
+        println!("{}", serde_json::to_string_pretty(&reply.body).map_err(|err| err.to_string())?);
+        return Ok(());
+    }
+    let due_count = reply.body["due_count"].as_u64().unwrap_or(0);
+    let rotated_count = reply.body["rotated_count"].as_u64().unwrap_or(0);
+    println!("rotate-due dry_run={dry_run} due={due_count} rotated={rotated_count}");
     Ok(())
 }
 

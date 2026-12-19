@@ -15,6 +15,7 @@ pub mod client;
 pub mod http;
 pub mod iroh;
 pub mod persist;
+pub mod replication;
 pub mod service;
 pub mod store;
 
@@ -26,22 +27,42 @@ pub use client::VaultHttpClient;
 pub use http::MEASURED_UKI_HEADER;
 pub use http::VaultHttpServer;
 pub use iroh::ALPN_ONIX_SECRETS_V1;
+pub use iroh::ALPN_ONIX_VAULT_V1;
 pub use iroh::VaultIrohClient;
+pub use iroh::VaultIrohRpcRequest;
 pub use iroh::VaultIrohServer;
 pub use iroh::load_iroh_secret_key;
 pub use persist::SplitKekSummary;
 pub use persist::VAULT_CATALOG_FILENAME;
 pub use persist::VAULT_CATALOG_SCHEMA;
+pub use persist::VAULT_REPLICATION_FILENAME;
+pub use persist::VaultReplicationPolicyFile;
+pub use persist::VaultReplicationPolicyPeer;
 pub use persist::generate_envelope_entropy;
+pub use persist::generate_rotated_secret_plaintext;
 pub use persist::load_kek_file;
 pub use persist::load_kek_from_shares;
 pub use persist::load_kek_share_file;
+pub use persist::load_replication_policy_file;
 pub use persist::load_uki_policy_file;
 pub use persist::read_bounded_regular_file;
 pub use persist::write_kek_shares_dir;
+pub use replication::CatchUpReport;
+pub use replication::QuorumReplicationReport;
+pub use replication::UnsealFromPeersInput;
+pub use replication::UnsealPeerConfig;
+pub use replication::UnsealShareReply;
+pub use replication::UnsealShareRequest;
+pub use replication::UnsealedPeerKek;
+pub use replication::VaultPeerEndpoint;
+pub use replication::VaultSyncRequest;
+pub use replication::catch_up_store_from_peers;
+pub use replication::replicate_entry_to_peers;
+pub use replication::unseal_kek_from_peers;
 pub use service::VaultAuthorityService;
 pub use service::VaultFetchRequest;
 pub use store::VaultHealthSummary;
+pub use store::VaultReplicationStatus;
 pub use store::VaultStore;
 
 /// Default HTTP server URL used by `molten vault` CLI subcommands.
@@ -129,6 +150,12 @@ impl VaultPeerMap {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.peers.is_empty()
+    }
+
+    /// Return the sorted set of enrolled machine slugs in this peer map.
+    #[must_use]
+    pub fn machines(&self) -> std::collections::BTreeSet<String> {
+        self.peers.values().cloned().collect()
     }
 
     /// Load a peer map JSON file (accepts either `{ "<endpoint_id>": "<machine>" }` or

@@ -448,3 +448,370 @@ fn uki_attestation_policy_enforces_approved_hashes_and_backwards_compat() {
     assert_eq!(decoded, strict_policy);
     assert!(serde_json::from_str::<crate::ApprovedUkiPolicy>(r#"{"require_uki_attestation":true,"extra":1}"#).is_err());
 }
+
+#[test]
+fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
+    assert_eq!(crate::quorum_size(5), 3);
+
+    let kek = crate::ClusterKek::from_bytes([0x5a; 32]);
+    let mut nodes: alloc::vec::Vec<crate::VaultReplicationState> =
+        ["aspen1", "aspen2", "aspen3", "britton-desktop", "britton-mac-pro"]
+            .into_iter()
+            .map(|name| crate::VaultReplicationState::new(name).expect("init replica"))
+            .collect();
+
+    let id = crate::SecretId::parse("shared/postgres/password").expect("id");
+    let acl = sample_acl(&["aspen1", "aspen2", "aspen3", "britton-desktop", "britton-mac-pro"], &["postgres.service"]);
+
+    // Step 1: All 5 nodes replicate initial PutSecret (index 1, term 1).
+    let env_v1 = seal_test(&kek, &id, 1, b"PG_SUPER_SECRET_V1", 10);
+    let e1 = nodes[0]
+        .propose_and_apply(1, crate::VaultReplicationCommand::PutSecret {
+            id: id.clone(),
+            envelope: env_v1,
+            acl: acl.clone(),
+            actor: alloc::string::String::from("ops"),
+            now_ms: 1_000,
+        })
+        .expect("propose put v1");
+    let root_after_e1 = nodes[0].catalog_root_blake3.clone();
+    for follower in &mut nodes[1..] {
+        follower.apply_entry(&e1).expect("apply e1");
+        assert_eq!(follower.catalog_root_blake3, root_after_e1);
+    }
+
+    // Step 2: Nodes 3 & 4 go offline (2 nodes down); 3-of-5 quorum (nodes 0, 1, 2) survives!
+    nodes[0].advance_term(2).expect("advance term to 2");
+    let env_v2 = seal_test(&kek, &id, 2, b"PG_SUPER_SECRET_V2", 20);
+    let e2 = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::RotateSecret {
+            id: id.clone(),
+            envelope: env_v2,
+            acl: None,
+            actor: alloc::string::String::from("ops"),
+            now_ms: 2_000,
+        })
+        .expect("propose rotate v2");
+
+    let lease = {
+        let mut probe = nodes[0].catalog.clone();
+        crate::issue_lease(&mut probe, &crate::IssueLeaseInput {
+            id: &id,
+            machine: "aspen2",
+            unit: "postgres.service",
+            requested_ttl_secs: Some(300),
+            actor: "ops",
+            now_ms: 2_500,
+        })
+        .expect("issue lease")
+    };
+    let e3 = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::IssueLease {
+            lease: lease.clone(),
+            actor: alloc::string::String::from("ops"),
+        })
+        .expect("propose issue lease");
+    let e4 = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::RevokeMachine {
+            machine: alloc::string::String::from("aspen3"),
+            actor: alloc::string::String::from("ops"),
+            reason: alloc::string::String::from("maintenance"),
+            now_ms: 3_000,
+        })
+        .expect("propose revoke machine");
+    let e5 = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::RestoreMachine {
+            machine: alloc::string::String::from("aspen3"),
+            actor: alloc::string::String::from("ops"),
+            now_ms: 3_500,
+        })
+        .expect("propose restore machine");
+    let e6 = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::RevokeLease {
+            lease_id: lease.lease_id.clone(),
+            actor: alloc::string::String::from("ops"),
+            reason: alloc::string::String::from("rotated"),
+            now_ms: 4_000,
+        })
+        .expect("propose revoke lease");
+
+    // Replicate to nodes 1 & 2 (quorum = 3 of 5 met while nodes 3 & 4 are offline).
+    let root_after_e6 = nodes[0].catalog_root_blake3.clone();
+    let mut acked = 1_usize;
+    for follower in &mut nodes[1..3] {
+        for entry in [&e2, &e3, &e4, &e5, &e6] {
+            follower.apply_entry(entry).expect("follower apply");
+        }
+        assert_eq!(follower.catalog_root_blake3, root_after_e6);
+        acked += 1;
+    }
+    assert!(acked >= crate::quorum_size(nodes.len()));
+
+    // Step 3: Node 3 rejoins and catches up via incremental VaultPeerDelta::Entries!
+    let delta_entries = nodes[0].build_peer_delta(nodes[3].last_applied_index, Some(&nodes[3].catalog_root_blake3));
+    assert!(matches!(delta_entries, crate::VaultPeerDelta::Entries { ref entries, .. } if entries.len() == 5));
+    let applied_n3 = nodes[3].apply_peer_delta(&delta_entries).expect("node 3 delta catch-up");
+    assert_eq!(applied_n3, 5);
+    assert_eq!(nodes[3].last_applied_index, 6);
+    assert_eq!(nodes[3].catalog_root_blake3, nodes[0].catalog_root_blake3);
+
+    // Step 4: Leader compacts log through index 5, so Node 4 (still at index 1) catches up via
+    // verified VaultPeerDelta::Snapshot!
+    let evicted = nodes[0].compact_through(5).expect("compact log");
+    assert_eq!(evicted, 5);
+    let delta_snap = nodes[0].build_peer_delta(nodes[4].last_applied_index, Some(&nodes[4].catalog_root_blake3));
+    assert!(matches!(delta_snap, crate::VaultPeerDelta::Snapshot { .. }));
+    let applied_n4 = nodes[4].apply_peer_delta(&delta_snap).expect("node 4 snapshot catch-up");
+    assert_eq!(applied_n4, 1);
+    assert_eq!(nodes[4].last_applied_index, 6);
+    assert_eq!(nodes[4].catalog_root_blake3, nodes[0].catalog_root_blake3);
+
+    // Up-to-date delta returns 0 applied.
+    let up_to_date = nodes[0].build_peer_delta(nodes[4].last_applied_index, Some(&nodes[4].catalog_root_blake3));
+    assert!(matches!(up_to_date, crate::VaultPeerDelta::UpToDate { .. }));
+    assert_eq!(nodes[4].apply_peer_delta(&up_to_date).expect("up to date"), 0);
+
+    // Fencing & tamper fail-closed checks:
+    // 1. Stale term rejected.
+    let env_v3 = seal_test(&kek, &id, 3, b"PG_SUPER_SECRET_V3", 30);
+    let stale_term_res = nodes[0].propose_and_apply(1, crate::VaultReplicationCommand::RotateSecret {
+        id: id.clone(),
+        envelope: env_v3.clone(),
+        acl: None,
+        actor: alloc::string::String::from("ops"),
+        now_ms: 5_000,
+    });
+    assert!(matches!(stale_term_res, Err(crate::SecretError::Validation(_))));
+
+    // 2. Tampered entry digest rejected on follower.
+    let mut bad_entry = nodes[0]
+        .propose_and_apply(2, crate::VaultReplicationCommand::RotateSecret {
+            id: id.clone(),
+            envelope: env_v3,
+            acl: None,
+            actor: alloc::string::String::from("ops"),
+            now_ms: 5_000,
+        })
+        .expect("propose v3");
+    bad_entry.entry_blake3 = alloc::string::String::from("0").repeat(64);
+    assert!(matches!(nodes[1].apply_entry(&bad_entry), Err(crate::SecretError::Crypto(_))));
+
+    // 3. Tampered snapshot root digest rejected.
+    let mut bad_snap = nodes[0].snapshot();
+    bad_snap.catalog_root_blake3 = alloc::string::String::from("f").repeat(64);
+    assert!(matches!(nodes[1].install_snapshot(&bad_snap), Err(crate::SecretError::Crypto(_))));
+
+    // 4. Snapshot regression rejected.
+    let old_snap = nodes[2].snapshot(); // at index 6 while nodes[0] is at index 7
+    assert!(matches!(nodes[0].install_snapshot(&old_snap), Err(crate::SecretError::Validation(_))));
+}
+
+#[test]
+fn ephemeral_leases_clock_expiry_gc_and_instant_machine_revocation() {
+    let kek = crate::ClusterKek::from_bytes([0x6b; 32]);
+    let mut catalog = crate::SecretCatalog::new();
+    let id = crate::SecretId::parse("shared/db/token").expect("id");
+    let mut acl = sample_acl(&["aspen1", "aspen2"], &["db.service"]);
+    acl.max_lease_secs = 600;
+
+    catalog
+        .put_or_rotate(crate::PutSecretInput {
+            id: id.clone(),
+            envelope: seal_test(&kek, &id, 1, b"DB_TOKEN_V1", 7),
+            acl,
+            actor: "ops",
+            now_ms: 10_000,
+        })
+        .expect("put");
+
+    // Requesting TTL > acl.max_lease_secs fails closed.
+    let too_long = crate::issue_lease(&mut catalog, &crate::IssueLeaseInput {
+        id: &id,
+        machine: "aspen1",
+        unit: "db.service",
+        requested_ttl_secs: Some(601),
+        actor: "ops",
+        now_ms: 10_000,
+    });
+    assert!(matches!(too_long, Err(crate::SecretError::Validation(_))));
+
+    // Issue two leases: one for aspen1 (ttl 60s), one for aspen2 (ttl 300s).
+    let lease_a1 = crate::issue_lease(&mut catalog, &crate::IssueLeaseInput {
+        id: &id,
+        machine: "aspen1",
+        unit: "db.service",
+        requested_ttl_secs: Some(60),
+        actor: "ops",
+        now_ms: 10_000,
+    })
+    .expect("issue lease aspen1");
+    assert_eq!(lease_a1.expires_ms, 70_000);
+
+    let lease_a2 = crate::issue_lease(&mut catalog, &crate::IssueLeaseInput {
+        id: &id,
+        machine: "aspen2",
+        unit: "db.service",
+        requested_ttl_secs: Some(300),
+        actor: "ops",
+        now_ms: 10_000,
+    })
+    .expect("issue lease aspen2");
+    assert_eq!(lease_a2.expires_ms, 310_000);
+
+    // Valid strictly before expires_ms, expired at expires_ms.
+    assert!(crate::validate_lease(&catalog, &lease_a1.lease_id, "aspen1", "db.service", &id, 69_999).is_ok());
+    assert!(matches!(
+        crate::validate_lease(&catalog, &lease_a1.lease_id, "aspen1", "db.service", &id, 70_000),
+        Err(crate::SecretError::Unauthorized(_))
+    ));
+    // Scope mismatch fails closed.
+    assert!(matches!(
+        crate::validate_lease(&catalog, &lease_a1.lease_id, "aspen2", "db.service", &id, 20_000),
+        Err(crate::SecretError::Unauthorized(_))
+    ));
+
+    // GC at t=70_000 evicts lease_a1 while preserving lease_a2.
+    assert_eq!(crate::gc_expired_leases(&mut catalog, 70_000), 1);
+    assert!(catalog.get_lease(&lease_a1.lease_id).is_none());
+    assert!(catalog.get_lease(&lease_a2.lease_id).is_some());
+
+    // Revoking aspen2 IMMEDIATELY invalidates lease_a2 (even well before its expiry).
+    catalog.revoke_machine("aspen2", "security", "compromised", 25_000).expect("revoke aspen2");
+    assert!(matches!(
+        crate::validate_lease(&catalog, &lease_a2.lease_id, "aspen2", "db.service", &id, 25_001),
+        Err(crate::SecretError::MachineRevoked(_))
+    ));
+    assert!(catalog.get_lease(&lease_a2.lease_id).expect("stored").revoked);
+
+    // Even after restoring aspen2, the pre-revocation lease remains permanently revoked!
+    catalog.restore_machine("aspen2", "security", 30_000).expect("restore aspen2");
+    assert!(matches!(
+        crate::validate_lease(&catalog, &lease_a2.lease_id, "aspen2", "db.service", &id, 30_001),
+        Err(crate::SecretError::Unauthorized(_))
+    ));
+}
+
+#[test]
+fn signed_reveal_receipts_and_secrets_due_for_rotation() {
+    let kek = crate::ClusterKek::from_bytes([0x7c; 32]);
+    let receipt_key = crate::RevealReceiptSigningKey::derive_from_kek(&kek);
+    let wrong_key = crate::RevealReceiptSigningKey::from_bytes([0x11; 32]);
+    assert_eq!(alloc::format!("{receipt_key:?}"), "RevealReceiptSigningKey([REDACTED])");
+
+    let mut catalog = crate::SecretCatalog::new();
+    let id = crate::SecretId::parse("shared/api/key").expect("id");
+    let mut acl = sample_acl(&["aspen1"], &["api.service"]);
+    acl.max_lease_secs = 120;
+
+    catalog
+        .put_or_rotate(crate::PutSecretInput {
+            id: id.clone(),
+            envelope: seal_test(&kek, &id, 1, b"API_KEY_SECRET_V1", 12),
+            acl,
+            actor: "ops",
+            now_ms: 1_000,
+        })
+        .expect("put");
+
+    let lease = crate::issue_lease(&mut catalog, &crate::IssueLeaseInput {
+        id: &id,
+        machine: "aspen1",
+        unit: "api.service",
+        requested_ttl_secs: Some(60),
+        actor: "ops",
+        now_ms: 1_000,
+    })
+    .expect("lease");
+
+    let fetched = catalog
+        .authorize_fetch_with_lease_and_signer(
+            &crate::FetchAuthorizationInput {
+                id: &id,
+                machine: "aspen1",
+                unit: "api.service",
+                capability_token: None,
+                capability_key: None,
+                now_ms: 5_000,
+            },
+            Some(&lease.lease_id),
+            Some(&receipt_key),
+        )
+        .expect("authorized fetch with lease");
+
+    assert_eq!(fetched.reveal_receipt.lease_id.as_deref(), Some(lease.lease_id.as_str()));
+    assert!(fetched.reveal_receipt.signature_blake3.is_some());
+    assert!(crate::verify_reveal_receipt_signature(&receipt_key, &fetched.reveal_receipt).is_ok());
+    assert!(crate::verify_reveal_receipt_signature(&wrong_key, &fetched.reveal_receipt).is_err());
+
+    let mut tampered = fetched.reveal_receipt.clone();
+    tampered.requester_machine = alloc::string::String::from("rogue");
+    assert!(crate::verify_reveal_receipt_signature(&receipt_key, &tampered).is_err());
+
+    // Denied fetch also records a signed deny receipt!
+    let denied = catalog.authorize_fetch_with_lease_and_signer(
+        &crate::FetchAuthorizationInput {
+            id: &id,
+            machine: "rogue",
+            unit: "api.service",
+            capability_token: None,
+            capability_key: None,
+            now_ms: 6_000,
+        },
+        None,
+        Some(&receipt_key),
+    );
+    assert!(denied.is_err());
+    let receipts = catalog.reveal_receipts(10);
+    assert_eq!(receipts.len(), 2);
+    assert_eq!(receipts[0].decision, crate::VaultRevealDecision::Pass);
+    assert_eq!(receipts[1].decision, crate::VaultRevealDecision::Deny);
+    assert!(crate::verify_reveal_receipt_signature(&receipt_key, &receipts[1]).is_ok());
+
+    // Rotation due check: updated_ms = 1_000, max_lease_secs = 120 -> due at >= 121_000.
+    assert!(crate::secrets_due_for_rotation(&catalog, None, 120_999).is_empty());
+    let due = crate::secrets_due_for_rotation(&catalog, None, 121_000);
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].current_version, 1);
+    assert_eq!(due[0].next_version, 2);
+}
+
+#[test]
+fn zero_plaintext_invariant_across_replication_logs_snapshots_deltas_and_debug() {
+    let kek = crate::ClusterKek::from_bytes([0x8d; 32]);
+    let secret_marker = "NEVER_LEAK_THIS_PLAINTEXT_SENTINEL_987654321";
+    let id = crate::SecretId::parse("shared/payments/master").expect("id");
+    let acl = sample_acl(&["aspen1", "aspen2"], &["payments.service"]);
+
+    let mut state = crate::VaultReplicationState::new("aspen1").expect("state");
+    let env = seal_test(&kek, &id, 1, secret_marker.as_bytes(), 42);
+    let entry = state
+        .propose_and_apply(1, crate::VaultReplicationCommand::PutSecret {
+            id,
+            envelope: env,
+            acl,
+            actor: alloc::string::String::from("ops"),
+            now_ms: 50_000,
+        })
+        .expect("propose");
+
+    let snap = state.snapshot();
+    let delta_entries = state.build_peer_delta(0, None);
+    let _ = state.compact_through(1).expect("compact");
+    let delta_snap = state.build_peer_delta(0, None);
+
+    let serialized_artifacts = [
+        alloc::format!("{entry:?}"),
+        alloc::format!("{snap:?}"),
+        alloc::format!("{delta_entries:?}"),
+        alloc::format!("{delta_snap:?}"),
+        alloc::format!("{state:?}"),
+        serde_json::to_string(&entry).expect("entry json"),
+        serde_json::to_string(&snap).expect("snap json"),
+        serde_json::to_string(&delta_entries).expect("delta entries json"),
+        serde_json::to_string(&delta_snap).expect("delta snap json"),
+        serde_json::to_string(&state).expect("state json"),
+    ];
+    for blob in serialized_artifacts {
+        assert!(!blob.contains(secret_marker), "plaintext sentinel leaked into artifact: {blob}");
+    }
+}

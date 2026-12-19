@@ -41,6 +41,12 @@ pub struct FetchAuthorizationInput<'a> {
     pub now_ms: u64,
 }
 
+const CATALOG_ROOT_DOMAIN: &[u8] = b"aspen.vault.catalog-root.v1\0";
+
+const fn default_next_lease_seq() -> u64 {
+    1
+}
+
 /// Pure, replicated Vault Authority catalog state.
 #[derive(Clone)]
 #[derive(Debug)]
@@ -55,6 +61,12 @@ pub struct SecretCatalog {
     pub(super) audit: alloc::collections::VecDeque<crate::journal::SecretAuditEvent>,
     pub(super) next_audit_seq: u64,
     pub(super) rv: u64,
+    #[serde(default)]
+    pub(super) leases: alloc::collections::BTreeMap<alloc::string::String, crate::lease::VaultLease>,
+    #[serde(default = "default_next_lease_seq")]
+    pub(super) next_lease_seq: u64,
+    #[serde(default)]
+    pub(super) reveal_receipts: alloc::collections::VecDeque<crate::attest::VaultRevealReceipt>,
 }
 
 impl Default for SecretCatalog {
@@ -73,6 +85,9 @@ impl SecretCatalog {
             audit: alloc::collections::VecDeque::new(),
             next_audit_seq: 1,
             rv: 0,
+            leases: alloc::collections::BTreeMap::new(),
+            next_lease_seq: 1,
+            reveal_receipts: alloc::collections::VecDeque::new(),
         }
     }
 
@@ -161,6 +176,155 @@ impl SecretCatalog {
         self.audit.len() as u64
     }
 
+    /// Borrow a stored secret record by `id` (envelope ciphertext + metadata only; never
+    /// plaintext).
+    #[must_use]
+    pub fn get_record(&self, id: &crate::identity::SecretId) -> Option<&crate::policy::SecretRecord> {
+        let key = id.canonical_string();
+        self.entries.get(&key)
+    }
+
+    /// Look up one lease by `lease_id`.
+    #[must_use]
+    pub fn get_lease(&self, lease_id: &str) -> Option<&crate::lease::VaultLease> {
+        self.leases.get(lease_id)
+    }
+
+    /// List all tracked leases in deterministic order.
+    #[must_use]
+    pub fn list_leases(&self) -> alloc::vec::Vec<crate::lease::VaultLease> {
+        self.leases.values().cloned().collect()
+    }
+
+    /// Count all non-revoked, non-expired leases at `now_ms`.
+    #[must_use]
+    pub fn active_lease_count(&self, now_ms: u64) -> u64 {
+        self.leases.values().filter(|lease| lease.is_active_at(now_ms)).count() as u64
+    }
+
+    /// Return all active leases for `machine` at `now_ms`.
+    #[must_use]
+    pub fn active_leases_for_machine(&self, machine: &str, now_ms: u64) -> alloc::vec::Vec<crate::lease::VaultLease> {
+        self.leases
+            .values()
+            .filter(|lease| lease.machine == machine && lease.is_active_at(now_ms))
+            .cloned()
+            .collect()
+    }
+
+    /// Deterministically list secrets due for rotation (`v -> v + 1`) at `now_ms`.
+    #[must_use]
+    pub fn secrets_due_for_rotation(
+        &self,
+        max_age_secs_override: Option<u64>,
+        now_ms: u64,
+    ) -> alloc::vec::Vec<crate::lease::DueRotationRecord> {
+        let mut due = alloc::vec::Vec::new();
+        for record in self.entries.values() {
+            let threshold_secs = max_age_secs_override.unwrap_or(record.acl.max_lease_secs);
+            let threshold_ms = threshold_secs.saturating_mul(1_000);
+            let age_ms = now_ms.saturating_sub(record.updated_ms);
+            if age_ms >= threshold_ms {
+                due.push(crate::lease::DueRotationRecord {
+                    id: record.id.clone(),
+                    current_version: record.envelope.version,
+                    next_version: record.envelope.version.saturating_add(1),
+                    updated_ms: record.updated_ms,
+                    age_ms,
+                    max_lease_secs: record.acl.max_lease_secs,
+                });
+            }
+        }
+        due
+    }
+
+    /// Return the most recent `limit` recorded reveal receipts in chronological order (capped at
+    /// [`crate::attest::MAX_REVEAL_RECEIPTS`]).
+    #[must_use]
+    pub fn reveal_receipts(&self, limit: u64) -> alloc::vec::Vec<crate::attest::VaultRevealReceipt> {
+        let cap_u64 = limit.min(crate::attest::MAX_REVEAL_RECEIPTS);
+        let Ok(cap) = usize::try_from(cap_u64) else {
+            return alloc::vec::Vec::new();
+        };
+        if cap == 0 {
+            return alloc::vec::Vec::new();
+        }
+        let skip = self.reveal_receipts.len().saturating_sub(cap);
+        self.reveal_receipts.iter().skip(skip).cloned().collect()
+    }
+
+    /// Append a [`crate::attest::VaultRevealReceipt`] into the bounded receipt ring buffer.
+    pub fn record_reveal_receipt(&mut self, receipt: crate::attest::VaultRevealReceipt) {
+        while (self.reveal_receipts.len() as u64) >= crate::attest::MAX_REVEAL_RECEIPTS {
+            let _evicted = self.reveal_receipts.pop_front();
+        }
+        self.reveal_receipts.push_back(receipt);
+    }
+
+    /// Compute the canonical 64-character lowercase hex BLAKE3 root digest of the replicated
+    /// encrypted catalog state (`rv`, sorted encrypted secret records, sorted machine revocations,
+    /// sorted leases).
+    ///
+    /// Local read-only audit/receipt logs are intentionally excluded so replicas that apply the
+    /// same replicated log produce byte-identical catalog root digests regardless of local read
+    /// traffic. Zero plaintext ever enters this computation.
+    #[must_use]
+    pub fn catalog_root_blake3(&self) -> alloc::string::String {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(CATALOG_ROOT_DOMAIN);
+        hasher.update(&self.rv.to_be_bytes());
+        hasher.update(&(self.entries.len() as u64).to_be_bytes());
+        for (key, rec) in &self.entries {
+            hash_str(&mut hasher, key);
+            hasher.update(&rec.envelope.version.to_be_bytes());
+            hash_str(&mut hasher, &rec.envelope.algorithm);
+            hash_str(&mut hasher, &rec.envelope.aad_blake3);
+            hash_str(&mut hasher, &rec.envelope.ciphertext_blake3);
+            hasher.update(&rec.envelope.created_ms.to_be_bytes());
+            hasher.update(&(rec.acl.allowed_machines.len() as u64).to_be_bytes());
+            for m in &rec.acl.allowed_machines {
+                hash_str(&mut hasher, m);
+            }
+            hasher.update(&(rec.acl.allowed_units.len() as u64).to_be_bytes());
+            for u in &rec.acl.allowed_units {
+                hash_str(&mut hasher, u);
+            }
+            hasher.update(&rec.acl.max_lease_secs.to_be_bytes());
+            hasher.update(&[u8::from(rec.acl.allow_offline_cache)]);
+            hasher.update(&rec.created_ms.to_be_bytes());
+            hash_str(&mut hasher, &rec.updated_by);
+            hasher.update(&rec.updated_ms.to_be_bytes());
+        }
+        hasher.update(&(self.revoked_machines.len() as u64).to_be_bytes());
+        for (machine, rev) in &self.revoked_machines {
+            hash_str(&mut hasher, machine);
+            hash_str(&mut hasher, &rev.actor);
+            hash_str(&mut hasher, &rev.reason);
+            hasher.update(&rev.revoked_ms.to_be_bytes());
+        }
+        hasher.update(&(self.leases.len() as u64).to_be_bytes());
+        for (lease_id, lease) in &self.leases {
+            hash_str(&mut hasher, lease_id);
+            hash_str(&mut hasher, &lease.secret_id.canonical_string());
+            hasher.update(&lease.secret_version.to_be_bytes());
+            hash_str(&mut hasher, &lease.machine);
+            hash_str(&mut hasher, &lease.unit);
+            hasher.update(&lease.issued_ms.to_be_bytes());
+            hasher.update(&lease.expires_ms.to_be_bytes());
+            hasher.update(&lease.ttl_secs.to_be_bytes());
+            hasher.update(&[u8::from(lease.revoked)]);
+            hasher.update(&lease.revoked_ms.unwrap_or(0).to_be_bytes());
+            hash_str(&mut hasher, lease.revoke_reason.as_deref().unwrap_or(""));
+        }
+        alloc::string::String::from(hasher.finalize().to_hex().as_str())
+    }
+
+    /// Canonical `blake3:<64-hex>` content reference for [`Self::catalog_root_blake3`].
+    #[must_use]
+    pub fn catalog_root_ref(&self) -> alloc::string::String {
+        alloc::format!("blake3:{}", self.catalog_root_blake3())
+    }
+
     /// Validate an entire deserialized catalog (e.g. loaded from disk or Raft snapshot).
     ///
     /// # Errors
@@ -176,6 +340,18 @@ impl SecretCatalog {
             return Err(crate::identity::SecretError::Validation(alloc::format!(
                 "catalog audit log exceeds {} events",
                 crate::policy::MAX_AUDIT_EVENTS
+            )));
+        }
+        if (self.leases.len() as u64) > crate::lease::MAX_ACTIVE_LEASES {
+            return Err(crate::identity::SecretError::CapacityExceeded(alloc::format!(
+                "catalog exceeds {} active leases",
+                crate::lease::MAX_ACTIVE_LEASES
+            )));
+        }
+        if (self.reveal_receipts.len() as u64) > crate::attest::MAX_REVEAL_RECEIPTS {
+            return Err(crate::identity::SecretError::Validation(alloc::format!(
+                "catalog reveal receipts exceed {} records",
+                crate::attest::MAX_REVEAL_RECEIPTS
             )));
         }
         for (key, record) in &self.entries {
@@ -200,6 +376,12 @@ impl SecretCatalog {
             crate::identity::validate_actor(&rev.actor)?;
             crate::identity::validate_reason(&rev.reason)?;
         }
+        for (lease_id, lease) in &self.leases {
+            lease.validate()?;
+            if lease.lease_id != *lease_id {
+                return Err(crate::identity::SecretError::validation("leases key does not match record lease_id"));
+            }
+        }
         Ok(())
     }
 
@@ -214,4 +396,9 @@ impl SecretCatalog {
         }
         self.audit.push_back(event);
     }
+}
+
+fn hash_str(hasher: &mut blake3::Hasher, value: &str) {
+    hasher.update(&(value.len() as u64).to_be_bytes());
+    hasher.update(value.as_bytes());
 }

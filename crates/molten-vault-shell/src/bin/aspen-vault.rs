@@ -31,24 +31,17 @@ mod tests {
         .expect("parse minimal serve args");
 
         match minimal.command {
-            molten_vault_shell::cli::VaultSubcommand::Serve {
-                listen,
-                kek_file,
-                kek_shares,
-                state_dir,
-                uki_policy,
-                iroh_key_file,
-                peer_map,
-                iroh_listen,
-            } => {
-                assert_eq!(listen, "127.0.0.1:8443".parse::<std::net::SocketAddr>().expect("addr"));
-                assert_eq!(kek_file, Some(std::path::PathBuf::from("/run/keys/cluster.kek")));
-                assert!(kek_shares.is_none());
-                assert_eq!(state_dir, std::path::PathBuf::from("/var/lib/aspen-vault"));
-                assert!(uki_policy.is_none());
-                assert!(iroh_key_file.is_none());
-                assert!(peer_map.is_none());
-                assert!(iroh_listen.is_none());
+            molten_vault_shell::cli::VaultSubcommand::Serve(opts) => {
+                assert_eq!(opts.listen, "127.0.0.1:8443".parse::<std::net::SocketAddr>().expect("addr"));
+                assert_eq!(opts.kek_file, Some(std::path::PathBuf::from("/run/keys/cluster.kek")));
+                assert!(opts.kek_shares.is_none());
+                assert!(opts.kek_peer_quorum.is_none());
+                assert!(opts.local_kek_share.is_none());
+                assert_eq!(opts.state_dir, std::path::PathBuf::from("/var/lib/aspen-vault"));
+                assert!(opts.uki_policy.is_none());
+                assert!(opts.iroh_key_file.is_none());
+                assert!(opts.peer_map.is_none());
+                assert!(opts.iroh_listen.is_none());
             }
             other => panic!("unexpected subcommand: {other:?}"),
         }
@@ -72,15 +65,10 @@ mod tests {
         .expect("parse full serve args");
 
         match full.command {
-            molten_vault_shell::cli::VaultSubcommand::Serve {
-                iroh_key_file,
-                peer_map,
-                iroh_listen,
-                ..
-            } => {
-                assert_eq!(iroh_key_file, Some(std::path::PathBuf::from("/run/keys/iroh.key")));
-                assert_eq!(peer_map, Some(std::path::PathBuf::from("/etc/aspen-vault/peers.json")));
-                assert_eq!(iroh_listen, Some("0.0.0.0:4433".parse::<std::net::SocketAddr>().expect("iroh addr")));
+            molten_vault_shell::cli::VaultSubcommand::Serve(opts) => {
+                assert_eq!(opts.iroh_key_file, Some(std::path::PathBuf::from("/run/keys/iroh.key")));
+                assert_eq!(opts.peer_map, Some(std::path::PathBuf::from("/etc/aspen-vault/peers.json")));
+                assert_eq!(opts.iroh_listen, Some("0.0.0.0:4433".parse::<std::net::SocketAddr>().expect("iroh addr")));
             }
             other => panic!("unexpected subcommand: {other:?}"),
         }
@@ -288,21 +276,122 @@ mod tests {
         .expect("parse serve with --kek-shares and --uki-policy");
 
         match serve_threshold.command {
-            molten_vault_shell::cli::VaultSubcommand::Serve {
-                kek_file,
-                kek_shares,
-                uki_policy,
-                ..
-            } => {
-                assert!(kek_file.is_none());
+            molten_vault_shell::cli::VaultSubcommand::Serve(opts) => {
+                assert!(opts.kek_file.is_none());
                 assert_eq!(
-                    kek_shares,
+                    opts.kek_shares,
                     Some(vec![
                         std::path::PathBuf::from("/run/keys/share-1.json"),
                         std::path::PathBuf::from("/run/keys/share-3.json"),
                     ])
                 );
-                assert_eq!(uki_policy, Some(std::path::PathBuf::from("/etc/aspen-vault/uki-policy.json")));
+                assert_eq!(opts.uki_policy, Some(std::path::PathBuf::from("/etc/aspen-vault/uki-policy.json")));
+            }
+            other => panic!("unexpected subcommand: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_peer_quorum_unseal_lease_issue_and_rotate_due_subcommands() {
+        let serve_peer = parse_args([
+            "aspen-vault",
+            "serve",
+            "--listen",
+            "127.0.0.1:8443",
+            "--kek-peer-quorum",
+            "3",
+            "--local-kek-share",
+            "/run/keys/share-1.json",
+            "--state-dir",
+            "/var/lib/aspen-vault",
+            "--node-id",
+            "aspen1",
+            "--replication-peer",
+            "aspen2=http://192.168.1.50:8443,aspen3=http://192.168.1.51:8443",
+        ])
+        .expect("parse serve with --kek-peer-quorum");
+
+        match serve_peer.command {
+            molten_vault_shell::cli::VaultSubcommand::Serve(opts) => {
+                assert!(opts.kek_file.is_none());
+                assert!(opts.kek_shares.is_none());
+                assert_eq!(opts.kek_peer_quorum, Some(3));
+                assert_eq!(opts.local_kek_share, Some(std::path::PathBuf::from("/run/keys/share-1.json")));
+                assert_eq!(opts.node_id.as_deref(), Some("aspen1"));
+                assert_eq!(opts.replication_peers.len(), 2);
+            }
+            other => panic!("unexpected subcommand: {other:?}"),
+        }
+
+        // --kek-peer-quorum without --local-kek-share must fail closed.
+        let missing_local = parse_args([
+            "aspen-vault",
+            "serve",
+            "--listen",
+            "127.0.0.1:8443",
+            "--kek-peer-quorum",
+            "3",
+            "--state-dir",
+            "/var/lib/aspen-vault",
+        ]);
+        assert!(missing_local.is_err());
+
+        let lease = parse_args([
+            "aspen-vault",
+            "lease-issue",
+            "--id",
+            "shared/postgres/password",
+            "--machine",
+            "aspen2",
+            "--unit",
+            "postgres.service",
+            "--ttl-secs",
+            "600",
+            "--json",
+        ])
+        .expect("parse lease-issue");
+        match lease.command {
+            molten_vault_shell::cli::VaultSubcommand::LeaseIssue {
+                id,
+                machine,
+                unit,
+                ttl_secs,
+                server,
+                json,
+            } => {
+                assert_eq!(id, "shared/postgres/password");
+                assert_eq!(machine, "aspen2");
+                assert_eq!(unit, "postgres.service");
+                assert_eq!(ttl_secs, Some(600));
+                assert_eq!(server, molten_vault_shell::DEFAULT_VAULT_SERVER_URL);
+                assert!(json);
+            }
+            other => panic!("unexpected subcommand: {other:?}"),
+        }
+
+        let rotate_due = parse_args([
+            "aspen-vault",
+            "rotate-due",
+            "--max-age-secs",
+            "3600",
+            "--rekey-only",
+            "--dry-run",
+            "--json",
+        ])
+        .expect("parse rotate-due");
+        match rotate_due.command {
+            molten_vault_shell::cli::VaultSubcommand::RotateDue {
+                max_age_secs,
+                rekey_only,
+                dry_run,
+                server,
+                json,
+            } => {
+                assert_eq!(max_age_secs, Some(3600));
+                assert!(rekey_only);
+                assert!(dry_run);
+                assert_eq!(server, molten_vault_shell::DEFAULT_VAULT_SERVER_URL);
+                assert!(json);
             }
             other => panic!("unexpected subcommand: {other:?}"),
         }
