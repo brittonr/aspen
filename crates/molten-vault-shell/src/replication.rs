@@ -146,12 +146,13 @@ pub fn verify_boot_attestation(
         .map_err(|err| ("boot_attestation_bad_signature", format!("boot attestation signature invalid: {err}")))
 }
 
-/// Load a [`SignedBootAttestation`] JSON file from disk (refusing symlinks and unknown fields).
+/// Load a [`SignedBootAttestation`] JSON file from disk (refusing symlinks outside `/nix/store/`
+/// and unknown fields).
 ///
 /// # Errors
 /// Returns a diagnostic if reading or parsing fails.
 pub fn load_boot_attestation_file(path: &std::path::Path) -> core::result::Result<SignedBootAttestation, String> {
-    let raw = crate::persist::read_bounded_regular_file(path, MAX_BOOT_ATTESTATION_BYTES)
+    let raw = crate::persist::read_bounded_declarative_config_file(path, MAX_BOOT_ATTESTATION_BYTES)
         .map_err(|err| format!("cannot read boot attestation file: {err}"))?;
     serde_json::from_slice(&raw).map_err(|err| format!("boot attestation {} is invalid JSON: {err}", path.display()))
 }

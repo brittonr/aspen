@@ -168,13 +168,13 @@ impl VaultPeerMap {
     }
 
     /// Load a peer map JSON file (accepts either `{ "<endpoint_id>": "<machine>" }` or
-    /// `{ "peers": { "<endpoint_id>": "<machine>" } }`), refusing symlinks.
+    /// `{ "peers": { "<endpoint_id>": "<machine>" } }`), refusing symlinks outside `/nix/store/`.
     ///
     /// # Errors
     /// Returns a diagnostic if reading, parsing, or validating any endpoint ID or machine slug
     /// fails.
     pub fn load_json_file(path: &std::path::Path) -> core::result::Result<Self, String> {
-        let raw = persist::read_bounded_regular_file(path, MAX_PEER_MAP_BYTES)?;
+        let raw = persist::read_bounded_declarative_config_file(path, MAX_PEER_MAP_BYTES)?;
         let value: serde_json::Value = serde_json::from_slice(&raw)
             .map_err(|err| format!("peer map {} is invalid JSON: {err}", path.display()))?;
         let obj = value.as_object().ok_or_else(|| format!("peer map {} must be a JSON object", path.display()))?;

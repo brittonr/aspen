@@ -117,6 +117,36 @@ pub fn read_bounded_regular_file(path: &std::path::Path, max_bytes: u64) -> core
     Ok(out)
 }
 
+/// Read up to `max_bytes` from a read-only declarative configuration file on disk.
+///
+/// Accepts either a direct regular file or a symlink chain (such as NixOS/OnixOS `/etc/...`
+/// -> `/etc/static/...` -> `/nix/store/...`) whose canonical target is a regular file strictly
+/// inside `/nix/store/`. Symlinks targeting any path outside `/nix/store/` are refused
+/// fail-closed.
+///
+/// # Errors
+/// Returns a diagnostic if the path is missing, a symlink targeting outside `/nix/store/`, not a
+/// regular file, or exceeds `max_bytes`.
+pub fn read_bounded_declarative_config_file(
+    path: &std::path::Path,
+    max_bytes: u64,
+) -> core::result::Result<Vec<u8>, String> {
+    let meta = std::fs::symlink_metadata(path).map_err(|err| format!("cannot inspect {}: {err}", path.display()))?;
+    if meta.file_type().is_symlink() {
+        let canonical =
+            std::fs::canonicalize(path).map_err(|err| format!("cannot canonicalize {}: {err}", path.display()))?;
+        if !canonical.starts_with("/nix/store") {
+            return Err(format!(
+                "{} symlink target {} must reside inside /nix/store",
+                path.display(),
+                canonical.display()
+            ));
+        }
+        return read_bounded_regular_file(&canonical, max_bytes);
+    }
+    read_bounded_regular_file(path, max_bytes)
+}
+
 /// Load a 32-byte raw or 64-char lowercase hex Cluster KEK from disk (refusing symlinks).
 ///
 /// # Errors
@@ -257,14 +287,14 @@ fn write_owner_only_new_file(path: &std::path::Path, bytes: &[u8]) -> core::resu
 }
 
 /// Load and validate a JSON [`molten_vault_core::ApprovedUkiPolicy`] file from disk (refusing
-/// symlinks and unknown fields).
+/// symlinks outside `/nix/store/` and unknown fields).
 ///
 /// # Errors
 /// Returns a diagnostic if reading, JSON decoding, or policy validation fails.
 pub fn load_uki_policy_file(
     path: &std::path::Path,
 ) -> core::result::Result<molten_vault_core::ApprovedUkiPolicy, String> {
-    let raw = read_bounded_regular_file(path, MAX_UKI_POLICY_BYTES)
+    let raw = read_bounded_declarative_config_file(path, MAX_UKI_POLICY_BYTES)
         .map_err(|err| format!("cannot read UKI attestation policy file: {err}"))?;
     let policy: molten_vault_core::ApprovedUkiPolicy = serde_json::from_slice(&raw)
         .map_err(|err| format!("UKI attestation policy {} is invalid JSON: {err}", path.display()))?;
@@ -389,14 +419,14 @@ pub struct VaultReplicationPolicyFile {
     pub replication_peers: Vec<VaultReplicationPolicyPeer>,
 }
 
-/// Load a vault replication policy JSON file from disk (refusing symlinks).
+/// Load a vault replication policy JSON file from disk (refusing symlinks outside `/nix/store/`).
 ///
 /// # Errors
 /// Returns a diagnostic if reading or parsing the JSON file fails.
 pub fn load_replication_policy_file(
     path: &std::path::Path,
 ) -> core::result::Result<VaultReplicationPolicyFile, String> {
-    let raw = read_bounded_regular_file(path, MAX_REPLICATION_POLICY_BYTES)
+    let raw = read_bounded_declarative_config_file(path, MAX_REPLICATION_POLICY_BYTES)
         .map_err(|err| format!("cannot read vault replication policy file: {err}"))?;
     let policy: VaultReplicationPolicyFile = serde_json::from_slice(&raw)
         .map_err(|err| format!("vault replication policy {} is invalid JSON: {err}", path.display()))?;
