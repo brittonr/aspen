@@ -5034,6 +5034,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "molten-fleet-world"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "content-identity-core",
+ "ed25519-dalek 2.2.0",
+ "hex",
+ "molten-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "molten-job-dag-core"
 version = "0.1.0"
 dependencies = [

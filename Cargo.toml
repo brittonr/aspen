@@ -64,6 +64,7 @@ default_scope = [
   "-p", "molten-evidence-proof-core",
   "-p", "molten-executable-extent",
   "-p", "molten-fastpath-core",
+  "-p", "molten-fleet-world",
   "-p", "molten-job-dag-core",
   "-p", "molten-octet",
   "-p", "molten-phases-shell",
@@ -399,6 +400,7 @@ molten-fabric-membership = { overflow-checks = true }
 molten-fabric-time = { overflow-checks = true }
 molten-fabric-transport = { overflow-checks = true }
 molten-fastpath-core = { overflow-checks = true }
+molten-fleet-world = { overflow-checks = true }
 molten-job-dag-core = { overflow-checks = true }
 molten-launch-peering = { overflow-checks = true }
 molten-local-materialization = { overflow-checks = true }

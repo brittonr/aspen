@@ -1,0 +1,19 @@
+[package]
+name = "molten-fleet-world"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Unified Prolly-Tree fleet WorldHead state plane, O(log N) Merkle delta sync, proof-gated WorldPromotion, deterministic admission policy, and incident replay for Aspen"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+blake3 = { version = "1", default-features = false }
+content-identity-core = { git = "https://seed.radicle.garden/zA14jhTdwST4PxPBdsryc4zS7Kpq.git", rev = "7f55597b5dc879b7601856e8d7fd0dbacaa2a498", version = "0.1.0" }
+ed25519-dalek = "2.2"
+hex = "0.4.3"
+molten-core = { path = "../molten-core", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
