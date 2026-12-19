@@ -1,14 +1,257 @@
 //! Multi-node Vault replication, catch-up sync (`/v1/vault/sync` + Iroh `/onix/vault/1`), and
-//! autonomous `k`-of-`n` peer-fetched Shamir threshold unseal (`/v1/vault/unseal-share`).
+//! autonomous `k`-of-`n` peer-fetched Shamir threshold unseal (Iroh `/onix/vault/1` only).
 //!
 //! Security invariants:
 //! - Replicated entries and snapshots carry ONLY envelope-encrypted ciphertexts and metadata; zero
 //!   plaintext ever crosses the replication layer.
-//! - Autonomous peer unseal verifies every peer share's schema, parameters, index uniqueness, and
-//!   BLAKE3 commitment before interpolating `ClusterKek` strictly in zeroized RAM (`zeroize`) with
-//!   ZERO raw `kek.key` ever written to disk.
+//! - Every replicated [`molten_vault_core::VaultLogEntry`] and [`molten_vault_core::VaultSnapshot`]
+//!   is authenticated by `VaultReplicationAuthKey` MAC + pinned replica allowlist + Ed25519
+//!   `verify_strict` signature when a replica public key is pinned.
+//! - Shamir unseal shares are NEVER transmitted over unauthenticated HTTP: peer share exchange
+//!   requires mutually-authenticated Iroh `/onix/vault/1` (`EndpointId` verified) plus optional
+//!   Ed25519-signed [`SignedBootAttestation`] when UKI or generation policy is enabled.
+//! - Autonomous peer unseal collects shares from all reachable peers up to `total_n`, tries every
+//!   `k`-subset containing the local share, verifies BLAKE3 commitment on the reconstructed KEK,
+//!   and holds `ClusterKek` strictly in zeroized RAM (`zeroize`) with ZERO raw `kek.key` written to
+//!   disk.
 
-/// Wire request body for `POST /v1/vault/sync` and Iroh `/onix/vault/1` `sync` RPC.
+/// Schema identifier embedded in [`SignedBootAttestation`] JSON records.
+pub const BOOT_ATTESTATION_SCHEMA: &str = "aspen.vault-boot-attestation.v1";
+const BOOT_ATTESTATION_DOMAIN: &[u8] = b"aspen.vault.boot-attestation.v1\0";
+const MAX_BOOT_ATTESTATION_BYTES: u64 = 16 * 1024;
+const MAX_SUBSET_ATTEMPTS: usize = 256;
+
+/// Cryptographically signed boot attestation binding `(machine, measured_uki_blake3, generation,
+/// issued_ms, expires_ms)` under a pinned Ed25519 boot-attestation authority public key.
+///
+/// Prevents a peer-map member from self-asserting an arbitrary UKI hash or boot generation when
+/// requesting peer Shamir unseal shares.
+#[derive(Clone)]
+#[derive(Debug)]
+#[derive(Eq)]
+#[derive(PartialEq)]
+#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignedBootAttestation {
+    pub schema: String,
+    pub machine: String,
+    pub measured_uki_blake3: String,
+    pub generation: u64,
+    pub issued_ms: u64,
+    pub expires_ms: u64,
+    /// 64-byte (128 lowercase hex chars) Ed25519 signature verified via `verify_strict`.
+    pub signature_hex: String,
+}
+
+impl SignedBootAttestation {
+    /// Canonical domain-separated bytes signed by the boot attestation authority.
+    #[must_use]
+    pub fn canonical_signing_bytes(&self) -> Vec<u8> {
+        let mut buf = Vec::new();
+        buf.extend_from_slice(BOOT_ATTESTATION_DOMAIN);
+        push_len_str(&mut buf, &self.schema);
+        push_len_str(&mut buf, &self.machine);
+        push_len_str(&mut buf, &self.measured_uki_blake3);
+        buf.extend_from_slice(&self.generation.to_be_bytes());
+        buf.extend_from_slice(&self.issued_ms.to_be_bytes());
+        buf.extend_from_slice(&self.expires_ms.to_be_bytes());
+        buf
+    }
+}
+
+/// Sign a [`SignedBootAttestation`] with the boot-attestation authority Ed25519 secret key.
+///
+/// # Errors
+/// Returns a diagnostic if `machine`, `measured_uki_blake3`, or `[issued_ms, expires_ms)` is
+/// invalid.
+pub fn sign_boot_attestation(
+    authority_key: &::iroh::SecretKey,
+    machine: &str,
+    measured_uki_blake3: &str,
+    generation: u64,
+    issued_ms: u64,
+    expires_ms: u64,
+) -> core::result::Result<SignedBootAttestation, String> {
+    molten_vault_core::validate_slug("boot_attestation.machine", machine)
+        .map_err(|err| format!("invalid boot attestation machine `{machine}`: {err}"))?;
+    let parsed_uki = molten_vault_core::ApprovedUkiHash::parse(measured_uki_blake3)
+        .map_err(|err| format!("invalid boot attestation UKI digest: {err}"))?;
+    if expires_ms <= issued_ms {
+        return Err(String::from("boot attestation expires_ms must be > issued_ms"));
+    }
+    let mut attestation = SignedBootAttestation {
+        schema: String::from(BOOT_ATTESTATION_SCHEMA),
+        machine: machine.to_owned(),
+        measured_uki_blake3: parsed_uki.as_str().to_owned(),
+        generation,
+        issued_ms,
+        expires_ms,
+        signature_hex: String::new(),
+    };
+    let sig = authority_key.sign(&attestation.canonical_signing_bytes());
+    attestation.signature_hex = hex::encode(sig.to_bytes());
+    Ok(attestation)
+}
+
+/// Verify a [`SignedBootAttestation`] fail-closed against `authority_pubkey`, `expected_machine`,
+/// and clock-injected `now_ms` using strict Ed25519 verification (`verify_strict`).
+///
+/// # Errors
+/// Returns `(reason_code, diagnostic)` on any schema, machine-binding, expiry, UKI format, or
+/// signature verification failure.
+pub fn verify_boot_attestation(
+    authority_pubkey: &::iroh::PublicKey,
+    attestation: &SignedBootAttestation,
+    expected_machine: &str,
+    now_ms: u64,
+) -> core::result::Result<(), (&'static str, String)> {
+    if attestation.schema != BOOT_ATTESTATION_SCHEMA {
+        return Err((
+            "boot_attestation_invalid_schema",
+            format!("unsupported boot attestation schema `{}`", attestation.schema),
+        ));
+    }
+    if attestation.machine != expected_machine {
+        return Err((
+            "boot_attestation_machine_mismatch",
+            format!("signed boot attestation is bound to `{}`, not `{expected_machine}`", attestation.machine),
+        ));
+    }
+    if molten_vault_core::ApprovedUkiHash::parse(&attestation.measured_uki_blake3).is_err() {
+        return Err((
+            "uki_measurement_malformed",
+            format!("signed boot attestation UKI digest for `{expected_machine}` is malformed"),
+        ));
+    }
+    if attestation.expires_ms <= attestation.issued_ms {
+        return Err((
+            "boot_attestation_invalid_window",
+            String::from("signed boot attestation has invalid [issued_ms, expires_ms) window"),
+        ));
+    }
+    if now_ms < attestation.issued_ms {
+        return Err((
+            "boot_attestation_not_yet_valid",
+            format!("signed boot attestation for `{expected_machine}` is not yet valid"),
+        ));
+    }
+    if now_ms >= attestation.expires_ms {
+        return Err((
+            "boot_attestation_expired",
+            format!("signed boot attestation for `{expected_machine}` has expired"),
+        ));
+    }
+    verify_ed25519_signature_hex(authority_pubkey, &attestation.canonical_signing_bytes(), &attestation.signature_hex)
+        .map_err(|err| ("boot_attestation_bad_signature", format!("boot attestation signature invalid: {err}")))
+}
+
+/// Load a [`SignedBootAttestation`] JSON file from disk (refusing symlinks and unknown fields).
+///
+/// # Errors
+/// Returns a diagnostic if reading or parsing fails.
+pub fn load_boot_attestation_file(path: &std::path::Path) -> core::result::Result<SignedBootAttestation, String> {
+    let raw = crate::persist::read_bounded_regular_file(path, MAX_BOOT_ATTESTATION_BYTES)
+        .map_err(|err| format!("cannot read boot attestation file: {err}"))?;
+    serde_json::from_slice(&raw).map_err(|err| format!("boot attestation {} is invalid JSON: {err}", path.display()))
+}
+
+/// Verify a 128-char hex Ed25519 signature against `pubkey` and `message` using `verify_strict`.
+///
+/// # Errors
+/// Returns a diagnostic if the signature hex is malformed or strict verification fails.
+pub fn verify_ed25519_signature_hex(
+    pubkey: &::iroh::PublicKey,
+    message: &[u8],
+    sig_hex: &str,
+) -> core::result::Result<(), String> {
+    if sig_hex.len() != 128 {
+        return Err(String::from("Ed25519 signature must be exactly 128 lowercase hex characters"));
+    }
+    let decoded = hex::decode(sig_hex).map_err(|err| format!("invalid hex Ed25519 signature: {err}"))?;
+    let sig_bytes: [u8; 64] =
+        decoded.try_into().map_err(|_| String::from("Ed25519 signature must decode to 64 bytes"))?;
+    let sig = ::iroh::Signature::from_bytes(&sig_bytes);
+    pubkey
+        .verify(message, &sig)
+        .map_err(|_| String::from("Ed25519 strict signature verification failed"))
+}
+
+/// Verify a [`molten_vault_core::VaultLogEntry`]'s Ed25519 `leader_signature_hex` against a pinned
+/// `pubkey` (`verify_strict`).
+///
+/// # Errors
+/// Returns a diagnostic if the signature is missing or invalid.
+pub fn verify_entry_ed25519_signature(
+    pubkey: &::iroh::PublicKey,
+    entry: &molten_vault_core::VaultLogEntry,
+) -> core::result::Result<(), String> {
+    let Some(ref sig_hex) = entry.leader_signature_hex else {
+        return Err(format!(
+            "replication entry {} from `{}` is missing required Ed25519 leader_signature_hex",
+            entry.index, entry.leader_node
+        ));
+    };
+    verify_ed25519_signature_hex(pubkey, &entry.canonical_signing_bytes(), sig_hex)
+}
+
+/// Verify a [`molten_vault_core::VaultSnapshot`]'s Ed25519 `signer_signature_hex` against a pinned
+/// `pubkey` (`verify_strict`).
+///
+/// # Errors
+/// Returns a diagnostic if the signature is missing or invalid.
+pub fn verify_snapshot_ed25519_signature(
+    pubkey: &::iroh::PublicKey,
+    snapshot: &molten_vault_core::VaultSnapshot,
+) -> core::result::Result<(), String> {
+    let Some(ref sig_hex) = snapshot.signer_signature_hex else {
+        return Err(format!(
+            "vault snapshot at index {} from `{}` is missing required Ed25519 signer_signature_hex",
+            snapshot.last_included_index, snapshot.signer_node
+        ));
+    };
+    verify_ed25519_signature_hex(pubkey, &snapshot.canonical_signing_bytes(), sig_hex)
+}
+
+/// Verify Ed25519 signatures on all entries and snapshots inside `delta` whenever the entry's
+/// `leader_node` or snapshot's `signer_node` has a pinned Ed25519 `PublicKey` in
+/// `replica_pubkeys`.
+///
+/// # Errors
+/// Returns a diagnostic if any pinned replica's signature is missing or invalid.
+pub fn verify_delta_ed25519_signatures(
+    delta: &molten_vault_core::VaultPeerDelta,
+    replica_pubkeys: &std::collections::BTreeMap<String, ::iroh::PublicKey>,
+) -> core::result::Result<(), String> {
+    match delta {
+        molten_vault_core::VaultPeerDelta::UpToDate { .. } => Ok(()),
+        molten_vault_core::VaultPeerDelta::Entries { entries, .. } => {
+            for entry in entries {
+                if let Some(pubkey) = replica_pubkeys.get(&entry.leader_node) {
+                    verify_entry_ed25519_signature(pubkey, entry)?;
+                }
+            }
+            Ok(())
+        }
+        molten_vault_core::VaultPeerDelta::Snapshot {
+            snapshot,
+            trailing_entries,
+            ..
+        } => {
+            if let Some(pubkey) = replica_pubkeys.get(&snapshot.signer_node) {
+                verify_snapshot_ed25519_signature(pubkey, snapshot)?;
+            }
+            for entry in trailing_entries {
+                if let Some(pubkey) = replica_pubkeys.get(&entry.leader_node) {
+                    verify_entry_ed25519_signature(pubkey, entry)?;
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Wire request body for loopback `POST /v1/vault/sync` and Iroh `/onix/vault/1` `sync` RPC.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -26,7 +269,10 @@ pub struct VaultSyncRequest {
     pub requester_node: Option<String>,
 }
 
-/// Wire request body for `POST /v1/vault/unseal-share` and Iroh `/onix/vault/1` `unseal_share` RPC.
+/// Wire request body for authenticated Iroh `/onix/vault/1` `unseal_share` RPC.
+///
+/// UKI and generation checks ONLY accept cryptographically signed [`SignedBootAttestation`]
+/// evidence verified against a pinned Ed25519 authority key — never self-asserted requester fields.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -41,14 +287,10 @@ pub struct UnsealShareRequest {
     pub expected_commitment_blake3: Option<String>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub measured_uki_blake3: Option<String>,
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub generation: Option<u64>,
+    pub boot_attestation: Option<SignedBootAttestation>,
 }
 
-/// Wire response body returned by `POST /v1/vault/unseal-share` and Iroh `/onix/vault/1`
-/// `unseal_share` RPC.
+/// Wire response body returned by authenticated Iroh `/onix/vault/1` `unseal_share` RPC.
 ///
 /// Redacts the share payload in [`core::fmt::Debug`] (via [`molten_vault_core::KekShare`]).
 #[derive(Clone)]
@@ -68,8 +310,13 @@ pub struct UnsealShareReply {
     pub status: Option<u16>,
 }
 
-/// Server-side policy governing `POST /v1/vault/unseal-share` and Iroh `/onix/vault/1`
-/// `unseal_share` requests.
+/// Server-side policy governing authenticated Iroh `/onix/vault/1` `unseal_share` requests.
+///
+/// When neither UKI policy nor generation floor applies to a requesting machine, the gate enforces
+/// mutually-authenticated Iroh Ed25519 identity + machine allowlist + revocation + commitment
+/// check. Whenever UKI or generation policy is enabled for a machine, a pinned
+/// `boot_attestation_authority` Ed25519 public key AND a valid [`SignedBootAttestation`] are
+/// strictly required (fail closed).
 #[derive(Clone)]
 #[derive(Debug)]
 pub struct UnsealPeerConfig {
@@ -77,6 +324,7 @@ pub struct UnsealPeerConfig {
     pub allowed_machines: std::collections::BTreeSet<String>,
     pub min_generation: Option<u64>,
     pub per_machine_min_generation: std::collections::BTreeMap<String, u64>,
+    pub boot_attestation_authority: Option<::iroh::PublicKey>,
 }
 
 impl UnsealPeerConfig {
@@ -99,17 +347,28 @@ impl UnsealPeerConfig {
             allowed_machines,
             min_generation: None,
             per_machine_min_generation: std::collections::BTreeMap::new(),
+            boot_attestation_authority: None,
         })
     }
 
-    /// Require a minimum boot/system generation globally across all requesting peers.
+    /// Pin the Ed25519 boot-attestation authority public key used to verify
+    /// [`SignedBootAttestation`] receipts for UKI and generation enforcement.
+    #[must_use]
+    pub const fn with_boot_attestation_authority(mut self, pubkey: ::iroh::PublicKey) -> Self {
+        self.boot_attestation_authority = Some(pubkey);
+        self
+    }
+
+    /// Require a minimum boot/system generation globally across all requesting peers (enforced
+    /// strictly via [`SignedBootAttestation`]).
     #[must_use]
     pub const fn with_min_generation(mut self, min_gen: u64) -> Self {
         self.min_generation = Some(min_gen);
         self
     }
 
-    /// Require a minimum boot/system generation for one specific `machine`.
+    /// Require a minimum boot/system generation for one specific `machine` (enforced strictly via
+    /// [`SignedBootAttestation`]).
     ///
     /// # Errors
     /// Returns a diagnostic if `machine` is not a valid ASCII slug.
@@ -125,14 +384,21 @@ impl UnsealPeerConfig {
         Ok(self)
     }
 
-    /// Check whether `presented_generation` satisfies configured generation policy for `machine`.
+    /// True if a generation floor applies to `machine`.
+    #[must_use]
+    pub fn requires_generation_for(&self, machine: &str) -> bool {
+        self.min_generation.is_some() || self.per_machine_min_generation.contains_key(machine)
+    }
+
+    /// Check whether `verified_generation` (extracted from a verified [`SignedBootAttestation`])
+    /// satisfies configured generation policy for `machine`.
     ///
     /// # Errors
     /// Returns a denial reason code & human diagnostic when a required generation floor is unmet.
     pub fn verify_generation(
         &self,
         machine: &str,
-        presented_generation: Option<u64>,
+        verified_generation: Option<u64>,
     ) -> core::result::Result<(), (&'static str, String)> {
         let required = match (self.min_generation, self.per_machine_min_generation.get(machine).copied()) {
             (Some(a), Some(b)) => Some(a.max(b)),
@@ -143,10 +409,10 @@ impl UnsealPeerConfig {
         let Some(min_gen) = required else {
             return Ok(());
         };
-        match presented_generation {
+        match verified_generation {
             None => Err((
                 "generation_missing",
-                format!("machine `{machine}` must present boot generation >= {min_gen} for peer unseal"),
+                format!("machine `{machine}` must present signed boot attestation with generation >= {min_gen}"),
             )),
             Some(gen_val) if gen_val < min_gen => Err((
                 "generation_too_old",
@@ -157,7 +423,7 @@ impl UnsealPeerConfig {
     }
 }
 
-/// Reachable Vault peer endpoint over direct-LAN HTTP or Iroh ALPN `/onix/vault/1`.
+/// Reachable Vault peer endpoint over loopback HTTP or direct-LAN Iroh ALPN `/onix/vault/1`.
 #[derive(Clone)]
 #[derive(Debug)]
 pub enum VaultPeerEndpoint {
@@ -177,6 +443,15 @@ impl VaultPeerEndpoint {
     pub fn machine(&self) -> &str {
         match self {
             Self::Http { machine, .. } | Self::Iroh { machine, .. } => machine.as_str(),
+        }
+    }
+
+    /// Pinned Ed25519 public key for Iroh peers (`None` for loopback HTTP peers).
+    #[must_use]
+    pub const fn endpoint_id(&self) -> Option<::iroh::EndpointId> {
+        match self {
+            Self::Http { .. } => None,
+            Self::Iroh { addr, .. } => Some(addr.id),
         }
     }
 
@@ -256,8 +531,7 @@ pub struct UnsealFromPeersInput<'a> {
     pub local_share_path: &'a std::path::Path,
     pub quorum_k: u8,
     pub requester_machine: &'a str,
-    pub measured_uki_blake3: Option<&'a str>,
-    pub generation: Option<u64>,
+    pub boot_attestation: Option<&'a SignedBootAttestation>,
     pub peers: &'a [VaultPeerEndpoint],
     pub iroh_client: Option<&'a crate::VaultIrohClient>,
 }
@@ -274,15 +548,17 @@ pub struct UnsealedPeerKek {
 }
 
 /// Reconstruct the 32-byte Cluster KEK strictly in zeroized RAM from this node's single local
-/// Shamir share plus `quorum_k - 1` authenticated peer shares fetched over HTTP
-/// (`/v1/vault/unseal-share`) or direct-LAN Iroh (`/onix/vault/1`).
+/// Shamir share plus `quorum_k - 1` authenticated peer shares fetched strictly over mutually
+/// authenticated Iroh ALPN `/onix/vault/1` (never over plain HTTP).
 ///
-/// Fails closed if fewer than `quorum_k` verified shares are available, if any accepted share fails
-/// BLAKE3 commitment verification, or if `quorum_k` violates `2 <= share.threshold_k <= quorum_k <=
-/// share.total_n`. Zero raw KEK bytes are ever written to disk.
+/// Collects valid-commitment-header shares from ALL reachable peers (up to `total_n`) and tries
+/// every `k`-subset containing `local_share` (bounded to [`MAX_SUBSET_ATTEMPTS`]), automatically
+/// bypassing a peer that returned a corrupted share payload if at least `quorum_k - 1` honest peer
+/// shares are reachable. Fails closed if no `k`-subset satisfies BLAKE3 commitment verification.
+/// Zero raw KEK bytes are ever written to disk.
 ///
 /// # Errors
-/// Returns a human-readable diagnostic on parameter, share-loading, network, quorum, or BLAKE3
+/// Returns a human-readable diagnostic on parameter, share-loading, transport, quorum, or BLAKE3
 /// commitment failure.
 pub async fn unseal_kek_from_peers(input: &UnsealFromPeersInput<'_>) -> core::result::Result<UnsealedPeerKek, String> {
     molten_vault_core::validate_slug("requester_machine", input.requester_machine)
@@ -300,23 +576,24 @@ pub async fn unseal_kek_from_peers(input: &UnsealFromPeersInput<'_>) -> core::re
 
     let expected_commitment_hex = local_share.commitment_hex();
     let expected_commitment_bytes = local_share.commitment_blake3;
-    let target_shares = usize::from(input.quorum_k);
+    let target_peer_shares = usize::from(input.quorum_k.saturating_sub(1));
+    let max_peer_shares = usize::from(local_share.total_n.saturating_sub(1));
 
-    let mut collected = vec![local_share.clone()];
     let mut seen_indices = std::collections::BTreeSet::new();
     seen_indices.insert(local_share.index);
-    let mut provider_nodes = Vec::new();
+    let mut peer_candidates: Vec<(String, molten_vault_core::KekShare)> = Vec::new();
     let mut rejected_peers = Vec::new();
 
     let req = UnsealShareRequest {
         requester_machine: input.requester_machine.to_owned(),
         expected_commitment_blake3: Some(expected_commitment_hex.clone()),
-        measured_uki_blake3: input.measured_uki_blake3.map(ToOwned::to_owned),
-        generation: input.generation,
+        boot_attestation: input.boot_attestation.cloned(),
     };
 
+    // Collect shares from ALL reachable peers (up to total_n - 1) so a corrupted payload from one
+    // peer does not abort unseal when an honest k-subset is available.
     for peer in input.peers {
-        if collected.len() >= target_shares {
+        if peer_candidates.len() >= max_peer_shares {
             break;
         }
         let fetched = fetch_unseal_share_from_peer(peer, &req, input.iroh_client).await;
@@ -350,8 +627,7 @@ pub async fn unseal_kek_from_peers(input: &UnsealFromPeersInput<'_>) -> core::re
                     ));
                     continue;
                 }
-                provider_nodes.push(reply.provider_node);
-                collected.push(reply.share);
+                peer_candidates.push((reply.provider_node, reply.share));
             }
             Err(err) => {
                 rejected_peers.push((peer.machine().to_owned(), err));
@@ -359,27 +635,104 @@ pub async fn unseal_kek_from_peers(input: &UnsealFromPeersInput<'_>) -> core::re
         }
     }
 
-    if collected.len() < target_shares {
-        drop(collected);
+    if peer_candidates.len() < target_peer_shares {
+        drop(peer_candidates);
         return Err(format!(
             "autonomous peer unseal failed: gathered {} of {} required shares (rejected/unreachable peers: {})",
             seen_indices.len(),
-            target_shares,
+            input.quorum_k,
             rejected_peers.len()
         ));
     }
 
-    let kek = molten_vault_core::combine_cluster_kek(&collected)
-        .map_err(|err| format!("peer threshold KEK reconstruction failed: {err}"))?;
-    drop(collected);
+    let mut chosen_indices = Vec::new();
+    let mut attempts = 0_usize;
+    let mut last_err = String::from("no k-subset satisfied BLAKE3 commitment verification");
+    let found = find_valid_quorum_subset(
+        &local_share,
+        &peer_candidates,
+        target_peer_shares,
+        0,
+        &mut chosen_indices,
+        &mut attempts,
+        &mut last_err,
+    );
 
-    Ok(UnsealedPeerKek {
-        kek,
-        local_share,
-        provider_nodes,
-        commitment_blake3: expected_commitment_hex,
-        rejected_peers,
-    })
+    if let Some((kek, provider_nodes)) = found {
+        // Record any candidate peer excluded from the winning subset if earlier subsets failed.
+        if attempts > 1 {
+            for (provider, _) in &peer_candidates {
+                if !provider_nodes.contains(provider) {
+                    rejected_peers.push((
+                        provider.clone(),
+                        String::from("excluded after share subset failed BLAKE3 commitment check"),
+                    ));
+                }
+            }
+        }
+        drop(peer_candidates);
+        return Ok(UnsealedPeerKek {
+            kek,
+            local_share,
+            provider_nodes,
+            commitment_blake3: expected_commitment_hex,
+            rejected_peers,
+        });
+    }
+
+    drop(peer_candidates);
+    Err(format!("peer threshold KEK reconstruction failed after {attempts} subset attempt(s): {last_err}"))
+}
+
+fn find_valid_quorum_subset(
+    local_share: &molten_vault_core::KekShare,
+    candidates: &[(String, molten_vault_core::KekShare)],
+    needed: usize,
+    start: usize,
+    chosen: &mut Vec<usize>,
+    attempts: &mut usize,
+    last_err: &mut String,
+) -> Option<(molten_vault_core::ClusterKek, Vec<String>)> {
+    if *attempts >= MAX_SUBSET_ATTEMPTS {
+        return None;
+    }
+    if chosen.len() == needed {
+        *attempts = attempts.saturating_add(1);
+        let mut quorum = Vec::with_capacity(needed.saturating_add(1));
+        quorum.push(local_share.clone());
+        let mut providers = Vec::with_capacity(needed);
+        for &idx in chosen.iter() {
+            if let Some((provider, share)) = candidates.get(idx) {
+                providers.push(provider.clone());
+                quorum.push(share.clone());
+            }
+        }
+        let res = molten_vault_core::combine_cluster_kek(&quorum);
+        drop(quorum);
+        return match res {
+            Ok(kek) => Some((kek, providers)),
+            Err(err) => {
+                *last_err = err.to_string();
+                None
+            }
+        };
+    }
+
+    let remaining_needed = needed.saturating_sub(chosen.len());
+    let limit = candidates.len().saturating_sub(remaining_needed);
+    for idx in start..=limit {
+        if idx >= candidates.len() || *attempts >= MAX_SUBSET_ATTEMPTS {
+            break;
+        }
+        chosen.push(idx);
+        if let Some(hit) =
+            find_valid_quorum_subset(local_share, candidates, needed, idx + 1, chosen, attempts, last_err)
+        {
+            return Some(hit);
+        }
+        chosen.pop();
+    }
+    None
 }
 
 async fn fetch_unseal_share_from_peer(
@@ -388,21 +741,9 @@ async fn fetch_unseal_share_from_peer(
     iroh_client: Option<&crate::VaultIrohClient>,
 ) -> core::result::Result<UnsealShareReply, String> {
     match peer {
-        VaultPeerEndpoint::Http { url, .. } => {
-            let client = crate::VaultHttpClient::new(url)?;
-            let body = serde_json::to_vec(req).map_err(|err| format!("encode unseal request: {err}"))?;
-            let mut headers: Vec<(&str, &str)> = vec![(crate::http::VERIFIED_MACHINE_HEADER, &req.requester_machine)];
-            if let Some(ref uki) = req.measured_uki_blake3 {
-                headers.push((crate::http::MEASURED_UKI_HEADER, uki.as_str()));
-            }
-            let reply = client
-                .request_json_with_headers(hyper::Method::POST, "/v1/vault/unseal-share", Some(body), &headers)
-                .await?;
-            if !(200..300).contains(&reply.status) {
-                return Err(format!("peer HTTP {}: {}", reply.status, reply.body));
-            }
-            serde_json::from_value(reply.body).map_err(|err| format!("decode unseal share reply: {err}"))
-        }
+        VaultPeerEndpoint::Http { url, .. } => Err(format!(
+            "refusing to fetch Shamir KEK unseal share over unauthenticated HTTP `{url}`; use iroh://<eid>@<ip>:<port>"
+        )),
         VaultPeerEndpoint::Iroh { addr, .. } => {
             let client = iroh_client
                 .ok_or_else(|| String::from("Iroh peer configured for unseal without an active VaultIrohClient"))?;
@@ -488,18 +829,30 @@ pub struct CatchUpReport {
     pub used_snapshot: bool,
 }
 
-/// Pull catch-up deltas or verified snapshots from `peers` via `/v1/vault/sync` (HTTP) or
-/// `/onix/vault/1` (Iroh) and atomically bring `store` up to the highest reachable peer index.
+/// Pull catch-up deltas or verified snapshots from `peers` via loopback `/v1/vault/sync` (HTTP) or
+/// mutually-authenticated `/onix/vault/1` (Iroh), verify `VaultReplicationAuthKey` MAC + pinned
+/// replica allowlist + Ed25519 `verify_strict` signatures, and atomically bring `store` up to the
+/// highest reachable peer index.
 ///
 /// # Errors
-/// Returns a diagnostic if reading local status, decoding a delta, or applying a verified delta
-/// fails, or if zero peers are reachable.
+/// Returns a diagnostic if reading local status, decoding a delta, verifying signatures/MACs, or
+/// applying a verified delta fails, or if zero peers are reachable.
 pub async fn catch_up_store_from_peers(
     store: &crate::VaultStore,
     peers: &[VaultPeerEndpoint],
     iroh_client: Option<&crate::VaultIrohClient>,
 ) -> core::result::Result<CatchUpReport, String> {
     let status = store.replication_status()?;
+    let mut allowed_replicas = std::collections::BTreeSet::new();
+    let mut replica_pubkeys = std::collections::BTreeMap::new();
+    allowed_replicas.insert(status.node_id.clone());
+    for peer in peers {
+        allowed_replicas.insert(peer.machine().to_owned());
+        if let Some(eid) = peer.endpoint_id() {
+            replica_pubkeys.insert(peer.machine().to_owned(), eid);
+        }
+    }
+
     let mut best: Option<(String, u64, molten_vault_core::VaultPeerDelta)> = None;
     let mut errors = Vec::new();
 
@@ -514,6 +867,10 @@ pub async fn catch_up_store_from_peers(
         .await;
         match fetched {
             Ok(delta) => {
+                if let Err(err) = verify_delta_ed25519_signatures(&delta, &replica_pubkeys) {
+                    errors.push(format!("{}: {err}", peer.machine()));
+                    continue;
+                }
                 let target_index = delta_target_index(&delta);
                 let is_better = match &best {
                     None => true,
@@ -528,12 +885,12 @@ pub async fn catch_up_store_from_peers(
     }
 
     let Some((peer_name, _idx, delta)) = best else {
-        return Err(format!("catch-up sync failed: no peers reachable ({})", errors.join("; ")));
+        return Err(format!("catch-up sync failed: no verified peers reachable ({})", errors.join("; ")));
     };
 
     let used_snapshot = matches!(delta, molten_vault_core::VaultPeerDelta::Snapshot { .. });
     let applied_count = store
-        .apply_peer_delta(&delta)
+        .apply_peer_delta(&delta, &allowed_replicas)
         .map_err(|err| format!("failed to apply verified delta from peer `{peer_name}`: {err}"))?;
     let updated = store.replication_status()?;
 
@@ -589,4 +946,9 @@ fn delta_target_index(delta: &molten_vault_core::VaultPeerDelta) -> u64 {
             None => snapshot.last_included_index,
         },
     }
+}
+
+fn push_len_str(buf: &mut Vec<u8>, value: &str) {
+    buf.extend_from_slice(&(value.len() as u64).to_be_bytes());
+    buf.extend_from_slice(value.as_bytes());
 }

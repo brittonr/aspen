@@ -45,14 +45,17 @@ impl VaultHttpServer {
                     }
                     accepted = listener.accept() => {
                         match accepted {
-                            Ok((stream, _peer_addr)) => {
+                            Ok((stream, peer_addr)) => {
                                 let svc = service.clone();
+                                let is_loopback = peer_addr.ip().is_loopback();
                                 tokio::spawn(async move {
                                     let io = hyper_util::rt::TokioIo::new(stream);
                                     let handler = hyper::service::service_fn(move |req| {
                                         let svc = svc.clone();
                                         async move {
-                                            Ok::<_, core::convert::Infallible>(dispatch_http_request(svc, req).await)
+                                            Ok::<_, core::convert::Infallible>(
+                                                dispatch_http_request(svc, req, is_loopback).await,
+                                            )
                                         }
                                     });
                                     drop(hyper::server::conn::http1::Builder::new().serve_connection(io, handler).await);
@@ -90,6 +93,7 @@ impl VaultHttpServer {
 async fn dispatch_http_request(
     service: crate::VaultAuthorityService,
     req: hyper::Request<hyper::body::Incoming>,
+    is_loopback: bool,
 ) -> hyper::Response<http_body_util::Full<bytes::Bytes>> {
     let method = req.method().clone();
     let path = req.uri().path().trim_end_matches('/').to_owned();
@@ -137,12 +141,14 @@ async fn dispatch_http_request(
         (hyper::Method::GET, "/v1/secrets/audit") => service.handle_audit(query.as_deref()),
         (hyper::Method::GET, "/v1/secrets/receipts") => service.handle_reveal_receipts(query.as_deref()),
         (hyper::Method::GET, "/v1/secrets/health") => service.handle_health(),
-        (hyper::Method::POST, "/v1/vault/sync") => service.handle_sync(&collected),
-        (hyper::Method::POST, "/v1/vault/replicate") => service.handle_replicate_entry(&collected),
-        (hyper::Method::GET, "/v1/vault/status") => service.handle_vault_status(),
-        (hyper::Method::POST, "/v1/vault/unseal-share") => {
-            service.handle_unseal_share(&collected, verified_machine.as_deref(), measured_uki.as_deref(), now_ms)
-        }
+        (hyper::Method::POST, "/v1/vault/sync") => service.handle_sync(&collected, None, is_loopback),
+        (hyper::Method::POST, "/v1/vault/replicate") => service.handle_replicate_entry(&collected, None, is_loopback),
+        (hyper::Method::GET, "/v1/vault/status") => service.handle_vault_status(None, is_loopback),
+        (hyper::Method::POST, "/v1/vault/unseal-share") => crate::VaultResponse::error(
+            403,
+            "vault_unseal_iroh_required",
+            "peer Shamir unseal shares are only served over mutually-authenticated Iroh /onix/vault/1, never plain HTTP",
+        ),
         (
             _,
             "/v1/secrets"

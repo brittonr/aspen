@@ -133,6 +133,7 @@ pub struct VaultAuthorityService {
     default_actor: String,
     uki_policy: std::sync::Arc<molten_vault_core::ApprovedUkiPolicy>,
     unseal_config: Option<std::sync::Arc<crate::replication::UnsealPeerConfig>>,
+    replica_peers: std::sync::Arc<std::collections::BTreeMap<String, Option<::iroh::PublicKey>>>,
     replication_tx: Option<tokio::sync::mpsc::UnboundedSender<molten_vault_core::VaultLogEntry>>,
 }
 
@@ -146,6 +147,7 @@ impl VaultAuthorityService {
             default_actor: String::from("aspen-vault-operator"),
             uki_policy: std::sync::Arc::new(molten_vault_core::ApprovedUkiPolicy::new(false)),
             unseal_config: None,
+            replica_peers: std::sync::Arc::new(std::collections::BTreeMap::new()),
             replication_tx: None,
         }
     }
@@ -157,12 +159,32 @@ impl VaultAuthorityService {
         self
     }
 
-    /// Attach a peer Shamir unseal share server configuration (gated by machine allowlist +
-    /// UKI/generation policy + signed reveal receipts).
+    /// Attach a peer Shamir unseal share server configuration (Iroh-only, gated by transport
+    /// identity + allowlist + revocation + optional Ed25519-signed boot attestation).
     #[must_use]
     pub fn with_unseal_config(mut self, config: crate::replication::UnsealPeerConfig) -> Self {
         self.unseal_config = Some(std::sync::Arc::new(config));
         self
+    }
+
+    /// Register the pinned set of authorized vault replica nodes (strictly separate from the
+    /// general client `VaultPeerMap`). Only nodes in this set may replicate entries, sync deltas,
+    /// or inspect replication status.
+    #[must_use]
+    pub fn with_replica_peers(mut self, peers: std::collections::BTreeMap<String, Option<::iroh::PublicKey>>) -> Self {
+        self.replica_peers = std::sync::Arc::new(peers);
+        self
+    }
+
+    /// Populate the pinned authorized replica set directly from configured
+    /// [`crate::VaultPeerEndpoint`] entries (pinning each Iroh peer's Ed25519 `PublicKey`).
+    #[must_use]
+    pub fn with_replica_endpoints(self, endpoints: &[crate::VaultPeerEndpoint]) -> Self {
+        let mut map = std::collections::BTreeMap::new();
+        for peer in endpoints {
+            map.insert(peer.machine().to_owned(), peer.endpoint_id());
+        }
+        self.with_replica_peers(map)
     }
 
     /// Attach a replication broadcast channel so every locally committed mutation is forwarded to
@@ -503,9 +525,14 @@ impl VaultAuthorityService {
         }
     }
 
-    /// Handle `GET /v1/vault/status` and Iroh `/onix/vault/1` `status` RPC.
+    /// Handle loopback `GET /v1/vault/status` and authenticated Iroh `/onix/vault/1` `status` RPC.
+    ///
+    /// Gated by the pinned `replica_peers` allowlist over Iroh and loopback-only over HTTP.
     #[must_use]
-    pub fn handle_vault_status(&self) -> crate::VaultResponse {
+    pub fn handle_vault_status(&self, verified_machine: Option<&str>, is_loopback_http: bool) -> crate::VaultResponse {
+        if let Err(resp) = self.authorize_replica_caller(verified_machine, None, is_loopback_http, false) {
+            return resp;
+        }
         match self.store.replication_status() {
             Ok(status) => match serde_json::to_value(&status) {
                 Ok(val) => crate::VaultResponse::ok(val),
@@ -515,9 +542,17 @@ impl VaultAuthorityService {
         }
     }
 
-    /// Handle `POST /v1/vault/sync` and Iroh `/onix/vault/1` `sync` RPC.
+    /// Handle loopback `POST /v1/vault/sync` and authenticated Iroh `/onix/vault/1` `sync` RPC.
+    ///
+    /// Gated strictly by the pinned `replica_peers` allowlist (separate from client `peer_map`)
+    /// over Iroh and loopback-only + replica allowlist over HTTP.
     #[must_use]
-    pub fn handle_sync(&self, body: &[u8]) -> crate::VaultResponse {
+    pub fn handle_sync(
+        &self,
+        body: &[u8],
+        verified_machine: Option<&str>,
+        is_loopback_http: bool,
+    ) -> crate::VaultResponse {
         let parsed: crate::replication::VaultSyncRequest = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
@@ -528,6 +563,11 @@ impl VaultAuthorityService {
                 );
             }
         };
+        if let Err(resp) =
+            self.authorize_replica_caller(verified_machine, parsed.requester_node.as_deref(), is_loopback_http, true)
+        {
+            return resp;
+        }
         match self.store.build_peer_delta(parsed.last_applied_index, parsed.catalog_root_blake3.as_deref()) {
             Ok(delta) => match serde_json::to_value(&delta) {
                 Ok(val) => crate::VaultResponse::ok(val),
@@ -537,9 +577,23 @@ impl VaultAuthorityService {
         }
     }
 
-    /// Handle `POST /v1/vault/replicate` and Iroh `/onix/vault/1` `replicate_entry` RPC.
+    /// Handle loopback `POST /v1/vault/replicate` and authenticated Iroh `/onix/vault/1`
+    /// `replicate_entry` RPC.
+    ///
+    /// Verifies:
+    /// 1. Transport gating: Iroh peer must be in `replica_peers` AND match `entry.leader_node`;
+    ///    HTTP caller must be loopback AND `entry.leader_node` must be in `replica_peers`.
+    /// 2. Pinned Ed25519 `verify_strict` leader signature when a public key is pinned for
+    ///    `entry.leader_node` (always true for Iroh peers).
+    /// 3. `VaultReplicationAuthKey` keyed BLAKE3 MAC, bounded term jump (`<= MAX_TERM_JUMP`),
+    ///    monotonic `(term, index)` fencing, and catalog root chain continuity.
     #[must_use]
-    pub fn handle_replicate_entry(&self, body: &[u8]) -> crate::VaultResponse {
+    pub fn handle_replicate_entry(
+        &self,
+        body: &[u8],
+        verified_machine: Option<&str>,
+        is_loopback_http: bool,
+    ) -> crate::VaultResponse {
         let parsed: ReplicateEntryBody = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
@@ -550,7 +604,34 @@ impl VaultAuthorityService {
                 );
             }
         };
-        match self.store.apply_replicated_entry(&parsed.entry) {
+        if let Err(resp) = self.authorize_replica_caller(
+            verified_machine,
+            Some(parsed.entry.leader_node.as_str()),
+            is_loopback_http,
+            true,
+        ) {
+            return resp;
+        }
+        if let Some(verified) = verified_machine
+            && verified != parsed.entry.leader_node
+        {
+            return crate::VaultResponse::error(
+                403,
+                "vault_replica_leader_spoof",
+                format!(
+                    "authenticated replica `{verified}` cannot submit entry claiming leader `{}`",
+                    parsed.entry.leader_node
+                ),
+            );
+        }
+        if let Some(Some(pinned_pubkey)) = self.replica_peers.get(&parsed.entry.leader_node)
+            && let Err(err) = crate::replication::verify_entry_ed25519_signature(pinned_pubkey, &parsed.entry)
+        {
+            return crate::VaultResponse::error(403, "vault_replica_bad_signature", err);
+        }
+
+        let allowed_replicas: std::collections::BTreeSet<String> = self.replica_peers.keys().cloned().collect();
+        match self.store.apply_replicated_entry(&parsed.entry, &allowed_replicas) {
             Ok(()) => match self.store.replication_status() {
                 Ok(status) => crate::VaultResponse::ok(serde_json::json!({
                     "applied": true,
@@ -564,20 +645,25 @@ impl VaultAuthorityService {
         }
     }
 
-    /// Handle `POST /v1/vault/unseal-share` and Iroh `/onix/vault/1` `unseal_share` RPC.
+    /// Handle authenticated Iroh `/onix/vault/1` `unseal_share` RPC (NEVER served over plain HTTP).
     ///
     /// Strictly gated by:
     /// 1. Local Shamir share configured.
-    /// 2. Verified transport identity (no spoofing) + explicit machine allowlist.
+    /// 2. Mandatory transport-verified Iroh identity (`verified_machine == Some(_)` — fails closed
+    ///    when `None`), anti-spoof match against `requester_machine`, and explicit machine
+    ///    allowlist.
     /// 3. Machine not revoked in catalog.
-    /// 4. Measured UKI attestation policy + optional boot generation policy.
+    /// 4. Whenever UKI policy or generation policy applies to the machine: mandatory Ed25519-signed
+    ///    [`crate::SignedBootAttestation`] verified (`verify_strict`) against the pinned
+    ///    `boot_attestation_authority` public key (never trusts self-asserted UKI or generation).
+    ///    When neither policy applies, this gate enforces Iroh transport identity + allowlist +
+    ///    revocation + commitment check.
     /// 5. Commitment match check + signed [`molten_vault_core::VaultRevealReceipt`] audit logging.
     #[must_use]
     pub fn handle_unseal_share(
         &self,
         body: &[u8],
         verified_machine: Option<&str>,
-        header_measured_uki: Option<&str>,
         now_ms: u64,
     ) -> crate::VaultResponse {
         let Some(ref config) = self.unseal_config else {
@@ -587,39 +673,47 @@ impl VaultAuthorityService {
                 "peer unseal share serving is not configured on this node",
             );
         };
+        let Some(verified) = verified_machine else {
+            let _ = self.store.record_unseal_share_decision(
+                "unauthenticated-transport",
+                false,
+                Some("unseal_transport_unauthenticated"),
+                now_ms,
+            );
+            return crate::VaultResponse::error(
+                403,
+                "vault_unseal_transport_unauthenticated",
+                "peer Shamir unseal share requires cryptographically authenticated Iroh transport identity",
+            );
+        };
         let parsed: crate::replication::UnsealShareRequest = match serde_json::from_slice(body) {
             Ok(parsed) => parsed,
             Err(err) => {
                 return crate::VaultResponse::error(
                     400,
                     "vault_bad_request",
-                    format!("invalid /v1/vault/unseal-share body: {err}"),
+                    format!("invalid unseal_share request body: {err}"),
                 );
             }
         };
         if let Err(err) = molten_vault_core::validate_slug("requester_machine", &parsed.requester_machine) {
             return crate::VaultResponse::from_secret_error(&err);
         }
+        if verified != parsed.requester_machine {
+            let _ = self.store.record_unseal_share_decision(verified, false, Some("unseal_machine_spoof"), now_ms);
+            return crate::VaultResponse::error(
+                403,
+                "vault_unseal_machine_spoof",
+                format!(
+                    "authenticated peer `{verified}` cannot request unseal share for `{}`",
+                    parsed.requester_machine
+                ),
+            );
+        }
 
-        let effective_machine = match verified_machine {
-            Some(verified) if verified != parsed.requester_machine => {
-                let _ = self.store.record_unseal_share_decision(verified, false, Some("unseal_machine_spoof"), now_ms);
-                return crate::VaultResponse::error(
-                    403,
-                    "vault_unseal_machine_spoof",
-                    format!(
-                        "authenticated peer `{verified}` cannot request unseal share for `{}`",
-                        parsed.requester_machine
-                    ),
-                );
-            }
-            Some(verified) => verified,
-            None => parsed.requester_machine.as_str(),
-        };
-
-        if !config.allowed_machines.contains(effective_machine) {
+        if !config.allowed_machines.contains(verified) {
             let _ = self.store.record_unseal_share_decision(
-                effective_machine,
+                verified,
                 false,
                 Some("unseal_machine_not_allowlisted"),
                 now_ms,
@@ -627,73 +721,77 @@ impl VaultAuthorityService {
             return crate::VaultResponse::error(
                 403,
                 "vault_unseal_unauthorized",
-                format!("machine `{effective_machine}` is not in the peer unseal allowlist"),
+                format!("machine `{verified}` is not in the peer unseal allowlist"),
             );
         }
 
-        match self.store.is_machine_revoked(effective_machine) {
+        match self.store.is_machine_revoked(verified) {
             Ok(true) => {
-                let _ =
-                    self.store.record_unseal_share_decision(effective_machine, false, Some("machine_revoked"), now_ms);
+                let _ = self.store.record_unseal_share_decision(verified, false, Some("machine_revoked"), now_ms);
                 return crate::VaultResponse::error(
                     403,
                     "secret_machine_revoked",
-                    format!("machine `{effective_machine}` is revoked"),
+                    format!("machine `{verified}` is revoked"),
                 );
             }
             Ok(false) => {}
             Err(err) => return crate::VaultResponse::error(500, "secret_store", err),
         }
 
-        let effective_uki = match reconcile_measured_uki(header_measured_uki, parsed.measured_uki_blake3.as_deref()) {
-            Ok(measured) => measured,
-            Err(()) => {
-                let denial = molten_vault_core::UkiAttestationDenial::MeasurementConflict {
-                    machine: String::from(effective_machine),
-                };
+        let requires_uki = self.uki_policy.requires_attestation_for(verified);
+        let requires_gen = config.requires_generation_for(verified);
+        if requires_uki || requires_gen {
+            let Some(ref authority_pubkey) = config.boot_attestation_authority else {
+                let _ = self.store.record_unseal_share_decision(
+                    verified,
+                    false,
+                    Some("boot_attestation_authority_unconfigured"),
+                    now_ms,
+                );
+                return crate::VaultResponse::error(
+                    403,
+                    "vault_boot_attestation_unconfigured",
+                    "UKI/generation policy requires a pinned boot_attestation_authority public key",
+                );
+            };
+            let Some(ref attestation) = parsed.boot_attestation else {
+                let _ =
+                    self.store.record_unseal_share_decision(verified, false, Some("boot_attestation_missing"), now_ms);
+                return crate::VaultResponse::error(
+                    403,
+                    "vault_boot_attestation_missing",
+                    format!("machine `{verified}` must present a signed boot attestation for peer unseal"),
+                );
+            };
+            if let Err((code, message)) =
+                crate::replication::verify_boot_attestation(authority_pubkey, attestation, verified, now_ms)
+            {
+                self.store.record_uki_attestation_denial(None, verified, Some("aspen-vault.service"), code, now_ms);
+                let _ = self.store.record_unseal_share_decision(verified, false, Some(code), now_ms);
+                return crate::VaultResponse::error(403, "vault_boot_attestation_denied", message);
+            }
+            if let Err(denial) = self.uki_policy.verify(verified, Some(attestation.measured_uki_blake3.as_str())) {
                 self.store.record_uki_attestation_denial(
                     None,
-                    effective_machine,
+                    verified,
                     Some("aspen-vault.service"),
                     denial.reason_code(),
                     now_ms,
                 );
-                let _ = self.store.record_unseal_share_decision(
-                    effective_machine,
-                    false,
-                    Some(denial.reason_code()),
-                    now_ms,
-                );
+                let _ = self.store.record_unseal_share_decision(verified, false, Some(denial.reason_code()), now_ms);
                 return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
             }
-        };
-
-        if let Err(denial) = self.uki_policy.verify(effective_machine, effective_uki) {
-            self.store.record_uki_attestation_denial(
-                None,
-                effective_machine,
-                Some("aspen-vault.service"),
-                denial.reason_code(),
-                now_ms,
-            );
-            let _ =
-                self.store
-                    .record_unseal_share_decision(effective_machine, false, Some(denial.reason_code()), now_ms);
-            return crate::VaultResponse::error(403, "secret_uki_attestation_denied", denial.to_string());
-        }
-
-        if let Err((code, message)) = config.verify_generation(effective_machine, parsed.generation) {
-            let _ = self.store.record_unseal_share_decision(effective_machine, false, Some(code), now_ms);
-            return crate::VaultResponse::error(403, "vault_generation_denied", message);
+            if let Err((code, message)) = config.verify_generation(verified, Some(attestation.generation)) {
+                let _ = self.store.record_unseal_share_decision(verified, false, Some(code), now_ms);
+                return crate::VaultResponse::error(403, "vault_generation_denied", message);
+            }
         }
 
         let local_commitment = config.local_share.commitment_hex();
         if let Some(ref expected) = parsed.expected_commitment_blake3
             && expected != &local_commitment
         {
-            let _ =
-                self.store
-                    .record_unseal_share_decision(effective_machine, false, Some("commitment_mismatch"), now_ms);
+            let _ = self.store.record_unseal_share_decision(verified, false, Some("commitment_mismatch"), now_ms);
             return crate::VaultResponse::error(
                 409,
                 "vault_commitment_mismatch",
@@ -701,7 +799,7 @@ impl VaultAuthorityService {
             );
         }
 
-        let reveal_receipt = match self.store.record_unseal_share_decision(effective_machine, true, None, now_ms) {
+        let reveal_receipt = match self.store.record_unseal_share_decision(verified, true, None, now_ms) {
             Ok(receipt) => receipt,
             Err(err) => return crate::VaultResponse::error(500, "secret_store", err),
         };
@@ -718,6 +816,49 @@ impl VaultAuthorityService {
             Ok(val) => crate::VaultResponse::ok(val),
             Err(err) => crate::VaultResponse::error(500, "vault_encode", err.to_string()),
         }
+    }
+
+    fn authorize_replica_caller(
+        &self,
+        verified_machine: Option<&str>,
+        claimed_replica: Option<&str>,
+        is_loopback_http: bool,
+        require_replica_membership: bool,
+    ) -> core::result::Result<(), crate::VaultResponse> {
+        if let Some(verified) = verified_machine {
+            if !self.replica_peers.contains_key(verified) {
+                return Err(crate::VaultResponse::error(
+                    403,
+                    "vault_replica_unauthorized",
+                    format!("peer `{verified}` is not an enrolled vault replica"),
+                ));
+            }
+            return Ok(());
+        }
+        if !is_loopback_http {
+            return Err(crate::VaultResponse::error(
+                403,
+                "vault_loopback_required",
+                "HTTP replication endpoints are restricted to loopback; use authenticated Iroh /onix/vault/1 across hosts",
+            ));
+        }
+        if require_replica_membership {
+            let Some(node) = claimed_replica else {
+                return Err(crate::VaultResponse::error(
+                    403,
+                    "vault_replica_unauthorized",
+                    "loopback replication call requires an enrolled replica identifier",
+                ));
+            };
+            if !self.replica_peers.contains_key(node) {
+                return Err(crate::VaultResponse::error(
+                    403,
+                    "vault_replica_unauthorized",
+                    format!("node `{node}` is not in this vault's configured replica set"),
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Handle `POST /v1/secrets/lease-issue`.

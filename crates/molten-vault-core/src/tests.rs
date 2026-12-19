@@ -454,11 +454,17 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     assert_eq!(crate::quorum_size(5), 3);
 
     let kek = crate::ClusterKek::from_bytes([0x5a; 32]);
-    let mut nodes: alloc::vec::Vec<crate::VaultReplicationState> =
-        ["aspen1", "aspen2", "aspen3", "britton-desktop", "britton-mac-pro"]
-            .into_iter()
-            .map(|name| crate::VaultReplicationState::new(name).expect("init replica"))
-            .collect();
+    let auth_key = crate::VaultReplicationAuthKey::derive_from_kek(&kek);
+    let wrong_auth_key = crate::VaultReplicationAuthKey::from_bytes([0x22; 32]);
+    assert_eq!(alloc::format!("{auth_key:?}"), "VaultReplicationAuthKey([REDACTED])");
+
+    let replica_names = ["aspen1", "aspen2", "aspen3", "britton-desktop", "britton-mac-pro"];
+    let allowed_replicas: alloc::collections::BTreeSet<alloc::string::String> =
+        replica_names.iter().map(|s| alloc::string::String::from(*s)).collect();
+    let mut nodes: alloc::vec::Vec<crate::VaultReplicationState> = replica_names
+        .into_iter()
+        .map(|name| crate::VaultReplicationState::new(name).expect("init replica"))
+        .collect();
 
     let id = crate::SecretId::parse("shared/postgres/password").expect("id");
     let acl = sample_acl(&["aspen1", "aspen2", "aspen3", "britton-desktop", "britton-mac-pro"], &["postgres.service"]);
@@ -466,7 +472,7 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     // Step 1: All 5 nodes replicate initial PutSecret (index 1, term 1).
     let env_v1 = seal_test(&kek, &id, 1, b"PG_SUPER_SECRET_V1", 10);
     let e1 = nodes[0]
-        .propose_and_apply(1, crate::VaultReplicationCommand::PutSecret {
+        .propose_and_apply(1, &auth_key, crate::VaultReplicationCommand::PutSecret {
             id: id.clone(),
             envelope: env_v1,
             acl: acl.clone(),
@@ -476,7 +482,7 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
         .expect("propose put v1");
     let root_after_e1 = nodes[0].catalog_root_blake3.clone();
     for follower in &mut nodes[1..] {
-        follower.apply_entry(&e1).expect("apply e1");
+        follower.apply_entry(&e1, &auth_key, &allowed_replicas).expect("apply e1");
         assert_eq!(follower.catalog_root_blake3, root_after_e1);
     }
 
@@ -484,7 +490,7 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     nodes[0].advance_term(2).expect("advance term to 2");
     let env_v2 = seal_test(&kek, &id, 2, b"PG_SUPER_SECRET_V2", 20);
     let e2 = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::RotateSecret {
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::RotateSecret {
             id: id.clone(),
             envelope: env_v2,
             acl: None,
@@ -506,13 +512,13 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
         .expect("issue lease")
     };
     let e3 = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::IssueLease {
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::IssueLease {
             lease: lease.clone(),
             actor: alloc::string::String::from("ops"),
         })
         .expect("propose issue lease");
     let e4 = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::RevokeMachine {
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::RevokeMachine {
             machine: alloc::string::String::from("aspen3"),
             actor: alloc::string::String::from("ops"),
             reason: alloc::string::String::from("maintenance"),
@@ -520,14 +526,14 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
         })
         .expect("propose revoke machine");
     let e5 = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::RestoreMachine {
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::RestoreMachine {
             machine: alloc::string::String::from("aspen3"),
             actor: alloc::string::String::from("ops"),
             now_ms: 3_500,
         })
         .expect("propose restore machine");
     let e6 = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::RevokeLease {
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::RevokeLease {
             lease_id: lease.lease_id.clone(),
             actor: alloc::string::String::from("ops"),
             reason: alloc::string::String::from("rotated"),
@@ -540,7 +546,7 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     let mut acked = 1_usize;
     for follower in &mut nodes[1..3] {
         for entry in [&e2, &e3, &e4, &e5, &e6] {
-            follower.apply_entry(entry).expect("follower apply");
+            follower.apply_entry(entry, &auth_key, &allowed_replicas).expect("follower apply");
         }
         assert_eq!(follower.catalog_root_blake3, root_after_e6);
         acked += 1;
@@ -548,9 +554,12 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     assert!(acked >= crate::quorum_size(nodes.len()));
 
     // Step 3: Node 3 rejoins and catches up via incremental VaultPeerDelta::Entries!
-    let delta_entries = nodes[0].build_peer_delta(nodes[3].last_applied_index, Some(&nodes[3].catalog_root_blake3));
+    let delta_entries =
+        nodes[0].build_peer_delta(nodes[3].last_applied_index, Some(&nodes[3].catalog_root_blake3), &auth_key);
     assert!(matches!(delta_entries, crate::VaultPeerDelta::Entries { ref entries, .. } if entries.len() == 5));
-    let applied_n3 = nodes[3].apply_peer_delta(&delta_entries).expect("node 3 delta catch-up");
+    let applied_n3 = nodes[3]
+        .apply_peer_delta(&delta_entries, &auth_key, &allowed_replicas)
+        .expect("node 3 delta catch-up");
     assert_eq!(applied_n3, 5);
     assert_eq!(nodes[3].last_applied_index, 6);
     assert_eq!(nodes[3].catalog_root_blake3, nodes[0].catalog_root_blake3);
@@ -559,22 +568,30 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     // verified VaultPeerDelta::Snapshot!
     let evicted = nodes[0].compact_through(5).expect("compact log");
     assert_eq!(evicted, 5);
-    let delta_snap = nodes[0].build_peer_delta(nodes[4].last_applied_index, Some(&nodes[4].catalog_root_blake3));
+    let delta_snap =
+        nodes[0].build_peer_delta(nodes[4].last_applied_index, Some(&nodes[4].catalog_root_blake3), &auth_key);
     assert!(matches!(delta_snap, crate::VaultPeerDelta::Snapshot { .. }));
-    let applied_n4 = nodes[4].apply_peer_delta(&delta_snap).expect("node 4 snapshot catch-up");
+    let applied_n4 = nodes[4]
+        .apply_peer_delta(&delta_snap, &auth_key, &allowed_replicas)
+        .expect("node 4 snapshot catch-up");
     assert_eq!(applied_n4, 1);
     assert_eq!(nodes[4].last_applied_index, 6);
     assert_eq!(nodes[4].catalog_root_blake3, nodes[0].catalog_root_blake3);
 
-    // Up-to-date delta returns 0 applied.
-    let up_to_date = nodes[0].build_peer_delta(nodes[4].last_applied_index, Some(&nodes[4].catalog_root_blake3));
-    assert!(matches!(up_to_date, crate::VaultPeerDelta::UpToDate { .. }));
-    assert_eq!(nodes[4].apply_peer_delta(&up_to_date).expect("up to date"), 0);
+    // Up-to-date delta returns 0 applied and NEVER advances current_term from unsigned header!
+    let up_to_date = crate::VaultPeerDelta::UpToDate {
+        schema: alloc::string::String::from(crate::VAULT_PEER_DELTA_SCHEMA),
+        current_term: u64::MAX,
+        last_applied_index: nodes[4].last_applied_index,
+        catalog_root_blake3: nodes[4].catalog_root_blake3.clone(),
+    };
+    assert_eq!(nodes[4].apply_peer_delta(&up_to_date, &auth_key, &allowed_replicas).expect("up to date"), 0);
+    assert_eq!(nodes[4].current_term, 2);
 
-    // Fencing & tamper fail-closed checks:
+    // Fencing, auth & tamper fail-closed checks:
     // 1. Stale term rejected.
     let env_v3 = seal_test(&kek, &id, 3, b"PG_SUPER_SECRET_V3", 30);
-    let stale_term_res = nodes[0].propose_and_apply(1, crate::VaultReplicationCommand::RotateSecret {
+    let stale_term_res = nodes[0].propose_and_apply(1, &auth_key, crate::VaultReplicationCommand::RotateSecret {
         id: id.clone(),
         envelope: env_v3.clone(),
         acl: None,
@@ -583,9 +600,23 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
     });
     assert!(matches!(stale_term_res, Err(crate::SecretError::Validation(_))));
 
-    // 2. Tampered entry digest rejected on follower.
-    let mut bad_entry = nodes[0]
-        .propose_and_apply(2, crate::VaultReplicationCommand::RotateSecret {
+    // 2. Term = u64::MAX / jump > MAX_TERM_JUMP rejected (anti-lockout DoS).
+    let lockout_res = nodes[0].propose_and_apply(u64::MAX, &auth_key, crate::VaultReplicationCommand::RotateSecret {
+        id: id.clone(),
+        envelope: env_v3.clone(),
+        acl: None,
+        actor: alloc::string::String::from("ops"),
+        now_ms: 5_000,
+    });
+    assert!(matches!(lockout_res, Err(crate::SecretError::Validation(_))));
+    assert!(matches!(
+        nodes[0].advance_term(2 + crate::MAX_TERM_JUMP + 1),
+        Err(crate::SecretError::Validation(_))
+    ));
+
+    // 3. Valid entry rejected when MAC key mismatches or leader_node is not in allowed_replicas.
+    let valid_v3 = nodes[0]
+        .propose_and_apply(2, &auth_key, crate::VaultReplicationCommand::RotateSecret {
             id: id.clone(),
             envelope: env_v3,
             acl: None,
@@ -593,17 +624,42 @@ fn five_node_replicated_catalog_quorum_survival_and_catch_up() {
             now_ms: 5_000,
         })
         .expect("propose v3");
+    assert!(matches!(
+        nodes[1].apply_entry(&valid_v3, &wrong_auth_key, &allowed_replicas),
+        Err(crate::SecretError::Crypto(_))
+    ));
+    let empty_replicas = alloc::collections::BTreeSet::new();
+    assert!(matches!(
+        nodes[1].apply_entry(&valid_v3, &auth_key, &empty_replicas),
+        Err(crate::SecretError::Unauthorized(_))
+    ));
+
+    // 4. Tampered entry digest rejected on follower.
+    let mut bad_entry = valid_v3;
     bad_entry.entry_blake3 = alloc::string::String::from("0").repeat(64);
-    assert!(matches!(nodes[1].apply_entry(&bad_entry), Err(crate::SecretError::Crypto(_))));
+    assert!(matches!(
+        nodes[1].apply_entry(&bad_entry, &auth_key, &allowed_replicas),
+        Err(crate::SecretError::Crypto(_))
+    ));
 
-    // 3. Tampered snapshot root digest rejected.
-    let mut bad_snap = nodes[0].snapshot();
+    // 5. Tampered snapshot root digest or wrong MAC rejected.
+    let mut bad_snap = nodes[0].snapshot(&auth_key);
+    assert!(matches!(
+        nodes[1].install_snapshot(&bad_snap, &wrong_auth_key, &allowed_replicas),
+        Err(crate::SecretError::Crypto(_))
+    ));
     bad_snap.catalog_root_blake3 = alloc::string::String::from("f").repeat(64);
-    assert!(matches!(nodes[1].install_snapshot(&bad_snap), Err(crate::SecretError::Crypto(_))));
+    assert!(matches!(
+        nodes[1].install_snapshot(&bad_snap, &auth_key, &allowed_replicas),
+        Err(crate::SecretError::Crypto(_))
+    ));
 
-    // 4. Snapshot regression rejected.
-    let old_snap = nodes[2].snapshot(); // at index 6 while nodes[0] is at index 7
-    assert!(matches!(nodes[0].install_snapshot(&old_snap), Err(crate::SecretError::Validation(_))));
+    // 6. Snapshot regression rejected.
+    let old_snap = nodes[2].snapshot(&auth_key); // at index 6 while nodes[0] is at index 7
+    assert!(matches!(
+        nodes[0].install_snapshot(&old_snap, &auth_key, &allowed_replicas),
+        Err(crate::SecretError::Validation(_))
+    ));
 }
 
 #[test]
@@ -778,6 +834,7 @@ fn signed_reveal_receipts_and_secrets_due_for_rotation() {
 #[test]
 fn zero_plaintext_invariant_across_replication_logs_snapshots_deltas_and_debug() {
     let kek = crate::ClusterKek::from_bytes([0x8d; 32]);
+    let auth_key = crate::VaultReplicationAuthKey::derive_from_kek(&kek);
     let secret_marker = "NEVER_LEAK_THIS_PLAINTEXT_SENTINEL_987654321";
     let id = crate::SecretId::parse("shared/payments/master").expect("id");
     let acl = sample_acl(&["aspen1", "aspen2"], &["payments.service"]);
@@ -785,7 +842,7 @@ fn zero_plaintext_invariant_across_replication_logs_snapshots_deltas_and_debug()
     let mut state = crate::VaultReplicationState::new("aspen1").expect("state");
     let env = seal_test(&kek, &id, 1, secret_marker.as_bytes(), 42);
     let entry = state
-        .propose_and_apply(1, crate::VaultReplicationCommand::PutSecret {
+        .propose_and_apply(1, &auth_key, crate::VaultReplicationCommand::PutSecret {
             id,
             envelope: env,
             acl,
@@ -794,10 +851,10 @@ fn zero_plaintext_invariant_across_replication_logs_snapshots_deltas_and_debug()
         })
         .expect("propose");
 
-    let snap = state.snapshot();
-    let delta_entries = state.build_peer_delta(0, None);
+    let snap = state.snapshot(&auth_key);
+    let delta_entries = state.build_peer_delta(0, None, &auth_key);
     let _ = state.compact_through(1).expect("compact");
-    let delta_snap = state.build_peer_delta(0, None);
+    let delta_snap = state.build_peer_delta(0, None, &auth_key);
 
     let serialized_artifacts = [
         alloc::format!("{entry:?}"),

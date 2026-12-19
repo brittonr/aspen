@@ -18,7 +18,8 @@ pub struct VaultHealthSummary {
     pub active_lease_count: u64,
 }
 
-/// Replicated catalog status snapshot reported by `GET /v1/vault/status` and Iroh `/onix/vault/1`.
+/// Replicated catalog status snapshot reported by loopback `GET /v1/vault/status` and
+/// authenticated Iroh `/onix/vault/1`.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -45,14 +46,29 @@ struct StoreState {
 }
 
 /// Thread-safe, durable Aspen Vault Authority replicated catalog + in-memory Cluster KEK.
-#[derive(Debug)]
 pub struct VaultStore {
     file_path: std::path::PathBuf,
     repl_path: std::path::PathBuf,
     kek: molten_vault_core::ClusterKek,
     capability_key: molten_vault_core::CapabilityAuthorityKey,
     receipt_signing_key: molten_vault_core::RevealReceiptSigningKey,
+    replication_auth_key: molten_vault_core::VaultReplicationAuthKey,
+    node_signing_key: Option<::iroh::SecretKey>,
     state: std::sync::Mutex<StoreState>,
+}
+
+impl core::fmt::Debug for VaultStore {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VaultStore")
+            .field("file_path", &self.file_path)
+            .field("repl_path", &self.repl_path)
+            .field("kek", &self.kek)
+            .field("capability_key", &self.capability_key)
+            .field("receipt_signing_key", &self.receipt_signing_key)
+            .field("replication_auth_key", &self.replication_auth_key)
+            .field("has_node_signing_key", &self.node_signing_key.is_some())
+            .finish()
+    }
 }
 
 impl VaultStore {
@@ -110,17 +126,29 @@ impl VaultStore {
         let replication = crate::persist::load_replication_state_if_present(state_dir, node_id)?;
         let capability_key = molten_vault_core::CapabilityAuthorityKey::derive_from_kek(&kek);
         let receipt_signing_key = molten_vault_core::RevealReceiptSigningKey::derive_from_kek(&kek);
+        let replication_auth_key = molten_vault_core::VaultReplicationAuthKey::derive_from_kek(&kek);
         Ok(Self {
             file_path,
             repl_path,
             kek,
             capability_key,
             receipt_signing_key,
+            replication_auth_key,
+            node_signing_key: None,
             state: std::sync::Mutex::new(StoreState {
                 replication,
                 stage_seq: 0,
             }),
         })
+    }
+
+    /// Attach this replica's Ed25519 node signing key so every proposed
+    /// [`molten_vault_core::VaultLogEntry`] and generated [`molten_vault_core::VaultSnapshot`]
+    /// carries a verifiable Ed25519 signature (`verify_strict`).
+    #[must_use]
+    pub fn with_node_signing_key(mut self, secret_key: ::iroh::SecretKey) -> Self {
+        self.node_signing_key = Some(secret_key);
+        self
     }
 
     /// Borrow the active in-memory Cluster KEK.
@@ -139,6 +167,12 @@ impl VaultStore {
     #[must_use]
     pub const fn receipt_signing_key(&self) -> &molten_vault_core::RevealReceiptSigningKey {
         &self.receipt_signing_key
+    }
+
+    /// Borrow the derived cluster replication authentication key.
+    #[must_use]
+    pub const fn replication_auth_key(&self) -> &molten_vault_core::VaultReplicationAuthKey {
+        &self.replication_auth_key
     }
 
     /// Path to the encrypted catalog file on disk.
@@ -228,7 +262,8 @@ impl VaultStore {
     }
 
     /// Commit a sealed envelope and ACL to the replicated catalog, returning both the rotation
-    /// notification and the sealed [`molten_vault_core::VaultLogEntry`] for peer replication.
+    /// notification and the authenticated [`molten_vault_core::VaultLogEntry`] for peer
+    /// replication.
     ///
     /// # Errors
     /// Returns [`molten_vault_core::SecretError`] on validation, version, or persistence error.
@@ -280,7 +315,7 @@ impl VaultStore {
                 now_ms: input.now_ms,
             }
         };
-        let entry = candidate.propose_and_apply(term, command)?;
+        let entry = self.propose_signed(&mut candidate, term, command)?;
         self.commit_candidate_locked(&mut guard, candidate)?;
         Ok((notification, entry))
     }
@@ -476,12 +511,13 @@ impl VaultStore {
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.replication.clone();
         let term = candidate.current_term.max(1);
-        let entry = candidate.propose_and_apply(term, molten_vault_core::VaultReplicationCommand::RevokeMachine {
-            machine: machine.to_owned(),
-            actor: actor.to_owned(),
-            reason: reason.to_owned(),
-            now_ms,
-        })?;
+        let entry =
+            self.propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::RevokeMachine {
+                machine: machine.to_owned(),
+                actor: actor.to_owned(),
+                reason: reason.to_owned(),
+                now_ms,
+            })?;
         let record = molten_vault_core::MachineRevocation {
             machine: machine.to_owned(),
             actor: actor.to_owned(),
@@ -523,11 +559,12 @@ impl VaultStore {
         let was_revoked = guard.replication.catalog.is_machine_revoked(machine);
         let mut candidate = guard.replication.clone();
         let term = candidate.current_term.max(1);
-        let entry = candidate.propose_and_apply(term, molten_vault_core::VaultReplicationCommand::RestoreMachine {
-            machine: machine.to_owned(),
-            actor: actor.to_owned(),
-            now_ms,
-        })?;
+        let entry =
+            self.propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::RestoreMachine {
+                machine: machine.to_owned(),
+                actor: actor.to_owned(),
+                now_ms,
+            })?;
         self.commit_candidate_locked(&mut guard, candidate)?;
         Ok((was_revoked, entry))
     }
@@ -551,10 +588,11 @@ impl VaultStore {
         let lease = molten_vault_core::issue_lease(&mut probe_catalog, input)?;
         let mut candidate = guard.replication.clone();
         let term = candidate.current_term.max(1);
-        let entry = candidate.propose_and_apply(term, molten_vault_core::VaultReplicationCommand::IssueLease {
-            lease: lease.clone(),
-            actor: input.actor.to_owned(),
-        })?;
+        let entry =
+            self.propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::IssueLease {
+                lease: lease.clone(),
+                actor: input.actor.to_owned(),
+            })?;
         self.commit_candidate_locked(&mut guard, candidate)?;
         Ok((lease, entry))
     }
@@ -599,12 +637,13 @@ impl VaultStore {
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.replication.clone();
         let term = candidate.current_term.max(1);
-        let entry = candidate.propose_and_apply(term, molten_vault_core::VaultReplicationCommand::RevokeLease {
-            lease_id: lease_id.to_owned(),
-            actor: actor.to_owned(),
-            reason: reason.to_owned(),
-            now_ms,
-        })?;
+        let entry =
+            self.propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::RevokeLease {
+                lease_id: lease_id.to_owned(),
+                actor: actor.to_owned(),
+                reason: reason.to_owned(),
+                now_ms,
+            })?;
         let lease = candidate
             .catalog
             .get_lease(lease_id)
@@ -624,8 +663,8 @@ impl VaultStore {
         let before = guard.replication.catalog.list_leases().len();
         let mut candidate = guard.replication.clone();
         let term = candidate.current_term.max(1);
-        let _entry = candidate
-            .propose_and_apply(term, molten_vault_core::VaultReplicationCommand::GcExpiredLeases {
+        let _entry = self
+            .propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::GcExpiredLeases {
                 actor: String::from("aspen-vault-gc"),
                 now_ms,
             })
@@ -658,10 +697,6 @@ impl VaultStore {
 
     /// Rotate all secrets currently due for rotation monotonically (`v -> v + 1`), committing each
     /// rotation to the replicated log and persisting atomically.
-    ///
-    /// When `rekey_only` is `true`, each due secret's existing plaintext is decrypted in zeroized
-    /// RAM and re-sealed under a fresh DEK and nonces at `v + 1`. When `false`, fresh 32-byte
-    /// CSPRNG secret material is generated and sealed at `v + 1`. Zero plaintext is returned.
     ///
     /// # Errors
     /// Returns [`molten_vault_core::SecretError`] on crypto, validation, or persistence errors.
@@ -721,7 +756,7 @@ impl VaultStore {
                 updated_ms: now_ms,
             };
             let entry =
-                candidate.propose_and_apply(term, molten_vault_core::VaultReplicationCommand::RotateSecret {
+                self.propose_signed(&mut candidate, term, molten_vault_core::VaultReplicationCommand::RotateSecret {
                     id: record.id,
                     envelope,
                     acl: None,
@@ -736,10 +771,12 @@ impl VaultStore {
         Ok((notifications, entries))
     }
 
-    /// Advance the local Raft fencing term monotonically (`new_term >= current_term`).
+    /// Advance the local Raft fencing term monotonically (`current_term <= new_term <=
+    /// current_term + MAX_TERM_JUMP`).
     ///
     /// # Errors
-    /// Returns [`molten_vault_core::SecretError`] on term regression or persistence error.
+    /// Returns [`molten_vault_core::SecretError`] on term regression, excessive jump, or
+    /// persistence error.
     pub fn advance_term(&self, new_term: u64) -> core::result::Result<u64, molten_vault_core::SecretError> {
         let mut guard = self
             .state
@@ -771,8 +808,9 @@ impl VaultStore {
         })
     }
 
-    /// Build a [`molten_vault_core::VaultPeerDelta`] for a peer catching up from
-    /// `peer_last_applied_index`.
+    /// Build an authenticated [`molten_vault_core::VaultPeerDelta`] for a peer catching up from
+    /// `peer_last_applied_index` (attaching an Ed25519 signature when `node_signing_key` is
+    /// configured).
     ///
     /// # Errors
     /// Returns a diagnostic if the store lock is poisoned.
@@ -782,43 +820,58 @@ impl VaultStore {
         peer_catalog_root: Option<&str>,
     ) -> core::result::Result<molten_vault_core::VaultPeerDelta, String> {
         let guard = self.state.lock().map_err(|_| String::from("vault store lock poisoned"))?;
-        Ok(guard.replication.build_peer_delta(peer_last_applied_index, peer_catalog_root))
+        let mut delta =
+            guard
+                .replication
+                .build_peer_delta(peer_last_applied_index, peer_catalog_root, &self.replication_auth_key);
+        if let Some(ref key) = self.node_signing_key
+            && let molten_vault_core::VaultPeerDelta::Snapshot { ref mut snapshot, .. } = delta
+        {
+            let sig = key.sign(&snapshot.canonical_signing_bytes());
+            snapshot.signer_signature_hex = Some(hex::encode(sig.to_bytes()));
+        }
+        Ok(delta)
     }
 
-    /// Verify and atomically apply one replicated [`molten_vault_core::VaultLogEntry`].
+    /// Verify and atomically apply one authenticated [`molten_vault_core::VaultLogEntry`] against
+    /// `allowed_replicas` and `self.replication_auth_key`.
     ///
     /// # Errors
-    /// Returns [`molten_vault_core::SecretError`] on fencing, gap, digest, or persistence failure.
+    /// Returns [`molten_vault_core::SecretError`] on authorization, MAC, fencing, gap, digest, or
+    /// persistence failure.
     pub fn apply_replicated_entry(
         &self,
         entry: &molten_vault_core::VaultLogEntry,
+        allowed_replicas: &std::collections::BTreeSet<String>,
     ) -> core::result::Result<(), molten_vault_core::SecretError> {
         let mut guard = self
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.replication.clone();
-        candidate.apply_entry(entry)?;
+        candidate.apply_entry(entry, &self.replication_auth_key, allowed_replicas)?;
         self.commit_candidate_locked(&mut guard, candidate)?;
         Ok(())
     }
 
-    /// Verify and atomically apply a catch-up [`molten_vault_core::VaultPeerDelta`].
+    /// Verify and atomically apply an authenticated catch-up [`molten_vault_core::VaultPeerDelta`]
+    /// against `allowed_replicas` and `self.replication_auth_key`.
     ///
     /// # Errors
-    /// Returns [`molten_vault_core::SecretError`] on schema, fencing, root digest, or persistence
-    /// failure.
+    /// Returns [`molten_vault_core::SecretError`] on authorization, MAC, schema, fencing, root
+    /// digest, or persistence failure.
     pub fn apply_peer_delta(
         &self,
         delta: &molten_vault_core::VaultPeerDelta,
+        allowed_replicas: &std::collections::BTreeSet<String>,
     ) -> core::result::Result<u64, molten_vault_core::SecretError> {
         let mut guard = self
             .state
             .lock()
             .map_err(|_| molten_vault_core::SecretError::validation("vault store lock poisoned"))?;
         let mut candidate = guard.replication.clone();
-        let applied = candidate.apply_peer_delta(delta)?;
-        if applied > 0 || candidate.current_term != guard.replication.current_term {
+        let applied = candidate.apply_peer_delta(delta, &self.replication_auth_key, allowed_replicas)?;
+        if applied > 0 {
             self.commit_candidate_locked(&mut guard, candidate)?;
         }
         Ok(applied)
@@ -940,6 +993,22 @@ impl VaultStore {
         guard.stage_seq = next_seq;
         guard.replication = candidate;
         Ok(())
+    }
+
+    fn propose_signed(
+        &self,
+        candidate: &mut molten_vault_core::VaultReplicationState,
+        term: u64,
+        command: molten_vault_core::VaultReplicationCommand,
+    ) -> core::result::Result<molten_vault_core::VaultLogEntry, molten_vault_core::SecretError> {
+        let mut entry = candidate.propose_and_apply(term, &self.replication_auth_key, command)?;
+        if let Some(ref key) = self.node_signing_key {
+            let sig = key.sign(&entry.canonical_signing_bytes());
+            let sig_hex = hex::encode(sig.to_bytes());
+            candidate.attach_tail_leader_signature(entry.index, sig_hex.clone());
+            entry.leader_signature_hex = Some(sig_hex);
+        }
+        Ok(entry)
     }
 
     fn commit_candidate_locked(

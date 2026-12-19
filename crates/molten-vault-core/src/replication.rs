@@ -1,7 +1,11 @@
 //! Pure `#![no_std]` 5-node replicated Vault catalog state machine.
 //!
 //! Guarantees:
-//! - Strictly monotonic `(term, index)` fencing on every replicated entry and snapshot install.
+//! - Strictly monotonic `(term, index)` fencing with bounded term jumps (`MAX_TERM_JUMP`) to
+//!   prevent `u64::MAX` leader-lockout DoS.
+//! - Mandatory cryptographic authentication on every [`VaultLogEntry`] and [`VaultSnapshot`] via
+//!   [`VaultReplicationAuthKey`] (derived from the Cluster KEK) + pinned `allowed_replicas` set +
+//!   optional leader Ed25519 signature bytes verified by the imperative shell (`verify_strict`).
 //! - Deterministic BLAKE3 catalog root digest committed on every entry and verified on replay,
 //!   delta catch-up, and snapshot installation.
 //! - Zero plaintext ever enters [`VaultReplicationCommand`], [`VaultLogEntry`], [`VaultSnapshot`],
@@ -17,8 +21,56 @@ pub const VAULT_PEER_DELTA_SCHEMA: &str = "aspen.vault-peer-delta.v1";
 pub const DEFAULT_MAX_RETAINED_LOG_ENTRIES: u64 = 4_096;
 /// Maximum number of log entries shipped in a single [`VaultPeerDelta::Entries`] response.
 pub const MAX_PEER_DELTA_ENTRIES: u64 = 1_024;
+/// Maximum single-step fencing term jump permitted on propose, replicate, or snapshot install
+/// (prevents `term = u64::MAX` permanent leader-lockout DoS).
+pub const MAX_TERM_JUMP: u64 = 1_024;
 
 const LOG_ENTRY_DIGEST_DOMAIN: &[u8] = b"aspen.vault.replication-entry.v1\0";
+const REPLICATION_AUTH_KEY_CONTEXT: &str = "aspen.vault.replication-auth-key.v1";
+const ENTRY_SIGNING_DOMAIN: &[u8] = b"aspen.vault.replication-entry-sig.v1\0";
+const SNAPSHOT_SIGNING_DOMAIN: &[u8] = b"aspen.vault.replication-snapshot-sig.v1\0";
+
+/// 32-byte zeroizing key used to authenticate replicated [`VaultLogEntry`] and [`VaultSnapshot`]
+/// records via BLAKE3 keyed MAC.
+#[derive(Clone)]
+#[derive(zeroize::Zeroize)]
+#[derive(zeroize::ZeroizeOnDrop)]
+pub struct VaultReplicationAuthKey([u8; 32]);
+
+impl VaultReplicationAuthKey {
+    /// Construct from 32 raw bytes.
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    /// Derive a domain-separated replication authentication key from the Cluster KEK.
+    #[must_use]
+    pub fn derive_from_kek(kek: &crate::policy::ClusterKek) -> Self {
+        let derived = blake3::derive_key(REPLICATION_AUTH_KEY_CONTEXT, kek.as_bytes());
+        Self(derived)
+    }
+
+    /// Borrow the 32-byte MAC key material.
+    #[must_use]
+    pub const fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+
+    /// Compute the 64-hex BLAKE3 keyed MAC over `canonical_bytes`.
+    #[must_use]
+    pub fn mac_hex(&self, canonical_bytes: &[u8]) -> alloc::string::String {
+        let mut hasher = blake3::Hasher::new_keyed(&self.0);
+        hasher.update(canonical_bytes);
+        alloc::string::String::from(hasher.finalize().to_hex().as_str())
+    }
+}
+
+impl core::fmt::Debug for VaultReplicationAuthKey {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("VaultReplicationAuthKey([REDACTED])")
+    }
+}
 
 /// Majority quorum size for a cluster of `cluster_size` voting vault nodes (`floor(n / 2) + 1`).
 ///
@@ -250,8 +302,9 @@ impl VaultReplicationCommand {
     }
 }
 
-/// One replicated Vault catalog log entry with strictly monotonic `(term, index)` fencing and
-/// chained BLAKE3 catalog root commitments.
+/// One replicated Vault catalog log entry with strictly monotonic `(term, index)` fencing,
+/// chained BLAKE3 catalog root commitments, mandatory keyed MAC authentication, and optional
+/// Ed25519 leader signature.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -260,11 +313,16 @@ impl VaultReplicationCommand {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VaultLogEntry {
+    pub leader_node: alloc::string::String,
     pub term: u64,
     pub index: u64,
     pub prev_catalog_root: alloc::string::String,
     pub catalog_root: alloc::string::String,
     pub entry_blake3: alloc::string::String,
+    pub entry_mac_blake3: alloc::string::String,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leader_signature_hex: Option<alloc::string::String>,
     pub command: VaultReplicationCommand,
 }
 
@@ -273,6 +331,7 @@ impl VaultLogEntry {
     /// chained catalog roots, and encrypted command payload.
     #[must_use]
     pub fn compute_digest(
+        leader_node: &str,
         term: u64,
         index: u64,
         prev_catalog_root: &str,
@@ -281,6 +340,7 @@ impl VaultLogEntry {
     ) -> alloc::string::String {
         let mut hasher = blake3::Hasher::new();
         hasher.update(LOG_ENTRY_DIGEST_DOMAIN);
+        hash_str(&mut hasher, leader_node);
         hasher.update(&term.to_be_bytes());
         hasher.update(&index.to_be_bytes());
         hash_str(&mut hasher, prev_catalog_root);
@@ -289,13 +349,29 @@ impl VaultLogEntry {
         alloc::string::String::from(hasher.finalize().to_hex().as_str())
     }
 
+    /// Canonical domain-separated signing payload committed under both `entry_mac_blake3` and
+    /// `leader_signature_hex` (Ed25519 `verify_strict`).
+    #[must_use]
+    pub fn canonical_signing_bytes(&self) -> alloc::vec::Vec<u8> {
+        let mut buf = alloc::vec::Vec::new();
+        buf.extend_from_slice(ENTRY_SIGNING_DOMAIN);
+        push_len_str(&mut buf, &self.leader_node);
+        buf.extend_from_slice(&self.term.to_be_bytes());
+        buf.extend_from_slice(&self.index.to_be_bytes());
+        push_len_str(&mut buf, &self.prev_catalog_root);
+        push_len_str(&mut buf, &self.catalog_root);
+        push_len_str(&mut buf, &self.entry_blake3);
+        buf
+    }
+
     /// Validate structural invariants, command commitments, and `entry_blake3` integrity.
     ///
     /// # Errors
     /// Returns [`crate::identity::SecretError`] on any tampering or validation violation.
     pub fn validate(&self) -> core::result::Result<(), crate::identity::SecretError> {
-        if self.term == 0 {
-            return Err(crate::identity::SecretError::validation("replication entry term must be >= 1"));
+        crate::identity::validate_slug("replication.leader_node", &self.leader_node)?;
+        if self.term == 0 || self.term == u64::MAX {
+            return Err(crate::identity::SecretError::validation("replication entry term must be in 1..u64::MAX"));
         }
         if self.index == 0 {
             return Err(crate::identity::SecretError::validation("replication entry index must be >= 1"));
@@ -303,11 +379,33 @@ impl VaultLogEntry {
         let _prev = crate::identity::encoding::decode_lower_hex_32(&self.prev_catalog_root, "prev_catalog_root")?;
         let _root = crate::identity::encoding::decode_lower_hex_32(&self.catalog_root, "catalog_root")?;
         let _entry = crate::identity::encoding::decode_lower_hex_32(&self.entry_blake3, "entry_blake3")?;
+        let _mac = crate::identity::encoding::decode_lower_hex_32(&self.entry_mac_blake3, "entry_mac_blake3")?;
         self.command.validate()?;
-        let expected =
-            Self::compute_digest(self.term, self.index, &self.prev_catalog_root, &self.catalog_root, &self.command);
+        let expected = Self::compute_digest(
+            &self.leader_node,
+            self.term,
+            self.index,
+            &self.prev_catalog_root,
+            &self.catalog_root,
+            &self.command,
+        );
         if !crate::identity::encoding::ct_eq_str(&self.entry_blake3, &expected) {
             return Err(crate::identity::SecretError::crypto("replication log entry BLAKE3 digest mismatch"));
+        }
+        Ok(())
+    }
+
+    /// Verify [`Self::entry_mac_blake3`] against `auth_key` in constant time.
+    ///
+    /// # Errors
+    /// Returns [`crate::identity::SecretError::Crypto`] if the MAC fails verification.
+    pub fn verify_mac(
+        &self,
+        auth_key: &VaultReplicationAuthKey,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
+        let expected_mac = auth_key.mac_hex(&self.canonical_signing_bytes());
+        if !crate::identity::encoding::ct_eq_str(&self.entry_mac_blake3, &expected_mac) {
+            return Err(crate::identity::SecretError::crypto("replication log entry authentication MAC mismatch"));
         }
         Ok(())
     }
@@ -325,13 +423,32 @@ impl VaultLogEntry {
 #[serde(deny_unknown_fields)]
 pub struct VaultSnapshot {
     pub schema: alloc::string::String,
+    pub signer_node: alloc::string::String,
     pub last_included_term: u64,
     pub last_included_index: u64,
     pub catalog_root_blake3: alloc::string::String,
+    pub snapshot_mac_blake3: alloc::string::String,
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signer_signature_hex: Option<alloc::string::String>,
     pub catalog: crate::ledger::SecretCatalog,
 }
 
 impl VaultSnapshot {
+    /// Canonical domain-separated signing payload committed under both `snapshot_mac_blake3` and
+    /// `signer_signature_hex` (Ed25519 `verify_strict`).
+    #[must_use]
+    pub fn canonical_signing_bytes(&self) -> alloc::vec::Vec<u8> {
+        let mut buf = alloc::vec::Vec::new();
+        buf.extend_from_slice(SNAPSHOT_SIGNING_DOMAIN);
+        push_len_str(&mut buf, &self.schema);
+        push_len_str(&mut buf, &self.signer_node);
+        buf.extend_from_slice(&self.last_included_term.to_be_bytes());
+        buf.extend_from_slice(&self.last_included_index.to_be_bytes());
+        push_len_str(&mut buf, &self.catalog_root_blake3);
+        buf
+    }
+
     /// Validate schema tag, catalog invariants, and BLAKE3 catalog root commitment.
     ///
     /// # Errors
@@ -343,11 +460,18 @@ impl VaultSnapshot {
                 self.schema
             )));
         }
+        crate::identity::validate_slug("snapshot.signer_node", &self.signer_node)?;
+        if self.last_included_term == u64::MAX {
+            return Err(crate::identity::SecretError::validation(
+                "vault snapshot last_included_term must be < u64::MAX",
+            ));
+        }
         if self.last_included_index > 0 && self.last_included_term == 0 {
             return Err(crate::identity::SecretError::validation(
                 "non-empty vault snapshot must have last_included_term >= 1",
             ));
         }
+        let _mac = crate::identity::encoding::decode_lower_hex_32(&self.snapshot_mac_blake3, "snapshot_mac_blake3")?;
         self.catalog.validate()?;
         let computed = self.catalog.catalog_root_blake3();
         if !crate::identity::encoding::ct_eq_str(&self.catalog_root_blake3, &computed) {
@@ -355,9 +479,24 @@ impl VaultSnapshot {
         }
         Ok(())
     }
+
+    /// Verify [`Self::snapshot_mac_blake3`] against `auth_key` in constant time.
+    ///
+    /// # Errors
+    /// Returns [`crate::identity::SecretError::Crypto`] if the MAC fails verification.
+    pub fn verify_mac(
+        &self,
+        auth_key: &VaultReplicationAuthKey,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
+        let expected_mac = auth_key.mac_hex(&self.canonical_signing_bytes());
+        if !crate::identity::encoding::ct_eq_str(&self.snapshot_mac_blake3, &expected_mac) {
+            return Err(crate::identity::SecretError::crypto("vault snapshot authentication MAC mismatch"));
+        }
+        Ok(())
+    }
 }
 
-/// Catch-up delta payload exchanged over `/v1/vault/sync` and Iroh ALPN `/onix/vault/1`.
+/// Catch-up delta payload exchanged over loopback `/v1/vault/sync` and Iroh ALPN `/onix/vault/1`.
 #[derive(Clone)]
 #[derive(Debug)]
 #[derive(Eq)]
@@ -387,7 +526,7 @@ pub enum VaultPeerDelta {
     Snapshot {
         schema: alloc::string::String,
         current_term: u64,
-        snapshot: VaultSnapshot,
+        snapshot: alloc::boxed::Box<VaultSnapshot>,
         #[serde(default)]
         trailing_entries: alloc::vec::Vec<VaultLogEntry>,
     },
@@ -473,56 +612,57 @@ impl VaultReplicationState {
         })
     }
 
-    /// Advance the local Raft fencing term monotonically (`new_term >= self.current_term`).
+    /// Advance the local Raft fencing term monotonically (`current_term <= new_term <=
+    /// current_term + MAX_TERM_JUMP`, rejecting `u64::MAX`).
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError::Validation`] if `new_term < self.current_term` or
-    /// `new_term == 0`.
+    /// Returns [`crate::identity::SecretError::Validation`] if `new_term` regresses or exceeds
+    /// [`MAX_TERM_JUMP`].
     pub fn advance_term(&mut self, new_term: u64) -> core::result::Result<u64, crate::identity::SecretError> {
-        if new_term == 0 || new_term < self.current_term {
-            return Err(crate::identity::SecretError::validation(alloc::format!(
-                "term regression rejected: current_term={}, proposed={new_term}",
-                self.current_term
-            )));
-        }
+        validate_term_progression(self.current_term, new_term)?;
         self.current_term = new_term;
         Ok(self.current_term)
     }
 
-    /// Propose and deterministically apply `command` at fencing `term`, appending a newly sealed
-    /// [`VaultLogEntry`] to the replicated log.
+    /// Propose and deterministically apply `command` at fencing `term`, authenticating the new
+    /// [`VaultLogEntry`] with `auth_key` and appending it to the replicated log.
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError`] if `term` regresses or `command` fails catalog
-    /// validation/authorization/version checks.
+    /// Returns [`crate::identity::SecretError`] if `term` regresses/jumps excessively or `command`
+    /// fails catalog validation/authorization/version checks.
     pub fn propose_and_apply(
         &mut self,
         term: u64,
+        auth_key: &VaultReplicationAuthKey,
         command: VaultReplicationCommand,
     ) -> core::result::Result<VaultLogEntry, crate::identity::SecretError> {
-        if term == 0 || term < self.current_term || term < self.last_applied_term {
-            return Err(crate::identity::SecretError::validation(alloc::format!(
-                "stale fencing term {term} (current_term={}, last_applied_term={})",
-                self.current_term,
-                self.last_applied_term
-            )));
-        }
+        validate_term_progression(self.current_term.max(self.last_applied_term), term)?;
         command.validate()?;
 
         let mut candidate = self.catalog.clone();
         apply_command_to_catalog(&mut candidate, &command)?;
         let new_root = candidate.catalog_root_blake3();
         let next_index = self.last_applied_index.saturating_add(1);
-        let entry_blake3 =
-            VaultLogEntry::compute_digest(term, next_index, &self.catalog_root_blake3, &new_root, &command);
-        let entry = VaultLogEntry {
+        let entry_blake3 = VaultLogEntry::compute_digest(
+            &self.node_id,
+            term,
+            next_index,
+            &self.catalog_root_blake3,
+            &new_root,
+            &command,
+        );
+        let mut entry = VaultLogEntry {
+            leader_node: self.node_id.clone(),
             term,
             index: next_index,
             prev_catalog_root: self.catalog_root_blake3.clone(),
             catalog_root: new_root.clone(),
             entry_blake3,
+            entry_mac_blake3: alloc::string::String::new(),
+            leader_signature_hex: None,
             command,
         };
+        entry.entry_mac_blake3 = auth_key.mac_hex(&entry.canonical_signing_bytes());
 
         self.catalog = candidate;
         self.current_term = term;
@@ -534,24 +674,43 @@ impl VaultReplicationState {
         Ok(entry)
     }
 
+    /// Attach a leader Ed25519 signature (computed by the imperative shell over
+    /// `entry.canonical_signing_bytes()`) to the tail log entry matching `index`.
+    pub fn attach_tail_leader_signature(&mut self, index: u64, signature_hex: alloc::string::String) {
+        if let Some(tail) = self.log.back_mut()
+            && tail.index == index
+        {
+            tail.leader_signature_hex = Some(signature_hex);
+        }
+    }
+
     /// Deterministically verify and apply one replicated [`VaultLogEntry`] on a follower/replica.
     ///
-    /// Enforces strictly monotonic `(term, index)` fencing, `prev_catalog_root` chain continuity,
-    /// entry BLAKE3 digest verification, and post-apply `catalog_root` match.
+    /// Enforces:
+    /// - `entry.leader_node` membership in `allowed_replicas` (fail-closed if empty or unknown).
+    /// - Constant-time keyed MAC verification against `auth_key`.
+    /// - Strictly monotonic `(term, index)` fencing with bounded term jump (`<= MAX_TERM_JUMP`).
+    /// - `prev_catalog_root` chain continuity and post-apply `catalog_root` match.
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError`] on any fencing, gap, digest, or state mismatch.
-    pub fn apply_entry(&mut self, entry: &VaultLogEntry) -> core::result::Result<(), crate::identity::SecretError> {
+    /// Returns [`crate::identity::SecretError`] on any authorization, MAC, fencing, gap, digest, or
+    /// state mismatch.
+    pub fn apply_entry(
+        &mut self,
+        entry: &VaultLogEntry,
+        auth_key: &VaultReplicationAuthKey,
+        allowed_replicas: &alloc::collections::BTreeSet<alloc::string::String>,
+    ) -> core::result::Result<(), crate::identity::SecretError> {
         entry.validate()?;
-
-        if entry.term < self.last_applied_term || entry.term < self.current_term {
-            return Err(crate::identity::SecretError::validation(alloc::format!(
-                "fencing violation: entry term {} < local term ({}, applied={})",
-                entry.term,
-                self.current_term,
-                self.last_applied_term
+        if !allowed_replicas.contains(&entry.leader_node) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "replication entry leader_node `{}` is not in allowed replica set",
+                entry.leader_node
             )));
         }
+        entry.verify_mac(auth_key)?;
+        validate_term_progression(self.current_term.max(self.last_applied_term), entry.term)?;
+
         let expected_index = self.last_applied_index.saturating_add(1);
         if entry.index != expected_index {
             return Err(crate::identity::SecretError::VersionMismatch {
@@ -588,28 +747,43 @@ impl VaultReplicationState {
         Ok(())
     }
 
-    /// Build a verified [`VaultSnapshot`] of the current encrypted catalog state.
+    /// Build an authenticated [`VaultSnapshot`] of the current encrypted catalog state.
     #[must_use]
-    pub fn snapshot(&self) -> VaultSnapshot {
-        VaultSnapshot {
+    pub fn snapshot(&self, auth_key: &VaultReplicationAuthKey) -> VaultSnapshot {
+        let mut snap = VaultSnapshot {
             schema: alloc::string::String::from(VAULT_SNAPSHOT_SCHEMA),
+            signer_node: self.node_id.clone(),
             last_included_term: self.last_applied_term,
             last_included_index: self.last_applied_index,
             catalog_root_blake3: self.catalog_root_blake3.clone(),
+            snapshot_mac_blake3: alloc::string::String::new(),
+            signer_signature_hex: None,
             catalog: self.catalog.clone(),
-        }
+        };
+        snap.snapshot_mac_blake3 = auth_key.mac_hex(&snap.canonical_signing_bytes());
+        snap
     }
 
-    /// Atomically install a verified [`VaultSnapshot`], rejecting regressed `(term, index)` or
-    /// tampered catalog root digests.
+    /// Atomically install an authenticated [`VaultSnapshot`], rejecting unknown signers, invalid
+    /// MACs, regressed `(term, index)`, excessive term jumps, or tampered catalog root digests.
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError`] if the snapshot is invalid, stale, or divergent.
+    /// Returns [`crate::identity::SecretError`] if the snapshot is unauthorized, invalid, stale, or
+    /// divergent.
     pub fn install_snapshot(
         &mut self,
         snapshot: &VaultSnapshot,
+        auth_key: &VaultReplicationAuthKey,
+        allowed_replicas: &alloc::collections::BTreeSet<alloc::string::String>,
     ) -> core::result::Result<(), crate::identity::SecretError> {
         snapshot.validate()?;
+        if !allowed_replicas.contains(&snapshot.signer_node) {
+            return Err(crate::identity::SecretError::Unauthorized(alloc::format!(
+                "vault snapshot signer_node `{}` is not in allowed replica set",
+                snapshot.signer_node
+            )));
+        }
+        snapshot.verify_mac(auth_key)?;
         if snapshot.last_included_term < self.last_applied_term
             || (snapshot.last_included_term == self.last_applied_term
                 && snapshot.last_included_index < self.last_applied_index)
@@ -620,6 +794,12 @@ impl VaultReplicationState {
                 snapshot.last_included_index,
                 self.last_applied_term,
                 self.last_applied_index
+            )));
+        }
+        if snapshot.last_included_term > self.current_term.saturating_add(MAX_TERM_JUMP) {
+            return Err(crate::identity::SecretError::validation(alloc::format!(
+                "snapshot term jump {} exceeds MAX_TERM_JUMP ({MAX_TERM_JUMP})",
+                snapshot.last_included_term.saturating_sub(self.current_term)
             )));
         }
         if snapshot.last_included_index == self.last_applied_index
@@ -676,9 +856,14 @@ impl VaultReplicationState {
     }
 
     /// Construct a [`VaultPeerDelta`] bringing a peer at `peer_last_applied_index` up to date via
-    /// incremental entries when available or a full verified snapshot when behind compaction.
+    /// incremental entries when available or a full authenticated snapshot when behind compaction.
     #[must_use]
-    pub fn build_peer_delta(&self, peer_last_applied_index: u64, peer_catalog_root: Option<&str>) -> VaultPeerDelta {
+    pub fn build_peer_delta(
+        &self,
+        peer_last_applied_index: u64,
+        peer_catalog_root: Option<&str>,
+        auth_key: &VaultReplicationAuthKey,
+    ) -> VaultPeerDelta {
         if peer_last_applied_index >= self.last_applied_index {
             return VaultPeerDelta::UpToDate {
                 schema: alloc::string::String::from(VAULT_PEER_DELTA_SCHEMA),
@@ -688,8 +873,6 @@ impl VaultReplicationState {
             };
         }
 
-        // Can serve incremental entries if peer is at or ahead of our snapshot boundary and
-        // the gap is within MAX_PEER_DELTA_ENTRIES.
         let gap = self.last_applied_index.saturating_sub(peer_last_applied_index);
         let can_stream_entries = peer_last_applied_index >= self.snapshot_index
             && gap <= MAX_PEER_DELTA_ENTRIES
@@ -721,28 +904,31 @@ impl VaultReplicationState {
         VaultPeerDelta::Snapshot {
             schema: alloc::string::String::from(VAULT_PEER_DELTA_SCHEMA),
             current_term: self.current_term,
-            snapshot: self.snapshot(),
+            snapshot: alloc::boxed::Box::new(self.snapshot(auth_key)),
             trailing_entries: alloc::vec::Vec::new(),
         }
     }
 
-    /// Atomically apply a received [`VaultPeerDelta`] to bring this node up to date.
+    /// Atomically apply an authenticated [`VaultPeerDelta`] to bring this node up to date.
     ///
     /// Returns the number of replicated log entries applied (or `1` when a newer snapshot was
     /// installed, `0` when already up to date).
     ///
     /// # Errors
-    /// Returns [`crate::identity::SecretError`] on schema mismatch, fencing violation, root digest
-    /// divergence, or tampered entries/snapshot. State is unchanged on error.
+    /// Returns [`crate::identity::SecretError`] on schema mismatch, unauthorized signer, MAC
+    /// failure, fencing violation, root digest divergence, or tampered entries/snapshot. State is
+    /// unchanged on error.
     pub fn apply_peer_delta(
         &mut self,
         delta: &VaultPeerDelta,
+        auth_key: &VaultReplicationAuthKey,
+        allowed_replicas: &alloc::collections::BTreeSet<alloc::string::String>,
     ) -> core::result::Result<u64, crate::identity::SecretError> {
         let mut candidate = self.clone();
         let applied = match delta {
             VaultPeerDelta::UpToDate {
                 schema,
-                current_term,
+                current_term: _,
                 last_applied_index,
                 catalog_root_blake3,
             } => {
@@ -754,14 +940,12 @@ impl VaultReplicationState {
                         "peer reports same last_applied_index with divergent catalog_root_blake3",
                     ));
                 }
-                if *current_term > candidate.current_term {
-                    candidate.current_term = *current_term;
-                }
+                // Never advance local current_term from an unsigned UpToDate header!
                 0
             }
             VaultPeerDelta::Entries {
                 schema,
-                current_term,
+                current_term: _,
                 base_index,
                 base_catalog_root,
                 last_applied_index,
@@ -784,7 +968,7 @@ impl VaultReplicationState {
                     )));
                 }
                 for entry in entries {
-                    candidate.apply_entry(entry)?;
+                    candidate.apply_entry(entry, auth_key, allowed_replicas)?;
                 }
                 if candidate.last_applied_index != *last_applied_index {
                     return Err(crate::identity::SecretError::VersionMismatch {
@@ -795,27 +979,21 @@ impl VaultReplicationState {
                 if !crate::identity::encoding::ct_eq_str(&candidate.catalog_root_blake3, catalog_root_blake3) {
                     return Err(crate::identity::SecretError::crypto("peer delta final catalog_root_blake3 mismatch"));
                 }
-                if *current_term > candidate.current_term {
-                    candidate.current_term = *current_term;
-                }
                 entries.len() as u64
             }
             VaultPeerDelta::Snapshot {
                 schema,
-                current_term,
+                current_term: _,
                 snapshot,
                 trailing_entries,
             } => {
                 validate_delta_schema(schema)?;
                 let prev_index = candidate.last_applied_index;
-                candidate.install_snapshot(snapshot)?;
+                candidate.install_snapshot(snapshot, auth_key, allowed_replicas)?;
                 let mut count = u64::from(candidate.last_applied_index > prev_index);
                 for entry in trailing_entries {
-                    candidate.apply_entry(entry)?;
+                    candidate.apply_entry(entry, auth_key, allowed_replicas)?;
                     count = count.saturating_add(1);
-                }
-                if *current_term > candidate.current_term {
-                    candidate.current_term = *current_term;
                 }
                 count
             }
@@ -889,6 +1067,27 @@ impl VaultReplicationState {
             }
         }
     }
+}
+
+fn validate_term_progression(
+    current_term: u64,
+    proposed_term: u64,
+) -> core::result::Result<(), crate::identity::SecretError> {
+    if proposed_term == 0 || proposed_term == u64::MAX {
+        return Err(crate::identity::SecretError::validation("replication fencing term must be in 1..u64::MAX"));
+    }
+    if proposed_term < current_term {
+        return Err(crate::identity::SecretError::validation(alloc::format!(
+            "stale fencing term {proposed_term} (current_term={current_term})"
+        )));
+    }
+    let jump = proposed_term.saturating_sub(current_term);
+    if jump > MAX_TERM_JUMP {
+        return Err(crate::identity::SecretError::validation(alloc::format!(
+            "fencing term jump {jump} exceeds MAX_TERM_JUMP ({MAX_TERM_JUMP})"
+        )));
+    }
+    Ok(())
 }
 
 fn validate_delta_schema(schema: &str) -> core::result::Result<(), crate::identity::SecretError> {
@@ -985,6 +1184,11 @@ fn apply_command_to_catalog(
             Ok(())
         }
     }
+}
+
+fn push_len_str(buf: &mut alloc::vec::Vec<u8>, value: &str) {
+    buf.extend_from_slice(&(value.len() as u64).to_be_bytes());
+    buf.extend_from_slice(value.as_bytes());
 }
 
 fn hash_str(hasher: &mut blake3::Hasher, value: &str) {

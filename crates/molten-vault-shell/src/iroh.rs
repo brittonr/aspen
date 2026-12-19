@@ -64,10 +64,7 @@ pub enum VaultIrohRpcRequest {
         expected_commitment_blake3: Option<String>,
         #[serde(default)]
         #[serde(skip_serializing_if = "Option::is_none")]
-        measured_uki_blake3: Option<String>,
-        #[serde(default)]
-        #[serde(skip_serializing_if = "Option::is_none")]
-        generation: Option<u64>,
+        boot_attestation: Option<crate::replication::SignedBootAttestation>,
     },
     Status,
 }
@@ -270,8 +267,7 @@ impl VaultIrohClient {
             .vault_rpc(target, &VaultIrohRpcRequest::UnsealShare {
                 requester_machine: req.requester_machine.clone(),
                 expected_commitment_blake3: req.expected_commitment_blake3.clone(),
-                measured_uki_blake3: req.measured_uki_blake3.clone(),
-                generation: req.generation,
+                boot_attestation: req.boot_attestation.clone(),
             })
             .await?;
         let status = take_response_status(&mut resp);
@@ -491,35 +487,33 @@ async fn handle_vault_rpc_stream(
                 requester_node: Some(verified_machine.to_owned()),
             });
             match sync_body {
-                Ok(bytes) => service.handle_sync(&bytes),
+                Ok(bytes) => service.handle_sync(&bytes, Some(verified_machine), false),
                 Err(err) => crate::VaultResponse::error(500, "vault_encode", err.to_string()),
             }
         }
         Ok(VaultIrohRpcRequest::ReplicateEntry { entry }) => {
             let repl_body = serde_json::to_vec(&serde_json::json!({ "entry": entry }));
             match repl_body {
-                Ok(bytes) => service.handle_replicate_entry(&bytes),
+                Ok(bytes) => service.handle_replicate_entry(&bytes, Some(verified_machine), false),
                 Err(err) => crate::VaultResponse::error(500, "vault_encode", err.to_string()),
             }
         }
         Ok(VaultIrohRpcRequest::UnsealShare {
             requester_machine,
             expected_commitment_blake3,
-            measured_uki_blake3,
-            generation,
+            boot_attestation,
         }) => {
             let share_body = serde_json::to_vec(&crate::replication::UnsealShareRequest {
                 requester_machine,
                 expected_commitment_blake3,
-                measured_uki_blake3,
-                generation,
+                boot_attestation,
             });
             match share_body {
-                Ok(bytes) => service.handle_unseal_share(&bytes, Some(verified_machine), None, now_ms),
+                Ok(bytes) => service.handle_unseal_share(&bytes, Some(verified_machine), now_ms),
                 Err(err) => crate::VaultResponse::error(500, "vault_encode", err.to_string()),
             }
         }
-        Ok(VaultIrohRpcRequest::Status) => service.handle_vault_status(),
+        Ok(VaultIrohRpcRequest::Status) => service.handle_vault_status(Some(verified_machine), false),
         Err(err) => crate::VaultResponse::error(400, "vault_bad_request", format!("invalid /onix/vault/1 RPC: {err}")),
     };
     write_iroh_response(send, response, stream_timeout).await;

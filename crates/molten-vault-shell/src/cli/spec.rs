@@ -62,13 +62,16 @@ pub struct ServeOptions {
     /// Optional JSON replication policy file (`aspen.vault-replication-policy.v1`).
     #[arg(long = "replication-policy")]
     pub replication_policy: Option<std::path::PathBuf>,
-    /// Optional 64-hex measured UKI BLAKE3 digest presented when requesting peer unseal shares.
-    #[arg(long = "measured-uki")]
-    pub measured_uki: Option<String>,
-    /// Optional local boot generation presented when requesting peer unseal shares.
-    #[arg(long = "generation")]
-    pub generation: Option<u64>,
-    /// Optional minimum boot generation required from peers requesting `/v1/vault/unseal-share`.
+    /// Optional JSON file containing an Ed25519-signed `SignedBootAttestation` presented when
+    /// requesting peer Shamir unseal shares over Iroh `/onix/vault/1`.
+    #[arg(long = "boot-attestation-file")]
+    pub boot_attestation_file: Option<std::path::PathBuf>,
+    /// Optional pinned 64-hex Ed25519 boot-attestation authority public key used to verify peers'
+    /// `SignedBootAttestation` receipts when UKI or generation policy is active.
+    #[arg(long = "boot-attestation-pubkey")]
+    pub boot_attestation_pubkey: Option<String>,
+    /// Optional minimum boot generation required (via verified `SignedBootAttestation`) from peers
+    /// requesting Shamir unseal shares.
     #[arg(long = "min-generation")]
     pub min_generation: Option<u64>,
 }

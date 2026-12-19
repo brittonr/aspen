@@ -658,37 +658,69 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
     let secret_v1 = b"FIVE_NODE_HA_SECRET_V1_ALPHA_999";
     let secret_v2 = b"FIVE_NODE_HA_SECRET_V2_OMEGA_888";
 
+    let iroh_keys: Vec<::iroh::SecretKey> = (0..names.len())
+        .map(|idx| ::iroh::SecretKey::from_bytes(&[u8::try_from(idx + 11).expect("seed"); 32]))
+        .collect();
+
+    // Pinned replica set with Ed25519 public keys (strictly separate from general client peer_map!).
+    let mut replica_peers = std::collections::BTreeMap::new();
+    for (name, key) in names.iter().zip(iroh_keys.iter()) {
+        replica_peers.insert((*name).to_owned(), Some(key.public()));
+    }
+
     let mut stores = Vec::new();
     let mut http_servers = Vec::new();
-    let mut iroh_keys = Vec::new();
     for (idx, name) in names.iter().enumerate() {
         let sdir = dir.path().join(name);
         let store = std::sync::Arc::new(
-            crate::VaultStore::open_with_kek_and_node_id(&sdir, kek.clone(), name).expect("open node store"),
+            crate::VaultStore::open_with_kek_and_node_id(&sdir, kek.clone(), name)
+                .expect("open node store")
+                .with_node_signing_key(iroh_keys[idx].clone()),
         );
-        let svc = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+        let svc =
+            crate::VaultAuthorityService::new(std::sync::Arc::clone(&store)).with_replica_peers(replica_peers.clone());
         let addr: std::net::SocketAddr = "127.0.0.1:0".parse().expect("loopback");
         let srv = crate::VaultHttpServer::bind(addr, svc).await.expect("bind node http");
         stores.push(store);
         http_servers.push(Some(srv));
-        let seed = u8::try_from(idx + 11).expect("seed");
-        iroh_keys.push(::iroh::SecretKey::from_bytes(&[seed; 32]));
     }
 
-    // Bind Iroh `/onix/vault/1` on node 0 (`aspen1`) so node 4 (`britton-mac-pro`) can catch up
-    // over authenticated direct-LAN Iroh after compaction!
+    // Bind Iroh `/onix/vault/1` on node 0 (`aspen1`), enrolling both the 5 replicas AND a
+    // non-replica client (`creds-agent-only`) in `peer_map` — ONLY the 5 replicas are in
+    // `replica_peers`!
+    let creds_agent_key = ::iroh::SecretKey::from_bytes(&[0x77; 32]);
     let mut peer_map = crate::VaultPeerMap::new();
     for (name, key) in names.iter().zip(iroh_keys.iter()) {
-        peer_map.insert(key.public(), (*name).to_owned()).expect("enroll iroh peer");
+        peer_map.insert(key.public(), (*name).to_owned()).expect("enroll iroh replica");
     }
+    peer_map.insert(creds_agent_key.public(), String::from("creds-agent-only")).expect("enroll client");
+    let leader_svc =
+        crate::VaultAuthorityService::new(std::sync::Arc::clone(&stores[0])).with_replica_peers(replica_peers.clone());
     let leader_iroh = crate::VaultIrohServer::bind(
         Some("127.0.0.1:0".parse().expect("udp loopback")),
         iroh_keys[0].clone(),
         std::sync::Arc::new(peer_map),
-        crate::VaultAuthorityService::new(std::sync::Arc::clone(&stores[0])),
+        leader_svc.clone(),
     )
     .await
     .expect("bind leader iroh");
+
+    // B1 + N2 security gate checks:
+    // 1. A non-replica client in `peer_map` (`creds-agent-only`) MUST be denied Sync, Status, and
+    //    ReplicateEntry over Iroh `/onix/vault/1`!
+    let creds_client = crate::VaultIrohClient::bind(creds_agent_key).await.expect("bind creds client");
+    let denied_status = creds_client.vault_status(leader_iroh.endpoint_addr()).await;
+    assert!(denied_status.is_err(), "non-replica client must be denied /onix/vault/1 Status");
+    let denied_sync = creds_client.sync_from_peer(leader_iroh.endpoint_addr(), 0, None).await;
+    assert!(denied_sync.is_err(), "non-replica client must be denied /onix/vault/1 Sync");
+
+    // 2. Non-loopback HTTP requests to /v1/vault/{sync,replicate,status} MUST be denied!
+    assert_eq!(leader_svc.handle_vault_status(None, false).status, 403);
+    assert_eq!(
+        leader_svc.handle_sync(br#"{"last_applied_index":0,"requester_node":"aspen2"}"#, None, false).status,
+        403
+    );
+    assert_eq!(leader_svc.handle_replicate_entry(br#"{"entry":{}}"#, None, false).status, 400);
 
     let build_http_peers = |servers: &[Option<crate::VaultHttpServer>]| -> Vec<crate::VaultPeerEndpoint> {
         names
@@ -708,7 +740,8 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
             .collect()
     };
 
-    // 1. Put v1 on leader (aspen1) and replicate to all 4 peers (5/5 acked).
+    // 1. Put v1 on leader (aspen1) and replicate Ed25519-signed + MAC-authenticated entry to all 4
+    //    peers (5/5 acked).
     let secret_id = molten_vault_core::SecretId::parse("shared/cluster/master").expect("id");
     let acl = molten_vault_core::SecretAcl {
         allowed_machines: names.iter().map(|s| (*s).to_owned()).collect(),
@@ -726,6 +759,20 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
             now_ms: 10_000,
         })
         .expect("leader put v1");
+    assert!(entry1.leader_signature_hex.is_some());
+
+    // B1 negative check: non-replica client or forged Ed25519 signature MUST be rejected!
+    assert!(creds_client.replicate_entry_to_peer(leader_iroh.endpoint_addr(), &entry1).await.is_err());
+    let mut forged_sig_entry = entry1.clone();
+    forged_sig_entry.leader_signature_hex = Some(String::from("0").repeat(128));
+    let forged_body = serde_json::to_vec(&serde_json::json!({ "entry": forged_sig_entry })).expect("json");
+    let follower1_svc =
+        crate::VaultAuthorityService::new(std::sync::Arc::clone(&stores[1])).with_replica_peers(replica_peers.clone());
+    assert_eq!(follower1_svc.handle_replicate_entry(&forged_body, Some("aspen1"), false).status, 403);
+    // Leader spoof: aspen2 cannot submit entry claiming leader_node == "aspen1".
+    let legit_body = serde_json::to_vec(&serde_json::json!({ "entry": entry1 })).expect("json");
+    assert_eq!(follower1_svc.handle_replicate_entry(&legit_body, Some("aspen2"), false).status, 403);
+
     let peers_all_up = build_http_peers(&http_servers);
     let rep1 = crate::replicate_entry_to_peers(&entry1, &peers_all_up, None).await;
     assert!(rep1.quorum_met);
@@ -780,7 +827,8 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
     assert_eq!(stores[1].replication_status().expect("s1").catalog_root_blake3, leader_root);
     assert_eq!(stores[2].replication_status().expect("s2").catalog_root_blake3, leader_root);
 
-    // 3. `britton-desktop` rejoins and catches up via HTTP `/v1/vault/sync` incremental entries!
+    // 3. `britton-desktop` rejoins and catches up via loopback HTTP `/v1/vault/sync` incremental
+    //    entries!
     let leader_http_peer = vec![crate::VaultPeerEndpoint::Http {
         machine: String::from("aspen1"),
         url: format!("http://{}", http_servers[0].as_ref().expect("srv0").local_addr()),
@@ -798,7 +846,7 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
     assert_eq!(pt_n3.as_bytes(), secret_v2);
 
     // 4. Leader compacts log through index 2; `britton-mac-pro` rejoins and catches up over
-    //    authenticated direct-LAN Iroh `/onix/vault/1` via verified full snapshot!
+    //    authenticated direct-LAN Iroh `/onix/vault/1` via Ed25519-signed verified full snapshot!
     assert_eq!(stores[0].compact_log_through(2).expect("compact leader log"), 2);
     let iroh_client_n4 = crate::VaultIrohClient::bind(iroh_keys[4].clone()).await.expect("bind n4 iroh client");
     let leader_iroh_peer = vec![crate::VaultPeerEndpoint::Iroh {
@@ -820,6 +868,7 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
     assert!(!scan_dir_for_substring(dir.path(), secret_v1));
     assert!(!scan_dir_for_substring(dir.path(), secret_v2));
 
+    creds_client.close().await;
     iroh_client_n4.close().await;
     leader_iroh.shutdown().await;
     for srv in http_servers.into_iter().flatten() {
@@ -828,7 +877,7 @@ async fn five_node_http_and_iroh_vault_replication_quorum_survival_and_rejoin_ca
 }
 
 #[tokio::test]
-async fn three_of_five_shamir_peer_unseal_http_iroh_policy_gates_and_wrong_commitment_rejection() {
+async fn three_of_five_shamir_peer_unseal_iroh_signed_boot_attestation_and_subset_retry() {
     let dir = tempfile::tempdir().expect("tempdir");
     let kek = molten_vault_core::ClusterKek::from_bytes([0x9d; 32]);
     let kek_hex = kek.to_hex();
@@ -844,228 +893,276 @@ async fn three_of_five_shamir_peer_unseal_http_iroh_policy_gates_and_wrong_commi
         .approve_machine_uki("aspen1", molten_vault_core::ApprovedUkiHash::parse(approved_uki).expect("hash"))
         .expect("approve aspen1");
 
-    // Peer 2 (aspen2) serves share-2 over HTTP `/v1/vault/unseal-share`.
-    let peer2_store = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_and_node_id(&dir.path().join("p2"), kek.clone(), "aspen2").expect("p2 store"),
-    );
-    let peer2_share = crate::load_kek_share_file(&share_paths[1]).expect("share 2");
-    let peer2_cfg =
-        crate::UnsealPeerConfig::new(peer2_share, std::collections::BTreeSet::from([String::from("aspen1")]))
-            .expect("cfg2")
-            .with_min_generation(42);
-    let peer2_svc = crate::VaultAuthorityService::new(std::sync::Arc::clone(&peer2_store))
-        .with_uki_policy(uki_policy.clone())
-        .with_unseal_config(peer2_cfg);
-    let peer2_http = crate::VaultHttpServer::bind("127.0.0.1:0".parse().expect("addr"), peer2_svc)
-        .await
-        .expect("bind p2 http");
-    let peer2_url = format!("http://{}", peer2_http.local_addr());
+    // Pinned boot-attestation authority Ed25519 keypair (only public key is pinned on peers).
+    let boot_authority_key = ::iroh::SecretKey::from_bytes(&[0xab; 32]);
+    let rogue_authority_key = ::iroh::SecretKey::from_bytes(&[0xcd; 32]);
+    let boot_authority_pubkey = boot_authority_key.public();
 
-    // Peer 3 (aspen3) serves share-3 over authenticated direct-LAN Iroh `/onix/vault/1`.
-    let peer3_store = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_and_node_id(&dir.path().join("p3"), kek.clone(), "aspen3").expect("p3 store"),
-    );
-    let peer3_share = crate::load_kek_share_file(&share_paths[2]).expect("share 3");
-    let peer3_cfg =
-        crate::UnsealPeerConfig::new(peer3_share, std::collections::BTreeSet::from([String::from("aspen1")]))
-            .expect("cfg3")
-            .with_min_generation(42);
-    let peer3_svc = crate::VaultAuthorityService::new(std::sync::Arc::clone(&peer3_store))
-        .with_uki_policy(uki_policy.clone())
-        .with_unseal_config(peer3_cfg);
     let aspen1_iroh_key = ::iroh::SecretKey::from_bytes(&[0x31; 32]);
-    let peer3_iroh_key = ::iroh::SecretKey::from_bytes(&[0x33; 32]);
-    let mut peer3_map = crate::VaultPeerMap::new();
-    peer3_map.insert(aspen1_iroh_key.public(), String::from("aspen1")).expect("enroll aspen1");
-    let peer3_iroh = crate::VaultIrohServer::bind(
-        Some("127.0.0.1:0".parse().expect("udp")),
-        peer3_iroh_key,
-        std::sync::Arc::new(peer3_map),
-        peer3_svc,
-    )
-    .await
-    .expect("bind p3 iroh");
+    let intruder_iroh_key = ::iroh::SecretKey::from_bytes(&[0x39; 32]);
+    let mut peer_map = crate::VaultPeerMap::new();
+    peer_map.insert(aspen1_iroh_key.public(), String::from("aspen1")).expect("enroll aspen1");
+    peer_map.insert(intruder_iroh_key.public(), String::from("intruder")).expect("enroll intruder");
+    let shared_peer_map = std::sync::Arc::new(peer_map);
 
-    // Rogue peer serves a share from a DIFFERENT KEK (wrong BLAKE3 commitment!).
+    let spawn_iroh_share_peer = |name: &'static str,
+                                 key_byte: u8,
+                                 share: molten_vault_core::KekShare,
+                                 store_kek: molten_vault_core::ClusterKek,
+                                 require_policy: bool| {
+        let pdir = dir.path().join(name);
+        let uki = uki_policy.clone();
+        let pmap = std::sync::Arc::clone(&shared_peer_map);
+        async move {
+            let store = std::sync::Arc::new(
+                crate::VaultStore::open_with_kek_and_node_id(&pdir, store_kek, name).expect("open peer store"),
+            );
+            let mut cfg =
+                crate::UnsealPeerConfig::new(share, std::collections::BTreeSet::from([String::from("aspen1")]))
+                    .expect("unseal cfg");
+            if require_policy {
+                cfg = cfg.with_boot_attestation_authority(boot_authority_pubkey).with_min_generation(42);
+            }
+            let mut svc = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store)).with_unseal_config(cfg);
+            if require_policy {
+                svc = svc.with_uki_policy(uki);
+            }
+            let iroh_srv = crate::VaultIrohServer::bind(
+                Some("127.0.0.1:0".parse().expect("udp")),
+                ::iroh::SecretKey::from_bytes(&[key_byte; 32]),
+                pmap,
+                svc.clone(),
+            )
+            .await
+            .expect("bind iroh peer");
+            (store, svc, iroh_srv)
+        }
+    };
+
+    // Peer 2 (`aspen2`, share-2) and Peer 3 (`aspen3`, share-3): honest peers enforcing UKI + gen
+    // strictly via Ed25519-signed `SignedBootAttestation`!
+    let (peer2_store, peer2_svc, peer2_iroh) = spawn_iroh_share_peer(
+        "aspen2",
+        0x32,
+        crate::load_kek_share_file(&share_paths[1]).expect("share 2"),
+        kek.clone(),
+        true,
+    )
+    .await;
+    let (peer3_store, _peer3_svc, peer3_iroh) = spawn_iroh_share_peer(
+        "aspen3",
+        0x33,
+        crate::load_kek_share_file(&share_paths[2]).expect("share 3"),
+        kek.clone(),
+        true,
+    )
+    .await;
+
+    // B2 gate checks:
+    // 1. Plain HTTP `POST /v1/vault/unseal-share` MUST ALWAYS fail closed (403
+    //    vault_unseal_iroh_required)!
+    let peer2_http = crate::VaultHttpServer::bind("127.0.0.1:0".parse().expect("tcp"), peer2_svc.clone())
+        .await
+        .expect("bind http");
+    let http_client = crate::VaultHttpClient::new(&format!("http://{}", peer2_http.local_addr())).expect("http client");
+    let http_unseal = http_client
+        .request_json_with_headers(
+            hyper::Method::POST,
+            "/v1/vault/unseal-share",
+            Some(br#"{"requester_machine":"aspen1"}"#.to_vec()),
+            &[(crate::http::VERIFIED_MACHINE_HEADER, "aspen1")],
+        )
+        .await
+        .expect("http unseal attempt");
+    assert_eq!(http_unseal.status, 403);
+    assert_eq!(http_unseal.body["error"]["code"], "vault_unseal_iroh_required");
+    // 2. Direct service call with `verified_machine == None` MUST fail closed!
+    let unauth_resp = peer2_svc.handle_unseal_share(br#"{"requester_machine":"aspen1"}"#, None, crate::now_unix_ms());
+    assert_eq!(unauth_resp.status, 403);
+    assert_eq!(unauth_resp.body["error"]["code"], "vault_unseal_transport_unauthenticated");
+    // 3. Client `unseal_kek_from_peers` refuses `VaultPeerEndpoint::Http` unconditionally!
+    let http_only_err = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
+        local_share_path: &share_paths[0],
+        quorum_k: 3,
+        requester_machine: "aspen1",
+        boot_attestation: None,
+        peers: &[crate::VaultPeerEndpoint::Http {
+            machine: String::from("aspen2"),
+            url: format!("http://{}", peer2_http.local_addr()),
+        }],
+        iroh_client: None,
+    })
+    .await
+    .expect_err("HTTP unseal peer must be refused");
+    assert!(http_only_err.contains("gathered 1 of 3"), "unexpected err: {http_only_err}");
+    peer2_http.shutdown().await;
+
+    // B3 gate checks over live mutually-authenticated Iroh `/onix/vault/1`:
+    let now_ms = crate::now_unix_ms();
+    let valid_attest = crate::sign_boot_attestation(
+        &boot_authority_key,
+        "aspen1",
+        approved_uki,
+        42,
+        now_ms.saturating_sub(60_000),
+        now_ms.saturating_add(600_000),
+    )
+    .expect("valid attestation");
+    let rogue_signed_attest = crate::sign_boot_attestation(
+        &rogue_authority_key,
+        "aspen1",
+        approved_uki,
+        42,
+        now_ms.saturating_sub(60_000),
+        now_ms.saturating_add(600_000),
+    )
+    .expect("rogue signed attestation");
+    let expired_attest = crate::sign_boot_attestation(&boot_authority_key, "aspen1", approved_uki, 42, 1_000, 2_000)
+        .expect("expired attestation");
+    let wrong_machine_attest = crate::sign_boot_attestation(
+        &boot_authority_key,
+        "aspen2",
+        approved_uki,
+        42,
+        now_ms.saturating_sub(60_000),
+        now_ms.saturating_add(600_000),
+    )
+    .expect("wrong machine attestation");
+    let bad_uki_attest = crate::sign_boot_attestation(
+        &boot_authority_key,
+        "aspen1",
+        rogue_uki,
+        42,
+        now_ms.saturating_sub(60_000),
+        now_ms.saturating_add(600_000),
+    )
+    .expect("bad uki attestation");
+    let old_gen_attest = crate::sign_boot_attestation(
+        &boot_authority_key,
+        "aspen1",
+        approved_uki,
+        41,
+        now_ms.saturating_sub(60_000),
+        now_ms.saturating_add(600_000),
+    )
+    .expect("old gen attestation");
+
+    let aspen1_client = crate::VaultIrohClient::bind(aspen1_iroh_key).await.expect("bind aspen1 iroh client");
+    let intruder_client = crate::VaultIrohClient::bind(intruder_iroh_key).await.expect("bind intruder client");
+
+    // 1. Unallowlisted Iroh peer (`intruder`) denied even with valid-looking request.
+    assert!(
+        intruder_client
+            .fetch_unseal_share(peer2_iroh.endpoint_addr(), &crate::UnsealShareRequest {
+                requester_machine: String::from("intruder"),
+                expected_commitment_blake3: None,
+                boot_attestation: Some(valid_attest.clone()),
+            })
+            .await
+            .is_err()
+    );
+    // 2. Peer-spoof (`intruder` claiming `requester_machine == "aspen1"`) denied.
+    assert!(
+        intruder_client
+            .fetch_unseal_share(peer2_iroh.endpoint_addr(), &crate::UnsealShareRequest {
+                requester_machine: String::from("aspen1"),
+                expected_commitment_blake3: None,
+                boot_attestation: Some(valid_attest.clone()),
+            })
+            .await
+            .is_err()
+    );
+    // 3. Missing, wrong-authority-signed, expired, wrong-machine, bad-UKI, and old-gen attestations
+    //    MUST ALL fail closed!
+    for (label, att) in [
+        ("missing", None),
+        ("rogue_authority", Some(rogue_signed_attest)),
+        ("expired", Some(expired_attest)),
+        ("wrong_machine", Some(wrong_machine_attest)),
+        ("unapproved_uki", Some(bad_uki_attest)),
+        ("old_generation", Some(old_gen_attest)),
+    ] {
+        let res = aspen1_client
+            .fetch_unseal_share(peer2_iroh.endpoint_addr(), &crate::UnsealShareRequest {
+                requester_machine: String::from("aspen1"),
+                expected_commitment_blake3: Some(summary.commitment_blake3.clone()),
+                boot_attestation: att,
+            })
+            .await;
+        assert!(res.is_err(), "boot attestation case `{label}` must be rejected");
+    }
+
+    // Wrong-KEK peer (wrong BLAKE3 commitment) and Tampered-payload peer (matching commitment
+    // header, flipped payload byte!) both served over Iroh `/onix/vault/1`:
     let wrong_kek = molten_vault_core::ClusterKek::from_bytes([0xee; 32]);
     let wrong_dir = dir.path().join("wrong-shares");
     let _ = crate::write_kek_shares_dir(&wrong_kek, 3, 5, &wrong_dir).expect("wrong split");
     let wrong_share = crate::load_kek_share_file(&wrong_dir.join("share-4.json")).expect("wrong share");
-    let wrong_store = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_and_node_id(&dir.path().join("rogue"), wrong_kek, "rogue-peer")
-            .expect("rogue store"),
-    );
-    let wrong_cfg =
-        crate::UnsealPeerConfig::new(wrong_share, std::collections::BTreeSet::from([String::from("aspen1")]))
-            .expect("wrong cfg");
-    let wrong_svc = crate::VaultAuthorityService::new(wrong_store).with_unseal_config(wrong_cfg);
-    let wrong_http = crate::VaultHttpServer::bind("127.0.0.1:0".parse().expect("addr"), wrong_svc)
-        .await
-        .expect("bind wrong http");
+    let (_ws, _wsvc, wrong_iroh) = spawn_iroh_share_peer("rogue-peer", 0x34, wrong_share, wrong_kek, false).await;
 
-    // Gate checks on peer 2 HTTP `/v1/vault/unseal-share`:
-    let p2_client = crate::VaultHttpClient::new(&peer2_url).expect("client");
-    // 1. Unallowlisted machine denied.
-    let unallowlisted = p2_client
-        .post_json(
-            "/v1/vault/unseal-share",
-            &serde_json::json!({
-                "requester_machine": "intruder",
-                "measured_uki_blake3": approved_uki,
-                "generation": 42
-            }),
-        )
-        .await
-        .expect("unallowlisted");
-    assert_eq!(unallowlisted.status, 403);
-    assert_eq!(unallowlisted.body["error"]["code"], "vault_unseal_unauthorized");
-
-    // 2. Machine spoofing header vs body denied.
-    let spoof_body = serde_json::to_vec(&serde_json::json!({
-        "requester_machine": "aspen1",
-        "measured_uki_blake3": approved_uki,
-        "generation": 42
-    }))
-    .expect("json");
-    let spoof = p2_client
-        .request_json_with_headers(hyper::Method::POST, "/v1/vault/unseal-share", Some(spoof_body), &[(
-            crate::http::VERIFIED_MACHINE_HEADER,
-            "aspen2",
-        )])
-        .await
-        .expect("spoof");
-    assert_eq!(spoof.status, 403);
-    assert_eq!(spoof.body["error"]["code"], "vault_unseal_machine_spoof");
-
-    // 3. Unapproved UKI denied.
-    let bad_uki = p2_client
-        .post_json(
-            "/v1/vault/unseal-share",
-            &serde_json::json!({
-                "requester_machine": "aspen1",
-                "measured_uki_blake3": rogue_uki,
-                "generation": 42
-            }),
-        )
-        .await
-        .expect("bad uki");
-    assert_eq!(bad_uki.status, 403);
-    assert_eq!(bad_uki.body["error"]["code"], "secret_uki_attestation_denied");
-
-    // 4. Generation too old (< 42) denied.
-    let old_gen = p2_client
-        .post_json(
-            "/v1/vault/unseal-share",
-            &serde_json::json!({
-                "requester_machine": "aspen1",
-                "measured_uki_blake3": approved_uki,
-                "generation": 41
-            }),
-        )
-        .await
-        .expect("old gen");
-    assert_eq!(old_gen.status, 403);
-    assert_eq!(old_gen.body["error"]["code"], "vault_generation_denied");
-
-    // 5. Wrong-commitment peer only -> autonomous 3-of-5 unseal FAILS CLOSED!
-    let bad_only_peers = vec![
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("rogue-peer"),
-            url: format!("http://{}", wrong_http.local_addr()),
-        },
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("aspen2"),
-            url: peer2_url.clone(),
-        },
-    ];
-    let failed_unseal = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
-        local_share_path: &share_paths[0],
-        quorum_k: 3,
-        requester_machine: "aspen1",
-        measured_uki_blake3: Some(approved_uki),
-        generation: Some(42),
-        peers: &bad_only_peers,
-        iroh_client: None,
-    })
-    .await;
-    assert!(failed_unseal.is_err(), "wrong commitment peer must not count toward 3-of-5 quorum");
-
-    // 5b. Tampered share payload with matching commitment header -> combine_cluster_kek fails
-    //     closed on BLAKE3 commitment verification!
     let mut tampered_share = crate::load_kek_share_file(&share_paths[3]).expect("share 4");
     tampered_share.payload[0] ^= 0xff;
-    let tampered_store = std::sync::Arc::new(
-        crate::VaultStore::open_with_kek_and_node_id(&dir.path().join("tampered"), kek.clone(), "tampered-peer")
-            .expect("tampered store"),
-    );
-    let tampered_cfg =
-        crate::UnsealPeerConfig::new(tampered_share, std::collections::BTreeSet::from([String::from("aspen1")]))
-            .expect("tampered cfg");
-    let tampered_svc = crate::VaultAuthorityService::new(tampered_store).with_unseal_config(tampered_cfg);
-    let tampered_http = crate::VaultHttpServer::bind("127.0.0.1:0".parse().expect("addr"), tampered_svc)
-        .await
-        .expect("bind tampered http");
-    let tampered_peers = vec![
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("aspen2"),
-            url: peer2_url.clone(),
-        },
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("tampered-peer"),
-            url: format!("http://{}", tampered_http.local_addr()),
-        },
-    ];
-    let tampered_err = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
+    let (_ts, _tsvc, tampered_iroh) =
+        spawn_iroh_share_peer("tampered-peer", 0x35, tampered_share, kek.clone(), false).await;
+
+    // Fail-closed test: ONLY tampered-peer + aspen2 (only 2 honest shares total -> 3-of-5 fails!).
+    let insufficient_honest = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
         local_share_path: &share_paths[0],
         quorum_k: 3,
         requester_machine: "aspen1",
-        measured_uki_blake3: Some(approved_uki),
-        generation: Some(42),
-        peers: &tampered_peers,
-        iroh_client: None,
+        boot_attestation: Some(&valid_attest),
+        peers: &[
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("tampered-peer"),
+                addr: tampered_iroh.endpoint_addr(),
+            },
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("aspen2"),
+                addr: peer2_iroh.endpoint_addr(),
+            },
+        ],
+        iroh_client: Some(&aspen1_client),
     })
     .await
-    .expect_err("tampered share payload must fail BLAKE3 commitment verification");
-    assert!(tampered_err.contains("commitment"), "expected commitment error, got: {tampered_err}");
-    tampered_http.shutdown().await;
+    .expect_err("tampered share without honest replacement must fail BLAKE3 commitment");
+    assert!(insufficient_honest.contains("commitment"), "unexpected err: {insufficient_honest}");
 
-    // 6. Real 3-of-5 autonomous peer unseal with 1 wrong peer + 1 HTTP peer + 1 Iroh peer + 1 down peer
-    //    -> rejects wrong peer, accepts share-2 (HTTP) & share-3 (Iroh), reconstructs exact KEK in
-    //    zeroized RAM!
-    let aspen1_client = crate::VaultIrohClient::bind(aspen1_iroh_key).await.expect("bind aspen1 iroh client");
-    let mixed_peers = vec![
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("rogue-peer"),
-            url: format!("http://{}", wrong_http.local_addr()),
-        },
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("aspen4-down"),
-            url: String::from("http://127.0.0.1:1"),
-        },
-        crate::VaultPeerEndpoint::Http {
-            machine: String::from("aspen2"),
-            url: peer2_url,
-        },
-        crate::VaultPeerEndpoint::Iroh {
-            machine: String::from("aspen3"),
-            addr: peer3_iroh.endpoint_addr(),
-        },
-    ];
+    // N1 Byzantine subset retry test: tampered-peer is FIRST, rogue-peer is SECOND, followed by
+    // honest `aspen2` and `aspen3`! `unseal_kek_from_peers` collects all shares, detects the
+    // tampered subset fails BLAKE3 commitment, retries the honest 3-subset (`share-1 + share-2 +
+    // share-3`), and reconstructs the exact ClusterKek in zeroized RAM!
     let unsealed = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
         local_share_path: &share_paths[0],
         quorum_k: 3,
         requester_machine: "aspen1",
-        measured_uki_blake3: Some(approved_uki),
-        generation: Some(42),
-        peers: &mixed_peers,
+        boot_attestation: Some(&valid_attest),
+        peers: &[
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("tampered-peer"),
+                addr: tampered_iroh.endpoint_addr(),
+            },
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("rogue-peer"),
+                addr: wrong_iroh.endpoint_addr(),
+            },
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("aspen2"),
+                addr: peer2_iroh.endpoint_addr(),
+            },
+            crate::VaultPeerEndpoint::Iroh {
+                machine: String::from("aspen3"),
+                addr: peer3_iroh.endpoint_addr(),
+            },
+        ],
         iroh_client: Some(&aspen1_client),
     })
     .await
-    .expect("autonomous 3-of-5 peer unseal");
+    .expect("3-of-5 Iroh peer unseal must recover past tampered share via honest subset retry");
 
     assert_eq!(unsealed.kek.as_bytes(), kek.as_bytes());
     assert_eq!(unsealed.provider_nodes, vec![String::from("aspen2"), String::from("aspen3")]);
-    assert_eq!(unsealed.rejected_peers.len(), 2);
+    assert!(unsealed.rejected_peers.iter().any(|(name, _)| name == "rogue-peer"));
+    assert!(unsealed.rejected_peers.iter().any(|(name, _)| name == "tampered-peer"));
 
     // Open aspen1 store using ONLY the in-RAM unsealed KEK -> verify ZERO raw KEK on disk!
     let aspen1_dir = dir.path().join("aspen1-unsealed-state");
@@ -1091,8 +1188,8 @@ async fn three_of_five_shamir_peer_unseal_http_iroh_policy_gates_and_wrong_commi
     assert!(!scan_dir_for_substring(&aspen1_dir, kek_hex.as_bytes()));
     assert!(!scan_dir_for_substring(&aspen1_dir, b"UNSEALED_OK"));
 
-    // Verify signed VaultRevealReceipts were recorded on peer2 & peer3 for unseal-share reveals!
-    let p2_receipts = peer2_store.reveal_receipts(20).expect("p2 receipts");
+    // Verify signed VaultRevealReceipts were recorded on peer2 & peer3 for unseal-share decisions!
+    let p2_receipts = peer2_store.reveal_receipts(30).expect("p2 receipts");
     assert!(p2_receipts.iter().any(|r| r.decision == molten_vault_core::VaultRevealDecision::Pass
         && molten_vault_core::verify_reveal_receipt_signature(peer2_store.receipt_signing_key(), r).is_ok()));
     assert!(p2_receipts.iter().any(|r| r.decision == molten_vault_core::VaultRevealDecision::Deny
@@ -1105,10 +1202,12 @@ async fn three_of_five_shamir_peer_unseal_http_iroh_policy_gates_and_wrong_commi
         molten_vault_core::verify_reveal_receipt_signature(peer3_store.receipt_signing_key(), &p3_receipts[0]).is_ok()
     );
 
+    intruder_client.close().await;
     aspen1_client.close().await;
+    tampered_iroh.shutdown().await;
+    wrong_iroh.shutdown().await;
     peer3_iroh.shutdown().await;
-    peer2_http.shutdown().await;
-    wrong_http.shutdown().await;
+    peer2_iroh.shutdown().await;
 }
 
 #[tokio::test]

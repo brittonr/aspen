@@ -120,11 +120,20 @@ async fn serve(args: super::spec::ServeOptions) -> core::result::Result<(), Stri
         (None, None) => None,
     };
 
-    let (kek, loaded_local_share) = resolve_serve_kek(&args, &resolved_node_id, &peer_endpoints).await?;
-    let store =
-        std::sync::Arc::new(crate::VaultStore::open_with_kek_and_node_id(&args.state_dir, kek, &resolved_node_id)?);
+    let loaded_iroh_key = match args.iroh_key_file.as_deref() {
+        Some(key_path) => Some(crate::load_iroh_secret_key(key_path)?),
+        None => None,
+    };
 
-    let mut service = crate::VaultAuthorityService::new(std::sync::Arc::clone(&store));
+    let (kek, loaded_local_share) = resolve_serve_kek(&args, &resolved_node_id, &peer_endpoints).await?;
+    let mut opened_store = crate::VaultStore::open_with_kek_and_node_id(&args.state_dir, kek, &resolved_node_id)?;
+    if let Some(ref node_key) = loaded_iroh_key {
+        opened_store = opened_store.with_node_signing_key(node_key.clone());
+    }
+    let store = std::sync::Arc::new(opened_store);
+
+    let mut service =
+        crate::VaultAuthorityService::new(std::sync::Arc::clone(&store)).with_replica_endpoints(&peer_endpoints);
     if let Some(policy_path) = args.uki_policy.as_deref() {
         let policy = crate::load_uki_policy_file(policy_path)?;
         service = service.with_uki_policy(policy);
@@ -132,13 +141,16 @@ async fn serve(args: super::spec::ServeOptions) -> core::result::Result<(), Stri
 
     if let Some(local_share) = loaded_local_share {
         let mut allowlist = std::collections::BTreeSet::new();
-        if let Some(ref map) = loaded_peer_map {
-            allowlist.extend(map.machines());
-        }
         for peer in &peer_endpoints {
             allowlist.insert(peer.machine().to_owned());
         }
         let mut unseal_cfg = crate::UnsealPeerConfig::new(local_share, allowlist)?;
+        if let Some(ref raw_pubkey) = args.boot_attestation_pubkey {
+            let pubkey = raw_pubkey
+                .parse::<::iroh::PublicKey>()
+                .map_err(|err| format!("invalid --boot-attestation-pubkey `{raw_pubkey}`: {err}"))?;
+            unseal_cfg = unseal_cfg.with_boot_attestation_authority(pubkey);
+        }
         if let Some(min_gen) = args.min_generation {
             unseal_cfg = unseal_cfg.with_min_generation(min_gen);
         }
@@ -248,12 +260,15 @@ async fn resolve_serve_kek(
                 }
                 None => None,
             };
+            let boot_attestation = match args.boot_attestation_file.as_deref() {
+                Some(path) => Some(crate::load_boot_attestation_file(path)?),
+                None => None,
+            };
             let unsealed = crate::unseal_kek_from_peers(&crate::UnsealFromPeersInput {
                 local_share_path,
                 quorum_k,
                 requester_machine: node_id,
-                measured_uki_blake3: args.measured_uki.as_deref(),
-                generation: args.generation,
+                boot_attestation: boot_attestation.as_ref(),
                 peers: peer_endpoints,
                 iroh_client: iroh_client.as_ref(),
             })
