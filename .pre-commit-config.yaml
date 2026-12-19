@@ -42,7 +42,7 @@ repos:
 
       - id: cargo-octet-check
         name: cargo octet check
-        entry: sh -c 'mkdir -p target/tmp && TMPDIR="$PWD/target/tmp" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}" cargo octet check --artifact-dir target/octet-precommit'
+        entry: nu scripts/cargo-octet-check.nu
         language: system
         pass_filenames: false
         stages:
@@ -51,8 +51,9 @@ repos:
 
       - id: cairn-validate
         name: cairn validate --strict (pinned)
-        # Same pinned validator and policy export as `checks.cairn-validate-strict`; never a sibling checkout.
-        entry: nix run .#cairn-validate-strict
+        # Mantle/local-first pinned policy validation (<100ms when compatible local `cairn`
+        # is installed); falls back to `nix run .#cairn-validate-strict` only when absent.
+        entry: nu scripts/cairn-validate-strict.nu
         language: system
         pass_filenames: false
         stages:
