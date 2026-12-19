@@ -51,8 +51,9 @@ repos:
 
       - id: cairn-validate
         name: cairn validate --strict (pinned)
-        # Mantle/local-first pinned policy validation (<100ms when compatible local `cairn`
-        # is installed); falls back to `nix run .#cairn-validate-strict` only when absent.
+        # Same pinned validator and packaged policy export as `checks.cairn-validate-strict`;
+        # executes directly (~45ms) once cached per flake.lock/flake.nix hash, falling back
+        # to `nix run .#cairn-validate-strict` only when the pinned package is unrealized.
         entry: nu scripts/cairn-validate-strict.nu
         language: system
         pass_filenames: false
