@@ -1,5 +1,6 @@
-//! Deterministic incident replay engine verifying every epoch hash chain,
-//! event commitment, proof-gated promotion, and Prolly-Tree Merkle root transition.
+//! Deterministic incident replay engine verifying every contiguous epoch hash chain,
+//! event commitment, strict Ed25519 witness quorum, proof-gated promotion/bless transition,
+//! and Prolly-Tree Merkle root.
 
 use core::fmt;
 
@@ -23,6 +24,7 @@ use crate::namespace::VaultCatalogRootRecord;
 use crate::policy::FleetPolicyConfig;
 use crate::policy::PolicyDenial;
 use crate::policy::evaluate_claim_admission;
+use crate::promotion::FleetBlessProofBundle;
 use crate::promotion::FleetPromotionProofBundle;
 use crate::promotion::bless_host_generation;
 use crate::promotion::promote_host_desired_gen;
@@ -46,10 +48,7 @@ pub enum FleetEventPayload {
         proof: FleetPromotionProofBundle,
     },
     BlessHostGen {
-        host: String,
-        generation_id: String,
-        generation_digest: DigestRef,
-        boot_proof_digest: DigestRef,
+        proof: FleetBlessProofBundle,
     },
     AcquireClaim(FleetClaimRecord),
     ReleaseClaim {
@@ -60,7 +59,7 @@ pub enum FleetEventPayload {
     UpdateCasRoot(CasRootRecord),
 }
 
-/// Content-addressed, hash-chained, optionally Ed25519-witnessed fleet state transition event.
+/// Content-addressed, hash-chained, Ed25519-witnessed fleet state transition event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WitnessedFleetEvent {
@@ -100,13 +99,19 @@ impl WitnessedFleetEvent {
 }
 
 /// Structured error returned by [`replay_fleet_history`] on any broken hash chain,
-/// tampered event, policy violation, or diverged Merkle root.
+/// non-contiguous epoch jump, tampered event, failed witness quorum, policy violation,
+/// or diverged Merkle root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplayError {
     InvalidGenesis(FleetWorldError),
     NonMonotonicEpoch {
         step_index: usize,
         current_epoch: u64,
+        event_epoch: u64,
+    },
+    NonContiguousEpoch {
+        step_index: usize,
+        expected_epoch: u64,
         event_epoch: u64,
     },
     PrevWorldHeadMismatch {
@@ -161,6 +166,14 @@ impl fmt::Display for ReplayError {
             } => write!(
                 f,
                 "replay step {step_index}: non-monotonic epoch (event={event_epoch} <= current={current_epoch})"
+            ),
+            Self::NonContiguousEpoch {
+                step_index,
+                expected_epoch,
+                event_epoch,
+            } => write!(
+                f,
+                "replay step {step_index}: non-contiguous epoch (event={event_epoch} != expected={expected_epoch})"
             ),
             Self::PrevWorldHeadMismatch {
                 step_index,
@@ -223,15 +236,15 @@ impl fmt::Display for ReplayError {
 
 impl core::error::Error for ReplayError {}
 
-/// Execute one transition on `state` and produce the canonical [`WitnessedFleetEvent`] capturing
-/// the verified `prev_world_head`, `expected_world_head`, `expected_prolly_root`, and
-/// `event_digest`.
+/// Execute one transition on `state` and produce the canonical, Ed25519-signed
+/// [`WitnessedFleetEvent`] capturing the verified `prev_world_head`, `expected_world_head`,
+/// `expected_prolly_root`, and `event_digest`.
 pub fn apply_and_record_event(
     state: &FleetWorldState,
     epoch: u64,
     payload: FleetEventPayload,
     policy: Option<&FleetPolicyConfig>,
-    promotion_witness_policy: Option<&WitnessQuorumPolicy>,
+    promotion_witness_policy: &WitnessQuorumPolicy,
     event_signers: &[(&str, &SigningKey)],
 ) -> Result<(FleetWorldState, WitnessedFleetEvent), FleetWorldError> {
     if let (Some(policy), FleetEventPayload::AcquireClaim(claim)) = (policy, &payload) {
@@ -270,23 +283,26 @@ pub fn apply_and_record_event(
     Ok((next_state, event))
 }
 
-/// Deterministically replay a witnessed fleet history from `genesis`, verifying every epoch
-/// hash chain, event commitment, proof-gated promotion, and Prolly-Tree Merkle root.
+/// Deterministically replay a witnessed fleet history from `genesis`, enforcing a mandatory
+/// Ed25519 [`WitnessQuorumPolicy`] on every event and promotion/bless proof bundle, strict
+/// contiguous `epoch == current + 1` progression, hash-chain continuity, and exact Prolly-Tree
+/// Merkle root reproduction.
 pub fn replay_fleet_history(
     genesis: &FleetWorldState,
     witnessed_events: &[WitnessedFleetEvent],
+    witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetWorldState, ReplayError> {
-    replay_fleet_history_with_policy(genesis, witnessed_events, None, None, None)
+    replay_fleet_history_with_policy(genesis, witnessed_events, None, witness_policy, witness_policy)
 }
 
-/// Deterministically replay a witnessed fleet history with optional admission policy and
-/// Ed25519 witness quorum verification for both events and promotion proof bundles.
+/// Deterministically replay a witnessed fleet history with optional admission policy and mandatory
+/// Ed25519 witness quorum verification for both events and promotion/bless proof bundles.
 pub fn replay_fleet_history_with_policy(
     genesis: &FleetWorldState,
     witnessed_events: &[WitnessedFleetEvent],
     policy: Option<&FleetPolicyConfig>,
-    event_witness_policy: Option<&WitnessQuorumPolicy>,
-    promotion_witness_policy: Option<&WitnessQuorumPolicy>,
+    event_witness_policy: &WitnessQuorumPolicy,
+    promotion_witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetWorldState, ReplayError> {
     genesis.head().verify_self().map_err(ReplayError::InvalidGenesis)?;
     let verified_genesis = molten_core::prolly_map::validate_snapshot(genesis.profile(), genesis.snapshot())
@@ -306,6 +322,20 @@ pub fn replay_fleet_history_with_policy(
             return Err(ReplayError::NonMonotonicEpoch {
                 step_index,
                 current_epoch,
+                event_epoch: event.epoch,
+            });
+        }
+        let Some(expected_epoch) = current_epoch.checked_add(1) else {
+            return Err(ReplayError::NonContiguousEpoch {
+                step_index,
+                expected_epoch: u64::MAX,
+                event_epoch: event.epoch,
+            });
+        };
+        if event.epoch != expected_epoch {
+            return Err(ReplayError::NonContiguousEpoch {
+                step_index,
+                expected_epoch,
                 event_epoch: event.epoch,
             });
         }
@@ -332,19 +362,17 @@ pub fn replay_fleet_history_with_policy(
             });
         }
 
-        if let Some(witness_policy) = event_witness_policy {
-            verify_witness_quorum(
-                FLEET_EVENT_SIG_DOMAIN,
-                &event.event_digest,
-                &event.witness_signatures,
-                witness_policy,
-            )
-            .map_err(|err| ReplayError::WitnessVerificationFailed {
-                step_index,
-                epoch: event.epoch,
-                detail: err.to_string(),
-            })?;
-        }
+        verify_witness_quorum(
+            FLEET_EVENT_SIG_DOMAIN,
+            &event.event_digest,
+            &event.witness_signatures,
+            event_witness_policy,
+        )
+        .map_err(|err| ReplayError::WitnessVerificationFailed {
+            step_index,
+            epoch: event.epoch,
+            detail: err.to_string(),
+        })?;
 
         if let (Some(policy), FleetEventPayload::AcquireClaim(claim)) = (policy, &event.payload) {
             let report = evaluate_claim_admission(&current, claim, event.epoch, policy).map_err(|error| {
@@ -399,7 +427,7 @@ fn execute_payload(
     state: &FleetWorldState,
     epoch: u64,
     payload: &FleetEventPayload,
-    promotion_witness_policy: Option<&WitnessQuorumPolicy>,
+    promotion_witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetWorldState, FleetWorldError> {
     match payload {
         FleetEventPayload::RegisterPeer(peer) => state.with_peer(epoch, peer.clone()),
@@ -414,12 +442,18 @@ fn execute_payload(
             let outcome = promote_host_desired_gen(state, request_host, proof, promotion_witness_policy)?;
             Ok(outcome.next_state)
         }
-        FleetEventPayload::BlessHostGen {
-            host,
-            generation_id,
-            generation_digest,
-            boot_proof_digest,
-        } => bless_host_generation(state, host, generation_id, generation_digest, boot_proof_digest, epoch),
+        FleetEventPayload::BlessHostGen { proof } => {
+            if proof.target_epoch != epoch {
+                return Err(FleetWorldError::PromotionDenied {
+                    code: "event-bless-epoch-mismatch",
+                    detail: format!(
+                        "event epoch ({epoch}) does not match bless proof target_epoch ({})",
+                        proof.target_epoch
+                    ),
+                });
+            }
+            bless_host_generation(state, proof, promotion_witness_policy)
+        }
         FleetEventPayload::AcquireClaim(claim) => state.with_claim(epoch, claim.clone()),
         FleetEventPayload::ReleaseClaim {
             claim_id,

@@ -459,6 +459,37 @@ impl FleetRecord {
     }
 }
 
+/// Returns true iff two Kiln-style unit scopes overlap hierarchically on `/`-delimited path
+/// components.
+///
+/// Supports both `<target> <path>` scopes (for example `kiln crates` vs `kiln crates/foo`, or
+/// whole-target `kiln .`) and bare path scopes (`repo/unit-1` vs `repo/unit-1/sub`). Component
+/// comparison prevents false collisions like `crates/foo` vs `crates/foobar`.
+pub fn unit_scopes_overlap(left: &str, right: &str) -> bool {
+    let (left_target, left_path) = split_scope_target_and_path(left);
+    let (right_target, right_path) = split_scope_target_and_path(right);
+    if left_target != right_target {
+        return false;
+    }
+    if left_path == "." || right_path == "." {
+        return true;
+    }
+    let left_parts: Vec<&str> = left_path.split('/').filter(|seg| !seg.is_empty() && *seg != ".").collect();
+    let right_parts: Vec<&str> = right_path.split('/').filter(|seg| !seg.is_empty() && *seg != ".").collect();
+    if left_parts.is_empty() || right_parts.is_empty() {
+        return true;
+    }
+    left_parts.starts_with(&right_parts) || right_parts.starts_with(&left_parts)
+}
+
+fn split_scope_target_and_path(scope: &str) -> (&str, &str) {
+    let trimmed = scope.trim();
+    match trimmed.split_once(' ') {
+        Some((target, rest)) => (target.trim(), rest.trim()),
+        None => ("", trimmed),
+    }
+}
+
 /// Validate a canonical fleet host identifier (lowercase ASCII hostname segments, `1..=36` bytes).
 pub fn validate_host_name(host: &str) -> Result<(), FleetWorldError> {
     if host.is_empty() || host.len() > MAX_HOST_NAME_LEN {

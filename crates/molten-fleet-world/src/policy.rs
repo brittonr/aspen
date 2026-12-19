@@ -23,6 +23,7 @@ use crate::digest::is_rfc1918_lan_host;
 use crate::digest::is_tailscale_cgnat;
 use crate::error::FleetWorldError;
 use crate::namespace::FleetClaimRecord;
+use crate::namespace::unit_scopes_overlap;
 use crate::namespace::validate_host_name;
 use crate::world::FleetWorldState;
 
@@ -239,16 +240,20 @@ pub fn evaluate_claim_admission(
         if active.holder == candidate.holder {
             active_for_holder = active_for_holder.saturating_add(1);
         } else {
-            for overlap in active.unit_scopes.intersection(&candidate.unit_scopes) {
-                denials.push(PolicyDenial::new(
-                    PolicyRule::ClaimUnitScopeOverlap,
-                    "claim-unit-scope-overlap",
-                    &candidate.claim_id,
-                    format!(
-                        "unit scope `{overlap}` overlaps active claim `{}` held by `{}`",
-                        active.claim_id, active.holder
-                    ),
-                ));
+            for existing_scope in &active.unit_scopes {
+                for candidate_scope in &candidate.unit_scopes {
+                    if unit_scopes_overlap(existing_scope, candidate_scope) {
+                        denials.push(PolicyDenial::new(
+                            PolicyRule::ClaimUnitScopeOverlap,
+                            "claim-unit-scope-overlap",
+                            &candidate.claim_id,
+                            format!(
+                                "unit scope `{candidate_scope}` overlaps active `{existing_scope}` in claim `{}` held by `{}`",
+                                active.claim_id, active.holder
+                            ),
+                        ));
+                    }
+                }
             }
         }
     }
@@ -451,25 +456,26 @@ pub fn evaluate_world_policy(
         }
     }
 
-    // Check active per-holder claim caps and cross-holder unit-scope exclusivity.
+    // Check active per-holder claim caps and cross-holder hierarchical unit-scope exclusivity.
     let mut per_holder_counts: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut active_scope_owners: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
+    let mut seen_active_scopes: Vec<(&str, &str, &str)> = Vec::new();
     for claim in state.active_claims(current_epoch) {
         let count = per_holder_counts.entry(claim.holder.as_str()).or_insert(0);
         *count = count.saturating_add(1);
         for scope in &claim.unit_scopes {
-            if let Some((other_holder, other_claim)) = active_scope_owners.get(scope.as_str()) {
-                if *other_holder != claim.holder.as_str() {
+            for (other_scope, other_holder, other_claim) in &seen_active_scopes {
+                if *other_holder != claim.holder.as_str() && unit_scopes_overlap(scope, other_scope) {
                     denials.push(PolicyDenial::new(
                         PolicyRule::ClaimUnitScopeOverlap,
                         "claim-unit-scope-overlap",
                         &claim.claim_id,
-                        format!("unit scope `{scope}` overlaps active claim `{other_claim}` held by `{other_holder}`"),
+                        format!(
+                            "unit scope `{scope}` overlaps active `{other_scope}` in claim `{other_claim}` held by `{other_holder}`"
+                        ),
                     ));
                 }
-            } else {
-                active_scope_owners.insert(scope.as_str(), (claim.holder.as_str(), claim.claim_id.as_str()));
             }
+            seen_active_scopes.push((scope.as_str(), claim.holder.as_str(), claim.claim_id.as_str()));
         }
     }
     for (holder, count) in per_holder_counts {

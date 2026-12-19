@@ -1,5 +1,6 @@
 //! O(log N) Merkle diff sync (`compute_world_delta` / `apply_verified_world_delta`)
-//! with cryptographic witness verification over `molten_core::prolly_map`.
+//! with mandatory contiguous `FleetWorldHead` chain verification and strict Ed25519
+//! witness quorum verification over `molten_core::prolly_map`.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -35,6 +36,8 @@ use crate::world::FleetWorldState;
 pub const FLEET_DELTA_WITNESS_DOMAIN: &str = "onixresearch.molten.fleet-world.delta-witness.v1";
 /// Domain separation tag for Ed25519 witness signatures over delta witness digests.
 pub const FLEET_DELTA_WITNESS_SIG_DOMAIN: &str = "onixresearch.molten.fleet-world.delta-sig.v1";
+/// Maximum number of intermediate epoch heads carried in a single multi-epoch catch-up delta.
+pub const MAX_DELTA_INTERMEDIATE_HEADS: usize = 4_096;
 
 /// Serializable wire representation of a Prolly-Tree `ProllyRoot`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,8 +154,8 @@ impl From<&DiffRecord> for FleetDiffRecord {
     }
 }
 
-/// Cryptographic witness binding a [`FleetWorldDelta`] to its base/target heads, diff records,
-/// missing Prolly blocks, and optional Ed25519 witness quorum signatures.
+/// Cryptographic witness binding a [`FleetWorldDelta`] to its base/intermediate/target heads,
+/// diff records, missing Prolly blocks, and strict Ed25519 witness quorum signatures.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DeltaWitness {
@@ -163,8 +166,8 @@ pub struct DeltaWitness {
     pub signatures: Vec<WitnessSignature>,
 }
 
-/// Optional Ed25519 quorum policy for verifying witness signatures on deltas, promotions, or
-/// events.
+/// Mandatory Ed25519 quorum policy for verifying witness signatures on deltas, promotions,
+/// generation blessings, and witnessed replay events.
 #[derive(Debug, Clone)]
 pub struct WitnessQuorumPolicy {
     pub trusted_keys: BTreeMap<String, VerifyingKey>,
@@ -230,11 +233,14 @@ pub fn verify_witness_quorum(
 }
 
 /// O(log N) Merkle diff package enabling a lagging or rejoining host to catch up from `base_head`
-/// to `target_head` in a single cryptographically verified diff.
+/// to `target_head` in a single cryptographically verified diff, carrying the complete contiguous
+/// `intermediate_heads` chain (`base.epoch + 1 .. target.epoch`) so multi-epoch catch-up never
+/// skips hash-chain ancestry verification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FleetWorldDelta {
     pub base_head: FleetWorldHead,
+    pub intermediate_heads: Vec<FleetWorldHead>,
     pub target_head: FleetWorldHead,
     pub target_root: WireProllyRoot,
     pub diff_records: Vec<FleetDiffRecord>,
@@ -243,46 +249,15 @@ pub struct FleetWorldDelta {
 }
 
 /// Compute an O(log N) Merkle diff delta from `base` to `target` using
-/// `molten_core::prolly_map::diff_maps`.
-///
-/// Only Prolly-Tree blocks present in `target` and absent from `base` are included in
-/// `missing_blocks`, allowing a rejoining host to catch up across one or many epochs in one
-/// verified diff.
+/// `molten_core::prolly_map::diff_maps`, verifying the full contiguous `intermediate_heads`
+/// ancestry chain (`base.epoch + 1 .. target.epoch`) and signing `DeltaWitness` with `signers`.
 pub fn compute_world_delta(
     base: &FleetWorldState,
     target: &FleetWorldState,
-) -> Result<FleetWorldDelta, FleetWorldError> {
-    compute_signed_world_delta(base, target, &[])
-}
-
-/// Compute an O(log N) Merkle diff delta from `base` to `target` and attach strict Ed25519
-/// witness signatures from `signers`.
-pub fn compute_signed_world_delta(
-    base: &FleetWorldState,
-    target: &FleetWorldState,
+    intermediate_heads: &[FleetWorldHead],
     signers: &[(&str, &SigningKey)],
 ) -> Result<FleetWorldDelta, FleetWorldError> {
-    if base.head().branch_id != target.head().branch_id {
-        return Err(FleetWorldError::DeltaVerificationFailed(format!(
-            "branch mismatch: base=`{}`, target=`{}`",
-            base.head().branch_id,
-            target.head().branch_id
-        )));
-    }
-    if target.head().epoch <= base.head().epoch {
-        return Err(FleetWorldError::EpochViolation {
-            current: base.head().epoch,
-            candidate: target.head().epoch,
-            detail: "delta target epoch must strictly exceed base epoch".to_string(),
-        });
-    }
-    if target.head().epoch == base.head().epoch.saturating_add(1)
-        && target.head().prev_world_head.as_ref() != Some(&base.head().world_head_digest)
-    {
-        return Err(FleetWorldError::DeltaVerificationFailed(
-            "single-epoch delta target prev_world_head does not match base world_head_digest".to_string(),
-        ));
-    }
+    verify_contiguous_head_chain(base.head(), intermediate_heads, target.head())?;
 
     let map_diff = diff_maps(base.profile(), base.snapshot(), target.snapshot())?;
     let diff_records: Vec<FleetDiffRecord> = map_diff.records.iter().map(FleetDiffRecord::from).collect();
@@ -303,6 +278,7 @@ pub fn compute_signed_world_delta(
 
     let witness_digest = compute_delta_witness_digest(
         base.head(),
+        intermediate_heads,
         target.head(),
         &target_root,
         &diff_records,
@@ -323,6 +299,7 @@ pub fn compute_signed_world_delta(
 
     Ok(FleetWorldDelta {
         base_head: base.head().clone(),
+        intermediate_heads: intermediate_heads.to_vec(),
         target_head: target.head().clone(),
         target_root,
         diff_records,
@@ -339,27 +316,22 @@ pub fn compute_signed_world_delta(
 
 /// Fail-closed verification and application of a [`FleetWorldDelta`] onto `base`.
 ///
-/// Verifies:
-/// 1. Base head identity, branch match, monotonic epoch progression, and single-step hash-chain
-///    link.
-/// 2. Canonical BLAKE3 `DeltaWitness` commitment (and optional Ed25519 witness quorum).
-/// 3. Exact content-addressed Prolly-Tree closure reconstruction from `base` +
+/// Requires a mandatory [`WitnessQuorumPolicy`] (never optional) and verifies:
+/// 1. Base head matches `base.head()`.
+/// 2. Complete contiguous `base_head -> intermediate_heads -> target_head` epoch hash chain (`epoch
+///    == prev + 1` via `checked_add`, exact `prev_world_head` linkage, matching branch).
+/// 3. Canonical BLAKE3 `DeltaWitness` commitment over all heads, diff records, and missing blocks.
+/// 4. Strict Ed25519 witness quorum (`VerifyingKey::verify_strict`, distinct trusted signers).
+/// 5. Exact content-addressed Prolly-Tree closure reconstruction from `base` +
 ///    `delta.missing_blocks` (rejecting duplicate, conflicting, missing, or unreferenced smuggled
 ///    blocks).
-/// 4. Full `molten_core::prolly_map::validate_snapshot` verification of every node hash, key range,
-///    and root.
-/// 5. Exact 1-for-1 equivalence between `delta.diff_records` and `diff_maps(base,
-///    reconstructed_target)`.
-/// 6. Full canonical fleet namespace validation of every resulting record (RFC1918 LAN peers, valid
-///    Ed25519 EndpointIds, zero-plaintext Vault catalog root, valid claims/generations).
+/// 6. Full `molten_core::prolly_map::validate_snapshot` verification and namespace re-validation.
+/// 7. Independent `diff_maps` cross-check of `diff_records` and structural witness counters.
 pub fn apply_verified_world_delta(
     base: &FleetWorldState,
     delta: &FleetWorldDelta,
-    witness_policy: Option<&WitnessQuorumPolicy>,
+    witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetWorldState, FleetWorldError> {
-    delta.base_head.verify_self()?;
-    delta.target_head.verify_self()?;
-
     if delta.base_head != *base.head() {
         return Err(FleetWorldError::DeltaVerificationFailed(format!(
             "base head mismatch: local epoch {} ({}) != delta base epoch {} ({})",
@@ -369,27 +341,8 @@ pub fn apply_verified_world_delta(
             delta.base_head.world_head_digest
         )));
     }
-    if delta.target_head.branch_id != base.head().branch_id {
-        return Err(FleetWorldError::DeltaVerificationFailed(format!(
-            "delta target branch `{}` != local branch `{}`",
-            delta.target_head.branch_id,
-            base.head().branch_id
-        )));
-    }
-    if delta.target_head.epoch <= base.head().epoch {
-        return Err(FleetWorldError::EpochViolation {
-            current: base.head().epoch,
-            candidate: delta.target_head.epoch,
-            detail: "delta target epoch must strictly exceed local epoch".to_string(),
-        });
-    }
-    if delta.target_head.epoch == base.head().epoch.saturating_add(1)
-        && delta.target_head.prev_world_head.as_ref() != Some(&base.head().world_head_digest)
-    {
-        return Err(FleetWorldError::DeltaVerificationFailed(
-            "single-epoch delta prev_world_head does not link to base world_head_digest".to_string(),
-        ));
-    }
+
+    verify_contiguous_head_chain(&delta.base_head, &delta.intermediate_heads, &delta.target_head)?;
 
     let expected_missing_count = u32::try_from(delta.missing_blocks.len())
         .map_err(|_| FleetWorldError::DeltaVerificationFailed("missing block count overflow".to_string()))?;
@@ -402,6 +355,7 @@ pub fn apply_verified_world_delta(
 
     let recomputed_witness = compute_delta_witness_digest(
         &delta.base_head,
+        &delta.intermediate_heads,
         &delta.target_head,
         &delta.target_root,
         &delta.diff_records,
@@ -416,14 +370,12 @@ pub fn apply_verified_world_delta(
         )));
     }
 
-    if let Some(policy) = witness_policy {
-        verify_witness_quorum(
-            FLEET_DELTA_WITNESS_SIG_DOMAIN,
-            &delta.witness.witness_digest,
-            &delta.witness.signatures,
-            policy,
-        )?;
-    }
+    verify_witness_quorum(
+        FLEET_DELTA_WITNESS_SIG_DOMAIN,
+        &delta.witness.witness_digest,
+        &delta.witness.signatures,
+        witness_policy,
+    )?;
 
     let target_root = delta.target_root.to_prolly_root();
     let reconstructed_blocks =
@@ -459,6 +411,78 @@ pub fn apply_verified_world_delta(
     }
 
     Ok(next_state)
+}
+
+fn verify_contiguous_head_chain(
+    base_head: &FleetWorldHead,
+    intermediate_heads: &[FleetWorldHead],
+    target_head: &FleetWorldHead,
+) -> Result<(), FleetWorldError> {
+    base_head.verify_self()?;
+    target_head.verify_self()?;
+
+    if base_head.branch_id != target_head.branch_id {
+        return Err(FleetWorldError::DeltaVerificationFailed(format!(
+            "branch mismatch: base=`{}`, target=`{}`",
+            base_head.branch_id, target_head.branch_id
+        )));
+    }
+    if target_head.epoch <= base_head.epoch {
+        return Err(FleetWorldError::EpochViolation {
+            current: base_head.epoch,
+            candidate: target_head.epoch,
+            detail: "delta target epoch must strictly exceed base epoch".to_string(),
+        });
+    }
+
+    let expected_intermediate = target_head
+        .epoch
+        .checked_sub(base_head.epoch)
+        .and_then(|span| span.checked_sub(1))
+        .ok_or_else(|| FleetWorldError::DeltaVerificationFailed("invalid delta epoch span".to_string()))?;
+    if expected_intermediate > MAX_DELTA_INTERMEDIATE_HEADS as u64 {
+        return Err(FleetWorldError::DeltaVerificationFailed(format!(
+            "delta spans {expected_intermediate} intermediate epochs (max={MAX_DELTA_INTERMEDIATE_HEADS})"
+        )));
+    }
+    if intermediate_heads.len() as u64 != expected_intermediate {
+        return Err(FleetWorldError::DeltaVerificationFailed(format!(
+            "missing or extra intermediate heads: expected {expected_intermediate}, got {}",
+            intermediate_heads.len()
+        )));
+    }
+
+    let mut prev = base_head;
+    for next in intermediate_heads.iter().chain(core::iter::once(target_head)) {
+        next.verify_self()?;
+        if next.branch_id != base_head.branch_id {
+            return Err(FleetWorldError::DeltaVerificationFailed(format!(
+                "intermediate head branch `{}` != base branch `{}`",
+                next.branch_id, base_head.branch_id
+            )));
+        }
+        let expected_epoch = prev.epoch.checked_add(1).ok_or_else(|| FleetWorldError::EpochViolation {
+            current: prev.epoch,
+            candidate: next.epoch,
+            detail: "epoch counter overflow in head chain".to_string(),
+        })?;
+        if next.epoch != expected_epoch {
+            return Err(FleetWorldError::EpochViolation {
+                current: prev.epoch,
+                candidate: next.epoch,
+                detail: format!("non-contiguous head chain: expected epoch {expected_epoch}, got {}", next.epoch),
+            });
+        }
+        if next.prev_world_head.as_ref() != Some(&prev.world_head_digest) {
+            return Err(FleetWorldError::DeltaVerificationFailed(format!(
+                "broken hash chain at epoch {}: prev_world_head does not match epoch {} digest `{}`",
+                next.epoch, prev.epoch, prev.world_head_digest
+            )));
+        }
+        prev = next;
+    }
+
+    Ok(())
 }
 
 fn assemble_target_closure(
@@ -567,6 +591,7 @@ fn collect_reachable_blocks(
 
 fn compute_delta_witness_digest(
     base_head: &FleetWorldHead,
+    intermediate_heads: &[FleetWorldHead],
     target_head: &FleetWorldHead,
     target_root: &WireProllyRoot,
     diff_records: &[FleetDiffRecord],
@@ -577,6 +602,11 @@ fn compute_delta_witness_digest(
     let mut hasher = domain_hasher(FLEET_DELTA_WITNESS_DOMAIN)?;
     hash_str(&mut hasher, b"base-world-head", base_head.world_head_digest.as_str())?;
     hasher.update_tagged_u64_le(b"base-epoch", base_head.epoch);
+    hasher.update_tagged_u64_le(b"intermediate-head-count", intermediate_heads.len() as u64);
+    for head in intermediate_heads {
+        hasher.update_tagged_u64_le(b"intermediate-epoch", head.epoch);
+        hash_str(&mut hasher, b"intermediate-world-head", head.world_head_digest.as_str())?;
+    }
     hash_str(&mut hasher, b"target-world-head", target_head.world_head_digest.as_str())?;
     hasher.update_tagged_u64_le(b"target-epoch", target_head.epoch);
     hash_str(&mut hasher, b"target-root-ref", &target_root.root_ref)?;
@@ -625,8 +655,16 @@ mod tests {
     use super::*;
     use crate::namespace::VaultCatalogRootRecord;
 
+    fn test_signing_key(seed: u8) -> SigningKey {
+        let mut bytes = [0_u8; 32];
+        for (idx, slot) in bytes.iter_mut().enumerate() {
+            *slot = seed.wrapping_mul(29).wrapping_add(idx as u8).wrapping_add(3);
+        }
+        SigningKey::from_bytes(&bytes)
+    }
+
     #[test]
-    fn apply_delta_rejects_lying_diff_records_and_forged_counts_even_with_recomputed_witness() {
+    fn apply_delta_rejects_lying_diff_records_and_forged_counts_even_with_valid_signatures() {
         let base = FleetWorldState::genesis("fleet/unit").expect("genesis");
         let target = base
             .with_vault_catalog_root(1, VaultCatalogRootRecord {
@@ -637,13 +675,17 @@ mod tests {
             })
             .expect("target");
 
-        let original = compute_world_delta(&base, &target).expect("delta");
+        let sk = test_signing_key(1);
+        let quorum = WitnessQuorumPolicy::new(BTreeMap::from([("w1".to_string(), sk.verifying_key())]), 1)
+            .expect("1-of-1 quorum");
+        let original = compute_world_delta(&base, &target, &[], &[("w1", &sk)]).expect("delta");
 
-        // Case 1: attacker strips diff_records AND recomputes a valid witness_digest over the lie.
+        // Case 1: compromised signer strips diff_records AND re-signs the lying witness_digest.
         let mut lying_diff = original.clone();
         lying_diff.diff_records.clear();
         lying_diff.witness.witness_digest = compute_delta_witness_digest(
             &lying_diff.base_head,
+            &lying_diff.intermediate_heads,
             &lying_diff.target_head,
             &lying_diff.target_root,
             &lying_diff.diff_records,
@@ -652,16 +694,21 @@ mod tests {
             lying_diff.witness.subtrees_not_traversed,
         )
         .expect("rehash");
+        lying_diff.witness.signatures = vec![
+            WitnessSignature::sign(FLEET_DELTA_WITNESS_SIG_DOMAIN, "w1", &sk, &lying_diff.witness.witness_digest)
+                .expect("sign"),
+        ];
         assert!(matches!(
-            apply_verified_world_delta(&base, &lying_diff, None),
+            apply_verified_world_delta(&base, &lying_diff, &quorum),
             Err(FleetWorldError::DeltaVerificationFailed(_))
         ));
 
-        // Case 2: attacker forges shared_node_count AND recomputes witness_digest over the lie.
+        // Case 2: compromised signer forges shared_node_count AND re-signs the lying witness_digest.
         let mut lying_counts = original;
         lying_counts.witness.shared_node_count = lying_counts.witness.shared_node_count.saturating_add(99);
         lying_counts.witness.witness_digest = compute_delta_witness_digest(
             &lying_counts.base_head,
+            &lying_counts.intermediate_heads,
             &lying_counts.target_head,
             &lying_counts.target_root,
             &lying_counts.diff_records,
@@ -670,8 +717,12 @@ mod tests {
             lying_counts.witness.subtrees_not_traversed,
         )
         .expect("rehash");
+        lying_counts.witness.signatures = vec![
+            WitnessSignature::sign(FLEET_DELTA_WITNESS_SIG_DOMAIN, "w1", &sk, &lying_counts.witness.witness_digest)
+                .expect("sign"),
+        ];
         assert!(matches!(
-            apply_verified_world_delta(&base, &lying_counts, None),
+            apply_verified_world_delta(&base, &lying_counts, &quorum),
             Err(FleetWorldError::DeltaVerificationFailed(_))
         ));
     }

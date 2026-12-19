@@ -1,5 +1,9 @@
-//! Fail-closed proof-gated `WorldPromotion` engine for advancing
+//! Fail-closed, Ed25519-quorum-authenticated, proof-gated `WorldPromotion` engine for advancing
 //! `fleet/hosts/<host>/desired-gen` and `fleet/hosts/<host>/blessed-gen`.
+//!
+//! Enforces strict single-step `epoch == current + 1` and `generation_seq == current + 1`
+//! progression via `checked_add` so neither the world epoch nor any host generation sequence can
+//! be exhausted by a `u64::MAX` jump.
 
 use ed25519_dalek::SigningKey;
 use serde::Deserialize;
@@ -23,6 +27,10 @@ use crate::world::FleetWorldState;
 pub const FLEET_PROMOTION_BUNDLE_DOMAIN: &str = "onixresearch.molten.fleet-world.promotion-bundle.v1";
 /// Domain separation tag for Ed25519 witness signatures over promotion proof bundles.
 pub const FLEET_PROMOTION_SIG_DOMAIN: &str = "onixresearch.molten.fleet-world.promotion-sig.v1";
+/// Domain separation tag for canonical `FleetBlessProofBundle` digests.
+pub const FLEET_BLESS_BUNDLE_DOMAIN: &str = "onixresearch.molten.fleet-world.bless-bundle.v1";
+/// Domain separation tag for Ed25519 witness signatures over generation bless proof bundles.
+pub const FLEET_BLESS_SIG_DOMAIN: &str = "onixresearch.molten.fleet-world.bless-sig.v1";
 /// Domain separation tag for canonical `FleetPromotionReceipt` digests.
 pub const FLEET_PROMOTION_RECEIPT_DOMAIN: &str = "onixresearch.molten.fleet-world.promotion-receipt.v1";
 
@@ -175,18 +183,7 @@ impl FleetPromotionProofBundle {
             code: "invalid-target-host",
             detail: err.to_string(),
         })?;
-        if self.candidate_generation_id.is_empty()
-            || self.candidate_generation_id.len() > 96
-            || !self
-                .candidate_generation_id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
-        {
-            return Err(FleetWorldError::PromotionDenied {
-                code: "invalid-generation-id",
-                detail: format!("invalid candidate_generation_id `{}`", self.candidate_generation_id),
-            });
-        }
+        validate_generation_id(&self.candidate_generation_id)?;
         if self.candidate_generation_seq == 0 {
             return Err(FleetWorldError::PromotionDenied {
                 code: "invalid-generation-seq",
@@ -248,6 +245,117 @@ impl FleetPromotionProofBundle {
     }
 }
 
+/// Authenticated, content-addressed proof bundle required before advancing
+/// `fleet/hosts/<host>/blessed-gen`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FleetBlessProofBundle {
+    pub target_host: String,
+    pub generation_id: String,
+    pub generation_seq: u64,
+    pub generation_digest: DigestRef,
+    pub boot_proof_digest: DigestRef,
+    pub expected_current_epoch: u64,
+    pub target_epoch: u64,
+    pub bundle_digest: DigestRef,
+    pub witness_signatures: Vec<WitnessSignature>,
+}
+
+/// Inputs for constructing a canonical [`FleetBlessProofBundle`].
+#[derive(Debug, Clone)]
+pub struct BlessProofBundleInput {
+    pub target_host: String,
+    pub generation_id: String,
+    pub generation_seq: u64,
+    pub generation_digest: DigestRef,
+    pub boot_proof_digest: DigestRef,
+    pub expected_current_epoch: u64,
+    pub target_epoch: u64,
+}
+
+impl FleetBlessProofBundle {
+    /// Build a canonical, content-addressed [`FleetBlessProofBundle`] with its verified
+    /// `bundle_digest`.
+    pub fn build(input: BlessProofBundleInput) -> Result<Self, FleetWorldError> {
+        let mut bundle = Self {
+            target_host: input.target_host,
+            generation_id: input.generation_id,
+            generation_seq: input.generation_seq,
+            generation_digest: input.generation_digest,
+            boot_proof_digest: input.boot_proof_digest,
+            expected_current_epoch: input.expected_current_epoch,
+            target_epoch: input.target_epoch,
+            bundle_digest: DigestRef::parse(
+                "bundle_digest",
+                "blake3:0000000000000000000000000000000000000000000000000000000000000000",
+            )?,
+            witness_signatures: Vec::new(),
+        };
+        bundle.bundle_digest = bundle.compute_canonical_digest()?;
+        bundle.verify_self()?;
+        Ok(bundle)
+    }
+
+    /// Attach a strict Ed25519 witness signature over `self.bundle_digest`.
+    pub fn sign_witness(
+        &mut self,
+        signer_id: impl Into<String>,
+        signing_key: &SigningKey,
+    ) -> Result<(), FleetWorldError> {
+        let sig = WitnessSignature::sign(FLEET_BLESS_SIG_DOMAIN, signer_id, signing_key, &self.bundle_digest)?;
+        self.witness_signatures.push(sig);
+        Ok(())
+    }
+
+    /// Compute the deterministic canonical BLAKE3 digest committing all bless bundle fields.
+    pub fn compute_canonical_digest(&self) -> Result<DigestRef, FleetWorldError> {
+        let mut hasher = domain_hasher(FLEET_BLESS_BUNDLE_DOMAIN)?;
+        hash_str(&mut hasher, b"target-host", &self.target_host)?;
+        hash_str(&mut hasher, b"generation-id", &self.generation_id)?;
+        hasher.update_tagged_u64_le(b"generation-seq", self.generation_seq);
+        hash_str(&mut hasher, b"generation-digest", self.generation_digest.as_str())?;
+        hash_str(&mut hasher, b"boot-proof-digest", self.boot_proof_digest.as_str())?;
+        hasher.update_tagged_u64_le(b"expected-current-epoch", self.expected_current_epoch);
+        hasher.update_tagged_u64_le(b"target-epoch", self.target_epoch);
+        Ok(finish_digest(hasher))
+    }
+
+    /// Fail-closed verification of every field and `bundle_digest`.
+    pub fn verify_self(&self) -> Result<(), FleetWorldError> {
+        validate_host_name(&self.target_host).map_err(|err| FleetWorldError::PromotionDenied {
+            code: "invalid-target-host",
+            detail: err.to_string(),
+        })?;
+        validate_generation_id(&self.generation_id)?;
+        if self.generation_seq == 0 {
+            return Err(FleetWorldError::PromotionDenied {
+                code: "invalid-generation-seq",
+                detail: "generation_seq must be >= 1".to_string(),
+            });
+        }
+        DigestRef::parse_nonzero("generation_digest", self.generation_digest.as_str()).map_err(|err| {
+            FleetWorldError::PromotionDenied {
+                code: "invalid-generation-digest",
+                detail: err.to_string(),
+            }
+        })?;
+        DigestRef::parse_nonzero("boot_proof_digest", self.boot_proof_digest.as_str()).map_err(|err| {
+            FleetWorldError::PromotionDenied {
+                code: "invalid-boot-proof-digest",
+                detail: err.to_string(),
+            }
+        })?;
+        let expected = self.compute_canonical_digest()?;
+        if expected != self.bundle_digest {
+            return Err(FleetWorldError::PromotionDenied {
+                code: "bless-bundle-digest-mismatch",
+                detail: format!("bless proof bundle tampered: expected `{expected}`, got `{}`", self.bundle_digest),
+            });
+        }
+        Ok(())
+    }
+}
+
 /// Receipt emitted whenever a proof-gated `WorldPromotion` succeeds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -270,23 +378,25 @@ pub struct FleetPromotionOutcome {
     pub receipt: FleetPromotionReceipt,
 }
 
-/// Fail-closed proof-gated promotion of `fleet/hosts/<request_host>/desired-gen`.
+/// Fail-closed, Ed25519-quorum-authenticated, proof-gated promotion of
+/// `fleet/hosts/<request_host>/desired-gen`.
 ///
-/// Rejects:
+/// Requires a mandatory [`WitnessQuorumPolicy`] (never optional) and rejects:
 /// - Missing or zero systemd DAG cycle-free proof, config preflight proof, or QEMU Gate 1–11
 ///   receipt.
-/// - Incomplete QEMU Gate 1–11 bitmask.
-/// - Tampered `bundle_digest`.
+/// - Incomplete QEMU Gate 1–11 bitmask or tampered `bundle_digest`.
 /// - Target host mismatch (`request_host != proof.target_host`) or unregistered peer host.
-/// - Epoch downgrade, replay, or stale `expected_current_epoch != state.head().epoch`.
-/// - Host generation sequence downgrade or replay (`candidate_generation_seq <=
-///   current_desired.generation_seq`).
-/// - Missing or invalid Ed25519 witness quorum when `witness_policy` is supplied.
+/// - Stale `expected_current_epoch != state.head().epoch`.
+/// - Any `target_epoch != current_epoch.checked_add(1)` (rejects downgrade, replay, and `u64::MAX`
+///   exhaustion).
+/// - Any `candidate_generation_seq != expected_next_seq` (rejects downgrade, replay, and `u64::MAX`
+///   exhaustion).
+/// - Missing, untrusted, duplicate, or invalid Ed25519 witness quorum signatures.
 pub fn promote_host_desired_gen(
     state: &FleetWorldState,
     request_host: &str,
     proof: &FleetPromotionProofBundle,
-    witness_policy: Option<&WitnessQuorumPolicy>,
+    witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetPromotionOutcome, FleetWorldError> {
     proof.verify_proofs_self()?;
 
@@ -313,31 +423,60 @@ pub fn promote_host_desired_gen(
             ),
         });
     }
+    let Some(expected_next_epoch) = current_epoch.checked_add(1) else {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "epoch-exhausted",
+            detail: "world epoch counter reached u64::MAX".to_string(),
+        });
+    };
     if proof.target_epoch <= current_epoch {
         return Err(FleetWorldError::PromotionDenied {
             code: "epoch-downgrade-or-replay",
             detail: format!(
-                "proof target_epoch ({}) must strictly exceed current world epoch ({current_epoch})",
+                "proof target_epoch ({}) must equal current_epoch + 1 ({expected_next_epoch})",
+                proof.target_epoch
+            ),
+        });
+    }
+    if proof.target_epoch != expected_next_epoch {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "non-contiguous-epoch",
+            detail: format!(
+                "proof target_epoch ({}) must equal current_epoch + 1 ({expected_next_epoch}) to prevent epoch exhaustion",
                 proof.target_epoch
             ),
         });
     }
 
-    if let Some(current_desired) = state.desired_gen(request_host)
-        && proof.candidate_generation_seq <= current_desired.generation_seq
-    {
+    let expected_next_seq = match state.desired_gen(request_host) {
+        Some(current_desired) => {
+            if proof.candidate_generation_seq <= current_desired.generation_seq {
+                return Err(FleetWorldError::PromotionDenied {
+                    code: "generation-downgrade-or-replay",
+                    detail: format!(
+                        "candidate_generation_seq ({}) must strictly exceed current desired_gen seq ({})",
+                        proof.candidate_generation_seq, current_desired.generation_seq
+                    ),
+                });
+            }
+            current_desired.generation_seq.checked_add(1).ok_or_else(|| FleetWorldError::PromotionDenied {
+                code: "generation-seq-exhausted",
+                detail: format!("host `{request_host}` generation_seq reached u64::MAX"),
+            })?
+        }
+        None => 1,
+    };
+    if proof.candidate_generation_seq != expected_next_seq {
         return Err(FleetWorldError::PromotionDenied {
-            code: "generation-downgrade-or-replay",
+            code: "non-contiguous-generation-seq",
             detail: format!(
-                "candidate_generation_seq ({}) must strictly exceed current desired_gen seq ({})",
-                proof.candidate_generation_seq, current_desired.generation_seq
+                "candidate_generation_seq ({}) must equal next sequential value ({expected_next_seq}) to prevent sequence exhaustion",
+                proof.candidate_generation_seq
             ),
         });
     }
 
-    if let Some(policy) = witness_policy {
-        verify_witness_quorum(FLEET_PROMOTION_SIG_DOMAIN, &proof.bundle_digest, &proof.witness_signatures, policy)?;
-    }
+    verify_witness_quorum(FLEET_PROMOTION_SIG_DOMAIN, &proof.bundle_digest, &proof.witness_signatures, witness_policy)?;
 
     let record = HostGenerationRecord {
         host: request_host.to_string(),
@@ -362,68 +501,112 @@ pub fn promote_host_desired_gen(
     Ok(FleetPromotionOutcome { next_state, receipt })
 }
 
-/// Fail-closed promotion of `fleet/hosts/<host>/blessed-gen` once a host has booted and verified
-/// its admitted `desired-gen` with a non-zero `boot_proof_digest`.
+/// Fail-closed, Ed25519-quorum-authenticated promotion of `fleet/hosts/<host>/blessed-gen` once a
+/// host has booted and verified its admitted `desired-gen`.
 pub fn bless_host_generation(
     state: &FleetWorldState,
-    host: &str,
-    generation_id: &str,
-    generation_digest: &DigestRef,
-    boot_proof_digest: &DigestRef,
-    target_epoch: u64,
+    proof: &FleetBlessProofBundle,
+    witness_policy: &WitnessQuorumPolicy,
 ) -> Result<FleetWorldState, FleetWorldError> {
-    validate_host_name(host)?;
-    DigestRef::parse_nonzero("boot_proof_digest", boot_proof_digest.as_str()).map_err(|err| {
-        FleetWorldError::PromotionDenied {
-            code: "invalid-boot-proof-digest",
-            detail: err.to_string(),
-        }
-    })?;
-    if target_epoch <= state.head().epoch {
+    proof.verify_self()?;
+
+    let current_epoch = state.head().epoch;
+    if proof.expected_current_epoch != current_epoch {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "stale-expected-epoch",
+            detail: format!(
+                "bless expected_current_epoch ({}) != current epoch ({current_epoch})",
+                proof.expected_current_epoch
+            ),
+        });
+    }
+    let Some(expected_next_epoch) = current_epoch.checked_add(1) else {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "epoch-exhausted",
+            detail: "world epoch counter reached u64::MAX".to_string(),
+        });
+    };
+    if proof.target_epoch <= current_epoch {
         return Err(FleetWorldError::PromotionDenied {
             code: "epoch-downgrade-or-replay",
             detail: format!(
-                "bless target_epoch ({target_epoch}) must strictly exceed current epoch ({})",
-                state.head().epoch
+                "bless target_epoch ({}) must equal current_epoch + 1 ({expected_next_epoch})",
+                proof.target_epoch
             ),
         });
     }
-    let Some(desired) = state.desired_gen(host) else {
+    if proof.target_epoch != expected_next_epoch {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "non-contiguous-epoch",
+            detail: format!(
+                "bless target_epoch ({}) must equal current_epoch + 1 ({expected_next_epoch})",
+                proof.target_epoch
+            ),
+        });
+    }
+
+    let Some(desired) = state.desired_gen(&proof.target_host) else {
         return Err(FleetWorldError::PromotionDenied {
             code: "missing-desired-gen",
-            detail: format!("cannot bless host `{host}` with no admitted desired-gen"),
+            detail: format!("cannot bless host `{}` with no admitted desired-gen", proof.target_host),
         });
     };
-    if desired.generation_id != generation_id || &desired.generation_digest != generation_digest {
+    if desired.generation_id != proof.generation_id
+        || desired.generation_seq != proof.generation_seq
+        || desired.generation_digest != proof.generation_digest
+    {
         return Err(FleetWorldError::PromotionDenied {
             code: "blessed-desired-mismatch",
             detail: format!(
-                "host `{host}` bless candidate (`{generation_id}`, `{generation_digest}`) does not match desired-gen (`{}`, `{}`)",
-                desired.generation_id, desired.generation_digest
+                "host `{}` bless candidate (`{}`, seq={}, `{}`) does not match desired-gen (`{}`, seq={}, `{}`)",
+                proof.target_host,
+                proof.generation_id,
+                proof.generation_seq,
+                proof.generation_digest,
+                desired.generation_id,
+                desired.generation_seq,
+                desired.generation_digest
             ),
         });
     }
-    if let Some(current_blessed) = state.blessed_gen(host)
+    if let Some(current_blessed) = state.blessed_gen(&proof.target_host)
         && desired.generation_seq <= current_blessed.generation_seq
     {
         return Err(FleetWorldError::PromotionDenied {
             code: "blessed-generation-replay",
             detail: format!(
-                "host `{host}` generation_seq {} is already blessed (current={})",
-                desired.generation_seq, current_blessed.generation_seq
+                "host `{}` generation_seq {} is already blessed (current={})",
+                proof.target_host, desired.generation_seq, current_blessed.generation_seq
             ),
         });
     }
 
+    verify_witness_quorum(FLEET_BLESS_SIG_DOMAIN, &proof.bundle_digest, &proof.witness_signatures, witness_policy)?;
+
     let blessed = HostGenerationRecord {
-        host: host.to_string(),
+        host: proof.target_host.clone(),
         generation_id: desired.generation_id.clone(),
         generation_seq: desired.generation_seq,
         generation_digest: desired.generation_digest.clone(),
-        proof_bundle_digest: boot_proof_digest.clone(),
-        updated_epoch: target_epoch,
+        proof_bundle_digest: proof.bundle_digest.clone(),
+        updated_epoch: proof.target_epoch,
     };
-    state.apply_mutation_batch(target_epoch, &[FleetRecord::HostBlessedGen(blessed)], &[])
+    state.apply_mutation_batch(proof.target_epoch, &[FleetRecord::HostBlessedGen(blessed)], &[])
+}
+
+fn validate_generation_id(generation_id: &str) -> Result<(), FleetWorldError> {
+    if generation_id.is_empty()
+        || generation_id.len() > 96
+        || !generation_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
+    {
+        return Err(FleetWorldError::PromotionDenied {
+            code: "invalid-generation-id",
+            detail: format!("invalid generation_id `{generation_id}`"),
+        });
+    }
+    Ok(())
 }
 
 fn build_promotion_receipt(

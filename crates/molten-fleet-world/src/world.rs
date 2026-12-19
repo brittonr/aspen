@@ -34,6 +34,7 @@ use crate::namespace::FleetPeerRecord;
 use crate::namespace::FleetRecord;
 use crate::namespace::HostGenerationRecord;
 use crate::namespace::VaultCatalogRootRecord;
+use crate::namespace::unit_scopes_overlap;
 
 /// Domain separation tag for canonical fleet `WorldHead` digests.
 pub const FLEET_WORLD_HEAD_DOMAIN: &str = "onixresearch.molten.fleet-world.head.v1";
@@ -341,19 +342,29 @@ impl FleetWorldState {
     }
 
     /// Atomically apply a batch of upserts and deletes through
-    /// `molten_core::prolly_map::plan_edits`, advancing the epoch strictly monotonically and
-    /// producing a new verified [`FleetWorldState`].
+    /// `molten_core::prolly_map::plan_edits`, requiring strict single-step
+    /// `target_epoch == current.epoch + 1` progression via `checked_add` (preventing
+    /// epoch-exhaustion jumps such as `u64::MAX`) and producing a new verified [`FleetWorldState`].
     pub fn apply_mutation_batch(
         &self,
         target_epoch: u64,
         upserts: &[FleetRecord],
         deletes: &[FleetNamespaceKey],
     ) -> Result<Self, FleetWorldError> {
-        if target_epoch <= self.head.epoch {
+        let Some(expected_next_epoch) = self.head.epoch.checked_add(1) else {
             return Err(FleetWorldError::EpochViolation {
                 current: self.head.epoch,
                 candidate: target_epoch,
-                detail: "target_epoch must strictly exceed current epoch".to_string(),
+                detail: "epoch counter exhausted (u64::MAX)".to_string(),
+            });
+        };
+        if target_epoch != expected_next_epoch {
+            return Err(FleetWorldError::EpochViolation {
+                current: self.head.epoch,
+                candidate: target_epoch,
+                detail: format!(
+                    "single-step target_epoch ({target_epoch}) must equal current_epoch + 1 ({expected_next_epoch})"
+                ),
             });
         }
         let mut next_records = self.records.clone();
@@ -469,19 +480,23 @@ impl FleetWorldState {
                 });
             }
         }
-        // Reject overlapping unit scopes held by any other active claim from a different holder.
+        // Reject hierarchically overlapping unit scopes held by any other active claim from a different
+        // holder.
         for active in self.active_claims(target_epoch) {
-            if active.claim_id != claim.claim_id
-                && active.holder != claim.holder
-                && let Some(overlap) = active.unit_scopes.intersection(&claim.unit_scopes).next()
-            {
-                return Err(FleetWorldError::ClaimRejected {
-                    code: "unit-scope-overlap",
-                    detail: format!(
-                        "unit scope `{overlap}` is actively held by `{}` via claim `{}`",
-                        active.holder, active.claim_id
-                    ),
-                });
+            if active.claim_id != claim.claim_id && active.holder != claim.holder {
+                for existing_scope in &active.unit_scopes {
+                    for candidate_scope in &claim.unit_scopes {
+                        if unit_scopes_overlap(existing_scope, candidate_scope) {
+                            return Err(FleetWorldError::ClaimRejected {
+                                code: "unit-scope-overlap",
+                                detail: format!(
+                                    "unit scope `{candidate_scope}` overlaps active `{existing_scope}` held by `{}` via claim `{}`",
+                                    active.holder, active.claim_id
+                                ),
+                            });
+                        }
+                    }
+                }
             }
         }
         self.apply_mutation_batch(target_epoch, &[FleetRecord::Claim(claim)], &[])
