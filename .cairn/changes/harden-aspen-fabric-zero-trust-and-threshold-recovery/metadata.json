@@ -1,0 +1,9 @@
+{
+  "depends_on": [
+    "admit-continuity-and-workspace-fabric-ports"
+  ],
+  "groups": [
+    "current"
+  ],
+  "status": "planned"
+}
