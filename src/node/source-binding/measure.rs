@@ -1,12 +1,23 @@
 const MAX_ENTRIES: usize = 4096;
 const MAX_COHORT_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_EXECUTABLE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+pub(super) const MAX_EXECUTABLE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+pub(super) fn executing_hash() -> crate::failures::Result<blake3::Hash> {
+    let file = std::fs::File::open("/proc/self/exe").map_err(crate::failures::Failure::from)?;
+    hash_regular_file(file, MAX_EXECUTABLE_BYTES)
+}
 
 pub(super) fn executing_ref() -> crate::failures::Result<String> {
-    let file = std::fs::File::open("/proc/self/exe").map_err(crate::failures::Failure::from)?;
+    executing_hash().map(crate::codec::content_ref_from_blake3_hash)
+}
+
+pub(super) fn hash_regular_file(file: std::fs::File, limit: u64) -> crate::failures::Result<blake3::Hash> {
+    if !file.metadata().map_err(crate::failures::Failure::from)?.is_file() {
+        return Err(super::invalid("measured target must be a regular file"));
+    }
     let mut hasher = blake3::Hasher::new();
-    hash_file(file, &mut hasher, MAX_EXECUTABLE_BYTES)?;
-    Ok(crate::codec::content_ref_from_blake3_hash(hasher.finalize()))
+    hash_file(file, &mut hasher, limit)?;
+    Ok(hasher.finalize())
 }
 
 pub(super) fn selected_executable_ref(root: &cap_std::fs::Dir) -> crate::failures::Result<String> {
@@ -127,6 +138,29 @@ pub(super) fn read(root: &cap_std::fs::Dir, path: &str, limit: u64) -> crate::fa
         return Err(super::invalid("source evidence must be a bounded regular file"));
     }
     let file = root.open(path).map_err(crate::failures::Failure::from)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, limit + 1), &mut bytes)
+        .map_err(crate::failures::Failure::from)?;
+    if bytes.len() as u64 > limit {
+        return Err(super::invalid("source evidence grew beyond its bound"));
+    }
+    Ok(bytes)
+}
+
+pub(super) fn read_regular_nofollow(
+    root: &cap_std::fs::Dir,
+    path: &str,
+    limit: u64,
+) -> crate::failures::Result<Vec<u8>> {
+    use cap_fs_ext::OpenOptionsFollowExt;
+
+    let mut options = cap_std::fs::OpenOptions::new();
+    options.read(true).follow(cap_fs_ext::FollowSymlinks::No);
+    let file = root.open_with(path, &options).map_err(crate::failures::Failure::from)?;
+    let metadata = file.metadata().map_err(crate::failures::Failure::from)?;
+    if !metadata.is_file() || metadata.len() > limit {
+        return Err(super::invalid("source evidence must be a bounded regular file"));
+    }
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(file, limit + 1), &mut bytes)
         .map_err(crate::failures::Failure::from)?;

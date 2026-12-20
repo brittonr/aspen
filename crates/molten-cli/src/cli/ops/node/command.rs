@@ -20,6 +20,7 @@ pub(crate) enum Top {
     ControlHistory(base::History),
     Stop(base::Stop),
     Show(base::Show),
+    SealMantleTrust(base::SealMantleTrust),
     ControlRequest(authority::Request),
     ProvenanceFixture(authority::Provenance),
     AuthorityGrantFixture(authority::GrantFixture),

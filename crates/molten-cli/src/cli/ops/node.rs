@@ -21,6 +21,7 @@ pub(crate) fn run(command: Command) -> molten::failures::Result<()> {
         command::Top::ControlHistory(input) => lifecycle::control_history(input),
         command::Top::Stop(input) => lifecycle::stop(input),
         command::Top::Show(input) => lifecycle::show(input),
+        command::Top::SealMantleTrust(input) => lifecycle::seal_mantle_trust(input),
         command::Top::ControlRequest(input) => authority::control_request(input),
         command::Top::ProvenanceFixture(input) => authority::provenance_fixture(input),
         command::Top::AuthorityGrantFixture(input) => authority::grant_fixture(input),

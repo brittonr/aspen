@@ -75,6 +75,14 @@ pub(crate) fn fixture_source_gate_for_tests() -> crate::failures::Result<crate::
     })
 }
 
+#[cfg(test)]
+pub(in super::super) fn run_local_with_accepted_for_tests(
+    root: &crate::node_state::DirectoryRoot,
+    source: super::super::source_binding::Accepted,
+) -> crate::failures::Result<super::super::outcomes::Run> {
+    run_local_with_source(root, source, super::super::requests::UncleanRestart::Deny)
+}
+
 fn run_local_with_source(
     root: &crate::node_state::DirectoryRoot,
     source: super::super::source_binding::Accepted,

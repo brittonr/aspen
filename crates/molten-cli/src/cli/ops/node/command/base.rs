@@ -160,6 +160,30 @@ pub(crate) struct Show {
     pub(crate) artifact: std::path::PathBuf,
 }
 
+/// Seal a zero-Nix `molten-node-source-trust-v2-mantle` trust file signed with Ed25519.
+#[derive(Debug, clap::Args)]
+pub(crate) struct SealMantleTrust {
+    /// Target host name bound into the signed trust payload.
+    #[arg(long)]
+    pub(crate) host: String,
+    /// Path to the `molten` executable to seal (defaults to canonicalized `/proc/self/exe`).
+    #[arg(long)]
+    pub(crate) molten_bin: Option<std::path::PathBuf>,
+    /// Path to the Fleet TCB CA directory containing `fleet-tcb-pins.json`.
+    #[arg(long)]
+    pub(crate) fleet_tcb_ca_dir: std::path::PathBuf,
+    /// Path to the Ed25519 signing seed file (32 raw bytes or 64 hex characters).
+    #[arg(long)]
+    pub(crate) signing_key_file: std::path::PathBuf,
+    /// Generate a fresh OS CSPRNG 32-byte Ed25519 seed with `0600` permissions if
+    /// `--signing-key-file` does not exist.
+    #[arg(long)]
+    pub(crate) generate_key: bool,
+    /// Destination path for the sealed `source-gate-trust.json` (written atomically).
+    #[arg(long)]
+    pub(crate) out: std::path::PathBuf,
+}
+
 /// `--live-bind` parser: one explicit unicast `IP:PORT`, never a wildcard or port 0.
 pub(crate) fn parse_live_bind(text: &str) -> Result<std::net::SocketAddr, String> {
     molten::daemon_core::parse_live_bind_address(text).map_err(|error| error.to_string())

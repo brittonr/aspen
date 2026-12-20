@@ -12,6 +12,10 @@ mod attestation;
 mod closure;
 #[path = "closure-cache.rs"]
 mod closure_cache;
+mod mantle;
+#[cfg(test)]
+#[path = "tests/mantle-tests.rs"]
+mod mantle_tests;
 mod measure;
 mod process;
 #[cfg(test)]
@@ -28,6 +32,19 @@ pub(super) mod tests;
 pub use attestation::AttestationInput;
 pub use attestation::AttestationVerification;
 pub use attestation::verify_source_attestation;
+pub use mantle::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
+pub use mantle::FLEET_TCB_PINS_FILE;
+pub use mantle::FLEET_TCB_PINS_SCHEMA;
+pub use mantle::MANTLE_PRODUCER_PROFILE;
+pub use mantle::MANTLE_TRUST_SCHEMA;
+pub use mantle::MantleTrust;
+pub use mantle::canonical_signing_message;
+pub use mantle::generate_ed25519_seed;
+pub use mantle::parse_ed25519_seed;
+pub use mantle::random_staging_nonce;
+pub use mantle::seal_mantle_trust_from_digests;
+pub use mantle::seal_mantle_trust_paths;
+pub use mantle::validate_fleet_tcb_pins_bytes;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -178,6 +195,7 @@ enum Measurement {
     SelectedOutput,
 }
 
+#[derive(Debug)]
 pub(super) struct Accepted {
     pub(super) binding_ref: String,
     pub(super) gate_ref: String,

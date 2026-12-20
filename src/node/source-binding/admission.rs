@@ -6,12 +6,25 @@ use super::store::Store;
 /// Bound for one retained policy, profile or runtime-closure file.
 const RETAINED_MAX_BYTES: u64 = 16_777_216;
 
+#[derive(serde::Deserialize)]
+struct SchemaProbe {
+    schema: String,
+}
+
+fn is_mantle_trust_v2(trust_bytes: &[u8]) -> bool {
+    serde_json::from_slice::<SchemaProbe>(trust_bytes)
+        .is_ok_and(|probe| probe.schema == super::mantle::MANTLE_TRUST_SCHEMA)
+}
+
 pub(super) fn load_measured(
     root: &crate::node_state::DirectoryRoot,
     measurement: super::Measurement,
 ) -> crate::failures::Result<super::Accepted> {
     let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
     let trust_bytes = root.read(&path, 16_384)?;
+    if is_mantle_trust_v2(&trust_bytes) {
+        return super::mantle::admit_measured(&trust_bytes, measurement);
+    }
     let trust: super::Trust = serde_json::from_slice(&trust_bytes)
         .map_err(|error| super::invalid(format!("source trust selection: {error}")))?;
     validate_trust(&trust)?;
