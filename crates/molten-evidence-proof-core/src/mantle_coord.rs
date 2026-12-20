@@ -125,9 +125,9 @@ impl MantleGcLease {
         for path in &self.pinned_store_paths {
             validate_store_path(path, "pinned_store_paths")?;
         }
-        if self.expires_at_ms < self.created_at_ms {
+        if self.expires_at_ms <= self.created_at_ms {
             return Err(MantleCoordError::InvalidLease(alloc::format!(
-                "expires_at_ms ({}) must be >= created_at_ms ({})",
+                "expires_at_ms ({}) must be > created_at_ms ({})",
                 self.expires_at_ms,
                 self.created_at_ms
             )));
@@ -135,13 +135,16 @@ impl MantleGcLease {
         Ok(())
     }
 
-    /// Returns `true` when `now_ms >= expires_at_ms` (half-open lease interval `[created,
-    /// expires)`).
+    /// Returns `true` once `now_ms >= expires_at_ms`.
+    ///
+    /// Note: when `now_ms < created_at_ms` (e.g. under cross-host clock skew), this returns
+    /// `false` so the lease stays fail-closed active until `expires_at_ms` is reached.
     pub fn is_expired(&self, now_ms: u64) -> bool {
         now_ms >= self.expires_at_ms
     }
 
-    /// Returns `true` when the lease is still active at `now_ms`.
+    /// Returns `true` when the lease is still active at `now_ms` (including fail-closed active
+    /// when `now_ms < created_at_ms` under cross-host clock skew).
     pub fn is_active(&self, now_ms: u64) -> bool {
         !self.is_expired(now_ms)
     }
@@ -1086,9 +1089,21 @@ mod tests {
         let empty_plan = sample_plan(&[], 2_000);
         assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&bad_lease), &[], &[]).is_allowed());
 
-        // Lease with expires_at_ms < created_at_ms fails closed.
+        // Lease with expires_at_ms <= created_at_ms fails closed (both inverted and zero-TTL).
         let inverted_lease = sample_lease("inverted", &["/nix/store/aaa"], 5_000, 1_000);
         assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&inverted_lease), &[], &[]).is_allowed());
+
+        let zero_ttl_lease = sample_lease("zero-ttl", &["/nix/store/aaa"], 5_000, 5_000);
+        assert!(zero_ttl_lease.validate().is_err());
+        assert!(!evaluate_gc_plan_safety(&empty_plan, core::slice::from_ref(&zero_ttl_lease), &[], &[]).is_allowed());
+
+        // Under cross-host clock skew (now_ms < created_at_ms), lease remains fail-closed active.
+        let future_created_lease = sample_lease("skewed-clock", &["/nix/store/skewed"], 5_000, 10_000);
+        assert!(future_created_lease.is_active(2_000));
+        let skewed_plan = sample_plan(&["/nix/store/skewed"], 2_000);
+        assert!(
+            !evaluate_gc_plan_safety(&skewed_plan, core::slice::from_ref(&future_created_lease), &[], &[]).is_allowed()
+        );
 
         // Lease with unsafe path fails closed.
         let unsafe_lease = sample_lease("unsafe-pin", &["/nix/store/../etc/passwd"], 1_000, 5_000);

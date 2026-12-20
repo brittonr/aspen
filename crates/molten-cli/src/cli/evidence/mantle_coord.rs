@@ -236,10 +236,11 @@ fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Result<()> {
         molten::mantle_coord::DEFAULT_PROTECTED_TCB_PATHS.iter().map(|path| String::from(*path)).collect();
     protected_paths.extend(args.protected_paths);
 
+    let plan_digest_blake3 = strip_optional_b3_prefix(&args.plan_digest);
     let plan = molten::mantle_coord::MantleGcPlan {
         host: args.host.clone(),
         store_dir: args.store_dir,
-        plan_digest_blake3: args.plan_digest,
+        plan_digest_blake3,
         evict_paths: args.evict_paths,
         generation_fence: current_fence,
         fabric_time_ms: args.now_ms,
@@ -251,7 +252,14 @@ fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Result<()> {
         molten::mantle_coord::evaluate_gc_plan_safety(&plan, &leases, &args.candidate_roots, &protected_paths);
 
     let (claimed, fence_path, receipt_path) = if args.claim && decision.is_allowed() {
-        persist_gc_claim(&args.state_root, &fences_dir, &receipts_dir, &args.host, args.now_ms, &decision)?
+        let claim_ctx = GcClaimWriteContext {
+            state_root: &args.state_root,
+            fences_dir: &fences_dir,
+            receipts_dir: &receipts_dir,
+            host: &args.host,
+            now_ms: args.now_ms,
+        };
+        persist_gc_claim(&claim_ctx, &decision)?
     } else {
         (false, None, None)
     };
@@ -272,12 +280,16 @@ fn run_gc_plan_check(args: GcPlanCheckArgs) -> molten::failures::Result<()> {
     }
 }
 
-fn persist_gc_claim(
-    state_root: &std::path::Path,
-    fences_dir: &std::path::Path,
-    receipts_dir: &std::path::Path,
-    host: &str,
+struct GcClaimWriteContext<'a> {
+    state_root: &'a std::path::Path,
+    fences_dir: &'a std::path::Path,
+    receipts_dir: &'a std::path::Path,
+    host: &'a str,
     now_ms: u64,
+}
+
+fn persist_gc_claim(
+    ctx: &GcClaimWriteContext<'_>,
     decision: &molten::mantle_coord::GcSafetyDecision,
 ) -> molten::failures::Result<(bool, Option<String>, Option<String>)> {
     let molten::mantle_coord::GcSafetyDecision::Allow {
@@ -290,32 +302,35 @@ fn persist_gc_claim(
         return Ok((false, None, None));
     };
 
-    std::fs::create_dir_all(fences_dir).map_err(molten::failures::Failure::from)?;
-    std::fs::create_dir_all(receipts_dir).map_err(molten::failures::Failure::from)?;
-    validate_state_subdir(state_root, GC_FENCES_SUBDIR)?;
-    validate_state_subdir(state_root, GC_RECEIPTS_SUBDIR)?;
+    std::fs::create_dir_all(ctx.receipts_dir).map_err(molten::failures::Failure::from)?;
+    std::fs::create_dir_all(ctx.fences_dir).map_err(molten::failures::Failure::from)?;
+    validate_state_subdir(ctx.state_root, GC_RECEIPTS_SUBDIR)?;
+    validate_state_subdir(ctx.state_root, GC_FENCES_SUBDIR)?;
 
-    let host_fence_path = fences_dir.join(format!("{host}.json"));
+    // Validate both target paths and persist the immutable GC decision receipt BEFORE bumping the
+    // host fence so a bad or symlinked receipt target can never advance `generation_fence`.
+    let decision_receipt_path = ctx.receipts_dir.join(format!("{decision_digest_blake3}.json"));
+    let host_fence_path = ctx.fences_dir.join(format!("{}.json", ctx.host));
+    check_optional_regular_file(&decision_receipt_path, "GC decision receipt")?;
     check_optional_regular_file(&host_fence_path, "host GC fence")?;
+
+    let mut rendered_receipt = serde_json::to_string_pretty(decision)
+        .map_err(|error| invalid(format!("serialize GC decision receipt: {error}")))?;
+    rendered_receipt.push('\n');
+    write_atomic(&decision_receipt_path, rendered_receipt.as_bytes())?;
+
     let fence_state = HostGcFenceState {
         schema: String::from(HOST_GC_FENCE_SCHEMA),
-        host: host.to_owned(),
+        host: ctx.host.to_owned(),
         generation_fence: *generation_fence,
         last_plan_digest_blake3: plan_digest_blake3.clone(),
         last_decision_digest_blake3: decision_digest_blake3.clone(),
-        updated_at_ms: now_ms,
+        updated_at_ms: ctx.now_ms,
     };
     let mut rendered_fence = serde_json::to_string_pretty(&fence_state)
         .map_err(|error| invalid(format!("serialize host GC fence: {error}")))?;
     rendered_fence.push('\n');
     write_atomic(&host_fence_path, rendered_fence.as_bytes())?;
-
-    let decision_receipt_path = receipts_dir.join(format!("{decision_digest_blake3}.json"));
-    check_optional_regular_file(&decision_receipt_path, "GC decision receipt")?;
-    let mut rendered_receipt = serde_json::to_string_pretty(decision)
-        .map_err(|error| invalid(format!("serialize GC decision receipt: {error}")))?;
-    rendered_receipt.push('\n');
-    write_atomic(&decision_receipt_path, rendered_receipt.as_bytes())?;
 
     Ok((true, Some(host_fence_path.display().to_string()), Some(decision_receipt_path.display().to_string())))
 }
@@ -368,7 +383,7 @@ fn run_replay_record(args: ReplayRecordArgs) -> molten::failures::Result<()> {
         repo: args.repo,
         rev: args.rev,
         target: args.target,
-        bundle_blake3: args.bundle_blake3,
+        bundle_blake3: strip_optional_b3_prefix(&args.bundle_blake3),
         iroh_blob_ticket: args.ticket,
         fabric_time_ms: args.now_ms,
         non_claims,
@@ -643,6 +658,19 @@ fn load_host_fence(fences_dir: &std::path::Path, host: &str) -> molten::failures
                     state.host
                 )));
             }
+            if state.generation_fence == 0 {
+                return Err(invalid(format!(
+                    "host GC fence `{}` must have non-zero generation_fence",
+                    fence_path.display()
+                )));
+            }
+            molten::mantle_coord::validate_blake3_hex(&state.last_plan_digest_blake3, "last_plan_digest_blake3")
+                .map_err(|error| invalid(format!("host GC fence `{}` invalid: {error}", fence_path.display())))?;
+            molten::mantle_coord::validate_blake3_hex(
+                &state.last_decision_digest_blake3,
+                "last_decision_digest_blake3",
+            )
+            .map_err(|error| invalid(format!("host GC fence `{}` invalid: {error}", fence_path.display())))?;
             Ok(state.generation_fence)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
@@ -687,7 +715,12 @@ fn load_replays(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::m
 
 fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::path::PathBuf>> {
     let mut out = Vec::new();
+    let mut visited: usize = 0;
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
+        visited += 1;
+        if visited > MAX_DIR_ENTRIES {
+            return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} entry bound", dir.display())));
+        }
         let entry = entry.map_err(molten::failures::Failure::from)?;
         let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
         if file_type.is_symlink() {
@@ -703,12 +736,13 @@ fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::p
         if !file_type.is_file() {
             return Err(invalid(format!("expected regular file for JSON artifact {}", entry.path().display())));
         }
-        if out.len() >= MAX_DIR_ENTRIES {
-            return Err(invalid(format!("directory {} exceeds {MAX_DIR_ENTRIES} JSON artifact bound", dir.display())));
-        }
         out.push(entry.path());
     }
     Ok(out)
+}
+
+fn strip_optional_b3_prefix(raw: &str) -> String {
+    raw.strip_prefix("b3:").unwrap_or(raw).to_owned()
 }
 
 fn open_regular_nofollow_readonly(path: &std::path::Path, label: &str) -> molten::failures::Result<std::fs::File> {

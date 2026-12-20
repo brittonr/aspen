@@ -545,3 +545,256 @@ fn cli_rejects_symlinks_traversal_stem_mismatch_and_invalid_inputs() {
     ]);
     assert!(!mismatch_check.status.success(), "mismatched lease filename stem must fail closed");
 }
+
+#[test]
+fn cli_b3_prefix_host_fence_validation_and_receipt_before_fence_ordering() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let raw_plan_digest = hex_digest("mantle-store-gc-plan-b3");
+    let b3_plan_digest = format!("b3:{raw_plan_digest}");
+    let double_b3_plan_digest = format!("b3:b3:{raw_plan_digest}");
+    let upper_b3_plan_digest = format!("b3:{}", raw_plan_digest.to_uppercase());
+
+    // 1. `gc-plan-check` accepts single optional `b3:` prefix and normalizes to 64 lowercase hex.
+    let b3_root = tmp.path().join("b3-state");
+    let b3_str = b3_root.to_str().expect("utf8 b3 root");
+    let b3_allow = run_molten(&[
+        "mantle-coord",
+        "gc-plan-check",
+        "--state-root",
+        b3_str,
+        "--host",
+        "britton-desktop",
+        "--plan-digest",
+        &b3_plan_digest,
+        "--evict",
+        "/nix/store/zzz-reclaimable",
+        "--now-ms",
+        "1000",
+        "--claim",
+        "--json",
+    ]);
+    assert!(
+        b3_allow.status.success(),
+        "single b3: prefix on --plan-digest should succeed: stderr={}",
+        String::from_utf8_lossy(&b3_allow.stderr)
+    );
+    let b3_json: serde_json::Value = serde_json::from_slice(&b3_allow.stdout).expect("parse b3 allow json");
+    assert_eq!(b3_json["result"]["decision"], serde_json::json!("allow"));
+    assert_eq!(b3_json["result"]["plan_digest_blake3"], serde_json::json!(raw_plan_digest));
+    assert_eq!(b3_json["result"]["generation_fence"], serde_json::json!(1));
+
+    // Double `b3:b3:`, bare `b3:`, and uppercase `b3:<UPPER>` MUST fail closed.
+    for bad_digest in [double_b3_plan_digest.as_str(), "b3:", upper_b3_plan_digest.as_str()] {
+        let denied = run_molten(&[
+            "mantle-coord",
+            "gc-plan-check",
+            "--state-root",
+            b3_str,
+            "--host",
+            "britton-desktop",
+            "--plan-digest",
+            bad_digest,
+            "--evict",
+            "/nix/store/zzz-reclaimable",
+            "--now-ms",
+            "2000",
+            "--json",
+        ]);
+        assert!(!denied.status.success(), "bad --plan-digest `{bad_digest}` must fail closed");
+    }
+
+    // `replay-record` also accepts single `b3:` prefix on `--bundle-blake3` and rejects `b3:b3:`.
+    let raw_bundle = hex_digest("replay-bundle-b3");
+    let b3_bundle = format!("b3:{raw_bundle}");
+    let double_b3_bundle = format!("b3:b3:{raw_bundle}");
+    let rec_ok = run_molten(&[
+        "mantle-coord",
+        "replay-record",
+        "--state-root",
+        b3_str,
+        "--replay-id",
+        "b3-replay-1",
+        "--schema",
+        "mantle.flake-replay.v1",
+        "--host",
+        "britton-desktop",
+        "--repo",
+        "OnixResearch/mantle",
+        "--rev",
+        "abc1234",
+        "--target",
+        ".#ci",
+        "--bundle-blake3",
+        &b3_bundle,
+        "--ticket",
+        "blob123456",
+        "--now-ms",
+        "3000",
+        "--json",
+    ]);
+    assert!(
+        rec_ok.status.success(),
+        "single b3: prefix on --bundle-blake3 should succeed: stderr={}",
+        String::from_utf8_lossy(&rec_ok.stderr)
+    );
+    let rec_json: serde_json::Value = serde_json::from_slice(&rec_ok.stdout).expect("parse rec json");
+    assert_eq!(rec_json["record"]["bundle_blake3"], serde_json::json!(raw_bundle));
+
+    let rec_bad = run_molten(&[
+        "mantle-coord",
+        "replay-record",
+        "--state-root",
+        b3_str,
+        "--replay-id",
+        "b3-replay-2",
+        "--schema",
+        "mantle.flake-replay.v1",
+        "--host",
+        "britton-desktop",
+        "--repo",
+        "OnixResearch/mantle",
+        "--rev",
+        "abc1234",
+        "--target",
+        ".#ci",
+        "--bundle-blake3",
+        &double_b3_bundle,
+        "--ticket",
+        "blob123456",
+        "--now-ms",
+        "3000",
+        "--json",
+    ]);
+    assert!(!rec_bad.status.success(), "double b3:b3: on --bundle-blake3 must fail closed");
+
+    // 2. Host GC fence file fail-closed validation (host mismatch, corrupt JSON, zero fence, invalid
+    //    last_plan_digest_blake3, invalid last_decision_digest_blake3).
+    let valid_decision = hex_digest("valid-decision-digest");
+    let fence_cases: [(&str, String); 5] = [
+        (
+            "host-mismatch",
+            serde_json::json!({
+                "schema": "aspen.mantle.gc-host-fence.v1",
+                "host": "other-host",
+                "generation_fence": 1,
+                "last_plan_digest_blake3": raw_plan_digest,
+                "last_decision_digest_blake3": valid_decision,
+                "updated_at_ms": 1000
+            })
+            .to_string(),
+        ),
+        ("corrupt-json", String::from("{not valid json")),
+        (
+            "zero-fence",
+            serde_json::json!({
+                "schema": "aspen.mantle.gc-host-fence.v1",
+                "host": "aspen1",
+                "generation_fence": 0,
+                "last_plan_digest_blake3": raw_plan_digest,
+                "last_decision_digest_blake3": valid_decision,
+                "updated_at_ms": 1000
+            })
+            .to_string(),
+        ),
+        (
+            "bad-plan-digest",
+            serde_json::json!({
+                "schema": "aspen.mantle.gc-host-fence.v1",
+                "host": "aspen1",
+                "generation_fence": 2,
+                "last_plan_digest_blake3": "not-64-hex",
+                "last_decision_digest_blake3": valid_decision,
+                "updated_at_ms": 1000
+            })
+            .to_string(),
+        ),
+        (
+            "bad-decision-digest",
+            serde_json::json!({
+                "schema": "aspen.mantle.gc-host-fence.v1",
+                "host": "aspen1",
+                "generation_fence": 2,
+                "last_plan_digest_blake3": raw_plan_digest,
+                "last_decision_digest_blake3": "DEAD",
+                "updated_at_ms": 1000
+            })
+            .to_string(),
+        ),
+    ];
+
+    for (label, body) in fence_cases {
+        let case_root = tmp.path().join(format!("fence-{label}"));
+        let fences_dir = case_root.join("mantle-coord").join("gc-fences");
+        std::fs::create_dir_all(&fences_dir).expect("create fences dir");
+        std::fs::write(fences_dir.join("aspen1.json"), body).expect("write bad fence");
+
+        let out = run_molten(&[
+            "mantle-coord",
+            "gc-plan-check",
+            "--state-root",
+            case_root.to_str().expect("utf8 case root"),
+            "--host",
+            "aspen1",
+            "--plan-digest",
+            &raw_plan_digest,
+            "--evict",
+            "/nix/store/zzz",
+            "--now-ms",
+            "2000",
+            "--json",
+        ]);
+        assert!(!out.status.success(), "bad host fence case `{label}` must fail closed");
+    }
+
+    // 3. Receipt-before-fence ordering: a symlinked receipt target MUST fail closed without writing or
+    //    advancing `gc-fences/<host>.json`.
+    let order_root = tmp.path().join("receipt-order");
+    let order_str = order_root.to_str().expect("utf8 order root");
+    // Dry-run without `--claim` to get the deterministic `decision_digest_blake3`.
+    let preview = run_molten(&[
+        "mantle-coord",
+        "gc-plan-check",
+        "--state-root",
+        order_str,
+        "--host",
+        "aspen2",
+        "--plan-digest",
+        &raw_plan_digest,
+        "--evict",
+        "/nix/store/zzz-order",
+        "--now-ms",
+        "4000",
+        "--json",
+    ]);
+    assert!(preview.status.success());
+    let preview_json: serde_json::Value = serde_json::from_slice(&preview.stdout).expect("parse preview");
+    let expected_digest = preview_json["result"]["decision_digest_blake3"].as_str().expect("digest str");
+
+    let receipts_dir = order_root.join("mantle-coord").join("gc-receipts");
+    std::fs::create_dir_all(&receipts_dir).expect("create receipts dir");
+    let decoy = tmp.path().join("receipt-decoy.json");
+    std::fs::write(&decoy, b"{}").expect("write decoy");
+    rustix::fs::symlink(&decoy, receipts_dir.join(format!("{expected_digest}.json"))).expect("create receipt symlink");
+
+    let claimed_fail = run_molten(&[
+        "mantle-coord",
+        "gc-plan-check",
+        "--state-root",
+        order_str,
+        "--host",
+        "aspen2",
+        "--plan-digest",
+        &raw_plan_digest,
+        "--evict",
+        "/nix/store/zzz-order",
+        "--now-ms",
+        "4000",
+        "--claim",
+        "--json",
+    ]);
+    assert!(!claimed_fail.status.success(), "symlinked receipt target must fail closed");
+    assert!(
+        !order_root.join("mantle-coord").join("gc-fences").join("aspen2.json").exists(),
+        "failed receipt write must never create or bump host GC fence"
+    );
+}
