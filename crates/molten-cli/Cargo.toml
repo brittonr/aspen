@@ -34,6 +34,10 @@ name = "outside_in"
 path = "../../tests/outside_in/main.rs"
 
 [[test]]
+name = "risingtidecli"
+path = "../../tests/risingtidecli.rs"
+
+[[test]]
 name = "worldpromotioncli"
 path = "../../tests/worldpromotioncli.rs"
 

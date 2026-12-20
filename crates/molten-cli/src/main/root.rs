@@ -96,6 +96,7 @@ pub(crate) fn run() -> molten::failures::Result<()> {
         Some(command::Top::WorldPromotion { command }) => {
             crate::cli_world_promotion::run_world_promotion_command(command)
         }
+        Some(command::Top::RisingTide { command }) => crate::cli_rising_tide::run_rising_tide_command(command),
     }
 }
 

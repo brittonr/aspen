@@ -1,0 +1,568 @@
+#![forbid(unsafe_code)]
+
+fn molten_bin() -> &'static str {
+    env!("CARGO_BIN_EXE_molten")
+}
+
+fn gen_hex(label: &str) -> String {
+    blake3::hash(label.as_bytes()).to_hex().to_string()
+}
+
+fn run_molten(args: &[&str]) -> std::process::Output {
+    std::process::Command::new(molten_bin()).args(args).output().expect("spawn molten binary")
+}
+
+#[test]
+fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let state_root = tmp.path().join("aspen-state");
+    let state_str = state_root.to_str().expect("utf8 state root");
+    let candidate_gen = gen_hex("fleet-gen-2026-12-20");
+    let stale_gen = gen_hex("fleet-gen-stale");
+
+    // 1. Emit DeterministicChaosControlVm receipt for Aspen.
+    let emit_vm = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "britton-desktop",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "deterministic_chaos_control_vm",
+        "--status",
+        "verified",
+        "--non-claim",
+        "does not claim Apple Silicon Darwin boot",
+        "--profile",
+        "chaos-vm-tier1",
+        "--ttl-secs",
+        "3600",
+        "--logical-tick",
+        "100",
+        "--recorded-at-unix",
+        "2000",
+        "--json",
+    ]);
+    assert!(emit_vm.status.success(), "emit vm failed: stderr={}", String::from_utf8_lossy(&emit_vm.stderr));
+    let vm_json: serde_json::Value = serde_json::from_slice(&emit_vm.stdout).expect("parse emit vm json");
+    let vm_blake3 = vm_json["receipt_blake3"].as_str().expect("receipt_blake3 string");
+    let signer_pubkey = vm_json["receipt"]["signer_key_id"].as_str().expect("signer_key_id string").to_owned();
+    assert_eq!(vm_blake3.len(), 64);
+    let vm_receipt_file = state_root.join("rising-tide").join("receipts").join(format!("{vm_blake3}.json"));
+    assert!(vm_receipt_file.exists(), "receipt file written atomically");
+
+    // 2. Emit LoopbackUnit receipt — must NOT satisfy FreshPhysicalHost!
+    let emit_unit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "loopback_unit",
+        "--status",
+        "verified",
+        "--non-claim",
+        "unit test only; does not claim physical hardware boot",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "2001",
+        "--json",
+    ]);
+    assert!(emit_unit.status.success());
+
+    // 3. Emit NotApplicable FreshPhysicalHost receipt — must NOT pass promote-check!
+    let emit_na = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "britton-mac-pro",
+        "--arch",
+        "aarch64-darwin",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "not_applicable",
+        "--non-claim",
+        "macOS host cannot run Linux physical boot qualification",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "2002",
+        "--json",
+    ]);
+    assert!(emit_na.status.success());
+
+    // 4. promote-check MUST DENY (exit non-zero) while printing valid JSON verdict.
+    let deny_out = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--require",
+        "fresh_physical_host",
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(!deny_out.status.success(), "promote-check must exit non-zero on deny");
+    let deny_verdict: serde_json::Value = serde_json::from_slice(&deny_out.stdout).expect("deny verdict is valid json");
+    assert_eq!(deny_verdict["allowed"], serde_json::json!(false));
+    assert_eq!(deny_verdict["decision"], serde_json::json!("deny"));
+
+    // 5. Emit real FreshPhysicalHost Verified receipt -> promote-check MUST ALLOW (exit 0).
+    let emit_phys = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "single-node physical host check; does not claim multi-host failover",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "2010",
+        "--json",
+    ]);
+    assert!(emit_phys.status.success());
+
+    let allow_out = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--require",
+        "fresh_physical_host",
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--trusted-pubkey",
+        &signer_pubkey,
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(
+        allow_out.status.success(),
+        "promote-check allow failed: stderr={}",
+        String::from_utf8_lossy(&allow_out.stderr)
+    );
+    let allow_verdict: serde_json::Value =
+        serde_json::from_slice(&allow_out.stdout).expect("allow verdict is valid json");
+    assert_eq!(allow_verdict["allowed"], serde_json::json!(true));
+    assert_eq!(allow_verdict["decision"], serde_json::json!("allow"));
+
+    // 6. Expired TTL -> promote-check MUST DENY (exit non-zero).
+    let expired_out = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--now-unix",
+        "9000",
+        "--json",
+    ]);
+    assert!(!expired_out.status.success(), "expired TTL must deny");
+
+    // 7. Matrix returns 9 repos × 6 columns, verifies trusted pubkey, and rejects untrusted pubkey.
+    let matrix_out = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        state_str,
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--expected-gen",
+        &format!("britton-desktop={candidate_gen}"),
+        "--trusted-pubkey",
+        &signer_pubkey,
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(matrix_out.status.success());
+    let matrix_json: serde_json::Value = serde_json::from_slice(&matrix_out.stdout).expect("parse matrix json");
+    assert_eq!(matrix_json["rows"].as_array().expect("rows array").len(), 9);
+    assert_eq!(matrix_json["columns"].as_array().expect("columns array").len(), 6);
+
+    // Wrong trusted pubkey rejects receipts in matrix so Aspen VM is not_recorded.
+    let wrong_key = ed25519_dalek::SigningKey::from_bytes(&[77u8; 32]);
+    let wrong_pub_hex = molten::rising_tide::verifying_key_id(&wrong_key.verifying_key());
+    let untrusted_matrix = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        state_str,
+        "--trusted-pubkey",
+        &wrong_pub_hex,
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(untrusted_matrix.status.success());
+    let untrusted_json: serde_json::Value =
+        serde_json::from_slice(&untrusted_matrix.stdout).expect("parse untrusted matrix");
+    assert!(!untrusted_json["rejected_receipts"].as_array().expect("rejected_receipts").is_empty());
+
+    // 8. Schedule set + due + atomic claim fencing.
+    let sched_set = run_molten(&[
+        "rising-tide",
+        "schedule-set",
+        "--state-root",
+        state_str,
+        "--schedule-id",
+        "chaos-vm-nightly",
+        "--profile",
+        "chaoscontrol-vm-tier1",
+        "--interval-secs",
+        "7200",
+        "--require-verify-kvm",
+        "--require-arch",
+        "x86_64-linux",
+        "--next-due-unix",
+        "2000",
+        "--json",
+    ]);
+    assert!(sched_set.status.success());
+
+    // Non-KVM host skips KVM schedule even with --claim.
+    let non_kvm_due = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        state_str,
+        "--host",
+        "britton-mac-pro",
+        "--arch",
+        "aarch64-darwin",
+        "--now-unix",
+        "2100",
+        "--claim",
+        "--json",
+    ]);
+    assert!(non_kvm_due.status.success());
+    let non_kvm_json: serde_json::Value = serde_json::from_slice(&non_kvm_due.stdout).expect("non-kvm json");
+    assert_eq!(non_kvm_json["evaluation"]["due"].as_array().expect("due").len(), 0);
+    assert_eq!(non_kvm_json["evaluation"]["skipped"][0]["reason"], serde_json::json!("verify_kvm_disabled"));
+
+    // KVM host claims schedule, bumping fence to 2 and advancing next_due to 9300.
+    let kvm_claim_1 = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        state_str,
+        "--host",
+        "britton-desktop",
+        "--arch",
+        "x86_64-linux",
+        "--verify-kvm",
+        "--dev-kvm-present",
+        "--now-unix",
+        "2100",
+        "--claim",
+        "--json",
+    ]);
+    assert!(kvm_claim_1.status.success());
+    let claim1_json: serde_json::Value = serde_json::from_slice(&kvm_claim_1.stdout).expect("claim1 json");
+    assert_eq!(claim1_json["evaluation"]["due"].as_array().expect("due").len(), 1);
+    assert_eq!(claim1_json["evaluation"]["due"][0]["generation_fence"], serde_json::json!(2));
+    assert_eq!(claim1_json["evaluation"]["due"][0]["next_due_unix_secs"], serde_json::json!(9300));
+
+    // Second KVM node at same timestamp CANNOT duplicate-claim the window.
+    let kvm_claim_2 = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        state_str,
+        "--host",
+        "aspen2",
+        "--arch",
+        "x86_64-linux",
+        "--verify-kvm",
+        "--dev-kvm-present",
+        "--now-unix",
+        "2100",
+        "--claim",
+        "--json",
+    ]);
+    assert!(kvm_claim_2.status.success());
+    let claim2_json: serde_json::Value = serde_json::from_slice(&kvm_claim_2.stdout).expect("claim2 json");
+    assert_eq!(claim2_json["evaluation"]["due"].as_array().expect("due").len(), 0);
+    assert_eq!(claim2_json["evaluation"]["skipped"][0]["reason"], serde_json::json!("not_yet_due"));
+
+    // 9. Tampering with a receipt file on disk causes TamperedContentHash rejection and deny!
+    let mut tampered_receipt: molten::rising_tide::RisingTideReceipt =
+        serde_json::from_slice(&std::fs::read(&vm_receipt_file).expect("read vm receipt")).expect("parse vm receipt");
+    tampered_receipt.git_rev = String::from("tampered-sha");
+    std::fs::write(&vm_receipt_file, serde_json::to_vec_pretty(&tampered_receipt).expect("serialize tampered"))
+        .expect("write tampered receipt");
+
+    let tampered_promote = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(!tampered_promote.status.success(), "tampered receipt must deny promotion");
+    let tampered_verdict: serde_json::Value =
+        serde_json::from_slice(&tampered_promote.stdout).expect("tampered verdict json");
+    assert_eq!(tampered_verdict["allowed"], serde_json::json!(false));
+    assert!(
+        tampered_verdict["rejected_receipts"]
+            .as_array()
+            .expect("rejected_receipts")
+            .iter()
+            .any(|item| item["reason"] == serde_json::json!("tampered_content_hash"))
+    );
+
+    // 10. Signed hardware break-glass allows promotion for candidate_gen and denies stale_gen.
+    let bg_key = ed25519_dalek::SigningKey::from_bytes(&[55u8; 32]);
+    let mut bg = molten::rising_tide::HardwareBreakGlass {
+        schema: String::from(molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA),
+        candidate_generation_blake3: candidate_gen.clone(),
+        approver_kind: String::from("iphone-secure-enclave-faceid"),
+        reason: String::from("operator hardware approval for emergency rollout"),
+        non_claims: vec![String::from(
+            "ChaosControl VM receipt tampered; operator audited manually",
+        )],
+        issued_at_unix_secs: 2000,
+        expires_at_unix_secs: 3000,
+        signer_key_id: String::new(),
+        signature_hex: String::new(),
+    };
+    bg.sign_with_key(&bg_key).expect("sign break-glass");
+    let bg_path = tmp.path().join("break-glass.json");
+    std::fs::write(&bg_path, serde_json::to_vec_pretty(&bg).expect("serialize bg")).expect("write bg");
+
+    let bg_allow = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--break-glass",
+        bg_path.to_str().expect("utf8 bg path"),
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(
+        bg_allow.status.success(),
+        "valid break-glass should allow: stderr={}",
+        String::from_utf8_lossy(&bg_allow.stderr)
+    );
+    let bg_verdict: serde_json::Value = serde_json::from_slice(&bg_allow.stdout).expect("bg verdict json");
+    assert_eq!(bg_verdict["decision"], serde_json::json!("allow_with_break_glass"));
+    assert_eq!(bg_verdict["break_glass_used"], serde_json::json!(true));
+
+    // Replaying the same break-glass against stale_gen MUST DENY.
+    let bg_replay_deny = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &stale_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--break-glass",
+        bg_path.to_str().expect("utf8 bg path"),
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(!bg_replay_deny.status.success(), "break-glass replay on wrong gen must deny");
+}
+
+#[test]
+fn cli_fail_closed_signing_key_schedule_traversal_and_dev_kvm_check() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let state_root = tmp.path().join("state");
+    let state_str = state_root.to_str().expect("utf8 state root");
+    let candidate_gen = gen_hex("gen-fail-closed");
+
+    // 1. Corrupt/short signing key fails closed and writes no receipt.
+    let bad_key_path = tmp.path().join("bad.key");
+    std::fs::write(&bad_key_path, b"too-short").expect("write bad key");
+    let bad_emit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "single node",
+        "--signing-key",
+        bad_key_path.to_str().expect("utf8 bad key"),
+    ]);
+    assert!(!bad_emit.status.success(), "corrupt signing key must fail closed");
+    assert!(!state_root.join("rising-tide").join("receipts").exists());
+
+    // 2. Explicit 64-hex signing key works and binds exact verifying key.
+    let seed = [0x42u8; 32];
+    let expected_key = ed25519_dalek::SigningKey::from_bytes(&seed);
+    let expected_pubkey = molten::rising_tide::verifying_key_id(&expected_key.verifying_key());
+    let hex_key_path = tmp.path().join("explicit.hex.key");
+    std::fs::write(&hex_key_path, format!("{}\n", hex::encode(seed))).expect("write hex key");
+    let good_emit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        state_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "explicit key test",
+        "--signing-key",
+        hex_key_path.to_str().expect("utf8 hex key"),
+        "--json",
+    ]);
+    assert!(good_emit.status.success());
+    let emit_json: serde_json::Value = serde_json::from_slice(&good_emit.stdout).expect("parse emit json");
+    assert_eq!(emit_json["receipt"]["signer_key_id"].as_str(), Some(expected_pubkey.as_str()));
+
+    // 3. Path traversal in schedule-id fails closed.
+    let traversal = run_molten(&[
+        "rising-tide",
+        "schedule-set",
+        "--state-root",
+        state_str,
+        "--schedule-id",
+        "../escape",
+        "--profile",
+        "evil",
+        "--interval-secs",
+        "60",
+    ]);
+    assert!(!traversal.status.success(), "schedule-id traversal must fail closed");
+
+    // 4. schedule-due with --verify-kvm but WITHOUT --dev-kvm-present skips honestly.
+    let sched_set = run_molten(&[
+        "rising-tide",
+        "schedule-set",
+        "--state-root",
+        state_str,
+        "--schedule-id",
+        "kvm-only",
+        "--profile",
+        "chaos-vm",
+        "--interval-secs",
+        "600",
+        "--require-verify-kvm",
+        "--next-due-unix",
+        "100",
+        "--json",
+    ]);
+    assert!(sched_set.status.success());
+
+    let missing_dev_kvm = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        state_str,
+        "--host",
+        "aspen-no-dev-kvm",
+        "--arch",
+        "x86_64-linux",
+        "--verify-kvm",
+        "--now-unix",
+        "200",
+        "--claim",
+        "--json",
+    ]);
+    assert!(missing_dev_kvm.status.success());
+    let parsed: serde_json::Value = serde_json::from_slice(&missing_dev_kvm.stdout).expect("parse due json");
+    assert_eq!(parsed["evaluation"]["due"].as_array().expect("due").len(), 0);
+    assert_eq!(parsed["evaluation"]["skipped"][0]["reason"], serde_json::json!("dev_kvm_absent"));
+}

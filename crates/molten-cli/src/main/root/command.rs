@@ -109,6 +109,10 @@ pub(super) enum Top {
         #[command(subcommand)]
         command: crate::cli_world_promotion::WorldPromotionCommand,
     },
+    RisingTide {
+        #[command(subcommand)]
+        command: crate::cli_rising_tide::RisingTideCommand,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]

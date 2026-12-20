@@ -952,6 +952,7 @@ pub mod world_replay {
         }
     }
 }
+pub use molten_evidence_proof_core::rising_tide;
 #[cfg(feature = "doltlite-oracle")]
 pub use molten_world_ops::world_state_oracle;
 pub use molten_world_snapshot as world_snapshot;

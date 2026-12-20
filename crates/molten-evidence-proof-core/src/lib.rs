@@ -1,5 +1,6 @@
 // Library builds are `#![no_std]` + `alloc`; the unit-test harness keeps the standard library.
 #![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
 // The no_std build swaps the standard prelude for `core`'s plus the `alloc` items the standard
 // prelude would otherwise provide, so every module keeps one source form under both profiles.
 
@@ -49,3 +50,4 @@ pub mod origin;
 mod packed;
 pub mod prooftrace;
 pub mod refs;
+pub mod rising_tide;

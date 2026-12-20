@@ -107,6 +107,9 @@ mod cli_replay_fixture {
 mod cli_report {
     pub(crate) use crate::cli::evidence::report::*;
 }
+mod cli_rising_tide {
+    pub(crate) use crate::cli::evidence::rising_tide::*;
+}
 mod cli_qualification {
     pub(crate) use crate::cli::evidence::qualification::*;
 }
