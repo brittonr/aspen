@@ -1,0 +1,15 @@
+{
+  "depends_on": [
+    "distributed-system-fabric-boundary",
+    "fabric-transport-session-runtime",
+    "fabric-observability-integrity-runtime",
+    "authority-identity-revocation",
+    "add-world-commit-replication-and-retention",
+    "extract-no-std-dataspace-authority-and-protocol-kernels",
+    "adopt-self-improving-kiln-lattice-loop"
+  ],
+  "groups": [
+    "current"
+  ],
+  "status": "planned"
+}
