@@ -46,6 +46,7 @@ pub mod drift;
 pub mod hardening;
 #[path = "chain/mod.rs"]
 pub mod lineage;
+pub mod mantle_coord;
 pub mod origin;
 mod packed;
 pub mod prooftrace;

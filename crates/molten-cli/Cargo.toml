@@ -30,6 +30,10 @@ name = "content_replication"
 path = "../../tests/content_replication/main.rs"
 
 [[test]]
+name = "mantlecoordcli"
+path = "../../tests/mantlecoordcli.rs"
+
+[[test]]
 name = "outside_in"
 path = "../../tests/outside_in/main.rs"
 

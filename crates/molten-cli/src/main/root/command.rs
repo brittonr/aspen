@@ -113,6 +113,10 @@ pub(super) enum Top {
         #[command(subcommand)]
         command: crate::cli_rising_tide::RisingTideCommand,
     },
+    MantleCoord {
+        #[command(subcommand)]
+        command: crate::cli_mantle_coord::MantleCoordCommand,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]
