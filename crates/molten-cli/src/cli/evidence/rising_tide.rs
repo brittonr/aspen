@@ -495,11 +495,13 @@ fn validate_no_traversal_or_symlink_path(path: &std::path::Path, label: &str) ->
     if path.as_os_str().is_empty() {
         return Err(invalid(format!("{label} path must not be empty")));
     }
-    let mut current = std::path::PathBuf::new();
     for component in path.components() {
         if matches!(component, std::path::Component::ParentDir) {
             return Err(invalid(format!("{label} path `{}` must not contain `..` path traversal", path.display())));
         }
+    }
+    let mut current = std::path::PathBuf::new();
+    for component in path.components() {
         current.push(component.as_os_str());
         match std::fs::symlink_metadata(&current) {
             Ok(meta) => {

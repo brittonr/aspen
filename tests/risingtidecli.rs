@@ -827,8 +827,41 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
     ]);
     assert!(!sym_lock_set.status.success(), "symlink .claim.lock must fail closed");
 
-    // 8. `..` traversal in `--state-root` fails closed.
+    // 8. `..` traversal in `--state-root` fails closed, including with a nonexistent prefix before
+    //    `..`.
     let traversal_root = format!("{}/../escape-state", tmp.path().to_str().expect("utf8 tmp"));
     let traversal_matrix = run_molten(&["rising-tide", "matrix", "--state-root", &traversal_root, "--json"]);
     assert!(!traversal_matrix.status.success(), "`..` traversal in state-root must fail closed");
+
+    let missing_prefix_traversal = format!("{}/missing/../escape-state", tmp.path().to_str().expect("utf8 tmp"));
+    let missing_prefix_emit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        &missing_prefix_traversal,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "nonexistent prefix traversal test",
+    ]);
+    assert!(
+        !missing_prefix_emit.status.success(),
+        "nonexistent prefix before `..` in state-root must fail closed"
+    );
+    assert!(
+        !tmp.path().join("missing").exists() && !tmp.path().join("escape-state").exists(),
+        "rejected traversal path must create zero directories"
+    );
 }
