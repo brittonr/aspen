@@ -25,18 +25,70 @@ impl super::mantle::MantleFs for MappedMantleFs {
     }
 }
 
-fn build_valid_npkg_v3(payload_tag: &[u8]) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(super::mantle::NPKG_MAGIC);
-    bytes.extend_from_slice(&u32::from(super::mantle::NPKG_VERSION_V3).to_le_bytes());
+fn build_valid_npkg_v3(payload_tag: &[u8], entry_count: u32) -> Vec<u8> {
+    let mut bytes = vec![0u8; super::mantle::NPKG_V3_HEADER_SIZE];
     bytes.extend_from_slice(payload_tag);
-    bytes.extend_from_slice(super::mantle::NPTB_MAGIC);
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-    bytes.extend_from_slice(super::mantle::NLD1_MAGIC);
-    bytes.extend_from_slice(&[0x01, 0x00, 0x00, 0x00, 0xca, 0xfe, 0xba, 0xbe]);
-    bytes.extend_from_slice(super::mantle::NLD1_MAGIC);
-    bytes.extend_from_slice(&[0x02, 0x00, 0x00, 0x00, 0xde, 0xad, 0xbe, 0xef]);
+    while !bytes.len().is_multiple_of(8) {
+        bytes.push(0);
+    }
+
+    let mut entries = Vec::with_capacity(entry_count as usize);
+    for idx in 0..entry_count {
+        let nld1_offset = bytes.len() as u64;
+        let mut nld1 = vec![0xA5u8; super::mantle::NLD1_MIN_LEN as usize];
+        nld1[0..4].copy_from_slice(super::mantle::NLD1_MAGIC);
+        nld1[4..6].copy_from_slice(&super::mantle::NLD1_VERSION_V1.to_le_bytes());
+        nld1[6..8].copy_from_slice(&0u16.to_le_bytes());
+        nld1[8..12].copy_from_slice(&idx.to_le_bytes());
+        let proof_blake3 = blake3::hash(&nld1);
+        bytes.extend_from_slice(&nld1);
+        entries.push((nld1_offset, nld1.len() as u64, proof_blake3));
+    }
+
+    let proof_table_offset = bytes.len() as u64;
+    let mut nptb =
+        Vec::with_capacity(super::mantle::NPTB_HEADER_SIZE + (entry_count as usize) * super::mantle::NPTB_ENTRY_SIZE);
+    nptb.extend_from_slice(super::mantle::NPTB_V1_MAGIC);
+    nptb.extend_from_slice(&entry_count.to_le_bytes());
+    nptb.extend_from_slice(&0u32.to_le_bytes());
+    for (offset, len, hash) in entries {
+        let mut entry = [0u8; super::mantle::NPTB_ENTRY_SIZE];
+        entry[160..168].copy_from_slice(&offset.to_le_bytes());
+        entry[168..176].copy_from_slice(&len.to_le_bytes());
+        entry[176..208].copy_from_slice(hash.as_bytes());
+        nptb.extend_from_slice(&entry);
+    }
+    let proof_table_len = nptb.len() as u64;
+    let proof_table_blake3 = blake3::hash(&nptb);
+    bytes.extend_from_slice(&nptb);
+
+    bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
+    bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
+    bytes[528..532].copy_from_slice(&entry_count.to_le_bytes());
+    bytes[532..536].copy_from_slice(&(super::mantle::NPTB_ENTRY_SIZE as u32).to_le_bytes());
+    bytes[536..540].copy_from_slice(&super::mantle::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
+    bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
+    bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
+
+    bytes[0..8].copy_from_slice(super::mantle::NPKG_V3_MAGIC);
+    bytes[8..12].copy_from_slice(&super::mantle::NPKG_VERSION_V3.to_le_bytes());
+    let total_file_len = bytes.len() as u64;
+    bytes[240..248].copy_from_slice(&total_file_len.to_le_bytes());
+    reseal_npkg_v3_headers(&mut bytes);
     bytes
+}
+
+fn reseal_npkg_v3_headers(bytes: &mut [u8]) {
+    let table_offset = u64::from_le_bytes(bytes[512..520].try_into().expect("offset")) as usize;
+    let table_len = u64::from_le_bytes(bytes[520..528].try_into().expect("len")) as usize;
+    if table_offset + table_len <= bytes.len() {
+        let table_hash = blake3::hash(&bytes[table_offset..table_offset + table_len]);
+        bytes[544..576].copy_from_slice(table_hash.as_bytes());
+    }
+    let ext_hash = blake3::hash(&bytes[512..576]);
+    bytes[448..480].copy_from_slice(ext_hash.as_bytes());
+    let hdr_hash = blake3::hash(&bytes[0..480]);
+    bytes[480..512].copy_from_slice(hdr_hash.as_bytes());
 }
 
 struct MantleFixture {
@@ -64,7 +116,7 @@ impl MantleFixture {
         let valid_lms_pubkey_blake3 = blake3::hash(b"operator-production-lms-root-key-v1").to_hex().to_string();
         let mut bundles_json = Vec::with_capacity(FIXTURE_BUNDLES.len());
         for name in FIXTURE_BUNDLES {
-            let npkg_bytes = build_valid_npkg_v3(name.as_bytes());
+            let npkg_bytes = build_valid_npkg_v3(name.as_bytes(), 2);
             let npkg_hash = blake3::hash(&npkg_bytes).to_hex().to_string();
             std::fs::write(ca_dir.join(name), &npkg_bytes).expect("write fixture npkg");
             bundles_json.push(serde_json::json!({
@@ -169,7 +221,7 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
             &trusted_keys,
             &fixture.fs(),
         )
-        .expect("v2-mantle selected-output admission succeeds with pinned key and valid npkg v3 bundles");
+        .expect("v2-mantle selected-output admission succeeds with pinned key and real 576-byte npkg v3 bundles");
 
         assert_eq!(accepted.binding_ref, crate::codec::content_ref_from_bytes(&trust_bytes));
         assert_eq!(accepted.gate_ref, crate::codec::canonical_hash(&accepted.gate_value).expect("gate hash"));
@@ -206,6 +258,59 @@ fn mantle_v2_admits_selected_output_and_current_process_with_zero_nix_and_record
     let validation_text = format!("{:?}", accepted.validation_value);
     assert!(validation_text.contains(super::mantle::MANTLE_TRUST_SCHEMA), "{validation_text}");
     assert!(validation_text.contains(super::mantle::MANTLE_PRODUCER_PROFILE), "{validation_text}");
+}
+
+#[test]
+fn mantle_v2_manifest_supports_field_aliases_and_optional_total_dual_isa_kernels_fallback() {
+    let fixture = MantleFixture::new("mantle-v2-manifest-aliases", NIX_BIN_PATH, NIX_CA_DIR);
+    let b1 = build_valid_npkg_v3(b"alias-bundle-1", 32);
+    let b2 = build_valid_npkg_v3(b"alias-bundle-2", 32);
+    std::fs::write(fixture.ca_dir.join("bundle-a.npkg"), &b1).expect("write bundle-a");
+    std::fs::write(fixture.ca_dir.join("bundle-b.npkg"), &b2).expect("write bundle-b");
+
+    // Case 1: Omit total_dual_isa_kernels, use field aliases (`file`/`npkg_blake3` and
+    // `path`/`artifact_blake3`): 32/2 + 32/2 = 32 >= 32 -> ACCEPTED.
+    let aliased_pins = serde_json::json!({
+        "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
+        "bundles": [
+            { "file": "bundle-a.npkg", "npkg_blake3": blake3::hash(&b1).to_hex().as_str() },
+            { "path": "bundle-b.npkg", "artifact_blake3": blake3::hash(&b2).to_hex().as_str() },
+        ],
+    });
+    std::fs::write(&fixture.pins_file, serde_json::to_vec(&aliased_pins).expect("serialize")).expect("write pins");
+    let trust_bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
+    let trusted_keys = fixture.trusted_pubkeys();
+    super::mantle::admit_measured_with_fs(
+        &trust_bytes,
+        super::Measurement::SelectedOutput,
+        &trusted_keys,
+        &fixture.fs(),
+    )
+    .expect("manifest aliases and derived total_dual_isa_kernels >= 32 must be accepted");
+
+    // Case 2: `bundle` alias with omitted total_dual_isa_kernels and only 2 entries (2/2 = 1 < 32)
+    // -> FAILS CLOSED.
+    let small = build_valid_npkg_v3(b"too-few-kernels", 2);
+    std::fs::write(fixture.ca_dir.join("small.npkg"), &small).expect("write small");
+    let too_few_pins = serde_json::json!({
+        "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
+        "bundles": [
+            { "bundle": "small.npkg", "blake3": blake3::hash(&small).to_hex().as_str() },
+        ],
+    });
+    std::fs::write(&fixture.pins_file, serde_json::to_vec(&too_few_pins).expect("serialize")).expect("write pins");
+    let small_trust_bytes = serde_json::to_vec(&fixture.seal_for_selected()).expect("serialize trust");
+    let err = format!(
+        "{:?}",
+        super::mantle::admit_measured_with_fs(
+            &small_trust_bytes,
+            super::Measurement::SelectedOutput,
+            &trusted_keys,
+            &fixture.fs(),
+        )
+        .expect_err("derived dual-ISA kernel count < 32 must fail closed")
+    );
+    assert!(err.contains("below minimum"), "{err}");
 }
 
 #[test]
@@ -270,7 +375,7 @@ fn mantle_v2_rejects_self_signed_untrusted_keypair_and_empty_allowlist() {
 }
 
 #[test]
-fn mantle_v2_operator_trust_roots_env_and_file_loading_fail_closed() {
+fn mantle_v2_operator_trust_roots_env_file_symlink_and_traversal_fail_closed() {
     let workspace = crate::test_support::process_workspace("mantle-v2-trust-roots").expect("isolated workspace");
     let key_a = hex::encode(ed25519_dalek::SigningKey::from_bytes(&[0x11; 32]).verifying_key().to_bytes());
     let key_b = hex::encode(ed25519_dalek::SigningKey::from_bytes(&[0x22; 32]).verifying_key().to_bytes());
@@ -293,10 +398,39 @@ fn mantle_v2_operator_trust_roots_env_and_file_loading_fail_closed() {
     super::mantle::load_operator_trusted_ed25519_public_keys_from(Some(std::ffi::OsString::from("   ")), &roots_file)
         .expect_err("empty env var must fail closed without falling back");
 
-    // Absent env var loads pinned trust-roots file.
+    // Absent env var loads pinned trust-roots regular file.
     let loaded_file = super::mantle::load_operator_trusted_ed25519_public_keys_from(None, &roots_file)
         .expect("valid trust-roots file loads");
     assert_eq!(loaded_file, vec![key_a.clone()]);
+
+    // Symlinked trust-roots file MUST FAIL CLOSED (O_NOFOLLOW).
+    let symlink_roots = workspace.join("symlink-trusted-pubkeys.json");
+    std::os::unix::fs::symlink(&roots_file, &symlink_roots).expect("symlink roots file");
+    super::mantle::load_trusted_ed25519_public_keys_from_file(&symlink_roots)
+        .expect_err("symlinked trust-roots file must fail closed");
+
+    // Symlinked parent directory MUST FAIL CLOSED.
+    let real_sub = workspace.join("real-sub");
+    std::fs::create_dir_all(&real_sub).expect("create real sub");
+    let real_sub_file = real_sub.join("trusted-source-gate-pubkeys.json");
+    std::fs::write(&real_sub_file, serde_json::to_vec(&valid_file).expect("serialize")).expect("write");
+    let symlink_dir = workspace.join("link-sub");
+    std::os::unix::fs::symlink(&real_sub, &symlink_dir).expect("symlink parent dir");
+    super::mantle::load_trusted_ed25519_public_keys_from_file(&symlink_dir.join("trusted-source-gate-pubkeys.json"))
+        .expect_err("trust-roots file under symlinked parent directory must fail closed");
+
+    // Relative, `..` traversal, `.` curdir, and NUL paths MUST FAIL CLOSED.
+    let traversal_path = real_sub.join("../trusted-source-gate-pubkeys.json");
+    let curdir_path = workspace.join("./trusted-source-gate-pubkeys.json");
+    for bad_path in [
+        std::path::PathBuf::from("trusted-source-gate-pubkeys.json"),
+        traversal_path,
+        curdir_path,
+        std::path::PathBuf::from("/etc/molten/bad\0roots.json"),
+    ] {
+        super::mantle::load_trusted_ed25519_public_keys_from_file(&bad_path)
+            .expect_err(&format!("bad trust-roots path '{}' must fail closed", bad_path.display()));
+    }
 
     // Missing trust-roots file fails closed.
     super::mantle::load_operator_trusted_ed25519_public_keys_from(None, &workspace.join("missing-roots.json"))
@@ -433,7 +567,7 @@ fn mantle_v2_rejects_deleted_and_one_byte_tampered_npkg_files() {
 }
 
 #[test]
-fn mantle_v2_rejects_npkg_path_traversal_symlinks_and_bad_pins_bundles() {
+fn mantle_v2_rejects_npkg_path_traversal_symlinks_dev_ci_lms_and_bad_pins_bundles() {
     // Path traversal, slashes, hidden names, and non-.npkg names in bundles[].filename fail closed.
     for bad_name in [
         "../evil.npkg",
@@ -509,18 +643,20 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_and_bad_pins_bundles() {
     );
     assert!(dup_err.contains("duplicate"), "{dup_err}");
 
-    // Dev or placeholder lms_pubkey_blake3 fails closed.
+    // Known real CI dev LMS pubkey BLAKE3 and other dev/placeholder digests fail closed (both
+    // top-level and per-bundle).
     let zero_hex = "0".repeat(64);
     let dev_hash = blake3::hash(b"dev").to_hex().to_string();
     let empty_hash = blake3::hash(b"").to_hex().to_string();
     for bad_lms in [
+        super::mantle::DEV_CI_LMS_PUBKEY_BLAKE3_HEX,
         "dev",
         "dev-lms-key",
         zero_hex.as_str(),
         dev_hash.as_str(),
         empty_hash.as_str(),
     ] {
-        let bad_lms_manifest = serde_json::json!({
+        let top_level = serde_json::json!({
             "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
             "total_dual_isa_kernels": 36,
             "lms_pubkey_blake3": bad_lms,
@@ -528,46 +664,135 @@ fn mantle_v2_rejects_npkg_path_traversal_symlinks_and_bad_pins_bundles() {
                 { "filename": "ok.npkg", "blake3": valid_hash }
             ],
         });
-        super::mantle::validate_fleet_tcb_pins_bytes(&serde_json::to_vec(&bad_lms_manifest).expect("serialize"))
-            .expect_err(&format!("dev/placeholder lms_pubkey_blake3 '{bad_lms}' must fail closed"));
+        super::mantle::validate_fleet_tcb_pins_bytes(&serde_json::to_vec(&top_level).expect("serialize"))
+            .expect_err(&format!("top-level dev/CI lms_pubkey_blake3 '{bad_lms}' must fail closed"));
+
+        let per_bundle = serde_json::json!({
+            "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
+            "total_dual_isa_kernels": 36,
+            "bundles": [
+                { "filename": "ok.npkg", "blake3": valid_hash, "lms_pubkey_blake3": bad_lms }
+            ],
+        });
+        super::mantle::validate_fleet_tcb_pins_bytes(&serde_json::to_vec(&per_bundle).expect("serialize"))
+            .expect_err(&format!("per-bundle dev/CI lms_pubkey_blake3 '{bad_lms}' must fail closed"));
     }
 }
 
 #[test]
-fn mantle_v2_rejects_malformed_npkg_v3_magic_version_nptb_and_nld1() {
-    let cases: [(&str, Vec<u8>, &str); 7] = [
-        ("truncated", b"NPKG\x03\x00".to_vec(), "truncated"),
-        (
-            "wrong-magic",
-            b"NOPE\x03\x00\x00\x00NPTB\x01\x00\x00\x00NLD1\x01\x02\x03\x04".to_vec(),
-            "NPKG header magic",
-        ),
-        (
-            "wrong-version-v2",
-            b"NPKG\x02\x00\x00\x00NPTB\x01\x00\x00\x00NLD1\x01\x02\x03\x04".to_vec(),
-            "unsupported npkg bundle version",
-        ),
-        (
-            "missing-nptb",
-            b"NPKG\x03\x00\x00\x00KERN\x01\x00\x00\x00NLD1\x01\x02\x03\x04".to_vec(),
-            "NPTB proof-table header magic",
-        ),
-        (
-            "zero-nld1-after-nptb",
-            b"NPKG\x03\x00\x00\x00NLD1\x01\x02\x03\x04NPTB\x00\x00\x00\x00".to_vec(),
-            "zero NLD1 proof entries",
-        ),
-        (
-            "truncated-nld1",
-            b"NPKG\x03\x00\x00\x00payload-paddingNPTB\x01\x00\x00\x00NLD1\x01\x02".to_vec(),
-            "truncated NLD1",
-        ),
-        (
-            "all-zero-nld1-payload",
-            b"NPKG\x03\x00\x00\x00NPTB\x01\x00\x00\x00NLD1\x00\x00\x00\x00\x00\x00\x00\x00".to_vec(),
-            "all-zero NLD1",
-        ),
-    ];
+fn mantle_v2_rejects_spoofed_18_byte_and_malformed_576_byte_npkg_v3_containers() {
+    let valid_base = build_valid_npkg_v3(b"base-valid-npkg", 2);
+    let table_offset = u64::from_le_bytes(valid_base[512..520].try_into().expect("offset")) as usize;
+    let first_nld1_offset =
+        u64::from_le_bytes(valid_base[table_offset + 16 + 160..table_offset + 16 + 168].try_into().expect("nld1 off"))
+            as usize;
+    let first_nld1_len =
+        u64::from_le_bytes(valid_base[table_offset + 16 + 168..table_offset + 16 + 176].try_into().expect("nld1 len"))
+            as usize;
+
+    let mut cases: Vec<(&str, Vec<u8>, &str)> = Vec::new();
+
+    // 1. Substring-spoofed 18-byte fake container MUST be rejected.
+    cases.push((
+        "spoofed-18-byte-fake",
+        b"NPKG\x03\x00\x00\x00NPTB\x01\x00\x00\x00NLD1\x01\x02\x03\x04".to_vec(),
+        "below required 576-byte header",
+    ));
+
+    // 2. Padded 600-byte raw substring-spoofed container without valid hashes MUST be rejected.
+    let mut padded_fake = vec![0u8; 600];
+    padded_fake[0..8].copy_from_slice(super::mantle::NPKG_V3_MAGIC);
+    padded_fake[8..12].copy_from_slice(&super::mantle::NPKG_VERSION_V3.to_le_bytes());
+    padded_fake[240..248].copy_from_slice(&600u64.to_le_bytes());
+    padded_fake[576..584].copy_from_slice(super::mantle::NPTB_V1_MAGIC);
+    padded_fake[584..588].copy_from_slice(super::mantle::NLD1_MAGIC);
+    padded_fake[588..592].copy_from_slice(&[1, 2, 3, 4]);
+    cases.push(("padded-substring-fake", padded_fake, "ext_hdr_blake3 digest mismatch"));
+
+    // 3. Wrong magic.
+    let mut bad_magic = valid_base.clone();
+    bad_magic[0..8].copy_from_slice(b"NPKG\x02\x00\x00\x00");
+    reseal_npkg_v3_headers(&mut bad_magic);
+    cases.push(("wrong-magic", bad_magic, "header magic"));
+
+    // 4. Wrong version (2 instead of 3).
+    let mut bad_version = valid_base.clone();
+    bad_version[8..12].copy_from_slice(&2u32.to_le_bytes());
+    reseal_npkg_v3_headers(&mut bad_version);
+    cases.push(("wrong-version", bad_version, "unsupported npkg bundle version"));
+
+    // 5. Mismatched total_file_len.
+    let mut bad_len = valid_base.clone();
+    bad_len[240..248].copy_from_slice(&((valid_base.len() as u64) + 8).to_le_bytes());
+    reseal_npkg_v3_headers(&mut bad_len);
+    cases.push(("bad-total-file-len", bad_len, "total_file_len mismatch"));
+
+    // 6. Tampered header_blake3.
+    let mut bad_hdr_hash = valid_base.clone();
+    bad_hdr_hash[480] ^= 0x01;
+    cases.push(("bad-header-blake3", bad_hdr_hash, "header_blake3 digest mismatch"));
+
+    // 7. Zero proof_entry_count.
+    let mut zero_entries = valid_base.clone();
+    zero_entries[528..532].copy_from_slice(&0u32.to_le_bytes());
+    reseal_npkg_v3_headers(&mut zero_entries);
+    cases.push(("zero-proof-entries", zero_entries, "proof_entry_count"));
+
+    // 8. Wrong verification_depth.
+    let mut bad_depth = valid_base.clone();
+    bad_depth[536..540].copy_from_slice(&2u32.to_le_bytes());
+    reseal_npkg_v3_headers(&mut bad_depth);
+    cases.push(("bad-verification-depth", bad_depth, "verification_depth"));
+
+    // 9. Non-zero ext_reserved.
+    let mut bad_ext_reserved = valid_base.clone();
+    bad_ext_reserved[540..544].copy_from_slice(&1u32.to_le_bytes());
+    reseal_npkg_v3_headers(&mut bad_ext_reserved);
+    cases.push(("bad-ext-reserved", bad_ext_reserved, "ext_reserved"));
+
+    // 10. Tampered proof_table_blake3 (without resealing ext_hdr_blake3 mismatch).
+    let mut bad_table_hash = valid_base.clone();
+    bad_table_hash[544] ^= 0x01;
+    let ext_hash = blake3::hash(&bad_table_hash[512..576]);
+    bad_table_hash[448..480].copy_from_slice(ext_hash.as_bytes());
+    let hdr_hash = blake3::hash(&bad_table_hash[0..480]);
+    bad_table_hash[480..512].copy_from_slice(hdr_hash.as_bytes());
+    cases.push(("bad-proof-table-blake3", bad_table_hash, "proof_table_blake3 digest mismatch"));
+
+    // 11. Wrong NPTB magic.
+    let mut bad_nptb_magic = valid_base.clone();
+    bad_nptb_magic[table_offset..table_offset + 8].copy_from_slice(b"NPTB\x02\x00\x00\x00");
+    reseal_npkg_v3_headers(&mut bad_nptb_magic);
+    cases.push(("bad-nptb-magic", bad_nptb_magic, "NPTB proof table missing"));
+
+    // 12. Overlapping NLD1 entries (entry 1 points to entry 0's blob).
+    let mut overlapping_nld1 = valid_base.clone();
+    let entry0 = overlapping_nld1[table_offset + 16..table_offset + 16 + 256].to_vec();
+    overlapping_nld1[table_offset + 16 + 256..table_offset + 16 + 512].copy_from_slice(&entry0);
+    reseal_npkg_v3_headers(&mut overlapping_nld1);
+    cases.push(("overlapping-nld1", overlapping_nld1, "overlapping NLD1"));
+
+    // 13. Non-zero NLD1 flags.
+    let mut bad_nld1_flags = valid_base.clone();
+    bad_nld1_flags[first_nld1_offset + 6..first_nld1_offset + 8].copy_from_slice(&1u16.to_le_bytes());
+    let new_proof_hash = blake3::hash(&bad_nld1_flags[first_nld1_offset..first_nld1_offset + first_nld1_len]);
+    bad_nld1_flags[table_offset + 16 + 176..table_offset + 16 + 208].copy_from_slice(new_proof_hash.as_bytes());
+    reseal_npkg_v3_headers(&mut bad_nld1_flags);
+    cases.push(("bad-nld1-flags", bad_nld1_flags, "NLD1 flags must be 0"));
+
+    // 14. All-zero NLD1 payload after header.
+    let mut all_zero_nld1 = valid_base.clone();
+    all_zero_nld1[first_nld1_offset + 8..first_nld1_offset + first_nld1_len].fill(0);
+    let zero_proof_hash = blake3::hash(&all_zero_nld1[first_nld1_offset..first_nld1_offset + first_nld1_len]);
+    all_zero_nld1[table_offset + 16 + 176..table_offset + 16 + 208].copy_from_slice(zero_proof_hash.as_bytes());
+    reseal_npkg_v3_headers(&mut all_zero_nld1);
+    cases.push(("all-zero-nld1-payload", all_zero_nld1, "all-zero"));
+
+    // 15. Tampered NLD1 proof_blake3 mismatch.
+    let mut bad_nld1_hash = valid_base.clone();
+    bad_nld1_hash[first_nld1_offset + 12] ^= 0x01;
+    reseal_npkg_v3_headers(&mut bad_nld1_hash);
+    cases.push(("bad-nld1-proof-blake3", bad_nld1_hash, "proof_blake3 digest mismatch"));
 
     for (label, bad_npkg, expected_err) in cases {
         let fixture = MantleFixture::new(&format!("mantle-v2-npkg-{label}"), NIX_BIN_PATH, NIX_CA_DIR);
@@ -785,7 +1010,7 @@ fn mantle_v2_rejects_path_traversal_and_non_store_paths() {
 fn mantle_v2_rejects_invalid_pins_manifest_symlink_and_oversized_pins() {
     // Low kernel count (< 32) rejected even when signed cleanly.
     let low_kernels = MantleFixture::new("mantle-v2-low-kernels", NIX_BIN_PATH, NIX_CA_DIR);
-    let sample_hash = blake3::hash(&build_valid_npkg_v3(b"low")).to_hex().to_string();
+    let sample_hash = blake3::hash(&build_valid_npkg_v3(b"low", 2)).to_hex().to_string();
     let bad_pins = serde_json::json!({
         "schema": super::mantle::FLEET_TCB_PINS_SCHEMA,
         "total_dual_isa_kernels": 31,

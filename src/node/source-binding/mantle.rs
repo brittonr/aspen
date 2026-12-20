@@ -7,9 +7,10 @@
 //!   (explicit allowlist, `MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS`, or
 //!   `/etc/molten/trusted-source-gate-pubkeys.json`). Self-signed unpinned keys fail closed.
 //! - Every pinned `.npkg` bundle listed in `fleet-tcb-pins.json` is opened via `O_NOFOLLOW` inside
-//!   `fleet_tcb_ca_dir`, verified against its pinned BLAKE3 digest, and structurally checked for
-//!   `.npkg v3` header magic (`NPKG`), version `3`, `NPTB` proof-table header magic, and non-zero
-//!   non-truncated `NLD1` proof entries.
+//!   `fleet_tcb_ca_dir`, verified against its pinned BLAKE3 digest, and structurally validated
+//!   against the real 576-byte `.npkg v3` container layout (`NPKG\x03\x00\x00\x00`, version `3`,
+//!   `ext_hdr_blake3`, `header_blake3`, `NPTB\x01\x00\x00\x00` proof table + `proof_table_blake3`,
+//!   and every 256-byte entry's non-overlapping `NLD1` v1 proof blob + `proof_blake3`).
 //! - Honest non-claims: `nld1_cic_replayed: false`, `lms_signature_verified: false` (this gate
 //!   performs operator-pinned Ed25519 + BLAKE3 + structural `.npkg v3` admission, not Lean CIC
 //!   proof replay or LMS signature verification).
@@ -22,10 +23,20 @@ pub const FLEET_TCB_MIN_DUAL_ISA_KERNELS: u64 = 32;
 pub const TRUSTED_SOURCE_GATE_PUBKEYS_ENV: &str = "MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS";
 pub const DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE: &str = "/etc/molten/trusted-source-gate-pubkeys.json";
 pub const TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA: &str = "molten-trusted-source-gate-pubkeys-v1";
-pub const NPKG_MAGIC: &[u8; 4] = b"NPKG";
-pub const NPKG_VERSION_V3: u16 = 3;
-pub const NPTB_MAGIC: &[u8; 4] = b"NPTB";
+pub const DEV_CI_LMS_PUBKEY_BLAKE3_HEX: &str = "68b037bd70adb2f75b65676800f5b6b3623852fc8398415276368cce70f54ad8";
+
+pub const NPKG_V3_HEADER_SIZE: usize = 576;
+pub const NPKG_V3_MAGIC: &[u8; 8] = b"NPKG\x03\x00\x00\x00";
+pub const NPKG_VERSION_V3: u32 = 3;
+pub const NPKG_V3_VERIFICATION_DEPTH: u32 = 3;
+pub const NPTB_V1_MAGIC: &[u8; 8] = b"NPTB\x01\x00\x00\x00";
+pub const NPTB_HEADER_SIZE: usize = 16;
+pub const NPTB_ENTRY_SIZE: usize = 256;
+pub const NPTB_MAX_ENTRIES: u32 = 4096;
 pub const NLD1_MAGIC: &[u8; 4] = b"NLD1";
+pub const NLD1_VERSION_V1: u16 = 1;
+pub const NLD1_HEADER_SIZE: usize = 8;
+pub const NLD1_MIN_LEN: u64 = 96;
 
 const FLEET_TCB_PINS_MAX_BYTES: u64 = 1_048_576;
 const FLEET_TCB_NPKG_MAX_BYTES: u64 = 128 * 1024 * 1024;
@@ -35,8 +46,6 @@ const TRUSTED_PUBKEYS_MAX_BYTES: u64 = 65_536;
 const MAX_TRUSTED_PUBKEYS: usize = 64;
 const MAX_HOST_BYTES: usize = 255;
 const MAX_BUNDLE_FILENAME_BYTES: usize = 255;
-const NPKG_MIN_BYTES: usize = 18;
-const NLD1_MIN_PAYLOAD_BYTES: usize = 4;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -53,7 +62,9 @@ pub struct MantleTrust {
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FleetTcbBundlePin {
+    #[serde(alias = "file", alias = "path", alias = "bundle")]
     pub filename: String,
+    #[serde(alias = "npkg_blake3", alias = "artifact_blake3")]
     pub blake3: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lms_pubkey_blake3: Option<String>,
@@ -62,7 +73,8 @@ pub struct FleetTcbBundlePin {
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FleetTcbPinsManifest {
     pub schema: String,
-    pub total_dual_isa_kernels: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_dual_isa_kernels: Option<u64>,
     pub bundles: Vec<FleetTcbBundlePin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lms_pubkey_blake3: Option<String>,
@@ -95,6 +107,13 @@ impl MantleAdmissionNonClaims {
         nld1_cic_replayed: false,
         lms_signature_verified: false,
     };
+}
+
+struct NpkgV3ExtHeader {
+    proof_table_offset: u64,
+    proof_table_len: u64,
+    proof_entry_count: u32,
+    proof_table_blake3: [u8; 32],
 }
 
 struct VerifiedFleetTcbBundle {
@@ -261,21 +280,29 @@ pub fn parse_trusted_ed25519_public_keys_json(bytes: &[u8]) -> crate::failures::
     Ok(parsed.ed25519_public_keys)
 }
 
-/// Loads a pinned operator Ed25519 public-key allowlist from a regular file on disk.
+/// Loads a pinned operator Ed25519 public-key allowlist from an absolute, traversal-free,
+/// non-symlink regular file on disk (`O_NOFOLLOW`).
 pub fn load_trusted_ed25519_public_keys_from_file(path: &std::path::Path) -> crate::failures::Result<Vec<String>> {
-    let file = std::fs::File::open(path).map_err(|error| {
+    validate_clean_absolute_file_path(path, "trusted_source_gate_pubkeys_file")?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| super::invalid("trusted_source_gate_pubkeys_file has no parent directory"))?;
+    let leaf = path
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(|| super::invalid("trusted_source_gate_pubkeys_file has no UTF-8 file name"))?;
+    let dir = open_regular_directory(parent, "trusted_source_gate_pubkeys_file parent").map_err(|error| {
         super::invalid(format!(
-            "failed to open pinned operator trust roots at {} (or set {TRUSTED_SOURCE_GATE_PUBKEYS_ENV}): {error}",
+            "failed to open pinned operator trust roots directory for {} (or set {TRUSTED_SOURCE_GATE_PUBKEYS_ENV}): {error}",
             path.display()
         ))
     })?;
-    let metadata = file.metadata().map_err(crate::failures::Failure::from)?;
-    if !metadata.is_file() || metadata.len() > TRUSTED_PUBKEYS_MAX_BYTES {
-        return Err(super::invalid("trusted source-gate pubkeys path must be a bounded regular file"));
-    }
-    let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut std::io::Read::take(file, TRUSTED_PUBKEYS_MAX_BYTES + 1), &mut bytes)
-        .map_err(crate::failures::Failure::from)?;
+    let bytes = super::measure::read_regular_nofollow(&dir, leaf, TRUSTED_PUBKEYS_MAX_BYTES).map_err(|error| {
+        super::invalid(format!(
+            "failed to read pinned operator trust roots at {} (or set {TRUSTED_SOURCE_GATE_PUBKEYS_ENV}): {error}",
+            path.display()
+        ))
+    })?;
     parse_trusted_ed25519_public_keys_json(&bytes)
 }
 
@@ -301,46 +328,67 @@ pub(super) fn load_operator_trusted_ed25519_public_keys_from(
     load_trusted_ed25519_public_keys_from_file(default_file)
 }
 
-/// Validates `fleet-tcb-pins.json` bytes (schema, kernel count, non-empty unique `bundles`,
-/// traversal-free `.npkg` filenames, 64-lowercase-hex BLAKE3 digests, and non-dev
+/// Validates `fleet-tcb-pins.json` bytes (schema, optional kernel count floor, non-empty unique
+/// `bundles`, traversal-free `.npkg` filenames, 64-lowercase-hex BLAKE3 digests, and non-dev
 /// `lms_pubkey_blake3` if present) and returns their BLAKE3 hash.
 pub fn validate_fleet_tcb_pins_bytes(bytes: &[u8]) -> crate::failures::Result<blake3::Hash> {
     parse_and_validate_fleet_tcb_pins_bytes(bytes).map(|(hash, _)| hash)
 }
 
-/// Validates structural integrity of an `.npkg v3` bundle:
-/// - `NPKG` 4-byte header magic at offset 0
-/// - little-endian version `3` at offset 4
-/// - `NPTB` proof-table header magic following the header
-/// - at least one non-truncated, non-zero `NLD1` proof entry following `NPTB`
+/// Validates the real 576-byte `.npkg v3` binary container layout:
+/// - `bytes.len() >= 576`, `bytes[0..8] == b"NPKG\x03\x00\x00\x00"`, `version` at `8..12 == 3`
+/// - `total_file_len` at `240..248 == bytes.len()`
+/// - `ext_hdr_blake3` at `448..480 == blake3(&bytes[512..576])`
+/// - `header_blake3` at `480..512 == blake3(&bytes[0..480])`
+/// - Extended header `[512..576]`: aligned `proof_table_offset` (at least 576), in-bounds
+///   `proof_table_len` (at least 16), `proof_entry_count` in `1..=4096`, `proof_entry_size == 256`,
+///   `verification_depth == 3`, `ext_reserved == 0`, `proof_table_blake3 == blake3(nptb_slice)`
+/// - `NPTB\x01\x00\x00\x00` proof table header + every 256-byte entry's bounds-checked, aligned,
+///   non-overlapping `NLD1` v1 (`flags == 0`, `len >= 96`, non-zero payload) blob matching
+///   `proof_blake3`.
 ///
-/// Honest non-claim: this validates BLAKE3 + `.npkg v3` structural layout only; it does NOT replay
-/// Lean CIC proof terms or verify LMS signatures.
+/// Honest non-claim: this validates BLAKE3 + `.npkg v3` container/proof-table integrity only; it
+/// does NOT replay Lean CIC proof terms or verify LMS signatures.
 pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Verification> {
-    if bytes.len() < NPKG_MIN_BYTES {
-        return Err(super::invalid("npkg v3 bundle is truncated below minimum header and proof-table size"));
+    if bytes.len() < NPKG_V3_HEADER_SIZE {
+        return Err(super::invalid(format!(
+            "npkg v3 bundle is truncated: {} bytes is below required {NPKG_V3_HEADER_SIZE}-byte header",
+            bytes.len()
+        )));
     }
-    if bytes.get(0..4) != Some(NPKG_MAGIC.as_slice()) {
-        return Err(super::invalid("npkg v3 bundle missing NPKG header magic"));
+    let total_file_len_actual =
+        u64::try_from(bytes.len()).map_err(|_| super::invalid("npkg v3 bundle size overflow"))?;
+    if bytes.get(0..8) != Some(NPKG_V3_MAGIC.as_slice()) {
+        return Err(super::invalid("npkg v3 bundle missing NPKG\\x03\\x00\\x00\\x00 header magic"));
     }
-    let version_lo = *bytes.get(4).ok_or_else(|| super::invalid("npkg v3 bundle truncated at version"))?;
-    let version_hi = *bytes.get(5).ok_or_else(|| super::invalid("npkg v3 bundle truncated at version"))?;
-    let version = u16::from_le_bytes([version_lo, version_hi]);
+    let version = read_u32_le(bytes, 8, "npkg v3 version")?;
     if version != NPKG_VERSION_V3 {
         return Err(super::invalid(format!("unsupported npkg bundle version {version}: expected {NPKG_VERSION_V3}")));
     }
-    let tail = bytes.get(6..).ok_or_else(|| super::invalid("npkg v3 bundle truncated after version"))?;
-    let Some(nptb_rel) = find_magic(tail, NPTB_MAGIC) else {
-        return Err(super::invalid("npkg v3 bundle missing NPTB proof-table header magic"));
-    };
-    let after_nptb = tail
-        .get(nptb_rel + NPTB_MAGIC.len()..)
-        .ok_or_else(|| super::invalid("npkg v3 bundle truncated after NPTB header"))?;
-    let nld1_entry_count = count_valid_nld1_entries(after_nptb)?;
-    let size_bytes = u64::try_from(bytes.len()).map_err(|_| super::invalid("npkg v3 bundle size overflow"))?;
+    let declared_file_len = read_u64_le(bytes, 240, "npkg v3 total_file_len")?;
+    if declared_file_len != total_file_len_actual {
+        return Err(super::invalid(format!(
+            "npkg v3 total_file_len mismatch: header declares {declared_file_len}, actual {total_file_len_actual}"
+        )));
+    }
+    let ext_hdr_slice = bytes
+        .get(512..NPKG_V3_HEADER_SIZE)
+        .ok_or_else(|| super::invalid("npkg v3 bundle truncated at extended header"))?;
+    let expected_ext_hdr_blake3 = read_bytes32(bytes, 448, "npkg v3 ext_hdr_blake3")?;
+    if *blake3::hash(ext_hdr_slice).as_bytes() != expected_ext_hdr_blake3 {
+        return Err(super::invalid("npkg v3 ext_hdr_blake3 digest mismatch"));
+    }
+    let base_hdr_prefix = bytes.get(0..480).ok_or_else(|| super::invalid("npkg v3 bundle truncated at base header"))?;
+    let expected_header_blake3 = read_bytes32(bytes, 480, "npkg v3 header_blake3")?;
+    if *blake3::hash(base_hdr_prefix).as_bytes() != expected_header_blake3 {
+        return Err(super::invalid("npkg v3 header_blake3 digest mismatch"));
+    }
+
+    let ext = parse_npkg_v3_ext_header(bytes, total_file_len_actual)?;
+    let nld1_entry_count = validate_nptb_and_nld1_entries(bytes, total_file_len_actual, &ext)?;
     Ok(NpkgV3Verification {
         blake3: blake3::hash(bytes),
-        size_bytes,
+        size_bytes: total_file_len_actual,
         nld1_entry_count,
     })
 }
@@ -549,10 +597,11 @@ fn parse_and_validate_fleet_tcb_pins_bytes(
             "unsupported fleet-tcb-pins.json schema: expected {FLEET_TCB_PINS_SCHEMA}"
         )));
     }
-    if manifest.total_dual_isa_kernels < FLEET_TCB_MIN_DUAL_ISA_KERNELS {
+    if let Some(total_dual_isa_kernels) = manifest.total_dual_isa_kernels
+        && total_dual_isa_kernels < FLEET_TCB_MIN_DUAL_ISA_KERNELS
+    {
         return Err(super::invalid(format!(
-            "fleet-tcb-pins.json dual-ISA kernel count {} is below minimum {FLEET_TCB_MIN_DUAL_ISA_KERNELS}",
-            manifest.total_dual_isa_kernels
+            "fleet-tcb-pins.json dual-ISA kernel count {total_dual_isa_kernels} is below minimum {FLEET_TCB_MIN_DUAL_ISA_KERNELS}"
         )));
     }
     if let Some(lms_pubkey) = manifest.lms_pubkey_blake3.as_deref() {
@@ -590,6 +639,7 @@ fn verify_fleet_tcb_ca_dir(
 ) -> crate::failures::Result<VerifiedFleetTcbCaDir> {
     let (pins_hash, manifest) = parse_and_validate_fleet_tcb_pins_bytes(pins_bytes)?;
     let mut total_bytes: u64 = 0;
+    let mut derived_dual_isa_kernels: u64 = 0;
     let mut verified_bundles = Vec::with_capacity(manifest.bundles.len());
     for bundle in &manifest.bundles {
         let expected_bytes = decode_lower_hex::<32>(&bundle.blake3, "bundle blake3")?;
@@ -616,12 +666,23 @@ fn verify_fleet_tcb_ca_dir(
         let verification = validate_npkg_v3_bytes(&npkg_bytes).map_err(|error| {
             super::invalid(format!("mantle source trust npkg bundle {} invalid: {error}", bundle.filename))
         })?;
+        let bundle_dual_isa = u64::try_from(verification.nld1_entry_count / 2)
+            .map_err(|_| super::invalid("fleet-tcb-pins.json derived dual-ISA kernel count overflow"))?;
+        derived_dual_isa_kernels = derived_dual_isa_kernels
+            .checked_add(bundle_dual_isa)
+            .ok_or_else(|| super::invalid("fleet-tcb-pins.json derived dual-ISA kernel count overflow"))?;
         verified_bundles.push(VerifiedFleetTcbBundle {
             filename: bundle.filename.clone(),
             blake3_ref: crate::codec::content_ref_from_blake3_hash(verification.blake3),
             size_bytes: verification.size_bytes,
             nld1_entry_count: verification.nld1_entry_count,
         });
+    }
+    let effective_dual_isa_kernels = manifest.total_dual_isa_kernels.unwrap_or(derived_dual_isa_kernels);
+    if effective_dual_isa_kernels < FLEET_TCB_MIN_DUAL_ISA_KERNELS {
+        return Err(super::invalid(format!(
+            "fleet-tcb-pins.json dual-ISA kernel count {effective_dual_isa_kernels} is below minimum {FLEET_TCB_MIN_DUAL_ISA_KERNELS}"
+        )));
     }
     Ok(VerifiedFleetTcbCaDir {
         pins_hash,
@@ -630,38 +691,223 @@ fn verify_fleet_tcb_ca_dir(
     })
 }
 
-fn find_magic(haystack: &[u8], needle: &[u8; 4]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|window| window == needle)
+fn parse_npkg_v3_ext_header(bytes: &[u8], total_file_len: u64) -> crate::failures::Result<NpkgV3ExtHeader> {
+    let proof_table_offset = read_u64_le(bytes, 512, "npkg v3 proof_table_offset")?;
+    let header_size_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| super::invalid("header size overflow"))?;
+    if proof_table_offset < header_size_u64 || !proof_table_offset.is_multiple_of(8) {
+        return Err(super::invalid(format!(
+            "npkg v3 proof_table_offset {proof_table_offset} must be >= {NPKG_V3_HEADER_SIZE} and 8-byte aligned"
+        )));
+    }
+    let proof_table_len = read_u64_le(bytes, 520, "npkg v3 proof_table_len")?;
+    let nptb_header_u64 = u64::try_from(NPTB_HEADER_SIZE).map_err(|_| super::invalid("nptb header size overflow"))?;
+    if proof_table_len < nptb_header_u64 {
+        return Err(super::invalid(format!(
+            "npkg v3 proof_table_len {proof_table_len} is below minimum {NPTB_HEADER_SIZE}"
+        )));
+    }
+    let proof_table_end = proof_table_offset
+        .checked_add(proof_table_len)
+        .ok_or_else(|| super::invalid("npkg v3 proof_table range overflow"))?;
+    if proof_table_end > total_file_len {
+        return Err(super::invalid("npkg v3 proof_table extends past end of file"));
+    }
+    let proof_entry_count = read_u32_le(bytes, 528, "npkg v3 proof_entry_count")?;
+    if !(1..=NPTB_MAX_ENTRIES).contains(&proof_entry_count) {
+        return Err(super::invalid(format!(
+            "npkg v3 proof_entry_count {proof_entry_count} must be in 1..={NPTB_MAX_ENTRIES}"
+        )));
+    }
+    let proof_entry_size = read_u32_le(bytes, 532, "npkg v3 proof_entry_size")?;
+    let expected_entry_size = u32::try_from(NPTB_ENTRY_SIZE).map_err(|_| super::invalid("entry size overflow"))?;
+    if proof_entry_size != expected_entry_size {
+        return Err(super::invalid(format!(
+            "npkg v3 proof_entry_size {proof_entry_size} must equal {NPTB_ENTRY_SIZE}"
+        )));
+    }
+    let verification_depth = read_u32_le(bytes, 536, "npkg v3 verification_depth")?;
+    if verification_depth != NPKG_V3_VERIFICATION_DEPTH {
+        return Err(super::invalid(format!(
+            "npkg v3 verification_depth {verification_depth} must equal {NPKG_V3_VERIFICATION_DEPTH}"
+        )));
+    }
+    let ext_reserved = read_u32_le(bytes, 540, "npkg v3 ext_reserved")?;
+    if ext_reserved != 0 {
+        return Err(super::invalid(format!("npkg v3 ext_reserved must be 0, got {ext_reserved}")));
+    }
+    let proof_table_blake3 = read_bytes32(bytes, 544, "npkg v3 proof_table_blake3")?;
+    Ok(NpkgV3ExtHeader {
+        proof_table_offset,
+        proof_table_len,
+        proof_entry_count,
+        proof_table_blake3,
+    })
 }
 
-fn count_valid_nld1_entries(after_nptb: &[u8]) -> crate::failures::Result<usize> {
-    let mut nld1_entry_count: usize = 0;
-    let mut cursor: usize = 0;
-    while let Some(slice) = after_nptb.get(cursor..) {
-        let Some(rel) = find_magic(slice, NLD1_MAGIC) else {
-            break;
-        };
-        let payload_start = cursor
-            .checked_add(rel)
-            .and_then(|pos| pos.checked_add(NLD1_MAGIC.len()))
-            .ok_or_else(|| super::invalid("npkg v3 NLD1 offset overflow"))?;
-        let remaining = after_nptb
-            .get(payload_start..)
-            .ok_or_else(|| super::invalid("npkg v3 bundle has truncated NLD1 proof entry"))?;
-        if remaining.len() < NLD1_MIN_PAYLOAD_BYTES {
-            return Err(super::invalid("npkg v3 bundle has truncated NLD1 proof entry"));
-        }
-        if !remaining.iter().any(|&byte| byte != 0) {
-            return Err(super::invalid("npkg v3 bundle has all-zero NLD1 proof entry payload"));
-        }
-        nld1_entry_count =
-            nld1_entry_count.checked_add(1).ok_or_else(|| super::invalid("npkg v3 NLD1 entry count overflow"))?;
-        cursor = payload_start;
+fn validate_nptb_and_nld1_entries(
+    bytes: &[u8],
+    total_file_len: u64,
+    ext: &NpkgV3ExtHeader,
+) -> crate::failures::Result<usize> {
+    let table_start = usize::try_from(ext.proof_table_offset).map_err(|_| super::invalid("proof_table_offset cast"))?;
+    let table_end_u64 = ext
+        .proof_table_offset
+        .checked_add(ext.proof_table_len)
+        .ok_or_else(|| super::invalid("proof_table end overflow"))?;
+    let table_end = usize::try_from(table_end_u64).map_err(|_| super::invalid("proof_table_end cast"))?;
+    let nptb_slice = bytes
+        .get(table_start..table_end)
+        .ok_or_else(|| super::invalid("npkg v3 proof_table slice out of bounds"))?;
+    if *blake3::hash(nptb_slice).as_bytes() != ext.proof_table_blake3 {
+        return Err(super::invalid("npkg v3 proof_table_blake3 digest mismatch"));
     }
-    if nld1_entry_count == 0 {
-        return Err(super::invalid("npkg v3 bundle NPTB proof table contains zero NLD1 proof entries"));
+    if nptb_slice.get(0..8) != Some(NPTB_V1_MAGIC.as_slice()) {
+        return Err(super::invalid("npkg v3 NPTB proof table missing NPTB\\x01\\x00\\x00\\x00 magic"));
     }
-    Ok(nld1_entry_count)
+    let nptb_entry_count = read_u32_le(nptb_slice, 8, "npkg v3 nptb_entry_count")?;
+    if nptb_entry_count != ext.proof_entry_count {
+        return Err(super::invalid(format!(
+            "npkg v3 nptb_entry_count {nptb_entry_count} mismatches extended header proof_entry_count {}",
+            ext.proof_entry_count
+        )));
+    }
+    let nptb_reserved = read_u32_le(nptb_slice, 12, "npkg v3 nptb_reserved")?;
+    if nptb_reserved != 0 {
+        return Err(super::invalid(format!("npkg v3 nptb_reserved must be 0, got {nptb_reserved}")));
+    }
+    let required_table_len = u64::try_from(NPTB_HEADER_SIZE)
+        .ok()
+        .and_then(|hdr| {
+            u64::from(ext.proof_entry_count)
+                .checked_mul(u64::try_from(NPTB_ENTRY_SIZE).ok()?)
+                .and_then(|entries_len| hdr.checked_add(entries_len))
+        })
+        .ok_or_else(|| super::invalid("npkg v3 NPTB table length overflow"))?;
+    if required_table_len > ext.proof_table_len {
+        return Err(super::invalid(format!(
+            "npkg v3 NPTB proof_table_len {} is smaller than required {required_table_len}",
+            ext.proof_table_len
+        )));
+    }
+
+    let entry_count_usize =
+        usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
+    let header_size_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| super::invalid("header size overflow"))?;
+    let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
+    for idx in 0..entry_count_usize {
+        let entry_offset = NPTB_HEADER_SIZE
+            .checked_add(
+                idx.checked_mul(NPTB_ENTRY_SIZE)
+                    .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?,
+            )
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry offset overflow"))?;
+        let entry_end = entry_offset
+            .checked_add(NPTB_ENTRY_SIZE)
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry end overflow"))?;
+        let entry = nptb_slice
+            .get(entry_offset..entry_end)
+            .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
+        let range = validate_single_nld1_entry(
+            bytes,
+            entry,
+            header_size_u64,
+            total_file_len,
+            (ext.proof_table_offset, table_end_u64),
+        )?;
+        nld1_ranges.push(range);
+    }
+    nld1_ranges.sort_unstable_by_key(|&(start, _)| start);
+    for pair in nld1_ranges.windows(2) {
+        if let [prev, curr] = pair
+            && prev.1 > curr.0
+        {
+            return Err(super::invalid("npkg v3 contains overlapping NLD1 proof blobs"));
+        }
+    }
+    Ok(entry_count_usize)
+}
+
+fn validate_single_nld1_entry(
+    bytes: &[u8],
+    entry: &[u8],
+    header_size_u64: u64,
+    total_file_len: u64,
+    table_range: (u64, u64),
+) -> crate::failures::Result<(u64, u64)> {
+    let nld1_offset = read_u64_le(entry, 160, "npkg v3 nld1_offset")?;
+    let nld1_len = read_u64_le(entry, 168, "npkg v3 nld1_len")?;
+    let expected_proof_blake3 = read_bytes32(entry, 176, "npkg v3 proof_blake3")?;
+
+    if nld1_offset < header_size_u64 || !nld1_offset.is_multiple_of(8) {
+        return Err(super::invalid(format!(
+            "npkg v3 nld1_offset {nld1_offset} must be >= {NPKG_V3_HEADER_SIZE} and 8-byte aligned"
+        )));
+    }
+    if nld1_len < NLD1_MIN_LEN {
+        return Err(super::invalid(format!("npkg v3 nld1_len {nld1_len} is below minimum {NLD1_MIN_LEN}")));
+    }
+    let nld1_end = nld1_offset.checked_add(nld1_len).ok_or_else(|| super::invalid("npkg v3 nld1 range overflow"))?;
+    if nld1_end > total_file_len {
+        return Err(super::invalid("npkg v3 NLD1 proof blob extends past end of file"));
+    }
+    if nld1_offset < table_range.1 && table_range.0 < nld1_end {
+        return Err(super::invalid("npkg v3 NLD1 proof blob overlaps NPTB proof table"));
+    }
+    let start_usize = usize::try_from(nld1_offset).map_err(|_| super::invalid("nld1_offset cast"))?;
+    let end_usize = usize::try_from(nld1_end).map_err(|_| super::invalid("nld1_end cast"))?;
+    let nld1_slice = bytes
+        .get(start_usize..end_usize)
+        .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob out of bounds"))?;
+    if nld1_slice.get(0..4) != Some(NLD1_MAGIC.as_slice()) {
+        return Err(super::invalid("npkg v3 NLD1 proof blob missing NLD1 magic"));
+    }
+    let nld1_version = read_u16_le(nld1_slice, 4, "npkg v3 NLD1 version")?;
+    if nld1_version != NLD1_VERSION_V1 {
+        return Err(super::invalid(format!(
+            "unsupported npkg v3 NLD1 version {nld1_version}: expected {NLD1_VERSION_V1}"
+        )));
+    }
+    let nld1_flags = read_u16_le(nld1_slice, 6, "npkg v3 NLD1 flags")?;
+    if nld1_flags != 0 {
+        return Err(super::invalid(format!("npkg v3 NLD1 flags must be 0, got {nld1_flags}")));
+    }
+    let payload = nld1_slice
+        .get(NLD1_HEADER_SIZE..)
+        .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob truncated after header"))?;
+    if !payload.iter().any(|&byte| byte != 0) {
+        return Err(super::invalid("npkg v3 NLD1 proof entry payload is all-zero"));
+    }
+    if *blake3::hash(nld1_slice).as_bytes() != expected_proof_blake3 {
+        return Err(super::invalid("npkg v3 NLD1 proof_blake3 digest mismatch"));
+    }
+    Ok((nld1_offset, nld1_end))
+}
+
+fn read_u16_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u16> {
+    let end = offset.checked_add(2).ok_or_else(|| super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset..end).ok_or_else(|| super::invalid(format!("{field} truncated")))?;
+    let arr: [u8; 2] = slice.try_into().map_err(|_| super::invalid(format!("{field} length mismatch")))?;
+    Ok(u16::from_le_bytes(arr))
+}
+
+fn read_u32_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u32> {
+    let end = offset.checked_add(4).ok_or_else(|| super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset..end).ok_or_else(|| super::invalid(format!("{field} truncated")))?;
+    let arr: [u8; 4] = slice.try_into().map_err(|_| super::invalid(format!("{field} length mismatch")))?;
+    Ok(u32::from_le_bytes(arr))
+}
+
+fn read_u64_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u64> {
+    let end = offset.checked_add(8).ok_or_else(|| super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset..end).ok_or_else(|| super::invalid(format!("{field} truncated")))?;
+    let arr: [u8; 8] = slice.try_into().map_err(|_| super::invalid(format!("{field} length mismatch")))?;
+    Ok(u64::from_le_bytes(arr))
+}
+
+fn read_bytes32(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<[u8; 32]> {
+    let end = offset.checked_add(32).ok_or_else(|| super::invalid(format!("{field} offset overflow")))?;
+    let slice = bytes.get(offset..end).ok_or_else(|| super::invalid(format!("{field} truncated")))?;
+    slice.try_into().map_err(|_| super::invalid(format!("{field} length mismatch")))
 }
 
 fn validate_bundle_filename(filename: &str) -> crate::failures::Result<()> {
@@ -687,6 +933,9 @@ fn validate_non_dev_lms_pubkey_blake3(value: &str, field: &str) -> crate::failur
     if value.to_ascii_lowercase().contains("dev") {
         return Err(super::invalid(format!("mantle source trust {field} rejects dev LMS public key")));
     }
+    if value.eq_ignore_ascii_case(DEV_CI_LMS_PUBKEY_BLAKE3_HEX) {
+        return Err(super::invalid(format!("mantle source trust {field} rejects known CI dev LMS public key digest")));
+    }
     let decoded = decode_lower_hex::<32>(value, field)?;
     let empty_hash = *blake3::hash(b"").as_bytes();
     let dev_hash = *blake3::hash(b"dev").as_bytes();
@@ -709,6 +958,24 @@ fn validate_host(host: &str) -> crate::failures::Result<()> {
         return Err(super::invalid("mantle source trust host must be a non-empty bounded string without NUL bytes"));
     }
     Ok(())
+}
+
+fn validate_clean_absolute_file_path(path: &std::path::Path, field: &str) -> crate::failures::Result<()> {
+    let raw = path
+        .to_str()
+        .ok_or_else(|| super::invalid(format!("mantle source trust {field} must be valid UTF-8")))?;
+    if !path.is_absolute() {
+        return Err(super::invalid(format!("mantle source trust {field} must be an absolute path")));
+    }
+    for component in path.components() {
+        match component {
+            std::path::Component::ParentDir | std::path::Component::CurDir => {
+                return Err(super::invalid(format!("mantle source trust {field} must not contain path traversal")));
+            }
+            std::path::Component::RootDir | std::path::Component::Normal(_) | std::path::Component::Prefix(_) => {}
+        }
+    }
+    validate_absolute_clean_path(raw, field)
 }
 
 fn validate_absolute_clean_path(raw: &str, field: &str) -> crate::failures::Result<()> {
