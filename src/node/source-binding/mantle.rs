@@ -28,15 +28,19 @@ pub const DEV_CI_LMS_PUBKEY_BLAKE3_HEX: &str = "68b037bd70adb2f75b65676800f5b6b3
 pub const NPKG_V3_HEADER_SIZE: usize = 576;
 pub const NPKG_V3_MAGIC: &[u8; 8] = b"NPKG\x03\x00\x00\x00";
 pub const NPKG_VERSION_V3: u32 = 3;
+pub const NPKG_FLAG_HAS_PROOF_TABLE: u32 = 1 << 6;
 pub const NPKG_V3_VERIFICATION_DEPTH: u32 = 3;
+pub const NPKG_V3_EXT_HDR_DOMAIN: &[u8] = b"noble-npkg-v3-ext-hdr/v1\0";
 pub const NPTB_V1_MAGIC: &[u8; 8] = b"NPTB\x01\x00\x00\x00";
 pub const NPTB_HEADER_SIZE: usize = 16;
 pub const NPTB_ENTRY_SIZE: usize = 256;
 pub const NPTB_MAX_ENTRIES: u32 = 4096;
 pub const NLD1_MAGIC: &[u8; 4] = b"NLD1";
 pub const NLD1_VERSION_V1: u16 = 1;
-pub const NLD1_HEADER_SIZE: usize = 8;
+pub const NLD1_HEADER_PREFIX_BYTES: usize = 64;
+pub const NLD1_HEADER_SIZE: usize = 96;
 pub const NLD1_MIN_LEN: u64 = 96;
+pub const NLD1_DIGEST_DOMAIN: &[u8] = b"noble-lean-delta-export/v1\0";
 
 const FLEET_TCB_PINS_MAX_BYTES: u64 = 1_048_576;
 const FLEET_TCB_NPKG_MAX_BYTES: u64 = 128 * 1024 * 1024;
@@ -335,17 +339,20 @@ pub fn validate_fleet_tcb_pins_bytes(bytes: &[u8]) -> crate::failures::Result<bl
     parse_and_validate_fleet_tcb_pins_bytes(bytes).map(|(hash, _)| hash)
 }
 
-/// Validates the real 576-byte `.npkg v3` binary container layout:
-/// - `bytes.len() >= 576`, `bytes[0..8] == b"NPKG\x03\x00\x00\x00"`, `version` at `8..12 == 3`
-/// - `total_file_len` at `240..248 == bytes.len()`
-/// - `ext_hdr_blake3` at `448..480 == blake3(&bytes[512..576])`
+/// Validates the real 576-byte `.npkg v3` binary container layout matching `noble-pack/src/v3.rs`:
+/// - `bytes.len() >= 576`, `bytes[0..8] == b"NPKG\x03\x00\x00\x00"`, `version` at `8..12 == 3`,
+///   `flags` at `12..16` has `NPKG_FLAG_HAS_PROOF_TABLE` (`1 << 6`) set
+/// - `total_file_len` at `240..248 == bytes.len()`, reserved `bytes[248..256] == 0`
+/// - `ext_hdr_blake3` at `448..480 == blake3(b"noble-npkg-v3-ext-hdr/v1\0" || &bytes[512..576])`
 /// - `header_blake3` at `480..512 == blake3(&bytes[0..480])`
 /// - Extended header `[512..576]`: aligned `proof_table_offset` (at least 576), in-bounds
 ///   `proof_table_len` (at least 16), `proof_entry_count` in `1..=4096`, `proof_entry_size == 256`,
 ///   `verification_depth == 3`, `ext_reserved == 0`, `proof_table_blake3 == blake3(nptb_slice)`
-/// - `NPTB\x01\x00\x00\x00` proof table header + every 256-byte entry's bounds-checked, aligned,
-///   non-overlapping `NLD1` v1 (`flags == 0`, `len >= 96`, non-zero payload) blob matching
-///   `proof_blake3`.
+/// - `NPTB\x01\x00\x00\x00` proof table + every 256-byte entry (`nld1_b3` at `[128..160]`,
+///   `proof_table`-relative aligned `nld1_off` at `[160..168]`, `nld1_len` at `[168..176]`,
+///   `verification_depth == 3` at `[184..188]`, `entry_reserved == 0` at `[188..192]`) referencing
+///   non-overlapping `NLD1` v1 (`flags == 0`, `delta_decl_count >= 1`, internal
+///   `noble-lean-delta-export/v1\0` digest verified) blobs inside `proof_table_slice`.
 ///
 /// Honest non-claim: this validates BLAKE3 + `.npkg v3` container/proof-table integrity only; it
 /// does NOT replay Lean CIC proof terms or verify LMS signatures.
@@ -365,17 +372,28 @@ pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Ver
     if version != NPKG_VERSION_V3 {
         return Err(super::invalid(format!("unsupported npkg bundle version {version}: expected {NPKG_VERSION_V3}")));
     }
+    let flags = read_u32_le(bytes, 12, "npkg v3 flags")?;
+    if (flags & NPKG_FLAG_HAS_PROOF_TABLE) == 0 {
+        return Err(super::invalid("npkg v3 flags missing NPKG_FLAG_HAS_PROOF_TABLE (1 << 6)"));
+    }
     let declared_file_len = read_u64_le(bytes, 240, "npkg v3 total_file_len")?;
     if declared_file_len != total_file_len_actual {
         return Err(super::invalid(format!(
             "npkg v3 total_file_len mismatch: header declares {declared_file_len}, actual {total_file_len_actual}"
         )));
     }
+    let header_reserved = read_u64_le(bytes, 248, "npkg v3 reserved")?;
+    if header_reserved != 0 {
+        return Err(super::invalid(format!("npkg v3 reserved field [248..256] must be 0, got {header_reserved}")));
+    }
     let ext_hdr_slice = bytes
         .get(512..NPKG_V3_HEADER_SIZE)
         .ok_or_else(|| super::invalid("npkg v3 bundle truncated at extended header"))?;
     let expected_ext_hdr_blake3 = read_bytes32(bytes, 448, "npkg v3 ext_hdr_blake3")?;
-    if *blake3::hash(ext_hdr_slice).as_bytes() != expected_ext_hdr_blake3 {
+    let mut ext_hasher = blake3::Hasher::new();
+    ext_hasher.update(NPKG_V3_EXT_HDR_DOMAIN);
+    ext_hasher.update(ext_hdr_slice);
+    if *ext_hasher.finalize().as_bytes() != expected_ext_hdr_blake3 {
         return Err(super::invalid("npkg v3 ext_hdr_blake3 digest mismatch"));
     }
     let base_hdr_prefix = bytes.get(0..480).ok_or_else(|| super::invalid("npkg v3 bundle truncated at base header"))?;
@@ -385,7 +403,7 @@ pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Ver
     }
 
     let ext = parse_npkg_v3_ext_header(bytes, total_file_len_actual)?;
-    let nld1_entry_count = validate_nptb_and_nld1_entries(bytes, total_file_len_actual, &ext)?;
+    let nld1_entry_count = validate_nptb_and_nld1_entries(bytes, &ext)?;
     Ok(NpkgV3Verification {
         blake3: blake3::hash(bytes),
         size_bytes: total_file_len_actual,
@@ -744,11 +762,7 @@ fn parse_npkg_v3_ext_header(bytes: &[u8], total_file_len: u64) -> crate::failure
     })
 }
 
-fn validate_nptb_and_nld1_entries(
-    bytes: &[u8],
-    total_file_len: u64,
-    ext: &NpkgV3ExtHeader,
-) -> crate::failures::Result<usize> {
+fn validate_nptb_and_nld1_entries(bytes: &[u8], ext: &NpkgV3ExtHeader) -> crate::failures::Result<usize> {
     let table_start = usize::try_from(ext.proof_table_offset).map_err(|_| super::invalid("proof_table_offset cast"))?;
     let table_end_u64 = ext
         .proof_table_offset
@@ -775,7 +789,7 @@ fn validate_nptb_and_nld1_entries(
     if nptb_reserved != 0 {
         return Err(super::invalid(format!("npkg v3 nptb_reserved must be 0, got {nptb_reserved}")));
     }
-    let required_table_len = u64::try_from(NPTB_HEADER_SIZE)
+    let dir_end = u64::try_from(NPTB_HEADER_SIZE)
         .ok()
         .and_then(|hdr| {
             u64::from(ext.proof_entry_count)
@@ -783,16 +797,15 @@ fn validate_nptb_and_nld1_entries(
                 .and_then(|entries_len| hdr.checked_add(entries_len))
         })
         .ok_or_else(|| super::invalid("npkg v3 NPTB table length overflow"))?;
-    if required_table_len > ext.proof_table_len {
+    if dir_end > ext.proof_table_len {
         return Err(super::invalid(format!(
-            "npkg v3 NPTB proof_table_len {} is smaller than required {required_table_len}",
+            "npkg v3 NPTB proof_table_len {} is smaller than required directory {dir_end}",
             ext.proof_table_len
         )));
     }
 
     let entry_count_usize =
         usize::try_from(ext.proof_entry_count).map_err(|_| super::invalid("proof_entry_count cast overflow"))?;
-    let header_size_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| super::invalid("header size overflow"))?;
     let mut nld1_ranges = Vec::with_capacity(entry_count_usize);
     for idx in 0..entry_count_usize {
         let entry_offset = NPTB_HEADER_SIZE
@@ -807,13 +820,7 @@ fn validate_nptb_and_nld1_entries(
         let entry = nptb_slice
             .get(entry_offset..entry_end)
             .ok_or_else(|| super::invalid("npkg v3 NPTB entry out of bounds"))?;
-        let range = validate_single_nld1_entry(
-            bytes,
-            entry,
-            header_size_u64,
-            total_file_len,
-            (ext.proof_table_offset, table_end_u64),
-        )?;
+        let range = validate_single_nld1_entry(nptb_slice, entry, dir_end, ext.proof_table_len)?;
         nld1_ranges.push(range);
     }
     nld1_ranges.sort_unstable_by_key(|&(start, _)| start);
@@ -828,36 +835,47 @@ fn validate_nptb_and_nld1_entries(
 }
 
 fn validate_single_nld1_entry(
-    bytes: &[u8],
+    proof_table_slice: &[u8],
     entry: &[u8],
-    header_size_u64: u64,
-    total_file_len: u64,
-    table_range: (u64, u64),
+    dir_end: u64,
+    proof_table_len: u64,
 ) -> crate::failures::Result<(u64, u64)> {
-    let nld1_offset = read_u64_le(entry, 160, "npkg v3 nld1_offset")?;
+    let expected_proof_blake3 = read_bytes32(entry, 128, "npkg v3 nld1_b3")?;
+    let nld1_off = read_u64_le(entry, 160, "npkg v3 nld1_off")?;
     let nld1_len = read_u64_le(entry, 168, "npkg v3 nld1_len")?;
-    let expected_proof_blake3 = read_bytes32(entry, 176, "npkg v3 proof_blake3")?;
-
-    if nld1_offset < header_size_u64 || !nld1_offset.is_multiple_of(8) {
+    let entry_depth = read_u32_le(entry, 184, "npkg v3 entry verification_depth")?;
+    if entry_depth != NPKG_V3_VERIFICATION_DEPTH {
         return Err(super::invalid(format!(
-            "npkg v3 nld1_offset {nld1_offset} must be >= {NPKG_V3_HEADER_SIZE} and 8-byte aligned"
+            "npkg v3 entry verification_depth {entry_depth} must equal {NPKG_V3_VERIFICATION_DEPTH}"
+        )));
+    }
+    let entry_reserved = read_u32_le(entry, 188, "npkg v3 entry_reserved")?;
+    if entry_reserved != 0 {
+        return Err(super::invalid(format!("npkg v3 entry_reserved must be 0, got {entry_reserved}")));
+    }
+
+    if nld1_off < dir_end || !nld1_off.is_multiple_of(8) {
+        return Err(super::invalid(format!(
+            "npkg v3 proof-table-relative nld1_off {nld1_off} must be >= {dir_end} and 8-byte aligned"
         )));
     }
     if nld1_len < NLD1_MIN_LEN {
         return Err(super::invalid(format!("npkg v3 nld1_len {nld1_len} is below minimum {NLD1_MIN_LEN}")));
     }
-    let nld1_end = nld1_offset.checked_add(nld1_len).ok_or_else(|| super::invalid("npkg v3 nld1 range overflow"))?;
-    if nld1_end > total_file_len {
-        return Err(super::invalid("npkg v3 NLD1 proof blob extends past end of file"));
+    let nld1_end = nld1_off.checked_add(nld1_len).ok_or_else(|| super::invalid("npkg v3 nld1 range overflow"))?;
+    if nld1_end > proof_table_len {
+        return Err(super::invalid("npkg v3 NLD1 proof blob extends past end of proof_table"));
     }
-    if nld1_offset < table_range.1 && table_range.0 < nld1_end {
-        return Err(super::invalid("npkg v3 NLD1 proof blob overlaps NPTB proof table"));
-    }
-    let start_usize = usize::try_from(nld1_offset).map_err(|_| super::invalid("nld1_offset cast"))?;
+    let start_usize = usize::try_from(nld1_off).map_err(|_| super::invalid("nld1_off cast"))?;
     let end_usize = usize::try_from(nld1_end).map_err(|_| super::invalid("nld1_end cast"))?;
-    let nld1_slice = bytes
+    let nld1_slice = proof_table_slice
         .get(start_usize..end_usize)
         .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob out of bounds"))?;
+    validate_nld1_blob(nld1_slice, &expected_proof_blake3)?;
+    Ok((nld1_off, nld1_end))
+}
+
+fn validate_nld1_blob(nld1_slice: &[u8], expected_proof_blake3: &[u8; 32]) -> crate::failures::Result<()> {
     if nld1_slice.get(0..4) != Some(NLD1_MAGIC.as_slice()) {
         return Err(super::invalid("npkg v3 NLD1 proof blob missing NLD1 magic"));
     }
@@ -871,16 +889,31 @@ fn validate_single_nld1_entry(
     if nld1_flags != 0 {
         return Err(super::invalid(format!("npkg v3 NLD1 flags must be 0, got {nld1_flags}")));
     }
-    let payload = nld1_slice
+    let delta_decl_count = read_u32_le(nld1_slice, 44, "npkg v3 NLD1 delta_decl_count")?;
+    if delta_decl_count == 0 {
+        return Err(super::invalid("npkg v3 NLD1 proof entry declares zero delta declarations"));
+    }
+    let header_prefix = nld1_slice
+        .get(0..NLD1_HEADER_PREFIX_BYTES)
+        .ok_or_else(|| super::invalid("npkg v3 NLD1 header prefix truncated"))?;
+    let claimed_internal_digest = read_bytes32(nld1_slice, NLD1_HEADER_PREFIX_BYTES, "npkg v3 NLD1 header digest")?;
+    let payload_after_header = nld1_slice
         .get(NLD1_HEADER_SIZE..)
-        .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob truncated after header"))?;
-    if !payload.iter().any(|&byte| byte != 0) {
+        .ok_or_else(|| super::invalid("npkg v3 NLD1 proof blob truncated after 96-byte header"))?;
+    if !payload_after_header.is_empty() && !payload_after_header.iter().any(|&byte| byte != 0) {
         return Err(super::invalid("npkg v3 NLD1 proof entry payload is all-zero"));
     }
-    if *blake3::hash(nld1_slice).as_bytes() != expected_proof_blake3 {
+    let mut internal_hasher = blake3::Hasher::new();
+    internal_hasher.update(NLD1_DIGEST_DOMAIN);
+    internal_hasher.update(header_prefix);
+    internal_hasher.update(payload_after_header);
+    if *internal_hasher.finalize().as_bytes() != claimed_internal_digest {
+        return Err(super::invalid("npkg v3 NLD1 internal payload BLAKE3 header digest mismatch"));
+    }
+    if *blake3::hash(nld1_slice).as_bytes() != *expected_proof_blake3 {
         return Err(super::invalid("npkg v3 NLD1 proof_blake3 digest mismatch"));
     }
-    Ok((nld1_offset, nld1_end))
+    Ok(())
 }
 
 fn read_u16_le(bytes: &[u8], offset: usize, field: &str) -> crate::failures::Result<u16> {
@@ -1013,11 +1046,50 @@ fn decode_lower_hex<const N: usize>(value: &str, field: &str) -> crate::failures
 }
 
 fn open_regular_directory(path: &std::path::Path, field: &str) -> crate::failures::Result<cap_std::fs::Dir> {
-    let metadata = std::fs::symlink_metadata(path).map_err(crate::failures::Failure::from)?;
-    if !metadata.is_dir() {
-        return Err(super::invalid(format!("mantle source trust {field} must be a regular directory")));
+    if !path.is_absolute() {
+        return Err(super::invalid(format!("mantle source trust {field} must be an absolute path")));
     }
-    cap_std::fs::Dir::open_ambient_dir(path, cap_std::ambient_authority()).map_err(crate::failures::Failure::from)
+    let raw = path
+        .to_str()
+        .ok_or_else(|| super::invalid(format!("mantle source trust {field} must be valid UTF-8")))?;
+    if raw.contains('\0') {
+        return Err(super::invalid(format!("mantle source trust {field} must not contain NUL bytes")));
+    }
+    let open_flags = rustix::fs::OFlags::RDONLY
+        | rustix::fs::OFlags::DIRECTORY
+        | rustix::fs::OFlags::NOFOLLOW
+        | rustix::fs::OFlags::CLOEXEC;
+    let mut current_fd = rustix::fs::openat(
+        rustix::fs::CWD,
+        "/",
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::empty(),
+    )
+    .map_err(|error| super::invalid(format!("mantle source trust {field} failed to open root directory: {error}")))?;
+    for component in path.components() {
+        match component {
+            std::path::Component::RootDir => {}
+            std::path::Component::Normal(segment) => {
+                let seg_str = segment
+                    .to_str()
+                    .ok_or_else(|| super::invalid(format!("mantle source trust {field} contains non-UTF-8 segment")))?;
+                if seg_str.is_empty() || seg_str.contains('\0') {
+                    return Err(super::invalid(format!("mantle source trust {field} contains invalid segment")));
+                }
+                current_fd = rustix::fs::openat(&current_fd, seg_str, open_flags, rustix::fs::Mode::empty()).map_err(
+                    |error| {
+                        super::invalid(format!(
+                            "mantle source trust {field} segment '{seg_str}' must be a regular non-symlink directory: {error}"
+                        ))
+                    },
+                )?;
+            }
+            std::path::Component::ParentDir | std::path::Component::CurDir | std::path::Component::Prefix(_) => {
+                return Err(super::invalid(format!("mantle source trust {field} must not contain path traversal")));
+            }
+        }
+    }
+    Ok(cap_std::fs::Dir::from_std_file(std::fs::File::from(current_fd)))
 }
 
 fn measure_regular_binary_path(path: &std::path::Path) -> crate::failures::Result<blake3::Hash> {

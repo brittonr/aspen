@@ -126,42 +126,53 @@ mod tests {
 
     fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
         let entry_count: u32 = 2;
+        let dir_end =
+            molten::daemon_core::NPTB_HEADER_SIZE + (entry_count as usize) * molten::daemon_core::NPTB_ENTRY_SIZE;
+        let mut proof_table = vec![0u8; dir_end];
+        proof_table[0..8].copy_from_slice(molten::daemon_core::NPTB_V1_MAGIC);
+        proof_table[8..12].copy_from_slice(&entry_count.to_le_bytes());
+
+        for idx in 0..entry_count {
+            while !proof_table.len().is_multiple_of(8) {
+                proof_table.push(0);
+            }
+            let nld1_off = proof_table.len() as u64;
+            let mut nld1 = vec![0u8; molten::daemon_core::NLD1_HEADER_SIZE + 8];
+            nld1[0..4].copy_from_slice(molten::daemon_core::NLD1_MAGIC);
+            nld1[4..6].copy_from_slice(&molten::daemon_core::NLD1_VERSION_V1.to_le_bytes());
+            nld1[6..8].copy_from_slice(&0u16.to_le_bytes());
+            nld1[8..40].copy_from_slice(&[0xab; 32]);
+            nld1[40..44].copy_from_slice(&1u32.to_le_bytes());
+            nld1[44..48].copy_from_slice(&1u32.to_le_bytes());
+            nld1[96..100].copy_from_slice(&idx.to_le_bytes());
+            nld1[100..104].copy_from_slice(&[0x01, 0x02, 0x03, 0x04]);
+            let mut internal_h = blake3::Hasher::new();
+            internal_h.update(molten::daemon_core::NLD1_DIGEST_DOMAIN);
+            internal_h.update(&nld1[0..molten::daemon_core::NLD1_HEADER_PREFIX_BYTES]);
+            internal_h.update(&nld1[molten::daemon_core::NLD1_HEADER_SIZE..]);
+            nld1[molten::daemon_core::NLD1_HEADER_PREFIX_BYTES..molten::daemon_core::NLD1_HEADER_SIZE]
+                .copy_from_slice(internal_h.finalize().as_bytes());
+            let nld1_b3 = blake3::hash(&nld1);
+            proof_table.extend_from_slice(&nld1);
+
+            let rec_off = molten::daemon_core::NPTB_HEADER_SIZE + (idx as usize) * molten::daemon_core::NPTB_ENTRY_SIZE;
+            let rec = &mut proof_table[rec_off..rec_off + molten::daemon_core::NPTB_ENTRY_SIZE];
+            rec[128..160].copy_from_slice(nld1_b3.as_bytes());
+            rec[160..168].copy_from_slice(&nld1_off.to_le_bytes());
+            rec[168..176].copy_from_slice(&(nld1.len() as u64).to_le_bytes());
+            rec[184..188].copy_from_slice(&molten::daemon_core::NPKG_V3_VERIFICATION_DEPTH.to_le_bytes());
+            rec[188..192].copy_from_slice(&0u32.to_le_bytes());
+        }
+
         let mut bytes = vec![0u8; molten::daemon_core::NPKG_V3_HEADER_SIZE];
         bytes.extend_from_slice(tag);
         while !bytes.len().is_multiple_of(8) {
             bytes.push(0);
         }
-
-        let mut entries = Vec::with_capacity(entry_count as usize);
-        for idx in 0..entry_count {
-            let nld1_offset = bytes.len() as u64;
-            let mut nld1 = vec![0xA5u8; molten::daemon_core::NLD1_MIN_LEN as usize];
-            nld1[0..4].copy_from_slice(molten::daemon_core::NLD1_MAGIC);
-            nld1[4..6].copy_from_slice(&molten::daemon_core::NLD1_VERSION_V1.to_le_bytes());
-            nld1[6..8].copy_from_slice(&0u16.to_le_bytes());
-            nld1[8..12].copy_from_slice(&idx.to_le_bytes());
-            let proof_blake3 = blake3::hash(&nld1);
-            bytes.extend_from_slice(&nld1);
-            entries.push((nld1_offset, nld1.len() as u64, proof_blake3));
-        }
-
         let proof_table_offset = bytes.len() as u64;
-        let mut nptb = Vec::with_capacity(
-            molten::daemon_core::NPTB_HEADER_SIZE + (entry_count as usize) * molten::daemon_core::NPTB_ENTRY_SIZE,
-        );
-        nptb.extend_from_slice(molten::daemon_core::NPTB_V1_MAGIC);
-        nptb.extend_from_slice(&entry_count.to_le_bytes());
-        nptb.extend_from_slice(&0u32.to_le_bytes());
-        for (offset, len, hash) in entries {
-            let mut entry = [0u8; molten::daemon_core::NPTB_ENTRY_SIZE];
-            entry[160..168].copy_from_slice(&offset.to_le_bytes());
-            entry[168..176].copy_from_slice(&len.to_le_bytes());
-            entry[176..208].copy_from_slice(hash.as_bytes());
-            nptb.extend_from_slice(&entry);
-        }
-        let proof_table_len = nptb.len() as u64;
-        let proof_table_blake3 = blake3::hash(&nptb);
-        bytes.extend_from_slice(&nptb);
+        let proof_table_len = proof_table.len() as u64;
+        let proof_table_blake3 = blake3::hash(&proof_table);
+        bytes.extend_from_slice(&proof_table);
 
         bytes[512..520].copy_from_slice(&proof_table_offset.to_le_bytes());
         bytes[520..528].copy_from_slice(&proof_table_len.to_le_bytes());
@@ -171,11 +182,17 @@ mod tests {
         bytes[540..544].copy_from_slice(&0u32.to_le_bytes());
         bytes[544..576].copy_from_slice(proof_table_blake3.as_bytes());
 
-        let ext_hdr_blake3 = blake3::hash(&bytes[512..576]);
+        let mut ext_hasher = blake3::Hasher::new();
+        ext_hasher.update(molten::daemon_core::NPKG_V3_EXT_HDR_DOMAIN);
+        ext_hasher.update(&bytes[512..576]);
+        let ext_hdr_blake3 = ext_hasher.finalize();
+
         let total_file_len = bytes.len() as u64;
         bytes[0..8].copy_from_slice(molten::daemon_core::NPKG_V3_MAGIC);
         bytes[8..12].copy_from_slice(&molten::daemon_core::NPKG_VERSION_V3.to_le_bytes());
+        bytes[12..16].copy_from_slice(&molten::daemon_core::NPKG_FLAG_HAS_PROOF_TABLE.to_le_bytes());
         bytes[240..248].copy_from_slice(&total_file_len.to_le_bytes());
+        bytes[248..256].copy_from_slice(&0u64.to_le_bytes());
         bytes[448..480].copy_from_slice(ext_hdr_blake3.as_bytes());
         let header_blake3 = blake3::hash(&bytes[0..480]);
         bytes[480..512].copy_from_slice(header_blake3.as_bytes());
