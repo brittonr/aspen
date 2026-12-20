@@ -679,6 +679,12 @@ impl HardwareBreakGlass {
                 self.candidate_generation_blake3
             )));
         }
+        if now_unix_secs < self.issued_at_unix_secs {
+            return Err(RisingTideError::InvalidBreakGlass(alloc::format!(
+                "break-glass token is not yet valid: issued_at={} > now={now_unix_secs}",
+                self.issued_at_unix_secs
+            )));
+        }
         if now_unix_secs > self.expires_at_unix_secs {
             return Err(RisingTideError::InvalidBreakGlass(alloc::format!(
                 "break-glass token expired at {} (now={now_unix_secs})",
@@ -845,27 +851,24 @@ pub fn evaluate_world_promotion_with_trusted_keys(
         return verdict;
     }
 
-    let mut covered_repos = alloc::collections::BTreeSet::new();
-    for receipt in receipts {
-        match check_receipt_for_promotion(
-            receipt,
-            candidate_gen,
-            expected_repo_revs,
-            &dedup_required,
-            now_unix_secs,
-            trusted_pubkeys,
-        ) {
-            Ok((receipt_id, matched_classes)) => {
-                covered_repos.insert(receipt.repo.clone());
-                for class in matched_classes {
-                    let entry = verdict.satisfied_classes.entry(class).or_default();
-                    if !entry.contains(&receipt_id) {
-                        entry.push(receipt_id.clone());
-                    }
-                }
-            }
-            Err(rejected) => verdict.rejected_receipts.push(rejected),
-        }
+    let latest_by_slot = select_latest_promotion_slots(
+        receipts,
+        candidate_gen,
+        expected_repo_revs,
+        now_unix_secs,
+        trusted_pubkeys,
+        &mut verdict.rejected_receipts,
+    );
+
+    let (covered_repos, failed_required_classes) = apply_promotion_slots(
+        &latest_by_slot,
+        &dedup_required,
+        &mut verdict.satisfied_classes,
+        &mut verdict.rejected_receipts,
+    );
+
+    for failed_class in &failed_required_classes {
+        verdict.satisfied_classes.remove(failed_class);
     }
 
     for refs in verdict.satisfied_classes.values_mut() {
@@ -881,7 +884,7 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     verdict.uncovered_repos =
         expected_repo_revs.keys().filter(|repo| !covered_repos.contains(*repo)).cloned().collect();
 
-    if verdict.missing_classes.is_empty() && verdict.uncovered_repos.is_empty() {
+    if verdict.missing_classes.is_empty() && verdict.uncovered_repos.is_empty() && failed_required_classes.is_empty() {
         verdict.allowed = true;
         verdict.decision = PromotionDecision::Allow;
         verdict
@@ -890,6 +893,12 @@ pub fn evaluate_world_promotion_with_trusted_keys(
         return verdict;
     }
 
+    for failed_class in &failed_required_classes {
+        verdict.reasons.push(alloc::format!(
+            "required provenance class `{}` has an active failed latest receipt",
+            failed_class.as_str()
+        ));
+    }
     for missing in &verdict.missing_classes {
         verdict.reasons.push(alloc::format!("missing verified provenance class `{}`", missing.as_str()));
     }
@@ -921,14 +930,135 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     verdict
 }
 
-fn check_receipt_for_promotion(
+type PromotionSlotMap<'a> = alloc::collections::BTreeMap<
+    (&'a str, RisingTideProvenanceClass, &'a str),
+    (alloc::string::String, &'a RisingTideReceipt),
+>;
+
+fn select_latest_promotion_slots<'a>(
+    receipts: &'a [RisingTideReceipt],
+    candidate_gen: &str,
+    expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
+    now_unix_secs: u64,
+    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
+) -> PromotionSlotMap<'a> {
+    let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
+    for receipt in receipts {
+        match check_receipt_freshness_for_promotion(
+            receipt,
+            candidate_gen,
+            expected_repo_revs,
+            now_unix_secs,
+            trusted_pubkeys,
+        ) {
+            Ok(receipt_id) => {
+                let slot_key = (receipt.repo.as_str(), receipt.provenance_class, receipt.host.as_str());
+                let candidate_order = (receipt.recorded_at_unix_secs, receipt.fabric_logical_tick, receipt_id.as_str());
+                let should_replace = match latest_by_slot.get(&slot_key) {
+                    None => true,
+                    Some((existing_id, existing)) => {
+                        let existing_order =
+                            (existing.recorded_at_unix_secs, existing.fabric_logical_tick, existing_id.as_str());
+                        candidate_order > existing_order
+                    }
+                };
+                if should_replace {
+                    latest_by_slot.insert(slot_key, (receipt_id, receipt));
+                }
+            }
+            Err(rejected) => rejected_out.push(rejected),
+        }
+    }
+    latest_by_slot
+}
+
+fn apply_promotion_slots(
+    latest_by_slot: &PromotionSlotMap<'_>,
+    required_classes: &[RisingTideProvenanceClass],
+    satisfied_classes: &mut alloc::collections::BTreeMap<
+        RisingTideProvenanceClass,
+        alloc::vec::Vec<alloc::string::String>,
+    >,
+    rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
+) -> (
+    alloc::collections::BTreeSet<alloc::string::String>,
+    alloc::collections::BTreeSet<RisingTideProvenanceClass>,
+) {
+    let mut covered_repos = alloc::collections::BTreeSet::new();
+    let mut failed_required_classes = alloc::collections::BTreeSet::new();
+    for (receipt_id, receipt) in latest_by_slot.values() {
+        let matched: alloc::vec::Vec<RisingTideProvenanceClass> = required_classes
+            .iter()
+            .copied()
+            .filter(|required| receipt.provenance_class.can_satisfy(*required))
+            .collect();
+        if matched.is_empty() {
+            rejected_out.push(RejectedReceipt {
+                receipt_blake3: receipt_id.clone(),
+                repo: receipt.repo.clone(),
+                host: receipt.host.clone(),
+                provenance_class: receipt.provenance_class,
+                reason: ReceiptRejectionReason::ProvenanceSubstitution,
+                detail: alloc::format!(
+                    "provenance class `{}` cannot satisfy any required class",
+                    receipt.provenance_class.as_str()
+                ),
+            });
+            continue;
+        }
+        match receipt.status {
+            RisingTideStatus::Verified => {
+                covered_repos.insert(receipt.repo.clone());
+                for class in matched {
+                    let entry = satisfied_classes.entry(class).or_default();
+                    if !entry.contains(receipt_id) {
+                        entry.push(receipt_id.clone());
+                    }
+                }
+            }
+            RisingTideStatus::Failed => {
+                for class in matched {
+                    failed_required_classes.insert(class);
+                }
+                rejected_out.push(RejectedReceipt {
+                    receipt_blake3: receipt_id.clone(),
+                    repo: receipt.repo.clone(),
+                    host: receipt.host.clone(),
+                    provenance_class: receipt.provenance_class,
+                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    detail: alloc::format!(
+                        "latest receipt for ({}, {}, {}) has status `failed`; blocks promotion",
+                        receipt.repo,
+                        receipt.provenance_class.as_str(),
+                        receipt.host
+                    ),
+                });
+            }
+            RisingTideStatus::NotApplicable => {
+                rejected_out.push(RejectedReceipt {
+                    receipt_blake3: receipt_id.clone(),
+                    repo: receipt.repo.clone(),
+                    host: receipt.host.clone(),
+                    provenance_class: receipt.provenance_class,
+                    reason: ReceiptRejectionReason::StatusNotVerified,
+                    detail: alloc::string::String::from(
+                        "receipt status is `not_applicable`; only `verified` satisfies world promotion",
+                    ),
+                });
+            }
+        }
+    }
+    (covered_repos, failed_required_classes)
+}
+
+fn check_receipt_freshness_for_promotion(
     receipt: &RisingTideReceipt,
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
-    required_classes: &[RisingTideProvenanceClass],
     now_unix_secs: u64,
     trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
-) -> Result<(alloc::string::String, alloc::vec::Vec<RisingTideProvenanceClass>), RejectedReceipt> {
+) -> Result<alloc::string::String, RejectedReceipt> {
     let receipt_id = receipt.receipt_blake3();
     let reject = |reason: ReceiptRejectionReason, detail: alloc::string::String| RejectedReceipt {
         receipt_blake3: receipt_id.clone(),
@@ -979,32 +1109,8 @@ fn check_receipt_for_promotion(
             ),
         ));
     }
-    if receipt.status != RisingTideStatus::Verified {
-        return Err(reject(
-            ReceiptRejectionReason::StatusNotVerified,
-            alloc::format!(
-                "receipt status is `{}`; only `verified` satisfies world promotion",
-                receipt.status.as_str()
-            ),
-        ));
-    }
 
-    let matched: alloc::vec::Vec<RisingTideProvenanceClass> = required_classes
-        .iter()
-        .copied()
-        .filter(|required| receipt.provenance_class.can_satisfy(*required))
-        .collect();
-    if matched.is_empty() {
-        return Err(reject(
-            ReceiptRejectionReason::ProvenanceSubstitution,
-            alloc::format!(
-                "provenance class `{}` cannot satisfy any required class",
-                receipt.provenance_class.as_str()
-            ),
-        ));
-    }
-
-    Ok((receipt_id, matched))
+    Ok(receipt_id)
 }
 
 /// The 6 deterministic columns of the Rising-Tide fleet capability matrix.
@@ -2333,5 +2439,160 @@ mod tests {
         assert_eq!(eval.skipped[0].reason, ScheduleSkipReason::ArchMismatch);
         assert_eq!(eval.skipped[1].schedule_id, "bad-zero-interval");
         assert_eq!(eval.skipped[1].reason, ScheduleSkipReason::InvalidSchedule);
+    }
+
+    #[test]
+    fn promotion_gate_newer_failed_receipt_supersedes_older_verified_receipt() {
+        let key = test_signing_key(61);
+        let generation = test_gen_hex("supersede-gen");
+        let mut expected_revs = alloc::collections::BTreeMap::new();
+        expected_revs.insert(alloc::string::String::from("Aspen"), alloc::string::String::from("ba34236e6"));
+        let required = [RisingTideProvenanceClass::FreshPhysicalHost];
+
+        let older_verified = make_signed_receipt(
+            &key,
+            "Aspen",
+            "ba34236e6",
+            "aspen1",
+            &generation,
+            RisingTideProvenanceClass::FreshPhysicalHost,
+            RisingTideStatus::Verified,
+            1000,
+            600,
+        );
+        let newer_failed = make_signed_receipt(
+            &key,
+            "Aspen",
+            "ba34236e6",
+            "aspen1",
+            &generation,
+            RisingTideProvenanceClass::FreshPhysicalHost,
+            RisingTideStatus::Failed,
+            1100,
+            600,
+        );
+
+        // Same host: newer Failed supersedes older Verified -> Deny (regardless of input slice order).
+        let deny_fwd = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[older_verified.clone(), newer_failed.clone()],
+            1200,
+            None,
+        );
+        assert!(!deny_fwd.allowed);
+        assert_eq!(deny_fwd.decision, PromotionDecision::Deny);
+        assert_eq!(deny_fwd.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
+
+        let deny_rev = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[newer_failed.clone(), older_verified.clone()],
+            1200,
+            None,
+        );
+        assert!(!deny_rev.allowed);
+        assert_eq!(deny_rev.decision, PromotionDecision::Deny);
+
+        // Cross-host active failure also blocks promotion even if another host passed.
+        let other_host_failed = make_signed_receipt(
+            &key,
+            "Aspen",
+            "ba34236e6",
+            "aspen2",
+            &generation,
+            RisingTideProvenanceClass::FreshPhysicalHost,
+            RisingTideStatus::Failed,
+            1100,
+            600,
+        );
+        let deny_cross_host = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[older_verified.clone(), other_host_failed],
+            1200,
+            None,
+        );
+        assert!(!deny_cross_host.allowed);
+        assert_eq!(deny_cross_host.decision, PromotionDecision::Deny);
+
+        // A still-newer Verified receipt on aspen1 supersedes the earlier Failed receipt -> Allow.
+        let recovery_verified = make_signed_receipt(
+            &key,
+            "Aspen",
+            "ba34236e6",
+            "aspen1",
+            &generation,
+            RisingTideProvenanceClass::FreshPhysicalHost,
+            RisingTideStatus::Verified,
+            1150,
+            600,
+        );
+        let allow_recovered = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[older_verified.clone(), newer_failed.clone(), recovery_verified],
+            1200,
+            None,
+        );
+        assert!(allow_recovered.allowed);
+        assert_eq!(allow_recovered.decision, PromotionDecision::Allow);
+
+        // A forged (invalid signature) newer Failed receipt must NOT supersede a valid Verified receipt.
+        let mut forged_failed = newer_failed;
+        forged_failed.signature_hex = alloc::string::String::from("0").repeat(128);
+        let allow_ignores_forged = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[older_verified, forged_failed],
+            1200,
+            None,
+        );
+        assert!(allow_ignores_forged.allowed);
+        assert!(
+            allow_ignores_forged
+                .rejected_receipts
+                .iter()
+                .any(|item| item.reason == ReceiptRejectionReason::InvalidSignature)
+        );
+    }
+
+    #[test]
+    fn hardware_break_glass_rejects_future_dated_token() {
+        let bg_key = test_signing_key(62);
+        let generation = test_gen_hex("future-bg-gen");
+        let expected_revs = alloc::collections::BTreeMap::new();
+        let required = [RisingTideProvenanceClass::CrossHostLive];
+
+        let mut future_bg = HardwareBreakGlass {
+            schema: alloc::string::String::from(RISING_TIDE_BREAK_GLASS_SCHEMA),
+            candidate_generation_blake3: generation.clone(),
+            approver_kind: alloc::string::String::from("yubikey-piv"),
+            reason: alloc::string::String::from("scheduled emergency window"),
+            non_claims: alloc::vec![alloc::string::String::from("not yet valid")],
+            issued_at_unix_secs: 2000,
+            expires_at_unix_secs: 3000,
+            signer_key_id: alloc::string::String::new(),
+            signature_hex: alloc::string::String::new(),
+        };
+        future_bg.sign_with_key(&bg_key).expect("sign future break-glass");
+
+        // now_unix_secs < issued_at_unix_secs -> rejected fail-closed.
+        let deny_future =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1999, Some(future_bg.clone()));
+        assert!(!deny_future.allowed);
+        assert_eq!(deny_future.decision, PromotionDecision::Deny);
+        assert!(deny_future.reasons.iter().any(|reason| reason.contains("not yet valid")));
+
+        // At exact issued_at_unix_secs -> allowed.
+        let allow_at_issue =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2000, Some(future_bg));
+        assert!(allow_at_issue.allowed);
+        assert_eq!(allow_at_issue.decision, PromotionDecision::AllowWithBreakGlass);
     }
 }

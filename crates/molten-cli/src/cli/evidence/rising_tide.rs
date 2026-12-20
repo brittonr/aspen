@@ -168,6 +168,8 @@ pub(crate) fn run_rising_tide_command(command: RisingTideCommand) -> molten::fai
 }
 
 fn run_emit(args: EmitArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
     let key_path = args.signing_key.unwrap_or_else(|| args.state_root.join(DEFAULT_SIGNING_KEY_FILE));
     let signing_key = load_or_create_signing_key(&key_path)?;
     let recorded_at_unix_secs = match args.recorded_at_unix {
@@ -202,7 +204,7 @@ fn run_emit(args: EmitArgs) -> molten::failures::Result<()> {
         .map_err(|error| invalid(format!("self-verification of rising-tide receipt failed: {error}")))?;
 
     let receipt_blake3 = receipt.receipt_blake3();
-    let receipt_path = receipts_dir(&args.state_root).join(format!("{receipt_blake3}.json"));
+    let receipt_path = receipts_path.join(format!("{receipt_blake3}.json"));
     let mut rendered_receipt = serde_json::to_string_pretty(&receipt)
         .map_err(|error| invalid(format!("serialize rising-tide receipt: {error}")))?;
     rendered_receipt.push('\n');
@@ -224,23 +226,38 @@ fn run_emit(args: EmitArgs) -> molten::failures::Result<()> {
 }
 
 fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
     validate_schedule_id_filename(&args.schedule_id)?;
-    let sched_dir = schedules_dir(&args.state_root);
+    let sched_dir = validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
     std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
+    validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
     let _lock = acquire_schedule_lock(&sched_dir)?;
 
     let schedule_path = sched_dir.join(format!("{}.json", args.schedule_id));
-    let (generation_fence, last_claimed_by, last_receipt_blake3) =
-        if schedule_path.try_exists().map_err(molten::failures::Failure::from)? {
+    let (generation_fence, last_claimed_by, last_receipt_blake3) = match std::fs::symlink_metadata(&schedule_path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(invalid(format!(
+                    "schedule path {} must be a regular file, not a symlink",
+                    schedule_path.display()
+                )));
+            }
             let existing: molten::rising_tide::RisingTideSchedule = read_bounded_json(&schedule_path)?;
+            if existing.schedule_id != args.schedule_id {
+                return Err(invalid(format!(
+                    "existing schedule file `{}.json` schedule_id `{}` does not match filename stem",
+                    args.schedule_id, existing.schedule_id
+                )));
+            }
             let next_fence = existing
                 .generation_fence
                 .checked_add(1)
                 .ok_or_else(|| invalid(format!("schedule `{}` generation_fence overflow", args.schedule_id)))?;
             (next_fence, existing.last_claimed_by, existing.last_receipt_blake3)
-        } else {
-            (1, None, None)
-        };
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (1, None, None),
+        Err(error) => return Err(molten::failures::Failure::from(error)),
+    };
 
     let next_due_unix_secs = match args.next_due_unix {
         Some(ts) => ts,
@@ -288,6 +305,8 @@ fn run_schedule_set(args: ScheduleSetArgs) -> molten::failures::Result<()> {
 }
 
 fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let sched_dir = validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => current_unix_secs()?,
@@ -306,9 +325,9 @@ fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Result<()> {
         generation_blake3: args.generation_blake3,
     };
 
-    let sched_dir = schedules_dir(&args.state_root);
     let _lock = if args.claim {
         std::fs::create_dir_all(&sched_dir).map_err(molten::failures::Failure::from)?;
+        validate_rising_tide_subdir(&args.state_root, SCHEDULES_SUBDIR)?;
         Some(acquire_schedule_lock(&sched_dir)?)
     } else {
         None
@@ -368,6 +387,8 @@ fn run_schedule_due(args: ScheduleDueArgs) -> molten::failures::Result<()> {
 }
 
 fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => current_unix_secs()?,
@@ -380,7 +401,7 @@ fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
     }
     let trusted_keys = parse_trusted_pubkeys(&args.trusted_pubkeys)?;
 
-    let (valid_receipts, tampered) = load_receipts(&receipts_dir(&args.state_root))?;
+    let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
     let mut matrix = molten::rising_tide::project_fleet_capability_matrix_with_trusted_keys(
         &valid_receipts,
         &expected_revs,
@@ -418,6 +439,8 @@ fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
 }
 
 fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
+    validate_clean_state_root(&args.state_root)?;
+    let receipts_path = validate_rising_tide_subdir(&args.state_root, RECEIPTS_SUBDIR)?;
     let now_unix_secs = match args.now_unix {
         Some(ts) => ts,
         None => current_unix_secs()?,
@@ -425,11 +448,14 @@ fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
     let expected_revs = parse_kv_pairs(&args.expected_revs, "expected-rev")?;
     let trusted_keys = parse_trusted_pubkeys(&args.trusted_pubkeys)?;
     let break_glass: Option<molten::rising_tide::HardwareBreakGlass> = match args.break_glass {
-        Some(path) => Some(read_bounded_json(&path)?),
+        Some(path) => {
+            validate_no_traversal_or_symlink_path(&path, "break_glass")?;
+            Some(read_bounded_json(&path)?)
+        }
         None => None,
     };
 
-    let (valid_receipts, tampered) = load_receipts(&receipts_dir(&args.state_root))?;
+    let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
     let mut verdict = molten::rising_tide::evaluate_world_promotion_with_trusted_keys(
         &args.candidate_gen,
         &expected_revs,
@@ -460,20 +486,93 @@ fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
     }
 }
 
-fn receipts_dir(state_root: &std::path::Path) -> std::path::PathBuf {
-    state_root.join(RISING_TIDE_DIR).join(RECEIPTS_SUBDIR)
-}
-
+#[cfg(test)]
 fn schedules_dir(state_root: &std::path::Path) -> std::path::PathBuf {
     state_root.join(RISING_TIDE_DIR).join(SCHEDULES_SUBDIR)
+}
+
+fn validate_no_traversal_or_symlink_path(path: &std::path::Path, label: &str) -> molten::failures::Result<()> {
+    if path.as_os_str().is_empty() {
+        return Err(invalid(format!("{label} path must not be empty")));
+    }
+    let mut current = std::path::PathBuf::new();
+    for component in path.components() {
+        if matches!(component, std::path::Component::ParentDir) {
+            return Err(invalid(format!("{label} path `{}` must not contain `..` path traversal", path.display())));
+        }
+        current.push(component.as_os_str());
+        match std::fs::symlink_metadata(&current) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    return Err(invalid(format!(
+                        "{label} path component `{}` must not be a symlink",
+                        current.display()
+                    )));
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) => return Err(molten::failures::Failure::from(error)),
+        }
+    }
+    Ok(())
+}
+
+fn validate_clean_state_root(state_root: &std::path::Path) -> molten::failures::Result<()> {
+    validate_no_traversal_or_symlink_path(state_root, "state_root")?;
+    match std::fs::symlink_metadata(state_root) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!(
+                    "state_root `{}` must be a regular directory, not a symlink or file",
+                    state_root.display()
+                )));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(molten::failures::Failure::from(error)),
+    }
+    Ok(())
+}
+
+fn validate_rising_tide_subdir(
+    state_root: &std::path::Path,
+    leaf_subdir: &str,
+) -> molten::failures::Result<std::path::PathBuf> {
+    let rt_dir = state_root.join(RISING_TIDE_DIR);
+    check_optional_regular_dir(&rt_dir, "rising-tide")?;
+    let leaf = rt_dir.join(leaf_subdir);
+    check_optional_regular_dir(&leaf, leaf_subdir)?;
+    Ok(leaf)
+}
+
+fn check_optional_regular_dir(dir: &std::path::Path, label: &str) -> molten::failures::Result<()> {
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!(
+                    "{label} directory `{}` must be a regular directory, not a symlink or file",
+                    dir.display()
+                )));
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(molten::failures::Failure::from(error)),
+    }
 }
 
 fn load_receipts(
     dir: &std::path::Path,
 ) -> molten::failures::Result<(Vec<molten::rising_tide::RisingTideReceipt>, Vec<molten::rising_tide::RejectedReceipt>)>
 {
-    if !dir.try_exists().map_err(molten::failures::Failure::from)? {
-        return Ok((Vec::new(), Vec::new()));
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!("receipts directory `{}` must be a regular directory", dir.display())));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), Vec::new())),
+        Err(error) => return Err(molten::failures::Failure::from(error)),
     }
     let mut paths = list_json_files(dir)?;
     paths.sort();
@@ -504,14 +603,34 @@ fn load_receipts(
 }
 
 fn load_schedules(dir: &std::path::Path) -> molten::failures::Result<Vec<molten::rising_tide::RisingTideSchedule>> {
-    if !dir.try_exists().map_err(molten::failures::Failure::from)? {
-        return Ok(Vec::new());
+    match std::fs::symlink_metadata(dir) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_dir() {
+                return Err(invalid(format!("schedules directory `{}` must be a regular directory", dir.display())));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(molten::failures::Failure::from(error)),
     }
     let mut paths = list_json_files(dir)?;
     paths.sort();
     let mut schedules = Vec::with_capacity(paths.len());
+    let mut seen_ids = std::collections::BTreeSet::new();
     for path in paths {
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| invalid(format!("non-UTF-8 schedule filename: {}", path.display())))?;
         let schedule: molten::rising_tide::RisingTideSchedule = read_bounded_json(&path)?;
+        if schedule.schedule_id != stem {
+            return Err(invalid(format!(
+                "schedule file `{stem}.json` schedule_id `{}` does not match filename stem",
+                schedule.schedule_id
+            )));
+        }
+        if !seen_ids.insert(schedule.schedule_id.clone()) {
+            return Err(invalid(format!("duplicate schedule_id `{}` in schedules directory", schedule.schedule_id)));
+        }
         schedules.push(schedule);
     }
     Ok(schedules)
@@ -521,6 +640,10 @@ fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::p
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).map_err(molten::failures::Failure::from)? {
         let entry = entry.map_err(molten::failures::Failure::from)?;
+        let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
+        if file_type.is_symlink() {
+            return Err(invalid(format!("unexpected symlink in {}: {}", dir.display(), entry.path().display())));
+        }
         let file_name = entry.file_name();
         let Some(name) = file_name.to_str() else {
             return Err(invalid(format!("non-UTF-8 file name in {}", dir.display())));
@@ -528,62 +651,101 @@ fn list_json_files(dir: &std::path::Path) -> molten::failures::Result<Vec<std::p
         if name.starts_with('.') || !name.ends_with(".json") {
             continue;
         }
-        let file_type = entry.file_type().map_err(molten::failures::Failure::from)?;
-        if file_type.is_file() {
-            out.push(entry.path());
+        if !file_type.is_file() {
+            return Err(invalid(format!("expected regular file for JSON artifact {}", entry.path().display())));
         }
+        out.push(entry.path());
     }
     Ok(out)
 }
 
+fn open_regular_nofollow_readonly(path: &std::path::Path, label: &str) -> molten::failures::Result<std::fs::File> {
+    let owned_fd = rustix::fs::open(
+        path,
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK,
+        rustix::fs::Mode::empty(),
+    )
+    .map_err(|error| invalid(format!("open {label} {}: {error}", path.display())))?;
+    let file = std::fs::File::from(owned_fd);
+    let meta = file.metadata().map_err(molten::failures::Failure::from)?;
+    if !meta.is_file() {
+        return Err(invalid(format!("{label} `{}` must be a regular file", path.display())));
+    }
+    Ok(file)
+}
+
+fn read_existing_signing_key(path: &std::path::Path) -> molten::failures::Result<ed25519_dalek::SigningKey> {
+    let file = open_regular_nofollow_readonly(path, "signing_key")?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_SIGNING_KEY_BYTES + 1), &mut bytes)
+        .map_err(molten::failures::Failure::from)?;
+    if bytes.len() as u64 > MAX_SIGNING_KEY_BYTES {
+        return Err(invalid("signing key file exceeds maximum expected size"));
+    }
+    let seed = molten::daemon_core::parse_ed25519_seed(&bytes)?;
+    Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
+}
+
 fn load_or_create_signing_key(path: &std::path::Path) -> molten::failures::Result<ed25519_dalek::SigningKey> {
-    if path.try_exists().map_err(molten::failures::Failure::from)? {
-        let file = std::fs::File::open(path).map_err(molten::failures::Failure::from)?;
-        let mut bytes = Vec::new();
-        std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_SIGNING_KEY_BYTES + 1), &mut bytes)
-            .map_err(molten::failures::Failure::from)?;
-        if bytes.len() as u64 > MAX_SIGNING_KEY_BYTES {
-            return Err(invalid("signing key file exceeds maximum expected size"));
+    validate_no_traversal_or_symlink_path(path, "signing_key")?;
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(invalid(format!("signing key `{}` must be a regular file, not a symlink", path.display())));
+            }
+            return read_existing_signing_key(path);
         }
-        let seed = molten::daemon_core::parse_ed25519_seed(&bytes)?;
-        return Ok(ed25519_dalek::SigningKey::from_bytes(&seed));
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(molten::failures::Failure::from(error)),
     }
 
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
+        validate_no_traversal_or_symlink_path(parent, "signing_key parent")?;
     }
 
     let seed = molten::daemon_core::generate_ed25519_seed()?;
-    let owned_fd = rustix::fs::open(
+    match rustix::fs::open(
         path,
-        rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::EXCL,
+        rustix::fs::OFlags::WRONLY
+            | rustix::fs::OFlags::CREATE
+            | rustix::fs::OFlags::EXCL
+            | rustix::fs::OFlags::NOFOLLOW,
         rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-    )
-    .map_err(|error| invalid(format!("create signing key {}: {error}", path.display())))?;
-    let mut file = std::fs::File::from(owned_fd);
-    std::io::Write::write_all(&mut file, &seed).map_err(molten::failures::Failure::from)?;
-    file.sync_all().map_err(molten::failures::Failure::from)?;
-    Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
+    ) {
+        Ok(owned_fd) => {
+            let mut file = std::fs::File::from(owned_fd);
+            std::io::Write::write_all(&mut file, &seed).map_err(molten::failures::Failure::from)?;
+            file.sync_all().map_err(molten::failures::Failure::from)?;
+            Ok(ed25519_dalek::SigningKey::from_bytes(&seed))
+        }
+        Err(rustix::io::Errno::EXIST) => read_existing_signing_key(path),
+        Err(error) => Err(invalid(format!("create signing key {}: {error}", path.display()))),
+    }
 }
 
 fn acquire_schedule_lock(sched_dir: &std::path::Path) -> molten::failures::Result<std::fs::File> {
     let lock_path = sched_dir.join(CLAIM_LOCK_FILE);
     let owned_fd = rustix::fs::open(
         &lock_path,
-        rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE,
+        rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NOFOLLOW,
         rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
     )
     .map_err(|error| invalid(format!("open schedule lock {}: {error}", lock_path.display())))?;
     let file = std::fs::File::from(owned_fd);
+    let meta = file.metadata().map_err(molten::failures::Failure::from)?;
+    if !meta.is_file() {
+        return Err(invalid(format!("schedule lock `{}` must be a regular file", lock_path.display())));
+    }
     rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)
         .map_err(|error| invalid(format!("acquire schedule lock {}: {error}", lock_path.display())))?;
     Ok(file)
 }
 
 fn read_bounded_json<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> molten::failures::Result<T> {
-    let file = std::fs::File::open(path).map_err(molten::failures::Failure::from)?;
+    let file = open_regular_nofollow_readonly(path, "JSON artifact")?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_JSON_FILE_BYTES + 1), &mut bytes)
         .map_err(molten::failures::Failure::from)?;
@@ -597,10 +759,12 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Resul
     let Some(name) = path.file_name() else {
         return Err(invalid(format!("output path {} has no file name", path.display())));
     };
+    validate_no_traversal_or_symlink_path(path, "output")?;
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).map_err(molten::failures::Failure::from)?;
+        validate_no_traversal_or_symlink_path(parent, "output parent")?;
     }
     let nonce = molten::daemon_core::random_staging_nonce()?;
     let mut staging_name = std::ffi::OsString::from(".");
@@ -609,11 +773,16 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> molten::failures::Resul
     let staging = path.with_file_name(staging_name);
 
     let write_result = (|| -> molten::failures::Result<()> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&staging)
-            .map_err(molten::failures::Failure::from)?;
+        let owned_fd = rustix::fs::open(
+            &staging,
+            rustix::fs::OFlags::WRONLY
+                | rustix::fs::OFlags::CREATE
+                | rustix::fs::OFlags::EXCL
+                | rustix::fs::OFlags::NOFOLLOW,
+            rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+        )
+        .map_err(|error| invalid(format!("create staging file {}: {error}", staging.display())))?;
+        let mut file = std::fs::File::from(owned_fd);
         std::io::Write::write_all(&mut file, bytes).map_err(molten::failures::Failure::from)?;
         file.sync_all().map_err(molten::failures::Failure::from)?;
         drop(file);

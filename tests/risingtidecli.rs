@@ -566,3 +566,269 @@ fn cli_fail_closed_signing_key_schedule_traversal_and_dev_kvm_check() {
     assert_eq!(parsed["evaluation"]["due"].as_array().expect("due").len(), 0);
     assert_eq!(parsed["evaluation"]["skipped"][0]["reason"], serde_json::json!("dev_kvm_absent"));
 }
+
+#[test]
+fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and_future_break_glass() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let candidate_gen = gen_hex("gen-hardening-regression");
+
+    // 1. Newer Failed receipt supersedes older Verified receipt on same host -> promote-check DENIES.
+    let supersede_root = tmp.path().join("supersede-state");
+    let supersede_str = supersede_root.to_str().expect("utf8 supersede root");
+    let emit_old_ok = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        supersede_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "initial pass",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "1000",
+        "--json",
+    ]);
+    assert!(emit_old_ok.status.success());
+
+    let allow_before_fail = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        supersede_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "fresh_physical_host",
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--now-unix",
+        "1200",
+        "--json",
+    ]);
+    assert!(allow_before_fail.status.success());
+
+    let emit_newer_fail = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        supersede_str,
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "failed",
+        "--non-claim",
+        "regression detected on rerun",
+        "--ttl-secs",
+        "3600",
+        "--recorded-at-unix",
+        "1100",
+        "--json",
+    ]);
+    assert!(emit_newer_fail.status.success());
+
+    let deny_after_fail = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        supersede_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "fresh_physical_host",
+        "--expected-rev",
+        "Aspen=ba34236e6",
+        "--now-unix",
+        "1200",
+        "--json",
+    ]);
+    assert!(!deny_after_fail.status.success(), "newer Failed receipt must supersede older Verified receipt");
+    let deny_json: serde_json::Value = serde_json::from_slice(&deny_after_fail.stdout).expect("parse deny json");
+    assert_eq!(deny_json["allowed"], serde_json::json!(false));
+    assert_eq!(deny_json["decision"], serde_json::json!("deny"));
+
+    // 2. Future-dated HardwareBreakGlass fails closed via CLI.
+    let bg_key = ed25519_dalek::SigningKey::from_bytes(&[88u8; 32]);
+    let mut future_bg = molten::rising_tide::HardwareBreakGlass {
+        schema: String::from(molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA),
+        candidate_generation_blake3: candidate_gen.clone(),
+        approver_kind: String::from("iphone-secure-enclave-faceid"),
+        reason: String::from("future-dated approval"),
+        non_claims: vec![String::from("not yet active")],
+        issued_at_unix_secs: 5000,
+        expires_at_unix_secs: 6000,
+        signer_key_id: String::new(),
+        signature_hex: String::new(),
+    };
+    future_bg.sign_with_key(&bg_key).expect("sign future bg");
+    let future_bg_path = tmp.path().join("future-bg.json");
+    std::fs::write(&future_bg_path, serde_json::to_vec_pretty(&future_bg).expect("serialize future bg"))
+        .expect("write future bg");
+
+    let future_bg_deny = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        supersede_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "fresh_physical_host",
+        "--break-glass",
+        future_bg_path.to_str().expect("utf8 future bg"),
+        "--now-unix",
+        "1200",
+        "--json",
+    ]);
+    assert!(!future_bg_deny.status.success(), "future-dated break-glass must fail closed");
+
+    // 3. Mismatched schedule filename stem (`a.json` containing `schedule_id: "b"`) fails closed.
+    let sched_mismatch_root = tmp.path().join("sched-mismatch");
+    let sched_dir = sched_mismatch_root.join("rising-tide").join("schedules");
+    std::fs::create_dir_all(&sched_dir).expect("create sched dir");
+    let mismatched_schedule = molten::rising_tide::RisingTideSchedule {
+        schema: String::from(molten::rising_tide::RISING_TIDE_SCHEDULE_SCHEMA),
+        schedule_id: String::from("b"),
+        profile: String::from("p"),
+        required_verify_kvm: false,
+        required_arch: None,
+        interval_secs: 600,
+        generation_fence: 1,
+        next_due_unix_secs: 100,
+        last_claimed_by: None,
+        last_receipt_blake3: None,
+    };
+    std::fs::write(
+        sched_dir.join("a.json"),
+        serde_json::to_vec_pretty(&mismatched_schedule).expect("serialize schedule"),
+    )
+    .expect("write mismatched schedule");
+    let mismatch_out = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        sched_mismatch_root.to_str().expect("utf8 mismatch root"),
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--now-unix",
+        "200",
+        "--json",
+    ]);
+    assert!(!mismatch_out.status.success(), "mismatched schedule filename stem must fail closed");
+
+    // 4. Symlink in `receipts/` fails closed.
+    let sym_receipts_root = tmp.path().join("sym-receipts");
+    let sym_receipts_dir = sym_receipts_root.join("rising-tide").join("receipts");
+    std::fs::create_dir_all(&sym_receipts_dir).expect("create sym receipts dir");
+    let decoy = tmp.path().join("decoy.json");
+    std::fs::write(&decoy, b"{}").expect("write decoy");
+    rustix::fs::symlink(&decoy, sym_receipts_dir.join("link.json")).expect("create receipt symlink");
+    let sym_matrix = run_molten(&[
+        "rising-tide",
+        "matrix",
+        "--state-root",
+        sym_receipts_root.to_str().expect("utf8 sym receipts root"),
+        "--json",
+    ]);
+    assert!(!sym_matrix.status.success(), "symlink inside receipts/ must fail closed");
+
+    // 5. Symlink in `schedules/` fails closed.
+    let sym_sched_root = tmp.path().join("sym-schedules");
+    let sym_sched_dir = sym_sched_root.join("rising-tide").join("schedules");
+    std::fs::create_dir_all(&sym_sched_dir).expect("create sym sched dir");
+    rustix::fs::symlink(&decoy, sym_sched_dir.join("link.json")).expect("create schedule symlink");
+    let sym_due = run_molten(&[
+        "rising-tide",
+        "schedule-due",
+        "--state-root",
+        sym_sched_root.to_str().expect("utf8 sym sched root"),
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--now-unix",
+        "200",
+    ]);
+    assert!(!sym_due.status.success(), "symlink inside schedules/ must fail closed");
+
+    // 6. Symlink at `source-trust-signing.key` fails closed.
+    let sym_key_root = tmp.path().join("sym-key");
+    std::fs::create_dir_all(&sym_key_root).expect("create sym key root");
+    let real_key = tmp.path().join("real.key");
+    std::fs::write(&real_key, [0x33u8; 32]).expect("write real key");
+    rustix::fs::symlink(&real_key, sym_key_root.join("source-trust-signing.key")).expect("create key symlink");
+    let sym_key_emit = run_molten(&[
+        "rising-tide",
+        "emit",
+        "--state-root",
+        sym_key_root.to_str().expect("utf8 sym key root"),
+        "--repo",
+        "Aspen",
+        "--git-rev",
+        "ba34236e6",
+        "--host",
+        "aspen1",
+        "--arch",
+        "x86_64-linux",
+        "--generation-blake3",
+        &candidate_gen,
+        "--provenance",
+        "fresh_physical_host",
+        "--status",
+        "verified",
+        "--non-claim",
+        "symlink key test",
+    ]);
+    assert!(!sym_key_emit.status.success(), "symlink source-trust-signing.key must fail closed");
+
+    // 7. Symlink at `.claim.lock` fails closed.
+    let sym_lock_root = tmp.path().join("sym-lock");
+    let sym_lock_sched_dir = sym_lock_root.join("rising-tide").join("schedules");
+    std::fs::create_dir_all(&sym_lock_sched_dir).expect("create sym lock dir");
+    let lock_target = tmp.path().join("lock-target");
+    std::fs::write(&lock_target, b"").expect("write lock target");
+    rustix::fs::symlink(&lock_target, sym_lock_sched_dir.join(".claim.lock")).expect("create lock symlink");
+    let sym_lock_set = run_molten(&[
+        "rising-tide",
+        "schedule-set",
+        "--state-root",
+        sym_lock_root.to_str().expect("utf8 sym lock root"),
+        "--schedule-id",
+        "safe-sched",
+        "--profile",
+        "p",
+        "--interval-secs",
+        "600",
+    ]);
+    assert!(!sym_lock_set.status.success(), "symlink .claim.lock must fail closed");
+
+    // 8. `..` traversal in `--state-root` fails closed.
+    let traversal_root = format!("{}/../escape-state", tmp.path().to_str().expect("utf8 tmp"));
+    let traversal_matrix = run_molten(&["rising-tide", "matrix", "--state-root", &traversal_root, "--json"]);
+    assert!(!traversal_matrix.status.success(), "`..` traversal in state-root must fail closed");
+}
