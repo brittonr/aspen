@@ -32,19 +32,36 @@ pub(super) mod tests;
 pub use attestation::AttestationInput;
 pub use attestation::AttestationVerification;
 pub use attestation::verify_source_attestation;
+pub use mantle::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE;
 pub use mantle::FLEET_TCB_MIN_DUAL_ISA_KERNELS;
 pub use mantle::FLEET_TCB_PINS_FILE;
 pub use mantle::FLEET_TCB_PINS_SCHEMA;
+pub use mantle::FleetTcbBundlePin;
+pub use mantle::FleetTcbPinsManifest;
 pub use mantle::MANTLE_PRODUCER_PROFILE;
 pub use mantle::MANTLE_TRUST_SCHEMA;
+pub use mantle::MantleAdmissionNonClaims;
 pub use mantle::MantleTrust;
+pub use mantle::NLD1_MAGIC;
+pub use mantle::NPKG_MAGIC;
+pub use mantle::NPKG_VERSION_V3;
+pub use mantle::NPTB_MAGIC;
+pub use mantle::NpkgV3Verification;
+pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
+pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
+pub use mantle::TrustedSourceGatePubkeysFile;
 pub use mantle::canonical_signing_message;
 pub use mantle::generate_ed25519_seed;
+pub use mantle::load_operator_trusted_ed25519_public_keys;
+pub use mantle::load_trusted_ed25519_public_keys_from_file;
 pub use mantle::parse_ed25519_seed;
+pub use mantle::parse_trusted_ed25519_public_keys_env;
+pub use mantle::parse_trusted_ed25519_public_keys_json;
 pub use mantle::random_staging_nonce;
 pub use mantle::seal_mantle_trust_from_digests;
 pub use mantle::seal_mantle_trust_paths;
 pub use mantle::validate_fleet_tcb_pins_bytes;
+pub use mantle::validate_npkg_v3_bytes;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

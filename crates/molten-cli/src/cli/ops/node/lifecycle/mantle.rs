@@ -124,11 +124,32 @@ mod tests {
         command: super::super::super::command::Top,
     }
 
+    fn sample_npkg_v3_bytes(tag: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(molten::daemon_core::NPKG_MAGIC);
+        bytes.extend_from_slice(&u32::from(molten::daemon_core::NPKG_VERSION_V3).to_le_bytes());
+        bytes.extend_from_slice(tag);
+        bytes.extend_from_slice(molten::daemon_core::NPTB_MAGIC);
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(molten::daemon_core::NLD1_MAGIC);
+        bytes.extend_from_slice(&[0x01, 0x02, 0x03, 0x04, 0xde, 0xad, 0xbe, 0xef]);
+        bytes
+    }
+
     fn write_pins(ca_dir: &std::path::Path) -> Vec<u8> {
         std::fs::create_dir_all(ca_dir).expect("create ca dir");
+        let bundle_name = "kernel-core-v3.npkg";
+        let bundle_bytes = sample_npkg_v3_bytes(b"cli-fixture-kernel");
+        std::fs::write(ca_dir.join(bundle_name), &bundle_bytes).expect("write fixture npkg");
         let pins = serde_json::json!({
             "schema": molten::daemon_core::FLEET_TCB_PINS_SCHEMA,
             "total_dual_isa_kernels": 36,
+            "bundles": [
+                {
+                    "filename": bundle_name,
+                    "blake3": blake3::hash(&bundle_bytes).to_hex().as_str(),
+                }
+            ],
             "kernels": [],
         });
         let bytes = serde_json::to_vec_pretty(&pins).expect("serialize pins");

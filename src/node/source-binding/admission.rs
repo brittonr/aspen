@@ -23,6 +23,8 @@ pub(super) fn load_measured(
     let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
     let trust_bytes = root.read(&path, 16_384)?;
     if is_mantle_trust_v2(&trust_bytes) {
+        // Mantle v2 admission requires pinned operator Ed25519 trust roots outside
+        // `source-gate-trust.json` and full `.npkg v3` bundle verification inside `fleet_tcb_ca_dir`.
         return super::mantle::admit_measured(&trust_bytes, measurement);
     }
     let trust: super::Trust = serde_json::from_slice(&trust_bytes)
