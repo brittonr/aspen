@@ -152,6 +152,7 @@ fn deliver_service_ingress(
             input.state_root,
             input.topic,
             &envelope_ref,
+            None,
         ) {
             Ok(delivered) => delivered,
             Err(error) => {

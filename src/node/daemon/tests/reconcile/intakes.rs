@@ -40,6 +40,7 @@ fn import_case() -> ImportCase {
             state_root: &receiver,
             ticket_value: &ticket.value,
             peer_id: "peer:live-import",
+            peer_endpoint_id: None,
             sequence: 1,
             expires_at: Some(4),
             policy_refs: &policy_refs,

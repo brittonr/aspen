@@ -126,6 +126,7 @@ pub struct ControlLivePeerAdmitInput<'a> {
     pub state_root: &'a std::path::Path,
     pub ticket_value: &'a preserves::IOValue,
     pub peer_id: &'a str,
+    pub peer_endpoint_id: Option<&'a str>,
     pub sequence: u64,
     pub expires_at: Option<u64>,
     pub policy_refs: &'a [String],

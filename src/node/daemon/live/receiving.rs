@@ -32,6 +32,38 @@ pub(in super::super) fn receive_control_live_ingress_event_with_root(
     }
 }
 
+/// Fail-closed event handler for long-lived listeners (`scan_events`): drops malformed,
+/// unauthenticated, or spoofed packets in memory with ZERO disk writes and returns `Ok(None)` so a
+/// hostile packet NEVER terminates or aborts the listener loop.
+pub(in super::super) fn try_receive_admitted_live_ingress_event(
+    state_root: &crate::node_state::DirectoryRoot,
+    event: &iroh_gossip::api::Event,
+    topic: &str,
+    receiver_node: &str,
+) -> crate::failures::Result<Option<super::super::transits::ControlLiveIngressReceive>> {
+    let iroh_gossip::api::Event::Received(message) = event else {
+        return Ok(None);
+    };
+    let delivered_from = format!("iroh:{}", message.delivered_from);
+    match receive_control_live_ingress_bytes_with_root(
+        state_root,
+        topic,
+        receiver_node,
+        &delivered_from,
+        message.content.as_ref(),
+    ) {
+        Ok(received) => {
+            let decision = super::super::draining::ingress_receipt_decision(&received.ingress_receipt_value)?;
+            if decision == "pass" {
+                Ok(Some(received))
+            } else {
+                Ok(None)
+            }
+        }
+        Err(_) => Ok(None),
+    }
+}
+
 pub fn receive_control_live_ingress_bytes(
     input: &super::super::requests::ControlLiveIngressReceiveBytesInput<'_>,
 ) -> crate::failures::Result<super::super::transits::ControlLiveIngressReceive> {
@@ -53,20 +85,58 @@ fn receive_control_live_ingress_bytes_with_root(
     delivered_from: &str,
     bytes: &[u8],
 ) -> crate::failures::Result<super::super::transits::ControlLiveIngressReceive> {
+    // Phase 1 (strictly in-memory / read-only, ZERO disk writes):
+    // Validate QUIC transport identity (`delivered_from`), parse canonical Preserves envelope,
+    // verify node target, cryptographically bind `delivered_from` to the admitted peer's pinned
+    // `iroh::EndpointId`, and verify authority delegation BEFORE touching disk.
     super::super::storage::validate_node_id(topic)?;
     super::super::storage::validate_node_id(receiver_node)?;
-    super::super::storage::validate_node_id(delivered_from)?;
-    super::super::storage::ensure_state_layout(state_root)?;
+    super::super::endpoints::validate_iroh_endpoint_id(delivered_from)?;
     let value = crate::codec::parse_canonical_bytes(bytes)?;
     let envelope = super::super::delivery::parse_control_ingress_envelope(&value)?;
-    let mut diagnostics = super::super::inbound::live_receive_diagnostics(topic, receiver_node, &envelope);
+    let mut diagnostics =
+        super::super::inbound::live_receive_diagnostics(topic, receiver_node, delivered_from, &envelope);
+    if diagnostics.is_empty() {
+        let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+            state_root,
+            &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+        )?)?;
+        if envelope.to_node != identity.node_id {
+            diagnostics.push(format!(
+                "node control live receive target {} does not match local node {}",
+                envelope.to_node, identity.node_id
+            ));
+        }
+    }
+    if diagnostics.is_empty() {
+        diagnostics.extend(super::super::newcomers::evaluate_live_peer_bootstrap(
+            state_root,
+            &envelope,
+            Some(delivered_from),
+        )?);
+    }
+    if diagnostics.is_empty() {
+        let (_grant_ref, authority_diagnostics) =
+            super::super::mandates::check_live_authority_delegation(state_root, &envelope, Some(delivered_from))?;
+        diagnostics.extend(authority_diagnostics);
+    }
+    if !diagnostics.is_empty() {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "node control live ingress rejected in memory before disk write (delivered_from={delivered_from}): {}",
+            diagnostics.join("; ")
+        )));
+    }
+
+    // Phase 2 (post-authentication persistence & delivery):
+    super::super::storage::ensure_state_layout(state_root)?;
     super::super::writers::write_ingress_envelope_and_verify(state_root, topic, &envelope)?;
     super::super::storage::import_artifact(state_root, &value)?;
-    let delivered = if diagnostics.is_empty() {
-        super::super::delivery::deliver_control_ingress_with_root(state_root, topic, &envelope.envelope_ref)?
-    } else {
-        super::super::inbound::denied_live_ingress_delivery(state_root, &envelope, &diagnostics)?
-    };
+    let delivered = super::super::delivery::deliver_control_ingress_with_root(
+        state_root,
+        topic,
+        &envelope.envelope_ref,
+        Some(delivered_from),
+    )?;
     let ingress_decision = super::super::draining::ingress_receipt_decision(&delivered.ingress_receipt_value)?;
     if ingress_decision != "pass" {
         diagnostics.push(format!("node control live ingress delivery decision {ingress_decision}"));

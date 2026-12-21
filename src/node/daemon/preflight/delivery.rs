@@ -119,13 +119,14 @@ pub fn deliver_control_ingress(
 ) -> crate::failures::Result<super::super::transits::ControlIngressDeliver> {
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::super::storage::validate_state_root(input.state_root)?;
-    deliver_control_ingress_with_root(&state_root, input.topic, input.envelope_ref)
+    deliver_control_ingress_with_root(&state_root, input.topic, input.envelope_ref, None)
 }
 
 pub(in super::super) fn deliver_control_ingress_with_root(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
     envelope_ref: &str,
+    delivered_from: Option<&str>,
 ) -> crate::failures::Result<super::super::transits::ControlIngressDeliver> {
     super::super::storage::validate_node_id(topic)?;
     super::super::guards::validate_ingress_ref(envelope_ref, "node control ingress envelope ref")?;
@@ -141,7 +142,7 @@ pub(in super::super) fn deliver_control_ingress_with_root(
             envelope.envelope_ref, envelope_ref
         )));
     }
-    let mut diagnostics = ingress_pre_enqueue_diagnostics(state_root, topic, &envelope)?;
+    let mut diagnostics = ingress_pre_enqueue_diagnostics(state_root, topic, &envelope, delivered_from)?;
     let mut enqueue = EnqueueOutcome::default();
     if diagnostics.is_empty() {
         enqueue = apply_ingress_enqueue(state_root, &envelope)?;
@@ -184,6 +185,7 @@ fn ingress_pre_enqueue_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     topic: &str,
     envelope: &super::super::transits::ControlIngressEnvelope,
+    delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
     let mut diagnostics = Vec::new();
     if !matches!(
@@ -217,10 +219,18 @@ fn ingress_pre_enqueue_diagnostics(
         diagnostics.push("node control ingress resource refs missing".to_string());
     }
     if diagnostics.is_empty() && envelope.transport == super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
-        diagnostics.extend(super::super::newcomers::evaluate_live_peer_bootstrap(state_root, envelope)?);
+        diagnostics.extend(super::super::newcomers::evaluate_live_peer_bootstrap(
+            state_root,
+            envelope,
+            delivered_from,
+        )?);
     }
     if diagnostics.is_empty() && envelope.transport == super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
-        diagnostics.extend(super::super::mandates::evaluate_live_authority_delegation(state_root, envelope)?);
+        diagnostics.extend(super::super::mandates::evaluate_live_authority_delegation(
+            state_root,
+            envelope,
+            delivered_from,
+        )?);
     }
     Ok(diagnostics)
 }

@@ -134,6 +134,8 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
         "fresh_physical_host",
         "--expected-rev",
         "Aspen=ba34236e6",
+        "--trusted-pubkey",
+        &signer_pubkey,
         "--now-unix",
         "2100",
         "--json",
@@ -214,11 +216,60 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
         "deterministic_chaos_control_vm",
         "--expected-rev",
         "Aspen=ba34236e6",
+        "--trusted-pubkey",
+        &signer_pubkey,
         "--now-unix",
         "9000",
         "--json",
     ]);
     assert!(!expired_out.status.success(), "expired TTL must deny");
+
+    // 6b. MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS env allowlist works when --trusted-pubkey is omitted,
+    // while an empty env fails closed against self-signed receipts.
+    let env_allow = std::process::Command::new(molten_bin())
+        .env("MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS", &signer_pubkey)
+        .args([
+            "rising-tide",
+            "promote-check",
+            "--state-root",
+            state_str,
+            "--candidate-gen",
+            &candidate_gen,
+            "--require",
+            "deterministic_chaos_control_vm",
+            "--require",
+            "fresh_physical_host",
+            "--expected-rev",
+            "Aspen=ba34236e6",
+            "--now-unix",
+            "2100",
+            "--json",
+        ])
+        .output()
+        .expect("spawn env allow");
+    assert!(env_allow.status.success(), "env trust roots should allow");
+    let empty_env_deny = std::process::Command::new(molten_bin())
+        .env("MOLTEN_TRUSTED_SOURCE_GATE_PUBKEYS", "")
+        .args([
+            "rising-tide",
+            "promote-check",
+            "--state-root",
+            state_str,
+            "--candidate-gen",
+            &candidate_gen,
+            "--require",
+            "deterministic_chaos_control_vm",
+            "--require",
+            "fresh_physical_host",
+            "--expected-rev",
+            "Aspen=ba34236e6",
+            "--now-unix",
+            "2100",
+            "--json",
+        ])
+        .output()
+        .expect("spawn empty env deny");
+    assert!(!empty_env_deny.status.success(), "empty trust roots must fail closed");
 
     // 7. Matrix returns 9 repos × 6 columns, verifies trusted pubkey, and rejects untrusted pubkey.
     let matrix_out = run_molten(&[
@@ -362,6 +413,8 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
         &candidate_gen,
         "--require",
         "deterministic_chaos_control_vm",
+        "--trusted-pubkey",
+        &signer_pubkey,
         "--now-unix",
         "2100",
         "--json",
@@ -380,6 +433,7 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
 
     // 10. Signed hardware break-glass allows promotion for candidate_gen and denies stale_gen.
     let bg_key = ed25519_dalek::SigningKey::from_bytes(&[55u8; 32]);
+    let bg_pubkey = molten::rising_tide::verifying_key_id(&bg_key.verifying_key());
     let mut bg = molten::rising_tide::HardwareBreakGlass {
         schema: String::from(molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA),
         candidate_generation_blake3: candidate_gen.clone(),
@@ -397,6 +451,26 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
     let bg_path = tmp.path().join("break-glass.json");
     std::fs::write(&bg_path, serde_json::to_vec_pretty(&bg).expect("serialize bg")).expect("write bg");
 
+    // Self-signed break-glass from an untrusted key MUST fail closed.
+    let bg_untrusted = run_molten(&[
+        "rising-tide",
+        "promote-check",
+        "--state-root",
+        state_str,
+        "--candidate-gen",
+        &candidate_gen,
+        "--require",
+        "deterministic_chaos_control_vm",
+        "--trusted-pubkey",
+        &signer_pubkey,
+        "--break-glass",
+        bg_path.to_str().expect("utf8 bg path"),
+        "--now-unix",
+        "2100",
+        "--json",
+    ]);
+    assert!(!bg_untrusted.status.success(), "untrusted break-glass signer must fail closed");
+
     let bg_allow = run_molten(&[
         "rising-tide",
         "promote-check",
@@ -406,6 +480,8 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
         &candidate_gen,
         "--require",
         "deterministic_chaos_control_vm",
+        "--trusted-pubkey",
+        &bg_pubkey,
         "--break-glass",
         bg_path.to_str().expect("utf8 bg path"),
         "--now-unix",
@@ -431,6 +507,8 @@ fn end_to_end_emit_matrix_schedule_and_promote_check_cli() {
         &stale_gen,
         "--require",
         "deterministic_chaos_control_vm",
+        "--trusted-pubkey",
+        &bg_pubkey,
         "--break-glass",
         bg_path.to_str().expect("utf8 bg path"),
         "--now-unix",
@@ -603,6 +681,9 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         "--json",
     ]);
     assert!(emit_old_ok.status.success());
+    let old_ok_json: serde_json::Value = serde_json::from_slice(&emit_old_ok.stdout).expect("parse old ok json");
+    let supersede_pubkey =
+        old_ok_json["receipt"]["signer_key_id"].as_str().expect("supersede signer_key_id").to_owned();
 
     let allow_before_fail = run_molten(&[
         "rising-tide",
@@ -615,6 +696,8 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         "fresh_physical_host",
         "--expected-rev",
         "Aspen=ba34236e6",
+        "--trusted-pubkey",
+        &supersede_pubkey,
         "--now-unix",
         "1200",
         "--json",
@@ -661,6 +744,8 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         "fresh_physical_host",
         "--expected-rev",
         "Aspen=ba34236e6",
+        "--trusted-pubkey",
+        &supersede_pubkey,
         "--now-unix",
         "1200",
         "--json",
@@ -672,6 +757,7 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
 
     // 2. Future-dated HardwareBreakGlass fails closed via CLI.
     let bg_key = ed25519_dalek::SigningKey::from_bytes(&[88u8; 32]);
+    let bg_pubkey = molten::rising_tide::verifying_key_id(&bg_key.verifying_key());
     let mut future_bg = molten::rising_tide::HardwareBreakGlass {
         schema: String::from(molten::rising_tide::RISING_TIDE_BREAK_GLASS_SCHEMA),
         candidate_generation_blake3: candidate_gen.clone(),
@@ -697,6 +783,8 @@ fn cli_rejects_symlinks_traversal_schedule_stem_mismatch_superseding_failure_and
         &candidate_gen,
         "--require",
         "fresh_physical_host",
+        "--trusted-pubkey",
+        &bg_pubkey,
         "--break-glass",
         future_bg_path.to_str().expect("utf8 future bg"),
         "--now-unix",

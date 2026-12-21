@@ -4,6 +4,7 @@
 struct LivePeerAdmissionValueInput<'a> {
     decision: &'a str,
     peer_id: &'a str,
+    peer_endpoint_id: Option<&'a str>,
     ticket: &'a super::super::entitlements::ControlLiveTicket,
     admission_sequence: u64,
     expires_at: Option<u64>,
@@ -18,6 +19,9 @@ pub fn admit_control_live_peer(
     let state_root = crate::node_state::DirectoryRoot::open(input.state_root)?;
     super::super::storage::validate_state_root(input.state_root)?;
     super::super::storage::validate_node_id(input.peer_id)?;
+    if let Some(peer_endpoint_id) = input.peer_endpoint_id {
+        super::super::endpoints::validate_iroh_endpoint_id(peer_endpoint_id)?;
+    }
     super::super::guards::validate_ingress_refs(input.policy_refs, "node control live peer admission policy ref")?;
     super::super::guards::validate_ingress_refs(input.evidence_refs, "node control live peer admission evidence ref")?;
     super::super::storage::ensure_state_layout(&state_root)?;
@@ -48,6 +52,7 @@ pub fn admit_control_live_peer(
     let value = control_live_peer_admission_value(&LivePeerAdmissionValueInput {
         decision,
         peer_id: input.peer_id,
+        peer_endpoint_id: input.peer_endpoint_id,
         ticket: &ticket,
         admission_sequence: input.sequence,
         expires_at: input.expires_at,
@@ -64,7 +69,7 @@ fn control_live_peer_admission_value(
     input: &LivePeerAdmissionValueInput<'_>,
 ) -> crate::failures::Result<preserves::IOValue> {
     super::super::guards::validate_decision(input.decision)?;
-    Ok(crate::codec::record("node-control-live-peer-admission-v1", vec![
+    let mut fields = vec![
         crate::codec::string(crate::codec::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA),
         crate::codec::record("decision", vec![crate::codec::string(input.decision)]),
         crate::codec::record("peer", vec![crate::codec::string(input.peer_id)]),
@@ -102,24 +107,43 @@ fn control_live_peer_admission_value(
                 crate::codec::string("pass"),
             ]),
         ])]),
-    ]))
+    ];
+    if let Some(peer_endpoint_id) = input.peer_endpoint_id {
+        fields.push(crate::codec::record("peer-endpoint", vec![crate::codec::string(peer_endpoint_id)]));
+    }
+    Ok(crate::codec::record("node-control-live-peer-admission-v1", fields))
 }
 
 pub fn parse_control_live_peer_admission(
     value: &preserves::IOValue,
 ) -> crate::failures::Result<super::super::entitlements::ControlLivePeerAdmission> {
-    let fields = value.collect_simple_record("node-control-live-peer-admission-v1", Some(12)).ok_or_else(|| {
-        crate::failures::Failure::invalid_harness("expected <node-control-live-peer-admission-v1 ...>")
-    })?;
+    let (fields, has_peer_endpoint) = match value.collect_simple_record("node-control-live-peer-admission-v1", Some(13))
+    {
+        Some(items) => (items, true),
+        None => (
+            value.collect_simple_record("node-control-live-peer-admission-v1", Some(12)).ok_or_else(|| {
+                crate::failures::Failure::invalid_harness("expected <node-control-live-peer-admission-v1 ...>")
+            })?,
+            false,
+        ),
+    };
     super::super::guards::require_schema(
         &fields[0],
         crate::codec::NODE_CONTROL_LIVE_PEER_ADMISSION_SCHEMA,
         "node control live peer admission",
     )?;
+    let peer_endpoint_id = if has_peer_endpoint {
+        let ep = super::super::fields::record_string(&fields[12], "peer-endpoint")?;
+        super::super::endpoints::validate_iroh_endpoint_id(&ep)?;
+        Some(ep)
+    } else {
+        None
+    };
     Ok(super::super::entitlements::ControlLivePeerAdmission {
         admission_ref: crate::codec::canonical_hash(value)?,
         decision: super::super::fields::record_string(&fields[1], "decision")?,
         peer_id: super::super::fields::record_string(&fields[2], "peer")?,
+        peer_endpoint_id,
         ticket_ref: super::super::fields::record_ref_string(&fields[3], "ticket")?,
         node_id: super::super::fields::record_string(&fields[4], "node")?,
         topic: super::super::fields::record_string(&fields[5], "topic")?,

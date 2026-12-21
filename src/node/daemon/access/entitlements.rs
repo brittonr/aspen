@@ -56,6 +56,7 @@ pub struct ControlLivePeerAdmission {
     pub admission_ref: String,
     pub decision: String,
     pub peer_id: String,
+    pub peer_endpoint_id: Option<String>,
     pub ticket_ref: String,
     pub node_id: String,
     pub topic: String,
@@ -65,6 +66,19 @@ pub struct ControlLivePeerAdmission {
     pub evidence_refs: Vec<String>,
     pub diagnostics: Vec<String>,
     pub value: preserves::IOValue,
+}
+
+impl ControlLivePeerAdmission {
+    /// Returns the cryptographically pinned QUIC `iroh:<EndpointId>` for this admitted peer, if
+    /// present and syntactically valid (either explicit `peer_endpoint_id` or `peer_id` itself).
+    pub fn pinned_endpoint_id(&self) -> Option<&str> {
+        if let Some(endpoint_id) = self.peer_endpoint_id.as_deref() {
+            return super::super::endpoints::validate_iroh_endpoint_id(endpoint_id).ok().map(|_| endpoint_id);
+        }
+        super::super::endpoints::validate_iroh_endpoint_id(&self.peer_id)
+            .ok()
+            .map(|_| self.peer_id.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

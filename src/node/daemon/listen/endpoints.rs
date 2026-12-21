@@ -93,6 +93,49 @@ pub(in super::super) fn stable_live_endpoint_id(identity: &crate::credential::Id
     identity.endpoint_id.clone()
 }
 
+/// Strictly validates a canonical `iroh:<EndpointId>` transport identity string.
+pub(in super::super) fn validate_iroh_endpoint_id(raw: &str) -> crate::failures::Result<iroh::EndpointId> {
+    let encoded = raw.strip_prefix("iroh:").ok_or_else(|| {
+        crate::failures::Failure::invalid_harness(format!(
+            "live Iroh transport endpoint identity `{raw}` must start with `iroh:`"
+        ))
+    })?;
+    let parsed = encoded.parse::<iroh::EndpointId>().map_err(|error| {
+        crate::failures::Failure::invalid_harness(format!(
+            "live Iroh transport endpoint identity `{raw}` is not a valid iroh::EndpointId: {error}"
+        ))
+    })?;
+    if format!("iroh:{parsed}") != raw {
+        return Err(crate::failures::Failure::invalid_harness(format!(
+            "live Iroh transport endpoint identity `{raw}` is not in canonical format"
+        )));
+    }
+    Ok(parsed)
+}
+
+/// Derives a deterministic, unforgeable loopback sender secret from the node's own private
+/// transport secret so single-root loopback harnesses authenticate with a pinned `EndpointId`
+/// distinct from the receiver's `EndpointId`.
+pub(in super::super) fn loopback_sender_endpoint_secret(
+    state_root: &crate::node_state::DirectoryRoot,
+    identity: &crate::credential::Identity,
+) -> crate::failures::Result<iroh::SecretKey> {
+    let base_secret = stable_live_endpoint_secret(state_root, identity)?;
+    let derived = blake3::keyed_hash(&base_secret.to_bytes(), b"molten.node-control.live.loopback-sender.v1");
+    Ok(iroh::SecretKey::from_bytes(derived.as_bytes()))
+}
+
+/// Returns the canonical `iroh:<EndpointId>` of the node's unforgeable loopback sender keypair.
+pub fn loopback_sender_endpoint_id(state_root: &std::path::Path) -> crate::failures::Result<String> {
+    let root = crate::node_state::DirectoryRoot::open(state_root)?;
+    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+        &root,
+        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+    )?)?;
+    let secret = loopback_sender_endpoint_secret(&root, &identity)?;
+    Ok(format!("iroh:{}", secret.public()))
+}
+
 /// Only exchanged-hint-domain IP addresses are exported; relay addresses pass through.
 fn live_ticket_address_refs(addr: &iroh::EndpointAddr) -> Vec<String> {
     addr.addrs

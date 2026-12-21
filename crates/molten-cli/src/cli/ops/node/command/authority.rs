@@ -138,6 +138,8 @@ pub(crate) struct PeerAdmit {
     pub(crate) state_root: std::path::PathBuf,
     #[arg(long)]
     pub(crate) peer: String,
+    #[arg(long)]
+    pub(crate) peer_endpoint: Option<String>,
     #[arg(long, default_value_t = 1)]
     pub(crate) sequence: u64,
     #[arg(long)]

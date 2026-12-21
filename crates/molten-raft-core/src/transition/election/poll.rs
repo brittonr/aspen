@@ -97,7 +97,8 @@ pub(super) fn begin(
 // r[impl molten.consensus.raft_leader_stickiness]
 pub(in crate::transition) fn handle_request(transition: &mut MessagePlan<'_>, input: PreVoteRequestInput) {
     let state = &transition.next;
-    let is_granted = can_vote_in(state, input.term)
+    let is_granted = state.member_role.counts_for_quorum()
+        && can_vote_in(state, input.term)
         && is_vote_free_for(state, input.term, &input.candidate_id)
         && !holds_fresh_leader(state, &input.candidate_id)
         && support::candidate_log_is_up_to_date(state, input.last_log_index, input.last_log_term);

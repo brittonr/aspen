@@ -910,7 +910,7 @@ mod tests {
             "--replay-id",
             "replay-001",
             "--schema",
-            "mantle.flake-replay.v1",
+            "aspen.mantle.flake-replay-index-entry.v1",
             "--host",
             "britton-desktop",
             "--repo",

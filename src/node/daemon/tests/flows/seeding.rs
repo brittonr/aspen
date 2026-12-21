@@ -77,6 +77,7 @@ fn flow_admission(
         state_root: root,
         ticket_value: &ticket.value,
         peer_id: "peer:live-bundle",
+        peer_endpoint_id: None,
         sequence: 1,
         expires_at: Some(8),
         policy_refs,

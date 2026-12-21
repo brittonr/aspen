@@ -50,6 +50,7 @@ pub enum RisingTideError {
     },
     InvalidSignerKeyId(alloc::string::String),
     InvalidSignature(alloc::string::String),
+    EmptyTrustedKeyset,
     UntrustedSigner(alloc::string::String),
     InvalidBreakGlass(alloc::string::String),
     InvalidSchedule(alloc::string::String),
@@ -84,6 +85,9 @@ impl core::fmt::Display for RisingTideError {
             }
             Self::InvalidSignerKeyId(detail) => write!(formatter, "invalid signer_key_id: {detail}"),
             Self::InvalidSignature(detail) => write!(formatter, "invalid Ed25519 signature: {detail}"),
+            Self::EmptyTrustedKeyset => formatter.write_str(
+                "trusted_pubkeys must be non-empty (fail-closed: self-signed unpinned signers are rejected)",
+            ),
             Self::UntrustedSigner(key_id) => write!(formatter, "signer_key_id `{key_id}` is not in trusted keys"),
             Self::InvalidBreakGlass(detail) => write!(formatter, "invalid hardware break-glass override: {detail}"),
             Self::InvalidSchedule(detail) => write!(formatter, "invalid schedule: {detail}"),
@@ -670,8 +674,11 @@ impl HardwareBreakGlass {
         &self,
         expected_candidate_gen: &str,
         now_unix_secs: u64,
-        trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+        trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
     ) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+        if trusted_pubkeys.is_empty() {
+            return Err(RisingTideError::EmptyTrustedKeyset);
+        }
         self.validate_fields()?;
         if self.candidate_generation_blake3 != expected_candidate_gen {
             return Err(RisingTideError::InvalidBreakGlass(alloc::format!(
@@ -692,9 +699,7 @@ impl HardwareBreakGlass {
             )));
         }
         let key = parse_verifying_key_id(&self.signer_key_id)?;
-        if let Some(trusted) = trusted_pubkeys
-            && !is_key_trusted(&key, trusted)
-        {
+        if !is_key_trusted(&key, trusted_pubkeys) {
             return Err(RisingTideError::UntrustedSigner(self.signer_key_id.clone()));
         }
         verify_ed25519_strict(&key, &self.canonical_signing_payload(), &self.signature_hex)?;
@@ -784,16 +789,18 @@ pub struct RisingTidePromotionVerdict {
 /// Fail-closed evaluation of whether a candidate world generation may be promoted.
 ///
 /// Rejects:
+/// - empty `trusted_pubkeys` (fail-closed: operator-pinned trust roots are mandatory)
 /// - malformed `candidate_gen` or empty `required_classes`
 /// - missing required provenance classes
 /// - provenance substitution attempts (e.g., `LoopbackUnit` or `CassetteReplay` for VM/physical)
 /// - stale receipts (`generation_blake3` mismatch, `git_rev` mismatch, or TTL expiry)
 /// - empty `non_claims`
 /// - `status != Verified` (including `Failed` and `NotApplicable`)
-/// - invalid Ed25519 signatures
+/// - invalid or untrusted Ed25519 signatures
 ///
-/// Permits `hardware_break_glass` ONLY with a valid Ed25519 signature, matching candidate
-/// generation, non-empty `non_claims`, unexpired window, and allowed hardware `approver_kind`.
+/// Permits `hardware_break_glass` ONLY with a valid Ed25519 signature from `trusted_pubkeys`,
+/// matching candidate generation, non-empty `non_claims`, unexpired window, and allowed hardware
+/// `approver_kind`.
 pub fn evaluate_world_promotion(
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
@@ -801,6 +808,7 @@ pub fn evaluate_world_promotion(
     receipts: &[RisingTideReceipt],
     now_unix_secs: u64,
     hardware_break_glass: Option<HardwareBreakGlass>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> RisingTidePromotionVerdict {
     evaluate_world_promotion_with_trusted_keys(
         candidate_gen,
@@ -809,12 +817,12 @@ pub fn evaluate_world_promotion(
         receipts,
         now_unix_secs,
         hardware_break_glass,
-        None,
+        trusted_pubkeys,
     )
 }
 
-/// Same fail-closed promotion gate as [`evaluate_world_promotion`], additionally pinning signers
-/// to `trusted_pubkeys` when `Some`.
+/// Same fail-closed promotion gate as [`evaluate_world_promotion`], requiring a non-empty
+/// `trusted_pubkeys` trust-root set.
 pub fn evaluate_world_promotion_with_trusted_keys(
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
@@ -822,7 +830,7 @@ pub fn evaluate_world_promotion_with_trusted_keys(
     receipts: &[RisingTideReceipt],
     now_unix_secs: u64,
     hardware_break_glass: Option<HardwareBreakGlass>,
-    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> RisingTidePromotionVerdict {
     let dedup_required = dedup_classes(required_classes);
     let mut verdict = RisingTidePromotionVerdict {
@@ -841,6 +849,11 @@ pub fn evaluate_world_promotion_with_trusted_keys(
         break_glass_approver_kind: None,
         break_glass_non_claims: alloc::vec::Vec::new(),
     };
+
+    if trusted_pubkeys.is_empty() {
+        verdict.reasons.push(alloc::format!("{}", RisingTideError::EmptyTrustedKeyset));
+        return verdict;
+    }
 
     if let Err(error) = validate_blake3_hex(candidate_gen, "candidate_gen") {
         verdict.reasons.push(alloc::format!("{error}"));
@@ -940,7 +953,7 @@ fn select_latest_promotion_slots<'a>(
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
-    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
     rejected_out: &mut alloc::vec::Vec<RejectedReceipt>,
 ) -> PromotionSlotMap<'a> {
     let mut latest_by_slot: PromotionSlotMap<'a> = alloc::collections::BTreeMap::new();
@@ -1057,7 +1070,7 @@ fn check_receipt_freshness_for_promotion(
     candidate_gen: &str,
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
-    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> Result<alloc::string::String, RejectedReceipt> {
     let receipt_id = receipt.receipt_blake3();
     let reject = |reason: ReceiptRejectionReason, detail: alloc::string::String| RejectedReceipt {
@@ -1231,30 +1244,31 @@ pub struct FleetCapabilityMatrix {
 
 /// Projects signed Rising-Tide receipts into the deterministic 9-repo × 6-column fleet capability
 /// matrix (`OnixOS`, `Mantle`, `Aspen`, `Kiln`, `Noble`, `ChaosControl`, `Tile`, `Onix-Mesh`,
-/// `Onix-Darwin`).
+/// `Onix-Darwin`), requiring a non-empty `trusted_pubkeys` trust-root allowlist.
 pub fn project_fleet_capability_matrix(
     receipts: &[RisingTideReceipt],
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> FleetCapabilityMatrix {
     project_fleet_capability_matrix_with_trusted_keys(
         receipts,
         expected_repo_revs,
         expected_host_gens,
         now_unix_secs,
-        None,
+        trusted_pubkeys,
     )
 }
 
-/// Same projection as [`project_fleet_capability_matrix`], additionally enforcing signer key
-/// membership in `trusted_pubkeys` when `Some`.
+/// Same projection as [`project_fleet_capability_matrix`], requiring signer key membership in a
+/// non-empty `trusted_pubkeys` trust-root set.
 pub fn project_fleet_capability_matrix_with_trusted_keys(
     receipts: &[RisingTideReceipt],
     expected_repo_revs: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     expected_host_gens: &alloc::collections::BTreeMap<alloc::string::String, alloc::string::String>,
     now_unix_secs: u64,
-    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> FleetCapabilityMatrix {
     let mut rejected_receipts = alloc::vec::Vec::new();
     let mut unmapped_receipt_blake3s = alloc::vec::Vec::new();
@@ -1560,12 +1574,13 @@ pub fn parse_verifying_key_id(raw: &str) -> Result<ed25519_dalek::VerifyingKey, 
 
 fn verify_receipt_integrity_and_trust(
     receipt: &RisingTideReceipt,
-    trusted_pubkeys: Option<&[ed25519_dalek::VerifyingKey]>,
+    trusted_pubkeys: &[ed25519_dalek::VerifyingKey],
 ) -> Result<ed25519_dalek::VerifyingKey, RisingTideError> {
+    if trusted_pubkeys.is_empty() {
+        return Err(RisingTideError::EmptyTrustedKeyset);
+    }
     let key = receipt.verify_signature()?;
-    if let Some(trusted) = trusted_pubkeys
-        && !is_key_trusted(&key, trusted)
-    {
+    if !is_key_trusted(&key, trusted_pubkeys) {
         return Err(RisingTideError::UntrustedSigner(receipt.signer_key_id.clone()));
     }
     Ok(key)
@@ -1579,7 +1594,9 @@ fn map_integrity_error(error: &RisingTideError) -> ReceiptRejectionReason {
         RisingTideError::InvalidSignature(_) | RisingTideError::InvalidSignerKeyId(_) => {
             ReceiptRejectionReason::InvalidSignature
         }
-        RisingTideError::UntrustedSigner(_) => ReceiptRejectionReason::UntrustedSigner,
+        RisingTideError::EmptyTrustedKeyset | RisingTideError::UntrustedSigner(_) => {
+            ReceiptRejectionReason::UntrustedSigner
+        }
         _ => ReceiptRejectionReason::InvalidFields,
     }
 }
@@ -1883,15 +1900,30 @@ mod tests {
             1000,
             600,
         );
-        let allow =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), phys.clone()], 1600, None);
+        let trusted = [key.verifying_key()];
+        let allow = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), phys.clone()],
+            1600,
+            None,
+            &trusted,
+        );
         assert!(allow.allowed);
         assert_eq!(allow.decision, PromotionDecision::Allow);
         assert!(allow.missing_classes.is_empty());
 
         // 2. TTL expired by 1 second -> denied.
-        let expired =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), phys.clone()], 1601, None);
+        let expired = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), phys.clone()],
+            1601,
+            None,
+            &trusted,
+        );
         assert!(!expired.allowed);
         assert_eq!(expired.decision, PromotionDecision::Deny);
         assert_eq!(expired.missing_classes.len(), 2);
@@ -1909,8 +1941,15 @@ mod tests {
             1000,
             600,
         );
-        let gen_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), stale_gen], 1200, None);
+        let gen_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), stale_gen],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!gen_deny.allowed);
         assert_eq!(gen_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
         assert!(gen_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GenerationMismatch));
@@ -1927,8 +1966,15 @@ mod tests {
             1000,
             600,
         );
-        let rev_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), stale_rev], 1200, None);
+        let rev_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), stale_rev],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!rev_deny.allowed);
         assert!(rev_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::GitRevMismatch));
 
@@ -1955,8 +2001,15 @@ mod tests {
             1000,
             600,
         );
-        let sub_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), unit, cassette], 1200, None);
+        let sub_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), unit, cassette],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!sub_deny.allowed);
         assert_eq!(sub_deny.missing_classes, alloc::vec![RisingTideProvenanceClass::FreshPhysicalHost]);
         assert!(
@@ -1978,8 +2031,15 @@ mod tests {
             1000,
             600,
         );
-        let na_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), na_phys], 1200, None);
+        let na_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), na_phys],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!na_deny.allowed);
         assert!(na_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::StatusNotVerified));
 
@@ -1994,19 +2054,33 @@ mod tests {
             1000,
             600,
         );
-        let failed_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), failed_phys], 1200, None);
+        let failed_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), failed_phys],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!failed_deny.allowed);
 
         // 7. Tampered signature -> denied.
         let mut forged = phys.clone();
         forged.host = alloc::string::String::from("evil-host");
-        let sig_deny =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[vm.clone(), forged], 1200, None);
+        let sig_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), forged],
+            1200,
+            None,
+            &trusted,
+        );
         assert!(!sig_deny.allowed);
         assert!(sig_deny.rejected_receipts.iter().any(|r| r.reason == ReceiptRejectionReason::InvalidSignature));
 
-        // 8. Trusted pubkey pinning rejects receipts from untrusted signers.
+        // 8. Trusted pubkey pinning rejects receipts from untrusted signers and empty keysets.
         let other_key = test_signing_key(99);
         let untrusted_deny = evaluate_world_promotion_with_trusted_keys(
             &generation,
@@ -2015,22 +2089,45 @@ mod tests {
             &[vm.clone(), phys.clone()],
             1200,
             None,
-            Some(&[other_key.verifying_key()]),
+            &[other_key.verifying_key()],
         );
         assert!(!untrusted_deny.allowed);
         assert!(untrusted_deny.rejected_receipts.iter().all(|r| r.reason == ReceiptRejectionReason::UntrustedSigner));
 
+        let empty_keys_deny = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[vm.clone(), phys.clone()],
+            1200,
+            None,
+            &[],
+        );
+        assert!(!empty_keys_deny.allowed);
+        assert!(empty_keys_deny.reasons.iter().any(|reason| reason.contains("trusted_pubkeys must be non-empty")));
+
         // 9. Empty required_classes or malformed candidate_gen fails closed.
         assert!(
-            !evaluate_world_promotion(&generation, &expected_revs, &[], &[vm.clone(), phys.clone()], 1200, None)
-                .allowed
+            !evaluate_world_promotion(
+                &generation,
+                &expected_revs,
+                &[],
+                &[vm.clone(), phys.clone()],
+                1200,
+                None,
+                &trusted
+            )
+            .allowed
         );
-        assert!(!evaluate_world_promotion("not-hex", &expected_revs, &required, &[vm, phys], 1200, None).allowed);
+        assert!(
+            !evaluate_world_promotion("not-hex", &expected_revs, &required, &[vm, phys], 1200, None, &trusted).allowed
+        );
     }
 
     #[test]
     fn hardware_break_glass_requires_valid_signature_non_claims_and_approver_kind() {
         let bg_key = test_signing_key(21);
+        let trusted = [bg_key.verifying_key()];
         let generation = test_gen_hex("emergency-gen");
         let expected_revs = alloc::collections::BTreeMap::new();
         let required = [RisingTideProvenanceClass::CrossHostLive];
@@ -2049,8 +2146,31 @@ mod tests {
         };
         valid_bg.sign_with_key(&bg_key).expect("sign break-glass");
 
-        let allowed =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()));
+        // Self-signed break-glass with empty or mismatched trusted_pubkeys MUST fail closed!
+        assert!(matches!(valid_bg.verify(&generation, 1500, &[]), Err(RisingTideError::EmptyTrustedKeyset)));
+        let attacker_key = test_signing_key(77);
+        let mut self_signed_bg = valid_bg.clone();
+        self_signed_bg.sign_with_key(&attacker_key).expect("sign attacker break-glass");
+        assert!(matches!(
+            self_signed_bg.verify(&generation, 1500, &trusted),
+            Err(RisingTideError::UntrustedSigner(_))
+        ));
+        let deny_empty_bg =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()), &[]);
+        assert!(!deny_empty_bg.allowed);
+        let deny_untrusted_bg =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(self_signed_bg), &trusted);
+        assert!(!deny_untrusted_bg.allowed);
+
+        let allowed = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[],
+            1500,
+            Some(valid_bg.clone()),
+            &trusted,
+        );
         assert!(allowed.allowed);
         assert_eq!(allowed.decision, PromotionDecision::AllowWithBreakGlass);
         assert!(allowed.break_glass_used);
@@ -2060,43 +2180,62 @@ mod tests {
         let mut yubikey_bg = valid_bg.clone();
         yubikey_bg.approver_kind = alloc::string::String::from("yubikey-piv");
         yubikey_bg.sign_with_key(&bg_key).expect("sign yubikey break-glass");
-        let allowed_yk = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(yubikey_bg));
+        let allowed_yk =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(yubikey_bg), &trusted);
         assert!(allowed_yk.allowed);
         assert_eq!(allowed_yk.break_glass_approver_kind.as_deref(), Some("yubikey-piv"));
 
         // Empty non_claims is rejected.
         let mut no_nc = valid_bg.clone();
         no_nc.non_claims.clear();
-        let deny_no_nc = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(no_nc));
+        let deny_no_nc =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(no_nc), &trusted);
         assert!(!deny_no_nc.allowed);
 
         // Blank non_claims entry is rejected.
         let mut blank_nc = valid_bg.clone();
         blank_nc.non_claims = alloc::vec![alloc::string::String::from("   ")];
-        let deny_blank_nc = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(blank_nc));
+        let deny_blank_nc =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(blank_nc), &trusted);
         assert!(!deny_blank_nc.allowed);
 
         // Unapproved software approver_kind is rejected.
         let mut soft_bg = valid_bg.clone();
         soft_bg.approver_kind = alloc::string::String::from("software-ci-bot");
-        let deny_soft = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(soft_bg));
+        let deny_soft =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(soft_bg), &trusted);
         assert!(!deny_soft.allowed);
 
         // Wrong candidate generation is rejected (anti-replay across generations).
         let other_gen = test_gen_hex("other-gen");
-        let deny_replay =
-            evaluate_world_promotion(&other_gen, &expected_revs, &required, &[], 1500, Some(valid_bg.clone()));
+        let deny_replay = evaluate_world_promotion(
+            &other_gen,
+            &expected_revs,
+            &required,
+            &[],
+            1500,
+            Some(valid_bg.clone()),
+            &trusted,
+        );
         assert!(!deny_replay.allowed);
 
         // Expired break-glass is rejected.
-        let deny_expired =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2001, Some(valid_bg.clone()));
+        let deny_expired = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[],
+            2001,
+            Some(valid_bg.clone()),
+            &trusted,
+        );
         assert!(!deny_expired.allowed);
 
         // Tampered signature is rejected.
         let mut bad_sig = valid_bg;
         bad_sig.reason = alloc::string::String::from("tampered reason");
-        let deny_sig = evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(bad_sig));
+        let deny_sig =
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1500, Some(bad_sig), &trusted);
         assert!(!deny_sig.allowed);
     }
 
@@ -2259,12 +2398,27 @@ mod tests {
             600,
         );
 
+        let trusted = [key.verifying_key()];
         let matrix = project_fleet_capability_matrix(
-            &[aspen_vm.clone(), kiln_stale, darwin_na, mantle_unit_only],
+            &[aspen_vm.clone(), kiln_stale.clone(), darwin_na, mantle_unit_only],
             &expected_revs,
             &expected_gens,
             1200,
+            &trusted,
         );
+
+        // Empty trusted_pubkeys MUST fail closed and reject every self-signed receipt.
+        let empty_matrix =
+            project_fleet_capability_matrix(&[aspen_vm.clone(), kiln_stale], &expected_revs, &expected_gens, 1200, &[]);
+        assert_eq!(empty_matrix.rejected_receipts.len(), 2);
+        assert!(
+            empty_matrix
+                .rejected_receipts
+                .iter()
+                .all(|rejected| rejected.reason == ReceiptRejectionReason::UntrustedSigner)
+        );
+        let empty_aspen = empty_matrix.rows.iter().find(|r| r.repo == "Aspen").expect("Aspen row");
+        assert_eq!(empty_aspen.cells[&MatrixColumn::DeterministicChaosControlVm].state, MatrixCellState::NotRecorded);
 
         assert_eq!(matrix.rows.len(), 9);
         assert_eq!(matrix.columns.len(), 6);
@@ -2377,7 +2531,7 @@ mod tests {
             &expected_revs,
             &expected_gens,
             1200,
-            Some(&[trusted_key.verifying_key()]),
+            &[trusted_key.verifying_key()],
         );
 
         assert_eq!(matrix.rejected_receipts.len(), 2);
@@ -2472,6 +2626,7 @@ mod tests {
             600,
         );
 
+        let trusted = [key.verifying_key()];
         // Same host: newer Failed supersedes older Verified -> Deny (regardless of input slice order).
         let deny_fwd = evaluate_world_promotion(
             &generation,
@@ -2480,6 +2635,7 @@ mod tests {
             &[older_verified.clone(), newer_failed.clone()],
             1200,
             None,
+            &trusted,
         );
         assert!(!deny_fwd.allowed);
         assert_eq!(deny_fwd.decision, PromotionDecision::Deny);
@@ -2492,6 +2648,7 @@ mod tests {
             &[newer_failed.clone(), older_verified.clone()],
             1200,
             None,
+            &trusted,
         );
         assert!(!deny_rev.allowed);
         assert_eq!(deny_rev.decision, PromotionDecision::Deny);
@@ -2515,6 +2672,7 @@ mod tests {
             &[older_verified.clone(), other_host_failed],
             1200,
             None,
+            &trusted,
         );
         assert!(!deny_cross_host.allowed);
         assert_eq!(deny_cross_host.decision, PromotionDecision::Deny);
@@ -2538,6 +2696,7 @@ mod tests {
             &[older_verified.clone(), newer_failed.clone(), recovery_verified],
             1200,
             None,
+            &trusted,
         );
         assert!(allow_recovered.allowed);
         assert_eq!(allow_recovered.decision, PromotionDecision::Allow);
@@ -2552,6 +2711,7 @@ mod tests {
             &[older_verified, forged_failed],
             1200,
             None,
+            &trusted,
         );
         assert!(allow_ignores_forged.allowed);
         assert!(
@@ -2565,6 +2725,7 @@ mod tests {
     #[test]
     fn hardware_break_glass_rejects_future_dated_token() {
         let bg_key = test_signing_key(62);
+        let trusted = [bg_key.verifying_key()];
         let generation = test_gen_hex("future-bg-gen");
         let expected_revs = alloc::collections::BTreeMap::new();
         let required = [RisingTideProvenanceClass::CrossHostLive];
@@ -2583,15 +2744,22 @@ mod tests {
         future_bg.sign_with_key(&bg_key).expect("sign future break-glass");
 
         // now_unix_secs < issued_at_unix_secs -> rejected fail-closed.
-        let deny_future =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 1999, Some(future_bg.clone()));
+        let deny_future = evaluate_world_promotion(
+            &generation,
+            &expected_revs,
+            &required,
+            &[],
+            1999,
+            Some(future_bg.clone()),
+            &trusted,
+        );
         assert!(!deny_future.allowed);
         assert_eq!(deny_future.decision, PromotionDecision::Deny);
         assert!(deny_future.reasons.iter().any(|reason| reason.contains("not yet valid")));
 
         // At exact issued_at_unix_secs -> allowed.
         let allow_at_issue =
-            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2000, Some(future_bg));
+            evaluate_world_promotion(&generation, &expected_revs, &required, &[], 2000, Some(future_bg), &trusted);
         assert!(allow_at_issue.allowed);
         assert_eq!(allow_at_issue.decision, PromotionDecision::AllowWithBreakGlass);
     }

@@ -73,6 +73,11 @@ pub(super) fn handle_timeout(
     if matches!(state.rejoin, ReplicaRejoin::Rebuilding(_)) {
         return diskloss::retry(state, identity);
     }
+    if !state.member_role.may_initiate_election() {
+        let mut next = state.clone();
+        let timer = support::arm_election_timer(&mut next, identity)?;
+        return finish(next, vec![timer]);
+    }
     poll::begin(state, identity)
 }
 
@@ -147,7 +152,8 @@ pub(super) fn handle_request_vote(
         ));
         return Ok(());
     }
-    let can_vote = transition.next.voted_for.as_deref().is_none_or(|voted_for| voted_for == input.candidate_id);
+    let can_vote = transition.next.member_role.counts_for_quorum()
+        && transition.next.voted_for.as_deref().is_none_or(|voted_for| voted_for == input.candidate_id);
     let is_up_to_date =
         support::candidate_log_is_up_to_date(&transition.next, input.last_log_index, input.last_log_term);
     let is_granted = matches!(transition.next.rejoin, ReplicaRejoin::Voter) && can_vote && is_up_to_date;

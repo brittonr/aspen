@@ -73,6 +73,8 @@ pub struct ReplicaState {
     pub profile: ReplicaProfile,
     pub node_id: String,
     pub membership: StaticMembership,
+    pub member_role: MemberRole,
+    pub learners: alloc::collections::BTreeMap<String, LearnerProgress>,
     pub role: ReplicaRole,
     pub lifecycle: ReplicaLifecycle,
     pub rejoin: ReplicaRejoin,

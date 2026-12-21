@@ -211,6 +211,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
     let super::command::authority::PeerAdmit {
         state_root,
         peer,
+        peer_endpoint,
         sequence,
         expires_at,
         policy_refs,
@@ -223,6 +224,7 @@ pub(crate) fn peer_admit(input: super::command::authority::PeerAdmit) -> molten:
         state_root: &state_root,
         ticket_value: &ticket_value,
         peer_id: &peer,
+        peer_endpoint_id: peer_endpoint.as_deref(),
         sequence,
         expires_at,
         policy_refs: &policy_refs,

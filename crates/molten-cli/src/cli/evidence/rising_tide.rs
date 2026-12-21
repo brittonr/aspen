@@ -399,7 +399,7 @@ fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
         molten::rising_tide::validate_blake3_hex(generation, "expected-gen")
             .map_err(|error| invalid(format!("invalid expected-gen for host `{host}`: {error}")))?;
     }
-    let trusted_keys = parse_trusted_pubkeys(&args.trusted_pubkeys)?;
+    let trusted_keys = resolve_trusted_pubkeys(&args.trusted_pubkeys)?;
 
     let (valid_receipts, tampered) = load_receipts(&receipts_path)?;
     let mut matrix = molten::rising_tide::project_fleet_capability_matrix_with_trusted_keys(
@@ -407,7 +407,7 @@ fn run_matrix(args: MatrixArgs) -> molten::failures::Result<()> {
         &expected_revs,
         &expected_gens,
         now_unix_secs,
-        trusted_keys.as_deref(),
+        &trusted_keys,
     );
     matrix.rejected_receipts.extend(tampered);
 
@@ -446,7 +446,7 @@ fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
         None => current_unix_secs()?,
     };
     let expected_revs = parse_kv_pairs(&args.expected_revs, "expected-rev")?;
-    let trusted_keys = parse_trusted_pubkeys(&args.trusted_pubkeys)?;
+    let trusted_keys = resolve_trusted_pubkeys(&args.trusted_pubkeys)?;
     let break_glass: Option<molten::rising_tide::HardwareBreakGlass> = match args.break_glass {
         Some(path) => {
             validate_no_traversal_or_symlink_path(&path, "break_glass")?;
@@ -463,7 +463,7 @@ fn run_promote_check(args: PromoteCheckArgs) -> molten::failures::Result<()> {
         &valid_receipts,
         now_unix_secs,
         break_glass,
-        trusted_keys.as_deref(),
+        &trusted_keys,
     );
     verdict.rejected_receipts.extend(tampered);
 
@@ -828,17 +828,28 @@ fn parse_kv_pairs(
     Ok(map)
 }
 
-fn parse_trusted_pubkeys(raw_keys: &[String]) -> molten::failures::Result<Option<Vec<ed25519_dalek::VerifyingKey>>> {
-    if raw_keys.is_empty() {
-        return Ok(None);
+fn resolve_trusted_pubkeys(raw_keys: &[String]) -> molten::failures::Result<Vec<ed25519_dalek::VerifyingKey>> {
+    let hex_keys: Vec<String> = if raw_keys.is_empty() {
+        molten::daemon_core::load_operator_trusted_ed25519_public_keys().map_err(|error| {
+            invalid(format!(
+                "rising-tide requires --trusted-pubkey, {}, or {}: {error}",
+                molten::daemon_core::TRUSTED_SOURCE_GATE_PUBKEYS_ENV,
+                molten::daemon_core::DEFAULT_TRUSTED_SOURCE_GATE_PUBKEYS_FILE,
+            ))
+        })?
+    } else {
+        raw_keys.to_vec()
+    };
+    if hex_keys.is_empty() {
+        return Err(invalid("rising-tide trusted pubkeys allowlist must be non-empty"));
     }
-    let mut keys = Vec::with_capacity(raw_keys.len());
-    for raw in raw_keys {
+    let mut keys = Vec::with_capacity(hex_keys.len());
+    for raw in &hex_keys {
         let key = molten::rising_tide::parse_verifying_key_id(raw)
-            .map_err(|error| invalid(format!("invalid --trusted-pubkey `{raw}`: {error}")))?;
+            .map_err(|error| invalid(format!("invalid trusted pubkey `{raw}`: {error}")))?;
         keys.push(key);
     }
-    Ok(Some(keys))
+    Ok(keys)
 }
 
 fn current_unix_secs() -> molten::failures::Result<u64> {
@@ -910,6 +921,9 @@ mod tests {
         let key_path = state_root.join(super::DEFAULT_SIGNING_KEY_FILE);
         let seed = std::fs::read(&key_path).expect("generated key exists");
         assert_eq!(seed.len(), 32);
+        let seed_arr: [u8; 32] = seed.try_into().expect("32-byte seed");
+        let signing_key = ed25519_dalek::SigningKey::from_bytes(&seed_arr);
+        let trusted_pubkey = molten::rising_tide::verifying_key_id(&signing_key.verifying_key());
 
         // 2. Emit FreshPhysicalHost receipt.
         let parsed_emit_phys = <Harness as clap::Parser>::try_parse_from([
@@ -1011,7 +1025,7 @@ mod tests {
         assert_eq!(after_kvm.next_due_unix_secs, 4800);
         assert_eq!(after_kvm.last_claimed_by.as_deref(), Some("britton-desktop"));
 
-        // 4. Matrix succeeds and verifies signatures.
+        // 4. Matrix succeeds and verifies signatures against pinned trusted pubkey.
         let parsed_matrix = <Harness as clap::Parser>::try_parse_from([
             "rising-tide",
             "matrix",
@@ -1019,6 +1033,8 @@ mod tests {
             state_root_str,
             "--expected-rev",
             "Aspen=ba34236e6",
+            "--trusted-pubkey",
+            &trusted_pubkey,
             "--now-unix",
             "1200",
             "--json",
@@ -1040,6 +1056,8 @@ mod tests {
             "fresh_physical_host",
             "--expected-rev",
             "Aspen=ba34236e6",
+            "--trusted-pubkey",
+            &trusted_pubkey,
             "--now-unix",
             "1200",
             "--json",
@@ -1061,6 +1079,8 @@ mod tests {
             "cross_host_live",
             "--expected-rev",
             "Aspen=ba34236e6",
+            "--trusted-pubkey",
+            &trusted_pubkey,
             "--now-unix",
             "1200",
             "--json",

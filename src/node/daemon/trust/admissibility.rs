@@ -42,7 +42,7 @@ pub(in super::super) fn live_send_state_root_evidence_diagnostics(
                 .to_string(),
         );
     } else {
-        let peer_diagnostics = super::super::newcomers::evaluate_live_peer_bootstrap(state_root, envelope)?;
+        let peer_diagnostics = super::super::newcomers::evaluate_live_peer_bootstrap(state_root, envelope, None)?;
         if !peer_diagnostics.is_empty() {
             diagnostics.extend(peer_diagnostics);
             diagnostics.push(

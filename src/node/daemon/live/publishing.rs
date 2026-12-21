@@ -72,8 +72,22 @@ pub async fn control_live_iroh_loopback(
     let envelope = envelope_for_loopback(input)?;
     let topic_id = super::super::endpoints::control_live_topic_id(input.topic);
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
-    let receiver_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
-    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
+    let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+        &state_root,
+        &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+    )?)?;
+    let receiver_endpoint = super::super::endpoints::live_gossip_endpoint(
+        &lookup,
+        Some(super::super::endpoints::stable_live_endpoint_secret(&state_root, &identity)?),
+        None,
+    )
+    .await?;
+    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(
+        &lookup,
+        Some(super::super::endpoints::loopback_sender_endpoint_secret(&state_root, &identity)?),
+        None,
+    )
+    .await?;
     lookup.add_endpoint_info(receiver_endpoint.addr());
     lookup.add_endpoint_info(sender_endpoint.addr());
     let receiver_id = receiver_endpoint.id();

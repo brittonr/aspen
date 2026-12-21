@@ -16,7 +16,7 @@ pub(in super::super) async fn publish_with_retries(
     let mut diagnostics = Vec::with_capacity(attempt_capacity);
     let mut published = None;
     for attempt in 1..=effective_max_attempts {
-        match attempt_control_live_send(input, receiver_addr, envelope).await? {
+        match attempt_control_live_send(input, state_root, receiver_addr, envelope).await? {
             Ok(receipt) => {
                 published = Some(receipt);
                 break;
@@ -66,15 +66,32 @@ pub(in super::super) async fn publish_with_retries(
 
 async fn attempt_control_live_send(
     input: &super::super::offers::ControlLiveSendInput<'_>,
+    state_root: Option<&crate::node_state::DirectoryRoot>,
     receiver_addr: &iroh::EndpointAddr,
     envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> crate::failures::Result<std::result::Result<super::super::transits::ControlLiveIngressPublish, String>> {
     let lookup = iroh::address_lookup::memory::MemoryLookup::new();
     lookup.add_endpoint_info(receiver_addr.clone());
-    let sender_endpoint = match super::super::endpoints::live_gossip_endpoint(&lookup, None, input.bind_addr).await {
-        Ok(endpoint) => endpoint,
-        Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
+    let sender_secret = match state_root {
+        Some(root) => {
+            let identity = crate::credential::parse_identity(&super::super::storage::read_preserves(
+                root,
+                &crate::node_state::RelativePath::parse(super::super::settings::IDENTITY_FILE)?,
+            )?)?;
+            let own_secret = super::super::endpoints::stable_live_endpoint_secret(root, &identity)?;
+            if own_secret.public() != receiver_addr.id {
+                Some(own_secret)
+            } else {
+                Some(super::super::endpoints::loopback_sender_endpoint_secret(root, &identity)?)
+            }
+        }
+        None => None,
     };
+    let sender_endpoint =
+        match super::super::endpoints::live_gossip_endpoint(&lookup, sender_secret, input.bind_addr).await {
+            Ok(endpoint) => endpoint,
+            Err(error) => return Ok(Err(format!("live Iroh sender endpoint failed: {error}"))),
+        };
     lookup.add_endpoint_info(sender_endpoint.addr());
     let sender_gossip = iroh_gossip::Gossip::builder().spawn(sender_endpoint.clone());
     let sender_router = iroh::protocol::Router::builder(sender_endpoint)

@@ -8,6 +8,7 @@ mod diskloss;
 mod liveness;
 mod properties;
 mod rejoin;
+mod roles;
 mod steps;
 pub(crate) mod support;
 

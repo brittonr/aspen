@@ -17,6 +17,7 @@ fn export_reconcile_bundle(
             state_root: &delivery.root,
             ticket_value: &ticket.value,
             peer_id: "peer:reconcile",
+            peer_endpoint_id: None,
             sequence: 1,
             expires_at: None,
             policy_refs: &delivery.policy_refs,

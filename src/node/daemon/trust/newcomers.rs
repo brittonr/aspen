@@ -3,14 +3,22 @@
 pub(in super::super) fn evaluate_live_peer_bootstrap(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::super::transits::ControlIngressEnvelope,
+    delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
-    let mut diagnostics = Vec::with_capacity(envelope.peer_bootstrap_refs.len().saturating_add(1));
+    let mut diagnostics = Vec::with_capacity(envelope.peer_bootstrap_refs.len().saturating_add(2));
+    if let Some(transport_peer) = delivered_from
+        && let Err(error) = super::super::endpoints::validate_iroh_endpoint_id(transport_peer)
+    {
+        diagnostics.push(format!("node control live peer transport identity invalid: {error}"));
+        return Ok(diagnostics);
+    }
     let mut admitted_peer_ref = None;
     for peer_ref in envelope.peer_bootstrap_refs.iter() {
         match super::super::storage::read_ledger_artifact(state_root, peer_ref) {
             Ok(value) => match super::super::peering::parse_control_live_peer_admission(&value) {
                 Ok(admission) => {
-                    let admission_diagnostics = live_peer_admission_diagnostics(state_root, envelope, &admission)?;
+                    let admission_diagnostics =
+                        live_peer_admission_diagnostics(state_root, envelope, &admission, delivered_from)?;
                     if admission_diagnostics.is_empty() {
                         admitted_peer_ref = Some(admission.admission_ref);
                         break;
@@ -45,8 +53,9 @@ fn live_peer_admission_diagnostics(
     state_root: &crate::node_state::DirectoryRoot,
     envelope: &super::super::transits::ControlIngressEnvelope,
     admission: &super::super::entitlements::ControlLivePeerAdmission,
+    delivered_from: Option<&str>,
 ) -> crate::failures::Result<Vec<String>> {
-    let mut diagnostics = Vec::with_capacity(8);
+    let mut diagnostics = Vec::with_capacity(10);
     if admission.decision != "pass" {
         diagnostics.push(format!(
             "node control live peer admission {} decision {}",
@@ -58,6 +67,23 @@ fn live_peer_admission_diagnostics(
             "node control live peer admission {} peer {} does not match {}",
             admission.admission_ref, admission.peer_id, envelope.from_peer
         ));
+    }
+    if let Some(transport_peer) = delivered_from {
+        match admission.pinned_endpoint_id() {
+            Some(pinned) if pinned == transport_peer => {}
+            Some(pinned) => {
+                diagnostics.push(format!(
+                    "node control live peer admission {} pinned endpoint {pinned} does not match QUIC transport identity {transport_peer}",
+                    admission.admission_ref
+                ));
+            }
+            None => {
+                diagnostics.push(format!(
+                    "node control live peer admission {} does not pin a QUIC iroh::EndpointId (rejecting unpinned transport identity {transport_peer})",
+                    admission.admission_ref
+                ));
+            }
+        }
     }
     if admission.node_id != envelope.to_node {
         diagnostics.push(format!(

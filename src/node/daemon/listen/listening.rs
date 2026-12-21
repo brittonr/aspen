@@ -122,7 +122,12 @@ async fn loopback_pair(
         None,
     )
     .await?;
-    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(&lookup, None, None).await?;
+    let sender_endpoint = super::super::endpoints::live_gossip_endpoint(
+        &lookup,
+        Some(super::super::endpoints::loopback_sender_endpoint_secret(state_root, &identity)?),
+        None,
+    )
+    .await?;
     let ticket = super::super::endpoints::live_ticket_for_bound_endpoint(
         state_root,
         &identity,
@@ -183,8 +188,10 @@ pub(in super::super) async fn scan_events(
     let mut transport_receipt_refs = Vec::with_capacity(event_capacity);
     let mut neighbor_events = Vec::with_capacity(event_capacity);
     let mut observed_events = 0_u64;
+    let mut dropped_unauthenticated = 0_u64;
+    let max_dropped = super::super::settings::MAX_CONTROL_LIVE_LISTENER_EVENTS;
     let timeout = std::time::Duration::from_millis(input.event_timeout_ms);
-    for _ in 0..input.max_events {
+    while observed_events < input.max_events && dropped_unauthenticated < max_dropped {
         let event = match tokio::time::timeout(timeout, receiver.next()).await {
             Ok(Some(Ok(event))) => event,
             Ok(Some(Err(error))) => {
@@ -194,26 +201,39 @@ pub(in super::super) async fn scan_events(
             Ok(None) => break,
             Err(_) => break,
         };
-        observed_events += 1;
         match &event {
             iroh_gossip::api::Event::NeighborUp(endpoint) => {
+                observed_events += 1;
                 neighbor_events.push(format!("up:iroh:{endpoint}"));
             }
             iroh_gossip::api::Event::NeighborDown(endpoint) => {
+                observed_events += 1;
                 neighbor_events.push(format!("down:iroh:{endpoint}"));
             }
-            iroh_gossip::api::Event::Lagged => diagnostics.push("live Iroh serve listener lagged".to_string()),
+            iroh_gossip::api::Event::Lagged => {
+                observed_events += 1;
+                diagnostics.push("live Iroh serve listener lagged".to_string());
+            }
             iroh_gossip::api::Event::Received(_) => {
-                if let Some(received) = super::super::receiving::receive_control_live_ingress_event_with_root(
+                // Authenticate QUIC `delivered_from` + envelope in memory with ZERO disk writes.
+                // Only authenticated, admitted deliveries push to `transport_receipt_refs` and
+                // terminate the receive loop — spoofed/denied packets NEVER terminate `scan_events`.
+                if let Some(received) = super::super::receiving::try_receive_admitted_live_ingress_event(
                     state_root,
                     &event,
                     input.topic,
                     node_id,
                 )? {
+                    observed_events += 1;
                     transport_receipt_refs.push(received.transport_receipt_ref);
+                } else {
+                    dropped_unauthenticated += 1;
                 }
             }
-            _ => diagnostics.push("live Iroh serve listener observed unrecognized gossip event".to_string()),
+            _ => {
+                observed_events += 1;
+                diagnostics.push("live Iroh serve listener observed unrecognized gossip event".to_string());
+            }
         }
         if !transport_receipt_refs.is_empty() {
             break;

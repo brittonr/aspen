@@ -1,10 +1,18 @@
 //! Authority delegation checks for ingress envelopes.
 
-pub(in super::super) fn evaluate_live_authority_delegation(
+/// Read-only in-memory authority delegation check (performs ZERO disk writes).
+pub(in super::super) fn check_live_authority_delegation(
     root: &crate::node_state::DirectoryRoot,
     envelope: &super::super::transits::ControlIngressEnvelope,
-) -> crate::failures::Result<Vec<String>> {
+    delivered_from: Option<&str>,
+) -> crate::failures::Result<(Option<String>, Vec<String>)> {
     let mut diagnostics = Vec::with_capacity(envelope.authority_refs.len().saturating_add(2));
+    if let Some(transport_peer) = delivered_from
+        && let Err(error) = super::super::endpoints::validate_iroh_endpoint_id(transport_peer)
+    {
+        diagnostics.push(format!("node control live authority transport identity invalid: {error}"));
+        return Ok((None, diagnostics));
+    }
     let mut admitted_grant_ref = None;
     let candidate_authority_refs = envelope
         .authority_refs
@@ -18,7 +26,16 @@ pub(in super::super) fn evaluate_live_authority_delegation(
         match super::super::storage::read_ledger_artifact(root, authority_ref) {
             Ok(value) => match super::super::issuance::parse_control_authority_grant(&value) {
                 Ok(grant) => {
-                    let grant_diagnostics = authority_grant_diagnostics(envelope, &grant);
+                    let mut grant_diagnostics = authority_grant_diagnostics(envelope, &grant);
+                    if let Some(transport_peer) = delivered_from
+                        && grant.peer_id.starts_with("iroh:")
+                        && grant.peer_id != transport_peer
+                    {
+                        grant_diagnostics.push(format!(
+                            "node control authority grant {} endpoint {} does not match QUIC transport identity {transport_peer}",
+                            grant.grant_ref, grant.peer_id
+                        ));
+                    }
                     if grant_diagnostics.is_empty() {
                         admitted_grant_ref = Some(grant.grant_ref);
                         break;
@@ -44,6 +61,15 @@ pub(in super::super) fn evaluate_live_authority_delegation(
     if admitted_grant_ref.is_none() {
         diagnostics.push("node control live authority delegation missing admitted grant".to_string());
     }
+    Ok((admitted_grant_ref, diagnostics))
+}
+
+pub(in super::super) fn evaluate_live_authority_delegation(
+    root: &crate::node_state::DirectoryRoot,
+    envelope: &super::super::transits::ControlIngressEnvelope,
+    delivered_from: Option<&str>,
+) -> crate::failures::Result<Vec<String>> {
+    let (admitted_grant_ref, mut diagnostics) = check_live_authority_delegation(root, envelope, delivered_from)?;
     let decision = if admitted_grant_ref.is_some() { "pass" } else { "deny" };
     let receipt_value = super::super::stamps::receipt_value(&super::super::stamps::AuthorityReceiptValueInput {
         decision,

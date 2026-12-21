@@ -28,9 +28,24 @@ pub const DEV_CI_LMS_PUBKEY_BLAKE3_HEX: &str = "68b037bd70adb2f75b65676800f5b6b3
 pub const NPKG_V3_HEADER_SIZE: usize = 576;
 pub const NPKG_V3_MAGIC: &[u8; 8] = b"NPKG\x03\x00\x00\x00";
 pub const NPKG_VERSION_V3: u32 = 3;
+pub const NPKG_FLAG_HAS_EXEC_TEXT: u32 = 1 << 0;
+pub const NPKG_FLAG_HAS_WITNESS: u32 = 1 << 1;
+pub const NPKG_FLAG_HAS_APPROVAL: u32 = 1 << 2;
+pub const NPKG_FLAG_ELF_EXEC: u32 = 1 << 3;
+pub const NPKG_FLAG_ELF_DYN: u32 = 1 << 4;
+pub const NPKG_FLAG_FAT_MULTI_ISA: u32 = 1 << 5;
 pub const NPKG_FLAG_HAS_PROOF_TABLE: u32 = 1 << 6;
 pub const NPKG_V3_VERIFICATION_DEPTH: u32 = 3;
 pub const NPKG_V3_EXT_HDR_DOMAIN: &[u8] = b"noble-npkg-v3-ext-hdr/v1\0";
+pub const NPKG_PAGE_SIZE: u64 = 4096;
+pub const NPKG_SYMTAB_ENTRY_SIZE: u32 = 128;
+pub const NPKG_SYM_NAME_MAX: usize = 64;
+pub const NPKG_SYM_ISA_MAX: usize = 48;
+pub const NPKG_MAX_SYMBOLS: u32 = 4096;
+pub const NFAT_V1_MAGIC: &[u8; 8] = b"NFAT\x01\x00\x00\x00";
+pub const NFAT_HEADER_SIZE: usize = 16;
+pub const NFAT_RECORD_SIZE: usize = 64;
+pub const NFAT_MAX_SLICES: u32 = 16;
 pub const NPTB_V1_MAGIC: &[u8; 8] = b"NPTB\x01\x00\x00\x00";
 pub const NPTB_HEADER_SIZE: usize = 16;
 pub const NPTB_ENTRY_SIZE: usize = 256;
@@ -41,6 +56,29 @@ pub const NLD1_HEADER_PREFIX_BYTES: usize = 64;
 pub const NLD1_HEADER_SIZE: usize = 96;
 pub const NLD1_MIN_LEN: u64 = 96;
 pub const NLD1_DIGEST_DOMAIN: &[u8] = b"noble-lean-delta-export/v1\0";
+pub const SOURCE_GATE_TRUST_FILE: &str = "source-gate-trust.json";
+
+const ELF_MAGIC: [u8; 4] = *b"\x7fELF";
+const ELFCLASS64: u8 = 2;
+const ELFDATA2LSB: u8 = 1;
+const EV_CURRENT: u8 = 1;
+const ET_EXEC: u16 = 2;
+const ET_DYN: u16 = 3;
+const EM_X86_64: u16 = 62;
+const EM_AARCH64: u16 = 183;
+const EM_RISCV: u16 = 243;
+const ELF64_EHDR_SIZE: u16 = 64;
+const ELF64_PHENTSIZE: u16 = 56;
+const PT_LOAD: u32 = 1;
+const PT_DYNAMIC: u32 = 2;
+const PT_INTERP: u32 = 3;
+const PT_TLS: u32 = 7;
+const PT_GNU_STACK: u32 = 0x6474_e551;
+const PF_X: u32 = 1;
+const PF_W: u32 = 2;
+const AARCH64_NOP_LE: [u8; 4] = [0x1f, 0x20, 0x03, 0xd5];
+const RISCV64_NOP_LE: [u8; 4] = [0x13, 0x00, 0x00, 0x00];
+const SOURCE_GATE_TRUST_MAX_BYTES: u64 = 16_384;
 
 const FLEET_TCB_PINS_MAX_BYTES: u64 = 1_048_576;
 const FLEET_TCB_NPKG_MAX_BYTES: u64 = 128 * 1024 * 1024;
@@ -403,12 +441,22 @@ pub fn validate_npkg_v3_bytes(bytes: &[u8]) -> crate::failures::Result<NpkgV3Ver
     }
 
     let ext = parse_npkg_v3_ext_header(bytes, total_file_len_actual)?;
+    let sections = parse_and_validate_npkg_v3_sections(bytes, total_file_len_actual, &ext)?;
+    let symbols = validate_npkg_v3_symtab_and_exec_text(sections.symtab, sections.exec_text, sections.symtab_count)?;
+    validate_npkg_v3_payload_and_elf_binding(sections.payload, sections.exec_text, &symbols)?;
     let nld1_entry_count = validate_nptb_and_nld1_entries(bytes, &ext)?;
     Ok(NpkgV3Verification {
         blake3: blake3::hash(bytes),
         size_bytes: total_file_len_actual,
         nld1_entry_count,
     })
+}
+
+/// Companion generation-keyed `source-gate-trust.<molten_b3_prefix16>.json` filename so upgrading
+/// `molten` and rolling back to `$PREV_GEN` can coexist cleanly in the same state root.
+pub fn generation_keyed_trust_filename(molten_bin_hash: blake3::Hash) -> String {
+    let hex = molten_bin_hash.to_hex();
+    format!("source-gate-trust.{}.json", &hex.as_str()[..16])
 }
 
 /// Signs precomputed digests into a canonical `molten-node-source-trust-v2-mantle` trust document.
@@ -478,6 +526,44 @@ pub(super) fn admit_measured(
     let _parsed = parse_and_validate_mantle_trust(trust_bytes)?;
     let trusted_pubkeys = load_operator_trusted_ed25519_public_keys()?;
     admit_measured_with_fs(trust_bytes, measurement, &trusted_pubkeys, &LiveMantleFs)
+}
+
+/// Attempts admission against `source-gate-trust.json`, falling back to the companion
+/// generation-keyed `source-gate-trust.<molten_b3_prefix16>.json` when `current_bin_hash` is
+/// known (e.g. `Measurement::CurrentProcess` after a rollback to `$PREV_GEN`).
+pub(super) fn admit_root_with_generation_fallback(
+    root: &crate::node_state::DirectoryRoot,
+    current_bin_hash: Option<blake3::Hash>,
+    measurement: super::Measurement,
+    trusted_ed25519_public_keys: &[String],
+    fs: &dyn MantleFs,
+) -> crate::failures::Result<super::Accepted> {
+    let default_path = crate::node_state::RelativePath::parse(SOURCE_GATE_TRUST_FILE)?;
+    let primary_err = if root.try_exists(&default_path)? {
+        let primary_bytes = root.read(&default_path, SOURCE_GATE_TRUST_MAX_BYTES)?;
+        match admit_measured_with_fs(&primary_bytes, measurement, trusted_ed25519_public_keys, fs) {
+            Ok(accepted) => return Ok(accepted),
+            Err(err) => Some(err),
+        }
+    } else {
+        None
+    };
+
+    if let Some(bin_hash) = current_bin_hash {
+        let gen_file = generation_keyed_trust_filename(bin_hash);
+        let gen_path = crate::node_state::RelativePath::parse(&gen_file)?;
+        if root.try_exists(&gen_path)? {
+            let gen_bytes = root.read(&gen_path, SOURCE_GATE_TRUST_MAX_BYTES)?;
+            return admit_measured_with_fs(&gen_bytes, measurement, trusted_ed25519_public_keys, fs);
+        }
+    }
+
+    match primary_err {
+        Some(err) => Err(err),
+        None => Err(super::invalid(format!(
+            "missing {SOURCE_GATE_TRUST_FILE} and no matching generation-keyed source-gate-trust.<prefix16>.json found"
+        ))),
+    }
 }
 
 pub(super) fn admit_measured_with_fs(
@@ -760,6 +846,593 @@ fn parse_npkg_v3_ext_header(bytes: &[u8], total_file_len: u64) -> crate::failure
         proof_entry_count,
         proof_table_blake3,
     })
+}
+
+struct NpkgV3Sections<'a> {
+    symtab: &'a [u8],
+    symtab_count: u32,
+    payload: &'a [u8],
+    exec_text: &'a [u8],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+enum NpkgIsaProfile {
+    X86_64Avx512Vl,
+    X86_64Avx2,
+    X86_64Baseline,
+    Aarch64Neon,
+    Wasm32,
+    Riscv64,
+}
+
+impl NpkgIsaProfile {
+    const fn from_wire_id(id: u32) -> Option<Self> {
+        match id {
+            1 => Some(Self::X86_64Avx512Vl),
+            2 => Some(Self::X86_64Avx2),
+            3 => Some(Self::X86_64Baseline),
+            4 => Some(Self::Aarch64Neon),
+            5 => Some(Self::Wasm32),
+            6 => Some(Self::Riscv64),
+            _ => None,
+        }
+    }
+
+    fn parse_strict(raw: &str) -> Option<Self> {
+        match raw {
+            "x86_64-avx512vl" => Some(Self::X86_64Avx512Vl),
+            "x86_64-avx2" => Some(Self::X86_64Avx2),
+            "x86_64-baseline" => Some(Self::X86_64Baseline),
+            "aarch64-neon" => Some(Self::Aarch64Neon),
+            "wasm32" => Some(Self::Wasm32),
+            "riscv64" => Some(Self::Riscv64),
+            _ => None,
+        }
+    }
+
+    const fn expected_e_machine(self) -> Option<u16> {
+        match self {
+            Self::X86_64Avx512Vl | Self::X86_64Avx2 | Self::X86_64Baseline => Some(EM_X86_64),
+            Self::Aarch64Neon => Some(EM_AARCH64),
+            Self::Riscv64 => Some(EM_RISCV),
+            Self::Wasm32 => None,
+        }
+    }
+}
+
+struct NpkgParsedSymbol {
+    exec_offset: usize,
+    size_bytes: usize,
+    isa: NpkgIsaProfile,
+}
+
+fn checked_npkg_section<'a>(
+    bytes: &'a [u8],
+    total_file_len: u64,
+    offset: u64,
+    len: u64,
+    label: &str,
+) -> crate::failures::Result<&'a [u8]> {
+    if len == 0 {
+        if offset != 0 {
+            return Err(super::invalid(format!("npkg v3 empty section {label} must have offset 0")));
+        }
+        return Ok(&[]);
+    }
+    let header_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| super::invalid("header size overflow"))?;
+    if offset < header_u64 {
+        return Err(super::invalid(format!(
+            "npkg v3 section {label} offset {offset} overlaps {NPKG_V3_HEADER_SIZE}-byte header"
+        )));
+    }
+    let end = offset.checked_add(len).ok_or_else(|| super::invalid(format!("npkg v3 {label} range overflow")))?;
+    if end > total_file_len {
+        return Err(super::invalid(format!("npkg v3 section {label} extends past end of file")));
+    }
+    let start_usize = usize::try_from(offset).map_err(|_| super::invalid(format!("npkg v3 {label} offset cast")))?;
+    let end_usize = usize::try_from(end).map_err(|_| super::invalid(format!("npkg v3 {label} end cast")))?;
+    bytes
+        .get(start_usize..end_usize)
+        .ok_or_else(|| super::invalid(format!("npkg v3 section {label} out of bounds")))
+}
+
+fn parse_and_validate_npkg_v3_sections<'a>(
+    bytes: &'a [u8],
+    total_file_len: u64,
+    ext: &NpkgV3ExtHeader,
+) -> crate::failures::Result<NpkgV3Sections<'a>> {
+    let artifact_blake3 = read_bytes32(bytes, 112, "npkg v3 artifact_blake3")?;
+    let symtab_off = read_u64_le(bytes, 144, "npkg v3 symtab_offset")?;
+    let symtab_count = read_u32_le(bytes, 152, "npkg v3 symtab_count")?;
+    let symtab_entry_size = read_u32_le(bytes, 156, "npkg v3 symtab_entry_size")?;
+    let metadata_off = read_u64_le(bytes, 160, "npkg v3 metadata_offset")?;
+    let metadata_len = read_u64_le(bytes, 168, "npkg v3 metadata_len")?;
+    let payload_off = read_u64_le(bytes, 176, "npkg v3 payload_offset")?;
+    let payload_len = read_u64_le(bytes, 184, "npkg v3 payload_len")?;
+    let exec_text_off = read_u64_le(bytes, 192, "npkg v3 exec_text_offset")?;
+    let exec_text_len = read_u64_le(bytes, 200, "npkg v3 exec_text_len")?;
+    let witness_off = read_u64_le(bytes, 208, "npkg v3 witness_offset")?;
+    let witness_len = read_u64_le(bytes, 216, "npkg v3 witness_len")?;
+    let approval_off = read_u64_le(bytes, 224, "npkg v3 approval_offset")?;
+    let approval_len = read_u64_le(bytes, 232, "npkg v3 approval_len")?;
+
+    let symtab_blake3 = read_bytes32(bytes, 256, "npkg v3 symtab_blake3")?;
+    let metadata_blake3 = read_bytes32(bytes, 288, "npkg v3 metadata_blake3")?;
+    let payload_blake3 = read_bytes32(bytes, 320, "npkg v3 payload_blake3")?;
+    let exec_text_blake3 = read_bytes32(bytes, 352, "npkg v3 exec_text_blake3")?;
+    let witness_blake3 = read_bytes32(bytes, 384, "npkg v3 witness_blake3")?;
+    let approval_blake3 = read_bytes32(bytes, 416, "npkg v3 approval_blake3")?;
+
+    if symtab_count == 0 || symtab_count > NPKG_MAX_SYMBOLS || symtab_entry_size != NPKG_SYMTAB_ENTRY_SIZE {
+        return Err(super::invalid(format!(
+            "npkg v3 invalid symtab header: count={symtab_count} entry_size={symtab_entry_size}"
+        )));
+    }
+    if metadata_len == 0 || payload_len == 0 || exec_text_len == 0 {
+        return Err(super::invalid("npkg v3 metadata, payload, and exec_text sections must all be non-empty"));
+    }
+    let symtab_len = u64::from(symtab_count)
+        .checked_mul(u64::from(symtab_entry_size))
+        .ok_or_else(|| super::invalid("npkg v3 symtab length overflow"))?;
+
+    let symtab = checked_npkg_section(bytes, total_file_len, symtab_off, symtab_len, "symtab")?;
+    let metadata = checked_npkg_section(bytes, total_file_len, metadata_off, metadata_len, "metadata")?;
+    let payload = checked_npkg_section(bytes, total_file_len, payload_off, payload_len, "payload")?;
+    let exec_text = checked_npkg_section(bytes, total_file_len, exec_text_off, exec_text_len, "exec_text")?;
+    let witness = checked_npkg_section(bytes, total_file_len, witness_off, witness_len, "witness")?;
+    let approval = checked_npkg_section(bytes, total_file_len, approval_off, approval_len, "approval")?;
+
+    let mut regions: Vec<(u64, u64)> = Vec::with_capacity(8);
+    let header_u64 = u64::try_from(NPKG_V3_HEADER_SIZE).map_err(|_| super::invalid("header size overflow"))?;
+    regions.push((0, header_u64));
+    for (off, len) in [
+        (symtab_off, symtab_len),
+        (metadata_off, metadata_len),
+        (payload_off, payload_len),
+        (exec_text_off, exec_text_len),
+        (witness_off, witness_len),
+        (approval_off, approval_len),
+        (ext.proof_table_offset, ext.proof_table_len),
+    ] {
+        if len > 0 {
+            let end = off.checked_add(len).ok_or_else(|| super::invalid("npkg v3 section region overflow"))?;
+            regions.push((off, end));
+        }
+    }
+    regions.sort_unstable();
+    for pair in regions.windows(2) {
+        if let [prev, curr] = pair
+            && prev.1 > curr.0
+        {
+            return Err(super::invalid(
+                "npkg v3 sections overlap (header/symtab/metadata/payload/exec_text/proof_table must be pairwise disjoint)",
+            ));
+        }
+    }
+
+    if *blake3::hash(symtab).as_bytes() != symtab_blake3 {
+        return Err(super::invalid("npkg v3 symtab_blake3 digest mismatch"));
+    }
+    if *blake3::hash(metadata).as_bytes() != metadata_blake3 {
+        return Err(super::invalid("npkg v3 metadata_blake3 digest mismatch"));
+    }
+    let payload_digest = *blake3::hash(payload).as_bytes();
+    if payload_digest != payload_blake3 {
+        return Err(super::invalid("npkg v3 payload_blake3 digest mismatch"));
+    }
+    if artifact_blake3 != [0u8; 32] && artifact_blake3 != payload_digest {
+        return Err(super::invalid("npkg v3 artifact_blake3 does not match payload digest"));
+    }
+    if *blake3::hash(exec_text).as_bytes() != exec_text_blake3 {
+        return Err(super::invalid("npkg v3 exec_text_blake3 digest mismatch"));
+    }
+    if witness_len > 0 && *blake3::hash(witness).as_bytes() != witness_blake3 {
+        return Err(super::invalid("npkg v3 witness_blake3 digest mismatch"));
+    }
+    if approval_len > 0 && *blake3::hash(approval).as_bytes() != approval_blake3 {
+        return Err(super::invalid("npkg v3 approval_blake3 digest mismatch"));
+    }
+
+    Ok(NpkgV3Sections {
+        symtab,
+        symtab_count,
+        payload,
+        exec_text,
+    })
+}
+
+fn decode_npkg_nul_padded_ascii<'a>(slice: &'a [u8], field: &str) -> crate::failures::Result<&'a str> {
+    let first_nul = slice
+        .iter()
+        .position(|&byte| byte == 0)
+        .ok_or_else(|| super::invalid(format!("npkg v3 {field} missing NUL terminator")))?;
+    if first_nul == 0 {
+        return Err(super::invalid(format!("npkg v3 {field} must not be empty")));
+    }
+    if slice[first_nul..].iter().any(|&byte| byte != 0) {
+        return Err(super::invalid(format!("npkg v3 {field} has non-zero trailing padding")));
+    }
+    let raw = &slice[..first_nul];
+    if raw.iter().any(|&byte| byte < 0x20 || byte == 0x7f) {
+        return Err(super::invalid(format!("npkg v3 {field} contains control bytes")));
+    }
+    std::str::from_utf8(raw).map_err(|_| super::invalid(format!("npkg v3 {field} is not valid UTF-8")))
+}
+
+fn verify_npkg_exec_gap_padding(gap: &[u8], gap_offset: usize, isa: NpkgIsaProfile) -> crate::failures::Result<()> {
+    if gap.is_empty() {
+        return Ok(());
+    }
+    match isa {
+        NpkgIsaProfile::X86_64Baseline | NpkgIsaProfile::X86_64Avx2 | NpkgIsaProfile::X86_64Avx512Vl => {
+            if gap.iter().any(|&byte| byte != 0x00 && byte != 0x90 && byte != 0xcc) {
+                return Err(super::invalid("npkg v3 exec_text x86_64 gap contains non-inert bytes"));
+            }
+            Ok(())
+        }
+        NpkgIsaProfile::Aarch64Neon => {
+            if gap.iter().all(|&byte| byte == 0x00) {
+                return Ok(());
+            }
+            if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
+                return Err(super::invalid("npkg v3 exec_text aarch64 gap is not 4-byte aligned"));
+            }
+            if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != AARCH64_NOP_LE) {
+                return Err(super::invalid("npkg v3 exec_text aarch64 gap contains non-inert words"));
+            }
+            Ok(())
+        }
+        NpkgIsaProfile::Riscv64 => {
+            if gap.iter().all(|&byte| byte == 0x00) {
+                return Ok(());
+            }
+            if !gap_offset.is_multiple_of(4) || !gap.len().is_multiple_of(4) {
+                return Err(super::invalid("npkg v3 exec_text riscv64 gap is not 4-byte aligned"));
+            }
+            if gap.chunks_exact(4).any(|word| word != [0, 0, 0, 0] && word != RISCV64_NOP_LE) {
+                return Err(super::invalid("npkg v3 exec_text riscv64 gap contains non-inert words"));
+            }
+            Ok(())
+        }
+        NpkgIsaProfile::Wasm32 => {
+            if gap.iter().any(|&byte| byte != 0x00) {
+                return Err(super::invalid("npkg v3 exec_text wasm32 gap contains non-zero bytes"));
+            }
+            Ok(())
+        }
+    }
+}
+
+fn validate_npkg_v3_symtab_and_exec_text(
+    symtab: &[u8],
+    exec_text: &[u8],
+    symtab_count: u32,
+) -> crate::failures::Result<Vec<NpkgParsedSymbol>> {
+    let count = usize::try_from(symtab_count).map_err(|_| super::invalid("symtab_count cast"))?;
+    let entry_size = usize::try_from(NPKG_SYMTAB_ENTRY_SIZE).map_err(|_| super::invalid("symtab_entry_size cast"))?;
+    let mut symbols = Vec::with_capacity(count);
+    let mut intervals: Vec<(usize, usize, NpkgIsaProfile)> = Vec::with_capacity(count);
+    let mut seen: std::collections::BTreeSet<(String, NpkgIsaProfile)> = std::collections::BTreeSet::new();
+
+    for idx in 0..count {
+        let base = idx.checked_mul(entry_size).ok_or_else(|| super::invalid("symtab entry offset overflow"))?;
+        let entry = symtab.get(base..base + entry_size).ok_or_else(|| super::invalid("symtab entry truncated"))?;
+        let name = decode_npkg_nul_padded_ascii(&entry[0..NPKG_SYM_NAME_MAX], "symtab symbol name")?;
+        let offset = read_u32_le(entry, 64, "symtab exec_offset")?;
+        let size = read_u32_le(entry, 68, "symtab size")?;
+        let sym_reserved = read_u32_le(entry, 76, "symtab reserved")?;
+        if sym_reserved != 0 || size == 0 {
+            return Err(super::invalid("npkg v3 symtab entry has non-zero reserved field or zero size"));
+        }
+        let start = usize::try_from(offset).map_err(|_| super::invalid("symtab offset cast"))?;
+        let sz = usize::try_from(size).map_err(|_| super::invalid("symtab size cast"))?;
+        let end = start.checked_add(sz).ok_or_else(|| super::invalid("symtab span overflow"))?;
+        if end > exec_text.len() {
+            return Err(super::invalid("npkg v3 symtab symbol extends past exec_text"));
+        }
+        let isa_raw = decode_npkg_nul_padded_ascii(&entry[80..80 + NPKG_SYM_ISA_MAX], "symtab isa")?;
+        let isa = NpkgIsaProfile::parse_strict(isa_raw)
+            .ok_or_else(|| super::invalid(format!("npkg v3 unsupported symtab ISA `{isa_raw}`")))?;
+        if matches!(isa, NpkgIsaProfile::Aarch64Neon | NpkgIsaProfile::Riscv64)
+            && (!start.is_multiple_of(4) || !sz.is_multiple_of(4))
+        {
+            return Err(super::invalid("npkg v3 aarch64/riscv64 symbol span is not 4-byte aligned"));
+        }
+        if !seen.insert((name.to_owned(), isa)) {
+            return Err(super::invalid(format!("npkg v3 duplicate symtab entry `{name}` for ISA `{isa_raw}`")));
+        }
+        intervals.push((start, end, isa));
+        symbols.push(NpkgParsedSymbol {
+            exec_offset: start,
+            size_bytes: sz,
+            isa,
+        });
+    }
+
+    intervals.sort_unstable_by_key(|&(start, end, _)| (start, end));
+    let mut cursor = 0usize;
+    let mut prev_isa: Option<NpkgIsaProfile> = None;
+    for &(start, end, isa) in &intervals {
+        if start < cursor {
+            return Err(super::invalid("npkg v3 symtab contains overlapping exec_text intervals"));
+        }
+        let gap_isa = prev_isa.unwrap_or(isa);
+        verify_npkg_exec_gap_padding(&exec_text[cursor..start], cursor, gap_isa)?;
+        cursor = end;
+        prev_isa = Some(isa);
+    }
+    if let Some(last_isa) = prev_isa {
+        verify_npkg_exec_gap_padding(&exec_text[cursor..], cursor, last_isa)?;
+    }
+    Ok(symbols)
+}
+
+fn validate_npkg_v3_payload_and_elf_binding(
+    payload: &[u8],
+    exec_text: &[u8],
+    symbols: &[NpkgParsedSymbol],
+) -> crate::failures::Result<()> {
+    let mut syms_by_isa: std::collections::BTreeMap<NpkgIsaProfile, Vec<(usize, usize)>> =
+        std::collections::BTreeMap::new();
+    for sym in symbols {
+        syms_by_isa.entry(sym.isa).or_default().push((sym.exec_offset, sym.exec_offset + sym.size_bytes));
+    }
+    for spans in syms_by_isa.values_mut() {
+        spans.sort_unstable();
+    }
+
+    if payload.get(0..8) == Some(NFAT_V1_MAGIC.as_slice()) {
+        return validate_nfat_payload_and_elf_binding(payload, exec_text, symbols, &syms_by_isa);
+    }
+    if payload.get(0..4) == Some(ELF_MAGIC.as_slice()) {
+        if syms_by_isa.len() != 1 {
+            return Err(super::invalid("npkg v3 single-ELF64 payload must have symbols for exactly one ISA"));
+        }
+        let (&isa, spans) = syms_by_isa
+            .iter()
+            .next()
+            .ok_or_else(|| super::invalid("npkg v3 single-ELF64 payload has no symbols"))?;
+        let expected_machine = isa
+            .expected_e_machine()
+            .ok_or_else(|| super::invalid("npkg v3 non-ELF ISA cannot carry raw ELF64 payload"))?;
+        let pf_x_bytes = validate_elf64_and_extract_pf_x(payload, expected_machine, isa)?;
+        return verify_exec_text_matches_pf_x(exec_text, symbols, isa, spans, &pf_x_bytes);
+    }
+    Err(super::invalid("npkg v3 payload must be a valid NFAT\\x01\\x00\\x00\\x00 directory or ELF64 binary"))
+}
+
+fn validate_nfat_payload_and_elf_binding(
+    payload: &[u8],
+    exec_text: &[u8],
+    symbols: &[NpkgParsedSymbol],
+    syms_by_isa: &std::collections::BTreeMap<NpkgIsaProfile, Vec<(usize, usize)>>,
+) -> crate::failures::Result<()> {
+    if payload.len() < NFAT_HEADER_SIZE {
+        return Err(super::invalid("npkg v3 NFAT payload header truncated"));
+    }
+    let slice_count = read_u32_le(payload, 8, "npkg v3 NFAT slice_count")?;
+    let nfat_reserved = read_u32_le(payload, 12, "npkg v3 NFAT reserved")?;
+    if nfat_reserved != 0 || slice_count == 0 || slice_count > NFAT_MAX_SLICES {
+        return Err(super::invalid(format!(
+            "npkg v3 NFAT invalid header: slice_count={slice_count} reserved={nfat_reserved}"
+        )));
+    }
+    let count_usize = usize::try_from(slice_count).map_err(|_| super::invalid("NFAT slice_count cast"))?;
+    let dir_end = NFAT_HEADER_SIZE
+        .checked_add(count_usize.checked_mul(NFAT_RECORD_SIZE).ok_or_else(|| super::invalid("NFAT dir overflow"))?)
+        .ok_or_else(|| super::invalid("NFAT dir end overflow"))?;
+    if dir_end > payload.len() {
+        return Err(super::invalid("npkg v3 NFAT directory extends past payload"));
+    }
+
+    let mut seen_isas = std::collections::BTreeSet::new();
+    let mut cursor = dir_end;
+    for idx in 0..count_usize {
+        let rec_off = NFAT_HEADER_SIZE + idx * NFAT_RECORD_SIZE;
+        let isa_wire_id = read_u32_le(payload, rec_off, "NFAT isa_wire_id")?;
+        let res0 = read_u32_le(payload, rec_off + 4, "NFAT reserved0")?;
+        let slice_off = read_u64_le(payload, rec_off + 8, "NFAT slice_offset")?;
+        let slice_len = read_u64_le(payload, rec_off + 16, "NFAT slice_len")?;
+        let res1 = read_u64_le(payload, rec_off + 24, "NFAT reserved1")?;
+        let slice_b3 = read_bytes32(payload, rec_off + 32, "NFAT slice_blake3")?;
+        if res0 != 0 || res1 != 0 || slice_len == 0 || !slice_off.is_multiple_of(8) {
+            return Err(super::invalid("npkg v3 NFAT slice record has invalid alignment, length, or reserved bytes"));
+        }
+        let isa = NpkgIsaProfile::from_wire_id(isa_wire_id)
+            .ok_or_else(|| super::invalid(format!("npkg v3 NFAT unsupported ISA wire id {isa_wire_id}")))?;
+        if !seen_isas.insert(isa) {
+            return Err(super::invalid("npkg v3 NFAT contains duplicate ISA slice"));
+        }
+        let start = usize::try_from(slice_off).map_err(|_| super::invalid("NFAT slice_offset cast"))?;
+        let len = usize::try_from(slice_len).map_err(|_| super::invalid("NFAT slice_len cast"))?;
+        let end = start.checked_add(len).ok_or_else(|| super::invalid("NFAT slice end overflow"))?;
+        if start < cursor || end > payload.len() {
+            return Err(super::invalid("npkg v3 NFAT slice out of bounds or overlapping"));
+        }
+        cursor = end;
+        let slice_bytes = &payload[start..end];
+        if *blake3::hash(slice_bytes).as_bytes() != slice_b3 {
+            return Err(super::invalid("npkg v3 NFAT slice BLAKE3 digest mismatch"));
+        }
+        let isa_spans = syms_by_isa
+            .get(&isa)
+            .ok_or_else(|| super::invalid("npkg v3 NFAT slice has no corresponding symtab entries"))?;
+        if let Some(expected_machine) = isa.expected_e_machine() {
+            let pf_x_bytes = validate_elf64_and_extract_pf_x(slice_bytes, expected_machine, isa)?;
+            verify_exec_text_matches_pf_x(exec_text, symbols, isa, isa_spans, &pf_x_bytes)?;
+        }
+    }
+    for isa in syms_by_isa.keys() {
+        if !seen_isas.contains(isa) {
+            return Err(super::invalid("npkg v3 symtab ISA missing corresponding NFAT slice"));
+        }
+    }
+    Ok(())
+}
+
+fn validate_elf64_and_extract_pf_x(
+    elf: &[u8],
+    expected_e_machine: u16,
+    isa: NpkgIsaProfile,
+) -> crate::failures::Result<Vec<u8>> {
+    if elf.len() < usize::from(ELF64_EHDR_SIZE) {
+        return Err(super::invalid("npkg v3 ELF64 slice truncated below 64-byte header"));
+    }
+    if elf[0..4] != ELF_MAGIC || elf[4] != ELFCLASS64 || elf[5] != ELFDATA2LSB || elf[6] != EV_CURRENT {
+        return Err(super::invalid("npkg v3 ELF64 slice invalid e_ident (requires 64-bit little-endian ELF)"));
+    }
+    let e_type = read_u16_le(elf, 16, "ELF64 e_type")?;
+    if e_type != ET_EXEC && e_type != ET_DYN {
+        return Err(super::invalid(format!("npkg v3 ELF64 unsupported e_type {e_type}")));
+    }
+    let e_machine = read_u16_le(elf, 18, "ELF64 e_machine")?;
+    if e_machine != expected_e_machine {
+        return Err(super::invalid(format!(
+            "npkg v3 ELF64 e_machine {e_machine} mismatches expected {expected_e_machine}"
+        )));
+    }
+    let e_version = read_u32_le(elf, 20, "ELF64 e_version")?;
+    if e_version != u32::from(EV_CURRENT) {
+        return Err(super::invalid("npkg v3 ELF64 invalid e_version"));
+    }
+    let e_entry = read_u64_le(elf, 24, "ELF64 e_entry")?;
+    if matches!(isa, NpkgIsaProfile::Aarch64Neon | NpkgIsaProfile::Riscv64) && !e_entry.is_multiple_of(4) {
+        return Err(super::invalid("npkg v3 ELF64 entry point is not 4-byte aligned"));
+    }
+    let e_phoff = read_u64_le(elf, 32, "ELF64 e_phoff")?;
+    let e_ehsize = read_u16_le(elf, 52, "ELF64 e_ehsize")?;
+    let e_phentsize = read_u16_le(elf, 54, "ELF64 e_phentsize")?;
+    let e_phnum = read_u16_le(elf, 56, "ELF64 e_phnum")?;
+    if e_ehsize != ELF64_EHDR_SIZE
+        || e_phentsize != ELF64_PHENTSIZE
+        || e_phnum == 0
+        || e_phoff < u64::from(ELF64_EHDR_SIZE)
+    {
+        return Err(super::invalid("npkg v3 ELF64 invalid program header table geometry"));
+    }
+    let elf_len_u64 = u64::try_from(elf.len()).map_err(|_| super::invalid("ELF64 size overflow"))?;
+    let ph_table_end = e_phoff
+        .checked_add(
+            u64::from(e_phnum)
+                .checked_mul(u64::from(ELF64_PHENTSIZE))
+                .ok_or_else(|| super::invalid("ELF64 phdr table size overflow"))?,
+        )
+        .ok_or_else(|| super::invalid("ELF64 phdr table end overflow"))?;
+    if ph_table_end > elf_len_u64 {
+        return Err(super::invalid("npkg v3 ELF64 program header table extends past EOF"));
+    }
+
+    let phoff = usize::try_from(e_phoff).map_err(|_| super::invalid("ELF64 phoff cast"))?;
+    let phent = usize::from(ELF64_PHENTSIZE);
+    let mut pf_x_bytes: Vec<u8> = Vec::new();
+    let mut pf_x_count = 0usize;
+    let mut entry_in_pf_x = false;
+    let mut load_vaddrs: Vec<(u64, u64)> = Vec::new();
+
+    for idx in 0..usize::from(e_phnum) {
+        let base = phoff + idx * phent;
+        let p_type = read_u32_le(elf, base, "ELF64 p_type")?;
+        let p_flags = read_u32_le(elf, base + 4, "ELF64 p_flags")?;
+        if p_type == PT_INTERP || p_type == PT_TLS || p_type == PT_DYNAMIC {
+            return Err(super::invalid("npkg v3 ELF64 forbids PT_INTERP, PT_TLS, and PT_DYNAMIC segments"));
+        }
+        if p_type == PT_GNU_STACK && (p_flags & PF_X) != 0 {
+            return Err(super::invalid("npkg v3 ELF64 forbids executable PT_GNU_STACK"));
+        }
+        if p_type == PT_LOAD {
+            if (p_flags & (PF_W | PF_X)) == (PF_W | PF_X) {
+                return Err(super::invalid("npkg v3 ELF64 W^X violation: PT_LOAD has both PF_W and PF_X"));
+            }
+            let p_offset = read_u64_le(elf, base + 8, "ELF64 p_offset")?;
+            let p_vaddr = read_u64_le(elf, base + 16, "ELF64 p_vaddr")?;
+            let p_filesz = read_u64_le(elf, base + 32, "ELF64 p_filesz")?;
+            let p_memsz = read_u64_le(elf, base + 40, "ELF64 p_memsz")?;
+            let p_align = read_u64_le(elf, base + 48, "ELF64 p_align")?;
+            let is_exec = (p_flags & PF_X) != 0;
+            if p_filesz > p_memsz || (is_exec && (p_filesz != p_memsz || p_filesz == 0)) {
+                return Err(super::invalid("npkg v3 ELF64 PT_LOAD(PF_X) must have non-zero p_filesz == p_memsz"));
+            }
+            let file_end = p_offset.checked_add(p_filesz).ok_or_else(|| super::invalid("ELF64 file range overflow"))?;
+            if file_end > elf_len_u64 {
+                return Err(super::invalid("npkg v3 ELF64 PT_LOAD extends past EOF"));
+            }
+            let vaddr_end = p_vaddr.checked_add(p_memsz).ok_or_else(|| super::invalid("ELF64 vaddr range overflow"))?;
+            if p_align > 1 && (!p_align.is_power_of_two() || (p_offset % p_align) != (p_vaddr % p_align)) {
+                return Err(super::invalid("npkg v3 ELF64 PT_LOAD alignment mismatch"));
+            }
+            if (p_offset % NPKG_PAGE_SIZE) != (p_vaddr % NPKG_PAGE_SIZE) {
+                return Err(super::invalid("npkg v3 ELF64 PT_LOAD page offset mismatch"));
+            }
+            load_vaddrs.push((p_vaddr, vaddr_end));
+            if is_exec {
+                pf_x_count += 1;
+                if e_entry != 0 && e_entry >= p_vaddr && e_entry < vaddr_end {
+                    entry_in_pf_x = true;
+                }
+                let start = usize::try_from(p_offset).map_err(|_| super::invalid("ELF64 p_offset cast"))?;
+                let end = usize::try_from(file_end).map_err(|_| super::invalid("ELF64 file_end cast"))?;
+                pf_x_bytes.extend_from_slice(
+                    elf.get(start..end).ok_or_else(|| super::invalid("ELF64 PF_X slice out of bounds"))?,
+                );
+            }
+        }
+    }
+
+    load_vaddrs.sort_unstable();
+    for pair in load_vaddrs.windows(2) {
+        if let [prev, curr] = pair
+            && prev.1 > curr.0
+        {
+            return Err(super::invalid("npkg v3 ELF64 PT_LOAD segments overlap in virtual memory"));
+        }
+    }
+    if pf_x_count != 1 || pf_x_bytes.is_empty() {
+        return Err(super::invalid(format!(
+            "npkg v3 ELF64 must contain exactly 1 non-empty PT_LOAD(PF_X) segment, found {pf_x_count}"
+        )));
+    }
+    if e_entry != 0 && !entry_in_pf_x {
+        return Err(super::invalid("npkg v3 ELF64 e_entry lies outside PT_LOAD(PF_X)"));
+    }
+    Ok(pf_x_bytes)
+}
+
+fn verify_exec_text_matches_pf_x(
+    exec_text: &[u8],
+    all_symbols: &[NpkgParsedSymbol],
+    isa: NpkgIsaProfile,
+    isa_spans: &[(usize, usize)],
+    elf_pf_x_bytes: &[u8],
+) -> crate::failures::Result<()> {
+    let total_sym_bytes: usize = isa_spans.iter().map(|&(s, e)| e - s).sum();
+    let mut concat = Vec::with_capacity(total_sym_bytes);
+    for &(start, end) in isa_spans {
+        let slice =
+            exec_text.get(start..end).ok_or_else(|| super::invalid("npkg v3 symbol exec_text out of bounds"))?;
+        concat.extend_from_slice(slice);
+    }
+    if elf_pf_x_bytes == concat.as_slice() {
+        return Ok(());
+    }
+
+    if let (Some(&(first_start, _)), Some(&(_, last_end))) = (isa_spans.first(), isa_spans.last())
+        && let Some(end) = first_start.checked_add(elf_pf_x_bytes.len())
+        && end >= last_end
+        && end <= exec_text.len()
+    {
+        let overlaps_other_isa = all_symbols
+            .iter()
+            .any(|sym| sym.isa != isa && sym.exec_offset < end && (sym.exec_offset + sym.size_bytes) > first_start);
+        if !overlaps_other_isa
+            && let Some(contiguous) = exec_text.get(first_start..end)
+            && elf_pf_x_bytes == contiguous
+            && verify_npkg_exec_gap_padding(&exec_text[last_end..end], last_end, isa).is_ok()
+        {
+            return Ok(());
+        }
+    }
+
+    Err(super::invalid("npkg v3 split-brain detected: ELF64 PT_LOAD(PF_X) bytes do not match exec_text"))
 }
 
 fn validate_nptb_and_nld1_entries(bytes: &[u8], ext: &NpkgV3ExtHeader) -> crate::failures::Result<usize> {

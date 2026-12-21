@@ -186,7 +186,7 @@ fn apply_leader_commit(transition: &mut MessagePlan<'_>, leader_commit: u64) {
     transition.effects.push(ReplicaEffect::PersistCommit {
         through_index: next_commit,
     });
-    if !entries.is_empty() {
+    if !entries.is_empty() && transition.next.member_role.applies_state_machine() {
         transition.effects.push(ReplicaEffect::ApplyCommitted { entries });
     }
 }

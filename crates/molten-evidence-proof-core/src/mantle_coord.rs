@@ -7,7 +7,7 @@
 pub const MANTLE_GC_LEASE_SCHEMA: &str = "aspen.mantle.gc-lease.v1";
 pub const MANTLE_GC_PLAN_SCHEMA: &str = "aspen.mantle.gc-plan.v1";
 pub const MANTLE_GC_DECISION_SCHEMA: &str = "aspen.mantle.gc-decision.v1";
-pub const FLAKE_REPLAY_V1_SCHEMA: &str = "mantle.flake-replay.v1";
+pub const FLAKE_REPLAY_V1_SCHEMA: &str = "aspen.mantle.flake-replay-index-entry.v1";
 pub const DEBUG_SNAPSHOT_V1_SCHEMA: &str = "mantle.debug-snapshot.v1";
 pub const FLAKE_REPLAY_INDEX_SCHEMA: &str = "aspen.mantle.flake-replay-index.v1";
 
@@ -497,8 +497,9 @@ fn compute_gc_decision_digest(input: &DecisionDigestInput<'_>) -> alloc::string:
     alloc::string::String::from(hasher.finalize().to_hex().as_str())
 }
 
-/// Aspen-indexed record of a `mantle.flake-replay.v1` or `mantle.debug-snapshot.v1` bundle so
-/// failure reproduction bundles are discoverable across the fleet instead of stranded on one host.
+/// Aspen-indexed record of an `aspen.mantle.flake-replay-index-entry.v1` or
+/// `mantle.debug-snapshot.v1` bundle so failure reproduction bundles are discoverable across the
+/// fleet instead of stranded on one host.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlakeReplayRecord {
@@ -521,7 +522,7 @@ impl FlakeReplayRecord {
         validate_safe_stem(&self.replay_id, "replay_id")?;
         if !ALLOWED_FLAKE_REPLAY_SCHEMAS.contains(&self.schema.as_str()) {
             return Err(MantleCoordError::InvalidSchema {
-                expected: "mantle.flake-replay.v1 or mantle.debug-snapshot.v1",
+                expected: "aspen.mantle.flake-replay-index-entry.v1 or mantle.debug-snapshot.v1",
                 actual: self.schema.clone(),
             });
         }
@@ -557,8 +558,8 @@ impl FlakeReplayRecord {
     }
 }
 
-/// Deterministic fleet-wide Aspen World State index of `mantle.flake-replay.v1` and
-/// `mantle.debug-snapshot.v1` bundles.
+/// Deterministic fleet-wide Aspen World State index of `aspen.mantle.flake-replay-index-entry.v1`
+/// and `mantle.debug-snapshot.v1` bundles.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlakeReplayIndex {
@@ -1034,9 +1035,11 @@ mod tests {
         assert_eq!(index.index_digest_blake3(), index_rev.index_digest_blake3());
         assert_eq!(index.index_digest_blake3().len(), 64);
 
-        // Schema allowlist enforcement.
+        // Schema allowlist enforcement (including rejecting Kiln's colliding `mantle.flake-replay.v1`).
         let bad_schema = sample_replay("replay-bad", "mantle.unknown.v9", "aspen1", "repo", 1_000);
         assert!(matches!(bad_schema.validate(), Err(MantleCoordError::InvalidSchema { .. })));
+        let colliding_kiln_schema = sample_replay("replay-kiln", "mantle.flake-replay.v1", "aspen1", "repo", 1_000);
+        assert!(matches!(colliding_kiln_schema.validate(), Err(MantleCoordError::InvalidSchema { .. })));
 
         // Path traversal / unsafe replay_id stem enforcement.
         for bad_id in ["", ".", "..", ".hidden", "../escape", "a/b", "bad id"] {

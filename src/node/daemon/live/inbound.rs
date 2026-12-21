@@ -1,5 +1,4 @@
-//! Live ingress receive helpers: the first gossip event, receive diagnostics, and denied
-//! deliveries.
+//! Live ingress receive helpers: the first gossip event and receive diagnostics.
 
 use n0_future::StreamExt;
 
@@ -31,45 +30,16 @@ pub(in super::super) async fn receive_first_live_ingress_event(
     ))
 }
 
-pub(in super::super) fn denied_live_ingress_delivery(
-    state_root: &crate::node_state::DirectoryRoot,
-    envelope: &super::super::transits::ControlIngressEnvelope,
-    diagnostics: &[String],
-) -> crate::failures::Result<super::super::transits::ControlIngressDeliver> {
-    let receipt_value =
-        super::super::ingresses::ingress_receipt_value(&super::super::ingresses::IngressReceiptValueInput {
-            decision: "deny",
-            phase: "live-receive-deny",
-            transport: &envelope.transport,
-            envelope,
-            idempotency_receipt_ref: None,
-            queue_receipt_ref: None,
-            diagnostics,
-        })?;
-    let ingress_receipt_ref = crate::codec::canonical_hash(&receipt_value)?;
-    super::super::storage::write_preserves(
-        state_root,
-        &super::super::paths::control_ingress_receipt_path(&envelope.envelope_ref, "deliver")?,
-        &receipt_value,
-    )?;
-    super::super::storage::import_artifact(state_root, &receipt_value)?;
-    Ok(super::super::transits::ControlIngressDeliver {
-        envelope_ref: envelope.envelope_ref.clone(),
-        request_ref: envelope.request.request_ref.clone(),
-        ingress_receipt_ref,
-        ingress_receipt_value: receipt_value,
-        idempotency_receipt_ref: None,
-        queue_receipt_ref: None,
-        has_enqueued: false,
-    })
-}
-
 pub(in super::super) fn live_receive_diagnostics(
     topic: &str,
     receiver_node: &str,
+    delivered_from: &str,
     envelope: &super::super::transits::ControlIngressEnvelope,
 ) -> Vec<String> {
     let mut diagnostics = Vec::new();
+    if let Err(error) = super::super::endpoints::validate_iroh_endpoint_id(delivered_from) {
+        diagnostics.push(format!("node control live receive invalid transport peer identity: {error}"));
+    }
     if envelope.transport != super::super::settings::LIVE_CONTROL_INGRESS_TRANSPORT {
         diagnostics.push(format!(
             "node control live receive requires transport {LIVE_CONTROL_INGRESS_TRANSPORT}, got {}",
@@ -91,6 +61,15 @@ pub(in super::super) fn live_receive_diagnostics(
     }
     if envelope.peer_bootstrap_refs.is_empty() {
         diagnostics.push("node control live receive peer bootstrap refs missing".to_string());
+    }
+    if envelope.authority_refs.is_empty() || envelope.request.authority_refs.is_empty() {
+        diagnostics.push("node control live receive authority refs missing".to_string());
+    }
+    if envelope.policy_refs.is_empty() || envelope.request.policy_refs.is_empty() {
+        diagnostics.push("node control live receive policy refs missing".to_string());
+    }
+    if envelope.resource_refs.is_empty() || envelope.request.resource_refs.is_empty() {
+        diagnostics.push("node control live receive resource refs missing".to_string());
     }
     diagnostics
 }

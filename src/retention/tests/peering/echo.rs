@@ -90,10 +90,12 @@ fn live_direction_refs(root: &std::path::Path, peer_id: &str, label: &str) -> Li
         evidence_refs: &evidence_refs,
     })
     .expect("export live ticket");
+    let loopback_endpoint = crate::daemon_core::loopback_sender_endpoint_id(root).expect("loopback sender endpoint id");
     let admission = crate::daemon_core::admit_control_live_peer(&crate::daemon_core::ControlLivePeerAdmitInput {
         state_root: root,
         ticket_value: &ticket.value,
         peer_id,
+        peer_endpoint_id: Some(&loopback_endpoint),
         sequence: 1,
         expires_at: None,
         policy_refs: &policy_refs,

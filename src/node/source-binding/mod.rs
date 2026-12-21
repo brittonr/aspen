@@ -43,13 +43,28 @@ pub use mantle::MANTLE_PRODUCER_PROFILE;
 pub use mantle::MANTLE_TRUST_SCHEMA;
 pub use mantle::MantleAdmissionNonClaims;
 pub use mantle::MantleTrust;
+pub use mantle::NFAT_HEADER_SIZE;
+pub use mantle::NFAT_MAX_SLICES;
+pub use mantle::NFAT_RECORD_SIZE;
+pub use mantle::NFAT_V1_MAGIC;
 pub use mantle::NLD1_DIGEST_DOMAIN;
 pub use mantle::NLD1_HEADER_PREFIX_BYTES;
 pub use mantle::NLD1_HEADER_SIZE;
 pub use mantle::NLD1_MAGIC;
 pub use mantle::NLD1_MIN_LEN;
 pub use mantle::NLD1_VERSION_V1;
+pub use mantle::NPKG_FLAG_ELF_DYN;
+pub use mantle::NPKG_FLAG_ELF_EXEC;
+pub use mantle::NPKG_FLAG_FAT_MULTI_ISA;
+pub use mantle::NPKG_FLAG_HAS_APPROVAL;
+pub use mantle::NPKG_FLAG_HAS_EXEC_TEXT;
 pub use mantle::NPKG_FLAG_HAS_PROOF_TABLE;
+pub use mantle::NPKG_FLAG_HAS_WITNESS;
+pub use mantle::NPKG_MAX_SYMBOLS;
+pub use mantle::NPKG_PAGE_SIZE;
+pub use mantle::NPKG_SYM_ISA_MAX;
+pub use mantle::NPKG_SYM_NAME_MAX;
+pub use mantle::NPKG_SYMTAB_ENTRY_SIZE;
 pub use mantle::NPKG_V3_EXT_HDR_DOMAIN;
 pub use mantle::NPKG_V3_HEADER_SIZE;
 pub use mantle::NPKG_V3_MAGIC;
@@ -60,11 +75,13 @@ pub use mantle::NPTB_HEADER_SIZE;
 pub use mantle::NPTB_MAX_ENTRIES;
 pub use mantle::NPTB_V1_MAGIC;
 pub use mantle::NpkgV3Verification;
+pub use mantle::SOURCE_GATE_TRUST_FILE;
 pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_ENV;
 pub use mantle::TRUSTED_SOURCE_GATE_PUBKEYS_SCHEMA;
 pub use mantle::TrustedSourceGatePubkeysFile;
 pub use mantle::canonical_signing_message;
 pub use mantle::generate_ed25519_seed;
+pub use mantle::generation_keyed_trust_filename;
 pub use mantle::load_operator_trusted_ed25519_public_keys;
 pub use mantle::load_trusted_ed25519_public_keys_from_file;
 pub use mantle::parse_ed25519_seed;
@@ -220,6 +237,7 @@ pub fn verify_selected_node_output_with_root(
     })
 }
 
+#[derive(Clone, Copy)]
 enum Measurement {
     CurrentProcess,
     SelectedOutput,

@@ -531,28 +531,29 @@ impl RaftNode {
         let initial_election_ticks = deterministic_election_ticks(&voter_list, cmd_tx_seed(local_addr), deprioritized);
 
         let tick_ms = u64::try_from(config.tick.as_millis()).unwrap_or(u64::MAX);
-        let initial_telemetry = build_telemetry(
-            &replica,
+        let initial_telemetry = build_telemetry(&TelemetryInput {
+            replica: &replica,
             local_addr,
-            config.preferred_leader.as_deref(),
+            preferred_leader: config.preferred_leader.as_deref(),
             tick_ms,
             seeded,
             needs_genesis_snapshot,
-            term_fence.as_ref(),
+            term_fence: term_fence.as_ref(),
             highest_fencing_token,
             applied_commits,
-            0,
-            0,
-            0,
-            &counters,
-            &isolated,
-            None,
-        );
+            snapshots_installed: 0,
+            transfers_sent: 0,
+            transfers_accepted: 0,
+            counters: &counters,
+            isolated: &isolated,
+            last_error: None,
+        });
         let telemetry = Arc::new(SharedTelemetry {
             snapshot: Mutex::new(initial_telemetry),
         });
 
         let (cmd_tx, cmd_rx) = mpsc::channel(COMMAND_CHANNEL_CAPACITY);
+        let verified_last_applied = replica.last_applied;
 
         let driver = RuntimeDriver {
             config,
@@ -575,6 +576,9 @@ impl RaftNode {
             term_fence,
             highest_fencing_token,
             applied_commits,
+            verified_last_applied,
+            storage_halted: None,
+            apply_halted: None,
             snapshots_installed: 0,
             transfers_sent: 0,
             transfers_accepted: 0,
@@ -710,15 +714,106 @@ struct PendingProposal {
     reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
 }
 
-struct RuntimeDriver {
+trait RaftStorageBackend {
+    fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError>;
+    fn persist_entries(
+        &self,
+        truncate_from: Option<u64>,
+        entries: &[ReplicatedEntry],
+        payloads: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), RuntimeError>;
+    fn persist_snapshot(
+        &self,
+        snapshot: &ReplicaSnapshot,
+        bytes: &[u8],
+        is_suffix_retained: bool,
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError>;
+    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, RuntimeError>;
+    fn load_genesis_seed(&self) -> Result<Option<GenesisSeedPayload>, RuntimeError>;
+    fn save_genesis_seed(&self, seed: &GenesisSeedPayload, hard_state: &PersistedHardState)
+    -> Result<(), RuntimeError>;
+    fn save_genesis_seed_parts(
+        &self,
+        snapshot_index: u64,
+        snapshot_term: u64,
+        application_state_ref: &str,
+        bytes: &[u8],
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError>;
+}
+
+impl RaftStorageBackend for RedbRaftStore {
+    fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), RuntimeError> {
+        Self::save_hard_state(self, hard_state)
+    }
+
+    fn persist_entries(
+        &self,
+        truncate_from: Option<u64>,
+        entries: &[ReplicatedEntry],
+        payloads: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), RuntimeError> {
+        Self::persist_entries(self, truncate_from, entries, payloads)
+    }
+
+    fn persist_snapshot(
+        &self,
+        snapshot: &ReplicaSnapshot,
+        bytes: &[u8],
+        is_suffix_retained: bool,
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        Self::persist_snapshot(self, snapshot, bytes, is_suffix_retained, hard_state)
+    }
+
+    fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, RuntimeError> {
+        Self::load_snapshot_bytes(self)
+    }
+
+    fn load_genesis_seed(&self) -> Result<Option<GenesisSeedPayload>, RuntimeError> {
+        Self::load_genesis_seed(self)
+    }
+
+    fn save_genesis_seed(
+        &self,
+        seed: &GenesisSeedPayload,
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        Self::save_genesis_seed(self, seed, hard_state)
+    }
+
+    fn save_genesis_seed_parts(
+        &self,
+        snapshot_index: u64,
+        snapshot_term: u64,
+        application_state_ref: &str,
+        bytes: &[u8],
+        hard_state: &PersistedHardState,
+    ) -> Result<(), RuntimeError> {
+        Self::save_genesis_seed_parts(self, snapshot_index, snapshot_term, application_state_ref, bytes, hard_state)
+    }
+}
+
+trait RaftTransportBackend {
+    fn send(&self, frame: &RuntimeFrame);
+}
+
+impl RaftTransportBackend for IrohRaftTransport {
+    fn send(&self, frame: &RuntimeFrame) {
+        Self::send(self, frame);
+    }
+}
+
+struct RuntimeDriver<S = RedbRaftStore, T = IrohRaftTransport> {
     config: RaftNodeConfig,
     local_addr: SocketAddr,
     tick_ms: u64,
     command_schema_ref: String,
     identity: MoltenRaftIdentity,
     replica: ReplicaState,
-    store: RedbRaftStore,
-    transport: IrohRaftTransport,
+    store: S,
+    transport: T,
     counters: Arc<TransportCounters>,
     state_machine: Arc<dyn RaftStateMachine>,
     payloads: BTreeMap<String, Vec<u8>>,
@@ -733,6 +828,13 @@ struct RuntimeDriver {
     term_fence: Option<TermFence>,
     highest_fencing_token: u64,
     applied_commits: u64,
+    /// Last log index durably and successfully applied to `state_machine` (never advances on
+    /// missing payload or `state_machine.apply` error).
+    verified_last_applied: u64,
+    /// Fenced halt state entered on any Raft §5.2/§5.4 persistence failure.
+    storage_halted: Option<String>,
+    /// Fenced halt state entered on any committed-entry apply failure or missing payload.
+    apply_halted: Option<String>,
     snapshots_installed: u64,
     transfers_sent: u64,
     transfers_accepted: u64,
@@ -748,7 +850,7 @@ struct RuntimeDriver {
     shutdown: Arc<AtomicBool>,
 }
 
-impl RuntimeDriver {
+impl RuntimeDriver<RedbRaftStore, IrohRaftTransport> {
     async fn run(mut self, mut ingress_rx: mpsc::Receiver<RuntimeFrame>, mut cmd_rx: mpsc::Receiver<DriverCommand>) {
         let mut ticker = tokio::time::interval(self.config.tick);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -805,8 +907,41 @@ impl RuntimeDriver {
             let _ = ack.send(());
         }
     }
+}
+
+impl<S: RaftStorageBackend, T: RaftTransportBackend> RuntimeDriver<S, T> {
+    fn halted_error(&self) -> Option<RuntimeError> {
+        if let Some(ref reason) = self.storage_halted {
+            return Some(RuntimeError::Storage(format!("raft storage halted: {reason}")));
+        }
+        if let Some(ref reason) = self.apply_halted {
+            return Some(RuntimeError::Apply(format!("raft apply halted: {reason}")));
+        }
+        None
+    }
+
+    fn is_halted(&self) -> bool {
+        self.storage_halted.is_some() || self.apply_halted.is_some()
+    }
+
+    fn halt_on_storage_error(&mut self, err: &RuntimeError) {
+        let msg = err.to_string();
+        self.storage_halted = Some(msg.clone());
+        self.last_error = Some(msg);
+        self.fail_all_pending(err.clone());
+    }
+
+    fn halt_on_apply_error(&mut self, msg: String) -> RuntimeError {
+        let err = RuntimeError::Apply(msg.clone());
+        self.apply_halted = Some(msg.clone());
+        self.last_error = Some(msg);
+        err
+    }
 
     fn on_tick(&mut self) {
+        if self.is_halted() {
+            return;
+        }
         if self.replica.role == ReplicaRole::Leader {
             self.heartbeat_ticks_elapsed = self.heartbeat_ticks_elapsed.saturating_add(1);
             if self.heartbeat_ticks_elapsed >= HEARTBEAT_TICKS {
@@ -860,6 +995,9 @@ impl RuntimeDriver {
     }
 
     fn on_transfer_request(&mut self, target_id: String) -> Result<(), RuntimeError> {
+        if let Some(err) = self.halted_error() {
+            return Err(err);
+        }
         if self.replica.role != ReplicaRole::Leader {
             return Err(RuntimeError::NotLeader {
                 node_id: self.replica.node_id.clone(),
@@ -870,19 +1008,33 @@ impl RuntimeDriver {
         let transition =
             apply_replica_event(&self.replica, ReplicaEvent::TransferLeadership { target_id }, &self.identity)
                 .map_err(|err| RuntimeError::Config(format!("transfer leadership denied: {err:?}")))?;
+        let (persistence_effects, post_persist_effects) = partition_effects(transition.effects);
+        for effect in persistence_effects {
+            if let Err(err) = self.execute_persistence_effect(&transition.next, effect) {
+                self.halt_on_storage_error(&err);
+                return Err(err);
+            }
+        }
         self.replica = transition.next;
-        for effect in transition.effects {
+        self.replica.last_applied = self.verified_last_applied;
+        for effect in post_persist_effects {
             if let ReplicaEffect::Send { ref envelope } = effect
                 && matches!(envelope.message, Message::TimeoutNow { .. })
             {
                 self.transfers_sent = self.transfers_sent.saturating_add(1);
             }
-            self.execute_effect(effect);
+            self.execute_post_persist_effect(effect);
+            if self.is_halted() {
+                break;
+            }
         }
         Ok(())
     }
 
     fn on_frame(&mut self, frame: RuntimeFrame) {
+        if self.is_halted() {
+            return;
+        }
         if frame.sender_seeded {
             self.peers_known_seeded.insert(frame.envelope.from.clone());
         }
@@ -961,6 +1113,10 @@ impl RuntimeDriver {
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<CommitOutcome, RuntimeError>>,
     ) {
+        if let Some(err) = self.halted_error() {
+            let _ = reply.send(Err(err));
+            return;
+        }
         if self.replica.role != ReplicaRole::Leader {
             let _ = reply.send(Err(RuntimeError::NotLeader {
                 node_id: self.replica.node_id.clone(),
@@ -1029,23 +1185,48 @@ impl RuntimeDriver {
     }
 
     fn step(&mut self, event: ReplicaEvent) {
+        if self.is_halted() {
+            return;
+        }
         let prev_role = self.replica.role;
         match apply_replica_event(&self.replica, event, &self.identity) {
             Ok(transition) => {
+                // Raft §5.2/§5.4 persistence-before-send invariant:
+                // Execute EVERY durability effect (`PersistHardState`, `PersistRebuildMarker`,
+                // `PersistEntries`, `PersistCommit`, `PersistSnapshot`) against `transition.next`
+                // BEFORE committing `self.replica = transition.next` and BEFORE executing any
+                // `ReplicaEffect::Send` network frame. Any storage error aborts the step
+                // immediately and fences this replica (`storage_halted`).
+                let (persistence_effects, post_persist_effects) = partition_effects(transition.effects);
+                for effect in persistence_effects {
+                    if let Err(err) = self.execute_persistence_effect(&transition.next, effect) {
+                        self.halt_on_storage_error(&err);
+                        return;
+                    }
+                }
+
                 self.replica = transition.next;
+                // Keep `last_applied` pinned to the last verified applied index until
+                // `ApplyCommitted` / `RestoreApplicationSnapshot` actually succeeds.
+                self.replica.last_applied = self.verified_last_applied;
                 if let Some(fence) = &self.term_fence
                     && fence.term < self.replica.current_term
                 {
                     self.term_fence = None;
                 }
-                for effect in transition.effects {
-                    self.execute_effect(effect);
+                for effect in post_persist_effects {
+                    self.execute_post_persist_effect(effect);
+                    if self.is_halted() {
+                        return;
+                    }
                 }
                 if prev_role == ReplicaRole::Leader && self.replica.role != ReplicaRole::Leader {
                     self.peers_known_seeded.clear();
                     self.fail_pending_leadership_lost();
                 }
-                self.maybe_create_snapshot();
+                if !self.is_halted() {
+                    self.maybe_create_snapshot();
+                }
             }
             Err(error) => {
                 self.last_error = Some(format!("raft transition denied: {error:?}"));
@@ -1053,78 +1234,75 @@ impl RuntimeDriver {
         }
     }
 
-    fn execute_effect(&mut self, effect: ReplicaEffect) {
+    fn execute_persistence_effect(
+        &mut self,
+        next_replica: &ReplicaState,
+        effect: ReplicaEffect,
+    ) -> Result<(), RuntimeError> {
         match effect {
             ReplicaEffect::PersistHardState {
                 term,
                 voted_for,
                 is_recovery_required,
             } => {
-                let hard = self.hard_state_snapshot(term, voted_for, is_recovery_required);
-                if let Err(err) = self.store.save_hard_state(&hard) {
-                    self.last_error = Some(err.to_string());
-                }
+                let hard = self.hard_state_snapshot_for(next_replica, term, voted_for, is_recovery_required);
+                self.store.save_hard_state(&hard)
             }
             ReplicaEffect::PersistRebuildMarker { .. } => {
-                let hard = self.hard_state_snapshot(
-                    self.replica.current_term,
-                    self.replica.voted_for.clone(),
-                    matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                let hard = self.hard_state_snapshot_for(
+                    next_replica,
+                    next_replica.current_term,
+                    next_replica.voted_for.clone(),
+                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
                 );
-                if let Err(err) = self.store.save_hard_state(&hard) {
-                    self.last_error = Some(err.to_string());
-                }
+                self.store.save_hard_state(&hard)
             }
             ReplicaEffect::PersistEntries { truncate_from, entries } => {
-                if let Err(err) = self.store.persist_entries(truncate_from, &entries, &self.payloads) {
-                    self.last_error = Some(err.to_string());
-                }
+                self.store.persist_entries(truncate_from, &entries, &self.payloads)
             }
-            ReplicaEffect::FlushLog { .. } => {}
+            ReplicaEffect::FlushLog { .. } => Ok(()),
             ReplicaEffect::PersistCommit { .. } => {
-                let hard = self.hard_state_snapshot(
-                    self.replica.current_term,
-                    self.replica.voted_for.clone(),
-                    matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                let hard = self.hard_state_snapshot_for(
+                    next_replica,
+                    next_replica.current_term,
+                    next_replica.voted_for.clone(),
+                    matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
                 );
-                if let Err(err) = self.store.save_hard_state(&hard) {
-                    self.last_error = Some(err.to_string());
-                }
+                self.store.save_hard_state(&hard)
             }
             ReplicaEffect::PersistSnapshot {
                 snapshot,
                 is_suffix_retained,
             } => {
                 let loaded_bytes = if self.pending_snapshot_bytes.is_none() {
-                    match self.store.load_snapshot_bytes() {
-                        Ok(bytes) => bytes,
-                        Err(err) => {
-                            self.last_error = Some(err.to_string());
-                            None
-                        }
-                    }
+                    self.store.load_snapshot_bytes()?
                 } else {
                     None
                 };
                 if let Some(bytes) = self.pending_snapshot_bytes.as_deref().or(loaded_bytes.as_deref()) {
-                    let hard = self.hard_state_snapshot(
-                        self.replica.current_term,
-                        self.replica.voted_for.clone(),
-                        matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    let hard = self.hard_state_snapshot_for(
+                        next_replica,
+                        next_replica.current_term,
+                        next_replica.voted_for.clone(),
+                        matches!(next_replica.rejoin, ReplicaRejoin::Recovering(_)),
                     );
-                    if let Err(err) = self.store.persist_snapshot(&snapshot, bytes, is_suffix_retained, &hard) {
-                        self.last_error = Some(err.to_string());
-                    }
+                    self.store.persist_snapshot(&snapshot, bytes, is_suffix_retained, &hard)?;
                 }
-                let referenced: BTreeSet<String> = self
-                    .replica
+                let referenced: BTreeSet<String> = next_replica
                     .log
                     .iter()
                     .filter(|entry| !entry.is_leader_noop())
                     .map(|entry| entry.command_ref.clone())
                     .collect();
                 self.payloads.retain(|command_ref, _| referenced.contains(command_ref));
+                Ok(())
             }
+            _ => Ok(()),
+        }
+    }
+
+    fn execute_post_persist_effect(&mut self, effect: ReplicaEffect) {
+        match effect {
             ReplicaEffect::Send { envelope } => {
                 self.send_envelope(envelope);
             }
@@ -1140,8 +1318,8 @@ impl RuntimeDriver {
                     match self.store.load_snapshot_bytes() {
                         Ok(bytes) => bytes,
                         Err(err) => {
-                            self.last_error = Some(err.to_string());
-                            None
+                            self.halt_on_storage_error(&err);
+                            return;
                         }
                     }
                 } else {
@@ -1156,6 +1334,8 @@ impl RuntimeDriver {
                         Ok(()) => {
                             self.seeded = true;
                             self.snapshots_installed = self.snapshots_installed.saturating_add(1);
+                            self.verified_last_applied = snapshot.last_included_index;
+                            self.replica.last_applied = snapshot.last_included_index;
                             restore_snapshot_fence(
                                 &self.identity,
                                 &snapshot,
@@ -1169,17 +1349,17 @@ impl RuntimeDriver {
                                 matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
                             );
                             if let Err(err) = self.store.save_hard_state(&hard) {
-                                self.last_error = Some(err.to_string());
+                                self.halt_on_storage_error(&err);
                             }
                         }
                         Err(err) => {
-                            self.last_error = Some(format!("install snapshot failed: {err}"));
+                            let _ = self.halt_on_apply_error(format!("install snapshot failed: {err}"));
                         }
                     }
                 }
             }
             ReplicaEffect::ApplyCommitted { entries } => {
-                self.apply_committed_entries(&entries);
+                let _ = self.apply_committed_entries(&entries);
             }
             ReplicaEffect::ProposalOutcome {
                 request_ref,
@@ -1200,12 +1380,22 @@ impl RuntimeDriver {
                     let _ = pending.reply.send(Err(err));
                 }
             }
-            ReplicaEffect::ReadOutcome { .. } | ReplicaEffect::LifecycleChanged { .. } => {}
+            ReplicaEffect::ReadOutcome { .. }
+            | ReplicaEffect::LifecycleChanged { .. }
+            | ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. } => {}
         }
     }
 
-    fn apply_committed_entries(&mut self, entries: &[ReplicatedEntry]) {
+    fn apply_committed_entries(&mut self, entries: &[ReplicatedEntry]) -> Result<(), RuntimeError> {
         for entry in entries {
+            if let Some(err) = self.halted_error() {
+                return Err(err);
+            }
             if entry.is_leader_noop() {
                 if let Ok(token) = compute_fencing_token(entry.term, entry.index)
                     && let Ok(entry_ref) = self.identity.entry_ref(entry)
@@ -1219,14 +1409,20 @@ impl RuntimeDriver {
                         token,
                         commit_receipt_ref: entry_ref,
                     });
-                    let hard = self.hard_state_snapshot(
-                        self.replica.current_term,
-                        self.replica.voted_for.clone(),
-                        matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
-                    );
-                    if let Err(err) = self.store.save_hard_state(&hard) {
-                        self.last_error = Some(err.to_string());
-                    }
+                }
+                let prev_applied = self.verified_last_applied;
+                self.verified_last_applied = entry.index;
+                self.replica.last_applied = entry.index;
+                let hard = self.hard_state_snapshot(
+                    self.replica.current_term,
+                    self.replica.voted_for.clone(),
+                    matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                );
+                if let Err(err) = self.store.save_hard_state(&hard) {
+                    self.verified_last_applied = prev_applied;
+                    self.replica.last_applied = prev_applied;
+                    self.halt_on_storage_error(&err);
+                    return Err(err);
                 }
                 continue;
             }
@@ -1241,53 +1437,69 @@ impl RuntimeDriver {
                         (token, entry_ref)
                     }
                     Err(err) => {
-                        self.last_error = Some(err.to_string());
+                        let halted_err = self.halt_on_apply_error(err.to_string());
                         if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                            let _ = pending.reply.send(Err(err));
+                            let _ = pending.reply.send(Err(halted_err.clone()));
                         }
-                        continue;
+                        return Err(halted_err);
                     }
                 },
             };
             let Some(payload) = self.payloads.get(&entry.command_ref).cloned() else {
-                let err = RuntimeError::Apply(format!(
-                    "missing command payload for committed entry {} ({})",
-                    entry.index, entry.command_ref
-                ));
-                self.last_error = Some(err.to_string());
+                let msg =
+                    format!("missing command payload for committed entry {} ({})", entry.index, entry.command_ref);
+                let err = self.halt_on_apply_error(msg);
                 if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                    let _ = pending.reply.send(Err(err));
+                    let _ = pending.reply.send(Err(err.clone()));
                 }
-                continue;
+                return Err(err);
             };
-            let result = self.state_machine.apply(entry.index, entry.term, fence, &payload);
-            self.applied_commits = self.applied_commits.saturating_add(1);
-            let hard = self.hard_state_snapshot(
-                self.replica.current_term,
-                self.replica.voted_for.clone(),
-                matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
-            );
-            if let Err(err) = self.store.save_hard_state(&hard) {
-                self.last_error = Some(err.to_string());
-            }
-            if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
-                let reply = match result {
-                    Ok(response) => Ok(CommitOutcome {
-                        leader_node: self.replica.node_id.clone(),
-                        term: entry.term,
-                        log_index: entry.index,
-                        fencing_token: fence,
-                        commit_receipt_ref,
-                        command_ref: entry.command_ref.clone(),
-                        response,
-                    }),
-                    Err(msg) => Err(RuntimeError::Apply(msg)),
-                };
-                let _ = pending.reply.send(reply);
-            } else if let Err(msg) = result {
-                self.last_error = Some(format!("follower apply failed at {}: {msg}", entry.index));
+            match self.state_machine.apply(entry.index, entry.term, fence, &payload) {
+                Ok(response) => {
+                    let prev_applied = self.verified_last_applied;
+                    let prev_commits = self.applied_commits;
+                    self.applied_commits = self.applied_commits.saturating_add(1);
+                    self.verified_last_applied = entry.index;
+                    self.replica.last_applied = entry.index;
+                    let hard = self.hard_state_snapshot(
+                        self.replica.current_term,
+                        self.replica.voted_for.clone(),
+                        matches!(self.replica.rejoin, ReplicaRejoin::Recovering(_)),
+                    );
+                    if let Err(err) = self.store.save_hard_state(&hard) {
+                        self.applied_commits = prev_commits;
+                        self.verified_last_applied = prev_applied;
+                        self.replica.last_applied = prev_applied;
+                        self.halt_on_storage_error(&err);
+                        if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
+                            let _ = pending.reply.send(Err(err.clone()));
+                        }
+                        return Err(err);
+                    }
+                    if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
+                        let _ = pending.reply.send(Ok(CommitOutcome {
+                            leader_node: self.replica.node_id.clone(),
+                            term: entry.term,
+                            log_index: entry.index,
+                            fencing_token: fence,
+                            commit_receipt_ref,
+                            command_ref: entry.command_ref.clone(),
+                            response,
+                        }));
+                    }
+                }
+                Err(msg) => {
+                    // Fail-closed halt on apply error: do NOT increment `applied_commits`,
+                    // do NOT advance `last_applied`, and do NOT persist a skipped index.
+                    let err = self.halt_on_apply_error(format!("state machine apply failed at {}: {msg}", entry.index));
+                    if let Some(pending) = self.pending_proposals.remove(&entry.request_ref) {
+                        let _ = pending.reply.send(Err(err.clone()));
+                    }
+                    return Err(err);
+                }
             }
         }
+        Ok(())
     }
 
     fn maybe_create_snapshot(&mut self) {
@@ -1382,7 +1594,17 @@ impl RuntimeDriver {
     }
 
     fn hard_state_snapshot(&self, term: u64, voted_for: Option<String>, recovery_required: bool) -> PersistedHardState {
-        let rebuild_cause = match &self.replica.rejoin {
+        self.hard_state_snapshot_for(&self.replica, term, voted_for, recovery_required)
+    }
+
+    fn hard_state_snapshot_for(
+        &self,
+        replica: &ReplicaState,
+        term: u64,
+        voted_for: Option<String>,
+        recovery_required: bool,
+    ) -> PersistedHardState {
+        let rebuild_cause = match &replica.rejoin {
             ReplicaRejoin::Rebuilding(rebuild) => Some(PersistedRebuildCause::from(rebuild.cause)),
             _ => None,
         };
@@ -1390,8 +1612,8 @@ impl RuntimeDriver {
         PersistedHardState {
             current_term: term,
             voted_for,
-            commit_index: self.replica.commit_index,
-            last_applied: self.replica.last_applied,
+            commit_index: replica.commit_index,
+            last_applied: self.verified_last_applied,
             highest_fencing_token: self.highest_fencing_token,
             recovery_required,
             rebuild_cause,
@@ -1442,47 +1664,80 @@ impl RuntimeDriver {
     }
 
     fn publish_telemetry(&self) {
-        let next = build_telemetry(
-            &self.replica,
-            self.local_addr,
-            self.config.preferred_leader.as_deref(),
-            self.tick_ms,
-            self.seeded,
-            self.needs_genesis_snapshot,
-            self.term_fence.as_ref(),
-            self.highest_fencing_token,
-            self.applied_commits,
-            self.snapshots_installed,
-            self.transfers_sent,
-            self.transfers_accepted,
-            &self.counters,
-            &self.isolated,
-            self.last_error.clone(),
-        );
+        let next = build_telemetry(&TelemetryInput {
+            replica: &self.replica,
+            local_addr: self.local_addr,
+            preferred_leader: self.config.preferred_leader.as_deref(),
+            tick_ms: self.tick_ms,
+            seeded: self.seeded,
+            needs_genesis_snapshot: self.needs_genesis_snapshot,
+            term_fence: self.term_fence.as_ref(),
+            highest_fencing_token: self.highest_fencing_token,
+            applied_commits: self.applied_commits,
+            snapshots_installed: self.snapshots_installed,
+            transfers_sent: self.transfers_sent,
+            transfers_accepted: self.transfers_accepted,
+            counters: &self.counters,
+            isolated: &self.isolated,
+            last_error: self.last_error.clone(),
+        });
         if let Ok(mut guard) = self.telemetry.snapshot.lock() {
             *guard = next;
         }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_telemetry(
-    replica: &ReplicaState,
+fn partition_effects(effects: Vec<ReplicaEffect>) -> (Vec<ReplicaEffect>, Vec<ReplicaEffect>) {
+    let mut persistence = Vec::with_capacity(effects.len());
+    let mut post_persist = Vec::with_capacity(effects.len());
+    for effect in effects {
+        match effect {
+            ReplicaEffect::PersistHardState { .. }
+            | ReplicaEffect::PersistRebuildMarker { .. }
+            | ReplicaEffect::PersistEntries { .. }
+            | ReplicaEffect::FlushLog { .. }
+            | ReplicaEffect::PersistCommit { .. }
+            | ReplicaEffect::PersistSnapshot { .. } => persistence.push(effect),
+            other => post_persist.push(other),
+        }
+    }
+    (persistence, post_persist)
+}
+
+struct TelemetryInput<'a> {
+    replica: &'a ReplicaState,
     local_addr: SocketAddr,
-    preferred_leader: Option<&str>,
+    preferred_leader: Option<&'a str>,
     tick_ms: u64,
     seeded: bool,
     needs_genesis_snapshot: bool,
-    term_fence: Option<&TermFence>,
+    term_fence: Option<&'a TermFence>,
     highest_fencing_token: u64,
     applied_commits: u64,
     snapshots_installed: u64,
     transfers_sent: u64,
     transfers_accepted: u64,
-    counters: &TransportCounters,
-    isolated: &AtomicBool,
+    counters: &'a TransportCounters,
+    isolated: &'a AtomicBool,
     last_error: Option<String>,
-) -> RaftTelemetry {
+}
+
+fn build_telemetry(input: &TelemetryInput<'_>) -> RaftTelemetry {
+    let replica = input.replica;
+    let local_addr = input.local_addr;
+    let preferred_leader = input.preferred_leader;
+    let tick_ms = input.tick_ms;
+    let seeded = input.seeded;
+    let needs_genesis_snapshot = input.needs_genesis_snapshot;
+    let term_fence = input.term_fence;
+    let highest_fencing_token = input.highest_fencing_token;
+    let applied_commits = input.applied_commits;
+    let snapshots_installed = input.snapshots_installed;
+    let transfers_sent = input.transfers_sent;
+    let transfers_accepted = input.transfers_accepted;
+    let counters = input.counters;
+    let isolated = input.isolated;
+    let last_error = input.last_error.clone();
     let role = match replica.role {
         ReplicaRole::Leader => "leader",
         ReplicaRole::Follower => "follower",
@@ -1601,6 +1856,7 @@ fn restore_snapshot_fence(
 #[cfg(test)]
 mod unit_tests {
     use std::collections::BTreeMap;
+    use std::sync::Mutex;
 
     use molten_raft_core::identity::ReplicaIdentity as _;
     use molten_raft_core::model::ReplicaSnapshot;
@@ -1611,6 +1867,7 @@ mod unit_tests {
     use super::restore_snapshot_fence;
     use crate::identity::MoltenRaftIdentity;
     use crate::identity::labeled_ref;
+    use crate::store::PersistedHardState;
 
     fn snapshot_at(index: u64, term: u64) -> ReplicaSnapshot {
         ReplicaSnapshot {
@@ -1729,6 +1986,371 @@ mod unit_tests {
                 commit_receipt_ref: snap.snapshot_ref,
             })
         );
+        Ok(())
+    }
+
+    struct FaultStore {
+        fail_hard_state: std::sync::atomic::AtomicBool,
+        saved_hard_states: Mutex<Vec<PersistedHardState>>,
+    }
+
+    impl FaultStore {
+        fn new(fail_hard_state: bool) -> Self {
+            Self {
+                fail_hard_state: std::sync::atomic::AtomicBool::new(fail_hard_state),
+                saved_hard_states: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl super::RaftStorageBackend for FaultStore {
+        fn save_hard_state(&self, hard_state: &PersistedHardState) -> Result<(), super::RuntimeError> {
+            if self.fail_hard_state.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(super::RuntimeError::Storage("injected disk failure on save_hard_state".to_owned()));
+            }
+            if let Ok(mut guard) = self.saved_hard_states.lock() {
+                guard.push(hard_state.clone());
+            }
+            Ok(())
+        }
+
+        fn persist_entries(
+            &self,
+            _truncate_from: Option<u64>,
+            _entries: &[ReplicatedEntry],
+            _payloads: &BTreeMap<String, Vec<u8>>,
+        ) -> Result<(), super::RuntimeError> {
+            Ok(())
+        }
+
+        fn persist_snapshot(
+            &self,
+            _snapshot: &ReplicaSnapshot,
+            _bytes: &[u8],
+            _is_suffix_retained: bool,
+            _hard_state: &PersistedHardState,
+        ) -> Result<(), super::RuntimeError> {
+            Ok(())
+        }
+
+        fn load_snapshot_bytes(&self) -> Result<Option<Vec<u8>>, super::RuntimeError> {
+            Ok(None)
+        }
+
+        fn load_genesis_seed(&self) -> Result<Option<crate::wire::GenesisSeedPayload>, super::RuntimeError> {
+            Ok(None)
+        }
+
+        fn save_genesis_seed(
+            &self,
+            _seed: &crate::wire::GenesisSeedPayload,
+            _hard_state: &PersistedHardState,
+        ) -> Result<(), super::RuntimeError> {
+            Ok(())
+        }
+
+        fn save_genesis_seed_parts(
+            &self,
+            _snapshot_index: u64,
+            _snapshot_term: u64,
+            _application_state_ref: &str,
+            _bytes: &[u8],
+            _hard_state: &PersistedHardState,
+        ) -> Result<(), super::RuntimeError> {
+            Ok(())
+        }
+    }
+
+    struct RecordingTransport {
+        sent: Mutex<Vec<crate::wire::RuntimeFrame>>,
+    }
+
+    impl RecordingTransport {
+        fn new() -> Self {
+            Self {
+                sent: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn sent_count(&self) -> usize {
+            self.sent.lock().map(|g| g.len()).unwrap_or(0)
+        }
+    }
+
+    impl super::RaftTransportBackend for RecordingTransport {
+        fn send(&self, frame: &crate::wire::RuntimeFrame) {
+            if let Ok(mut guard) = self.sent.lock() {
+                guard.push(frame.clone());
+            }
+        }
+    }
+
+    struct FaultStateMachine {
+        fail_at_index: Option<u64>,
+        applied_indices: Mutex<Vec<u64>>,
+    }
+
+    impl FaultStateMachine {
+        fn new(fail_at_index: Option<u64>) -> Self {
+            Self {
+                fail_at_index,
+                applied_indices: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl super::RaftStateMachine for FaultStateMachine {
+        fn apply(&self, log_index: u64, _term: u64, _fencing_token: u64, payload: &[u8]) -> Result<Vec<u8>, String> {
+            if self.fail_at_index == Some(log_index) {
+                return Err(format!("injected apply failure at index {log_index}"));
+            }
+            if let Ok(mut guard) = self.applied_indices.lock() {
+                guard.push(log_index);
+            }
+            Ok(payload.to_vec())
+        }
+
+        fn create_snapshot(&self) -> Result<Vec<u8>, String> {
+            Ok(Vec::new())
+        }
+
+        fn install_snapshot(
+            &self,
+            _last_included_index: u64,
+            _last_included_term: u64,
+            _bytes: &[u8],
+        ) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn test_driver(
+        store: FaultStore,
+        transport: RecordingTransport,
+        state_machine: std::sync::Arc<dyn super::RaftStateMachine>,
+    ) -> Result<super::RuntimeDriver<FaultStore, RecordingTransport>, String> {
+        let local_addr = std::net::SocketAddr::from(([127, 0, 0, 1], 19999));
+        let mut peers = BTreeMap::new();
+        peers.insert("node-b".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20001)));
+        peers.insert("node-c".to_owned(), std::net::SocketAddr::from(([127, 0, 0, 1], 20002)));
+        let config = super::RaftNodeConfig {
+            group_name: "test-safety".to_owned(),
+            command_schema: "test.cmd.v1".to_owned(),
+            node_id: "node-a".to_owned(),
+            listen_addr: local_addr,
+            peers,
+            key: crate::wire::ClusterKey::from_secret(&[7u8; 32]).map_err(|err| format!("cluster key: {err}"))?,
+            state_dir: None,
+            tick: std::time::Duration::from_millis(50),
+            commit_timeout: std::time::Duration::from_secs(2),
+            snapshot_threshold: 100,
+            preferred_leader: None,
+            bootstrap_mode: super::BootstrapMode::Immediate,
+            rebuild_on_empty: false,
+        };
+        let identity = MoltenRaftIdentity;
+        let group_binding_ref = labeled_ref("group", &config.group_name);
+        let membership_ref = labeled_ref("membership", &config.group_name);
+        let profile = molten_raft_core::model::ReplicaProfile {
+            profile_ref: labeled_ref("profile", &config.group_name),
+            group_binding_ref: group_binding_ref.clone(),
+            service_generation: super::SERVICE_GENERATION,
+            protocol_ref: labeled_ref("protocol", "raft-v1"),
+            durable_log_ref: labeled_ref("log", &config.group_name),
+            snapshot_store_ref: labeled_ref("snapshot-store", &config.group_name),
+            timer_profile_ref: labeled_ref("timer", &config.group_name),
+            entropy_profile_ref: labeled_ref("entropy", &config.group_name),
+            placement_ref: labeled_ref("placement", &config.group_name),
+            fencing_ref: labeled_ref("fencing", &config.group_name),
+            fencing_epoch: super::FENCING_EPOCH,
+            supervision_ref: labeled_ref("supervision", &config.group_name),
+            resource_profile_ref: labeled_ref("resource", &config.group_name),
+            heartbeat_ticks: super::HEARTBEAT_TICKS,
+            election_min_ticks: super::ELECTION_MIN_TICKS,
+            election_max_ticks: super::ELECTION_MAX_TICKS,
+            max_log_entries: molten_raft_core::model::MAX_REPLICA_LOG_ENTRIES,
+            snapshot_threshold_entries: config.snapshot_threshold,
+            request_retention_entries: super::REQUEST_RETENTION,
+            max_message_entries: molten_raft_core::model::MAX_REPLICA_MESSAGE_ENTRIES,
+            max_effects_per_step: super::EFFECT_LIMIT,
+        };
+        let membership = molten_raft_core::model::StaticMembership {
+            membership_ref,
+            config_epoch: super::CONFIG_EPOCH,
+            voters: vec!["node-a".to_owned(), "node-b".to_owned(), "node-c".to_owned()],
+        };
+        let replica = molten_raft_core::admission::initial_state("node-a".to_owned(), membership, profile, &identity)
+            .map_err(|err| format!("initial replica: {err}"))?;
+        let counters = std::sync::Arc::new(crate::transport::TransportCounters::default());
+        let isolated = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let initial_telemetry = super::build_telemetry(&super::TelemetryInput {
+            replica: &replica,
+            local_addr,
+            preferred_leader: None,
+            tick_ms: 50,
+            seeded: true,
+            needs_genesis_snapshot: false,
+            term_fence: None,
+            highest_fencing_token: 0,
+            applied_commits: 0,
+            snapshots_installed: 0,
+            transfers_sent: 0,
+            transfers_accepted: 0,
+            counters: &counters,
+            isolated: &isolated,
+            last_error: None,
+        });
+        Ok(super::RuntimeDriver {
+            config,
+            local_addr,
+            tick_ms: 50,
+            command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+            identity,
+            replica,
+            store,
+            transport,
+            counters,
+            state_machine,
+            payloads: BTreeMap::new(),
+            pending_snapshot_bytes: None,
+            has_genesis_seed: false,
+            seeded: true,
+            is_bootstrap_seed: false,
+            needs_genesis_snapshot: false,
+            peers_known_seeded: std::collections::BTreeSet::new(),
+            term_fence: None,
+            highest_fencing_token: 0,
+            applied_commits: 0,
+            verified_last_applied: 0,
+            storage_halted: None,
+            apply_halted: None,
+            snapshots_installed: 0,
+            transfers_sent: 0,
+            transfers_accepted: 0,
+            last_error: None,
+            ticks_since_reset: 0,
+            election_timeout_ticks: 6,
+            heartbeat_ticks_elapsed: 0,
+            non_preferred_leader_ticks: 0,
+            transfer_cooldown_ticks: 0,
+            pending_proposals: BTreeMap::new(),
+            telemetry: std::sync::Arc::new(super::SharedTelemetry {
+                snapshot: Mutex::new(initial_telemetry),
+            }),
+            isolated,
+            shutdown,
+        })
+    }
+
+    #[test]
+    fn persist_hard_state_failure_emits_zero_send_envelopes_and_halts_replica() -> Result<(), String> {
+        let store = FaultStore::new(true);
+        let transport = RecordingTransport::new();
+        let sm = std::sync::Arc::new(FaultStateMachine::new(None));
+        let mut driver = test_driver(store, transport, sm)?;
+
+        // RequestVote for term 1 triggers PersistHardState + Send(VoteResponse { granted: true }).
+        // Because save_hard_state fails, ZERO Send envelopes may be emitted and replica state must
+        // stay at term 0 / voted_for = None with storage_halted fenced!
+        let vote_req = molten_raft_core::model::ReplicaMessageEnvelope {
+            group_binding_ref: driver.replica.profile.group_binding_ref.clone(),
+            service_generation: super::SERVICE_GENERATION,
+            from: "node-b".to_owned(),
+            to: "node-a".to_owned(),
+            message: molten_raft_core::model::Message::RequestVote {
+                term: 1,
+                candidate_id: "node-b".to_owned(),
+                last_log_index: 0,
+                last_log_term: 0,
+                config_epoch: super::CONFIG_EPOCH,
+                fencing_epoch: super::FENCING_EPOCH,
+            },
+        };
+        driver.step(molten_raft_core::model::ReplicaEvent::Message { envelope: vote_req });
+
+        assert_eq!(
+            driver.transport.sent_count(),
+            0,
+            "Raft §5.2 violation: must NEVER send VoteResponse when PersistHardState fails"
+        );
+        assert_eq!(driver.replica.current_term, 0, "replica term must not advance on failed persistence");
+        assert!(driver.replica.voted_for.is_none(), "replica voted_for must not advance on failed persistence");
+        assert!(driver.storage_halted.is_some(), "driver must enter storage_halted fenced state");
+
+        // Even if storage later recovers, halted driver refuses further transitions until restart.
+        driver.store.fail_hard_state.store(false, std::sync::atomic::Ordering::Release);
+        driver.on_tick();
+        assert_eq!(driver.transport.sent_count(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn state_machine_apply_error_and_missing_payload_halt_without_advancing_last_applied() -> Result<(), String> {
+        // Case A: state_machine.apply fails on index 2 after index 1 succeeds.
+        let store = FaultStore::new(false);
+        let transport = RecordingTransport::new();
+        let sm = std::sync::Arc::new(FaultStateMachine::new(Some(2)));
+        let mut driver = test_driver(store, transport, sm.clone())?;
+
+        let payload1 = b"cmd-one".to_vec();
+        let payload2 = b"cmd-two".to_vec();
+        let cmd1_ref = crate::identity::content_ref_bytes(&payload1);
+        let cmd2_ref = crate::identity::content_ref_bytes(&payload2);
+        driver.payloads.insert(cmd1_ref.clone(), payload1);
+        driver.payloads.insert(cmd2_ref.clone(), payload2);
+
+        let entries = vec![
+            ReplicatedEntry {
+                index: 1,
+                term: 1,
+                request_ref: labeled_ref("req", "1"),
+                command_ref: cmd1_ref,
+                command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+            },
+            ReplicatedEntry {
+                index: 2,
+                term: 1,
+                request_ref: labeled_ref("req", "2"),
+                command_ref: cmd2_ref,
+                command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+            },
+        ];
+
+        let res = driver.apply_committed_entries(&entries);
+        assert!(res.is_err(), "apply error at index 2 must fail closed");
+        assert!(driver.apply_halted.is_some(), "driver must set apply_halted");
+        assert_eq!(driver.applied_commits, 1, "only index 1 succeeded; index 2 must not increment applied_commits");
+        assert_eq!(driver.verified_last_applied, 1, "verified_last_applied must stop at 1");
+        assert_eq!(driver.replica.last_applied, 1, "replica.last_applied must NOT advance past failing entry 2");
+        let last_persisted = driver
+            .store
+            .saved_hard_states
+            .lock()
+            .map_err(|_| "lock poisoned".to_owned())?
+            .last()
+            .cloned()
+            .ok_or_else(|| "hard state persisted for entry 1".to_owned())?;
+        assert_eq!(last_persisted.last_applied, 1, "persisted hard_state.last_applied must remain 1");
+
+        // Case B: missing payload for committed entry halts immediately without advancing last_applied.
+        let store_b = FaultStore::new(false);
+        let transport_b = RecordingTransport::new();
+        let sm_b = std::sync::Arc::new(FaultStateMachine::new(None));
+        let mut driver_b = test_driver(store_b, transport_b, sm_b)?;
+        let missing_entry = ReplicatedEntry {
+            index: 1,
+            term: 1,
+            request_ref: labeled_ref("req", "missing"),
+            command_ref: labeled_ref("cmd", "not-in-payloads"),
+            command_schema_ref: labeled_ref("schema", "test.cmd.v1"),
+        };
+        let res_b = driver_b.apply_committed_entries(&[missing_entry]);
+        assert!(res_b.is_err(), "missing payload must halt apply");
+        assert!(driver_b.apply_halted.is_some());
+        assert_eq!(driver_b.applied_commits, 0);
+        assert_eq!(driver_b.replica.last_applied, 0);
+        assert_eq!(driver_b.verified_last_applied, 0);
         Ok(())
     }
 }

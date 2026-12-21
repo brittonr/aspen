@@ -20,11 +20,42 @@ pub(super) fn load_measured(
     root: &crate::node_state::DirectoryRoot,
     measurement: super::Measurement,
 ) -> crate::failures::Result<super::Accepted> {
-    let path = crate::node_state::RelativePath::parse("source-gate-trust.json")?;
+    let path = crate::node_state::RelativePath::parse(super::mantle::SOURCE_GATE_TRUST_FILE)?;
+    if !root.try_exists(&path)? {
+        if matches!(measurement, super::Measurement::CurrentProcess) {
+            let current_hash = super::measure::executing_hash()?;
+            let gen_name = super::mantle::generation_keyed_trust_filename(current_hash);
+            let gen_path = crate::node_state::RelativePath::parse(&gen_name)?;
+            if root.try_exists(&gen_path)? {
+                let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
+                return super::mantle::admit_root_with_generation_fallback(
+                    root,
+                    Some(current_hash),
+                    measurement,
+                    &trusted_pubkeys,
+                    &super::mantle::LiveMantleFs,
+                );
+            }
+        }
+        return Err(super::invalid(format!("missing {}", super::mantle::SOURCE_GATE_TRUST_FILE)));
+    }
     let trust_bytes = root.read(&path, 16_384)?;
     if is_mantle_trust_v2(&trust_bytes) {
         // Mantle v2 admission requires pinned operator Ed25519 trust roots outside
         // `source-gate-trust.json` and full `.npkg v3` bundle verification inside `fleet_tcb_ca_dir`.
+        // On CurrentProcess startup, if `source-gate-trust.json` belongs to another generation (e.g.
+        // after rolling back to `$PREV_GEN`), fall back to `source-gate-trust.<b3_prefix16>.json`.
+        if matches!(measurement, super::Measurement::CurrentProcess) {
+            let current_hash = super::measure::executing_hash()?;
+            let trusted_pubkeys = super::mantle::load_operator_trusted_ed25519_public_keys()?;
+            return super::mantle::admit_root_with_generation_fallback(
+                root,
+                Some(current_hash),
+                measurement,
+                &trusted_pubkeys,
+                &super::mantle::LiveMantleFs,
+            );
+        }
         return super::mantle::admit_measured(&trust_bytes, measurement);
     }
     let trust: super::Trust = serde_json::from_slice(&trust_bytes)

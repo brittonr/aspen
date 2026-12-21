@@ -149,6 +149,26 @@ pub fn initial_state(
     profile: ReplicaProfile,
     identity: &dyn crate::identity::ReplicaIdentity,
 ) -> crate::denial::Result<ReplicaState> {
+    initial_state_with_role(
+        node_id,
+        membership,
+        profile,
+        MemberRole::Voter,
+        alloc::collections::BTreeMap::new(),
+        identity,
+    )
+}
+
+/// The state a node starts in with an explicit [`MemberRole`] (`Voter`, `Learner`, or `Witness`)
+/// and optional non-voting learner replication table.
+pub fn initial_state_with_role(
+    node_id: String,
+    membership: StaticMembership,
+    profile: ReplicaProfile,
+    member_role: MemberRole,
+    learners: alloc::collections::BTreeMap<String, LearnerProgress>,
+    identity: &dyn crate::identity::ReplicaIdentity,
+) -> crate::denial::Result<ReplicaState> {
     let active_election_timer_ref = identity.election_timer_ref(&crate::identity::ElectionTimer {
         group_binding_ref: &profile.group_binding_ref,
         node_id: &node_id,
@@ -160,6 +180,8 @@ pub fn initial_state(
         profile,
         node_id,
         membership,
+        member_role,
+        learners,
         role: ReplicaRole::Follower,
         lifecycle: ReplicaLifecycle::Running,
         rejoin: ReplicaRejoin::Voter,
